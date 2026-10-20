@@ -32,7 +32,9 @@ python3 tools/gen_tu_map.py          # write docs/TU_MAP.md
 python3 tools/gen_tu_map.py --check  # fail if it is out of date
 ```
 
-(Python 3.11 or newer, no dependencies.)
+(Python 3.11 or newer, no dependencies.) `tools/extract_facts.py` produces the
+per-TU fact sheets (functions, cross-TU calls, callers) from a decomp checkout
+that the mapping was built from.
 
 ## Planned crates
 
