@@ -3479,17 +3479,17 @@ segment = "core2"
 rom = "0x1EA4CD0"
 lines = 124
 functions = 15
-name = "handler_slot_registry"
-summary = "A 16-slot registry (D_8012AB70, 0x30 bytes per slot): index, state byte, s16 type, and a getter that returns a handler table of function pointers. Each slot has a 'current' pose (vec3 at 8, f32 at 0x14, two s16 at 0x18/0x1A) and a 'committed' copy (0x1C..0x2E). Overlays claim slots with func_800CB4D0. Setting state 3 or 4 calls handler[1], and func_800CB7C4 calls handler[0], playing music track 0xE when it returns 2. The table is reset by overlays/gc/game.c."
-confidence = "low"
-evidence = "The only decompiled caller is overlays/gc/game.c (func_800CB618 reset at game init, func_800CB610 no-op at shutdown). D_8012AB74 holds per-slot fn-ptr getters (offset 4) that return tables of handlers. Track 0xE is played with func_800FC63C(0xE, 0x7FFF) in the 1ED4E30 music manager; the same track id is used by the first-use-of-ability path in 1EA0690. func_800CB70C copies the current pose into the committed pose."
-merge_with = []
+name = "taxi_pack_passengers"
+summary = "Taxi Pack passenger registry: 16 slots (D_8012AB70, 0x30 bytes each) with index, state, type, a handler table, and a current and committed pose per passenger."
+confidence = "medium"
+evidence = "The only decompiled caller is overlays/gc/game.c (func_800CB618 reset at game init, func_800CB610 no-op at shutdown). D_8012AB74 holds per-slot fn-ptr getters (offset 4) that return tables of handlers. Track 0xE is played with func_800FC63C(0xE, 0x7FFF) in the 1ED4E30 music manager; the same track id is used by the first-use-of-ability path in 1EA0690. func_800CB70C copies the current pose into the committed pose. Overlay analysis: overlays/su/baddie/taxi.c is the client of this registry and overlays/bs/taxi.c the player state that uses it."
+merge_with = ["overlays/bs/taxi.c", "overlays/su/baddie/taxi.c"]
 rust_notes = "Make it a fixed array of 16 Option<Slot> with a trait SlotHandler instead of the fn-ptr-returning getter. Global mutable state can move into the game context."
-open_questions = "The purpose is unclear because all users are probably in undecompiled overlays. Candidates are challenge/minigame slots (track 0xE as a success jingle), respawn or checkpoint points (pose plus committed copy), or camera/warp targets. Once overlay callers are decompiled this may move to subsystems::minigame or world::transit."
+open_questions = "Reclassified after the overlay analysis; the per-slot fields still need names."
 status = "planned"
 
 [[tu.target]]
-module = "bt_game::actors::framework"
+module = "bt_game::actors::player::abilities::taxi_pack"
 functions = "all"
 what = "16 handler slots with pose and committed pose, state transitions, handler dispatch"
 
@@ -4507,14 +4507,14 @@ functions = 36
 name = "mesh_group_animator"
 summary = "Animator for map-model vertex groups (mesh ids, through the glid/glidmake overlays). A per-effect state struct (~0xA0 bytes) holds a mode byte at +0x29: 1/2 translate (ease^4 or linear), 3/7 Y or Z offset, 4 2D scale about the bbox centre, 5 alpha, 6 colour lerp, plus a separate vertex-colour fade. It also has a timer/duration, an optional looping positional sfx (id 1004) whose pitch and volume jitter randomly and fade near the end, and start and finish callbacks. func_800EE108 is the per-frame update that runs per-vertex kernels over the mesh through _glid_entrypoint_0."
 confidence = "medium"
-evidence = "_glid_entrypoint_0(model, meshId, kernel, state) is used as a for-each-vertex-of-mesh with the kernels as callbacks. _glidmake_entrypoint_2(model, meshId, &min, &max) fills an s16 bbox at +0x14/+0x1A, which func_800EDA2C tests against an XZ point. The kernels write Vtx.v.cn (func_800ED144) and vertex xyz shorts. The sfx calls come from 1E9A960 (func_800C2E04 alloc source, func_800C31DC pitch, func_800C3058 volume, func_800C2FDC stop) with the sound id 1004 and a 0.7..0.9 pitch range. The timer uses func_800D8FF8 (frame delta) and the random range uses func_800DC214/func_800DC264. func_800EA05C (1EC3810) is commented 'Get World Section' and keys table D_80123580. No core2 callers exist, so it is driven from overlays (gl/id* helpers), which are not decompiled."
+evidence = "_glid_entrypoint_0(model, meshId, kernel, state) is used as a for-each-vertex-of-mesh with the kernels as callbacks. _glidmake_entrypoint_2(model, meshId, &min, &max) fills an s16 bbox at +0x14/+0x1A, which func_800EDA2C tests against an XZ point. The kernels write Vtx.v.cn (func_800ED144) and vertex xyz shorts. The sfx calls come from 1E9A960 (func_800C2E04 alloc source, func_800C31DC pitch, func_800C3058 volume, func_800C2FDC stop) with the sound id 1004 and a 0.7..0.9 pitch range. The timer uses func_800D8FF8 (frame delta) and the random range uses func_800DC214/func_800DC264. func_800EA05C (1EC3810) is commented 'Get World Section' and keys table D_80123580. No core2 callers exist, so it is driven from overlays (gl/id* helpers), which are not decompiled. Overlay analysis: this is effect type 2 of the id/world mesh-effect registry."
 merge_with = ["overlays/gl/id.c", "overlays/gl/idmake.c"]
 rust_notes = "Mode byte plus kernel function pointers become an enum MeshAnim { Translate{ease}, OffsetY, OffsetZ, Scale2D, Alpha, Colour, ... } with a match in update. Start/finish callbacks become a boxed closure or event enum. Per-vertex mutation of the shared model vertex buffer needs &mut access to a mesh slice, so no unsafe is needed if the model owns its Vtx Vec. Duration is clamped to 1e-5/0.001 to avoid divide-by-zero; keep that. The 'pending' 2-frame countdown exists because the N64 double-buffers vertex data, so on the PC side one write may be enough, but keep it for fidelity."
 open_questions = "The exact field layout differs between functions (func_800EC898 uses a different block than LocalEffect), so two related structs may be mixed in. The decompiled overlays do not show which overlays call it, though plausibly the id*/gl* overlays and level-specific actors (gates, water levels). It is unclear whether func_800EC890/func_800EC9E0 are intentional no-op callbacks or dead stubs."
 status = "planned"
 
 [[tu.target]]
-module = "bt_game::world::scene"
+module = "bt_game::world::mesh_fx"
 functions = ["func_800EC890", "func_800EC898", "func_800EC9E0", "func_800ED964", "func_800ED9B4", "func_800EDA24", "func_800EDA2C", "func_800EDAF4", "func_800EDB20", "func_800EDBA0", "func_800EDC10", "func_800EDC64", "func_800EDCB8", "func_800EDCEC", "func_800EDD20", "func_800EDD68", "func_800EDDDC", "func_800EDE54", "func_800EDF2C", "func_800EDF98", "func_800EDFBC", "func_800EE010", "func_800EE040", "func_800EE0F0", "func_800EE0F8", "func_800EE100", "func_800EE108"]
 what = "Controller. Covers init from the mesh bbox, the start-move/colour/alpha/scale commands, the XZ-in-bbox test, the sfx attach/stop, the callback setters, and the per-frame update and dispatch. func_800EC898 initialises a related parameter block from table D_80123580 keyed by (current section id, mesh id)."
 
@@ -4544,7 +4544,7 @@ functions = ["func_800EE530", "func_800EE55C", "func_800EE5AC", "func_800EE5D8",
 what = "Heap defrag/relocation of the id-effect entries and of blocks they reference. This is compaction plus pointer fixup and has no meaning with Rust ownership."
 
 [[tu.target]]
-module = "bt_game::world::scene"
+module = "bt_game::world::mesh_fx"
 functions = ["func_800EE718", "func_800EE748"]
 what = "Per-frame hooks into the idbounce map-mesh effect overlay (_idbounce_entrypoint_6/7) when it is active."
 
@@ -5142,7 +5142,7 @@ functions = 37
 name = "actor_path_follow_and_vtx_effects"
 summary = "Two per-actor components. (a) Spline path follower: a 0x48-byte freelist record (index in actor+0x7C low 12 bits) storing the path id, current and previous t, speed and flags. It advances along gl spline paths, sets the actor position from the spline and derives yaw/pitch from the tangent, deleting the actor at path end if requested. (b) 'glid' model vertex-group effects: for each actor whose ActorInfo has flag 0x1000, it reads the model's vertex-group id list via the gl/idmake overlay and creates one 0xA8-byte effect entry per id, with the type chosen by id range (101-199 -> 1, 200-299 -> 0, ...). It runs them each frame via the callback table D_80124440 and applies them to the actor's vertex buffers via gl/id."
 confidence = "medium"
-evidence = "(a) func_80105410 calls freelist_new(0x48, 8). func_801058C4 (start path) and func_80105998/func_80105A5C/func_80105A9C/func_80105AE8 (t-window test, at-end t==1.0, set speed, get t) are called from ch/clockworkmouse, handcart and heggy. func_8010573C calls func_800D86F0 (1EAF950: evaluate spline id at t into the position) and func_800C810C (1EA1270: spline tangent to angles) and writes +0x44/+0x48/+0x50/+0x54. func_801054D4 calls func_800D8588 (the spline stepper, _glsplinecs). func_800FFAB0 (delete actor) runs when t reaches 1.0. (b) func_80105DFC calls _glidmake_entrypoint_5(marker->modelId), then vector_new(0xA8) and func_80106320 per id with the type chosen by id range. Entries are {s32 key, s16 type, s16 id, 0xA0 data}. D_80124440 is a 16-byte-stride table of {init, update, ?, defrag} callbacks. func_801061D8 is called from the actor update loop (1ED8C80) when actor+0x90 != 0 and applies _glid_entrypoint_5/6 to the instance vertex buffers from func_80103CDC/func_80103D00 (1EDCA30). func_80105CD0 is part of the global defrag pass."
+evidence = "(a) func_80105410 calls freelist_new(0x48, 8). func_801058C4 (start path) and func_80105998/func_80105A5C/func_80105A9C/func_80105AE8 (t-window test, at-end t==1.0, set speed, get t) are called from ch/clockworkmouse, handcart and heggy. func_8010573C calls func_800D86F0 (1EAF950: evaluate spline id at t into the position) and func_800C810C (1EA1270: spline tangent to angles) and writes +0x44/+0x48/+0x50/+0x54. func_801054D4 calls func_800D8588 (the spline stepper, _glsplinecs). func_800FFAB0 (delete actor) runs when t reaches 1.0. (b) func_80105DFC calls _glidmake_entrypoint_5(marker->modelId), then vector_new(0xA8) and func_80106320 per id with the type chosen by id range. Entries are {s32 key, s16 type, s16 id, 0xA0 data}. D_80124440 is a 16-byte-stride table of {init, update, ?, defrag} callbacks. func_801061D8 is called from the actor update loop (1ED8C80) when actor+0x90 != 0 and applies _glid_entrypoint_5/6 to the instance vertex buffers from func_80103CDC/func_80103D00 (1EDCA30). func_80105CD0 is part of the global defrag pass. Overlay analysis: the actor-model host of the same mesh effects as overlays/id/* (Q-5)."
 merge_with = ["core2/1ED9D70.c"]
 rust_notes = "(a) maps to Option<PathFollower> on the actor and a pure spline module elsewhere. (b) The D_80124440 callback table maps to a trait or enum VtxEffect { .. } with 11 variants. D_80136ED4 and D_80136ED8 are 'current entries' and 'current marker' globals used as implicit parameters to callbacks (func_80106520, func_80106314), so pass a context instead. The vector-of-0xA8-blobs with type-punned data maps to Vec<VtxEffect>. Defrag pointer fix-ups (func_801063EC rewriting keys) disappear."
 open_questions = "What the vertex-group effect types are (the gl/id and gl/idmake overlays are still asm). BK has similar per-model vertex effects (texture scroll, water ripple, glow), but the type mapping here (11 types by id range) is not verified. Path following could alternatively belong in bt_game::subsystems::physics."
@@ -5154,7 +5154,7 @@ functions = ["func_80105410", "func_80105438", "func_8010545C", "func_80105494",
 what = "per-actor spline path-follow component"
 
 [[tu.target]]
-module = "bt_render::model"
+module = "bt_game::world::mesh_fx"
 functions = ["func_80105C20", "func_80105C48", "func_80105CD0", "func_80105DFC", "func_801060E4", "func_80106138", "func_801061D8", "func_80106314", "func_80106320", "func_801063C0", "func_801063EC", "func_8010647C", "func_8010649C", "func_80106520", "func_801065A4"]
 what = "per-actor model vertex-group (glid) effect instances with type callback table"
 
@@ -5864,8 +5864,8 @@ note = "__osGetSR_2."
 unit = "1E358F0"
 kind = "hasm"
 segment = "core1"
-module = "bt_rom::verify"
-note = "cic_send_challenge, cic_read_response, rom_read_word: CIC/anti-tamper handshake. Not ported (no-op)."
+module = "bt_rom::crypt"
+note = "cic_send_challenge, cic_read_response, rom_read_word: CIC handshake. Probably not a no-op: overlays/gl/dbDll derives a key stream from the CIC response to decrypt asset type 10 (inferred, the loader entrypoint is still asm). rom_read_word also feeds obfuscated constants (warp pads, silo, Jiggywiggy)."
 
 [[non_c]]
 unit = "1E35920"
@@ -5962,8 +5962,8 @@ note = "Called from the bone matrix list (1E875C0) and the vertex lighting/env-m
 unit = "1EF0140"
 kind = "hasm"
 segment = "core2"
-module = "(unidentified)"
-note = "No callers in the decompiled C; sits between the camera code and the core2 inflate copy."
+module = "bt_game::subsystems::progress"
+note = "Hand-written assembly: func_801168AC is the step function of the save-file checksum (caller overlays/gl/crc.c). Must be bit-exact."
 
 [[non_c]]
 unit = "1EF0820"

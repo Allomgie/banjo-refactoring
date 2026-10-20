@@ -2,15 +2,18 @@
 
 Status: **draft**, based on decomp commit
 [`6eecd2a379`](https://github.com/Allomgie/banjo-tooie/tree/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df).
-It covers `boot`, `core1` and `core2`. The overlays are only previewed in
-[section 7](#7-overlays-preview), and will be mapped once they are decompiled
-upstream.
+It covers every C translation unit (TU) of the game: `boot`, `core1` and `core2`
+(fully decompiled on that commit), and the overlays. For the overlays, the TU
+layout comes from that commit, and the function bodies come from the author's
+local matches, which were not yet published. That source covered 96 % of the
+overlay functions ([section 7](#7-overlays)).
 
 This document describes the planned crate and module structure of the Rust
-port, and why it looks the way it does. The detailed assignment of every
-original translation unit (TU) is in [`TU_MAP.md`](TU_MAP.md), generated from
-[`mapping/core.toml`](../mapping/core.toml). The rules that govern the port are
-in [`RULES.md`](RULES.md).
+port, and why it looks the way it does. The detailed assignment of every TU is
+in [`TU_MAP.md`](TU_MAP.md) (core) and [`TU_MAP_OVERLAYS.md`](TU_MAP_OVERLAYS.md)
+(overlays), generated from [`mapping/core.toml`](../mapping/core.toml) and
+[`mapping/overlays.toml`](../mapping/overlays.toml). The rules that govern the
+port are in [`RULES.md`](RULES.md).
 
 ## Contents
 
@@ -20,7 +23,7 @@ in [`RULES.md`](RULES.md).
 4. [What the code analysis found](#4-what-the-code-analysis-found)
 5. [What is not ported](#5-what-is-not-ported)
 6. [Open questions](#6-open-questions)
-7. [Overlays (preview)](#7-overlays-preview)
+7. [Overlays](#7-overlays)
 8. [How the mapping was made](#8-how-the-mapping-was-made)
 9. [Decision log](#decision-log)
 
@@ -35,7 +38,7 @@ The N64 game is split into segments because of RAM, not because of design:
 | `boot` | 3 | 8 | Cold boot: loads and decompresses `core1`, seeds the overlay table |
 | `core1` | 55 | 493 | Mostly the N64 OS layer (scheduler, controllers, VI, audio manager) and Rare's modified copy of the libultra audio library; also the heap, the matrix stack, decompression, the crash screen |
 | `core2` | 199 | 4,639 | The engine and the core of the game: player, actor framework, camera, rendering, assets, collision, audio control, flags, the main loop |
-| overlays | 851 | the rest of the game's ~13,000 | Everything specific: player moves (`bs`), actors (`ch`), effects, menus, minigames, per-level code |
+| overlays | 851 | 11,034 | Everything specific: player moves (`bs`), actors (`ch`), effects, menus, minigames, per-level code |
 
 Besides the C TUs there are 149 libultra modules in `core1` (56 in `boot`),
 hand-written assembly units, RSP microcode and data. They are listed at the end
@@ -66,27 +69,29 @@ graph BT
     exe --> platform
 ```
 
-| Crate | Role | Core TUs (parts) | Functions |
-|---|---|---:|---:|
-| `bt_core` | Foundations without game or hardware knowledge | 42 | 439 |
-| `bt_rom` | ROM verification, reading, decompression, ROM tables: the copyright boundary | 9 | 42 |
-| `bt_assets` | Decoding and caching of asset formats | 12 | 136 |
-| `bt_render` | Game-side rendering: builds draw lists, knows no GPU API | 55 | 865 |
-| `bt_audio` | Game-side audio and Rare's audio engine | 25 | 322 |
-| `bt_input` | Controller abstraction | 3 | 62 |
-| `bt_platform` | Replaces the N64 hardware and libultra | 34 | 203 |
-| `bt_game` | The game | 133 | 3,028 |
-| *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 44 |
+| Crate | Role | Core TUs | Core functions | Overlay TUs | Overlay functions |
+|---|---|---:|---:|---:|---:|
+| `bt_core` | Foundations without game or hardware knowledge | 42 | 439 | 2 | 19 |
+| `bt_rom` | ROM verification, reading, decompression, decryption, ROM tables: the copyright boundary | 9 | 42 | 3 | 7 |
+| `bt_assets` | Decoding and caching of asset formats | 12 | 136 | 9 | 54 |
+| `bt_render` | Game-side rendering: builds draw lists, knows no GPU API | 55 | 865 | 22 | 134 |
+| `bt_audio` | Game-side audio and Rare's audio engine | 25 | 322 | 2 | 11 |
+| `bt_input` | Controller abstraction | 3 | 62 | 1 | 5 |
+| `bt_platform` | Replaces the N64 hardware and libultra | 34 | 203 | 5 | 15 |
+| `bt_game` | The game | 133 | 3,028 | 808 | 10,829 |
+| *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 44 | 2 | 10 |
 
 A TU split across crates is counted in each. `bt_modding` comes later
-([R-8.4](RULES.md#8-way-of-working)); it is not listed because nothing in the
-core maps to it yet.
+([R-8.4](RULES.md#8-way-of-working)); it is not listed because nothing maps to
+it yet.
 
 Two things stand out in these numbers:
 
-- **`bt_game` is three fifths of the core**, and the player alone is about
-  1,400 functions. Even before the overlays, the player and the actor framework
-  need internal structure (section 3).
+- **`bt_game` is almost the whole game.** It holds three fifths of the core and
+  98 % of the overlays. The player alone is about 1,400 core and 2,300 overlay
+  functions; the transformations add almost 1,000 more. `bt_game` needs a deep
+  internal structure (section 3), and possibly a split into several crates
+  later.
 - **`bt_platform` is small in functions but large in work.** Most of it
   replaces libultra and RSP microcode, which is not counted here: the GBI
   interpreter and the audio mixer have to be written, not ported.
@@ -200,6 +205,47 @@ handles dependencies. These modules were added because the code needed them:
 `bt_audio::engine`, `bt_render::{animation, lighting, particles, occlusion}`,
 `player::*`, `subsystems::{paths, timers, cheats, combat}` and `world::triggers`.
 
+### 3.1 What the overlays add
+
+The overlays fill the leaves of this tree. Overlay modules are given down to the
+file the code would live in (for example `bt_game::actors::enemies::bigfoot`).
+These branches are new or much larger:
+
+```text
+bt_game
+├── actors
+│   ├── framework::kit::*        Rare's shared actor helper library (su/baddie/*, su/chase):
+│   │                            find, link, fade, audio, talk, item exchange, route, skeleton, …
+│   ├── framework::{expression, eye_blink, shadow, props, registry}
+│   ├── player::states::*        one leaf per player state or state family (bs/*), incl.
+│   │                            drone (12 sub-states), first_person, kazooie, banjo
+│   ├── player::{abilities, movement, appearance, collision, …}::*   the ba/* subsystems
+│   ├── transformations::<form>::{states, component, …}
+│   │                            every alternative player form: bee, van, submarine, washing_machine,
+│   │                            detonator, trex, snowball, stony, clockwork_kazooie, golden_goliath, mumbo
+│   ├── npc::* (89 TUs) · enemies::* (48) · bosses::* (53)
+│   └── enemies::ai::{walker, flyer}   shared walking and flying baddie AI (su/coaster*)
+├── collectibles::*              jiggy, jinjo, glowbo, cheato_page, doubloon, stop_n_swop, pickups, …
+├── interactables::*             doors, switches, breakables, pads, lifts (many are data rows, §4.14)
+├── subsystems
+│   ├── camera::{modes::*, pod::*, node_db, deflect}   camera modes (nc/*), scripted cameras, node database
+│   ├── minigame::* (51 TUs)     kickball, Canary Mary races, quiz, Dodgems, FPS, tournament, …
+│   ├── effects::*               exploder, fire, lights, sparkle, water, weather, Mumbo magic
+│   ├── cutscene::{intro, credits, anim_sequence, sequence_tables}
+│   └── dialog::{zoombox, state, exec, camera} · ui::{option_menu, infobar, intro_text}
+├── session::{game_select, replay, multiplayer, attract}
+└── world
+    ├── environments::<world>::* (84 TUs)   level controllers and scenery
+    └── mesh_fx::*               map-mesh vertex effects: registry + 16 kinds, vp/* plug-ins (§4.16)
+
+bt_rom::crypt                    CIC-derived key stream (§4.9, Q-9)
+bt_platform::{debug::crash_screen, storage::eeprom}
+```
+
+Actors that belong to one world stay under their role (`actors::npc::chuffy`,
+not `actors::npc::isle_o_hags::chuffy`). The world is recorded as a field in
+the mapping, and `TU_MAP_OVERLAYS.md` lists the TUs per world ([D-9](#decision-log)).
+
 ## 4. What the code analysis found
 
 These findings shape the design. Each one names the TUs it comes from, so it can
@@ -300,30 +346,64 @@ behave differently:
 - **Z-buffer probes** (`1EC1AD0`): the camera checks whether its target is hidden
   by reading back depth values, one frame late. The backend has to support depth
   readback. Raycasts on the CPU would be cleaner, but they would change the
-  camera's behaviour.
-- **Render to texture:** the projected player shadow (`1E7F6A0`) and the
-  Jiggywiggy challenge (160×128 off-screen framebuffer, `1E831D0`, `1EC1990`).
-- **Frame pacing set by the game:** map markers and the bubble elevator change the
-  number of VI retraces per frame (`core1` `D_8007913C`), and the logic uses the
-  retraces of the last frame as its timestep. The game needs a hook into the frame
-  pacer ([R-4.6](RULES.md#4-rust-code)).
+  camera's behaviour. The overlays use the same probes for gameplay visuals as
+  well: Hag 1's lamps, the onion platform's shadow, lens flares, light halos,
+  cable sparks.
+- **Render to texture:**
+  - the projected player shadow (`1E7F6A0`)
+  - the Jiggywiggy challenge (160×128 off-screen framebuffer, `1E831D0`,
+    `1EC1990`)
+  - `ch/bubble`, which samples the live framebuffer for refraction.
+- **Frame pacing set by the game:** map markers, the bubble elevator, the cable
+  car, the cannon and the onion platform change the number of VI retraces per
+  frame (`core1` `D_8007913C`, `func_80015178`). The logic uses the retraces of
+  the last frame as its timestep, so the game needs a hook into the frame pacer
+  ([R-4.6](RULES.md#4-rust-code)).
+- **Real time:** the Jiggywiggy puzzle timer runs on `osGetCount`, not on frame
+  time.
 
-### 4.9 Anti-tamper code has to be removed on purpose
+### 4.9 Anti-tamper code: its values are game data
 
-Several checks fail silently in a port that doesn't know about them:
+Banjo-Tooie is full of anti-tamper code, and in many places its results feed the
+game itself. A port that simply drops the checks breaks the game silently.
+
+**Checks whose results are used as values:**
 
 - The stick scale is computed from `0xE955CCDD - D_8007DB54`. It only comes out as
-  1/80 if a CRC is right (`core1/1E2D890` and others; `overlays/gl/reflight.c`
-  also reads it).
+  1/80 if a CRC is right (`core1/1E2D890` and others).
+- `glreflight` returns `0x01C003FE` on a clean ROM. The `gleeprom` word must have
+  the top byte `0x10`. `ch/nests` hands out ammo, `gc/collectDll` and `su/jiggy`
+  branch, and `su/jiggy` masks the Jiggywiggy time limit with it.
+- Every 1024 frames, `gldbDll_entrypoint_2` copies bits of these values into game
+  flags `0x648`–`0x6A7`. Gameplay code reads several of those flags (footwear,
+  stonehead, starspinner, `fire/gen`, `themedll`).
 - Controller 0 is marked as broken if no 16K EEPROM is found.
-- `crc.c` checksums machine code in RAM. The overlay headers are XORed with CRCs
-  from the decompressor (`core2/overlays.c`, `core1/1E33CF0`), and the inventory
-  counters are XORed with a function's own instruction bytes (`1EAAD80`).
-- The `gldb` overlay runs a check on the flag blocks every 1024 frames (`1EB3750`).
-  What exactly it checks is not known yet.
 
-**In Rust:** the original values become plain constants or plain storage, and each
-removed check is listed in `DEVIATIONS.md`.
+**Constants hidden in the ROM:** several overlays read their data straight from
+cartridge ROM with `rom_read_word(0xB0000000 + offset)` instead of storing it.
+These are the destination maps of warp pads, Chuffy and the silos (each read
+value + 0xA0), the piece codes of the Jiggywiggy puzzle, and the `su/jiggy`
+world table.
+
+**Obfuscated storage:** `crc.c` checksums machine code in RAM. The overlay headers
+are XORed with CRCs from the decompressor (`core2/overlays.c`, `core1/1E33CF0`).
+The inventory counters are XORed with a function's own instruction bytes
+(`1EAAD80`).
+
+**Probably needed: the CIC key stream.** `gldbDll` builds a key stream from the CIC
+challenge/response and XOR-decrypts with it. The asset cache loads asset type 10
+through `_gldbDll_entrypoint_0`. If type-10 assets are encrypted, the port has to
+reproduce that algorithm, or decrypt them once at ROM import (`bt_rom::crypt`,
+Q-9). This is inferred from the call sites, because the entrypoint is still
+assembly.
+
+**In Rust:**
+
+- The clean-ROM values become named constants. Some are still to be determined
+  (`D_80079D70+0x1EC`, the `gleeprom` word), and Q-10 covers that work.
+- ROM-hidden tables are read once at ROM import into typed tables.
+- Storage is plain.
+- Each removed check is listed in `DEVIATIONS.md`.
 
 ### 4.10 Do not port from the matching C blindly
 
@@ -338,7 +418,14 @@ needs:
   the caller.
 - Some names in the decomp are wrong: the parameter of `func_800B5680` is called
   `map_id`, but it receives a height. `func_801013A8` tests a stale `local_3` in
-  its second loop, which may be a decompilation error.
+  its second loop, which may be a decompilation error. In `maps.h`, the ids
+  `0xC9`–`0xCE` are all labelled `MT_KICKBALL_3`, but `0xCB` is the GGM Crushing
+  Shed. Several flag names in `gameflags.h` look wrong too.
+- At least one function in the overlay source used for the mapping is a "compile
+  repair", not a verified match (`subaddierouteDll_entrypoint_9`). It has to be
+  ported from the assembly.
+- `ncbafly_entrypoint_4`/`_5` decompiled to empty bodies, because the decompiler
+  dropped their contents.
 
 This supports the planned clean fork of the decomp as a reading aid
 ([R-2.1](RULES.md#2-source-of-truth)), with the matching code as the arbiter.
@@ -352,6 +439,131 @@ target for the differential fuzzing set-up in
 [R-7.2](RULES.md#7-verification). The RNG (`1EB5980`, two LCG streams) and the
 inflate decompressor follow.
 
+### 4.12 The real base classes are overlay libraries
+
+Most `ch` actors are thin specialisations of a few shared overlays. These have to
+exist as Rust types before the actors can be ported:
+
+| Library | Overlays | Role | Users |
+|---|---|---|---|
+| actor kit | `su/baddie/*` (24 TUs), `su/chase` | find, link, fade, audio cues, talk triggers, item exchange, route, skeleton, joystick control | 100+ `ch` TUs, core2 framework |
+| baddie AI | `su/coaster*` | walking and flying enemy state machines | hillbilly, goblin, pirate, bigfoot, warrior, 2D baddy, … |
+| door / switch kit | `ch/doormake`, `ch/door`, `ch/swit` | configurable door and switch | 50+ door and 40+ switch TUs |
+| exploder | `ch/exploder`, `ch/skeletonexplode` | break a model into debris | 56 TUs |
+| minigame shell | `su/bgame`, `su/multiscore`, `su/subgame` | session, scoring, rewards | most minigames |
+| dialog camera | `ca/pod`, `gc/dialog/camera` | conversation camera; copied by hand into several NPCs | ~150 TUs |
+| deferred spawns | `ch/bad/diesetup`, `ch/bad/dieDll` + `core2/1E7F4D0` | queue of delayed spawns, **max. 22 entries, the rest is dropped** | ~50 TUs |
+| option menu, zoombox | `gc/newoption`, `gc/zoombox` | menus and dialog boxes | warp pads, Chuffy, quiz, pause, game select |
+
+This answers Q-6: the "AI" of enemies is `enemies::ai`, built on
+`actors::framework::kit`.
+
+### 4.13 Player states come in families
+
+Every `bs` overlay has the same shape: groups of enter/update/exit functions,
+plus a getter that returns a four-slot handler table (exit, enter, update,
+interrupt). That maps directly onto the `PlayerState` trait from §4.2. Further
+patterns:
+
+- **Families share a session.** States of one family share a set-up that runs
+  once, while the player moves between the family's states
+  (`func_8009E77C`/`func_8009E74C`). They also share a scratch block at
+  `PlayerState+0x188` (`ba/statemem`). In Rust that is one state struct per family.
+- **Shared states are wrapped again and again.** `bs/drone` (12 sub-states,
+  dispatched through a data table), `bs/rest` and `ba/bounce` are wrapped by
+  dozens of families, which only add enter/exit hooks. In Rust they become
+  generic states over a `CharacterHooks` / `TransformationForm` trait.
+- **Each form has hooks,** selected by a "state class" id (0xC detonator … 0x11
+  large T-Rex). core2 also calls these hooks directly.
+- **Several overlays are near copies,** and each pair becomes one parameterised
+  module:
+  - `tntswim`/`vanswim`
+  - `kaz/paddle`/`mum/swim`
+  - `trexsmall`/`trexlarge`
+  - `blongleg`/`kaz/stilt`
+  - `eggass`/`egghead`
+
+### 4.14 Many actor TUs are data
+
+A large part of the `ch` overlays is a configuration of a shared kind:
+
+- Doors and switches: a flag, allowed forms and angles.
+- World entrance doors and train-station doors.
+- Breakables and TNT targets.
+- Mumbo spell targets: pad id, cast flag 0x9DE, done flag 0x9DF.
+- Near-identical twins: burger and fries stands, Boggy's kids, the two
+  shock-pad switches, the Mayan and Colosseum kickball.
+
+In Rust these become rows in typed tables for one generic kind, not separate
+modules. That shrinks the overlay code considerably.
+
+Many TUs also hold several actor kinds, one per ActorInfo getter (Weldar with
+body, torch, fuse boxes and head; Hoop Hurry; the quiz with five kinds). Each kind
+becomes its own trait implementation in a shared module.
+
+### 4.15 Camera modes and scripted cameras
+
+Every `nc/ba/*` overlay is a camera mode with the same layout (size getter,
+enter, empty exit, update on top of the `1EE9AB0` helpers). Fly, glide and bee
+share their chase logic, and submarine, swim and Talon Torpedo share the "tilt by
+thrust" maths. The "pod" family (`nc/pod`, `ca/pod`) holds the scripted cameras:
+dialog, fixed and node splines. The camera node database is `ca/db*` together
+with `core2/1E7EE40`. Which mode id belongs to which overlay is only in the data
+of the mode table `D_801247A0`.
+
+### 4.16 Map-mesh effects are one registry (Q-5)
+
+`id/world` and `id/worldmake` keep a registry of 0xA8-byte entries. The effect
+type is chosen by mesh-id range (101–2299, 16 types: bounce, flame, flash, glow,
+light, scroll, twinkle, water, wave, wibble, …). `vp/module` is a second plug-in
+family (light, wibble, flicker, glow, scroll). Actor models use the same effects
+through `core2/1EDED00`, and `core2/1EC6180` is one of the registry's types.
+
+The effects reach into gameplay: `id/bounce` launches the player, the `id/water`
+height is the floor for particles, and the `id/wibble` water level is set by
+actors in GI, CCL and Dippy's pool. **Decision:** `bt_game::world::mesh_fx`, with
+a two-phase update (`flash` reads `flasha`) and traits for world queries and the
+player. The generic vertex-group iteration (`gl/id`, `gl/idmake`) stays in
+`bt_render::model::mesh_groups`.
+
+### 4.17 Save data and the EEPROM layout
+
+The save system is six overlays (`gl/crc`, `gamedata`, `gamestore`, `savegame`,
+`obaldata`, `obalsettings`). The EEPROM layout is fixed: 2 × 0x80 for settings
+plus 4 × 0x1C0 for slots, which is exactly 16 Kbit. There are four physical slots
+for three visible files. A save writes the spare slot and then swaps the slot
+map. The game image starts with the magic `KHJC`, followed by tagged sections.
+`gl/crc` is a real save checksum, not anti-tamper. Its step function lies in the
+hand-written assembly at `core2/1EF0140`, so it has to be bit-exact.
+
+### 4.18 Replay mode and multiplayer branch everywhere
+
+Game mode 2 (`func_800D395C`) is the **Replay menu** (`gc/frontend`), which
+answers Q-8. About 30 boss and minigame overlays check it, and leave through
+`gcfrontend` entrypoints 9/10/11. Game mode 3 (`func_800D3948`) is multiplayer.
+Single-player and multiplayer branches (egg counts, health, scores) are copied
+into many states and minigames. A `MinigameMode::{Normal, Replay, Multiplayer}`
+parameter and a shared ammo/health provider avoid those copies.
+
+### 4.19 Hidden global state
+
+Several systems keep state in raw global blocks:
+
+- `D_80127194` is a per-map storage block. It holds the `co/sectionstor` table
+  (0x10B words), the warp lock (+0x42C) and minigame data (+0x434).
+- `D_8012762C` is the current level id.
+- `D_80127EF4`, `D_80127EF0` and `D_80127614` hold screen flashes, light tweens
+  and quiz state.
+- `D_80127610` holds credits state that survives warps.
+
+Many small actor state machines and counters live in bit groups of game flags
+(`func_800DA564`/`func_800DA7A8`). In Rust these become fields of `World`,
+`Session` or `Progress`, plus typed counters over flag ranges.
+
+Initialisation order is a contract. `gsworldDll` entrypoints 1/2 fix the order in
+which about 60 subsystems are set up and torn down per map. Like the player's
+update order (§4.1), it stays one explicit `World::load` / `Drop` sequence.
+
 ## 5. What is not ported
 
 A good part of the core exists only because of the N64. These functions are
@@ -364,7 +576,7 @@ recorded in the mapping, but have no Rust target or become trivial:
 | Memory-pressure handling | `1E83680`, part of `1E837B0` | No 4 MB limit. May return as an optional cache budget |
 | Decompression copies | `boot/1140.c` is a byte copy of `core1/1E33CF0`; `core2/1EF01E0` is a third inflate | One implementation in `bt_rom::compression` |
 | Double buffering of vertex sets, dcache writebacks, fill-rect z-clears | map model, sky, reflection | Backend concerns |
-| Anti-tamper and CIC | see §4.9 | Replaced by plain values |
+| Anti-tamper checks | see §4.9 | Replaced by plain clean-ROM constants (the values themselves are game data and stay) |
 | BSS placement units, padding | `core1bss*`, `core2bss*`, `core1bss2.c` | Byte-matching artefacts |
 
 ## 6. Open questions
@@ -372,41 +584,61 @@ recorded in the mapping, but have no Rust target or become trivial:
 These decisions are still to be made. Each one is described in more detail in
 the `open_questions` field of the TUs concerned.
 
-| # | Question | Options | Leaning |
+| # | Question | Options | Status / leaning |
 |---|---|---|---|
-| Q-1 | Where do cube props live? | `actors::framework` (as now) or `world::spatial`, which owns the cube grid | Grid and its storage in `world::spatial`, prop behaviour in `framework` |
-| Q-2 | One collision module or two? | `subsystems::collision` + `world::spatial` (as now) or one `collision` module | Decide when porting `1EA0210` |
-| Q-3 | Do particles belong in `bt_render`? | Particle *update* does raycasts, water lookups and plays sounds | Keep in `bt_render::particles`, get world queries through a trait |
-| Q-4 | Where does runtime animation live? | `bt_render::animation` (as now) or its own crate | Its own module is enough. Gameplay reads animation progress, so `bt_game` depends on it |
-| Q-5 | Map mesh effects (`1EC6180`, `1EC7E20`, `overlays/id/*`, `gl/id*`) | `world::scene` (as now) or `world::mesh_fx` | `world::mesh_fx`, once the overlays are mapped |
-| Q-6 | Does the actor framework need an `ai` module? | Perception and targeting queries (`1EE5DF0`, `1EE27C0`) | Wait for the `ch` overlays |
-| Q-7 | Frame layout and split-screen viewports | `bt_render::gfx` (as now) or `bt_render::frame` | `frame`, if `gfx` keeps growing |
-| Q-8 | Game mode 2 (`1EAD060`) | Looks like a replay or challenge mode, not confirmed | Check with `glrecord` (`1E831D0`) |
+| Q-1 | Where do cube props live? | `actors::framework` (as now) or `world::spatial`, which owns the cube grid | Open. Grid and its storage in `world::spatial`, prop behaviour in `framework` |
+| Q-2 | One collision module or two? | `subsystems::collision` + `world::spatial` (as now) or one `collision` module | Open. Decide when porting `1EA0210` |
+| Q-3 | Do particles belong in `bt_render`? | Particle *update* does raycasts, water lookups (`id/water`) and plays sounds (rain) | Open. Keep in `bt_render::particles`, get world queries through a trait |
+| Q-4 | Where does runtime animation live? | `bt_render::animation` (as now) or its own crate | Open. Its own module is enough. Gameplay reads animation progress, so `bt_game` depends on it |
+| Q-5 | Map mesh effects | `world::scene` or `world::mesh_fx` | **Answered:** `world::mesh_fx` (§4.16) |
+| Q-6 | Does the actor framework need an `ai` module? | Perception, targeting, navigation | **Answered:** `enemies::ai` on top of `framework::kit` (§4.12) |
+| Q-7 | Frame layout and split-screen viewports | `bt_render::gfx` (as now) or `bt_render::frame` | Open. `frame`, if `gfx` keeps growing |
+| Q-8 | Game mode 2 (`1EAD060`) | — | **Answered:** the Replay menu (§4.18) |
+| Q-9 | Are type-10 assets encrypted with the CIC key stream? | Port the CIC algorithm, or decrypt once at ROM import | Open. Needs the assembly of `_gldbDll_entrypoint_0`. Leaning: decrypt at import, in `bt_rom::crypt` |
+| Q-10 | Clean-ROM values of the anti-tamper checks | Compute from the ROM at import, or hard-code per ROM version | Open. Some values are known (§4.9), `D_80079D70+0x1EC` and the `gleeprom` word are not |
+| Q-11 | Where do Mumbo spell targets live? | `interactables::mumbo_pad::spells::*` (as now), the world, or `transformations::mumbo::spells` | Open. Spell casting in `transformations::mumbo`, targets as data rows of one interactable kind |
+| Q-12 | Which state of the screen transition is game logic? | `gc/transitionDll` turns off world update/draw, fades music and locks the player | Open. Split: logic in `world::transit`, drawing in `bt_render::effects` |
+| Q-13 | Does moved map geometry move its collision? | `volcanobits` and others move mesh vertices through `glid` callbacks | Open. Check in the map collision code (`1E97EF0`) |
+| Q-14 | Should `bt_game` be split into several crates? | One crate, or e.g. `bt_game_core` (framework, player, subsystems) + `bt_game_content` (actors, worlds) | Open. Decide once the framework traits exist |
 
-Three TUs are classified with low confidence: `1E7EC10`, `1EA4CD0` and `1EDD9C0`.
-Their users are mostly in overlays that are not decompiled yet.
+Low-confidence classifications: 3 core TUs (`1E7EC10`, `1EDD9C0`, and `1EA4CD0`,
+which the overlays reclassified as the Taxi Pack registry) and 35 overlay TUs.
+Most of the overlay cases are actors whose code checks no map id, so their world
+is inferred from flags, names or the overlay order.
 
-## 7. Overlays (preview)
+## 7. Overlays
 
-The overlays will be mapped once they are decompiled. Their name prefixes already
-show where most of them will go. **This table is preliminary.**
+All 851 overlay TUs (11,034 functions) are mapped in
+[`TU_MAP_OVERLAYS.md`](TU_MAP_OVERLAYS.md):
 
-| Prefix | TUs | Probable target |
+- **Confidence:** 486 high, 330 medium, 35 low.
+- **Splits:** 65 TUs are split across modules.
+- **Coverage of the source used:** 96 % of the overlay functions were available as
+  C. 389 functions were still assembly. 151 of those are rodata (`R_*`) and 238
+  are code, mostly in the `gz` debugger and in `ch`. They were placed by name,
+  position and callers, and are listed per TU as `asm_only`.
+
+Where the groups go:
+
+| Group | TUs | Main targets |
 |---|---:|---|
-| `ch` | 456 | `actors::{npc, enemies, bosses}`, `collectibles`, `interactables`, `world::environments` (by actor) |
-| `bs` | 105 | `actors::player::state_machine` states, `actors::transformations` |
-| `ba` | 57 | `actors::player` optional subsystems |
-| `nc` | 29 | `subsystems::camera` modes (including `nc/ba/*`, see §4.4) |
-| `su` | 58 | various subsystems, minigames, bosses |
-| `gc` | 32 | game control: `world::scene`, `subsystems::ui`, `session`; many have a thin `core2` wrapper they merge with |
-| `gl` | 25 | `subsystems::progress` (save data, flags, EEPROM), `paths`, `world::scene` |
-| `fx` | 17 | `bt_render::particles`, `subsystems::effects` |
-| `id`, `vp` | 23 | map mesh effects (Q-5) |
-| `sc` | 5 | `subsystems::ui` (HUD, info bar, radar) |
-| `gz` | 4 | `bt_platform::debug` |
-| `ml` | 2 | `bt_core::math` |
-| `co`, `an`, `seq` | 6 | `bt_audio::music` (themes), cutscene sequences |
-| `db`, `ca`, `gs`, `ge`, `in`, `pl`, `rt`, `tr` | 30 | to be checked |
+| `ch` | 456 | `actors::npc` (88), `world::environments` (80), `actors::bosses` (53), `subsystems::minigame` (44), `actors::enemies`, `interactables`, `collectibles` |
+| `bs` | 105 | `actors::player::states` (103), `actors::transformations` (40) |
+| `su` | 58 | `actors::framework::kit` (28), `subsystems::minigame`, `actors::enemies::ai` |
+| `ba` | 57 | `actors::player::*` (46), `actors::transformations` (10) |
+| `gc` | 32 | game control: `world::{spatial, manager, scene}`, `subsystems::{dialog, ui}`, `session::replay`; most merge with their core2 counterpart |
+| `nc` | 29 | `subsystems::camera` (29: modes and the pod family) |
+| `gl` | 25 | `subsystems::progress` (save system), `subsystems::paths`, `bt_render::model`, `bt_rom::verify` |
+| `fx` | 17 | `subsystems::effects` (presets), `bt_render::particles::weather`, `bt_render::sprite` |
+| `id`, `vp` | 23 | `world::mesh_fx` (§4.16) |
+| `db` | 11 | `bt_assets::model` (model file parts), `bt_render::model` |
+| `gs` | 8 | `actors::framework::props`, `bt_assets::level::stream`, `session::attract` |
+| `sc` | 5 | `subsystems::ui::infobar`, radar |
+| `ca` | 4 | `subsystems::camera::{node_db, pod}` |
+| `gz`, `in`, `co`, `an`, `seq`, `pl`, `rt`, `tr`, `ml`, `ge` | 17 | debugger, cutscene cues, audio themes, lighting, maths |
+
+By world: 486 TUs are not tied to one world (`global`). The rest are spread over
+the eleven worlds, the cutscenes and multiplayer.
 
 ## 8. How the mapping was made
 
@@ -422,10 +654,21 @@ show where most of them will go. **This table is preliminary.**
    target.
 4. The results were consolidated by hand: module names were unified, the player
    and rendering modules were given submodules, and the non-C units were added.
+5. For the overlays:
+   - Each decomp TU file had its `GLOBAL_ASM` lines replaced by the matched
+     functions from the author's local work. Functions still in assembly stayed
+     marked.
+   - The fact sheets were rebuilt with `extract_facts.py --overlays`, which also
+     resolves the `_<overlay>_entrypoint_N` trampolines.
+   - 34 batches were classified as before, with the module tree of this
+     document and the core mapping as the reference.
+   - The consolidation applied the decisions D-7 to D-10 and fed corrections
+     back into the core mapping (`1EA4CD0`, `1EC6180`, `1EC7E20`, `1EDED00`,
+     the units `1E358F0` and `1EF0140`).
 
-Every entry in `mapping/core.toml` records its evidence, its confidence and its
-open questions. Before a TU is ported, its classification should be checked
-again ([R-8.2](RULES.md#8-way-of-working)).
+Every entry in the mappings records its evidence, its confidence and its open
+questions. Before a TU is ported, its classification should be checked again
+([R-8.2](RULES.md#8-way-of-working)).
 
 ## Decision log
 
@@ -437,3 +680,8 @@ again ([R-8.2](RULES.md#8-way-of-working)).
 | D-4 | 2026-10-20 | The port is equivalent, not identical: verified by differential fuzzing, not byte-matching | accepted |
 | D-5 | 2026-10-20 | Rare's audio engine is ported faithfully. Only synthesis moves to the platform backend | proposed |
 | D-6 | 2026-10-20 | Behaviour-relevant rendering tricks (depth readback, render-to-texture, game-controlled frame pacing) are supported by the backend | proposed |
+| D-7 | 2026-10-20 | Overlay modules are given down to the leaf file. The overlay mapping records a `world` per TU | accepted |
+| D-8 | 2026-10-20 | `actors::transformations` holds every alternative player form, including Mumbo, Golden Goliath and Clockwork Kazooie. Banjo and Kazooie on their own stay in `player::states::{banjo, kazooie}` | proposed |
+| D-9 | 2026-10-20 | World-bound actors stay under their role (`actors::npc::chuffy`); their world is metadata, not a path segment. Only `world::environments::<world>` is ordered by world | proposed |
+| D-10 | 2026-10-20 | Shared actor helpers are `actors::framework::kit`; shared enemy AI is `actors::enemies::ai`; map-mesh effects are `world::mesh_fx` | proposed |
+| D-11 | 2026-10-20 | Anti-tamper results that the game uses become named clean-ROM constants; ROM-hidden tables are read once at ROM import | proposed |

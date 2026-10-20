@@ -8,7 +8,8 @@ architecture that still behaves exactly like the original.
 project is based on,
 [`Allomgie/banjo-tooie`](https://github.com/Allomgie/banjo-tooie), is still
 in its byte-matching phase: `boot`, `core1` and `core2` are fully decompiled,
-and the overlays follow.
+and the overlays follow. All TUs of both parts are already mapped onto the
+planned Rust architecture.
 
 ## Like the decompilation, this needs your ROM
 
@@ -22,14 +23,15 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Crates and modules of the port, what goes where and why, dependency rules, decision log |
 | [`docs/RULES.md`](docs/RULES.md) | Rules for the port (legal boundary, architecture, Rust code, naming, verification), with IDs so they can be cited |
-| [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every original translation unit and the Rust module it goes to (generated) |
-| [`mapping/core.toml`](mapping/core.toml) | The mapping as data: the source for `TU_MAP.md` |
+| [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every TU of `boot`, `core1` and `core2` and the Rust module it goes to (generated) |
+| [`docs/TU_MAP_OVERLAYS.md`](docs/TU_MAP_OVERLAYS.md) | The same for the 851 overlay TUs, by module and by world, with one page per overlay group (generated) |
+| [`mapping/core.toml`](mapping/core.toml), [`mapping/overlays.toml`](mapping/overlays.toml) | The mappings as data: the source for the TU maps |
 
 Regenerate `TU_MAP.md` after editing the mapping:
 
 ```sh
-python3 tools/gen_tu_map.py          # write docs/TU_MAP.md
-python3 tools/gen_tu_map.py --check  # fail if it is out of date
+python3 tools/gen_tu_map.py          # write the TU maps in docs/
+python3 tools/gen_tu_map.py --check  # fail if one is out of date
 ```
 
 (Python 3.11 or newer, no dependencies.) `tools/extract_facts.py` produces the

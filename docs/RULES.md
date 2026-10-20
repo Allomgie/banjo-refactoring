@@ -62,6 +62,11 @@ project) keeps its own rules.
   [`docs/DEVIATIONS.md`](DEVIATIONS.md), once that file exists. Bug fixes count
   as deviations, so they are switchable or at least recorded.
 
+- **R-2.4** Only verified functions count as the reference. A function that is
+  still assembly, a `NONMATCHING` variant, or a repaired partial match is ported
+  from the assembly (and from the matching C, once it exists). The mapping marks
+  such functions (`asm_only`, `open_questions`).
+
 ## 3. Architecture
 
 - **R-3.1** All crates carry the prefix `bt_` (directory `crates/bt-<name>`).
@@ -91,7 +96,7 @@ project) keeps its own rules.
   survive only as provenance (R-6.2).
 - **R-3.5** Original TU boundaries are not binding. TUs may be merged when they
   form one logical unit, and split when they mix concerns. Each merge or split
-  is recorded in `mapping/core.toml` in the same commit.
+  is recorded in the mapping (`mapping/*.toml`) in the same commit.
 - **R-3.6** Overlays are not loaded dynamically. The overlay mechanism (loading,
   relocation, the syscall trampoline table, defragmentation) is not ported.
   What the overlay entrypoints *did* becomes ordinary Rust items: a trait
@@ -142,13 +147,14 @@ project) keeps its own rules.
 
 ## 6. Provenance and documentation
 
-- **R-6.1** `mapping/core.toml` is the single source for which original TU and
-  which functions end up in which Rust module. `docs/TU_MAP.md` is generated from
-  it (`python3 tools/gen_tu_map.py`) and is never edited by hand.
+- **R-6.1** `mapping/core.toml` and `mapping/overlays.toml` are the single
+  source for which original TU and which functions end up in which Rust module.
+  `docs/TU_MAP.md`, `docs/TU_MAP_OVERLAYS.md` and `docs/tu_map/*` are generated
+  from them (`python3 tools/gen_tu_map.py`) and are never edited by hand.
 - **R-6.2** Each Rust module starts with a doc comment that says what it does
   and which original TUs or functions it ports.
 - **R-6.3** A port that changes the target module of a TU updates
-  `mapping/core.toml` in the same commit, and sets `status` on the entry
+  the mapping (`mapping/*.toml`) in the same commit, and sets `status` on the entry
   (`planned` → `in_progress` → `ported` → `verified`).
 - **R-6.4** Architecture decisions that are hard to undo (crate split,
   rendering approach, actor model) are recorded as short entries in
@@ -195,3 +201,4 @@ project) keeps its own rules.
 |---|---|
 | 2026-10-20 | First draft. |
 | 2026-10-20 | Added section 0 (equivalent, not identical); verification by differential fuzzing (R-7.2, R-7.2a). |
+| 2026-10-20 | Added R-2.4 (only verified functions are the reference); R-6.1 covers the overlay mapping. |
