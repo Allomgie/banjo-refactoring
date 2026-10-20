@@ -1,0 +1,302 @@
+{
+ "functions": [
+  {
+   "function": "func_808004D4_chbiggafoot",
+   "tu": "overlays/ch/biggafoot.c",
+   "what": "Biggafoot's ActorInfo message handler. On message 0x3D it locks the player, spawns the secondary actor 0x44E at his hand, and sends it in a lerp from his position to a point in front of him and 60 units up (duration = distance/1600), with camera pods 0x23/0x5A. The other messages handle the warning dialog 0x12B1 (0x3F), defeat flag 0x1CC on cutscene 0x50 (0xB), morph/anim-done (0x1F, 0x2E -> func_80800840), the dialog camera (0x52) and a camera-pod check (0xE).",
+   "module": "bt_game::actors::enemies::biggafoot",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "switch on msg 0xA..0x52 (jtbl_80800F0C): func_80108528(0x44E, pos, yaw, &self) with mutual link via actor+0x3C, target +0x18/+0x28, time func_800EEAD4(..)/1600 stored at +0x24/+0x58; _capod_entrypoint_2(0x23)/_6(0x5A,0x30); func_800F7F98 player lock; _subaddiedialog_entrypoint_11(0x12B1,0xE,..,0xA8); func_800DA544(0x1CC)+func_800FFAB0 on msg 0xB arg 0x50; _dbmorph_entrypoint_3; _gcdialogcamera_entrypoint_3(D_80801188).",
+   "porting_note": "Partial in nonmatchings is structurally right (all 8 cases, same calls); returns 0/1/3/4 are message replies, which become a reply enum. It shows the second ActorInfo (0x44E) is the object Biggafoot throws, not an independent actor."
+  },
+  {
+   "function": "func_80800738_chbilldrillplate",
+   "tu": "overlays/ch/billdrillplate.c",
+   "what": "Message handler of the bolted plate. Message 0x49 (cutscene event whose id matches the map-table entry) plays the lift-off animation, jingle 0x10 and camera pod if the table flag is set, otherwise the 'still bolted' animation. Message 0x95 (map setup) links the plate to its partner actor from the table (+0x10), sets its model (+6), and positions plate and child at the open or closed height from the flag.",
+   "module": "bt_game::interactables::bill_drill_plate",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80801020 (per-map table) fields +6 model, +8/+0xA camera-pod ids, +0xC flag, +0xE cutscene, +0x10 partner actor id, +0x12 byte (if set: _subaddieDll_entrypoint_0 setup); func_800DA298(flag), func_800FC660(0x10), _capod_entrypoint_13(..,0x900), func_80800978 (4 x actor 0x473 bolts), _subaddielink_entrypoint_0/1/4, _subaddiefind_entrypoint_0, _glcutDll_entrypoint_19, func_80103140 set-model.",
+   "porting_note": "Experten partial is close (same branches and calls). Uses the same map-table row type as func_80800FCC/func_80801020."
+  },
+  {
+   "function": "func_808000B8_chboggyboy",
+   "tu": "overlays/ch/boggy/boy.c",
+   "what": "Per-frame update of the boy kid (Moggy). Its state machine: 1 idle until talked to, 2 wander a route (subaddierouteDll) with footsteps and wall turn-backs, 3 turn, 4 face the player, 5/6 walk to the stored home point and then start the spline path home (state 7), 14 a fade fx. It also plays expression blinks, two step/idle sounds keyed on animation 0x243, and the deflect push-out.",
+   "module": "bt_game::actors::npc::boggy_kids::boy",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "state = actor+0x72>>10 (jtbl_80800B10); _subaddiedialog_entrypoint_8(.., D_80800D00, D_80800C00, 3); _subaddierouteDll_entrypoint_6/4/7; func_8010B990(.,0x1305)&4 wall hit; func_800DC178 random timers; func_801058C4/func_80105BAC spline path start; _subaddiefx_entrypoint_0/1; func_801022E4()==0x243 + _subaddieaudioquick_entrypoint_2; _sudeflect_entrypoint_0(100,50,10).",
+   "porting_note": "Nonmatchings partial is readable and complete. States 1-6 are instruction-for-instruction the same as girl's func_808000A8 (only the final state differs: 14 fx fade vs 15 item hand-over), so port one generic BoggyKid update in boggy_kids::common with a per-kid hook."
+  },
+  {
+   "function": "func_808005AC_chboggyfatboy",
+   "tu": "overlays/ch/boggy/fatboy.c",
+   "what": "Groggy's ActorInfo message handler (slot +0x40 of D_808011DC). Message 0xB8 returns the dialog id for talking: 0x1091 or 0x110F before feeding, depending on a player mask; 0x1092 or 0x1093 depending on whether the food item 0x3CA is carried; 0x1096 after flag 0xBB. Message 0x30 returns 3 minus the number of returned kids; 0x95 sets the talk bit from flag 0xBA. The rest dispatch dialog and animation callbacks (0x29, 0x2A, 0x2E, 0x3E, 0x44), an eating sound plus delayed sfx 0x525 (0x2D), and the dialog camera (0x52).",
+   "module": "bt_game::actors::npc::boggy_kids::groggy",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_8080106C base 0x29: 0x29->func_80800F40, 0x2A->func_80800FAC, 0x2D->_subaddieaudioquick_entrypoint_2+func_800C9C70(0x525,..), 0x2E->func_80800808, 0x30->3-func_800DA980(0x8C,3), 0x3E->func_80800AF0, 0x44->func_80800C5C, 0x52->_gcdialogcamera_entrypoint_3(D_80801234); 0xB8: func_800DA298(0xBA/0xBB), func_80800FE0(0x3CA), func_800F64A4(player,0x200).",
+   "porting_note": "Experten partial has the wrong switch layout (0xB8/0x95 placed wrongly, a stray 0x96 case); port from the asm. Reply values are dialog ids -> Message/Reply enums."
+  },
+  {
+   "function": "func_808000A8_chboggygirl",
+   "tu": "overlays/ch/boggy/girl.c",
+   "what": "Per-frame update of the girl kid (Soggy). It first clears the talk-enable bit (+0x74 bit 0x40) once flag 0xB9 is set, the food item 0x3CB is carried, and the player is more than 800 units away. Then it runs the same 1-6 state machine as the boy (idle, route wander, turn, face, walk home and start the spline path), plus state 15: take the item (su/baddie/item), say dialog 0x1090, and go to state 4.",
+   "module": "bt_game::actors::npc::boggy_kids::girl",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800DA298(0xB9), func_80800B5C(0x3CB) inventory check, func_8010CAC0(pos,0x320); jtbl_80800BB0 states 1..6,15; _subaddieitem_entrypoint_3 + _subaddiedialog_entrypoint_11(0x1090,0xE,..,0x3B); same routeDll/func_8010B990(0x1305)/func_801058C4 calls as the boy.",
+   "porting_note": "Nonmatchings partial is readable and matches the asm control flow. Shares the update body with boy.c (see there)."
+  },
+  {
+   "function": "func_80800030_chboilerboss",
+   "tu": "overlays/ch/boiler/boss.c",
+   "what": "Old King Coal's init. It despawns him (and turns the intro text off) if he is already defeated and no cutscene is running; otherwise it sets health 50 and the model part flags, starts path and expression, and collects the arena points of the 0x3DA markers (sub-id 50+i). With the retry flag 0x179 set, the fight starts directly: the player is placed, func_8080238C(0xF9E,0x10F) runs, and the state is 4. Otherwise the player is locked into the intro (aim/look at the boss via func_8010D5DC, distance 300), the intro text runs, and the intro state 0x13 starts.",
+   "module": "bt_game::actors::bosses::old_king_coal",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800DA524(0x670), func_800DA298(0x86 defeated / 0x179 retry), _glcutDll_entrypoint_20, _chintrotext_entrypoint_2(1), func_800FFAB0, actor+0x5E=0x32, func_80105A9C/func_80105BAC, _suexpression_entrypoint_7(1,0x42), _gccubesearch_entrypoint_9(0x3DA,&list,2) into data+0x68 (12-byte stride), player API func_800F608C/F8294/F497C/F49A8/F49D4(func_8010D5DC)/F4A58(300.0), func_80800F34(4), func_808027E4(0x13,0x20,0).",
+   "porting_note": "Experten partial is close but drops the actor argument of func_80100094 and mis-types some bitfields; take the bit layout of ActorInfo+0x2A from the asm."
+  },
+  {
+   "function": "func_808008B0_chboilerboss",
+   "tu": "overlays/ch/boiler/boss.c",
+   "what": "Old King Coal's message handler. Message 0xB (cutscene events) handles the defeat cutscene: in Replay mode it exits to the replay menu, otherwise it moves to state 0x14 and broadcasts to actor 0x46D (case 8); it also covers the end and despawn cases 0x13/0x14. Further messages: hit reactions (0x3D, 0x3F, 0x40), morph and anim callbacks (0x1F, 0x2E), player push (0x32), the dialog camera (0x52), dialog replies (0x57), 0x90, music restore (0x95), the replay-mode dialog (0x96, id 0xCEB) and resume-after-pause (0x9F, back to state 4).",
+   "module": "bt_game::actors::bosses::old_king_coal",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_808028C4 base 0xB; func_800D395C (game mode 2 = Replay) + _gcfrontend_entrypoint_10; func_80101180(0x46D,7,0); func_80801584/func_80800D50/func_80800E90 hit handlers; func_800F8300(player,2,pos); _gcdialogcamera_entrypoint_3(D_80802AA0); func_80802690(lo16,hi16); func_800FDC28(0/1) music; func_8080221C(0,5).",
+   "porting_note": "Nonmatchings partial is semantically complete; it does not match only because of the 'early jtbl index' scheduling family. One of the ~30 §4.18 Replay branches."
+  },
+  {
+   "function": "func_80800080_chbonfirecavern",
+   "tu": "overlays/ch/bonfirecavern.c",
+   "what": "Bonfire message handler. Message 0x3F (hit by another actor; it acknowledges with msg 0x92 if the sender wants that) puts the fire out: if it was burning (state 2) it plays a hiss and a smoke particle burst, then goes to state 1, turns off collision and starts a 6 s timer, after which the update relights it. Message 0x40 relights it at once (state 2). All other messages go to the shared fire handler _chfirefx_entrypoint_5.",
+   "module": "bt_game::world::environments::terrydactyland::bonfire",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "branches on 0x3F/0x40; sender+0x18 bit0 -> func_8010114C(sender,0x92,0); func_80101FDC(1/2); _subaddieaudioquick_entrypoint_2(D_808002A0); func_800BABB8(0,pos,0,1.0,D_80800248) particles; func_8010A570 collision off; actor+0x24 = 6.0f (countdown used by update func_80800190); tail call _chfirefx_entrypoint_5.",
+   "porting_note": "Experten partial is close (control flow and calls right). The fire can be extinguished temporarily, which answers the old open question."
+  },
+  {
+   "function": "func_80800190_chbounce",
+   "tu": "overlays/ch/bounce.c",
+   "what": "Spawn/launch function of the bounce system. For bounce kind N (row of D_80800FE0, 0x24 bytes) it spawns 'count' actors: the first may reuse a passed source actor, and id 0x229 means a random drop via func_80800078. It attaches a 0x34-byte bounce block to each and spreads them evenly around 360/count degrees (running angle in D_8012716C+0x1C). Each gets a random initial velocity from the row's min/range fields. Row flag 0x400 aims along a given direction instead, flag 0x20 uses a fixed yaw, and flag 0x200 copies the speed into the path component.",
+   "module": "bt_game::subsystems::physics::bounce",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80108474 spawn-by-id, func_80106790 handle->actor, func_80100074(actor,2,0x34)+func_80100094(actor,2) local block, func_800DC178 random ranges from row s16 fields +0xE..+0x18, func_800EFA4C/func_800EF934/func_800EEB9C vector setup, alternating sign D_808014A8 for lateral spin, func_80105494 path component, D_8012716C+0x20 one-shot speed multiplier (reset to 1.0).",
+   "porting_note": "Experten partial is a rough reading aid (wrong offsets around D_8012716C+0x24/0x26, missing return of the last spawned actor): port from the asm. Row type -> BounceParams; the global D_8012716C fields -> BounceSettings."
+  },
+  {
+   "function": "func_80800308_chbouncycastle",
+   "tu": "overlays/ch/bouncycastle.c",
+   "what": "Message handler of the castle actor. Message 0x49 with cutscene event 0x20 starts the inflation (state 2, animation speed, camera pod 0x2830). Message 0xB with event 1 ends the cutscene camera and queues message 0x3D to its own group (func_80108B04, deferred spawn queue). Message 0x3D then spawns the jump pad actor 0x210 at the stored point with yaw and parameter, with an appear effect.",
+   "module": "bt_game::world::environments::witchyworld::bouncy_castle",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "msg 0xB/0x49/0x3D; _capod_entrypoint_14, _capod_entrypoint_13(..,0xA,0x2910)/(..,1,0x2830); func_80108B04(self,0x210) -> chbaddiesetup deferred msg 0x3D; func_80102424(2), func_80101EE4(0.216); func_80108528(0x210, data+4, data+0x14, ..) and param data+0x10 into actor+0x76; _chappearfx_entrypoint_1(0x22,1,1.0).",
+   "porting_note": "Experten partial is close. 0x210 is the shock-jump pad also spawned by castleshockpadswit.c, which supports the existing merge_with."
+  },
+  {
+   "function": "func_80800000_chcanarymarycage",
+   "tu": "overlays/ch/canarymarycage.c",
+   "what": "'Set state' of the cage. It sets the animation and state, then applies side effects. State 3 (broken open) puts every live player within 420 units of a point into a scripted walk to a second point (speed 200, look-at callback func_8010D5DC) and counts them; with none it goes straight to state 4. State 4 sets save flag 0 bit 1 (cage broken) and turns the cage's collision off.",
+   "module": "bt_game::interactables::canary_mary_cage",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80101FDC(actor,state); loop over 8 player slots func_800F6438/func_800F5A00, func_800EFFB4(pos,420.0,D_80800610) sphere test, player API func_800F497C/F49A8/F4A00/F49D4(func_8010D5DC,marker)/F4AC0(D_8080061C,200.0); counter in actor+0x79 bits 4..7; recursive call with 4; func_800DA3B8(0,1) = FLAG0_001 cage broken; func_8010A570.",
+   "porting_note": "Experten partial has the right shape but is missing the state argument (a1 passes straight through to func_80101FDC). The player-walk part should go through the player API, not raw func_800F4xxx."
+  },
+  {
+   "function": "func_80800D90_chcoderoombits",
+   "tu": "overlays/ch/coderoombits.c",
+   "what": "Starts or retriggers the glow of one letter cell. The cell state lives at data+0x20+i*0xC as {f32 timer, s32 state}. An idle cell (0) goes to state 1 with timer 0. A cell that is fading out (state 3, 0.6 s) goes back to state 1 with the timer remapped to 0.2*(remaining fraction), so the glow does not jump. Cells in state 1/2 are left alone.",
+   "module": "bt_game::subsystems::cheats::code_chamber",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80100094(actor,0) + idx*0xC + 0x20/0x24; constants R_8080115C=0.6, R_80801160=0.2; called from func_8080052C with letter index-1.",
+   "porting_note": "Pure state access, tiny. The experten partial loses the base pointer (new_var uninitialised); write it from the asm as a LetterGlow::trigger()."
+  },
+  {
+   "function": "func_808002B8_chcollballcontrol",
+   "tu": "overlays/ch/collballcontrol.c",
+   "what": "Message handler of the kickball match controller. Message 0x2E handles dialog results: 0x127A starts the round (music, round timer, first ball wave, state); 0xCEB ends the match, either to the Replay menu or by warping to the current map or the HFP lobby 0x12D. 0x12CC/0x12CD check and store the score in the minigame record table (slot 0x91+round), and 0x12D1/0x12D2 exit. Message 0x30 answers dialog queries (score, record); 0x3D spawns balls; 0xE plays the round intro dialog 0x12C7+round; 0x49 runs the first-time camera (flag 0x41F+round) or, in multiplayer mode (mode byte 4), _subaddiemulti_entrypoint_4.",
+   "module": "bt_game::subsystems::minigame::kickball::colosseum",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "msgs 0xB/0xE/0x2E/0x30/0x3D/0x49; data+0x39 mode 0..2 rounds, 4 = multiplayer; _gcgoto_entrypoint_1(0x12D,5) / (func_800EA05C(),1); func_800D395C + _gcfrontend_entrypoint_10/11; func_800D2054/func_800D211C(0x91+round, score+0x3E80) minigame records; func_800CE8D8/func_800CE88C timer slot 0; func_800FDC28(0xF); func_808001B8 ball spawner; func_800DA9E4(0x41F+round) FTT; _subaddiemulti_entrypoint_4(0).",
+   "porting_note": "Nonmatchings partial is semantically complete (fails only on the 'early jtbl index' scheduling family). It is the controller's message handler, not init or round setup."
+  },
+  {
+   "function": "func_80801A04_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Gruntilda's message handler. Message 0x49 spawns the Hag 1 machine (actor 0x203) and links the two actors both ways via actor+0x3C. 0x95 runs the map setup (func_80801DE0), 0x2E/0x2F the dialog callbacks, and 0x40 the egg-hit damage (func_80806DC4, or func_808086E8 in the other phase). 0x3D dispatches on its argument to the attack spawners; 0x9F switches all lamps off and picks the next phase; 0x96 shows the Replay-mode dialog 0xCEB. Expression, skeleton, deflect and other callbacks cover 0xB, 0x1F, 0x20, 0x29, 0x2A, 0x52, 0x57, 0x8D, 0x90, 0x9C, 0xA2 and 0xB5.",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "two jtbls (base 0xB, 77 entries; base 0x8D, 41 entries) plus a nested one for msg 0x3D; func_801084B0(0x203,&self) + mutual +0x3C link; func_80801DE0, func_80803694, func_808039C0, func_80806DC4/func_808086E8, func_80807304/func_80807E3C/func_808085E0, func_80805448(hag1,i,0), func_800FDC28, func_80803BE8(0x47/0x48), func_80803660(0xCEB,0x46), _suexpression_entrypoint_7/8, func_80802298+func_80101074(B_8080A300).",
+   "porting_note": "Experten partial is garbage (enumerated case labels, no bodies); the nonmatchings partial has the right message ids but wrong bodies in several cases. Port from the asm. It confirms Hag 1's actor id 0x203 and that Grunty spawns it. Goes to hag1::grunty."
+  },
+  {
+   "function": "func_80803E84_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Per-frame update of Hag 1's engine component, called from the machine update func_808023D8. Engine states: 1 start-up (loop sound for 1.4 s), 2 running, 3 idle loop, 4 shut-down sequence (func_80804450, timed backfires). While running, the engine loop's pitch and volume follow the machine speed (actor+0x24, 0..350); random backfire sounds play, and exhaust smoke comes from bone 7 every other frame (more while the backfire counter runs). At the end it updates the tread texture animation speed (func_80804140).",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "data+8 engine state, +0xB/+0xC/+0xD sound-loop handles via _subaddieaudioloop_entrypoint_7(D_80809FB0/FC0/FD0), func_800D9078(data+0x10) start timer -> func_808041E4(2); func_800F10B4 remaps of actor+0x24 over 0..350 into pitch 0.85..1.1 and volume; func_800C31DC/func_800C3058; func_800D90A4 random timer + _subaddieaudioquick_entrypoint_2(D_80809F44); func_8001210C(1) frame parity + func_808043D8 (bone-7 smoke, D_80809F3C/F40); func_80804680; func_80804140 (sprite animator speed).",
+   "porting_note": "Experten partial reads the state from an uninitialised local and drops the sound-loop handle updates; port from the asm. Component group 80803E10/80803E84/808040D8/80804140/808041E4/80804450 = HagEngine in hag1::machine."
+  },
+  {
+   "function": "func_80804AC8_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Drill contact check, run by the drill-spin component func_808047A8 while the drill spins (arg 1 in spin states 1/2). Each live player with status bit 0x10000000 set gets a hurt/knock-back interrupt (0x20, kind 6) from the nearest point of a segment from the machine to a point 1300 units ahead and 275 up. Grunty is then told to hold (func_808062B8 sets her 2 s timer and the machine's speed to 0).",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "medium",
+   "evidence": "loop over 8 player slots: func_800F6438 (exists), func_800F6478 (alive/active), func_800F581C & 0x10000000; func_800EF1B8(pt, yaw actor+0x48, 1300.0), +275.0 on Y (R_80809B90/R_80809B94); func_800F018C closest point on segment; func_800F7A2C(player,6,pt) (interrupt 0x20); func_808026F8 (linked Grunty) -> func_808062B8.",
+   "porting_note": "Experten partial is wrong (garbled vector ops, passes the loop index as a pointer). The meaning of player status bit 0x10000000 (touching the drill / in contact) is not confirmed. Goes to hag1::machine (drill component)."
+  },
+  {
+   "function": "func_80804D44_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Per-frame update of Hag 1's four lamps (paired with init func_80804C28 and free func_808053BC). It ticks the shared timer at data+0x28. Lamps in state 1 (on) get a random brightness 1..5 each frame; lamps in state 2 (flickering) are dark half the time and switch off when their own timer runs out. For each lamp with a z-buffer probe, the probe moves to the lamp bone (bone ids D_8080A058). It then refreshes collision (func_808056F8) and the point lights (func_808057D0), and keeps a buzz sound loop running while any lamp is lit.",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "4 records of 0x1C bytes at data+0x34 (state s16 +0x34, brightness +0x36, timer +0x38, pos +0x3C, probe id +0x48); func_800DC128(1,5), func_800DC298(0.5,1) RNG; func_80805960 set brightness; func_80805448(i,0) on timeout; _subaddieskeleton_entrypoint_2 + func_800E8830 (bt_render::occlusion probe position); _subaddieaudioloop_entrypoint_7(D_8080A040) at data+0x24.",
+   "porting_note": "Experten partial is close (structure right, a few bogus externs). Becomes HagLamps::update in hag1::machine; needs bt_render::occlusion (§4.8)."
+  },
+  {
+   "function": "func_80804FE4_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Draws the halo of one lamp, called from the machine draw func_80804EFC for every lamp that is not off. It reads the lamp's z-buffer probe for this viewport (visible, hidden, or off-screen with screen x/y). Near the screen edges (-30..0 and 304..334 in x, -30..0 and 228..258 in y) it fades the alpha, smooths it as (old+target)/2, and when the halo is visible it draws the halo model (asset 0x954) at the lamp position with that alpha and the lamp brightness as model part.",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800E8918(probe, func_800A89F8(viewport), 0, &screen) returns -1/0/1; edge fades via func_800F10B4; alpha at record+0x49, 'drawn' flag +0x4A; func_800E3A58 (camera rotation), func_800DF830(0)/func_800DF744(1, brightness)/func_800DF410(alpha), func_800DE498(gfx, pos, rot, scale, 0, func_800D674C(0x954)).",
+   "porting_note": "Experten partial captures the fade thresholds but its control flow is tangled; port from the asm. This is the 'light halos' use of z-buffer probes in §4.8; the probe result is one frame late and per viewport (split screen)."
+  },
+  {
+   "function": "func_80805448_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Sets lamp i to a state: 0 off (brightness 0, halo alpha cleared, lamp bit set in the model-part mask), 1 on (random brightness, lamp bit cleared), 2 flicker (random brightness, timer 0.8-1.2 s). Then it counts the lit lamps, stores 'any lamp lit' at data+0x25, refreshes the collision gate (func_808056F8), and sets or clears ActorInfo flag bit 4 (in the +0x28 word) on the machine.",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "record state at data+0x34+i*0x1C; func_80805960 brightness; per-lamp bitmask D_8080A068[i] into ActorInfo+0x18 bits 1..4 (lamp model parts); func_800DC178(0.8,1.2) -> +0x38; count loop of 4 x 0x1C; ActorInfo+0x2A bit 4; called by Grunty (msg 0x9F) and by the lamp update.",
+   "porting_note": "Experten partial is close but scrambles the bitfield shifts; take the ActorInfo bit positions from the asm. Lamp on/off as a typed LampState enum."
+  },
+  {
+   "function": "func_808057D0_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Point-light sync for the four lamps, called from the lamp init and every lamp update. Each lamp's dynamic point light is enabled only when the lamp is in state 1. Lit lights are moved to the lamp position and their colour alternates every frame between two entries of D_8080A06C (frame counter parity), which gives the flicker colour. It is not an init helper.",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800C8FE0(light, on), func_800C8CB8(light, data+0x3C+i*0x1C), func_800C8E84(light, D_8080A06C[func_8001210C(1)]) (bt_render::lighting point lights from 1EA1DA0); light handle at record+0x30.",
+   "porting_note": "The nonmatchings partial is correct C (a straightforward loop)."
+  },
+  {
+   "function": "func_808066A0_chdiggerboss",
+   "tu": "overlays/ch/digger/boss.c",
+   "what": "Drives one Grunty attack round, called from several phase states. It shows Grunty's remaining hits in HUD counter 0x10A and steps a sub-state at data+0x5C: fire spell projectiles (actor 0x4F2) from bone 0x1E at the target player and count the volleys; give vulnerable windows with timers; wait until all 0x4F2 actors are gone; then trigger a player interrupt (0x8E on the slot found by _plsu_entrypoint_1(0x11)) or end the round. It returns 0 while running, 1 when the round ends without enough hits, and 2 when the hit target (data+0x69) is reached.",
+   "module": "bt_game::actors::bosses::hag1",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800D2498(0x10A, data[2], 0) HUD counter; switch on data+0x5C (jtbl_80809BC8, states 1..11); func_80806D84 (linked projectile), _subaddieskeleton_entrypoint_0(0x1E) + func_8010108C(proj, 0xA, target<<16|anim); _subaddiefind_entrypoint_2(0x4F2); func_80108B04(self,0) deferred msg 0x3D; func_80109FE8 vulnerability toggle; _plsu_entrypoint_1(0x11) + func_800F7B9C(p,0x8E); func_80806F8C/func_80806EE4 on success; egg damage (func_80806DC4, egg kinds 0x26C-0x26F = 1/2/2/3 hits) lowers data[2].",
+   "porting_note": "Nonmatchings partial is semantically readable (the switch is right). Returns -> enum AttackOutcome {Running, Failed, Succeeded}. The character id 0x11 sought by _plsu_entrypoint_1 is not named yet."
+  },
+  {
+   "function": "func_80800118_chdiggergroundgen",
+   "tu": "overlays/ch/digger/groundgen.c",
+   "what": "Picks the next landing point and starts the next throw once the previous minion is gone. The point is in a random direction at least 30 degrees away from the direction to the player, 300-500 units from the generator, and must lie inside the generator's zone (retry until it does). The floor height comes from a map ray. The point is stored as the target, msg 0x3D is queued to itself through the deferred spawn queue (func_80108B04), and the generator goes to state 2 with a 0.85 s flight timer.",
+   "module": "bt_game::actors::bosses::hag1::minions::spawner",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_8010CD28 (yaw to cached player), func_800DC0C0()*360 + func_800F2094 >= 30 rejection loop, func_800DC178(300,500), func_800EF1B8; func_800CC338(pt, (actor+0x70>>25)-1, 0) zone test; func_800BEF00 ray +200..-200 floor; target at data+8; func_80108B04(self,0) -> msg 0x3D -> func_808002C4 spawns 0x131; func_80101FDC(2); actor+0x58 = 0.85 (R_808004E0).",
+   "porting_note": "Experten partial has the loop shape but mangles the float regs; port from the asm. Uses the §4.12 deferred-spawn queue (max 22 entries), so a spawn can be dropped when the queue is full."
+  }
+ ],
+ "tu_updates": [
+  {
+   "tu": "overlays/ch/biggafoot.c",
+   "summary": "Biggafoot, the big-footed brute in Hailfire Peaks. He stands near his marker, warns the player in dialogs (0x12B1/0x12B2), charges and stomps when the player comes within 800 units, then runs off along a path. On message 0x3D he locks the player and throws the second actor kind (actor 0x44E, entrypoint_1): it flies from his hand to a target point over distance/1600 s and explodes there.",
+   "open_questions": "Whether Biggafoot counts as an enemy or a mini-boss is a naming choice. What actor 0x44E looks like (rock, snowball) is not visible in the code.",
+   "note": "func_808004D4 is the message handler. It spawns actor 0x44E (the second ActorInfo) as a thrown projectile, so the second actor's role is now known."
+  },
+  {
+   "tu": "overlays/ch/billdrillplate.c",
+   "open_questions": "",
+   "note": "func_80800738 is the plate's message handler: cutscene-done lift-off (0x49) and map setup with partner link (0x95). Nothing open remains."
+  },
+  {
+   "tu": "overlays/ch/boggy/boy.c",
+   "open_questions": "Which kid 'boy' is comes only from FTT flag 0xB8 (FTT_WW_MOGGY) and the flag names in gameflags.h; not cross-checked in game.",
+   "note": "func_808000B8 is the per-frame update. States 1-6 are identical to girl.c's func_808000A8, which strengthens the merge with girl/fatboy/kids into one BoggyKid type; the boy also uses su/baddie/routeDll (route wander) before the spline path home."
+  },
+  {
+   "tu": "overlays/ch/boggy/fatboy.c",
+   "open_questions": "",
+   "note": "func_808005AC is confirmed as Groggy's message handler: talk dialog ids (0xB8), returned-kids count (0x30), and dialog/anim/camera callbacks."
+  },
+  {
+   "tu": "overlays/ch/boggy/girl.c",
+   "open_questions": "Flag naming (girl = Soggy, boy = Moggy) comes from gameflags.h and was not cross-checked against the game.",
+   "note": "func_808000A8 is the per-frame update, as guessed. It shares states 1-6 with the boy; state 15 is the item hand-over (su/baddie/item) with dialog 0x1090."
+  },
+  {
+   "tu": "overlays/ch/boiler/boss.c",
+   "open_questions": "What func_8080238C(0xF9E/0xFA8/0xCEB, ...) starts exactly (dialog or music cue), and which actor 0x46D is (broadcast on defeat, likely the jiggy or the exit).",
+   "note": "func_80800030 is the init (defeated check, health 50, arena markers 0x3DA, retry-flag skip of the intro). func_808008B0 is the message handler, including the Replay-mode exit."
+  },
+  {
+   "tu": "overlays/ch/bonfirecavern.c",
+   "summary": "A bonfire actor in Terrydactyland's Bonfire Caverns built on the shared fire effect (ch/fire/fx): flames are sized by actor scale and parameter. A hit (message 0x3F) puts the fire out for 6 s, with a hiss, smoke and collision off, and the update then relights it; message 0x40 relights it at once. Other messages go to the shared fire handler.",
+   "confidence": "high",
+   "open_questions": "Which actors or attacks send message 0x3F (for example ice eggs or a water attack) is not visible in this TU.",
+   "note": "func_80800080 is the message handler. It shows the fire can be put out temporarily."
+  },
+  {
+   "tu": "overlays/ch/bounce.c",
+   "open_questions": "",
+   "note": "func_80800190 is the spawn/launch function: kind table row, count, even angular spread, random velocity ranges, flags 0x20/0x200/0x400, random-drop id 0x229. This answers the velocity-formula question."
+  },
+  {
+   "tu": "overlays/ch/bouncycastle.c",
+   "open_questions": "The roles of the other descriptors (entrypoint_1..3) are only partly clear.",
+   "note": "func_80800308 is the castle's message handler: inflation on cutscene event 0x20, end-of-cutscene deferred spawn, and the spawn of jump pad 0x210 (shared with castleshockpadswit.c)."
+  },
+  {
+   "tu": "overlays/ch/canarymarycage.c",
+   "open_questions": "",
+   "note": "func_80800000 is confirmed as the set-state function. State 3 walks nearby players (420 units) to a cutscene spot; state 4 sets FLAG0_001 and turns collision off."
+  },
+  {
+   "tu": "overlays/ch/coderoombits.c",
+   "open_questions": "The R_808010xx/R_808011xx entries are .late_rodata float blocks after the code, not functions. The frontend ids passed to _gcfrontend_entrypoint_9 are not named yet.",
+   "note": "func_80800D90 is confirmed as 'start/retrigger the glow of one letter cell', with a smooth restart from the fade-out state."
+  },
+  {
+   "tu": "overlays/ch/collballcontrol.c",
+   "summary": "Hailfire Peaks Colosseum kickball, in three parts that all build on the shared su/kickball overlay, like the MT version ch/stoneballcontrol.c. The match controller spawns balls of three kinds at random arena positions and runs the round timer and scoring via su/multiscore. Its message handler adds the intro text and dialog flow, the minigame record table (slot 0x91+round), per-player kick setup, and the exit: back to the Replay menu or a warp to MAP_12D_HP_KICKBALL_LOBBY. Mode byte 4 is a multiplayer branch through su/baddie/multi. The kickball actors rise in, are carried, kicked and burst or fade (kinds 0x42/0x43/0x44, with special bursts). The AI kicker actors chase and kick balls.",
+   "open_questions": "Which ball kind is fire, ice or normal is not confirmed. Which multiplayer map uses mode 4 is not checked.",
+   "note": "func_808002B8 is the controller's message handler (dialog results, record check, round start, exits), not init. Its mode-4 branch (_subaddiemulti_entrypoint_4) shows the overlay also serves a multiplayer mode."
+  },
+  {
+   "tu": "overlays/ch/digger/boss.c",
+   "open_questions": "Is the 0x50A actor ch/digger/bossdeflect? (likely, not proven). What are actor 0x4FF and the 2-bit counter flag3 0xA4F exactly? What does player status bit 0x10000000 mean in the drill-contact check (func_80804AC8)? Which character id is 0x11 (_plsu_entrypoint_1 in func_808066A0)? The quiz reading of the gcnewoption + timer code is from the code only.",
+   "note": "All 8 asm-only functions are placed. 80801A04 is Grunty's message handler; it spawns Hag 1 = actor 0x203. 80803E84 is the engine component update, 80804AC8 the drill contact damage, 80804D44 the lamp update, 80804FE4 the lamp halo draw with z-probe edge fade, 80805448 the lamp set-state, and 808057D0 the per-frame point-light sync (not an init helper). 808066A0 drives an attack round (spell projectiles 0x4F2, HUD counter 0x10A) and returns running/failed/succeeded. The guessed roles hold except 808057D0. The lamps are also electrified (func_808058B0 calls _chelectricfence_entrypoint_1)."
+  },
+  {
+   "tu": "overlays/ch/digger/groundgen.c",
+   "summary": "A spawner for digger ground minions. When the previous minion is gone, it picks a landing point 300-500 units away, at least 30 degrees off the direction to the player and inside its zone, with the floor height from a map ray. It queues message 0x3D through the deferred spawn queue; that creates actor 0x131 with a random scale (0.8-1.2) and throws it in an arc (250 units high, 0.85 s) to the point. On landing it emits dust and a sound and releases the minion to its AI.",
+   "confidence": "high",
+   "open_questions": "Where the generator is placed (which map, how many) is not visible here.",
+   "note": "func_80800118 picks the next landing point and queues the next spawn, which answers the open question."
+  }
+ ]
+}

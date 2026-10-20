@@ -1,0 +1,1156 @@
+[
+ {
+  "tu": "overlays/co/section.c",
+  "summary": "Two constant getters for the game's fixed start maps: entrypoint_0 returns 0xAF (Spiral Mountain, used when a new game starts) and entrypoint_1 returns 0x18B (CS_STARTUP_INTRO, the boot intro cutscene map).",
+  "suggested_name": "start_maps",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::session::start_maps",
+    "functions": "all",
+    "what": "start-map constants (new game -> SM 0xAF, boot -> startup intro 0x18B)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "maps.h: MAP_AF_SM_SPIRAL_MOUNTAIN, MAP_18B_CS_STARTUP_INTRO. Only caller core1/1E29B60.c (main_loop: func_80012134/func_80012164 pass the value to func_8001253C as the map to start; the boot path also calls _cosection_entrypoint_1). core.toml maps the game-mode part of 1E29B60 to bt_game::session.",
+  "merge_with": [
+   "core1/1E29B60.c"
+  ],
+  "rust_notes": "Two `const` map ids (MapId::SpiralMountain, MapId::StartupIntro) in session; no functions needed.",
+  "asm_only_functions": [],
+  "new_module_reason": "session has no leaf for start/boot constants; start_maps is a tiny leaf (could also be inlined into session's main module).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/co/sectionstor.c",
+  "summary": "Per-map 'section storage': a table of 0x10A heap blocks indexed by map id (D_80127194[1..0x10A]) that keeps state of a map while the player is elsewhere in the same level. entrypoint_0 clears the table, 1 frees all blocks (both called by gc/level on level enter/leave), 2 defrags; the asm-only entrypoints 3 and 4 are called with the current map id when leaving a map (core2/1E80A70 warp path) and at map start (core2/1E7F4D0 object population), i.e. they save and restore that map's block.",
+  "suggested_name": "map_state_store",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::manager::map_state_store",
+    "functions": "all",
+    "what": "per-map persistent state blocks: clear / free / defrag / save on map exit / restore on map start"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers: overlays/gc/level.c (ep0 in gclevel_entrypoint_0 level change, ep1 in gclevel_entrypoint_1), core2/1E80A70.c (ep2 in defrag path, ep3(func_800EA05C()) in the map-transition function, guarded by flags 0x647/0x650 and a gcsectionDll level compare), core2/1E7F4D0.c func_800A5C28 map-start setup calls ep4(func_800EA05C()) next to gccollect/chbaddie/subaddietaxi. Loop bound 0x10B = map id range (maps.h ends at 0x1A9..). gc/goto stores its own flag at D_80127194+0x42C, right after the 0x10B words of this table.",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "core2/1E7F4D0.c",
+   "overlays/gc/level.c"
+  ],
+  "rust_notes": "Replace the raw pointer table with HashMap<MapId, MapSnapshot> (or [Option<Box<MapSnapshot>>; N]). Defrag disappears. The snapshot contents must be read from ep3/ep4 asm before porting.",
+  "asm_only_functions": [
+   "cosectionstor_entrypoint_3",
+   "cosectionstor_entrypoint_4"
+  ],
+  "new_module_reason": "manager has no leaf for cross-visit map state; proposed map_state_store.",
+  "open_questions": "cosectionstor_entrypoint_3/4 are asm-only: what exactly they save/restore (actor/prop state, collected markers?) is unknown; save/restore direction inferred only from call sites (map exit vs map start). Could alternatively live in actors::framework next to core2/1E7F4D0 (map_object_population) if the snapshot turns out to be actor state."
+ },
+ {
+  "tu": "overlays/co/themedll.c",
+  "summary": "Level music theme data: maps the current map (with progress-flag overrides from table D_80800D34) to a theme entry of D_80800730 (6 bytes: map, track<<2|flags, ...) and supplies the theme callbacks of the core2 level-music controller: start/stop the main track, init a theme state block, cross-fade between maps (keeps the music when moving between the MT and HFP kickball maps), per-map tempo/BPM variant and volume ramps.",
+  "suggested_name": "level_theme_table",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_audio::music::level_theme",
+    "functions": "all",
+    "what": "map->theme table lookup, theme start/stop/init/transition callbacks for the level music controller"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called only from core2/1ED68A0.c (level_music_theme -> bt_audio::music) ep1-5 and core2/1EC3810.c ep0. Callees are the music track manager core2/1ED4E30 (func_800FC2C4/FC348/FC74C/FC884/FCCD4), 1ED68A0 and core1/1E2E730 music players (func_80016DA0/16DF8/17764). func_80800388 compares map ids 0xB8/0xBB/0xC6/0xC8/0xC9 (MT temple + kickball) and 0x127/0x12D-0x130 (HFP lava side + kickball). Flags 0x674/0x675 gate track reset.",
+  "merge_with": [
+   "core2/1ED68A0.c",
+   "core2/1ED4E30.c"
+  ],
+  "rust_notes": "Data tables -> static arrays of `ThemeEntry { map, track: Option<TrackId>, variant }` and `ThemeOverride { map, flag, replacement }`; the callbacks become methods of the LevelTheme controller in 1ED68A0. track encoded as (value>>2, value&3) -> split fields.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/db/anim.c",
+  "summary": "Model 'anim' section (bone-skinned vertex groups): for each group transforms the stored vertex positions by the bone matrix (func_80116568) and scatters them into the model's vertex list by index; entrypoint_1 also transforms normals and writes them as signed 8-bit vertex normals/colours. Called by the model renderer and the actor animation code every time a skinned model is posed.",
+  "suggested_name": "model_skinning",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::skinning",
+    "functions": "all",
+    "what": "CPU vertex skinning of model vertex groups by bone matrices (positions, positions+normals)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1EB5E70.c (model_render, around line 1408: ep1 when the model has normals, else ep0) and core2/1EDB4D0.c (actor_animation). Callees func_800ADE2C (core2/1E875C0 anim_mtx_list -> bt_render::model), func_800B2190/func_800B2344 (vertex list base/count, 1E8A670), func_80100480 scratch buffer (1ED9D70). osWritebackDCache at the end.",
+  "merge_with": [
+   "core2/1EB5E70.c",
+   "core2/1E875C0.c"
+  ],
+  "rust_notes": "Iterate typed group records instead of an s16 stream ({bone, count, normals_count, vertices[], index runs terminated by < -1, -1 = next vertex}). Scratch buffer becomes a reused Vec; dcache writeback disappears. Keep integer rounding of the transformed s16 positions.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::model has no leaf for skinning; proposed skinning.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/db/id.c",
+  "summary": "Reader for a model section of vertex-id groups (records {s16 id, s16 count, s16 vertex indices[count]}): find a group by id, count its contiguous index runs, total index count, and test whether a vertex index belongs to a group. Used by gl/idmake to build the map-mesh effect groups (glid).",
+  "suggested_name": "model_vertex_groups",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::model::vertex_groups",
+    "functions": "all",
+    "what": "parser/queries for the model's id -> vertex-index group section"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller overlays/gl/idmake.c (glidmake_entrypoint_2/3/5 call ep2 find-by-id, ep1 total count, ep0 run count to size the glid buffer). gl/idmake is used by core2/1EC6180 (mesh_group_animator) and core2/1EDED00, id/* and many ch actors (Q-5 mesh effects). No core callee.",
+  "merge_with": [
+   "overlays/gl/idmake.c",
+   "core2/1E8BFE0.c"
+  ],
+  "rust_notes": "Parse once into `Vec<VertexGroup { id, indices: Vec<u16> }>` with a lookup by id; runs = contiguous ranges computed from the indices. ep3 (membership test) is unused by known callers.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_assets::model has no leaf for this section; proposed vertex_groups.",
+  "open_questions": "dbid_entrypoint_3 has no known caller."
+ },
+ {
+  "tu": "overlays/db/light.c",
+  "summary": "Pre-lighting of map/model vertex colours: entrypoint_0 multiplies the RGB of the vertices listed in a model light section by a per-map tint colour (skipped for white). The asm-only entrypoint_1 is called right after it by gc/mapDll with the vertex list and probably applies the section's lights to the vertex colours.",
+  "suggested_name": "vertex_prelight",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::lighting::vertex_prelight",
+    "functions": "all",
+    "what": "bake per-map tint (and lights) into model vertex colours at map load"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller overlays/gc/mapDll.c gcmapDll_entrypoint_1: for both map layers it calls _dblight_entrypoint_0(model, vtx, tint from func_800C87DC) then _dblight_entrypoint_1(model, vtx, func_800B27A0(...)), next to rtlight and vpmodule. func_800C87DC is in core2/1EA1DA0 (light list -> bt_render::lighting). Callee func_800B2190 vertex list base.",
+  "merge_with": [
+   "overlays/gc/mapDll.c",
+   "core2/1EA1DA0.c"
+  ],
+  "rust_notes": "Colour scale (c*t)>>8 must keep integer truncation. Runs once at map load, so it can be a pure function over a vertex slice.",
+  "asm_only_functions": [
+   "dblight_entrypoint_1"
+  ],
+  "new_module_reason": "bt_render::lighting has no leaf for baked vertex lighting; proposed vertex_prelight.",
+  "open_questions": "dblight_entrypoint_1 is asm-only; its role (applying lights from the section to vertex colours) is inferred from the call site and its third argument (model section from func_800B27A0). Could be the same thing rt/light does."
+ },
+ {
+  "tu": "overlays/db/morph.c",
+  "summary": "Model morph-target section: finds a morph record by id and blends it into the model's vertex positions: copies the flagged (0x4000) vertices out, transforms them with a bone matrix (func_80116568) and writes them back; getters return record count/fields. Used by the Old King Coal boss, the lake monster (Nessie-style) and the su/expressmorph facial-expression helper.",
+  "suggested_name": "model_morph",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::morph",
+    "functions": "all",
+    "what": "morph/expression vertex blocks: lookup by id, apply to the model vertex list"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers: overlays/ch/boiler/boss.c, overlays/ch/lakemonster.c, overlays/su/expressmorph.c (all ep4). Callees func_800B2190 (vertex list), func_80100480 (scratch), func_800ADE2C (anim matrix list core2/1E875C0 -> bt_render::model). Vtx flag 0x4000 marks morph vertices.",
+  "merge_with": [
+   "overlays/su/expressmorph.c",
+   "core2/1E875C0.c"
+  ],
+  "rust_notes": "Record walk by self-describing size (+8) -> parse into Vec<MorphTarget>. Vertex flag 0x4000 becomes a bit in the parsed vertex. In-place edit of the vertex list should go through the model's vertex-instance component (double-buffered copy in 1ED9D70).",
+  "asm_only_functions": [
+   "dbmorph_entrypoint_3"
+  ],
+  "new_module_reason": "bt_render::model has no morph leaf; proposed morph.",
+  "open_questions": "dbmorph_entrypoint_3 is asm-only (probably another per-record getter or the variant that blends with a weight). dbmorph_entrypoint_2 calls func_80800000 without arguments in the decomp (K&R artefact), so its real arguments must be read from the asm."
+ },
+ {
+  "tu": "overlays/db/palette.c",
+  "summary": "Two helpers that unpack a packed RGBA u32 palette entry into four s32 channels and pack four channels back into an entry. Used for model/vertex colour palettes (packed vertex colours in 1E8A670, gl/packvtx, su/baddie/palette).",
+  "suggested_name": "colour_palette",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::palette",
+    "functions": "all",
+    "what": "RGBA u32 palette entry pack/unpack"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/1E8A670.c (vertex list accessors -> bt_assets::model / bt_render::model), overlays/gl/packvtx.c, overlays/su/baddie/palette.c (ep0, ep1). Byte order: R in bits 0-7 ... A in bits 24-31.",
+  "merge_with": [
+   "overlays/gl/packvtx.c",
+   "overlays/su/baddie/palette.c"
+  ],
+  "rust_notes": "Becomes `Rgba8::from_u32/to_u32` on the colour type (could live in bt_core::math or bt_render as a shared colour type). ep1 has no return value despite its s32 signature.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/db/shift.c",
+  "summary": "Planar texture-coordinate projection: for one record of a model 'shift' section it projects each listed vertex onto a plane (two axis vectors, origin, scale) relative to a moving point and writes the vertex S/T coordinates (x64 fixed point). Looks like the scrolling/projected texture (e.g. a shadow or light spot shifted across a surface).",
+  "suggested_name": "uv_projection",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::uv_projection",
+    "functions": "all",
+    "what": "project vertices onto a plane to compute texture coordinates (shifted texture section)"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "No callers found in the fact sheets (no core2/overlay calls _dbshift_entrypoint_*); callees func_800F2290 / func_800F2388 (2D dot/cross, core2/1ECBB80 maths) and func_800B2190 (vertex list). Record layout: {..., s16 first_vertex @0x18, s16 count @0x1A, 8-byte entries} with two f32 scales at 0x10/0x14.",
+  "merge_with": [
+   "core2/1E8A670.c"
+  ],
+  "rust_notes": "Pure function over a vertex slice; keep the -0.5 offset and *64 conversion to s16 S/T. If no caller exists in the final ROM, it may be dead code (check the overlay table).",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::model has no leaf for texture projection; proposed uv_projection.",
+  "open_questions": "No caller in the decompiled code; it is unclear what uses this section (perhaps through a function pointer or only in unused content). Purpose inferred from the arithmetic."
+ },
+ {
+  "tu": "overlays/db/skeleton.c",
+  "summary": "Accessors for the model skeleton section: bone count, skeleton scale (f32 at +0), joint position for a bone id (falls back to zero), test whether a bone id exists, and the parent index of joint n. Used by the skeleton-explode effect, the baddie skeleton helper, root-motion (ba/translate), bosses and minigames.",
+  "suggested_name": "model_skeleton",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::model::skeleton",
+    "functions": "all",
+    "what": "skeleton section accessors: count, scale, joint position by bone id, has bone, parent index"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: overlays/ba/translate.c, ch/digger/boss.c, ch/fishshootgame.c, ch/newfreezy.c, ch/skeletonexplode.c, su/baddie/skeleton.c. Callees only maths (func_800EE7F8 copy vec3, func_800EFD24 zero vec3, core2/1EC8070). Joint record = {f32 pos[3], s16 bone_id, s16 parent} (16 bytes).",
+  "merge_with": [
+   "core2/1E8BFE0.c",
+   "overlays/su/baddie/skeleton.c"
+  ],
+  "rust_notes": "Parse into `Skeleton { scale, joints: Vec<Joint { pos, id, parent }> }` with a lookup by id; return Option<Vec3> instead of zero + bool.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_assets::model has no skeleton leaf; proposed skeleton (runtime posing stays in bt_render::animation).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/db/tex.c",
+  "summary": "Model texture list loader: if the model's texture header has flag 0x100 it copies the header to a new heap block and loads every listed texture asset (id + 0x1EF6) into it in turn; the second entrypoint frees the block. Used for the map, map-section and sky models.",
+  "suggested_name": "model_textures",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::texture::model_textures",
+    "functions": "all",
+    "what": "load/free the texture set referenced by a map/sky model header"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers overlays/gc/mapDll.c, overlays/gc/mapsects.c, overlays/gc/skyDll.c (ep0 on load, ep1 on free). Callees func_800E6950 (synchronous asset load/decompress, core2/1EBE020 -> bt_assets::cache), func_800D5944 (last loaded size, core2/1EAED30), heap_alloc_sided, rare_memcpy.",
+  "merge_with": [
+   "core2/1EBE020.c",
+   "overlays/gc/mapDll.c"
+  ],
+  "rust_notes": "Return an owned `ModelTextures` (Vec of loaded texture buffers) instead of a hand-packed heap block; asset id offset 0x1EF6 is the texture asset base.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_assets::texture has no leaf for model texture sets; proposed model_textures.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/db/vpl.c",
+  "summary": "Reader for the model 'vpl' section (offset table at +0x2C/+0x30 of records with an s32 id) and a vertex copier that copies a module's vertices into the map vertex buffer by their stored index, scaling RGB by a tint and re-tagging the index. Used by the map model (to see if a record exists) and by vp/module (visual-property mesh effects).",
+  "suggested_name": "model_vpl",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::model::vpl",
+    "functions": "all",
+    "what": "vpl section lookup by id + tinted vertex copy into the target vertex list"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers core2/1E97EF0.c (map_model -> world::scene: _dbvpl_entrypoint_0(..., 0) sets a layer mode 2) and overlays/vp/module.c (ep1). Callee func_800B2324 (vertex range of a model, 1E8A670), aligned8_memcpy. Vertex layout {s16 pos[3], u16 flags (0x8000 + 15-bit index), s16 uv[2], u8 rgba[4]}.",
+  "merge_with": [
+   "overlays/vp/module.c",
+   "core2/1E97EF0.c"
+  ],
+  "rust_notes": "Lookup returns Option<&VplRecord>; the copier is a slice operation. It feeds the map-mesh effects (Q-5), so ep1 may move to world::mesh_fx with vp/module.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_assets::model has no leaf for this section; proposed vpl.",
+  "open_questions": "What 'vpl' stands for is unknown (vertex property list?). The split between data reader (assets) and the vertex copy (mesh fx) should be decided together with the vp/* overlays."
+ },
+ {
+  "tu": "overlays/db/vtxnormal.c",
+  "summary": "Model vertex-normal array helpers: index into the normal array (4 bytes per vertex), free a copy, and make a heap copy of a model's normal array (sized by its vertex count). Used by gl/id to deform/relight map mesh groups.",
+  "suggested_name": "model_vertex_normals",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::model::vertex_normals",
+    "functions": "all",
+    "what": "vertex normal array: element address, owned copy, free"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Caller overlays/gl/id.c (ep0). Callees func_800B2344 (vertex count, 1E8A670), func_800B27A0/func_800B2840 (model section accessors, core2/1E8BFE0 -> bt_assets::model), heap_alloc, aligned4_memcpy.",
+  "merge_with": [
+   "core2/1E8BFE0.c"
+  ],
+  "rust_notes": "Becomes `Vec<[i8;4]>` (or packed u32) cloned from the model; ep2 calls func_800B2840 without arguments (decomp artefact), check the asm for the real argument.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_assets::model has no leaf for vertex normals; proposed vertex_normals.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/db/zone.c",
+  "summary": "Model 'zone' section: a list of s16 axis-aligned boxes in model space (14-byte entries with a result byte). It updates every zone's inside flag for a point transformed into model space (position, scale, origin), tests whether any of a list of zones is active, returns the first zone containing a point, or collects all such zones. Used by the model renderer (zone-dependent sub-meshes), the player model and gl/zone.",
+  "suggested_name": "model_zones",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::zones",
+    "functions": "all",
+    "what": "model-space AABB zones: per-frame inside flags, point-in-zone queries"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1EB5E70.c (model_render: ep0 any-zone-active, ep1 update flags), core2/1E6B900.c (player model: ep4 collect zones of the player position), overlays/gl/zone.c (ep2/ep3). Callee func_800EE940 (vec3 f32->s16, core2/1EC8070).",
+  "merge_with": [
+   "core2/1EB5E70.c",
+   "overlays/gl/zone.c"
+  ],
+  "rust_notes": "Zone list -> Vec<Aabb<i16>> plus a Vec<bool> of inside flags owned by the model instance (the original writes the result byte into the model data). Point conversion truncates f32 to s16 after scaling by 1/scale.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::model has no zones leaf; proposed zones.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/airbub.c",
+  "summary": "Air-bubble particle preset: spawns bubbles from shared emitter slot 2 inside a box, with a pop callback that spawns a water ripple when a bubble reaches the surface. Used by the player underwater, the submarine, fish and torpedo actors.",
+  "suggested_name": "air_bubbles",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::water::air_bubbles",
+    "functions": "all",
+    "what": "air-bubble emitter preset with surface-ripple callback"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E78BF0.c and 1E79FD0.c (player water effects), bs/sub.c, ch/fantasy/lakebits.c, ch/fishshootgame.c, ch/gold/fish.c, ch/poolkids.c, ch/pufferfish.c, ch/torpedo.c. Callees func_800B5BE4(2) (shared emitter slot, core2/1E8F430), func_800BA568/BA6B0/BA544/BABB8 (emitter params/spawn, core2/1E93440 -> bt_render::particles), ep0 -> fx/ripple.",
+  "merge_with": [
+   "overlays/fx/ripple.c",
+   "overlays/fx/splash.c",
+   "overlays/fx/splash25d.c"
+  ],
+  "rust_notes": "Particle preset = const EmitterConfig table (D_80800100) + a spawn function; the per-particle callback becomes a closure/enum `OnParticleDeath::Ripple`.",
+  "asm_only_functions": [],
+  "new_module_reason": "subsystems::effects has no water leaf; proposed effects::water::{air_bubbles, ripple, splash, splash_25d} for the fx water presets.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/dialog.c",
+  "summary": "Screen-space drawing helpers for HUD/dialog boxes: a global 2D origin and scale (set/reset), drawing a model (asset 0x9F1, probably the box frame/arrow) at a screen position with a rotation in 90-degree steps through a bone pose, and drawing a sprite at an offset from the origin with mirroring. Used by zoombox (dialog portraits), the info bar, the multiplayer score display and the FPS minigame.",
+  "suggested_name": "screen_draw",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::screen_draw",
+    "functions": "all",
+    "what": "2D origin/scale state + draw screen-space model and sprite for boxes"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers overlays/gc/zoombox.c, overlays/sc/infobar.c (all ep0-4), overlays/su/multiscore.c, overlays/ch/fpsgame.c (ep1/2/4). Callees func_800DF944/DF410/DF41C (model render, core2/1EB5E70), func_800DFFA0 (bone pose, 1EB93C0), func_801040D0 (static bone buffer, 1EDD9C0), func_800E2554/E257C/E30E0 (sprite render, core2/1EBB4F0 -> bt_render::sprite), func_800D674C(0x9F1/param) asset lookup.",
+  "merge_with": [
+   "overlays/gc/zoombox.c",
+   "overlays/sc/infobar.c"
+  ],
+  "rust_notes": "The static block B_80800290 (origin x/y as f32 and as x4 fixed, scale, 1/scale) becomes a `ScreenDrawContext` passed to the callers instead of a global.",
+  "asm_only_functions": [],
+  "new_module_reason": "subsystems::ui has no leaf for shared screen-space draw helpers; proposed screen_draw.",
+  "open_questions": "Asset 0x9F1 and the meaning of the bone-0x2A offset in ep3 are not identified (box frame, scroll arrow or button icon)."
+ },
+ {
+  "tu": "overlays/fx/dlsmoke.c",
+  "summary": "Dust/smoke puff preset: spawns one puff from shared emitter slot 8 at a position with the preset D_80800050. Used by player dust (ba/dust), the Bill Drill state, the torpedo and fx/egg.",
+  "suggested_name": "smoke_puff",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::smoke_puff",
+    "functions": "all",
+    "what": "dust/smoke puff emitter preset"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers overlays/ba/dust.c, bs/bbilldrill.c, ch/torpedo.c, fx/egg.c (ep5). Callees func_800B5BE4(8) (core2/1E8F430 shared emitter slots), func_800BABB8 (core2/1E93440 spawn).",
+  "merge_with": [
+   "overlays/fx/egg.c"
+  ],
+  "rust_notes": "One const EmitterConfig + spawn fn; scale passed as raw 0x3F800000 (1.0f) through an int in the decomp.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/egg.c",
+  "summary": "Particle presets for eggs and egg-like projectiles: a table maps an effect kind to (sprite, emitter slot) for impact puffs, plus spawn helpers for fire/ice/golden/clockwork egg trails and explosion smoke (using sprites 0x9E0, 0x9E2, 0x9E4, 0x9E5 and dlsmoke). Used by all egg actors, su/egg and the Dragon Brothers boss.",
+  "suggested_name": "egg_effects",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::egg_effects",
+    "functions": "all",
+    "what": "egg impact/trail/explosion particle presets"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers overlays/ch/egg/{normal,fire,ice,golden,grenade,clockwork,proximity}.c, su/egg.c (ep0), ch/dragonbrothers.c (ep0-3,5,6), ch/digger/bossshell.c (ep5). Callees func_800B5BE4 (slots 0xB, 0xC, 0x13, 0x17, 0x21; core2/1E8F430), func_800BA3FC (sprite), func_800BA930 (velocity range), func_800BABB8 (core2/1E93440), fx/dlsmoke ep0.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/fx/dlsmoke.c"
+  ],
+  "rust_notes": "Kind table D_80800550 {kind, sprite, slot} -> enum EggEffectKind with a const table; func_80800000 falls back to kind 1 when unknown (keep). Ice/normal trails differ only by sprite (0x9E0/0x9E5) -> one fn with a parameter.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/fontstring.c",
+  "summary": "Helpers that append Rare's inline text control codes to a string: 0xFD 'h'/'l' (probably high/low or large/small font), 0xFD 'a' n (a value clamped to 1..255) and 0xFD 'i' with a 16-bit id and a count; one more (asm-only) variant.",
+  "suggested_name": "text_control_codes",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::sprite::text_codes",
+    "functions": "all",
+    "what": "append 0xFD-prefixed control sequences to a text string"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "No callers found in the fact sheets. Code bytes 0xFD 0x68/0x6C, 0xFD 0x61 n, 0xFD 0x69 lo hi n+1; func_80800000 is strlen-to-end. The bitmap-font printer that interprets such codes is core2/1E91790.c / 1E8F430.c (bt_render::sprite).",
+  "merge_with": [
+   "core2/1E91790.c"
+  ],
+  "rust_notes": "Becomes a small `TextBuilder` that pushes typed `TextCode` enums; the printer decodes them. Keep the clamp (<=0 -> 1, >255 -> 255) of the 'a' code.",
+  "asm_only_functions": [
+   "fxfontstring_entrypoint_2"
+  ],
+  "new_module_reason": "bt_render::sprite has no leaf for text markup; proposed text_codes.",
+  "open_questions": "fxfontstring_entrypoint_2 is asm-only (another control code appender). Exact meaning of the codes 'h','l','a','i' must be confirmed in the text printer; no direct caller of this overlay is known, so it may be reached only through callers not yet decompiled."
+ },
+ {
+  "tu": "overlays/fx/genlist.c",
+  "summary": "Four getters that return pointers to static particle-preset parameter lists (generic debris/spark emitter configs) shared by several actors: stone pillar (list 0), jiggy (list 1), balloon bomb, Hag 1 shell, factory robot, TNT detonator and volcano bits (list 2).",
+  "suggested_name": "generic_presets",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::generic_presets",
+    "functions": "all",
+    "what": "shared particle preset tables (getters)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers: ch/stonepillar.c (ep0), ch/jigsaw.c (ep1), ch/balloonbomb.c, ch/digger/bossshell.c, ch/factory/robot.c, ch/tnt/detonator.c, ch/volcanobits.c (ep2). ep3 unused. Data D_80800030/5C/A0/D0 are emitter parameter blocks consumed by func_800BABB8-style spawners in the callers.",
+  "merge_with": [
+   "overlays/fx/egg.c"
+  ],
+  "rust_notes": "Replace getters with `pub const` EmitterConfig values.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "fxgenlist_entrypoint_3 has no known caller. The exact content of the lists (which effect each is) needs the data section."
+ },
+ {
+  "tu": "overlays/fx/kern.c",
+  "summary": "Kerned text printing: computes per-character x/y offsets for a string from glyph widths plus a kerning-pair table (with '*' wildcard), scaled by a global text scale, and prints it at a position or centred on the 304-pixel screen; also sets/resets the scale of the text printer. Used by the intro/title-card text and the pause menu.",
+  "suggested_name": "kerned_text",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::sprite::kerned_text",
+    "functions": "all",
+    "what": "kerning-pair table, kerned glyph layout, centred print, text scale"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers overlays/ch/intro/text.c (ep1-3), overlays/gc/newpause.c (ep1, ep2). Callees func_800D36C4 (glyph width, core2/1EAC810 fonts -> bt_render::sprite), func_800B7F14/B811C/B8C50/B8C98/B8CF0/B8DEC (text printer, core2/1E91790 -> bt_render::sprite). Centring constant 304.0 = text screen width used by 1E91790.",
+  "merge_with": [
+   "core2/1E91790.c",
+   "core2/1EAC810.c"
+  ],
+  "rust_notes": "Kerning table -> const [(u8 left, u8 right, i8 dx, i8 dy)]; layout buffer (64 entries) becomes a local Vec. Keep the -4 px base spacing and half-width sums.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::sprite has no kerning leaf; proposed kerned_text.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/leaves.c",
+  "summary": "Falling-leaves weather system: an emitter object with a vector of up to N leaf particles (model assets 0x9ED-0x9F0 cycled) that spawn around the player in the camera view direction (lifted above ground), drift with random velocity and spin, are removed below the player or beyond 1320 units, and are drawn as models. Driven by the global weather in core2/1E8F430 and switched on/off by the ch/weather actor.",
+  "suggested_name": "falling_leaves",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::particles::weather::leaves",
+    "functions": "all",
+    "what": "leaf weather particles: create/free/clear/update/draw, on/off state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E8F430.c (weather: ep0,1,3,4,5,6,7) and overlays/ch/weather.c (ep5 on, ep6 off). Callees vector_* (core2/vector.c), RNG func_800DC178 (1EB5980), camera getters func_800E3958/E3A58/E3F8C (1EBCFC0), model draw func_800DE448/DF830/DF350 (1EB5E70), player pos func_8008FE68, delta time func_800D8FF8, func_800A5490 (core2/1E7EC10, low-confidence core TU).",
+  "merge_with": [
+   "overlays/fx/rain.c",
+   "core2/1E8F430.c",
+   "core2/1E91790.c",
+   "overlays/ch/weather.c"
+  ],
+  "rust_notes": "Same skeleton as fx/rain (BK code_70F20 twin): one generic `WeatherParticles<P: WeatherKind>` with spawn/update hooks. Vector -> Vec with swap_remove semantics only if order does not matter (original uses erase, keeps order). Model draw should go through a trait so particles stay in bt_render (Q-3).",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::particles has weather in core 1E91790/1E8F430 but no leaf; proposed particles::weather::{rain, leaves}.",
+  "open_questions": "Where leaves weather is enabled (which maps) is decided by ch/weather; world assumed global."
+ },
+ {
+  "tu": "overlays/fx/mumbo.c",
+  "summary": "Particle preset for Mumbo's magic: spawns sparkles from shared emitter slot 0xD with preset D_80800060 and a given count.",
+  "suggested_name": "mumbo_magic",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::mumbo_magic",
+    "functions": "all",
+    "what": "Mumbo magic sparkle emitter preset"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "No callers found in the fact sheets. Callees func_800B5BE4(0xD) (core2/1E8F430), func_800BABB8, func_800BA22C (spawn count, core2/1E93440). Name 'mumbo'.",
+  "merge_with": [],
+  "rust_notes": "One const EmitterConfig + spawn fn.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "No known caller; probably used by ch/newmumbo or ch/mumbo pad actors through code not yet decompiled."
+ },
+ {
+  "tu": "overlays/fx/rain.c",
+  "summary": "Rain weather system (twin of Banjo-Kazooie code_70F20): an object with a vector of rain drops spawned around the player in view, falling at 1500-1600 u/s and removed below the player; it draws drops with model 0x9EC, loops the rain sound (sfx 0x465 with pitch wobble) with fade-in/out, has on/off/stopping states and a lightning/thunder flash timer (ep6). Driven by core2/1E8F430 weather and the ch/weather and ch/rainbow actors; ch/rainripples asks whether it is raining.",
+  "suggested_name": "rain",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::particles::weather::rain",
+    "functions": "all",
+    "what": "rain drops, rain sound loop, on/off/fade states, flash timer"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E8F430.c (ep0,1,4,5,7,8,9), ch/weather.c (ep6-8), ch/rainbow.c (ep7/8), ch/rainripples.c (ep3 'is raining'). Callees sfx source API core2/1E9A960 (func_800C2E04 alloc, C301C id 0x465, C37E0 pitch wobble, C3A40 fade, C316C, C3BDC play), camera/player getters, vector_*, model draw 1EB5E70. Comment in source: 'nach BK-Zwilling code_70F20.c (Regentropfen erzeugen)'.",
+  "merge_with": [
+   "overlays/fx/leaves.c",
+   "core2/1E8F430.c",
+   "core2/1E91790.c",
+   "overlays/ch/weather.c"
+  ],
+  "rust_notes": "State byte (1 on, 2 stopping, 3 thunder?) -> enum RainState. Sound handle -> Option<SfxHandle>. Shares the spawn/update skeleton with leaves (generic WeatherParticles). Particle update plays sound -> world/audio access via trait (Q-3).",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::particles has no weather leaf; proposed particles::weather::{rain, leaves}.",
+  "open_questions": "Exact meaning of the four floats set by fxrain_entrypoint_6 (thunder interval/brightness?) and of states 1/2/3 in ep3 needs ep9 to be read in full."
+ },
+ {
+  "tu": "overlays/fx/ripple.c",
+  "summary": "Water-ripple particle preset: finds the water surface near a position (func_800FB2AC / func_800FB338) or uses the given height, then spawns a ripple ring (emitter slot 3) of one of several sizes on the surface; also a variant that only sets the emitter height. Used by the player in water, drips, fish, the lake monster, pool kids and the air-bubble/splash presets.",
+  "suggested_name": "ripple",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::water::ripple",
+    "functions": "all",
+    "what": "water-surface ripple preset (surface search + spawn)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E78BF0.c (ep1), core2/1E79FD0.c (ep0), ch/drips.c, ch/gold/fish.c, ch/lakemonster.c, ch/poolkids.c, fx/airbub.c, fx/splash.c. Callees func_800FB2AC/FB338 (water/collision helpers, core2/1ED4440 -> subsystems::collision), func_800B5BE4(3), func_800BA660/BABB8/BA22C/BA5D0 (core2/1E93440).",
+  "merge_with": [
+   "overlays/fx/airbub.c",
+   "overlays/fx/splash.c",
+   "overlays/fx/splash25d.c"
+  ],
+  "rust_notes": "Size presets D_80800320[kind] -> enum RippleSize. Several entrypoints are the same call with K&R-dropped arguments (ep1, ep3); read the asm for their real signatures.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "fxripple_entrypoint_1/3 call func_80800094 with fewer arguments than it takes (K&R artefact); their real parameters must be checked in the asm."
+ },
+ {
+  "tu": "overlays/fx/sparkle.c",
+  "summary": "Collectible sparkle presets: spawns one of several sparkle kinds (table D_808003AC) from the shared gold-sparkle emitter owned by fx/spgold, with helpers to init/release that emitter. Used by almost every collectible (notes, honeycombs, glowbos, cheato pages, doubloons, tickets, pickups) and the shared emitter cache.",
+  "suggested_name": "collectible_sparkle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::sparkle",
+    "functions": "all",
+    "what": "sparkle kinds on the shared gold-sparkle emitter + init/release forwarding"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E8EFC0.c (shared_emitter_cache: ep2 release, ep3 reserve), ch/bigtopticket, doubloon, eatopage, footwear, glowbo, honey, honeycarrier, idgoldhorde, jadestatue, laundry, nests, pickups, stonepillar, transparencypot, su/baddie/taxi, su/eggmisc (ep1). Callees fx/spgold ep0-2, func_800EE88C (vec copy), func_800BABB8.",
+  "merge_with": [
+   "overlays/fx/spgold.c",
+   "overlays/fx/twinkle.c",
+   "core2/1E8EFC0.c"
+  ],
+  "rust_notes": "Kind table -> enum SparkleKind -> Option<&EmitterConfig> (null entries skip). fxsparkle_entrypoint_0 converts an s32 position to f32 first.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/spgold.c",
+  "summary": "Owner of the shared 'gold sparkle' emitter slot: reserves a slot in the 44-entry shared emitter cache (sprite 0x14) and stores its index in D_80127115[0xB], releases it, and spawns gold sparkles at a position from it. Only used through fx/sparkle.",
+  "suggested_name": "gold_sparkle_slot",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::sparkle",
+    "functions": "all",
+    "what": "shared gold-sparkle emitter slot: reserve, release, spawn"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller overlays/fx/sparkle.c (ep0-2). Callees func_800B5758 (reserve with sprite id 0x14), func_800B58D4 (release), func_800B56D0 (get emitter) in core2/1E8EFC0.c (shared_emitter_cache -> bt_render::particles), func_800BABB8. The slot index lives in the byte block D_80127115 (+0xB).",
+  "merge_with": [
+   "overlays/fx/sparkle.c",
+   "core2/1E8EFC0.c"
+  ],
+  "rust_notes": "Store the slot handle in the sparkle module's state instead of byte D_80127115[0xB].",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/splash.c",
+  "summary": "Water-splash particle preset: spawns a splash (emitter slot 1) in a box around a position with a size, sets the emitter's water height and a callback that spawns a ripple; a variant adds a second burst (preset D_80800130). Used by the player entering water, fish, Humba Wumba's pool and pool kids.",
+  "suggested_name": "splash",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::water::splash",
+    "functions": "all",
+    "what": "splash preset (+ripple callback, big variant)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E78BF0.c, 1E79FD0.c, 1E7BFA0.c (ep2), ch/gold/fish.c, ch/poolkids.c (ep2), ch/humba.c (ep1). Callees func_800B5BE4(1), func_800BA6B0 (spawn box), func_800BA4D0 (water height), func_800BA544 (callback), func_800BABB8; ep0 -> fx/ripple.",
+  "merge_with": [
+   "overlays/fx/ripple.c",
+   "overlays/fx/airbub.c",
+   "overlays/fx/splash25d.c"
+  ],
+  "rust_notes": "Callback -> enum particle hook (Ripple). Shares the shape with fx/airbub (box + ripple callback); one parametrised preset.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/splash25d.c",
+  "summary": "'2.5D' water splash preset: snaps a position to the water surface (func_800FB350), moves it 20 units towards the camera and spawns a camera-facing splash sprite (emitter slot 4) with the water height set. Used by the player in water, fish, Humba's pool and pool kids.",
+  "suggested_name": "splash_25d",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::water::splash_25d",
+    "functions": "all",
+    "what": "camera-facing splash on the water surface"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E79FD0.c, ch/gold/fish.c, ch/humba.c, ch/poolkids.c (ep0). Callees func_800FB350 (water surface, core2/1ED4440), func_800E3980 (camera position, 1EBCFC0), vector maths (1EC8070), func_800B5BE4(4), func_800BA660, func_800BABB8, func_800BA22C.",
+  "merge_with": [
+   "overlays/fx/splash.c",
+   "overlays/fx/ripple.c"
+  ],
+  "rust_notes": "ep0 calls func_8080002C without its position argument (K&R artefact); the position is passed through in a register. Make it explicit.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/step.c",
+  "summary": "Footstep sound object: allocates two alternating sound sources (left/right foot), picks the surface type under the actor (collision flags via func_800C84B0, or 'water' when the floor is within 60 units below the water level) and plays the step sound from per-surface tables with random pitch and volume scaling; optional per-foot callbacks; plus one-shot surface sounds for other actors (ep14/15). Used by the player footsteps subsystem, the actor floor-info component and the intro characters.",
+  "suggested_name": "footsteps",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::footsteps",
+    "functions": "all",
+    "what": "footstep sound object: surface classification, two-voice alternating step sounds, surface sound tables, callbacks"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E7BFA0.c (player footsteps: ep0-5, 10-13), core2/1EDDC40.c (actor floor info, ep15), ch/intro/char.c (ep15). Callees sfx sources core2/1E9A960 (C2E04 alloc, C330C, C3418, C301C id, C31DC pitch, C3058 volume, C35E8 position, C3584 range, C3BDC play, C2FDC free), func_800C84B0 surface type (core2/1EA1DA0), RNG 1EB5980. Tables D_80800830 (two sounds per surface, pitch range, volume) and D_80800AA0.",
+  "merge_with": [
+   "core2/1E7BFA0.c",
+   "core2/1EDDC40.c"
+  ],
+  "rust_notes": "Surface type -> enum Surface; tables -> const [(Surface, SfxId, SfxId, pitch_lo, pitch_hi, spread, volume)]. Two voices + toggle -> struct Footsteps { voices: [SfxSource;2], next: usize }. Callbacks at +0x14/+0x1C -> Option<Box<dyn FnMut(Surface)>>.",
+  "asm_only_functions": [],
+  "new_module_reason": "subsystems::effects has no leaf for footsteps; proposed footsteps (player::effects keeps the player-side subsystem from 1E7BFA0 and uses it).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/fx/twinkle.c",
+  "summary": "Twinkle (star glint) particle preset: spawns one sprite glint at a position from a particle-manager emitter, default sprite GOLD_SPARKLE or a given sprite, with two presets. Used by jiggies, honeycombs, glowbos, doubloons, Jinjos, the oil drill and the dummy jiggy.",
+  "suggested_name": "twinkle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::sparkle",
+    "functions": "all",
+    "what": "single sprite glint preset (default gold sparkle)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/doubloon, dummyjigsaw, freezy, glowbo, honey, honeycarrier, jigsaw, jinjo, oildrill. Callees func_800B53A4 (new emitter, core2/1E8DFA0 particle_manager), func_800BA3FC (sprite), func_800BABB8, func_800BA22C. Header fx/twinkle.h defines GOLD_SPARKLE.",
+  "merge_with": [
+   "overlays/fx/sparkle.c",
+   "overlays/fx/spgold.c"
+  ],
+  "rust_notes": "Merge into the sparkle module as `twinkle(pos, sprite)`; two presets D_808000F0 / D_8080010C as consts.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gc/audiolist.c",
+  "summary": "Indexed list of user-interface / jingle sound effects: plays sound D_808000F0[i] through the global sfx player, optionally after setting a parameter (func_800C4B70). Used by switches, the pause menu, the dialog executor, zoombox, the transition and the Cactus of Strength.",
+  "suggested_name": "ui_sound_list",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_audio::sfx::sound_list",
+    "functions": "all",
+    "what": "table of indexed one-shot sounds + play helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/cactusofstrength, ch/dino/switches, ch/swit, gc/dialog/exec, gc/newpause, gc/transitionDll, gc/zoombox. Callees func_800C4AF0 / func_800C4B70 in core2/1E9A960.c (sfx_source -> bt_audio::sfx).",
+  "merge_with": [
+   "core2/1E9A960.c"
+  ],
+  "rust_notes": "Table -> `enum UiSound` mapped to SfxId; play(UiSound) on the sfx module.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_audio::sfx has no leaf for the indexed sound list; proposed sound_list.",
+  "open_questions": "What func_800C4B70's parameter is (volume, pitch or delay) is not read here."
+ },
+ {
+  "tu": "overlays/gc/boundDll.c",
+  "summary": "Builder side of the map zone-volume ('bound') system of core2/1EA5180: initialises and frees three lists of zone groups (centre, radius, a run-pool handle of 0x18-byte cylinder volumes), adds volumes from the map setup (merging them into an existing group when close enough, else creating a new group), with per-list find/iterate helpers and recomputation of group centres/radii.",
+  "suggested_name": "zone_bounds_builder",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::spatial::zone_bounds",
+    "functions": "all",
+    "what": "build/free/query helpers of the three zone-group lists"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1EA5180.c (zone_bounds -> bt_game::world::spatial) ep0-8. Callees run pool core2/1E8D2C0 (func_800B42FC create, B3CDC push, B422C free run, B42DC destroy, B4290/B42A0/B4134/B4354/B4374), heap_realloc, maths (func_800EE88C, func_800F0064), sqrtf. Bitfields of a volume: 11-bit type, flags, 3-bit kind.",
+  "merge_with": [
+   "core2/1EA5180.c",
+   "core2/1E8D2C0.c"
+  ],
+  "rust_notes": "Three lists -> `[Vec<ZoneGroup>; 3]` with `ZoneGroup { centre, radius, volumes: Vec<CylinderVolume> }`; the run pool disappears (R: replaced by Vec). The 200-byte flag array in ep0 (all set to 1) needs a name.",
+  "asm_only_functions": [
+   "func_80800F6C_gcboundDll"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800F6C_gcboundDll is asm-only (between ep8's helpers; probably the group centre/radius recomputation or a merge test using sqrtf). The meaning of the three lists (by volume kind?) is not confirmed."
+ },
+ {
+  "tu": "overlays/gc/collectDll.c",
+  "summary": "Map-level glue of the collectible registry: finds the jiggy index range of the current world (special case SM -> 0x5B), resets 'collected'/'spawned' flags of a category, at map start registers the world's 10 jiggies and runs the save-fix hook, clears 'spawned' flags of virtual (non-placed) collectibles, and spawns not-yet-collected jiggies at stored positions (actor 0x21F) when the map setup is read; also cube-setup callbacks for collectible props.",
+  "suggested_name": "collectible_map_setup",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::map_setup",
+    "functions": "all",
+    "what": "per-map collectible setup: jiggy range of the world, flag resets, spawning placed/virtual jiggies"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers core2/1E7F4D0.c (ep4 at map start), gc/cubeDll.c (ep8 from cube setup), gc/game.c (ep2 game init, ep3 empty shutdown), gs/worldDll.c (ep5). Callees core2/1EA9160.c collectible registry (func_800CF870/CF87C jiggy base, D06D4 jiggy->level, D0820/D0894 ranges, D0A9C spawned, D0B68 collected, D0B38, D053C, D05E4, D0778), 1EB3750 flags, func_80108C90 spawn actor 0x21F (1EE1510), func_8010A570 (1EE27C0), gl/reflight ep0, gc/gamefix ep1, func_800DB9B0 (cutscene check, 1EB45C0). D_8012762C = current level id (0x13 = SM).",
+  "merge_with": [
+   "core2/1EA9160.c",
+   "overlays/gc/gamefix.c"
+  ],
+  "rust_notes": "Static (category, index) pair tables D_80800BE0.. -> const arrays of CollectibleId. Jiggy base index stored by func_800CF870 -> field of the registry. Spawning goes through the actor framework API.",
+  "asm_only_functions": [
+   "func_808003E0_gccollectDll"
+  ],
+  "new_module_reason": "bt_game::collectibles (core 1EA9160) has no leaf; proposed map_setup next to the registry.",
+  "open_questions": "func_808003E0_gccollectDll is asm-only (between the virtual-collectible test func_808002C4 and the spawner; probably the per-prop callback that decides whether a placed collectible is spawned). _glreflight_entrypoint_0() != 0xFE check (anti-tamper related, see ARCHITECTURE 4.9) before func_8010A570 needs review."
+ },
+ {
+  "tu": "overlays/gc/cubeDll.c",
+  "summary": "Cube-grid set-up for a map (Tooie version of BK cubeList_init): sizes the grid from the map model bounds and the cube size of the map (gcmapDll ep5), allocates cubes, reads the cube/prop stream of the map setup file (gs/maker reader) into node props (0x14 bytes) and actor props (0xC bytes) via gs/propsDll, frees the grid, and runs per-cube passes (collectible setup, zone-bound registration, prop counts).",
+  "suggested_name": "cube_grid_setup",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::spatial::cube_grid",
+    "functions": "all",
+    "what": "cube grid init/free from map bounds, parse cube prop stream, per-cube setup passes"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1E96E60.c (cube_grid -> bt_game::world::spatial) ep0-6 on D_80128410. Callees gs/maker (stream reader eps 8,12,16,17,18,21,22), gs/propsDll (eps 0,1,3,4), gc/mapDll ep5 (cube size), gc/collectDll ep8, core2/1E97EF0 func_800BEC4C (map bounds), 1EA6B20 / 1EA0210 / 1EA78C0 collision & trigger setup, 1EC2FD0 cube prop storage, 1EA5180 zone bounds (func_800CB9FC/BA20/BA44). Source comment: 'BK-Indexform (cubeList_init)'.",
+  "merge_with": [
+   "core2/1E96E60.c",
+   "core2/1EC2FD0.c",
+   "overlays/gc/cubesearch.c"
+  ],
+  "rust_notes": "Grid descriptor GCCube -> `CubeGrid { min, max, size, strides, inv_cube_size, cubes: Vec<Cube> }`. Stream parsing belongs with the gs/maker setup reader (bt_assets::level) and should produce typed props before insertion. The 500-entry local id buffer in ep0 becomes a Vec.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether props live in world::spatial or actors::framework is ARCHITECTURE Q-1; this TU builds both the grid and the prop lists."
+ },
+ {
+  "tu": "overlays/gc/cubesearch.c",
+  "summary": "Prop search over the cube grid: find node props (markers) by type id near a position or in the whole map, return the nearest one (squared distance), its position (as s16, f32), count matching props, collect props in the cube of a position or over all cubes, filter by radius/height, and iterate props of nearby cubes. It is the 'find the marker of kind X' service used by about 80 actors, camera modes, splines and the player set-up.",
+  "suggested_name": "prop_search",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::spatial::prop_search",
+    "functions": "all",
+    "what": "find/count/nearest node props by marker id over the cube grid"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called by core2/1E68670, 1E71B00, 1EA0AA0, 1EC2FD0, 1EE06E0, 1EE1510, 1EE27C0, ba/setup, ba/shoessuck, nc/ba/spline, nc/ba/spiral, nc/start, pl/camera, gl/spline/cs + find, su/baddie/*, gc/goto and ~65 ch actors (most use ep0/1 find nearest, ep9 count). Callees gs/propmarker eps 0-2 (match a prop against an id list), core2/1E96E60 cube grid (func_800BD64C, BDAD4, BDD24 neighbourhood, BE52C all-cube range, BE554), 1EC2FD0 prop arrays (func_800E9BF4/9D68/9D90/9DC4), 1EC4CC0 markers, 1EAC200 func_800D2E90 (layer counts).",
+  "merge_with": [
+   "core2/1E96E60.c",
+   "core2/1EC2FD0.c",
+   "overlays/gs/propmarker.c"
+  ],
+  "rust_notes": "Return Option<&NodeProp> / iterators instead of filling caller arrays of 40 pointers (B_80800EB0 static buffer). Id lists terminated by -1 -> slices. Integer squared distances (no sqrt) must be kept for tie behaviour.",
+  "asm_only_functions": [],
+  "new_module_reason": "world::spatial (core) mentions nearest-prop search but has no leaf; proposed prop_search.",
+  "open_questions": "Some entrypoints (ep9 -> ep7 with one argument) have K&R-dropped arguments; the real call signatures must be read from the asm of callers."
+ },
+ {
+  "tu": "overlays/gc/dialog/Dll.c",
+  "summary": "Single asm-only entrypoint called by the dialog front-end (core2/1E99980 func_800C00BC) with the global dialog state block D_801288B0; by position and caller it is the dialog system's init/reset of that block.",
+  "suggested_name": "dialog_state_init",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog::state",
+    "functions": "all",
+    "what": "dialog state block init (asm only)"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Only reference: core2/1E99980.c line 57 `_gcdialogDll_entrypoint_0(&D_801288B0)` (dialog_pause_frontend -> bt_game::subsystems::dialog). The same block is passed to gcdialogexec ep7 and indexed at +0x15C/+0x180 by 1E99980.",
+  "merge_with": [
+   "core2/1E99980.c",
+   "overlays/gc/dialog/exec.c"
+  ],
+  "rust_notes": "Becomes `Default`/`new()` of the DialogState struct.",
+  "asm_only_functions": [
+   "gcdialogDll_entrypoint_0"
+  ],
+  "new_module_reason": "subsystems::dialog has no leaf for its state type; proposed state (could be folded into exec).",
+  "open_questions": "gcdialogDll_entrypoint_0 is not decompiled; its exact effect (init, reset or per-frame update of D_801288B0) is inferred from the call site only."
+ },
+ {
+  "tu": "overlays/gc/dialog/camera.c",
+  "summary": "Dialog camera: frames conversations with the pod camera (ca/pod mode 0x57): decodes a camera-shot code (0-49 / 50-99 / 100+) into shot and variant, sets pod target/position from the talking actor's bounding radius or explicit vectors, positions it from the player, and switches shots when the current speaker changes. About 80 NPC/boss/minigame actors call it to set up or tweak the conversation camera.",
+  "suggested_name": "dialog_camera",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog::camera",
+    "functions": "all",
+    "what": "conversation camera shots on top of the pod camera"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/1E99980.c and gc/dialog/exec (ep10 per dialog line), nc/pod.c (ep1), su/bgame, su/mole and ~75 ch actors (ep0,3,4,5,6,8). Callees overlays/ca/pod.c eps 0,2,3,4,5,7,8,9,10,11 and nc/pod/dialog ep11 (classified as bt_game::subsystems::camera::pod in batch 06), func_80106790 (current dialog actor, core2/1EDFED0), func_8010114C (1EDA900 actor messages), player getters func_800F54E4/F5A00/F5DC8 (1ECE0B0).",
+  "merge_with": [
+   "overlays/ca/pod.c",
+   "overlays/nc/pod/dialog.c",
+   "overlays/gc/dialog/exec.c"
+  ],
+  "rust_notes": "Shot code -> `enum DialogShot { Close(n), Medium(n), Wide(n) }`; the pod camera API becomes a typed interface (set_target, set_position, set_radii, request_mode). Many ch callers only call ep3 (scale radii) -> a method on the dialog camera.",
+  "asm_only_functions": [
+   "gcdialogcamera_entrypoint_7"
+  ],
+  "new_module_reason": "subsystems::dialog has no camera leaf; proposed dialog::camera (alternative: subsystems::camera::pod::dialog).",
+  "open_questions": "gcdialogcamera_entrypoint_7 is asm-only: it fills a 4-float radius/framing vector for the player (used by func_808005C0 before _capod_entrypoint_9(1, ...))."
+ },
+ {
+  "tu": "overlays/gc/dialog/exec.c",
+  "summary": "Dialog executor: runs a conversation from a dialog asset (gl/dialog) as a script of lines and commands (negative codes such as -10/-11 for choices/branches), opens and drives up to two zoombox portrait boxes, advances on input, handles question/answer selection, plays UI sounds, triggers the dialog camera per line, notifies the baddie dialog hooks (su/baddie/dialog) and the player (talk state), and cleans up at the end. Its entrypoints are the dialog API used by core2/1E99980.",
+  "suggested_name": "dialog_exec",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog::exec",
+    "functions": "all",
+    "what": "dialog script interpreter: start/update/finish, zoombox control, choices, callbacks"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1E99980.c (eps 0-3, 5-10; dialog front-end -> bt_game::subsystems::dialog). Callees gc/zoombox (eps 0,1,8-12,18,20,26,32,33,35,37,39), gl/dialog eps 1,4,5 (text asset), gl/dbstring, su/baddie/dialog eps 12-14, gc/dialog/camera ep10, gc/audiolist ep0, func_800A9C98 (1E831D0), player API 1ECE0B0 (func_800F54E4/F5B0C/F6438/F82D4/F8300), music ducking func_800FEC60/FECB8 (1ED68A0), func_800E715C/E6DD8 (1EC0300).",
+  "merge_with": [
+   "core2/1E99980.c",
+   "overlays/gc/dialog/camera.c",
+   "overlays/gc/dialog/Dll.c",
+   "overlays/gc/zoombox.c",
+   "overlays/gl/dialog.c"
+  ],
+  "rust_notes": "Command stream -> `enum DialogCmd` parsed from the asset; state.half.state -> `enum DialogPhase`; per-speaker arrays (idx, commands, index, text) -> `[SpeakerBox; 2]`. Callbacks into the talking actor become a trait `DialogListener`. The function pointer/flag fields at +0x15C/+0x180 accessed by 1E99980 must be named.",
+  "asm_only_functions": [
+   "func_80801268_gcdialogexec"
+  ],
+  "new_module_reason": "subsystems::dialog (core 1E99980) has no exec leaf; proposed dialog::exec.",
+  "open_questions": "func_80801268_gcdialogexec is asm-only (it sits between the zoombox helpers and ep0; probably the per-line 'show next text' step). The meaning of the negative command codes besides -10/-11 is not worked out."
+ },
+ {
+  "tu": "overlays/gc/egg.c",
+  "summary": "Egg type table: 14-byte records for each egg kind (blue, fire, grenade, ice, clockwork, proximity...) with item id, actor id, model/projectile id, ability id and flags. Lookups by actor or projectile id return the egg index; getters return per-kind fields; one checks whether the egg is unlocked (ability 0x3C or func_800C6E38), another returns a per-kind flag only outside normal mode.",
+  "suggested_name": "egg_types",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::types",
+    "functions": "all",
+    "what": "egg kind table and lookups (actor/projectile -> kind, item id, ability, unlocked)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers core2/1E6B900.c (egg select: ep2, ep5, ep6), core2/1E72EA0.c (ep7), ba/deathmatch (ep2), ch/egg/grenade, ch/egg/proximity, ch/egg/splode, su/egg, su/eggmisc. Callees func_800C6E38 (ability flags, core2/1EA0690 -> progress) and func_800D3948 (game mode, core2/1EAD060 -> session). batch 12 put the egg actors under bt_game::actors::player::abilities::eggs::<kind>.",
+  "merge_with": [
+   "core2/1E6B900.c",
+   "overlays/su/egg.c",
+   "overlays/su/eggmisc.c"
+  ],
+  "rust_notes": "Table -> `enum EggKind` + `const EGG_TYPES: [EggType; N]` with named fields; the pointer-walk lookups become iterator finds. ep7 returns 1 when func_800D3948()==0 (game mode check).",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has an eggs submodule from batch 12; proposed leaf types for the shared table.",
+  "open_questions": "Field meaning of the 14-byte records is inferred from callers (bytes 8/9/A/B, shorts 0/2/4/6); verify with the data section."
+ },
+ {
+  "tu": "overlays/gc/extra.c",
+  "summary": "Extra honeycomb health: reads the number of extra health pieces from a 3-bit game-flag field at 0x4EA, its maximum (5), and adds pieces with clamping before refreshing the health maximum. Used by Honey B and by the health code.",
+  "suggested_name": "extra_health",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::vitals::extra_health",
+    "functions": "all",
+    "what": "extra-honeycomb counter in flags 0x4EA (3 bits, max 5)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1EAE6C0.c (player_health -> bt_game::actors::player::vitals: max health adds ep0), overlays/ch/honeyb.c (ep0-2, the Honey B upgrade). Callees func_800DA564 / func_800DA7A8 (get/set n bits, core2/1EB3750 -> progress), func_800D517C (health refresh, 1EAE6C0).",
+  "merge_with": [
+   "core2/1EAE6C0.c",
+   "overlays/ch/honeyb.c"
+  ],
+  "rust_notes": "A pair of methods on Vitals/Progress (`extra_health()`, `add_extra_health(n)`); MAX = 5 const.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gc/frontend.c",
+  "summary": "Replay front-end (game mode 2): tables of four replay groups (boss fights, minigames, cutscenes, ...), each with a first index, count, unlock-flag base and the map/entrance plus a setup script for each item. Bosses and minigames call ep9 to unlock their replay entry and ep10/11 to return to the replay menu when finished; ep7 starts an item by running its setup script (set flags, abilities, transformation, random choice) and warping to its map, with map overrides; the game-select menu uses the getters to build the menu.",
+  "suggested_name": "replay",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::session::replay",
+    "functions": "all",
+    "what": "replay menu data, unlock flags, start-item script, return-to-menu"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/gameselect.c (eps 0-6, 14), ~30 boss/minigame overlays (ep9/10/11: anglerboss, boiler/boss, digger/boss, dino/boss, klungo, statueboss, weldarboss, minigames...), ch/intro/ticker (ep13), gc/newpause (ep11-13), core2/1E72180.c (ep12), core2/1E837B0.c (ep7). Callees core2/1EAD060.c session journal (func_800D3970, D39A8, D39DC, D3A14, D3A20, D3A54, D3A88, D3AF0, D3B24, D3CF8, D3D04, D3D10, D3D1C, D37D4), func_800A791C warp (1E80A70), 1E837B0 tournament reset, flags 1EB3750, RNG func_800DC298. ARCHITECTURE Q-8 / batch 10 obs: game mode 2 = Replay menu.",
+  "merge_with": [
+   "core2/1EAD060.c",
+   "overlays/ch/gameselect.c"
+  ],
+  "rust_notes": "Groups -> `enum ReplayGroup` with `const` item tables; setup script opcodes 0-7 -> `enum ReplaySetup { SetFlag, ClearAll, Ability, ..., Recurse(script), RandomOf2 }` interpreted by the session. Return-to-menu calls from bosses become a session event.",
+  "asm_only_functions": [],
+  "new_module_reason": "session has no replay leaf; proposed session::replay (the same service batch 10 described as 'shared replay session service').",
+  "open_questions": "Which group is which (bosses / minigames / cutscenes / multiplayer) is inferred; item 0xA0/0xA6 are special exits (back to menu, to credits?)."
+ },
+ {
+  "tu": "overlays/gc/game.c",
+  "summary": "Game-level init and shutdown sequences: ep0 calls the init of ~20 subsystems in a fixed order (controllers, RNG, scene, frame counter, flags, inventory, collectibles, timers, ...) and, for a new game, runs session setup and the save fix-ups; ep1 shuts them down. Called by the in-game core.",
+  "suggested_name": "game_init",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::session::game_init",
+    "functions": "all",
+    "what": "ordered game init / shutdown calls"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1E80A70.c (game_core_loop -> bt_game::session) eps 0/1. Callees span core1/1E2D890, 1E29B60, core2/1E78170, 1E7AB30, 1EA0690, 1EA4CD0, 1EA78C0, 1EAAD80, 1EAB8B0, 1EB3750, 1ED2190, 1ED68A0, gc/collectDll ep2/3 and gc/gamefix ep0 (only when arg0 != 0 = new game?).",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "overlays/gc/gamefix.c"
+  ],
+  "rust_notes": "Keep the call order exactly (ARCHITECTURE 4.1 notes order matters); in Rust a `Game::new(new_game: bool)` that constructs subsystems in this order, and Drop/shutdown in the ep1 order.",
+  "asm_only_functions": [],
+  "new_module_reason": "session has no leaf for init order; proposed game_init.",
+  "open_questions": "Whether arg0 means 'new game' or 'loaded game' is inferred from it gating func_800D37FC + gamefix."
+ },
+ {
+  "tu": "overlays/gc/gamefix.c",
+  "summary": "Save-data consistency fix-ups run at game start: sets follow-up progress flags when their prerequisite is set (Canary Mary freed -> ready to race, Canary Mary race-2 cheato -> Canary Mary in CCL, 0x4FC->0x4FD, 0x4FF->0x500), awards the Dippy jiggy if water was given but the jiggy is missing, resets two inventory items (0x4B/0x4C), and (ep1, at map start) awards a Jinjo-family jiggy when all Jinjos of that colour are collected but the jiggy is not.",
+  "suggested_name": "save_fixups",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::fixups",
+    "functions": "all",
+    "what": "progress-flag repair rules + Jinjo family jiggy award check"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers gc/game.c (ep0 at game init), gc/collectDll.c (ep1 at map start unless in a cutscene). Callees func_800DA298/DA544 (flags, core2/1EB3750 -> progress), func_800D0A9C/D0B68/D0C78/D129C/D1338 (collectible registry, 1EA9160), func_800D1864 (inventory, 1EAAD80). Flags named in gameflags.h: FLAG_066_PROGRESS_GGM_CANARY_MARY_FREED_1, FLAG_507..., FLAG_504_PROGRESS_CANARY_MARY_IN_CCL, FLAG_327; jiggies IoH_JV_JINJO_FAMILY_WHITE+i, TDL_DIPPY.",
+  "merge_with": [
+   "overlays/gc/game.c",
+   "core2/1EB3750.c",
+   "core2/1EA9160.c"
+  ],
+  "rust_notes": "A list of declarative rules `(if flag A then set flag B)` plus two jiggy rules; keep it data-driven so save compatibility stays visible.",
+  "asm_only_functions": [],
+  "new_module_reason": "subsystems::progress has no leaf for repair rules; proposed fixups.",
+  "open_questions": "Flags 0x4FC/0x4FD/0x4FF/0x500 are unnamed (FLAG_*_UNK) and item ids 0x4B/0x4C are not identified."
+ },
+ {
+  "tu": "overlays/gc/goto.c",
+  "summary": "Map warp requests ('goto'): request a warp to (map, exit) with a lock flag against double requests, remap the old JRL map 0xFB to 0x1A6-0x1A9 by exit, set a flag for MT kickball exit 4, and warp-pad style transitions that look for a nearby warp marker (0x24D/0x24E/0x24F) to place the player and camera before warping; plus helpers for actors (warp when the player is on a surface type, temple-boss exits), a soft-reset path, and lock get/set/clear.",
+  "suggested_name": "goto",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::transit::goto",
+    "functions": "all",
+    "what": "warp requests to map/exit, warp-marker placement, lock flag"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ~30 ch actors (ep1: bubbleelevator, warppad, jiggy/post, minigames, bosses), ch/toothyfish + ch/wumbawigwam (ep5), ch/quiz + digger/boss (ep2), gc/sectionskip (ep0, ep3, ep15), gs/worldDll (ep12, 13), bs/drone/goto + core2/1E831D0 (ep14), core2/1EA0AA0 (ep8). Callees func_800A7990/A7AD4 (warp request / game exit, core2/1E80A70 -> world::transit/session), func_800EA334 (1EC3810), gc/cubesearch ep5, gs/propctrl ep11, pl/camera ep11, player pos/teleport (1E691A0 func_8008FE68/90358, 1E7AB30 func_800A1618), music fade (func_800FC1CC, FE3EC). Map ids: 0xCE MT_KICKBALL_3, 0xBC MT_CODE_CHAMBER, 0xC4 MT_JADE_SNAKE_GROVE, 0x1A6-0x1A9 JRL maps. Lock byte at D_80127194+0x42C (= D_801275C0).",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "overlays/gc/sectionskip.c"
+  ],
+  "rust_notes": "The lock byte becomes a field of the transit state; `goto(map, exit, opts)` returns a Result if a warp is already pending. Marker ids 0x24D/0x24E/0x24F -> enum WarpMarker. Several entrypoints are empty (ep7, ep12) -> drop.",
+  "asm_only_functions": [],
+  "new_module_reason": "world::transit has no leaf for warp requests; proposed goto.",
+  "open_questions": "Map 0xFB is not in maps.h (old combined JRL map id?); the exits that select 0x1A6..0x1A9 come from tables D_80800710..D_8080073C. Purpose of FLAG_503 on MT kickball exit 4 unknown. ep8 (soft reset when func_80015FA0(0)==1) - what func_80015FA0 tests (controller combo?) is not confirmed."
+ },
+ {
+  "tu": "overlays/gc/introtext.c",
+  "summary": "Data for the intro text / title card: a 199-entry table mapping map ids to a text id (16 bits) and a style (6 bits), plus an exclusion list of maps that never show it; a progress flag (0x6CB) that disables the cards and a query for it.",
+  "suggested_name": "intro_text_table",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::intro_text",
+    "functions": "all",
+    "what": "map -> intro text id/style table, exclusion list, disable flag 0x6CB"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/intro/text.c (ep2: text of current map, classified as bt_game::subsystems::ui::intro_text in batch 17), ch/clockworkmouse + ch/handcart (ep0 set flag), su/autobaddies (ep1 test). Callees func_800DA544/DA9E4 (flags, core2/1EB3750), func_800EA05C (current map, 1EC3810). Bitfield record {map:10, text:16, style:6}.",
+  "merge_with": [
+   "overlays/ch/intro/text.c"
+  ],
+  "rust_notes": "Table -> `const INTRO_TEXTS: [(MapId, TextId, u8)]`; exclusion list -> const slice; return Option<(TextId, Style)> instead of -1.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Why Canary Mary's race (clockworkmouse, handcart) sets the disable flag is not clear (suppress the card after the race warp?)."
+ },
+ {
+  "tu": "overlays/gc/level.c",
+  "summary": "Level (world) change handling: maps a map to its level id (D_8012762C via gc/sectionDll), and when the level changes resets the per-map section storage, timers, triggers and flags, records 'level entered' flags from a 10-entry rule table (optionally only when coming from a given level/exit), pushes or updates the return point (with special cases for levels 0xD/0x19/0x1A and map 0x194 -> 0x15D); also a per-level feature bitmask (levels 0xD-0x1B) and an 'is level opened' query.",
+  "suggested_name": "level_change",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::manager::level",
+    "functions": "all",
+    "what": "level id of a map, level enter/leave reset, level-entered flags, return point, per-level feature bits"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E80A70.c (ep0 map enter, ep1 leave), ba/airr, ba/setup, ch/climbbase, su/autobaddies (ep4 feature bits), ch/bounce, ch/gobi/witchy, ch/handcart, ch/lagoon/ufoext, gc/newpause (ep3 level opened), gc/sectionDll (ep2). Callees co/sectionstor ep0/1, player globals core2/1E78170 (return-point stack func_8009E958/9E9A0/9E9A8/9EB8C/9EC7C -> world::transit), 1E7AB30, 1E80A70, 1EA0AA0, 1EA78C0 (timers/triggers), 1EB3750 flags, func_800D395C (replay mode, 1EAD060). Map 0x194/0x15D/0x142 used as return points.",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "overlays/co/sectionstor.c",
+   "overlays/gc/sectionDll.c"
+  ],
+  "rust_notes": "Level id -> `enum Level`; rule table -> const `[LevelEntryRule { level, flag, from_level, exits: [u8;2] }]`; feature bitmask table -> `const LEVEL_FEATURES: [u32; 15]`. D_8012762C/D_8012762D become fields of the world manager.",
+  "asm_only_functions": [],
+  "new_module_reason": "world::manager has no leaf for level change; proposed level.",
+  "open_questions": "What the feature bits of gclevel_entrypoint_4 mean (used by air meter, player setup, climbing, autobaddies) is not decoded; level ids 0xD..0x1C need a mapping to world names (0x13 = Spiral Mountain per gc/collectDll)."
+ },
+ {
+  "tu": "overlays/gc/lightsDll.c",
+  "summary": "Map light set-up from the map setup file: (re)creates the light vector and default ambient/direction values, then parses the lights block of the setup stream (gs/maker) into point lights (position, inner/outer radius, RGB, optional flag) and ambient/direction entries; also nearest-light / lights-in-range queries and a 'new light' helper.",
+  "suggested_name": "map_lights_setup",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::lighting::map_lights",
+    "functions": "all",
+    "what": "parse map light block into the light list, light list create/free/queries"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1EA1DA0.c (light list -> bt_render::lighting) eps 0-3. Callees light list API in 1EA1DA0 (func_800C8A98, C8B84, C8C90 ambient, C8CB8 position, C8D4C radii, C8E84 colour, C8F08, C8F64, C911C), vector_*, gs/maker stream reader eps 16,17,20,22, vector maths.",
+  "merge_with": [
+   "core2/1EA1DA0.c"
+  ],
+  "rust_notes": "Stream parse -> typed `MapLight` records from bt_assets::level, then inserted into `Vec<PointLight>`; the Vector of 0x1C-byte lights becomes Vec<PointLight>.",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_render::lighting has no map_lights leaf; proposed map_lights.",
+  "open_questions": "Light set-up parsing could instead live with the setup-file reader (gs/maker -> bt_assets::level); the queries ep3/ep4 might be used for actor lighting."
+ },
+ {
+  "tu": "overlays/gc/mapDll.c",
+  "summary": "Map model set-up per map: a table of 14-byte map records (map id, opaque and translucent model asset ids, flags) with lookup, and for each of the two layers: load the model, apply baked lighting (db/light, rt/light) or vertex modules (vp/module), create map-mesh effect groups (gl/idmake + id/worldmake + gl/id), load model textures (db/tex), compute the layer bounds (hard-coded boxes for the JRL maps 0x1A7-0x1A9 and map 0x159) and free everything again; plus map zone/section hooks (gc/mapsects, gl/zone), per-map map-model options (func_800BF744 pairs for title/cutscene/specific maps) and the per-map cube-size table used by gc/cubeDll.",
+  "suggested_name": "map_model_setup",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::scene::map_model",
+    "functions": "all",
+    "what": "map model table, layer load/free, lighting + mesh-fx + texture set-up, bounds"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1E97EF0.c (map_model -> bt_game::world::scene: eps 1,3,4,6) and gc/cubeDll (ep5 cube size). Callees db/light ep0/1, db/tex ep0/1, rt/light ep0/1, vp/module ep0/1, gl/idmake ep4/5, id/worldmake ep0, gl/id ep6, gl/zone ep0/1, gc/mapsects ep15/16, model header accessors core2/1E8BFE0 + 1E8A670, asset cache 1EAF950/1EAED30, 1EB57A0, func_800C87DC (ambient tint, 1EA1DA0), func_800A946C (1E82660). Map ids 0x1A7/0x1A8/0x1A9 (JRL lagoon/Atlantis/sea bottom), 0x159.",
+  "merge_with": [
+   "core2/1E97EF0.c",
+   "overlays/gc/mapsects.c",
+   "overlays/db/light.c",
+   "overlays/db/tex.c"
+  ],
+  "rust_notes": "Map table -> `const MAP_MODELS: [MapModelDef]` (map, opaque, translucent, cube size, flags). The two layers are handled by duplicated code (A/B fields) -> loop over `[Layer; 2]`. Hard-coded JRL bounds -> data. func_800A946C() < 3 gate (quality/memory level?) must be kept.",
+  "asm_only_functions": [],
+  "new_module_reason": "world::scene (core 1E97EF0) has no leaf for the map model; proposed scene::map_model.",
+  "open_questions": "func_800A946C (core2/1E82660) returns a level that disables lighting/mesh fx when >= 3 - meaning (memory pressure? multiplayer?) not confirmed."
+ }
+]

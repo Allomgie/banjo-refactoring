@@ -1,0 +1,489 @@
+[
+ {
+  "tu": "core2/1EAED30.c",
+  "summary": "Level-1 asset loader/cache: reads the ROM asset table (0x3666 entries, 4-byte words with 26-bit offset, compressed flag and 4-bit type) and keeps a 130-slot table of loaded assets (pointer D_8012B450, refcount D_8012B658, asset id D_8012B6E0) with get/release/defrag; release can be deferred through two double-buffered vectors that are flushed per frame.",
+  "suggested_name": "asset_loader",
+  "targets": [
+   {
+    "module": "bt_assets::cache",
+    "functions": [
+     "func_800D5440",
+     "func_800D54F0",
+     "func_800D55A0",
+     "func_800D55DC",
+     "func_800D5688",
+     "func_800D56C4",
+     "func_800D5804",
+     "func_800D58AC",
+     "func_800D58CC",
+     "func_800D5944",
+     "func_800D5A04",
+     "func_800D5AB4",
+     "func_800D5B24",
+     "func_800D5B34",
+     "func_800D5D70",
+     "func_800D5E28",
+     "func_800D5E54",
+     "func_800D5E74",
+     "func_800D5E94",
+     "func_800D5EB4",
+     "func_800D5FDC",
+     "func_800D5FE8"
+    ],
+    "what": "refcounted asset slot table: get (func_800D5B34) loads raw/compressed/prefetched asset, release (func_800D56C4), deferred release queue (func_800D5440/55DC), defrag, init, load-into-caller-buffer (func_800D5EB4)"
+   },
+   {
+    "module": "bt_rom::tables",
+    "functions": [
+     "func_800D58FC",
+     "func_800D593C",
+     "func_800D5950",
+     "func_800D59C0",
+     "func_800D5A6C",
+     "func_800D5DB8"
+    ],
+    "what": "asset table entry queries: type nibble, compressed flag, size (next.offset-this.offset), ROM address, asset count 0x3666"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D5B34: lookup by id in D_8012B6E0, refcount++ else rom_read_word(D_8011B900 + id*4) -> if prefetched (func_800E4AF0/4BF4) take that, type==10 -> _gldbDll_entrypoint_0, flags&1 -> func_800E6950 (decompress), else heap_alloc+rom_dma_read(D_8012B448+offset); returns -1 when slot index==0x82 (130 slots). func_800D56C4 decrements refcount / heap_free + swap-remove. func_800D5D70: base = assets_ROM_START+0xD9A4, inits vectors, func_800D5E74/func_800D58CC called from per-frame core1 code. Callers: 1EAF950 (level-2 cache) uses get/release/defrag/table queries; overlays/db/tex.c uses last-size func_800D5944. Matches BK assetcache.c.",
+  "merge_with": [
+   "core2/1EAF950.c",
+   "core2/1EBE020.c"
+  ],
+  "rust_notes": "Global parallel arrays (ptr/refcount/id) + u8 count -> HashMap<AssetId, Rc<[u8]>> or slab with refcount. Deferred release double-buffer exists because of frame-overlapping DMA/RSP use; in Rust can be a Vec<AssetId> drained after frame. defrag()/vector_defrag disappear. Static 'last loaded size' (D_8012B7E8) is a side-channel return value -> return (ptr,len). rom_read_word per lookup -> parse table once at startup. Bitfield struct of the table word must be decoded explicitly (big-endian).",
+  "new_module_reason": "",
+  "open_questions": "Asset type 10 is loaded through the gldb overlay (_gldbDll_entrypoint_0) - unclear what that type is (possibly debug/streamed data). Exact meaning of the 2-bit 'flags' besides bit0=compressed."
+ },
+ {
+  "tu": "core2/1EAF950.c",
+  "summary": "Two unrelated halves. First half is the level-2 timed asset cache: a sorted (binary-searched by asset id) array of up to 136 12-byte entries {last-used frame, kind, asset ptr, id, lock bits, user refcount nibble, anim-texture slot}, with get/touch/release, age-based garbage collection under memory pressure and incremental defrag. Second half is the spline-path system: global spline tables (D_8012BE70, handle-indexed path/node lists) and per-actor spline following (advance position along a path, fire node events, wait/sequence/event/cap conditions, yaw/pitch/speed interpolation, focus/follow targets).",
+  "suggested_name": "asset_lru_cache_and_spline_paths",
+  "targets": [
+   {
+    "module": "bt_assets::cache",
+    "functions": [
+     "func_800D6060",
+     "func_800D61B4",
+     "func_800D6254",
+     "func_800D62E4",
+     "func_800D6378",
+     "func_800D6408",
+     "func_800D6550",
+     "func_800D66AC",
+     "func_800D674C",
+     "func_800D6B0C",
+     "func_800D6C34",
+     "func_800D6C64",
+     "func_800D6CEC",
+     "func_800D6D68",
+     "func_800D6E54",
+     "func_800D7050",
+     "func_800D70D0",
+     "func_800D70F8",
+     "func_800D7138",
+     "func_800D7184",
+     "func_800D71F4",
+     "func_800D721C",
+     "func_800D725C",
+     "func_800D731C",
+     "func_800D738C",
+     "func_800D73AC",
+     "func_800D73CC"
+    ],
+    "what": "frame-aged asset cache on top of 1EAED30: get (func_800D674C, called from ~30 TUs/overlays), lookup/touch, free (func_800D6CEC), GC by age (func_800D6E54), incremental defrag (func_800D6D68), refcount nibble inc/dec, free-all-except id range 0x1DDC..0x1ED8 (func_800D6C64)"
+   },
+   {
+    "module": "bt_game::subsystems::splines",
+    "functions": [
+     "func_800D7400",
+     "func_800D740C",
+     "func_800D7418",
+     "func_800D743C",
+     "func_800D7460",
+     "func_800D7488",
+     "func_800D7520",
+     "func_800D7570",
+     "func_800D75DC",
+     "func_800D7708",
+     "func_800D7754",
+     "func_800D7900",
+     "func_800D7908",
+     "func_800D7948",
+     "func_800D7DE8",
+     "func_800D7E38",
+     "func_800D8070",
+     "func_800D8588",
+     "func_800D8648",
+     "func_800D8674",
+     "func_800D86F0",
+     "func_800D8744",
+     "func_800D87B0",
+     "func_800D87D4",
+     "func_800D87EC",
+     "func_800D8800",
+     "func_800D8808"
+    ],
+    "what": "spline path registry (path/node lists via core1 handle table func_8001B798), actor spline-follow update (func_800D8588/func_800D8070), orientation from spline tangent/focus/follow/player, global spline clock, glspline overlay init/free glue"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Cache: entries in D_8012B800 (136*12 bytes, count D_8012BE62), binary search on id bits >>18 (func_800D6254), insertion with aligned4_memmove (func_800D6060), age = func_8001211C() frame counter (core1 D_800459C8), GC threshold uses D_8012BE62*(1/136)>0.85 and func_800A9F14(mode); kind derived from asset-table type via func_800D58FC; kind 2 (model) reads header offset +0x2C and allocates an animated-texture slot in 1EB52C0 (func_800DBA84/func_800DBBF8). Splines: func_80105494 (1EDED00) returns actor's spline component from a freelist; calls into glsplineDll/glsplinecs/glsplinenode/glintrosyncDll/seqdefine/capod overlays; uses func_800C7A68/func_800C8070/func_800C810C (1EA1270 spline math), flags func_800DA298/func_800DA524 for sequence waits, func_800D8FF8 delta time; func_800D7520 used by heggy/clockworkmouse to fetch a path.",
+  "merge_with": [
+   "core2/1EAED30.c",
+   "core2/1EDED00.c",
+   "core2/1EA1270.c",
+   "overlays/gl/spline/cs.c"
+  ],
+  "rust_notes": "Cache: union-of-bitfield views of one 12-byte entry (D_8012B800) -> one Rust struct with explicit fields; sorted array + memmove -> BTreeMap<AssetId, Entry>; frame-age GC can stay as policy but memory-pressure trigger is N64-heap specific; defrag functions vanish. Splines: global D_8012BE70 struct with raw offsets (+0x184..+0x1A8) needs a typed struct; handle table (func_8001B798) -> Vec indices; per-actor spline state is a freelist component -> ECS-like component storage. Overlay entrypoints (_glspline*) become direct calls.",
+  "new_module_reason": "Spline path following (actors and cameras moving along authored paths, with node events, waits and sequence triggers) is a cross-cutting gameplay system that does not fit collision/physics/camera/cutscene; bt_core::math only covers pure spline math (which lives in core2/1EA1270.c).",
+  "open_questions": "Why id range 0x1DDC..0x1ED8 is preserved by func_800D6C64 (probably always-resident player/HUD assets). Meaning of the flag bits set by func_800D7754 (modes 1-7) and of D_8012C014 focus entries."
+ },
+ {
+  "tu": "core2/1EB2130.c",
+  "summary": "Per-actor 'surface attachment' records (freelist of 0x70-byte blocks = 4 records of 0x1C) storing barycentric coordinates of a point on a triangle of an actor's (deforming) mesh, so a player standing on an animated mesh can be re-positioned on the deformed triangle next frame. Also two accessors into a static 8-byte-stride table (D_8011B964 float / D_8011B961 flag).",
+  "suggested_name": "mesh_surface_attach",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::physics",
+    "functions": [
+     "func_800D8870",
+     "func_800D8898",
+     "func_800D88C0",
+     "func_800D88F8",
+     "func_800D8954",
+     "func_800D8988",
+     "func_800D89C8",
+     "func_800D8B80",
+     "func_800D8F40"
+    ],
+    "what": "attachment block pool (alloc/free/defrag), record barycentric position on mesh triangle (func_800D8B80), reconstruct world position from deformed vertices (func_800D89C8)"
+   },
+   {
+    "module": "bt_game::actors::framework",
+    "functions": [
+     "func_800D8840",
+     "func_800D8854"
+    ],
+    "what": "static per-index default float / flag table lookup (used by 1E6E760 actor property getter)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800D8B80 takes 3 vertex indices into the model vertex list (func_80103C94(actor)), computes cross product (func_800EE97C), picks dominant axis and solves 2D barycentric weights; func_800D89C8 rebuilds the point from current vertex positions, transforms by actor pos/rot/scale (mlmtx). Callers in 1EC3810: func_800EA45C loops 8 player slots that stand on a marker's mesh, func_800EA51C rebuilds, subtracts 10 in Y and calls func_800F8418 (set player position). Allocation per actor in 1EDCA30 when actor flag 0x4000 (field_80 = func_800D88F8, freed via func_800D8954). func_800D8840 called by 1E6E760 func_80094E98 as a fallback default.",
+  "merge_with": [
+   "core2/1EC3810.c"
+  ],
+  "rust_notes": "Global freelist D_8012C020 -> slab/Vec of [Attach;4] owned by actor component. Overflow guard (scale by 1e-5 when |n|>1e5) is float-precision hack; keep for parity. func_800D8F40 returns an unrelated bss address (&D_8012C030) - likely another TU's data, verify.",
+  "new_module_reason": "",
+  "open_questions": "What D_8011B964 table indexes (property id?) and who uses func_800D8854 (no callers found). func_800D8F40 (&D_8012C030) has no known callers."
+ },
+ {
+  "tu": "core2/1EB2840.c",
+  "summary": "Frame delta-time ('game speed'): stores the number of VI frames elapsed (clamped 1..15) and the delta in seconds (frames/60, clamped to 0.05), plus helpers to count down/up float timers by delta.",
+  "suggested_name": "frame_delta_time",
+  "targets": [
+   {
+    "module": "bt_core::time",
+    "functions": "all",
+    "what": "delta time state and timer step helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D8FA0 (called from core1/1E2D890 main loop): D_8012C764 = clamp(frames,1,15) via func_800F0D90, D_8012C760 = min(frames*1/60, 0.05). func_800D8FF8 'Get Gamespeed' called by >60 TUs/overlays (ba/, bs/, ch/). func_800D90F8/9154/91B8/91EC are countdown/countup/wrap timers using the delta; func_800D9078/90A4 wrap func_800F1574 (timer step in 1ECA640).",
+  "merge_with": [],
+  "rust_notes": "Two global statics -> a FrameTime resource passed by reference. Fixed 60Hz VI assumption and 0.05s clamp must be kept for gameplay parity; on PC derive 'frames' from real time or run fixed-step.",
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "core2/1EB2B30.c",
+  "summary": "Thin cutscene glue for the cutscene overlay (gl/cutDll): puts all existing player slots (8) under cutscene control, releases them, or forces a player state on all of them; plus one function that hands the current player to the cutscene camera.",
+  "suggested_name": "cutscene_player_control",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene",
+    "functions": "all",
+    "what": "register/unregister players with cutscene control list, broadcast state to players"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Loops 0..func_800F5898() (returns 8 = player slots in 1ECE0B0) with func_800F6BE4 (slot occupied) and calls func_800F8EE4 (push into D_801354F0 vector in 1ED2190) or func_800F78C8 (set player state 0x17). func_800D92F4/func_800D9240 remove entries via func_800F8E78 and call _glcutDll_entrypoint_10/12. Only callers: overlays/gl/cutDll.c and 1ED2190.",
+  "merge_with": [
+   "core2/1ED2190.c",
+   "overlays/gl/cutDll.c"
+  ],
+  "rust_notes": "Pure glue; becomes methods on the cutscene system iterating a players collection. func_800D92EC is an empty stub.",
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of player state 0x17 and of 1ED2190's 0x3C-byte control records (kind 0xA/0xB)."
+ },
+ {
+  "tu": "core2/1EB2EF0.c",
+  "summary": "Quaternion math: copy, conjugate, to 4x4 and 3x3 rotation matrix, equality, identity, slerp (with shortest-path variant).",
+  "suggested_name": "quaternion",
+  "targets": [
+   {
+    "module": "bt_core::math",
+    "functions": "all",
+    "what": "quaternion helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D965C/func_800D9CE8 are the standard 2/|q|^2 quaternion->matrix formulas (4x4 and 3x3); func_800D9888 is slerp using acos/sin (func_80013A7C/func_80013970) with epsilon D_80125D20 and 90-degree fallback; func_800D9AD4 negates q2 if |q1-q2|>|q1+q2|; func_800D9C34 sets (0,0,0,1). Callers: 1EB93C0 (bone pose blend), 1EBA250, 1E875C0, 1EA3AA0.",
+  "merge_with": [],
+  "rust_notes": "Replace with glam::Quat or own Quat type; keep slerp edge-case behaviour (degree-based sin/acos from core1) for parity.",
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "core2/1EB3750.c",
+  "summary": "Game-flag storage: generic byte-array bitfield helpers, the global flag API (get/set/clear/get-n-bits/set-n-bits/increment/count) over six flag blocks (32-bit word, 3 heap blocks of 176/22/32 bytes, 12-byte global block, 6-byte block), serialization to/from save buffers, and a small heap-allocated bitset type.",
+  "suggested_name": "game_flags",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress",
+    "functions": [
+     "func_800D9FFC",
+     "func_800DA048",
+     "func_800DA054",
+     "func_800DA0B4",
+     "func_800DA0D8",
+     "func_800DA104",
+     "func_800DA130",
+     "func_800DA188",
+     "func_800DA1E0",
+     "func_800DA238",
+     "func_800DA268",
+     "func_800DA298",
+     "func_800DA3B8",
+     "func_800DA524",
+     "func_800DA544",
+     "func_800DA564",
+     "func_800DA7A8",
+     "func_800DA944",
+     "func_800DA980",
+     "func_800DA9E4",
+     "func_800DAA1C",
+     "func_800DAA28",
+     "func_800DABF0",
+     "func_800DAC08",
+     "func_800DAC10",
+     "func_800DAC50",
+     "func_800DAC78"
+    ],
+    "what": "GameFlag get/set API with index ranges, block alloc/free/defrag/reset, save-data copy in/out, read flag from a savegame buffer"
+   },
+   {
+    "module": "bt_core::collections",
+    "functions": [
+     "bitfield_get_bit",
+     "bitfield_get_n_bits",
+     "bitfield_set_bit",
+     "bitfield_set_n_bits",
+     "func_800DAA34",
+     "func_800DAA6C",
+     "func_800DAA8C",
+     "func_800DAAF8",
+     "func_800DAB54",
+     "func_800DAB8C"
+    ],
+    "what": "byte-array bit helpers and heap BitFieldBuffer (alloc/free/set/get/fill)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Header core2/1EB3750.h uses GameFlag from gameflags.h; ranges 0..0x20 (D_8011B990), 0x29..0x5A4, 0x641..0x6EC, 0x9C5..0xAC3, 0xBB9..0xC15 (sets FLAG5_D54_IF_GLOBALFLAGS_CHANGED on change), 0xD49..0xD74. func_800DA298 called from ~60 TUs/overlays (su/jiggy, ch/warppad, gc/game ...). func_800DAC10/DAC50 copy block 0 for save; func_800DAC78 reads a flag from a save image via _glgamedata_entrypoint_3. BitFieldBuffer only used by 1EA78C0.",
+  "merge_with": [
+   "core2/1EB45C0.c",
+   "overlays/gl/gamedata.c",
+   "overlays/gl/savegame.c"
+  ],
+  "rust_notes": "Index-range dispatch -> enum FlagBlock + typed GameFlag newtype; blocks -> fixed [u8;N] in a Progress struct (no heap_alloc_sided/defrag). func_800DAA34 has a missing return (UB in C) - port as returning the buffer; func_800DAA8C overwrites num_bits and clears length-1 words (looks buggy, keep semantics). Bitset helpers -> bitvec or a small own BitSet.",
+  "new_module_reason": "",
+  "open_questions": "func_800DA130 calls _gldbDll_entrypoint_2/1 every 1024/2048 frames and on block init; gldb's role (validation/anti-tamper checksum of flag blocks?) is unknown. D_8011B994=0x6C9 is a single flag cleared by func_800D9FFC (reset-on-something list)."
+ },
+ {
+  "tu": "core2/1EB45C0.c",
+  "summary": "Per-level play-time statistics (14 float second counters for level ids 0xF..0x1B, accumulated each frame while in control), serialization to/from big-endian u16 save bytes, total/sum queries from a save image, an h:mm:ss formatter, and an 'is cutscene active' flag query.",
+  "suggested_name": "playtime_stats",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress",
+    "functions": [
+     "func_800DACD0",
+     "func_800DAD10",
+     "func_800DADEC",
+     "func_800DAE9C",
+     "func_800DAFC4",
+     "func_800DAFCC",
+     "func_800DB67C",
+     "func_800DB7C0",
+     "func_800DB83C"
+    ],
+    "what": "per-level play time: reset, total, get by level id, per-frame accumulate, save/load 0x1C bytes, read from save image"
+   },
+   {
+    "module": "bt_core::util",
+    "functions": [
+     "func_800DB8BC"
+    ],
+    "what": "seconds -> 'h:mm:ss' string formatting"
+   },
+   {
+    "module": "bt_game::subsystems::cutscene",
+    "functions": [
+     "func_800DB9B0"
+    ],
+    "what": "is-in-cutscene query (FLAG2_641_CUTSCENE_STORAGE_ACTIVE)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "D_8012C7A0[14] floats; func_800DAE9C (called from 1EC3810 per frame) adds func_800D9004() (elapsed seconds) when level D_8012762C in 0xF..0x1B (not 0x11), game state func_800A8184()!=4 and func_80090128(), capped at 65535. func_800DADEC indexes D_8012C768 which is D_8012C7A0-14 floats, i.e. lookup by raw level id; used by gc/newpause. func_800DAFC4 returns 0x1C = 14*2 save bytes; func_800DB7C0/DB83C read section 3 of a save via _glgamedata_entrypoint_3. func_800DB8BC builds 'h:mm:ss' with strcat/itoa (1EC0300). func_800DB9B0 used by ~14 TUs.",
+  "merge_with": [
+   "core2/1EB3750.c"
+  ],
+  "rust_notes": "Static float array -> field of Progress/SaveData; the D_8012C768 negative-offset alias must become an explicit level_id-14 index. Save encoding is big-endian u16 truncation of the float. Formatter -> format!(\"{}:{:02}:{:02}\").",
+  "new_module_reason": "",
+  "open_questions": "Which game state func_800A8184()==4 represents (pause?) and what func_80090128 checks."
+ },
+ {
+  "tu": "core2/1EB52C0.c",
+  "summary": "Animated-texture runtime state for models: a freelist of blocks with 7 entries {frame stride, frame count, speed} plus a float current-frame per entry, advanced by delta time and wrapped; the model renderer queries the current texture byte offset per segment.",
+  "suggested_name": "model_anim_textures",
+  "targets": [
+   {
+    "module": "bt_render::model",
+    "functions": "all",
+    "what": "animated texture slot pool, per-frame advance, current frame offset query"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DBA84 allocates a slot (freelist_new(sizeof=0x54,2)) and is called by the asset cache (1EAF950 func_800D674C) when a model asset has a non-zero header offset +0x2C; func_800DBBF8 copies the 7x{s16,s16,f32} descriptor from the model; func_800DBC68 (per frame from 1EC3810) adds speed*delta (func_800D8FF8) and wraps at frame count; func_800DB9FC returns (int)frame*stride and is used by modelRender (1EB5E70) to emit gSPSegment for segments 15..9; func_800DBB9C frees slot, freeing pool when empty.",
+  "merge_with": [
+   "core2/1EB5E70.c"
+  ],
+  "rust_notes": "Global FreeList* D_8012C7E0 -> Vec<Option<AnimTexState>> or store directly in the cached model entry (removes u8 slot id indirection). Segment-address trick (gSPSegment) disappears with a renderer that binds textures directly; keep frame offset semantics.",
+  "new_module_reason": "",
+  "open_questions": "func_800DBE28/func_800DBE60 (get count/set frame) have no recorded callers in decompiled code."
+ },
+ {
+  "tu": "core2/1EB57A0.c",
+  "summary": "Per-actor buffer of 23 vec3 'model points' (0x118-byte heap block) that the model renderer fills from geometry commands during draw; actors read positions/directions from it (e.g. backpack, hands).",
+  "suggested_name": "model_point_buffer",
+  "targets": [
+   {
+    "module": "bt_render::model",
+    "functions": "all",
+    "what": "alloc/free/defrag/zero model point buffer, get/set/add point, direction between two points"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DBFF8 heap_alloc(0x118) and zeroes 23 vec3s at +4; allocated in 1EDCA30 when actor flag 0x40 (local_1->field_4) and freed there via func_800DBFD8. func_800DC028 is called by 1EB5E70 geo-command handlers func_800DD410/DD4AC/DD504 with D_8012C844 (set by func_800DF738) to store transformed points; func_800DBEFC (get) used by 1E6B900, 1E75B90, 1E995C0, 1EE27C0, overlays/ba/ckpack.c; func_800DBF74 = normalized difference of two points.",
+  "merge_with": [
+   "core2/1EB5E70.c"
+  ],
+  "rust_notes": "Raw s32 pointer arithmetic (param+idx*12+4) -> struct ModelPoints { pts: [Vec3; 23] } owned by the actor's render component; render writes need a &mut handle instead of the global D_8012C844.",
+  "new_module_reason": "",
+  "open_questions": "What the 4-byte header at offset 0 holds (never written here); whether 23 is a fixed format limit of the model geo command."
+ },
+ {
+  "tu": "core2/1EB5980.c",
+  "summary": "Random number generator: two independent LCG streams (x*0x19660D+0x3C6EF35F) producing raw ints or floats in [0,1) via mantissa bit tricks, ranged int/float helpers, probability tests, seed reset/set, and save/restore of both seeds.",
+  "suggested_name": "rng",
+  "targets": [
+   {
+    "module": "bt_core::math",
+    "functions": "all",
+    "what": "LCG random streams and helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "LCG constants 1664525/1013904223; float = bits(mask D_8011B9A4 | D_8011B9A0) - 1.0 (exponent 0x3F800000 trick). func_800DC0C0/func_800DC178 called from >40 TUs incl. bs/ and ch/ overlays; second stream (func_800DC1AC/DC214/DC264) used by 1E9A960, 1EC4CC0, 1EC6180; func_800DC310 seeds 0x00EAA0C7 (gc/game.c, 1E80A70); func_800DC330/DC354 save/restore seeds used by 1EA9160.",
+  "merge_with": [],
+  "rust_notes": "Global seeds -> Rng struct(s) held by the game state; keep exact LCG and float construction for deterministic parity (replays/demos). func_800DC128 declared u8 in header but returns full int (ABI quirk noted in source).",
+  "new_module_reason": "",
+  "open_questions": "Why two streams (gameplay vs. cosmetic?) - callers suggest stream 2 is used for audio/visual variety."
+ },
+ {
+  "tu": "core2/1EB5C70.c",
+  "summary": "Game-side wrapper around the core1 sound player: init with fixed config (50 sounds, 0x100, 0x18 voices, heap), play sound with volume/pitch/pan, set parameters (volume clamped to 0x7FFF, pitch, etc.), stop-if-playing, and two queries into the sfx table in 1EC2350.",
+  "suggested_name": "sfx_player_api",
+  "targets": [
+   {
+    "module": "bt_audio::sfx",
+    "functions": "all",
+    "what": "sound player init and play/stop/set-param wrappers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DC380 is called from core1/1E2A0E0 boot and fills a config struct (0x32, 0x100, 0x40, 0x18, func_80012EDC heap) passed to func_8001EB10 (core1/1E36640 sound player init). func_800DC3D4 -> func_80020790 (play), func_800DC42C/DC454/DC48C/DC4B0 -> func_80020C08 with mask 0x10/0x8/0x100/0x4, func_800DC4D4 -> func_80020760 (is alive) + func_80020A60 (stop). Only game caller: 1E9A960 (sfx source manager).",
+  "merge_with": [
+   "core2/1E9A960.c"
+  ],
+  "rust_notes": "Parameter-mask setter (func_80020C08) -> enum SoundParam; handle ids -> typed SoundHandle. Init config numbers are N64 voice/heap budgets; keep as defaults for the backend.",
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of the param masks 0x4/0x10/0x100 (pitch/pan/fx?) and of func_800DC548 checking func_800E9320()[1]==-1."
+ },
+ {
+  "tu": "core2/1EB5E70.c",
+  "summary": "The model renderer (Tooie version of BK's modelRender.c): culls a model by distance/frustum, sets up segments (vertices, textures, 7 animated-texture segments), prim/env colors and fades, render-mode tables, environment-mapping lookat, bone/animation matrices, zones and render callbacks, then interprets the model's geometry command list via a function-pointer table (sort, LOD, bone, billboard, select, model-point store, display lists). Also holds all per-draw render settings setters.",
+  "suggested_name": "model_render",
+  "targets": [
+   {
+    "module": "bt_render::model",
+    "functions": "all",
+    "what": "modelRender_draw (func_800DE498) + geometry command interpreter (func_800DE2A4 and per-command handlers) + render state setters/getters + render-context accessors for callbacks + screen-space model draw (func_800DF944)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DE498: 3e4 distance reject, draw distance D_8012C82C, func_800E3E8C sphere-in-frustum, gfx words 0xDB06xxxx (gSPSegment), 0xFA/0xFB prim/env color, 0xDA380002/0xD8380002 matrix push/pop, model header offsets +4 geo list, +8 textures, +0xC gfx, +0x10 vertices, +0x18 animation, +0x20 zones, +0x28, +0x2C anim textures (func_800DB9FC), +0x38 Tooie extra; flag bits at +0xA (2 mipmap, 4 envmap, 0x40 skinned). func_800DE2A4 walks commands through D_8012CF8C (table D_80123198). func_800DE448 is the public draw used by actor drawing code (1E6B900, 1E7F6A0, 1EDAEA0, overlays ckpack). func_800DF8B4..DF8F8 read fields of the render context D_8012C948 for callbacks in 1EE7960/1EE8100/1EE8860/1EE8B70. func_800DF944 draws HUD 3D models for gc/newpause with widescreen scaling.",
+  "merge_with": [
+   "core2/1EB52C0.c",
+   "core2/1EB57A0.c",
+   "core2/1E875C0.c"
+  ],
+  "rust_notes": "Heavy global mutable render state (~40 statics: D_8012C82x settings reset by func_800DE318 after every draw) -> a ModelDrawParams builder passed per call. Geo-command dispatch through function-pointer table -> enum GeoCmd + match; render begin/geometry/end callback table (D_80123030, D_8012CEC4) -> trait object. Direct GBI word emission and osVirtualToPhysical/osWritebackDCache/segment addressing disappear behind a render backend; display-list offsets into model bins become parsed meshes. Many matching-only carriers in func_800DE498.",
+  "new_module_reason": "",
+  "open_questions": "Tooie-specific additions not yet understood: model header +0x38 section with _dbanim_entrypoint_0/1 paths, zones (_dbzone/_glzone), flag 0x20 (func_800D2C54), flag 0x10 (func_8010EF70/func_8010F270)."
+ },
+ {
+  "tu": "core2/1EB93C0.c",
+  "summary": "Bone transform list (animation pose): 109 bones x 40 bytes {quaternion rotation, scale vec3, translation vec3}, allocated on the heap or through the core1 handle table; reset to identity, per-bone set/get, copy, and blend of two poses (slerp rotation, lerp scale/translation).",
+  "suggested_name": "bone_pose",
+  "targets": [
+   {
+    "module": "bt_render::model",
+    "functions": "all",
+    "what": "skeleton pose buffer: alloc/free/handle, identity, set/get rot/scale/trans, copy, interpolate"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DFC80/func_800DFD10 allocate 0x1110 = 8 + 0x6D*0x28 with count 0x6D; func_800DFAD0 writes (0,0,0,1),(1,1,1),(0,0,0) per bone; func_800DFD64 uses quaternion equal/copy/slerp from 1EB2EF0 and lerps 6 floats; callers 1E64F00 (anim controller: func_800E0170 then func_800DFD64), 1E71B00, baanim.c, 1E875C0, clockworkmouse. Equivalent to BK's skeletal bone-transform list.",
+  "merge_with": [
+   "core2/1EB9940.c",
+   "core2/1E64F00.c",
+   "core2/1E875C0.c"
+  ],
+  "rust_notes": "Raw stride-40 pointer math -> Vec<BoneTransform>; the dual allocation path (heap vs. handle table func_8001B668/1B798, which exists for defrag-safe relocation) collapses to one owned Vec. func_800E0018/func_800E0040 only fix the self-pointer after defrag -> vanish.",
+  "new_module_reason": "",
+  "open_questions": "Could equally live in an animation runtime module (bt_render::model vs. a future bt_render::anim); taxonomy has no animation-runtime module. func_800D93A0 (euler->quat?) is unresolved."
+ },
+ {
+  "tu": "core2/1EB9940.c",
+  "summary": "Animation file evaluation (BK animbin equivalent): maps normalized time to a frame between start/end frame, walks bone tracks (12-bit bone id, 4-bit transform channel: rot xyz, scale xyz, trans xyz) and evaluates keyframes into a per-bone 9-float transform written to the bone pose; plus accessors for start/end/frame count/track count.",
+  "suggested_name": "anim_bin_eval",
+  "targets": [
+   {
+    "module": "bt_assets::anim",
+    "functions": "all",
+    "what": "anim file header accessors and per-bone channel evaluation"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Header s16 start (+0), end (+2), track count (+4), tracks from +8 with {u16 id:12,type:4; s16 n} and n keyframes of 4 bytes; channel index type (>=9 -> -9) into [rx,ry,rz,sx,sy,sz,tx,ty,tz] with defaults 0/1/0; func_800E0170 is called by 1E64F00 with the anim asset from func_800D674C and a bone pose from func_8008BD1C, storing via func_800E084C. Keyframe interpolation func_800E04C0 and store func_800E084C are in the handwritten-asm segment 1EB9DB0 (splat 'hasm').",
+  "merge_with": [
+   "core2/1EB93C0.c"
+  ],
+  "rust_notes": "Parse anim file into typed tracks once at load instead of walking variable-length records each frame. Hand-written asm functions func_800E04C0/func_800E084C (segment 0x1EB9DB0) must be reimplemented from the assembly. func_800E04AC is an empty stub.",
+  "new_module_reason": "",
+  "open_questions": "func_800E02F8 collects only channel 7 tracks for a bone range - purpose unclear (maybe Y-translation for root motion)."
+ }
+]

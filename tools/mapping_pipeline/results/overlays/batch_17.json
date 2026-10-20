@@ -1,0 +1,537 @@
+[
+ {
+  "tu": "overlays/ch/heggy.c",
+  "summary": "Heggy the hen (Heggy's Egg Shed, Isle o' Hags): the Stop 'n' Swop egg-hatching NPC. She takes the blue/pink eggs from the player, walks along spline paths to the incubator, hatches them and gives rewards (cheat unlock and a learned ability). The second actor in the TU is the breakable cover over the split-up pad at her shed.",
+  "suggested_name": "heggy",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::heggy",
+    "functions": [
+     "func_80800000_chheggy",
+     "func_8080006C_chheggy",
+     "func_808000C0_chheggy",
+     "func_8080015C_chheggy",
+     "func_808006C4_chheggy",
+     "func_80800750_chheggy",
+     "func_808007D4_chheggy",
+     "func_8080087C_chheggy",
+     "func_808008C4_chheggy",
+     "func_808009DC_chheggy",
+     "func_80800ECC_chheggy",
+     "func_80801570_chheggy",
+     "chheggy_entrypoint_0"
+    ],
+    "what": "Heggy NPC: dialog tree 0x153A-0x1549, egg hand-over (subaddieitem), path walk to the incubator, hatch animation with sounds and particles, rewards, camera pod and dialog camera"
+   },
+   {
+    "module": "bt_game::interactables::heggy_split_up_cover",
+    "functions": [
+     "func_808019CC_chheggy",
+     "func_80801A00_chheggy",
+     "chheggy_entrypoint_1"
+    ],
+    "what": "breakable cover actor: explodes via chskeletonexplode and sets FLAG_581"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "It reads and writes FLAG_3E3/3E5 SNS_EGG_ACQUIRED_BLUE/PINK, FLAG_3E4/3E6/3E7 SNS_EGG_HATCHED_*, FLAG_3E8_FTT_IoH_HEGGY and FLAG_581_PHYSICAL_IoH_HeggySplitUpCoverBroken. Rewards: func_800D3EF4(0xC) (cheats, 1EAD6C0) and func_800C7074(0x32,1) (ability flags, 1EA0690). Egg items 0x515/0x516 go through su/baddie/item. Dialog ids 0x153A..0x1549. The camera uses ca/pod and gc/dialog/camera, the cutscene check gl/cutDll. The cover handler (func_80801A00) calls chskeletonexplode_entrypoint_3/7. Two ActorInfo getters: chheggy_entrypoint_0 and chheggy_entrypoint_1.",
+  "merge_with": [],
+  "rust_notes": "Two actor kinds, two ActorInfo descriptors (entrypoint_0/1), so two trait impls. Write the state machine in func_80800ECC (states 1..20, driven by unk70_10) as an enum. Messages 0x95/0x32/0x2E/0x3D/0x18/0x52/0x57 become a match in the message handler. The per-actor block from func_80100094(actor,0) (5 positions, 7 spline ids, 2 lerp endpoints) becomes a typed struct.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is the second actor really the split-up pad cover? The flag name says so, but the code only shows a breakable that explodes on message 0xF."
+ },
+ {
+  "tu": "overlays/ch/hellterskelter.c",
+  "summary": "Hellter Skelter ride: a controller actor that periodically spawns riders (actor 0x33A) that slide down a spline path and splash at y=-110, a shock-jump-pad spawner (actor 0x210) that appears once switch flag 0xA4B is set, and the chswitch-based switch actor that sets that flag.",
+  "suggested_name": "hellter_skelter",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::hellter_skelter",
+    "functions": "all",
+    "what": "ride controller, slider object (path follow, splash particles, sounds), shock-jump pad spawn, and the flag-0xA4B switch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "It uses _chshockjump_entrypoint_2 and spawns 0x210. The switch is _chswitch_entrypoint_7(FLAG3_A4B), the dialog-once flags are 0x6A1/0x6A2 (capod_entrypoint_13), and the prop markers come from gccubesearch 0x154/0x320. Path following uses 1EDED00 (func_80105834/func_80105A9C 700 speed). There are particles at y<=-110 and audio from su/baddie/audioloop+audioquick, and func_800F4F34 on the player while riding. Three ActorInfo getters (entrypoint_0..2). No map id is checked. The world comes from the name: Witchyworld's 'Hell-ter Skelter' slide in the Inferno area.",
+  "merge_with": [
+   "overlays/ch/hellterskeltermouth.c"
+  ],
+  "rust_notes": "Three actor kinds belong in one level module: Spawner, Switch (a thin wrapper over the shared chswitch behaviour) and Rider. Rider states 1/2 become an enum. The respawn timer is unk58 (6-8 s random).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The world comes only from the name: the TU checks no map id. The ride could also be in another world. Check it against the map setup data that places actor ids 0x33A/0x210."
+ },
+ {
+  "tu": "overlays/ch/hellterskeltermouth.c",
+  "summary": "The mouth at the Hellter Skelter: an actor that opens and closes in a loop, lerping between two positions 350 units apart over 2.5 s, with sounds. It stays open for good once flag 0xA4 is set, or after it is hit (message 0xA, which also starts a camera pod sequence).",
+  "suggested_name": "hellter_skelter_mouth",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::hellter_skelter",
+    "functions": "all",
+    "what": "opening/closing mouth gate of the ride"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "States 2..5 lerp with func_800EFE50 and func_800F12D4 between actorData+0 and +0x10. It checks func_800DA298(0xA4) at init. Message 0xA calls _capod_entrypoint_13(..., 0x1A, 0x2010) and makes the actor non-solid (func_8010A590). Audio comes from su/baddie/audioquick and audioloop. Only one ActorInfo getter.",
+  "merge_with": [
+   "overlays/ch/hellterskelter.c"
+  ],
+  "rust_notes": "A small 4-state enum. The positions become fields of the Mouth struct. It shares the module with hellterskelter.c.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Same world doubt as hellterskelter.c. FLAG_0A4 has no name yet."
+ },
+ {
+  "tu": "overlays/ch/hillbilly.c",
+  "summary": "Hillbilly baddie built on the shared su/coaster walker-enemy framework. It hides and pops up (switching between models 0x789/0x78A, which also changes its animation speed), chases the player along a route, spawns particles from a skeleton bone and has the usual hit, death and stun reactions.",
+  "suggested_name": "hillbilly",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::hillbilly",
+    "functions": "all",
+    "what": "hillbilly enemy: su/coaster state overrides (states 2/3/8/19-22), message handler, model swap, particle and sound helpers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "It makes about 20 calls into su/coaster (entrypoints 0,2,3,6,7,10,13,19,20,21) and uses su/baddie/routeDll, joy, skeleton and audioquick. Model swap goes through func_80103140/func_801032B0 to 0x789/0x78A with func_8010A3E8 speed 0.75/1.0. The death state (0xC) spawns particles and is non-solid. No map id or flag is checked, and nothing calls into the TU.",
+  "merge_with": [],
+  "rust_notes": "Write it as a specialisation of the su/coaster enemy behaviour (trait with default handlers, and hillbilly overrides states 19-22 and messages 1/2/0x42/0x8F/0x95/0x38). The bitfields at actor+0x64/0x78 (hidden, ambush) become named bools.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which world is it in? Nothing in the code ties it to a level, so 'global' is a placeholder. Check where actor kinds with models 0x789/0x78A are placed. Unresolved call _sucoaster_entrypoint_21 (default message handler) is still undecompiled in su/coaster."
+ },
+ {
+  "tu": "overlays/ch/honey.c",
+  "summary": "Honeycomb energy pickups. Model 0x55 is the placed honeycomb, and 0x22B/0x22C are drops whose size/value depends on the current level (D_8012762C). On collection it shows first-time tutorials (flags 0x40D/0x40E), plays the HUD health-refill animation (rolls the health counter, then counts up with rising pitch) and limits the number of live drops (D_80127194, at most 11).",
+  "suggested_name": "honeycomb_energy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::honeycomb_energy",
+    "functions": "all",
+    "what": "honey energy pickup: collect handler, health-refill HUD animation, drop count limit, sparkle/twinkle effects"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "It uses the player-health API (func_8008FC00 current, func_8008FC28 max, func_8008FC70 set, func_8008FBE0 show) and HUD counters (func_800CE88C/func_800CE8D8, 1EA78C0). Sounds: func_800C3FC0(0x66C) with a pitch ramp, func_800FC660 jingles 8/0x80/0x81, and _sudialog_entrypoint_0 delayed with FLAG_40E_FTT_SKILL_STOP_HONEYCOMB. Shared anim slots 1EE73D0 (func_8010DC50/DCB4/DD20). The per-level table in func_80800000 switches on level ids 15..26. Three ActorInfo getters, one per model.",
+  "merge_with": [],
+  "rust_notes": "Three actor descriptors (placed, drop A, drop B) share one implementation with a kind enum. The global live-drop counter D_80127194 becomes a field of the collectibles state, not a static. The refill animation (states 2..6) becomes an enum.",
+  "asm_only_functions": [
+   "func_80800688_chhoney"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800688_chhoney (asm only) runs when more than 10 honey drops are alive. It probably despawns or fades the oldest one. Check the asm. What exactly is the 0x22B/0x22C distinction (enemy drop size, or a multiplayer variant)?"
+ },
+ {
+  "tu": "overlays/ch/honeyb.c",
+  "summary": "Honey B, the bee in her hive (Isle o' Hags) who trades Empty Honeycombs (item 0x49) for health upgrades. The cost of upgrade n is 2n-1 combs. She checks the inventory, runs the dialog 0x1518-0x1553 and the honeycomb hand-over, grows max health with a HUD animation, and drives a minigame-style session (su/bgame). The TU also holds a small second actor kind (func_80800C34/C58/C78) that reacts to the upgrade count and fades out.",
+  "suggested_name": "honey_b",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::honey_b",
+    "functions": "all",
+    "what": "Honey B NPC (dialog, health-upgrade trade, HUD animation) and its companion prop actor"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "It uses inventory item 0x49 = empty honeycomb (func_800D1A04/func_800D1824, same id as ch/honeycarrier's func_800D1844(0x49)) and gc/extra entrypoints 0/1/2 (upgrades taken / max / apply). func_800A1658/func_800A16BC are player health (1E7AB30). FLAG_4E9_FTT_HONEY_B. Dialog ids 0x1518..0x1521 and 0x1553. HUD counters 0x107/0x119 come from 1EABAC0. The session uses su/bgame (susubgame) and su/expression. Three ActorInfo getters, and entrypoint_2 is still asm.",
+  "merge_with": [],
+  "rust_notes": "The cost formula in func_80800B98 becomes a pure fn (2n-1, -1 when out of range). The upgrade/HUD sequence (state 3) becomes an enum. The companion actor (messages 0x95/0x29/0x2A/0x1F/0x23, marker id-50 threshold) is a second small trait impl. It could live in a submodule.",
+  "asm_only_functions": [
+   "chhoneyb_entrypoint_2"
+  ],
+  "new_module_reason": "",
+  "open_questions": "chhoneyb_entrypoint_2 is asm only, presumably a third ActorInfo getter. What is the companion actor (func_80800C34/C58/C78)? It is probably the honeycomb decorations in the hive that disappear per upgrade. That needs checking against the data at D_80801068."
+ },
+ {
+  "tu": "overlays/ch/honeycarrier.c",
+  "summary": "Empty Honeycomb collectible: a spinning pickup with twinkles. On touch, unless FLAG2_663 blocks it, it marks the collectible as collected in the registry, plays the jingle, starts the first-time tutorial, adds item 0x49 to the inventory and sparkles. It can carry a light (message 0x55).",
+  "suggested_name": "empty_honeycomb",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::empty_honeycomb",
+    "functions": "all",
+    "what": "empty honeycomb pickup: collect handler, light, idle spin and twinkles"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Source comments: 'Set the collected flag' func_800D0BD4 (collectible registry 1EA9160), 'Increment Inventory Value for honeycomb' func_800D1844(0x49) (1EAAD80), func_800C9E20 with FLAG_032_FTT_ITEM_EMPTY_HONEYCOMB, FLAG2_663_EMPTY_HONEYCOMB_COLLISION. The light comes from func_800C8A98..C8E84 (1EA1DA0). Placed in every world.",
+  "merge_with": [],
+  "rust_notes": "A plain collectible impl: collect() plus an optional light component. The random spin direction is set at init.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/hoopswoop.c",
+  "summary": "Hoop Hurry minigame (Witchyworld Space Zone, jiggy 0x15) plus its multiplayer variant. The controller collects hoop markers, shows the intro text, counts down, runs the timer, decides the result from the score (30 points, minigame record 0x81, replay mode) and talks via dialog 0x10C1-0x1119. Each hoop actor detects a pass by the sign change of the player's side of the hoop plane, awards points (chscorepoints, sumultiscore per player in MP), spins and fades.",
+  "suggested_name": "hoop_hurry",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::hoop_hurry",
+    "functions": "all",
+    "what": "single-player controller, multiplayer controller (score ranking, winner), hoop actor with pass detection"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D0A9C(0x15,1) = jiggy WW_HOOP_HURRY. _gcgoto_entrypoint_1(0xE5) = MAP_E5_WW_HOOP_HURRY, and glcutDll_entrypoint_6(0xE1) = MAP_E1_WW_CRAZY_CASTLE_STOCKADE. func_800D2054(0,0x81,score) = minigame records (1EAB8B0), func_800D395C = replay/game-mode check (1EAD060). Multiplayer: gcstatusDll_entrypoint_11 (player count), su/multiscore, su/baddie/multi, func_800AA20C (MP tournament, 1E837B0). It calls _chintrotext_entrypoint_2 and susubgame for the session flow. ActorInfo data D_80801EC0 is in the TU. Three ActorInfo getters.",
+  "merge_with": [],
+  "rust_notes": "Three actor kinds: SpController, MpController and Hoop. Write the pass test in func_80801AB4 (side sign per player, stored at +0x20) as a small pure function, which helps testing. The MP ranking uses an insertion sort and should become sort_by. The controllers share the su/bgame session trait with the other minigames.",
+  "asm_only_functions": [
+   "func_80800D28_chhoopswoop"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800D28_chhoopswoop (asm only, about 0x408 bytes) is the 0x3D message handler of both controllers (called with param or -1 in MP). It probably spawns the hoop actors (id 0x356) at the collected marker positions. Confirm that from the asm. Should the MP part move to a shared multiplayer minigame module?"
+ },
+ {
+  "tu": "overlays/ch/hot/floorsmoke.c",
+  "summary": "Floor smoke/steam emitter actor. It picks a random point inside its zone volume and, when that point is on screen, emits rising smoke particles and sometimes a hiss. The interval and variant depend on the map: GGM inside Chuffy's boiler (0xD1, only after flag 0x66F), Chilli Billi's arena (0x12B), or the default.",
+  "suggested_name": "floor_smoke",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::floor_smoke",
+    "functions": "all",
+    "what": "zone-based floor smoke particle emitter with map-dependent variants"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EA05C (current map) is compared with 0xD1 = MAP_D1_GGM_INSIDE_CHUFFY_BOILER and 0x12B = MAP_12B_HP_CHILLI_BILLI. Zone points come from func_800CD08C (zone bounds, 1EA5180), the visibility check from func_800E3E8C (viewport, 1EBCFC0), particles from func_800BABB8 (1E93440), and the sound from su/baddie/audioquick, gated by FLAG2_66F. The directory is 'hot' (Hailfire Peaks lava side), but the code serves at least two worlds.",
+  "merge_with": [],
+  "rust_notes": "A tiny actor: two states (emit, wait). The map variants become an enum chosen at init. It is very close to ch/hot/watersteam.c, so share an 'ambient vent emitter' helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What is FLAG2_66F (it gates the boiler variant)? It is probably 'boiler fight started/finished'."
+ },
+ {
+  "tu": "overlays/ch/hot/waterpoolbits.c",
+  "summary": "Hailfire Peaks hot-pool set-piece, made of several actors. A switch that drains the hot pool (FLAG_167_DrainedHotPool). The drain door/plug, made with chdoormake, opens with a cutscene. The pool's water surface lowers and fades by recolouring its map-mesh vertices through gl/id. A 'hot water' actor scalds the player standing in the water (until FLAG_31B water cooled) and emits a steam burst on the player; ch/banjoctrl calls that burst directly.",
+  "suggested_name": "hot_pool",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::hot_pool",
+    "functions": "all",
+    "what": "drain switch, drain door, water-surface mesh effect, hot-water damage and steam burst, and a marker that despawns once the water is cooled"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_167_PHYSICAL_HFP_DrainedHotPool and FLAG_31B_PROGRESS_HFP_WATER_COOLED. The switch uses chswitch 7..10, the door chdoormake/chdoor, the cutscene glcutDll_entrypoint_6(0x1A7,...). The mesh vertex callback chhotwaterpoolbits_entrypoint_4 is registered with _glid_entrypoint_0 on map layer func_800BEA88(1). Player damage uses func_800F7D90(player,0x52,...) with the transformation exclusions 0xC/0xE. Called from overlays/ch/banjoctrl.c (_chhotwaterpoolbits_entrypoint_5). Six entrypoints; ActorInfo D_808009C0 is in the TU.",
+  "merge_with": [
+   "overlays/ch/hot/watersteam.c"
+  ],
+  "rust_notes": "Four or five actor kinds in one level module. The vertex callback becomes a mesh-effect closure (Q-5 world::mesh_fx), getting alpha and y offset from the pool actor. entrypoint_5 is a public fn used by the banjoctrl cutscene actor.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actor is which ActorInfo (entrypoint_0..3)? There are four descriptors for about five behaviours."
+ },
+ {
+  "tu": "overlays/ch/hot/watersteam.c",
+  "summary": "Steam vent over Hailfire Peaks hot water: it periodically emits steam particles at a random point of its zone when visible. Variant 0x33 vanishes once the water is cooled (FLAG_31B).",
+  "suggested_name": "hot_water_steam",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::hot_pool",
+    "functions": "all",
+    "what": "steam vent emitter, removed after the water is cooled"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Same pattern as ch/hot/floorsmoke (func_800CD08C zone point, func_800E3E8C on-screen test, func_800BBCB8 particles). func_808001E8 checks marker subtype 0x33 && FLAG_31B_PROGRESS_HFP_WATER_COOLED, which is the same check as func_808006BC in ch/hot/waterpoolbits. The message handler is empty. One ActorInfo getter.",
+  "merge_with": [
+   "overlays/ch/hot/waterpoolbits.c"
+  ],
+  "rust_notes": "Two states. Use the same emitter helper as floor_smoke. The 'despawn when cooled' rule belongs to the HFP progress logic of hot_pool.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/humba.c",
+  "summary": "Humba Wumba in her wigwam, one actor for all ten wigwam maps. It handles dialog, the Glowbo (item 0x48) or Mega-Glowbo (0x54, IoH wigwam) payment, the magic pool where the player stands to transform or turn back (per-map transformation from a table), the 'paid' flags (0xD5+map index), the splash and sparkle effects, the dialog camera and pool push-out geometry, and the TDL big-wigwam scale.",
+  "suggested_name": "humba_wumba",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::humba_wumba",
+    "functions": "all",
+    "what": "Humba Wumba NPC: wigwam per map, glowbo payment, transformation pool, dialog 0x11A4-0x121D"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8080071C maps the map id to a wigwam index: 0xB6 MT_WUMBAS, 0xD5 WW_WUMBA, 0xE9 GGM_WUMBA, 0x11E/0x122 TDL small/big, 0x120 JRL_WUMBA, 0x11F GI_WUMBA, 0x135 HP_WUMBA, 0x140 CCL_WUMBA, 0x157 IOH_WUMBA. Flags FLAG_055_FTT_IoH_WumbasWigwam, FLAG_08F_FTT_WUMBA, FLAG_0D5..(0xD5+index) paid. Items 0x48/0x54 via func_800D1A04/func_800D175C (inventory 1EAAD80). The transformation is set via func_800907EC (player api 1E691A0). It spawns the glowbo via _chglowbo_entrypoint_4 and chbaddiesetup. The pool bounds are hard-coded and scaled by actor scale (2.0 on MAP_122).",
+  "merge_with": [],
+  "rust_notes": "The per-map tables (D_80802648 transformation, D_8080266E dialog id) become a const table keyed by the Wumba map enum. The state machine (about 20 states in func_80800E44 / func_808015DC) becomes an enum. The transformation request goes through the player transformation API (actors::transformations). Two ActorInfo getters (entrypoint_0/1).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What does chhumba_entrypoint_1 (D_80802780) describe: a second Humba variant, or the pool/wigwam prop?"
+ },
+ {
+  "tu": "overlays/ch/icekey.c",
+  "summary": "Ice Key collectible (Stop 'n' Swop item): on collection it bursts particles, adds inventory item 0x53, shows dialog 0x1550, plays jingle 0xE and despawns.",
+  "suggested_name": "ice_key",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::stop_n_swop::ice_key",
+    "functions": "all",
+    "what": "ice key pickup collect handler and ActorInfo"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "On message 0x3E it calls func_800D1844(0x53) (inventory 1EAAD80). Ch/icekeydoor consumes the same item: func_800D1A04/func_800D1804(0x53). Dialog 0x1550 is in the Stop 'n' Swop text range near Heggy's 0x153A-0x1549. No map is checked.",
+  "merge_with": [],
+  "rust_notes": "A trivial collectible. Group it with the other Stop 'n' Swop items (heggy eggs, ice key door, mega glowbo) under one collectibles::stop_n_swop module.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Where is the Ice Key placed? There is no map check in the code. The world is 'global' until the setup data is checked."
+ },
+ {
+  "tu": "overlays/ch/icekeydoor.c",
+  "summary": "Ice Key vault door (Stop 'n' Swop). If the player has the Ice Key (item 0x53) and talks to it, a cutscene runs: a key actor (0x513) flies along a spline into the lock, spins in and turns 90 degrees, then the vault door swings open, flag 0x3E2 is set and the key is used up.",
+  "suggested_name": "ice_key_vault_door",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::ice_key_vault_door",
+    "functions": "all",
+    "what": "vault door with key-insertion sequence (states 1..8), spawned key actor, sounds"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Item 0x53 via func_800D1A04/func_800D1804/func_800D1824. Flag FLAG_3E2 is set when open. Spline path: _gccubesearch_entrypoint_0(0x299/0x511) plus _glsplinefind_entrypoint_3 and func_800C7A68 (spline eval 1EA1270), the same marker ids Heggy uses for her path. Camera: capod_entrypoint_13(...,0x1F,...) and player look-at via func_8008F8B0..F990. It spawns actor 0x513.",
+  "merge_with": [],
+  "rust_notes": "State enum 1..8. The key is a child actor drawn in the door's draw (func_8080057C attaches it to bone 4). In Rust it is better as an owned sub-entity.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which world or map is the vault in? Nothing in the TU checks a map id. FLAG_3E2 has no name. It is presumably 'ice vault opened'."
+ },
+ {
+  "tu": "overlays/ch/icestationbits.c",
+  "summary": "Hailfire Peaks icy-side train station bits: a switch that unlocks the station (FLAG_1CF_STATION_UNLOCKED_HFPI) with a cutscene, and the station doors (two variants, models 0x872/0x873) that open via chdoormake once the flag is set.",
+  "suggested_name": "ice_train_station",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::ice_train_station",
+    "functions": "all",
+    "what": "station-unlock switch and the station doors"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_1CF_STATION_UNLOCKED_HFPI. glcutDll_entrypoint_6(0x12A, 0x48) = MAP_12A_HP_ICE_TRAIN_STATION. The switch uses chswitch 7..10 and checks func_800F6B94 (player can press) on message 0x91. The door uses chdoormake_entrypoint_3/5/6/8/9/12 and chdoor_entrypoint_1. Two ActorInfo getters.",
+  "merge_with": [],
+  "rust_notes": "Two thin specialisations of the shared Switch and Door behaviours (interactables). Only the flag ids and cutscene ids are level-specific, so they can be data rather than code.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/iciclebits.c",
+  "summary": "Big falling icicles: each instance takes its placement and progress flag from a table indexed by marker id-50. When hit (message 0x40) it shakes, then falls with gravity, lands with rumble and sound, and sets its flag. Already-fallen icicles start on the ground.",
+  "suggested_name": "icicles",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::icicles",
+    "functions": "all",
+    "what": "falling icicle actor with placement/flag table"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Table D_808003E8 (s16 pos[3] + flag) and model table D_808003F0. Rumble via func_80018820 (core1 1E2F380). The dialog-once flag 0x41C is used via func_80101180 and capod_entrypoint_13. The fall integrates gravity 2500/s². No map id is checked. The world comes from the name and the 'ice' family of HFP TUs.",
+  "merge_with": [],
+  "rust_notes": "The placement table becomes const data. State enum: idle, shaking, falling, landed.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Confirm the world. 'ice' points to the Hailfire Peaks icy side, but the TU checks no map id. Which flags does the table hold?"
+ },
+ {
+  "tu": "overlays/ch/icywind.c",
+  "summary": "Icy wind gust zone: while the player is within 1000-1800 units it emits gust particles with a looping sound and pushes the player away. The force depends on distance and is weaker for heavy forms or states. It disappears once Jinjo #33 is collected.",
+  "suggested_name": "icy_wind",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::icy_wind",
+    "functions": "all",
+    "what": "wind-push zone actor guarding a Jinjo"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800D0B68(0x21, 0) is the collectible registry (1EA9160), category 0 = 45 Jinjos (5 per world in level order), so index 33 is a Hailfire Peaks Jinjo. The push uses func_800F48BC (player api 1ECE0B0) scaled by transformation (func_800F5410: forms 11/17 weaker, 2 by size). Proximity test is func_8010C9B0 (1EE5DF0).",
+  "merge_with": [],
+  "rust_notes": "Two states. The push force is a pure function of distance and transformation, a good unit-test target. It belongs next to the player physics 'external force' API.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "That category 0 index 0x21 is in HFP depends on the Jinjo ordering being 5 per world in level order. Check that against the D_8011AB3D table in 1EA9160."
+ },
+ {
+  "tu": "overlays/ch/idgoldhorde.c",
+  "summary": "Gold hoard sparkle effect: it registers a gl/idmake vertex group on the opaque map layer and, at random, walks the group's vertices through a gl/id callback to spawn a sparkle at a random vertex, offset by its normal. It makes a treasure pile glitter.",
+  "suggested_name": "gold_hoard",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::gold_hoard",
+    "functions": "all",
+    "what": "map-mesh sparkle emitter over a vertex group"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "It uses func_800BEA88(0) (map model layer, 1E97EF0), _glidmake_entrypoint_3 (vertex group from marker id unk74_7), the _glid_entrypoint_3 vertex iterator with callback chidgoldhorde_entrypoint_1, and _fxsparkle_entrypoint_1(...,9). The chance per frame comes from the actor's yaw/360. No map id is checked.",
+  "merge_with": [],
+  "rust_notes": "It belongs with the other map-mesh effects (overlays/id/*, gl/id*, see ARCHITECTURE Q-5). In Rust: a mesh-effect component that gets a vertex-group iterator instead of a callback with an actor handle.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE Q-5 leans towards a world::mesh_fx module for the map-mesh effects. This TU is a clear member.",
+  "open_questions": "Which map uses it (a treasure room)? The world is unknown until the setup data is checked."
+ },
+ {
+  "tu": "overlays/ch/inflatableboss.c",
+  "summary": "Mr. Patch, the inflatable boss in Witchyworld's Big Top. It handles the intro dialog and intro text, the 12 patches whose state shrinks him and speeds him up, wandering between arena points, attacks (spawned balls 0x13D, helpers 0x13E/0x36E/0x234 with appear effects), puncture particles with hiss loops per patch, the deflate death and jiggy 0x17 spawn, the retry flags, and replay-mode exit. Four functions, likely including init and the patch hit handling, are still asm.",
+  "suggested_name": "mr_patch",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::mr_patch",
+    "functions": "all",
+    "what": "boss state machine, patch damage model, arena movement, attacks and spawns, effects, death and jiggy"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D10D4(0x17,...) spawns jiggy 0x17 = WW_BOSS_MR_PATCH. FLAG_17F_RETRY_BOSS_MR_PATCH is set via func_800DA544(0x17F) in func_80802910 and read by ch/inflatablebossdoor. _chintrotext_entrypoint_1(0x18B9,...) is the boss name card. Dialog 0x1082..0x1087. Animation uses anctrl/1E64F00/1EB93C0 (bone pose for the hitbox position), boss music via func_800FDC28, the boss HUD counter func_800D2498(0xEC, patches left). Replay via func_800D395C and gcfrontend 9/10/11.",
+  "merge_with": [],
+  "rust_notes": "The 12-patch state array (+0x487) and the derived scale and speed factors (0.85^n) become a typed Patch array. The phase machine (states 2..18) becomes an enum. The particle and sound handles per patch become Option<Handle> with RAII.",
+  "asm_only_functions": [
+   "func_8080000C_chinflatableboss",
+   "func_80800A98_chinflatableboss",
+   "func_80801164_chinflatableboss",
+   "func_80801554_chinflatableboss"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Four asm-only functions, all needed for a port. Guesses from position and size: func_8080000C (0x3FC bytes) is init and arena setup, func_80800A98 (0x4EC) is the message handler (patch hits, 0x95 etc.), func_80801164 (0x188) is a patch hit or deflate helper, func_80801554 (0x2E8) is a draw helper next to func_80801418 (draw). All four need checking against the asm."
+ },
+ {
+  "tu": "overlays/ch/inflatablebossdoor.c",
+  "summary": "The door to Mr. Patch's arena (Big Top). It opens via chdoormake when flag 0x9C is set. Its state depends on the boss retry flag, whether Banjo-Kazooie are allowed, and replay mode. It is scaled 1.4x.",
+  "suggested_name": "mr_patch_arena_door",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::mr_patch::arena_door",
+    "functions": "all",
+    "what": "arena door driven by the Mr. Patch retry/defeat flags"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_17F_RETRY_BOSS_MR_PATCH, func_800F64A4(player, ALLOW_BK), func_800D395C (replay), _chdoormake_entrypoint_3(...,0x822,0x9C). ch/inflatableboss.c sets flag 0x9C at the end of the fight. One ActorInfo getter.",
+  "merge_with": [],
+  "rust_notes": "A data-only specialisation of the shared door behaviour. It belongs next to the boss because it reads the boss's flags.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is flag 0x9C 'Mr. Patch defeated'? It is set by inflatableboss on deflate outside replay mode."
+ },
+ {
+  "tu": "overlays/ch/intro/cam.c",
+  "summary": "Cutscene camera actor for the story cutscenes (intro, drill, BOB, Jingaling and Bottles sequences, maps 0xA1-0xAC and 0x17E-0x199). It stores the current map, starts its camera-pod sequence and fires per-cutscene sound cues at fixed camera times through in/drv_audio.",
+  "suggested_name": "intro_camera",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::camera",
+    "functions": "all",
+    "what": "cutscene camera actor with per-map audio cue table"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "It switches on map ids MAP_A1_CS_INTRO..MAP_AC_CS_COME_ON, MAP_18C_BOB_EXPLANATION..MAP_199_CS_JINGALING_CELEBRATE, 0x17E CS_ZOMBIE_JINGALING. It uses _capod_entrypoint_13(...,0x6822) and _capod_entrypoint_17(t) (time reached) and _indrv_audio_entrypoint_0(actor, cue, -2). Empty update and message stubs.",
+  "merge_with": [
+   "overlays/in/drv_audio.c"
+  ],
+  "rust_notes": "The giant switch becomes a const table {map, [(time, cue)]}. The 'time reached' query becomes an event stream from the camera pod.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/intro/char.c",
+  "summary": "Data-driven cutscene character actor used in the story cutscenes. A per-subtype table (32-byte entries) gives model, animation, blink and eye sets, expression, shadow size, fades and flags. It plays animation sequences (an/seq) with per-animation sound and animation-table cues (in/drv_audio, in/antab), handles blinking, expressions, shadows, model-point attachments, spawned sub-props (0x50A), and texture scrolling of two vertex groups (tank treads or wheels) through gl/id.",
+  "suggested_name": "intro_character",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::character",
+    "functions": "all",
+    "what": "generic table-driven cutscene actor: setup, anim-sequence cue tables, update, draw, tread UV scroll"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "It calls an/seq (entrypoints 0,2,3,5,6,7,8,9), ch/anim, ch/blink, su/expression, ch/bad/shad, in/antab, in/drv_audio (shared with ch/intro/cam), gl/dbstring (text bank 0x186C) and gl/id (vertex callback chintrochar_entrypoint_1). func_8080071C switches on about 150 animation ids, attaching sound cues at normalised times. Tables are at D_80804790/func_80804158..8080416C.",
+  "merge_with": [
+   "overlays/in/drv_audio.c",
+   "overlays/in/antab.c"
+  ],
+  "rust_notes": "Treat it as data: the per-subtype table and the anim to cue map in func_8080071C (about 580 lines of calls) become const data, ideally loaded from an asset file. The flag bits of the table become bitflags. The UV scroll of func_80804054 is a small mesh-effect component.",
+  "asm_only_functions": [
+   "func_80803990_chintrochar"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80803990_chintrochar (asm only) is called from the draw function when table flag 0x1000 is set. The same flag makes func_80800398 copy gl/dbstring texts (bank 0x186C) into the actor, so it probably draws those strings (a sign or screen text in a cutscene). Check that in the asm."
+ },
+ {
+  "tu": "overlays/ch/intro/text.c",
+  "summary": "Intro text (title card) actor: it fetches a string from a text bank, splits it into up to 9 lines ('#' marks the small font style) and draws it with the kerned font (fx/kern) while fading in, holding and fading out. FLAG2_6AD is set while it is visible. Bosses, minigames, Mumbo pads and cutscenes use it through entrypoint_1 (spawn by text id) and entrypoint_2 (spawn the current map's intro text from gc/introtext).",
+  "suggested_name": "intro_text",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::intro_text",
+    "functions": "all",
+    "what": "title-card text actor: parse lines, timed fade states, kerned-font draw, spawn helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "It is called from more than 20 TUs (anglerboss, boiler/boss, dino/boss, inflatableboss, hoopswoop, klungo, weldarboss, mumbo/pad, quiz, su/autobaddies, gl/spline/cs ...). It uses gl/dbstring 0/1/2, gc/introtext_entrypoint_2, fx/kern 1/2/3, func_800B8C8C/func_800B8CE0 (text printer 1E91790), and FLAG2_6AD_CURRENTLY_SHOWING_INTROTEXT. It spawns actor 0x3B0 via func_80108474. func_800A9C98 (special sequence mode, 1E831D0) suppresses it.",
+  "merge_with": [
+   "overlays/gc/introtext.c"
+  ],
+  "rust_notes": "Make it a UI widget instead of an actor: `IntroText::show(text_id, style, hold)`. The line splitting becomes a pure fn over &str. The per-style durations (D_808007A0..A8) are a small const table. The 'showing' flag can be a query on the UI state instead of a game flag, but other code reads FLAG2_6AD, so keep a getter.",
+  "asm_only_functions": [
+   "func_80800154_chintrotext"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800154_chintrotext (asm only, about 0x298 bytes) sits between the free function and the draw. It is probably the update loop that counts down unk58 and steps the states 2->3->4->5 via func_8080051C. Confirm that from the asm."
+ },
+ {
+  "tu": "overlays/ch/intro/ticker.c",
+  "summary": "Cutscene sequence director ('ticker') for the story cutscenes. Per cutscene map it starts music and sound effects, classifies the sequence group (startup intro, opening, BOB, Jingaling/Bottles, ending), sets or clears story flags, chains to the next cutscene map from a 28-entry table or warps back into the game (Spiral Mountain 0xAF, map 0x160, attract mode) and lets the player skip with Start. It also advances the intro-sync clock.",
+  "suggested_name": "intro_ticker",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::ticker",
+    "functions": "all",
+    "what": "cutscene chain/skip director with per-map music table"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map groups in func_808000B0: 0xA1-0xAC, 0x17E/0x18C-0x190, 0x192-0x199, 0x191/0x196, 0x18B MAP_18B_CS_STARTUP_INTRO, 0x167. Warps via func_800A7990 (game core 1E80A70) to 0xAF MAP_AF_SM_SPIRAL_MOUNTAIN and 0x160. Attract mode via gs/attract and ch/attract. Skip uses func_80016B30(0,1) (controller 1E2D890). Cutscene control via gl/cutDll 12/14/17/18/24, sync clock via gl/introsyncDll 2/4, music via func_800FCxxx (music track manager 1ED4E30). Flags 0x578/0x360/0x3B/0x1A5/0xD56.",
+  "merge_with": [
+   "overlays/gl/introsyncDll.c"
+  ],
+  "rust_notes": "The map tables (music/effect per map, next-map chain D_808008C4) become const data. The group classification becomes an enum CutsceneGroup. The skip and chain logic belongs in the cutscene subsystem, not in an actor.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ }
+]

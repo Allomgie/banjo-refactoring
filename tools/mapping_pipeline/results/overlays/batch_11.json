@@ -1,0 +1,596 @@
+[
+ {
+  "tu": "overlays/ch/dino/familymother.c",
+  "summary": "Scrotty, the Styracosaurus mother in Terrydactyland's family cave: a talking NPC whose dialog state machine depends on how many of her three children are back and healthy (flags 0x15E/0x15F/0x189/0x8A), and who awards the TDL_SCROTTY jiggy (0x2B). It also spawns dust/rock particles and footstep sounds on animation frames of its stomp animation.",
+  "suggested_name": "scrotty",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::styracosaurus_family::mother",
+    "functions": "all",
+    "what": "Scrotty NPC: init, update, dialog/message handler, dialog-camera helpers, animation-frame particle and sfx effects"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D1000(0x2B,1,..) / func_800D0C78(0x2B,1,0) spawn or check jiggy 0x2B = TDL_SCROTTY (jiggies.h, collectible registry core2/1EA9160, category 1 = jiggies). Dialog ids 0x17BA-0x17C6 and 0x1812-0x1818 via _subaddiedialog_entrypoint_11, chosen by func_800F5410 (player character 10/11 = Banjo/Kazooie). Progress flags 0x15E, 0x15F, 0x189, 0x8A (flag 0x15F is set by familysmall, 0x189 by familysick). func_800F64A4(player,0x1000) = player is Mumbo (ALLOW mask 1<<(0xD-1)). Message 0x2E (dialog finished), 0x52/0x57 dialog camera (gc/dialog/camera, ca/pod). The embedded ActorInfo D_80801474 names func_80800000 (init), func_808000A0 (update), func_80800218 (message), framework draw func_801018A4. Particle code uses core2/1E93440 emitter API (func_800BA*) and sfx source func_800C4140.",
+  "merge_with": [
+   "overlays/ch/dino/familysick.c",
+   "overlays/ch/dino/familysmall.c",
+   "overlays/ch/dino/familyfx.c",
+   "overlays/ch/dino/familymissing.c"
+  ],
+  "rust_notes": "State numbers 1..10 in unk70_10 -> enum MotherState; the long dialog-id switch -> match on a DialogId enum. Camera/pod enter/exit (func_80801118/8080119C/80801228, field +0x34) is a small 'dialog camera active' flag; make it a typed field. Animation-frame triggers (func_80101E14(actor, t)) map naturally to a list of (frame, effect) pairs. Share the family state flags with sick/small/missing children through a common progress accessor.",
+  "asm_only_functions": [],
+  "new_module_reason": "npc::styracosaurus_family groups the four family-member TUs (mother, sick, small, missing) and their shared effect TU familyfx.",
+  "open_questions": "Which child flag is which (0x15F set by the small child after growing, 0x189 by the sick child) is clear from the code; flag 0x8A and 0x15E are not named in gameflags.h yet."
+ },
+ {
+  "tu": "overlays/ch/dino/familysick.c",
+  "summary": "The sick Styracosaurus child: an NPC that lies ill in TDL's train station (0x114), has to be taken home by Chuffy as a train passenger (su/baddie/taxi) via the inside of the wagon (0x121) and is healed in the family cave (0x118). The TU holds three actor kinds (entrypoints 0-2): the child at the station/cave, a passenger instance inside the wagon, and a cutscene/sound-light variant.",
+  "suggested_name": "styracosaurus_sick_child",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::styracosaurus_family::sick_child",
+    "functions": "all",
+    "what": "sick child NPC in its three placements (station, wagon passenger, cave), taxi integration, recovery animation, messages"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800EA05C map checks 0x114 (MAP_114_TDL_TRAIN_STATION), 0x118 (MAP_118_TDL_STYRACOSAURUS_FAMILY_CAVE), 0x121 (MAP_121_INSIDE_CHUFFY_WAGON). Calls _subaddietaxi_entrypoint_0/1/2/5/9/10/11/13 (passenger system) and _chbaddiesetup_entrypoint_6 with _subaddietaxi_entrypoint_16. Sets flag 0x189 when delivered/healed (func_800DA544/DA524). Cutscenes 0x38 (_glcutDll_entrypoint_19/24) and 0x71. Dialog ids 0x17C7-0x17CA, 0x180D. Color fade func_800F3214+func_800C8E84 on a light (1EA1DA0 light list). Calls _chdinofamilyfx_entrypoint_0 and _sudeflect_entrypoint_1 every frame.",
+  "merge_with": [
+   "overlays/ch/dino/familymother.c",
+   "overlays/ch/dino/familysmall.c",
+   "overlays/ch/dino/familyfx.c",
+   "overlays/ch/dino/familymissing.c"
+  ],
+  "rust_notes": "Three ActorInfo tables in one TU -> three small kinds sharing one module, or one kind with a Placement enum (Station, Wagon, Cave). Taxi hooks become calls into the shared passenger component. Message ids (0x3E, 0x44, 0x95, 0x49, 0x1F, 0x52) -> Message enum match.",
+  "asm_only_functions": [],
+  "new_module_reason": "See familymother: shared npc::styracosaurus_family module.",
+  "open_questions": "Exact split of which update/message function belongs to which of the three ActorInfo tables needs the data section; the order suggests 0000C/003B0 (station), 005F8 init/00768 update/00AB0 message (cave/cutscene)."
+ },
+ {
+  "tu": "overlays/ch/dino/familysmall.c",
+  "summary": "The small Styracosaurus child: an NPC that is too little until Mumbo casts his TDL 'enlarge' spell on it. The TU runs the spell sequence through su/mumbofx (charge, grow with wobble and bounce, land with camera shake) and then sets the child's 'grown' flags.",
+  "suggested_name": "styracosaurus_small_child",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::styracosaurus_family::small_child",
+    "functions": "all",
+    "what": "small child NPC: idle dialog, Mumbo enlarge-spell sequence (states 3-8), draw with spell glow, messages"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chmumbopad_entrypoint_0(7) selects the TDL Mumbo spell; _sumumbofx_entrypoint_0/1/2/5/7/8/9/14..27 drive the spell effect; _chglowbo_entrypoint_6 at spell start. Flag 0x9DE starts the sequence; on finish it sets 0x9DF and 0x15F (read by familymother) and clears 0x9DE. func_800E1610 (camera shake, core2/1EBAA10) and sfx 0x416 on landing. Scale animated from 0.5 to 1.0 with sine wobble. Dialog ids 0x17CB/0x17CC. Message 0xB -> func_80101180(0x290,0x33,1) informs actor kind 0x290.",
+  "merge_with": [
+   "overlays/ch/dino/familymother.c",
+   "overlays/ch/dino/familysick.c",
+   "overlays/ch/dino/familyfx.c",
+   "overlays/ch/dino/familymissing.c"
+  ],
+  "rust_notes": "States 1..10 -> enum; the spell sequence is a timeline driven by the shared Mumbo spell FX component (sumumbofx) and should use that component's typed API rather than entrypoint numbers. func_800138D0 / func_80013970 are sin/cos helpers (unresolved asm in core1).",
+  "asm_only_functions": [],
+  "new_module_reason": "See familymother: shared npc::styracosaurus_family module.",
+  "open_questions": "func_800138D0 and func_80013970 are unresolved (presumably sinf/cosf in degrees)."
+ },
+ {
+  "tu": "overlays/ch/dino/foot.c",
+  "summary": "The giant stomping dinosaur foot of TDL's Stomping Plains: a hazard actor that follows the player's x/z, lifts and stomps down (camera shake, rumble, dust, sound) and hurts or flattens the player it lands on. On the first approach (z < 4500, flag 0xC5) it shows an intro text and a camera pod shot.",
+  "suggested_name": "stomping_plains_foot",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::stomping_plains_foot",
+    "functions": "all",
+    "what": "stomping foot hazard: tracking, stomp cycle, player damage, intro trigger, fade and shadow"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Intro text _chintrotext_entrypoint_1(0x18B9,7,..): text block 0x18B9 is also used by ch/dippy.c (TDL). Flag 0xC5 set on first approach (func_800F5A00 player position z < 4500). Stomp at anim 0.4: dust particles (func_800BBCB8), camera shake func_800E15CC (1EBAA10), rumble func_80018820 (core1/1E2F380). Damage: message 0x3F -> func_800F7B9C(player,0x5A) or func_800F79DC(player,0xA,..) (player hurt/flatten API in 1ECE0B0). Music theme switch func_800FDC28 (1ED68A0). Tracking range z in [-4000,3500] via func_8010D248/D254 (1EE5DF0 player sensing). Fade via su/baddie/fade, shadow via ch/bad/shad.",
+  "merge_with": [],
+  "rust_notes": "State machine 1..6 in unk70_10 -> enum (Idle, Intro, Lift, Stomp, CutsceneWait, CutsceneStomp). Timer in unk58 -> f32 field. Damage message 0x3F -> typed hit event.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The map is not checked in code; 'Stomping Plains' (MAP_11A) is inferred from the TDL intro text and the behaviour. Could also be placed under world::environments::terrydactyland if hazards are not treated as enemies."
+ },
+ {
+  "tu": "overlays/ch/dino/roargrill.c",
+  "summary": "A TDL grill/gate that opens when the T-Rex roars a fixed sequence of small and big roars at it (messages 0x1D/0x1E compared against a table); a wrong roar resets the sequence, the right one plays a jingle, sets flag 0xA22 and opens the grill through the generic door code.",
+  "suggested_name": "roar_grill",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::roar_grill",
+    "functions": "all",
+    "what": "roar-code gate: sequence check, open via door builder, removal on flag"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Message handler compares msg 0x1D/0x1E against D_80800250[actorData[4]] and advances or resets the index; on completion func_800FC63C(0x10,-1) (jingle, 1ED4E30); message 0xB with arg 0x4C sets flag 0xA22 and despawns. Opens with _chdoormake_entrypoint_3/8 and runs _chdoor_entrypoint_0 (generic door). Camera pod shot _capod_entrypoint_13(..,0x4C,0x810). Marker target class func_8010A800 (1EE4020).",
+  "merge_with": [],
+  "rust_notes": "Roar sequence table -> const [RoarKind; N]; the index stored as f32 in actorData[4] becomes a usize. Door behaviour comes from interactables::door (composition, not copy).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which messages 0x1D/0x1E are (small vs big roar) and which TDL spot this grill is at are not confirmed in code (no map id checked)."
+ },
+ {
+  "tu": "overlays/ch/dino/switches.c",
+  "summary": "TDL's switch-and-door set: a table (20-byte rows, chosen by map id and marker id) configures several switch kinds built on the generic switch (ch/swit.c) and the doors they open (ch/doormake + ch/door). One switch starts a 35-second countdown (shared timer slot) that re-closes its door through entrypoint_4 when time runs out; another kind is hit (msg 0x40) and plays an animation before setting its flag.",
+  "suggested_name": "dino_switches",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::dino_switches",
+    "functions": "all",
+    "what": "TDL switch kinds, timed switch with countdown callback, matching doors, per-placement table lookup"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Four ActorInfo getters (entrypoints 0-3) plus timer callback chdinoswitches_entrypoint_4 registered with func_800CE928 (timer slots in core2/1EA78C0 -> subsystems::timers; func_800CE8D8(0,35.0,0x23)). entrypoint_4 checks map 0x112 (MAP_112_TDL_TERRYDACTYLAND) and messages actors 0x364/0x433, else cutscene 0x37 (_glcutDll_entrypoint_6(0x112,0x37)) and flags 0xA10/0x676/0xA3A. Uses _chswitch_entrypoint_7..10 (generic switch), _chdoormake_entrypoint_3/5/8/9/10/12 and _chdoor_entrypoint_1. func_800D0B68(0x18,0) = collectible index 0x18 of category 0 (Jinjos) collected. func_800F64A4(..,0x40000) = player is the large T-Rex.",
+  "merge_with": [],
+  "rust_notes": "The per-placement table becomes a const array of structs {map, marker, flag, door kind, ...}. The four kinds are thin configurations of the generic switch/door types; implement as data plus a few hooks. The timer callback pointer becomes a closure/enum registered with subsystems::timers.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which ActorInfo uses which init/update/message set needs the data section. Meaning of message 0x40 (hit by what?) and of the T-Rex check in msg 0x91 (restarts the timer) is not confirmed."
+ },
+ {
+  "tu": "overlays/ch/dino/traindoor.c",
+  "summary": "The sliding door of TDL's Chuffy train station: a door built with the generic door code that opens when flag 0x164 (FLAG_164_STATION_UNLOCKED_TDL) is set, with a camera shot and cutscene 0x3C; one variant (marker 50) is mirrored and has extra sounds.",
+  "suggested_name": "tdl_train_station_door",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::train_station_door",
+    "functions": "all",
+    "what": "TDL station door configuration (door builder parameters, flag 0x164, cutscene 0x3C)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chdoormake_entrypoint_3(actor, yaw, 0, scale*600, 0x20, 0x164) with flag 0x164 = FLAG_164_STATION_UNLOCKED_TDL; _chdoormake_entrypoint_5/6/8/9/12 (speed, sounds, cutscene 0x3C); message handler forwards to _chdoor_entrypoint_1. Same shape as overlays/ch/lava/traindoor.c (flag 0x1D0 STATION_UNLOCKED_HFPL, cutscene 0x4D) and ch/hagstraindoor.c.",
+  "merge_with": [
+   "overlays/ch/dino/traindoorswitch.c",
+   "overlays/ch/hagstraindoor.c",
+   "overlays/ch/hagstraindoorswit.c",
+   "overlays/ch/lava/traindoor.c",
+   "overlays/ch/lava/traindoorswitch.c"
+  ],
+  "rust_notes": "Pure data on top of interactables::door: one TrainStationDoor kind with a per-station config {unlock_flag, cutscene, size, sounds}. No own state.",
+  "asm_only_functions": [],
+  "new_module_reason": "interactables::train_station_door: the three station doors (TDL, HFP, Isle o' Hags) and their switches are the same pattern and should be one data-driven kind.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/dino/traindoorswitch.c",
+  "summary": "The switch that unlocks TDL's train station: a generic switch bound to flag 0x164 that plays cutscene 0x3C in the station map (0x114) when pressed.",
+  "suggested_name": "tdl_train_station_switch",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::train_station_door",
+    "functions": "all",
+    "what": "TDL station switch configuration (flag 0x164, cutscene 0x3C on map 0x114)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chswitch_entrypoint_7(this,0x164) + _chswitch_entrypoint_9; message 7 -> _glcutDll_entrypoint_6(0x114,0x3C) (MAP_114_TDL_TRAIN_STATION); otherwise _chswitch_entrypoint_10. Identical to overlays/ch/lava/traindoorswitch.c with FLAG_1D0 and map 0x129.",
+  "merge_with": [
+   "overlays/ch/dino/traindoor.c",
+   "overlays/ch/hagstraindoor.c",
+   "overlays/ch/hagstraindoorswit.c",
+   "overlays/ch/lava/traindoor.c",
+   "overlays/ch/lava/traindoorswitch.c"
+  ],
+  "rust_notes": "One config row of a StationSwitch kind built on the generic switch; no code of its own in Rust.",
+  "asm_only_functions": [],
+  "new_module_reason": "See dino/traindoor.c.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/dippy.c",
+  "summary": "Dippy, the thirsty Diplodocus of Terrydactyland, plus the water of his pool. The NPC part talks to Banjo/Kazooie (dialogs 0x17E9-0x17ED), drinks and sprays water and awards the TDL_DIPPY jiggy (0x2A); the pool part is a second actor that animates the pool's map-mesh vertices (raise/lower water level) with falling-water particles during cutscene 0x36.",
+  "suggested_name": "dippy",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::dippy",
+    "functions": [
+     "chdippy_entrypoint_0",
+     "func_80800018_chdippy",
+     "func_808000D8_chdippy",
+     "func_80800374_chdippy",
+     "func_8080047C_chdippy",
+     "func_80800530_chdippy",
+     "func_80800654_chdippy",
+     "func_80800800_chdippy",
+     "func_80800948_chdippy",
+     "func_80800990_chdippy",
+     "func_808009D8_chdippy",
+     "func_80800CBC_chdippy",
+     "func_80800D44_chdippy"
+    ],
+    "what": "Dippy NPC: init, state machine, dialog end handling, jiggy award, drinking/spraying particle and sound effects, camera pod"
+   },
+   {
+    "module": "bt_game::world::environments::terrydactyland::dippy_pool",
+    "functions": [
+     "chdippy_entrypoint_1",
+     "chdippy_entrypoint_2",
+     "func_80800D84_chdippy",
+     "func_80800D9C_chdippy",
+     "func_80801110_chdippy",
+     "func_80801200_chdippy",
+     "chdippy_entrypoint_3"
+    ],
+    "what": "pool water actor: water-level animation via id/world vertex callback, falling-water particles and splash callback, init/message"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D0C78(0x2A,1,0) = jiggy TDL_DIPPY (jiggies.h); flags 0x327/0x328; intro text 0x18B9 index 0xE; func_800F64A4(player,0x601) = BK, Banjo or Kazooie. Pool part: func_800BEA88(1) map model + _idworld_entrypoint_4, _idwibble_entrypoint_5, _idworldmake_entrypoint_1(..,0x659,..) and _glid_entrypoint_0 with vertex callback chdippy_entrypoint_3 that adds actorData[0] to vertex y; level goes 0 -> -2000 over 6 s (func_800F12D4) with particles falling from +6000. Two ActorInfo getters (entrypoints 0/1).",
+  "merge_with": [],
+  "rust_notes": "Split the TU into an NPC kind and a water-level kind. The vertex callback becomes a mesh-effect closure registered with the map-mesh effect system (world::scene / proposed world::mesh_fx, Q-5). Dialog-id switch -> enum. chdippy_entrypoint_2 is a particle-death callback used by both halves (splash); it can live with the pool and be called from the NPC.",
+  "asm_only_functions": [],
+  "new_module_reason": "world::environments::terrydactyland::dippy_pool: the pool water is level scenery driven by map-mesh vertex callbacks, not part of the NPC.",
+  "open_questions": "Exact direction of the water animation (fill vs drain) and which ActorInfo is which needs the data section. chdippy_entrypoint_2 is shared by both halves."
+ },
+ {
+  "tu": "overlays/ch/dodgemcontrol.c",
+  "summary": "The Witchyworld Dodgems minigame (1 vs 1/2/3 cars in maps 0xDE-0xE0, and the multiplayer version in 0x186). The TU holds three actor kinds: the game controller (spawns the cars, countdown timer, scores, HUD counters, win/lose dialogs, records, flags and warp back to the lobby), the coloured target lights that appear at random arena positions and are collected by driving into them, and the dodgem cars (driving physics with arena-wall bounces, AI steering and avoidance, animation, the player's own car).",
+  "suggested_name": "dodgems",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::dodgems",
+    "functions": [
+     "chdodgemcontrol_entrypoint_0",
+     "func_8080000C_chdodgemcontrol",
+     "func_8080010C_chdodgemcontrol",
+     "func_80800350_chdodgemcontrol",
+     "func_808003B0_chdodgemcontrol",
+     "func_8080040C_chdodgemcontrol",
+     "func_808004E4_chdodgemcontrol",
+     "func_808005CC_chdodgemcontrol",
+     "func_8080061C_chdodgemcontrol",
+     "func_808006CC_chdodgemcontrol",
+     "func_808008EC_chdodgemcontrol",
+     "func_80800938_chdodgemcontrol",
+     "func_80800CA0_chdodgemcontrol",
+     "func_80800FC4_chdodgemcontrol",
+     "func_80801214_chdodgemcontrol",
+     "func_80801258_chdodgemcontrol",
+     "func_808012C8_chdodgemcontrol",
+     "func_80801344_chdodgemcontrol",
+     "func_808013D0_chdodgemcontrol",
+     "func_808015E8_chdodgemcontrol",
+     "func_8080160C_chdodgemcontrol",
+     "func_80801744_chdodgemcontrol",
+     "func_808017F0_chdodgemcontrol",
+     "func_80801844_chdodgemcontrol",
+     "func_80801928_chdodgemcontrol",
+     "func_808019C4_chdodgemcontrol",
+     "func_80801A3C_chdodgemcontrol",
+     "func_80801A8C_chdodgemcontrol"
+    ],
+    "what": "game controller: setup per map, car spawning and placement, countdown timer, scoring, HUD, result dialogs, records, flags, exit warp"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::dodgems::target_light",
+    "functions": [
+     "func_80801B94_chdodgemcontrol",
+     "func_80801C18_chdodgemcontrol",
+     "func_80801C60_chdodgemcontrol",
+     "func_80801F00_chdodgemcontrol",
+     "func_80801F2C_chdodgemcontrol",
+     "chdodgemcontrol_entrypoint_1"
+    ],
+    "what": "coloured target light: fade in/out, point light, timeout, collect burst"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::dodgems::car",
+    "functions": [
+     "func_80800044_chdodgemcontrol",
+     "func_808000B8_chdodgemcontrol",
+     "func_80801084_chdodgemcontrol",
+     "func_8080207C_chdodgemcontrol",
+     "func_80802104_chdodgemcontrol",
+     "func_80802180_chdodgemcontrol",
+     "func_808026D0_chdodgemcontrol",
+     "func_80802720_chdodgemcontrol",
+     "func_80802764_chdodgemcontrol",
+     "func_808027C4_chdodgemcontrol",
+     "func_80802824_chdodgemcontrol",
+     "func_80802884_chdodgemcontrol",
+     "func_808028E4_chdodgemcontrol",
+     "func_80803200_chdodgemcontrol",
+     "func_8080372C_chdodgemcontrol",
+     "func_808037C8_chdodgemcontrol",
+     "func_808039B8_chdodgemcontrol",
+     "func_8080422C_chdodgemcontrol",
+     "func_808042A4_chdodgemcontrol",
+     "func_8080440C_chdodgemcontrol",
+     "func_8080455C_chdodgemcontrol",
+     "func_8080458C_chdodgemcontrol",
+     "func_8080460C_chdodgemcontrol",
+     "func_808046EC_chdodgemcontrol",
+     "func_8080476C_chdodgemcontrol",
+     "chdodgemcontrol_entrypoint_2",
+     "func_80802D04_chdodgemcontrol",
+     "func_8080349C_chdodgemcontrol"
+    ],
+    "what": "dodgem car: drive physics, wall clamping and bounce, car-car push-out, AI steering/avoidance, animations, player car riding, per-car result reactions"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Maps checked: 0xDE/0xDF/0xE0 (MAP_DE..E0_WW_DODGEM_1V1..1V3) and 0x186 (MAP_186_MP_DODGEMS); exit _gcgoto_entrypoint_1(0xDD,5) = MAP_DD_WW_DODGEM_LOBBY. func_800D0A9C(0x16,1) = jiggy WW_DODGEMS collected. Win flags 0xA9/0xAA/0xB0 (read by ch/dodgemdoors.c). Minigame records func_800D2054/func_800D211C (core2/1EAB8B0) for ids 0x8A-0x8C; HUD counters func_800D2748/D24E8/D2770/D28A0 (1EABAC0); multiplayer scoring _sumultiscore_entrypoint_2 and player count _gcstatusDll_entrypoint_11. Countdown func_800CE8D8/CE88C (timer slots, 1EA78C0). Cars spawned as actor 0x305 via func_801084B0, arena half-size 629/655, player car model 0x828 and player riding via func_800906B0/906DC/904C8/904F4 (1E691A0 player facade). Dialog ids 0x10BB-0x10FC, 0xCEB. Three ActorInfo getters (entrypoints 0-2); D_80804DB4 lists init func_808013D0, update func_8080010C (asm), message func_80800938 (asm).",
+  "merge_with": [
+   "overlays/ch/dodgemdoors.c"
+  ],
+  "rust_notes": "Mode index unk79_4 (0..2 single player vs 1..3 cars, 3 = multiplayer) -> enum DodgemsMode with per-mode constants (time 45/60 s, target score 60/50/40, car speeds) as a const table instead of the many small switch functions (func_808005CC, 808008EC, 8080458C, 8080460C, 808046EC). Car slots (Unk80132ED0 handles in the controller block) -> Vec<ActorHandle>. Car physics and AI are pure functions of car state plus arena constants and are good candidates for unit tests. The split of functions between controller/light/car follows code order and call graph; verify against the ActorInfo data when the asm functions are decompiled.",
+  "asm_only_functions": [
+   "func_8080010C_chdodgemcontrol",
+   "func_808004E4_chdodgemcontrol",
+   "func_80800938_chdodgemcontrol",
+   "func_80802D04_chdodgemcontrol",
+   "func_8080349C_chdodgemcontrol"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Five functions are asm only: func_8080010C (controller update, from the ActorInfo table), func_80800938 (controller message handler, from the ActorInfo table), func_808004E4 (between the random-position helpers; probably picks a free light position or spawns a light, placed with the controller), func_80802D04 and func_8080349C (inside the car code between animation and AI; probably car update/collision and car message handler, placed with the car). The assignment of func_80800044/808000B8 (player seat position and player animation index) and func_80801084 (push-apart of two positions) to the car is inferred from their callers."
+ },
+ {
+  "tu": "overlays/ch/dodgemdoors.c",
+  "summary": "The three doors in the Witchyworld Dodgem lobby that lead to the 1v1, 1v2 and 1v3 domes: each rises when the previous challenge is won (flags 0xA8+n, global 0xA5) and stays open (flags 0xAB+n); after the 1v3 win the third door also spawns the Dodgems jiggy if it has not been collected.",
+  "suggested_name": "dodgem_lobby_doors",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::dodgems::lobby_doors",
+    "functions": "all",
+    "what": "lobby doors: unlock check, rise animation with sound, open flags, jiggy spawn after the 1v3 win"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags 0xA5, 0xA8+n, 0xAB+n, 0xB0 (0xA9/0xAA/0xB0 are set by ch/dodgemcontrol.c on a win); func_800D0A9C(0x16,1)/func_800D10D4(0x16,1,..) = jiggy 0x16 WW_DODGEMS; _gcfrontend_entrypoint_9(0x64..0x66) per door; model 0x767+n via func_80103140; door rises to y=275 at 175 units/s (func_800D8FF8 delta time). Camera pod shot _capod_entrypoint_13.",
+  "merge_with": [
+   "overlays/ch/dodgemcontrol.c"
+  ],
+  "rust_notes": "Door index (unk74_7 - 50) -> u8 field; flags as named constants shared with the dodgems controller. Small three-state enum (Closed, Rising, Open).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Meaning of flag 0xA5 and 0xA8 (door 0) and of gcfrontend entrypoint 9 arguments 0x64-0x66 (probably 'new game unlocked' notices)."
+ },
+ {
+  "tu": "overlays/ch/door.c",
+  "summary": "The generic door behaviour used by about 25 door/gate/grill actors in all worlds: a state machine (closed, delay, opening, open, delay, closing, locked variants) that rotates (yaw or pitch), slides, slides-and-rolls or fades the door between two poses, plays loop and stop sounds, triggers camera pod shots, sets or clears its game flag, and reacts to open/close messages, cutscenes and a 'player walks through' test.",
+  "suggested_name": "door",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::door",
+    "functions": "all",
+    "what": "generic door state machine, motion kinds, sounds, flag sync, message handler (chdoor_entrypoint_0 = update, chdoor_entrypoint_1 = message)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from 26 overlays (cauldronentrydoor, factory/*, mine/*, temple/*, witchy/entrygates, waterfall/grill, dino/*, ...) via _chdoor_entrypoint_0/1. Reads the door block created by ch/doormake.c (func_80100094(actor,0): flags at +0, flag id at +4, motion kind (u32 at +8)>>26 = 1 yaw, 2 slide, 3 pitch, 4 slide+roll, 5 fade, durations at +0xA/+0xC/+0xE in 1/256 s, sound records at +0x2E..). Flags 0x9CC (global 'doors may open'), func_800DA3B8 (flag set), func_800DA9E4; music func_800FC660(0x10/0x17); camera shake func_800E1610/E148C; messages 7/8 (open/close), 0x49 (cutscene), 0x6F (player passes), 0xE, 0x9D/0x9E sent when fully open/closed.",
+  "merge_with": [
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "One Door component with a typed DoorConfig (built by doormake) and enum DoorState { Closed, OpenDelay, Opening, Open, CloseDelay, Closing, LockedOpen, LockedClosed }, enum DoorMotion { Yaw, Pitch, Slide, SlideRoll, Fade }. Fixed-point 8.8 durations -> f32 seconds. Every per-world door overlay becomes a config plus optional hooks instead of its own code.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_800137AC/func_800137C4 (sin/cos of yaw) are unresolved core1 asm."
+ },
+ {
+  "tu": "overlays/ch/doormake.c",
+  "summary": "The door builder for the generic door: allocates the per-actor door block and fills it for a motion kind (rotate yaw, rotate pitch, slide, slide-and-roll, fade), with linked flag, open/close durations, sound sets from tables, camera-pod/cutscene records, and puts the door straight into its final pose when its flag is already set.",
+  "suggested_name": "door_builder",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::door",
+    "functions": "all",
+    "what": "door constructors (entrypoints 0-4), parameter setters (5-12), sound preset copy, flag test"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80100074(actor,0,0x48) allocates the 0x48-byte block that ch/door.c reads; entrypoint_0 = yaw (kind 1), 1 = pitch (3), 2 = slide+roll (4), 3 = slide (2), 4 = fade (5); entrypoints 5/6/7 store open/close durations as 8.8 fixed point; 8 copies sound presets from D_808009A0/D_80800A0C/D_80800AC0 with rare_memcpy; 9/10/11/12 fill cutscene/camera records. func_808008C4 tests the door flag (inverted with bit 0x10) and global flag 0x9CC. Used by more than 50 overlays (fact sheet).",
+  "merge_with": [
+   "overlays/ch/door.c"
+  ],
+  "rust_notes": "Becomes a DoorConfig builder (or plain struct literal) consumed by interactables::door; sound presets -> const table of named presets. Return codes 0/1/2 (despawned / closed / already open) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_800136E4 (angle wrap) is unresolved core1 asm."
+ },
+ {
+  "tu": "overlays/ch/doubloon.c",
+  "summary": "The Jolly Roger's Lagoon doubloon collectible: a spinning gold coin with random twinkles that, when collected, shows the first-time dialog, marks its registry slot, increments the doubloon counter and plays a sound and sparkle.",
+  "suggested_name": "doubloon",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::doubloon",
+    "functions": "all",
+    "what": "doubloon pickup: spin and twinkle update (also used by ch/pickups.c), collect handler, draw"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D0BD4(index,7) marks collectible category 7 (30 entries in core2/1EA9160 = the 30 JRL doubloons); func_800D1844(0x4E) increments an item counter (core2/1EAAD80 counters); _sudialog_entrypoint_0(0x165,4) first-time text; _fxtwinkle_entrypoint_1(..,0x9E2) and _fxsparkle_entrypoint_1(..,0x13). Message 0x13 stores the registry index, 0x3E = collected. ch/pickups.c calls _chdoubloon_entrypoint_1 for the spin/twinkle.",
+  "merge_with": [],
+  "rust_notes": "Small collectible kind: spin rate 300 deg/s, twinkle chance 1.5% per frame per sample (convert to a rate when changing the timestep). The function named func_80000000_chdoubloon is the init (sets yaw to 0); its odd address is a naming artefact.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/dragonbrothers.c",
+  "summary": "The Hailfire Peaks dragon-brother bosses Chilli Billi (fire, map 0x12B) and Chilly Willy (ice, map 0x12C), sharing one TU. It holds five actor kinds: the dragon itself (intro, attack and hurt state machine, camera, music, defeat and the HFP jiggy after both are beaten), four arena pods around it, the dragon's fire/ice ball, a large egg projectile with egg-type trails that hits the dragon, and a platform that sinks and rises in step with the dragon's phases.",
+  "suggested_name": "dragon_brothers",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::dragon_brothers",
+    "functions": [
+     "func_80800000_chdragonbrothers",
+     "func_80800070_chdragonbrothers",
+     "func_808003D8_chdragonbrothers",
+     "func_808003F8_chdragonbrothers",
+     "func_80800438_chdragonbrothers",
+     "func_808004A4_chdragonbrothers",
+     "func_808005A4_chdragonbrothers",
+     "func_8080063C_chdragonbrothers",
+     "func_808006C8_chdragonbrothers",
+     "func_808008C8_chdragonbrothers",
+     "func_8080098C_chdragonbrothers",
+     "func_80800A80_chdragonbrothers",
+     "func_80800B34_chdragonbrothers",
+     "func_80800B9C_chdragonbrothers",
+     "func_80800C08_chdragonbrothers",
+     "func_80800D20_chdragonbrothers",
+     "func_80800D98_chdragonbrothers",
+     "func_8080110C_chdragonbrothers",
+     "func_808011C0_chdragonbrothers",
+     "func_808012B4_chdragonbrothers",
+     "func_8080183C_chdragonbrothers",
+     "func_808018BC_chdragonbrothers",
+     "func_80801924_chdragonbrothers",
+     "func_80801A4C_chdragonbrothers",
+     "func_80801C44_chdragonbrothers",
+     "func_80801CEC_chdragonbrothers",
+     "func_80801D40_chdragonbrothers",
+     "func_80802534_chdragonbrothers",
+     "func_80802574_chdragonbrothers",
+     "func_808034DC_chdragonbrothers",
+     "chdragonbrothers_entrypoint_0"
+    ],
+    "what": "dragon boss (actor 0x377): init per brother, state machine, attacks, camera (nc/pod), expressions, music, defeat, jiggy 0x3D"
+   },
+   {
+    "module": "bt_game::actors::bosses::dragon_brothers::arena_pod",
+    "functions": [
+     "func_80803574_chdragonbrothers",
+     "func_808036E4_chdragonbrothers",
+     "func_808036EC_chdragonbrothers",
+     "func_808037B0_chdragonbrothers",
+     "func_808038AC_chdragonbrothers",
+     "func_80803DC4_chdragonbrothers",
+     "func_80803EFC_chdragonbrothers",
+     "chdragonbrothers_entrypoint_1"
+    ],
+    "what": "four pods at 90 deg around the arena: react to the player's eggs, spawn the egg projectile (actor 0x37A) on message 0x3D"
+   },
+   {
+    "module": "bt_game::actors::bosses::dragon_brothers::fireball",
+    "functions": [
+     "func_80803F4C_chdragonbrothers",
+     "func_808040A0_chdragonbrothers",
+     "func_808040A8_chdragonbrothers",
+     "func_80804318_chdragonbrothers",
+     "func_80804350_chdragonbrothers",
+     "chdragonbrothers_entrypoint_2"
+    ],
+    "what": "fire/ice ball aimed at the player: flight, floor impact with exploder debris, player damage"
+   },
+   {
+    "module": "bt_game::actors::bosses::dragon_brothers::egg_shot",
+    "functions": [
+     "func_8080449C_chdragonbrothers",
+     "func_80804610_chdragonbrothers",
+     "func_808046CC_chdragonbrothers",
+     "func_808048A4_chdragonbrothers",
+     "func_808048AC_chdragonbrothers",
+     "func_808049D4_chdragonbrothers",
+     "func_80804AA4_chdragonbrothers",
+     "func_80804C6C_chdragonbrothers",
+     "func_80804C90_chdragonbrothers",
+     "chdragonbrothers_entrypoint_3"
+    ],
+    "what": "large egg projectile (actor 0x37A): ballistic flight, egg-type trails (fx/egg), hit test against the dragon, impact effects, 2.5D draw"
+   },
+   {
+    "module": "bt_game::actors::bosses::dragon_brothers::platform",
+    "functions": [
+     "func_80804CD0_chdragonbrothers",
+     "func_80804DB0_chdragonbrothers",
+     "func_80804DB8_chdragonbrothers",
+     "func_80804E1C_chdragonbrothers",
+     "chdragonbrothers_entrypoint_4"
+    ],
+    "what": "platform that lowers and raises with the dragon's phase byte (+0x58)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map checks 0x12B (MAP_12B_HP_CHILLI_BILLI) / 0x12C (MAP_12C_HP_CHILLY_WILLY) select the brother (unk7A_8); defeat flags 0x1D5/0x1D6, phase flags 0x1D2-0x1D4; func_800D1000(0x3D,..) spawns jiggy 0x3D after both are beaten. Boss actor id 0x377 found by the sub-actors via _subaddiefind_entrypoint_2(0x377,..); egg projectile 0x37A spawned with func_801084B0. Camera via _ncpod_entrypoint_8/12/16/17/20/21/25 and 1EE92B0, expressions su/expression, music func_800FDC28, intro text, fx/egg trails, ch/exploder debris, su/baddie/customhits hit test, func_800F7B9C(player,0x51) damage. Five ActorInfo getters (entrypoints 0-4).",
+  "merge_with": [],
+  "rust_notes": "One boss module with sub-modules per part, as the taxonomy suggests (bosses::<boss>::<part>). Brother selection -> enum Brother { Fire, Ice } with per-brother models, sounds and particle tables. Parts reach the boss through a stored handle (unk3C) and read its block (hit counters at +8, phase byte +0x58, active egg count +0x60); in Rust give the parts a typed handle to a shared BossArena state instead of raw offsets. The boss state machine (states 1..13) should become an enum.",
+  "asm_only_functions": [
+   "func_808038AC_chdragonbrothers"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808038AC (asm only, 0x518 bytes between the pod's hit handler and its message handler) is most likely the pod update; it is placed with arena_pod. The gameplay role of the pods and of the egg projectile (who feeds which eggs to whom) is inferred from the code only; the part names are descriptive guesses. The platform part may be the dragon's lava/ice column rather than a platform."
+ },
+ {
+  "tu": "overlays/ch/drawbridgeswites.c",
+  "summary": "Three switch actors built on the generic switch: two drawbridge switches (flags 0xA20 and 0xA21) that send raise/lower messages (0x68/0x69 and 0x6A/0x6B) to the drawbridge actor 0x49F, and a third switch bound to flag 0x58E (CK laser grid deactivated) that sends message 7 to actor 0x395.",
+  "suggested_name": "drawbridge_switches",
+  "world": "cauldron_keep",
+  "targets": [
+   {
+    "module": "bt_game::interactables::drawbridge_switches",
+    "functions": "all",
+    "what": "three switch configurations (flag, mask, target actor, messages) on top of the generic switch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chswitch_entrypoint_7/8/9/10 (overlays/ch/swit.c). func_80101180(0x49F, 0x68..0x6B, 0) broadcasts to actor kind 0x49F; func_80101180(0x395,7,0). Flags 0xA20, 0xA21 (unnamed) and 0x58E = FLAG_58E_PHYSICAL_CK_LaserGridDeactivated (gameflags.h). Three ActorInfo getters (entrypoints 0-2).",
+  "merge_with": [],
+  "rust_notes": "Three rows of switch configuration {flag, mask, target_kind, msg_on, msg_off}; no own logic beyond forwarding to the generic switch.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The world is inferred only from flag 0x58E (Cauldron Keep laser grid); flags 0xA20/0xA21 and actor kinds 0x49F/0x395 are not named. If the drawbridge belongs to another world, only the 'world' field changes."
+ },
+ {
+  "tu": "overlays/ch/drips.c",
+  "summary": "An ambient water-drip emitter: at random intervals it releases a drop particle from one of its drip points; when the drop lands it either makes a ripple and a drip sound in water or a small splash and a sound on the floor.",
+  "suggested_name": "water_drips",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::water_drips",
+    "functions": "all",
+    "what": "drip emitter actor: drip point setup (asm), random release, landing callbacks (ripple or splash)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Per-point records of 0x14 bytes in the actor block (position, landing height at +0xC, 'lands in water' byte at +0x10); func_800DC298(rate) random chance per frame; particle emitter API func_800B53A4/func_800BA*/func_800BABB8 (core2/1E8DFA0, 1E93440) with death callbacks chdrips_entrypoint_1 (_fxripple_entrypoint_0 + sfx via func_800C4140) and chdrips_entrypoint_2 (splash particles + sfx). Next drip point chosen with func_800DC128(0, count). No map check, so it is a reusable scenery actor.",
+  "merge_with": [],
+  "rust_notes": "Particle death callbacks become closures or an enum on the particle; the drip rate uses rotation[1] as a parameter (placement data), so expose it as a named config field.",
+  "asm_only_functions": [
+   "func_80800394_chdrips"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800394 is asm only; by position and by the fields the update reads it is most likely the init that finds the drip points (raycast for landing height and water test). Which maps place this actor is not known from the code."
+ },
+ {
+  "tu": "overlays/ch/dumbwaiterlift.c",
+  "summary": "The Grunty Industries dumbwaiter lift: a lift between five floors that only the washing machine may use (otherwise Mr. Tannoy refuses), with a floor-selection menu (gc/newoption), a camera pod shot, and an arrival sequence that places the player in the lift on the target floor.",
+  "suggested_name": "dumbwaiter_lift",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::dumbwaiter_lift",
+    "functions": "all",
+    "what": "lift: floor table, transformation check, floor menu, departure/arrival sequence, camera"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80090178(0x40): ALLOW mask 1<<(id-1) with id 7 = TRANSFORM_7_WASHINGMACHINE (core2/1ECE0B0.h, transformations.h); refusal dialog 0x133F after _chmrtannoy_entrypoint_0 (Mr. Tannoy is GI's announcer). Five-row table D_80800BC0 {map id, flag, sound} indexed by func_800EA05C()/func_800EA090(); flags set/cleared per floor (func_800DA298/DA524). Menu built with _gcnewoption_entrypoint_1/4/6/8-12/14/21/31/32/40 (string 0x184E). Player placed with func_800F608C/F8294/F832C/F8418/F8444 (1ECE0B0); camera _capod_entrypoint_2/3/7/8/11/21.",
+  "merge_with": [],
+  "rust_notes": "Floor table -> const [Floor; 5] {map, arrival_flag, sound}. The menu callbacks become an options-menu definition for subsystems::ui (gc/newoption). States 1..7 -> enum.",
+  "asm_only_functions": [
+   "func_80800044_chdumbwaiterlift"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800044 (asm only, 0x224 bytes right after the init) is most likely the lift update (moving the lift up/down by 150 units over 3 s and triggering the map change). The map ids of the five floors are in the data table only; GI is inferred from Mr. Tannoy and the washing-machine check."
+ }
+]

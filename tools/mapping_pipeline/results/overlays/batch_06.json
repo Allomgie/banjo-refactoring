@@ -1,0 +1,676 @@
+[
+  {
+    "tu": "overlays/bs/washer.c",
+    "summary": "Player states of the Washing Machine transformation (TRANSFORM_7_WASHINGMACHINE, Grunty Industries): idle, walk, jump, fall/land, shoot laundry, first-person aim, washing a dirty factory worker, spin, bounce (hurt), rest and die. Each state is an exit/enter/update triple plus a bswasher_entrypoint_N that returns its descriptor table entry; shared helpers set up/tear down the washer's physics, roll wobble and stick zones.",
+    "suggested_name": "washer_states",
+    "world": "grunty_industries",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::washer::states",
+        "functions": [
+          "func_80800000_bswasher",
+          "func_80800064_bswasher",
+          "func_808000BC_bswasher",
+          "func_808000F0_bswasher",
+          "func_808001A8_bswasher",
+          "bswasher_entrypoint_0",
+          "func_80800300_bswasher",
+          "func_80800EC8_bswasher"
+        ],
+        "what": "shared washer state helpers: stick->speed, first-person/jump check, yaw setup, common enter/exit (stick zones, roll, baflags 3/4, ba/washer enter/exit), common per-frame wobble update, footstep particle (called from core2/1E7BFA0 footsteps), interrupt 0x65 -> wash-worker state 0x37"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::die",
+        "functions": [
+          "func_8080042C_bswasher",
+          "func_80800590_bswasher",
+          "func_808005B8_bswasher",
+          "func_80800608_bswasher",
+          "bswasher_entrypoint_1"
+        ],
+        "what": "death state via ba/sudie: bounce-and-slide sub-steps 1..4"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::drone",
+        "functions": [
+          "func_80800714_bswasher",
+          "func_80800770_bswasher",
+          "func_808007DC_bswasher",
+          "bswasher_entrypoint_2"
+        ],
+        "what": "first-person aim (bsdrone/badrone/bafpctrl) with B-shot of laundry (sfx 0x573/0x406, timer 2)"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::fall",
+        "functions": [
+          "func_808008BC_bswasher",
+          "func_808008F4_bswasher",
+          "func_8080099C_bswasher",
+          "bswasher_entrypoint_3"
+        ],
+        "what": "fall/land (anim 0x355 from 0.5) -> idle 0x32"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::jump",
+        "functions": [
+          "func_80800B08_bswasher",
+          "func_80800C70_bswasher",
+          "func_80800E74_bswasher",
+          "bswasher_entrypoint_4"
+        ],
+        "what": "jump (v=693.5, g=-2400), A release cuts jump, landing -> walk/idle"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::walk",
+        "functions": [
+          "func_80800F1C_bswasher",
+          "func_80800F54_bswasher",
+          "func_80800F88_bswasher",
+          "func_8080100C_bswasher",
+          "func_80801034_bswasher",
+          "func_808010DC_bswasher",
+          "bswasher_entrypoint_5"
+        ],
+        "what": "walk (anim 0x359) with speed-pitched looping sound slot at +0x165"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::spin",
+        "functions": [
+          "func_808011B4_bswasher",
+          "func_808011DC_bswasher",
+          "func_80801218_bswasher",
+          "bswasher_entrypoint_6"
+        ],
+        "what": "spin via ba/spin (anim 0x358)"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::bounce",
+        "functions": [
+          "func_80801294_bswasher",
+          "func_808012BC_bswasher",
+          "func_80801314_bswasher",
+          "bswasher_entrypoint_7"
+        ],
+        "what": "hurt bounce via ba/bounce (anim 0x358)"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::rest",
+        "functions": [
+          "func_8080137C_bswasher",
+          "func_808013A4_bswasher",
+          "func_808013CC_bswasher",
+          "bswasher_entrypoint_8"
+        ],
+        "what": "rest/locked state delegating to bs/rest"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::idle",
+        "functions": [
+          "func_8080142C_bswasher",
+          "func_80801454_bswasher",
+          "func_808014C8_bswasher",
+          "bswasher_entrypoint_9"
+        ],
+        "what": "idle (anim 0x356), transitions to walk/jump/shoot/first person"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::wash_worker",
+        "functions": [
+          "func_808015EC_bswasher",
+          "func_80801744_bswasher",
+          "func_80801770_bswasher",
+          "func_808017A0_bswasher",
+          "bswasher_entrypoint_10"
+        ],
+        "what": "washing a dirty factory worker (anim 0x354, sub-steps 1..5 driving ch/factory/workerdirty entrypoints 1-3, sfx 0x5E7/0x519)"
+      },
+      {
+        "module": "bt_game::actors::transformations::washer::states::shoot",
+        "functions": [
+          "func_80801B10_bswasher",
+          "func_80801B30_bswasher",
+          "func_80801BA4_bswasher",
+          "bswasher_entrypoint_11"
+        ],
+        "what": "third-person laundry shot (anim 0x357, ba/washer entrypoint 7 at 0.1309)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Enter funcs call _bawasher_entrypoint_1/2 and play washer anims 0x354-0x359; state ids 0x32 (idle), 0x33 (walk), 0x35 (jump), 0x36, 0x37 (wash worker, entered on interrupt 0x65 storing the worker actor at +0x160), 0x38 (shoot); wash state calls _chfactoryworkerdirty_entrypoint_1..3 (GI dirty workers). bswasher_entrypoint_0 is called only by core2/1E7BFA0.c (footsteps, terrain type 7 = washer) and spawns a particle preset at the player. Delegations to ba/sudie (die), ba/spin, ba/bounce, bs/rest, bs/drone + ba/drone + ba/fpctrl (first person) mirror the other form state overlays.",
+    "merge_with": [
+      "overlays/ba/washer.c"
+    ],
+    "rust_notes": "One `WasherState` enum (Idle, Walk, Jump, Fall, Shoot, Drone, WashWorker, Spin, Bounce, Rest, Die) implementing the PlayerState trait (enter/update/exit/interrupt); entrypoint_N tables become the trait impls. Sub-steps stored at PlayerState+0x15C become per-state enum fields; +0x160 (worker actor), +0x164/+0x165 (sound slots) and +0x16C (die slide speed) become typed state data. Many functions take raw float bit patterns (0x447A0000 etc.) as ints - K&R/decomp artefacts. If the project prefers all bs leaves under player::states, use player::states::washer::<state> instead.",
+    "asm_only_functions": [],
+    "new_module_reason": "actors::transformations::washer::states is a new leaf group: the taxonomy has transformations::<form> but no per-form state leaves; the washer form's states only make sense together with ba/washer.",
+    "open_questions": "Exact meaning of state 0x36 (func_8008DD04 transition) and of func_80800EC8 (interrupt handler shared by several washer states, or only idle/walk). func_808000F0/808001A8 test func_8009E74C/E77C(\u2026,0x15) - probably 'previous/next state is also a washer state' to skip re-setup; not verified."
+  },
+  {
+    "tu": "overlays/bs/wim.c",
+    "summary": "Underwater swimming states of Banjo & Kazooie (bsbswim, 'b-swim'): idle, paddle, fast stroke, glide, hurt, spin, bounce, dive from the surface, drowning, locked, plunge into water, first-person look, underwater split-up and two scripted/idle variants. Shared enter/exit set zero gravity, terminal velocity, roll, water physics, breath bubbles and the air bar.",
+    "suggested_name": "swim_underwater",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::swim_underwater",
+        "functions": [
+          "func_80800000_bsbswim",
+          "func_80800030_bsbswim",
+          "func_80800104_bsbswim",
+          "func_808001A8_bsbswim"
+        ],
+        "what": "shared underwater enter/exit: ba/swim 5/4/6, air bar on/off (except state 0x4C), gravity 0, terminal velocity, roll, collision mode 3/1"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::idle",
+        "functions": [
+          "func_808001C8_bsbswim",
+          "func_80800288_bsbswim",
+          "bsbswim_entrypoint_0"
+        ],
+        "what": "idle tread (anim 0x70)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::paddle",
+        "functions": [
+          "func_8080039C_bsbswim",
+          "func_80800440_bsbswim",
+          "func_808005F4_bsbswim",
+          "bsbswim_entrypoint_1"
+        ],
+        "what": "slow paddle (anim 0x3F, stroke sfx 0x3FD)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::fast",
+        "functions": [
+          "func_80800634_bsbswim",
+          "func_808006DC_bsbswim",
+          "func_808008CC_bsbswim",
+          "bsbswim_entrypoint_2"
+        ],
+        "what": "fast stroke (anim 0xEB, bubble trail)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::glide",
+        "functions": [
+          "func_8080090C_bsbswim",
+          "func_8080097C_bsbswim",
+          "func_80800AD0_bsbswim",
+          "bsbswim_entrypoint_3"
+        ],
+        "what": "glide/drift (anim 0x71)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::hurt",
+        "functions": [
+          "func_80800B10_bsbswim",
+          "func_80800C0C_bsbswim",
+          "func_80800CE4_bsbswim",
+          "bsbswim_entrypoint_4"
+        ],
+        "what": "hurt knockback via ba/react (anim 0x14)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::spin",
+        "functions": [
+          "func_80800D30_bsbswim",
+          "func_80800D58_bsbswim",
+          "func_80800D98_bsbswim",
+          "bsbswim_entrypoint_5"
+        ],
+        "what": "spin via ba/spin (anim 0xB9)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::bounce",
+        "functions": [
+          "func_80800DFC_bsbswim",
+          "func_80800E30_bsbswim",
+          "func_80800E7C_bsbswim",
+          "bsbswim_entrypoint_6"
+        ],
+        "what": "bounce via ba/bounce"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::dive",
+        "functions": [
+          "func_80800EC8_bsbswim",
+          "func_80800F64_bsbswim",
+          "func_80801084_bsbswim",
+          "bsbswim_entrypoint_7"
+        ],
+        "what": "dive from the surface (anim 0x3C, marks first use of ability 0x3F via func_800C6DA0)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::drown",
+        "functions": [
+          "func_808010B8_bsbswim",
+          "func_808011C0_bsbswim",
+          "func_808013C4_bsbswim",
+          "bsbswim_entrypoint_8"
+        ],
+        "what": "drowning death via ba/sudie and nc/ba/die camera (sfx 0x467/0x468)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::locked",
+        "functions": [
+          "func_80801428_bsbswim",
+          "func_808014A0_bsbswim",
+          "func_808014F8_bsbswim",
+          "bsbswim_entrypoint_9"
+        ],
+        "what": "held by a lock request (func_8009CC68, core2/1E76500) -> idle when released"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::plunge",
+        "functions": [
+          "func_80801538_bsbswim",
+          "func_808016B8_bsbswim",
+          "func_808017F8_bsbswim",
+          "bsbswim_entrypoint_10"
+        ],
+        "what": "entering the water from a fall: vertical speed from fall height, decelerate"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::drone",
+        "functions": [
+          "func_8080182C_bsbswim",
+          "func_8080186C_bsbswim",
+          "func_808018B0_bsbswim",
+          "bsbswim_entrypoint_11"
+        ],
+        "what": "first-person look underwater (bs/drone, ba/drone)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::split_up",
+        "functions": [
+          "func_808018EC_bsbswim",
+          "func_80801930_bsbswim",
+          "func_8080196C_bsbswim",
+          "func_808019E0_bsbswim",
+          "bsbswim_entrypoint_12"
+        ],
+        "what": "underwater split-up: anim 0x131, ba/duo 21, transformation set to TRANSFORM_A_BANJO, sfx 0x4592 -> state 0xED"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::wait",
+        "functions": [
+          "func_80801ACC_bsbswim",
+          "func_80801B84_bsbswim",
+          "func_80801C04_bsbswim",
+          "func_80801C0C_bsbswim",
+          "bsbswim_entrypoint_13"
+        ],
+        "what": "passive idle with interrupt filter (0x71 latch; party_swap func_800F9BC4 on several interrupts)"
+      },
+      {
+        "module": "bt_game::actors::player::states::swim_underwater::pose",
+        "functions": [
+          "func_80801C64_bsbswim",
+          "func_80801CE4_bsbswim",
+          "func_80801D30_bsbswim",
+          "bsbswim_entrypoint_14"
+        ],
+        "what": "one-shot animation 0x136, back to idle on end or swim input"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "All enters call func_80800030 which calls _baswim_entrypoint_5/6 and _baairbar_entrypoint_0 (air bar = underwater); exits return to 0x2B (swim idle) or 1 when !player_inWater. Dive marks ability 0x3F (1EA0690 ability_flags). Drown uses _basudie_entrypoint_0/1 and _ncbadie_entrypoint_3. Split-up sets transformation 10 (TRANSFORM_A_BANJO) and calls _baduo_entrypoint_21. Locked uses func_8009CC68 (core2/1E76500 player_lock_request_stack). Not world-bound: swimming exists in every water level.",
+    "merge_with": [
+      "overlays/ba/swim.c"
+    ],
+    "rust_notes": "Enum `UnderwaterState` with one variant per entrypoint, implementing the PlayerState trait. Per-state scratch bytes at PlayerState+0x15C..0x167 and +0x178 become variant fields. The 3-way 'stroke result' from _baswim_entrypoint_3 (0 none, 1 A, 2 B, 3 slow) should become an enum. Literal float bit patterns passed as ints are decomp artefacts.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Names of states 13 (wait) and 14 (pose, anim 0x136) are guesses; state 9 vs 13 may both be cutscene/lock variants. Whether func_808018EC is state 12's interrupt handler or state 11's is inferred from layout only."
+  },
+  {
+    "tu": "overlays/ca/dbfunc.c",
+    "summary": "Typed field accessors for the current camera-database node: for each field (position, target, rotation, distance ranges, speeds, flags, ...) a private resolver returns the field address for the node kinds that have it (switch on node kind from func_800A587C, base from func_800A586C) and get/set entrypoints copy values in or out, returning 0 when the kind lacks the field.",
+    "suggested_name": "camera_node_fields",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::camera::node_db",
+        "functions": "all",
+        "what": "per-kind node field get/set (36 entrypoints, 18 field resolvers)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Every resolver calls func_800A587C (node kind) and func_800A586C (node data) in core2/1E7EE40.c (camera_node_database); kinds 1..8 with per-kind offsets; vector copies via func_800EE7F8. Getters (even entrypoints) are used by nc/ba/dolly, nc/ba/fixpos, nc/ba/spiral, nc/pod/ucam, nc/fixposrot, ch/flysaucer, ch/quiz, ch/gameselect and core2/1E7D460; setters (odd) by ca/dbio and ca/dbmgrDll.",
+    "merge_with": [
+      "core2/1E7EE40.c",
+      "overlays/ca/dbmgrDll.c",
+      "overlays/ca/dbio.c"
+    ],
+    "rust_notes": "Replace raw offsets with `enum CameraNode { FixedPos{..}, Static{..}, Dolly{..}, Params{..}, Spiral{..}, ... }` (kinds 1-8) and Option-returning accessors (or match at the call site); the 'return 0 if kind lacks field' convention maps to Option. Field 28/29 is a flag word (set/clear/test bits) -> bitflags.",
+    "asm_only_functions": [],
+    "new_module_reason": "camera::node_db leaf for the per-map camera node database (core2/1E7EE40 currently maps to the camera root module).",
+    "open_questions": "Which kind number is which camera type: 1E7D460 lists 1 fixed-pos, 2 static, 3 dolly, 4 parameter override, 7 spiral; kinds 5, 6 and 8 are unnamed. Field semantics are inferred from defaults in dbmgrDll (1.75/3.75, 2.75/12, 150, 40, 1000, 1000)."
+  },
+  {
+    "tu": "overlays/ca/dbio.c",
+    "summary": "Parser for the camera database section of a map's setup file: reads tagged records through the gs/maker stream reader (tag 0x14 = node-data asset id, default 0x7D; tag 1/2 = node kind/index; tags 3-0x13 = node fields) and stores them through the ca/dbfunc setters.",
+    "suggested_name": "camera_node_loader",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::camera::node_db",
+        "functions": "all",
+        "what": "load camera nodes from the level setup stream"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "cadbio_entrypoint_0 is called only by overlays/gs/worldDll.c; it resets the db (func_800A5630), sets the asset id (func_800A5608) and loops over _gsmaker_entrypoint_16/19/20/21/24 (end test, read float, read float vector, read int, read s16) calling _cadbfunc_entrypoint_1..35 setters; func_800A58A8(a, b) selects/creates node (kind a, index b).",
+    "merge_with": [
+      "core2/1E7EE40.c",
+      "overlays/ca/dbfunc.c",
+      "overlays/ca/dbmgrDll.c"
+    ],
+    "rust_notes": "A `CameraNode::parse(&mut LevelSetupReader)` (or serde-like tag match) building typed nodes directly instead of set-by-tag through accessors. Keep tag numbers as constants for the binary format.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "The binary parsing could alternatively live in bt_assets::level next to the gs/maker reader (see the open question on core2/1E7EE40); kept with the node db because it only fills node fields."
+  },
+  {
+    "tu": "overlays/ca/dbmgrDll.c",
+    "summary": "Storage manager of the camera node database: allocates/frees the database header (8 per-kind node arrays held in resizable memory handles), inserts a node of a given kind at a slot (re-indexing later nodes of the same kind, growing the kind's buffer and shifting entries with memcpy) and initialises the new node's fields with per-kind defaults.",
+    "suggested_name": "camera_node_storage",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::camera::node_db",
+        "functions": "all",
+        "what": "node db alloc/free, node insert with re-indexing, default field values"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "All three entrypoints are called only from core2/1E7EE40.c (camera_node_database). Uses heap_alloc/heap_free (core1/heap.c) and func_8001B668/B710/B754/B798 (core1/1E32FE0 movable handle alloc/resize/free/deref) with per-kind stride func_800A57EC; func_808000F4 seeds defaults via the _cadbfunc setters (distance 150, speed 40, 1000/1000 limits, kind-specific flags).",
+    "merge_with": [
+      "core2/1E7EE40.c",
+      "overlays/ca/dbfunc.c",
+      "overlays/ca/dbio.c"
+    ],
+    "rust_notes": "Handle-based resizable buffers + manual shifting become `Vec<CameraNode>` per kind (or one Vec<CameraNode> with an index table) and `Vec::insert`; the (kind, sub-index) byte table at +0x3C becomes Vec<(Kind, u8)>. Defaults become `Default` impls per node kind. Nothing here survives as memory management (see ARCHITECTURE \u00a75).",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Whether node insertion is used at runtime only while loading (via dbio) or also by a debug camera editor."
+  },
+  {
+    "tu": "overlays/ca/pod.c",
+    "summary": "Actor-facing facade of the 'pod' scripted camera: 23 thin wrappers that look up the active player's camera instance (func_8008FFE8 / func_80110024) and forward to nc/pod (cutscene ucam look-at, fixed-position camera, dialog camera setup, release, timing queries). Used by roughly 150 actors to frame themselves during talks and events.",
+    "suggested_name": "camera_pod_api",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::camera::pod",
+        "functions": "all",
+        "what": "public scripted-camera API for actors (start look-at/fixpos, dialog camera, release, queries)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Every function calls func_8008FFE8 (core2/1E691A0 player api) and then one _ncpod_entrypoint_N (6, 8, 12, 16-33); nc/pod in turn dispatches to nc/pod/ucam, nc/pod/fixpos and nc/pod/dialog. Callers: core2/1EAF950 (entrypoint_16) and ~150 ch overlays (13 = start event camera, 14/15/22 = release, 2/3/6/7/8 = dialog camera, 21 = fixpos camera).",
+    "merge_with": [
+      "overlays/nc/pod.c"
+    ],
+    "rust_notes": "Becomes methods on the camera system (e.g. `camera.pod().look_at(actor, preset, flags)`), taking the player/camera handle explicitly instead of the implicit 'current player'. Return code -1/0/1 conventions become Option/bool. capod_entrypoint_14, _15 and _22 differ only by a flag argument -> one function with a parameter.",
+    "asm_only_functions": [],
+    "new_module_reason": "camera::pod leaf for the scripted 'pod' camera family (nc/pod, nc/pod/*); ca/pod is its public face.",
+    "open_questions": "The meaning of each parameter of capod_entrypoint_13 (e.g. (actor, 0, 0x1C, 0x910)) is only known from nc/pod/ucam; worth naming once nc/pod is classified."
+  },
+  {
+    "tu": "overlays/ch/1pfreeze.c",
+    "summary": "Ice-block actor (id 0x2C5) spawned around a player by the first-person state when that player is frozen: fades in, holds, then shatters (sufreezy sound 8) and fades out; other viewports draw it as a scaled ice model around the player while the frozen player's own viewport gets a full-screen tint.",
+    "suggested_name": "player_freeze_block",
+    "world": "multiplayer",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::effects::freeze",
+        "functions": "all",
+        "what": "frozen-player ice block actor and screen tint"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "ch1pfreeze_entrypoint_1 is called only from overlays/bs/firstp.c (bsfirstp_entrypoint_12); it spawns actor 0x2C5 at the player's position (func_800F5A00/F5F24 player api) and stores the player index. Draw compares func_800F5ECC(player) with the current viewport (func_800A89F8): other viewports draw 3 scaled passes, own viewport calls func_800B99CC (screen tint colour 0x80,0xC0,0xFF). Message 4 triggers the shatter; _sufreezy_entrypoint_4 shared with ch/freezy and ch/newfreezy.",
+    "merge_with": [],
+    "rust_notes": "Small state enum (FadeIn, Hold, Shatter); per-viewport draw branch needs the split-screen viewport id passed into draw. The fade alpha (0..128) and timers are plain fields.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Whether players can be frozen outside multiplayer first-person (ice eggs in single player hit enemies only, as far as known); if yes, world becomes global. Exact effect of func_800F7B9C(player, 0xF) in the update (probably keeps the player locked while frozen)."
+  },
+  {
+    "tu": "overlays/ch/2dbaddy.c",
+    "summary": "A generic route-following baddie built on the su/coaster baddie framework: idles, notices and chases the player (states 0x13-0x16), reacts to hits (messages 1/2, 0x42 egg/attack table) and plays random attack sounds; the name suggests a flat '2D' (sprite-like) enemy variant.",
+    "suggested_name": "baddy_2d",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::enemies::baddy_2d",
+        "functions": "all",
+        "what": "2D baddie behaviour on top of the coaster baddie framework"
+      }
+    ],
+    "confidence": "low",
+    "evidence": "All behaviour goes through _sucoaster_entrypoint_0/2/3/6/7/10/13/19/21 (shared with ch/hillbilly, ch/warriorbaddy, ch/dino/coaster, ch/digger/ground), plus su/baddie routeDll, joy, Dll, audioquick. No map id or flag checks, no callers (spawned by actor id via ch2dbaddy_entrypoint_0). Random sound variant chosen from a 3-entry table (func_800DC128(0,3)).",
+    "merge_with": [],
+    "rust_notes": "Implements the coaster-baddie trait; states 2/3/8/0x13-0x16 become an enum, message ids 1/2/0x38/0x42/0x95 become the actor message enum. _sucoaster_entrypoint_21 (default message handler, unresolved) is the trait's default method.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "What '2D baddy' is in the game and where it appears (no map ids in the TU); _sucoaster_entrypoint_21 is unresolved in the facts. Classification as enemy relies on the hit/chase logic."
+  },
+  {
+    "tu": "overlays/ch/LagoonInnBlockedWall.c",
+    "summary": "Breakable secret wall connected to Jolly's (Jolly Roger's Lagoon): when destroyed (message 0x40) it explodes with particles and debris and sets FLAG_3A9_PHYSICAL_JRL_SecretWallDestroyed; an event camera (capod 13) shows it, and when loaded inside Jolly's after the event it plays a short scene and warps to the lagoon map (0x1A7).",
+    "suggested_name": "lagoon_inn_blocked_wall",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::interactables::lagoon_inn_blocked_wall",
+        "functions": "all",
+        "what": "JRL secret breakable wall with explosion, flag and transition"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800DA544(0x3A9) = FLAG_3A9_PHYSICAL_JRL_SecretWallDestroyed; func_800EA05C() == 0xED (MAP_ED_JRL_JOLLYS); _glcutDll_entrypoint_6(0x1A7 MAP_1A7_JRL_JOLLY_ROGERS_LAGOON, 0x32); _chexploder_entrypoint_3 explosion; func_800BBCB8 debris, sound 0x488 via func_80101180; _capod_entrypoint_13(actor, 0, 0x1C, 0x910).",
+    "merge_with": [],
+    "rust_notes": "Small state enum (Idle, ExplodeTimer, WarpTimer); message handlers 0x40/0x49/0x5/0x90 map to the actor message enum. Same 'explode on message 0x40 and set flag' pattern as ch/TalTorpWall - a shared BreakableWall helper with per-instance flag/effects would cover both.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which attack sends message 0x40 (grenade egg vs. talon torpedo); the role of message 0x49 (cutscene trigger via _glcutDll_entrypoint_19(0x32))."
+  },
+  {
+    "tu": "overlays/ch/TalTorpWall.c",
+    "summary": "Wall broken by a Talon Torpedo hit (message 0x40): explodes (chexploder 0xE), plays a sound and sets FLAG_3AA_PHYSICAL_SM_JinjoDoorSmashed, i.e. the Spiral Mountain Jinjo wall.",
+    "suggested_name": "talon_torpedo_wall",
+    "world": "spiral_mountain",
+    "targets": [
+      {
+        "module": "bt_game::interactables::talon_torpedo_wall",
+        "functions": "all",
+        "what": "talon-torpedo breakable wall"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Only three functions: empty update, message handler for 0x40 calling _chexploder_entrypoint_3(actor, pos, 0xE), _subaddieaudioquick_entrypoint_2 and func_800DA544(0x3AA) = FLAG_3AA_PHYSICAL_SM_JinjoDoorSmashed; entrypoint_0 returns the ActorInfo.",
+    "merge_with": [],
+    "rust_notes": "Trivial actor; good candidate for a data-driven BreakableWall { flag, explosion_kind, sound } shared with ch/LagoonInnBlockedWall.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Name says Talon Torpedo while the flag is a Spiral Mountain Jinjo door; whether the same actor is placed in other maps (the flag is hard-coded, so probably not)."
+  },
+  {
+    "tu": "overlays/ch/alienbeam.c",
+    "summary": "Light-beam actor of the Hailfire Peaks alien family: fades in, moves from its spawn point to a point 600 units higher over 3 s, and fades out on message 0x4F; drawn with its yaw set from the camera position.",
+    "suggested_name": "alien_beam",
+    "world": "hailfire_peaks",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::alien_family::beam",
+        "functions": "all",
+        "what": "UFO tractor/teleport beam visual"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Init copies position to start/end and adds 600 to the end height, fade in via _subaddiefade_entrypoint_1(0xC0); update lerps with func_800EFE50 over 3 s (func_800F12D4), message 0x4F fades out (_subaddiefade_entrypoint_3); draw uses func_800E3A58 (camera position). No callers or flags; the 'alien' name links it to ch/aliendad and ch/alienkids (HFP alien family, flags 0x372-0x376).",
+    "merge_with": [
+      "overlays/ch/aliendad.c",
+      "overlays/ch/alienkids.c"
+    ],
+    "rust_notes": "Tiny actor: one lerp timer + fade; message 0x4F -> enum variant.",
+    "asm_only_functions": [],
+    "new_module_reason": "actors::npc::alien_family groups the HFP alien dad, kids, UFO and beam, which share flags 0x372-0x376 and actor ids 0x456-0x45B.",
+    "open_questions": "Who spawns the beam (no direct calls; probably the UFO or kids via actor id) and whether it moves the kids or is purely visual."
+  },
+  {
+    "tu": "overlays/ch/aliendad.c",
+    "summary": "Hailfire Peaks alien family, three actors: Alien Dad (NPC 0x45A: talks with dialog camera, blink/expression animation, waits for the UFO landing and for Mumbo's Life Force spell, counts the three saved kids), the UFO (0x45B: spins, lands along a path, takes off when all kids are saved, humming sound loop) and a small pulsing glow effect.",
+    "suggested_name": "alien_dad",
+    "world": "hailfire_peaks",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::alien_family::dad",
+        "functions": [
+          "chaliendad_entrypoint_0",
+          "func_80800024_chaliendad",
+          "func_808000AC_chaliendad",
+          "func_808008C8_chaliendad",
+          "func_80800918_chaliendad",
+          "func_80800A54_chaliendad",
+          "func_80800F28_chaliendad",
+          "func_80801110_chaliendad",
+          "func_80801220_chaliendad",
+          "func_80801254_chaliendad",
+          "func_808012AC_chaliendad",
+          "func_80801324_chaliendad",
+          "func_8080142C_chaliendad",
+          "func_8080152C_chaliendad",
+          "func_80801868_chaliendad",
+          "func_80801B9C_chaliendad",
+          "func_80801BD4_chaliendad",
+          "func_80801C60_chaliendad",
+          "func_80801C9C_chaliendad",
+          "func_80801D40_chaliendad",
+          "func_80801DD0_chaliendad",
+          "func_80801E28_chaliendad",
+          "func_80801E80_chaliendad"
+        ],
+        "what": "Alien Dad NPC: ActorInfo, update state machine (438-line update), dialogs 0x12A0-0x12B4, dialog/pod camera, blink and expression timers, kid counting (flags 0x372-0x374), UFO-landed (0x375) and life-force (0x376) progress"
+      },
+      {
+        "module": "bt_game::actors::npc::alien_family::ufo",
+        "functions": [
+          "chaliendad_entrypoint_1",
+          "func_80801EB4_chaliendad",
+          "func_80801F98_chaliendad",
+          "func_80802058_chaliendad",
+          "func_80802188_chaliendad",
+          "func_80802218_chaliendad",
+          "func_80802284_chaliendad",
+          "func_808022CC_chaliendad"
+        ],
+        "what": "alien UFO: path landing (func_80105834/998/A5C), spin, take-off when all kids saved, hum sound loop, draw with spin yaw"
+      },
+      {
+        "module": "bt_game::actors::npc::alien_family::glow",
+        "functions": [
+          "chaliendad_entrypoint_2",
+          "func_80802330_chaliendad",
+          "func_80802340_chaliendad"
+        ],
+        "what": "third actor of the TU: grow / pulse / fade glow effect (scale 0.2 +- 0.08 sine)"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Flags FLAG_372..374_PROGRESS_HFP_SAVED_KID_1..3 (func_80801DD0 counts them), FLAG_375_PROGRESS_HFP_UFO_LANDED and FLAG_376_PROGRESS_MUMBO_MAGIC_LIFEFORCE_ALIEN_ALIVE are tested/set; _chlifeforcespell_entrypoint_1/2 (Mumbo's Life Force); _subaddiefind_entrypoint_2(0x45A/0x45B and 0x456+i kids); dialogs 0x12A0/0x12AA/0x12B3/0x12B4; capod 2/3/6/7/8 and gc/dialog/camera. The ActorInfo D_80802674 lists update func_808000AC, draw func_80800918, free func_808008C8, init func_80800024, message func_80800A54.",
+    "merge_with": [
+      "overlays/ch/alienkids.c",
+      "overlays/ch/alienbeam.c"
+    ],
+    "rust_notes": "Three actor kinds -> three ActorKind impls in one module group. Dad's long update is a state machine over unk70_10 -> enum; blink/expression bitfields at actor+0x78 -> small structs; dialog callbacks (0x1287, 0x12AA) -> match on DialogId. Progress flags via subsystems::progress. The UFO's path landing uses the framework path component.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Assignment of entrypoint_1/2 to UFO and glow is inferred from function order (their ActorInfo tables D_808026BC/D_80802704 are not in the assembled source); the glow actor may instead belong with ch/alienbeam. Unresolved func_800138D0 (likely sinf/cosf)."
+  },
+  {
+    "tu": "overlays/ch/alienkids.c",
+    "summary": "The three alien kids of Hailfire Peaks (actors 0x456-0x458) plus a helper actor: each kid has its own rescue sequence with dialogs (0x1284-0x1286, 0x12CE), event camera, Life Force check and fade/beam-up, setting its FLAG_372..374_PROGRESS_HFP_SAVED_KID flag and notifying Alien Dad and the UFO.",
+    "suggested_name": "alien_kids",
+    "world": "hailfire_peaks",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::alien_family::kids",
+        "functions": "all",
+        "what": "alien kid NPCs (3 variants + helper), rescue sequences and progress flags"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Tests/sets flags 0x371, 0x372, 0x373, 0x374, 0x376 and 0x6B4; sends messages to 0x45A (dad, msg 0x31) and 0x457/0x458 (kids, msg 0x4A) via func_80101180; dialogs 0x1284/0x1285/0x1286/0x12CE; uses capod 13/14, gc/dialog/camera, glcutDll, chlifeforcespell, chexploder, su/baddie fade/marker/skeleton/expression; 4 ActorInfo entrypoints.",
+    "merge_with": [
+      "overlays/ch/aliendad.c",
+      "overlays/ch/alienbeam.c"
+    ],
+    "rust_notes": "One `AlienKid` actor kind parameterised by kid index (0-2) instead of three code paths where possible; the helper actor gets its own small kind. Particle bursts via func_800BABB8 -> particle presets.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which of the 4 entrypoints is the non-kid helper and what it does; meaning of FLAG_371_UNK and FLAG2_6B4_UNK in the kid sequence. Unresolved func_800136E4/func_80013970 (math helpers, likely angle wrap / sin)."
+  },
+  {
+    "tu": "overlays/ch/amazongoldhordeofficial.c",
+    "summary": "Mayahem Temple treasure-chamber official ('gold horde'): patrols between prop positions, talks to the player, takes back the Golden Relic (held item 0x1D9) which sets FLAG_05A_PHYSICAL_MT_GoldRelicReturned, then opens the treasure chamber (FLAG_59C) and triggers the transition into Mayahem Temple map 0xB8; manages a small sub-game/camera sequence via su/bgame.",
+    "suggested_name": "gold_horde_official",
+    "world": "mayahem_temple",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::gold_horde_official",
+        "functions": "all",
+        "what": "MT treasure official NPC: patrol, relic hand-in, chamber opening"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Flags 0x05A (FLAG_05A_PHYSICAL_MT_GoldRelicReturned) and 0x59C (FLAG_59C_PHYSICAL_MT_TreasureChamberOpen_Top); held item check func_8008FE14() == 0x1D9 / func_800F640C(player, 0x1D9); _glcutDll_entrypoint_6(0xB8 MAP_B8_MT_MAYAHEM_TEMPLE, 0xD); dialogs 0xF0D/0xF2D/0xF59; gc/cubesearch + gs/propctrl to find patrol props (0x127); su/bgame (susubgame 0-6) state; capod 13/14; func_800D1000(5,1,0,1,0).",
+    "merge_with": [],
+    "rust_notes": "States 1-11 over unk70_10 -> enum (Patrol, Turn, Walk, Inspect, ..., WaitForRelic, TakeRelic). The player-api calls func_8008F8B0/8D8/904/990 (core2/1E691A0; they appear to point the player at the official with a callback) become a typed request. Message handler cases 0x2E/0x32/0x3D/0x52/0x57/0x95/0xB -> actor message enum.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "_glcutDll_entrypoint_6(0x119, 0x34) on message 0xB/4: 0x119 is MAP_119_TDL_UNGA_BUNGAS_CAVE in maps.h, which does not fit Mayahem Temple - either the first argument is not a map id here or the transition is to a different scene. What 'gold horde' refers to (the gold pile behind the official?). Unresolved func_800136E4."
+  },
+  {
+    "tu": "overlays/ch/amazonstadiumguard.c",
+    "summary": "Mayahem Temple kickball stadium guard: blocks the stadium entrance and only lets the player through as a Stony (transformation 8), with different dialogs for Stony and non-Stony, an event camera when he steps aside, and repositioning when the level id is 4.",
+    "suggested_name": "stadium_guard",
+    "world": "mayahem_temple",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::stadium_guard",
+        "functions": "all",
+        "what": "MT kickball stadium entrance guard"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_8010D278() == 8 (TRANSFORM_8_STONY) selects dialog sets and whether he steps aside; flag 0x059 (FLAG_059_UNK) chooses state 5 vs 2; dialogs 0xF09-0xF0C; _capod_entrypoint_13(actor, 0, 0x24, 0x2010); func_800C01A8(0x64) sound; perception via func_8010CAC0 (1EE5DF0, within 500 units); su/deflect pushes the player away.",
+    "merge_with": [],
+    "rust_notes": "State enum over unk70_10; the transformation check becomes `player.transformation() == Transformation::Stony`. Dialog ids as constants.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Meaning of FLAG_059_UNK (probably 'guard already stepped aside' or 'kickball first visit') and of func_800EA090() == 4 (current level index?)."
+  },
+  {
+    "tu": "overlays/ch/anemone.c",
+    "summary": "Anemone enemy: a stationary underwater baddie whose head tracks the player within 1500 units (random sway otherwise), pushes the player away with a deflect field, has open/close attack states with sounds and custom hit handling.",
+    "suggested_name": "anemone",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::actors::enemies::anemone",
+        "functions": "all",
+        "what": "anemone baddie: tracking, deflect, attack cycle, hits"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Uses su/deflect (repel volume scaled by actor scale), su/baddie audioloop/audioquick/Dll/sect/customhits; head aim from player position (func_8010D23C/D254, 1EE5DF0) clamped to +-60/+-50 degrees; message 0x9C spawns a hit effect on a bone (func_800E0AFC); func_800F64A4(player, 0x400) adds a deflect flag. No map ids in the TU; anemones are JRL (lagoon / Atlantis) baddies.",
+    "merge_with": [],
+    "rust_notes": "Small baddie: state enum (Idle, Opening, Open, Closing); head yaw/pitch smoothing via an approach-with-limits helper (func_800F1FF0) from bt_core::math.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "World is inferred from the creature (no map check in code); if anemones are placed in other water areas, world becomes global. Unresolved func_800136E4/func_80013728 (angle helpers)."
+  }
+]

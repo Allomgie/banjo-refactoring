@@ -1,0 +1,364 @@
+{
+  "functions": [
+    {
+      "function": "func_80800038_chfactorylight",
+      "tu": "overlays/ch/factory/light.c",
+      "what": "Per-frame update of the GI lamp. It is a rotating warning beacon: the model's roll and the two point lights (180 degrees apart, orbiting at 500*scale) turn at actorData[7] = 200..300 deg/s scaled by the intensity unk54. State 1 means on (full colour), state 2 off (black), and state 3 a 5 s power-up ramp that then switches to state 1. Lights are only updated when the lamp is in view and inside its zone. In Quality Control (MAP_10D) it also plays alarm sound 0x566 every 1.3 s, pitched 0.9..1.1 by intensity.",
+      "module": "bt_game::world::environments::grunty_industries::lamps",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800D8FF8 dt; func_800E3E8C(pos+300*scale fwd, 1300*scale) view test; _subaddiezone_entrypoint_1 zone gate; state = unk70_10 (lhu 0x72 >>10) with cases 1/2/3; func_800F10B4(unk58, 5,0 -> 0,1) ramp, func_800F3214 colour scale, func_800D90A4(+0x58) -> func_80101FDC(1); angle += dt*actorData[7]*unk54 via func_800136E4 (angle wrap) for +0x4C and per-light angle; func_800EEC30/EF04C/EF1B8 orbit position, func_800C8CB8/C8E84 light pos/colour; _glid_entrypoint_0 with _chfactorylight_entrypoint_1 (vertex alpha) when flag bit 19 of +0x7C; func_800EA05C()==0x10D and func_800D9154(+0x24, 1.3) -> func_800C4140(0x1F4566 | pitch<<21) (sfx 0x566, vol 1000).",
+      "porting_note": "Both partials are far off (wrong switch bodies, invented loop); port from the asm. Loop is over 2 lights (byte offset 0..8 step 4). Sound word packing: id 11 bits | volume 10 bits | pitch*1023 << 21."
+    },
+    {
+      "function": "func_80801278_chfactoryrobot",
+      "tu": "overlays/ch/factory/robot.c",
+      "what": "Movement and perception step of the walking robot, called in states 2-5. It starts or stops chasing when the player is seen (perception plus su/chase target lock; a chase lasts 2-4 s, and states 4/5 switch back to 2 with a random patrol speed of 100-200). The speed ramps towards 420 (chase) or the patrol speed. It steers towards the player (head part 5) or along its route, with random turns when idle, and runs the locomotion step (flags 0x504427/0x204027). The engine-sound pitch follows the speed. It always returns 1.",
+      "module": "bt_game::actors::enemies::robot",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_subaddierouteDll_entrypoint_4/7, func_8010D248 + func_8010C500 (player visible), _suchase_entrypoint_0 == self, func_800C0638 (dialog busy), func_800DC178(2,4) chase timer at data+0x24, func_80801160(actor,2) state change, func_800F15F8(speed, 420 or data+6, 150*dt) approach, func_8008FE94(5, actor+0x18) player part position, _subaddiejoy_entrypoint_9 (turret-type bit unk64_29), func_80102D78 yaw-to, func_800F1FF0 turn, func_800F0D50 pitch clamp +-300, func_8010B990 locomotion, func_80104580 floor when stopped, func_8001210C(0xF) random turn, func_800F12D4 + lerp 0.7 for data+0x28 (sound pitch used by func_800C31DC in the caller).",
+      "porting_note": "Returns constant 1 (v0=1 at the end), so the 'if (func_80801278(...))' tests in func_80800920 are always true. Return dropped in neither partial, but both partials miss branches; port from asm."
+    },
+    {
+      "function": "func_8080013C_chfactorysparkroom",
+      "tu": "overlays/ch/factory/sparkroom.c",
+      "what": "Update of the Quality Control spark controller. For each wire slot it counts down the respawn delay and spawns a spark (at most 4 active), or moves an active spark along its spline: the light follows it with a flickering colour, and the slot is reset when its life ends. The buzz loop is placed at the spark nearest to the player. If the player stands on an electrified floor (surface flag 0x08000000), it moves to the player, zaps him (chelectricfence arc, hurt interrupt 0x1F, rumble) and flashes four room lights for unk76>>7 / 10 seconds.",
+      "module": "bt_game::world::environments::grunty_industries::quality_control_sparks",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Slot stride 0x20 {delay, life, t0, t1, radius, ?, spline, light}; func_800D90A4 timers; func_80800BE0 spawn when actorData[7] < 4; func_80800B60 reset; func_800F10B4(life -> t), func_800D7520 + func_800C7A68 spline point, func_800EFC7C distance to player (func_800F5A00), _subaddieaudioloop_entrypoint_7 at nearest; player floor flags func_800F581C/func_800F55FC & 0x08000000 with func_800F6C5C (stable); func_800F796C(player,3) (func_800F798C -> interrupt 0x1F); _chelectricfence_entrypoint_1; func_80018820 rumble; func_808005E0 creates 4 lights, func_808006D0 flashes them in the last 30%, func_808007E0 frees them + _subaddieaudioloop_entrypoint_2.",
+      "porting_note": "Only one partial (nm) exists and it has every call; still check the shock branch order against the asm. Duration is a u16 bitfield (unk76>>7) /10 with unsigned-to-float fix-up."
+    },
+    {
+      "function": "func_80800838_chfactorysparkroom",
+      "tu": "overlays/ch/factory/sparkroom.c",
+      "what": "Draw callback of the spark controller. Each active spark is drawn as a camera-facing billboard model on its spline, with a sin-shaped size flicker and a random frame (1-5). While a shock is running (more than 30% of its time left), it also draws ten electric-arc models (asset 0x6B9) from the shock point to ten bone positions of the player, each stretched by distance/100.",
+      "module": "bt_game::world::environments::grunty_industries::quality_control_sparks",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800E3980 (viewport position) + func_800F1E6C (angles to camera), func_80013970(t*180) size, func_800DC0C0 flicker, func_800DF830(1)/func_800DF744(1, func_800DC128(1,5)) model sub-object, func_8010347C + func_800DE498 model draw; func_800D674C(0x6B9) asset, func_800F5A2C(player, i, pos) for i<10, func_800F1828 pitch, func_800EEAD4 distance/100 as scale.",
+      "porting_note": "Experten partial drops 6 of 18 calls; nm partial has all calls. Arc rendering needs the player's bone positions (player::appearance API)."
+    },
+    {
+      "function": "func_80800BE0_chfactorysparkroom",
+      "tu": "overlays/ch/factory/sparkroom.c",
+      "what": "Spawns a spark on wire slot i. It gets a lifetime of 4-5 s and a random direction (t 0->1 or 1->0), starts 50 units above the spline start, gets (or reuses) a point light with colour D_808010FC and the slot's radius, and raises the active-spark count.",
+      "module": "bt_game::world::environments::grunty_industries::quality_control_sparks",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800DC178(4,5) into slot+0/+4, func_800DC090 &1 picks t0/t1, func_800D7520/func_800C7A68 spline point +50 y, func_800C8A98/C8F64(3)/C8FE0(1)/C8E84/C8CB8/C8D4C(slot+0x10), actor+0x34 (actorData[7])++ .",
+      "porting_note": "Small; nm partial complete by calls. Pure slot initialiser, becomes Spark::spawn()."
+    },
+    {
+      "function": "func_80800AD8_chfactorytoxiccloud",
+      "tu": "overlays/ch/factory/toxiccloud.c",
+      "what": "Computes the chase target of the toxic cloud, which is the player's face. For Banjo-Kazooie, Banjo or Kazooie (transformation 1/0xA/0xB) it is the midpoint of player parts 5 and 2, pushed 20 units forward along the player's yaw and raised by 20. For other forms it is the player's position, 30 units forward and 140 up.",
+      "module": "bt_game::actors::enemies::toxic_cloud",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800F5410 (transformation id, TRANSFORM_1_BK/A_BANJO/B_KAZOOIE), func_800F5A2C(player, 5/2), func_800EFE50 lerp 0.5, func_800F5F24 player yaw, func_800EEB9C(20), func_800EF04C, func_800F5A00 + func_800EF1B8(30) + 140.",
+      "porting_note": "Experten partial is close but mangles the temporaries (func_800EEB9C result and the add target); port from asm. No zone clamping here (old guess was wrong)."
+    },
+    {
+      "function": "func_8080041C_chfactorytrashbelt",
+      "tu": "overlays/ch/factory/trashbelt.c",
+      "what": "Message handler of the conveyor belt. It manages one model-vertex instance per belt segment (7): 0x95 clears the handles, 0x29 allocates them, 0x2A frees them, and 0x1F (before drawing) binds the instance of the segment being drawn to the model renderer. It returns 1 if it handled the message.",
+      "module": "bt_game::world::environments::grunty_industries::conveyor_belt",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Messages 0x1F/0x29/0x2A/0x95; func_80100D24(model ids marker+0x14/+0x16) alloc, func_80100E18 free, func_80100A74/func_800DF818 and func_80100AC4/func_800DF720 bind vertex instance, func_800DF660(2,-2,0,alpha 0x9B); segment index in data+0 is set by the draw loop func_808001EC.",
+      "porting_note": "In Rust it becomes a Vec of 7 vertex-instance handles owned by the belt. Check empspell.c's belt for the same handler, so the two can share one ConveyorBelt."
+    },
+    {
+      "function": "func_80800E9C_chfactorytwinklies",
+      "tu": "overlays/ch/factory/twinklies.c",
+      "what": "Update of the multiplayer Twinkly Packing controller. In state 1 it waits for the screen transition and the intro text, then has Mr. Tannoy say dialog 0xCEC (state 2). In state 3 (running) it updates the per-player HUD scores and size scaling. When the shared timer runs out it ends the round (func_808011B0). Until then it spawns a new twinkly every 1-1.2 s / player count while fewer than 4 are alive (colour 0/1/2 with chances of 25%/35%/40%). States 5 and 6 show the final HUD with the winner flashing.",
+      "module": "bt_game::subsystems::minigame::twinkly_packing",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800C954C (transition), flag 0x6AD (FLAG2_6AD_CURRENTLY_SHOWING_INTROTEXT), _chmrtannoy_entrypoint_0 + _subaddiedialog_entrypoint_11(0xCEC); func_808013BC + func_80800D00 HUD; func_800CEAD0(0) timer expired -> func_808011B0; _subaddiefind_entrypoint_9(0x443/0x444/0x445) < 4; func_800D9154(+0x58, rand/_gcstatusDll_entrypoint_11()); func_80108B04(actor, colour) spawn request.",
+      "porting_note": "Both partials have every call. It confirms the old role guess (MP controller update)."
+    },
+    {
+      "function": "func_808014B0_chfactorytwinklies",
+      "tu": "overlays/ch/factory/twinklies.c",
+      "what": "Update of a packing box, not of a spawner. While the game runs, any player who stands on the box's floor (player surface flags & the box's colour mask) and carries twinklies of the box's colour scores (3 - colour) points per twinkly. The carried count is cleared, a score popup appears, and a twinkly is sent flying from the player into the box.",
+      "module": "bt_game::subsystems::minigame::twinkly_packing",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80106790(actor->unk3C) = controller (found by func_80801608 msg 0x95: actor 0x442, or 0x44D on MAP_17D); func_800CEAA8/func_800CEAD0 timer running; per player func_800F6C5C (stable) and func_800F55FC & actor+0x28 (mask 0x20000000/0x10000000/0x08000000 set by func_8080145C from variant 0x32..0x34); controller data+0x40[player*3+colour] carried count, data+0[player] score += (3-colour)*n; func_800F5A2C(player,5) + _chscorepoints_entrypoint_2; func_80108B04(actor, player) -> msg 0x3D -> func_80801608 spawns twinkly 0x443+colour in state 5 flying to the box.",
+      "porting_note": "Partials have every call. The scoring rule (3 - colour) and the floor-flag zone test need to stay exact."
+    },
+    {
+      "function": "func_808018A0_chfactorytwinklies",
+      "tu": "overlays/ch/factory/twinklies.c",
+      "what": "Update of a twinkly. If the game timer expires, it fades out. State 1: rise out of the tube. State 2: run around, either fleeing via joystick steering or along its route, with footsteps, colour-dependent speed and the locomotion step, until its lifetime ends and it fades its light (state 3). State 3: sink back and despawn. State 5: after delivery, fly from the player into the box on a sine arc while spinning, then despawn. Its point light follows it 100 units higher.",
+      "module": "bt_game::subsystems::minigame::twinkly_packing",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "jtbl over states 1..5; func_80802020/func_8080207C rise/sink (+-250 over 0.6 s); func_800F3780 curve D_808021C0 for anim speed, func_80101E14 + func_8010D930(2,...) footstep; _subaddiejoy_entrypoint_9 when unk64 bit 29, func_80801F5C colour speed 900/700/500, func_80102BF8, func_8010C3A8(0x201025 / 0x1325); _subaddierouteDll_entrypoint_4/5/6/7 route; func_800F15F8 speed approach; _chlightfader_entrypoint_1; func_800EFE50(data+0x10 -> data+0x1C, t) + func_80013970(t*180)*80; func_800FFAB0 despawn; func_80103DFC + func_800C8CB8 light pos.",
+      "porting_note": "nm partial misses 10 of 30 calls; experten has all calls. The flag test 'unk0+0x28 bit 13' (ActorInfo flag) decides whether timeout fading applies."
+    },
+    {
+      "function": "func_808002CC_chfaircoinbox",
+      "tu": "overlays/ch/fair/coinbox.c",
+      "what": "Idle update (state 1) of the coin box. It fills its talk-trigger descriptor with the variant's flag and dialog id and, while that flag is unset, runs the proximity talk trigger. When the dialog fires it calls the player API func_80090734(1) to stop the player/van.",
+      "module": "bt_game::interactables::coin_box",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Dialog id from a 4-byte table at the symbol func_808003E4_chfaircoinbox, indexed by unk76>>7 -> D_80800494; flag func_80800000 -> D_80800490; func_800DA298(flag); _subaddiedialog_entrypoint_7(actor, pos, &D_80800490) (su/baddie/dialog proximity trigger); func_80090734 -> func_800F8300 -> func_800F45B0 (player api).",
+      "porting_note": "Its 'beq v0,0x10B5' jumps to the next instruction, so func_80090734 runs for any non-zero result. The experten partial wrongly calls it only for 0x10B5 and passes the actor to func_800DA298. 'func_808003E4_chfaircoinbox' is a data table that the disassembler labelled as a function, and spimdisasm also put a stray glabel func_808002E4 inside this function."
+    },
+    {
+      "function": "func_808001A0_chfantasysafe",
+      "tu": "overlays/ch/fantasy/safe.c",
+      "what": "Update of the Superstash safe. State 1: proximity talk trigger. State 2: the dial turns to its new angle over 2 s. It then sets the hit flag 0x389+index and either opens (all four switches hit: dialog 0x13DD, jingle 0x10, state 3) or goes back to idle (jingle 0xE). State 3: the handle turns 0 to 110 over 1 s. State 4: the door swings 228 to 360 over 3 s, then FLAG_38D is set (state 5, open). State 6: the cutscene variant plays keyframe table D_80800A08, which drives dial, handle and door and plays sounds. The dial and handle are applied as bone overrides 0x2B/0x2A.",
+      "module": "bt_game::interactables::superstash",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "jtbl states 1..6; _subaddiedialog_entrypoint_8 (D_808009DC/D_808009AC); flags 0x389-0x38C counted, func_800DA544(0x389 + unk6C&0x1FF), func_800DA544(0x38D); _subaddiedialog_entrypoint_11(0x13DD); func_800FC6B0(0x10/0xE); _subaddieaudioloop_entrypoint_2/4, _subaddieaudioquick_entrypoint_2; func_800F10B4 interpolations (2 s dial, 0->110 handle, 228->360 door); func_800D91B8 + table D_80800A08 (12-byte keys) + func_800C3F48 sounds; func_8010262C(.., 2) + func_800E0AFC(bone 0x2A handle, 0x2B dial) bone overrides; func_80103110 in state 5.",
+      "porting_note": "Both partials have 17 of 18 calls but are long and unverified; port the state machine from the asm. Cutscene key table -> const array."
+    },
+    {
+      "function": "func_80800630_chfantasysafe",
+      "tu": "overlays/ch/fantasy/safe.c",
+      "what": "Message handler of the safe. Message 0x49 (switch hit, arg 0x51..0x54 = switch index 0..3) stores the index, starts the dial turn (state 2, angle D_80800998[i] -> [i+1]) and points the scripted camera at the safe (capod mode 0 if this completes the code, else 2). Message 0x1F (before drawing) switches the safe's four indicator sub-models on per hit flag, or per the cutscene key bits during the cutscene.",
+      "module": "bt_game::interactables::superstash",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Messages 0x49 and 0x1F; a2-0x51 in [0,4); func_80101FDC(2), unk58 = 2.0, D_80800998 table; flags 0x389-0x38C; _capod_entrypoint_13(marker, 0, 0|2, 0x810 | (func_800DB9B0()?0x100:0)); func_801015D0 + func_800DF744(1..4, on) sub-models; _glcutDll_entrypoint_20 cutscene check uses unk79 bits 4..7.",
+      "porting_note": "Experten partial is 152 lines for 57 lines of nm; use nm only as a reading aid. Returns 1 for handled messages, 0 otherwise."
+    },
+    {
+      "function": "chfirefx_entrypoint_3",
+      "tu": "overlays/ch/fire/fx.c",
+      "what": "Public per-frame update of a fire. In state 2 (burning) the intensity grows by 2 up to its maximum, and with the damage flag set the fire burns a vulnerable player inside its radius through chhotwaterpoolbits_entrypoint_5(actor, 0.75). In state 1 (dying) the intensity falls by 2 to 0. It then refills particles (func_80800884) and ages them: frame += 15*dt, removed at frame 9 by swapping in the last one, rising and drifting with dt, and pushed away from a player within 0.4*radius. It also updates the light (flag 1) and the sound.",
+      "module": "bt_game::subsystems::effects::fire",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "State = unk70_10; data+0xA intensity, +0xC max, +0x10 flags (bit 4 damage, bit 1 light), +0x12 radius, +0x8 particle count, particles 0x14 bytes from +0x20; player checks func_800F6438 (alive), func_800F6AA4 (excluded states 0x1A-0x1E/0xA4/0xA5), func_800F6478, func_8010CEF8(actor, radius), func_800F7B9C(player,0x51)==2; _chhotwaterpoolbits_entrypoint_5(actor, 0.75f); rare_memcpy particle removal; func_800EFB24/func_800EF368 push; func_80800C18 light, func_80800E9C sound.",
+      "porting_note": "Both partials have every call. The particle-ageing loop is a near copy of the one in chflamer func_80800050, so share one FireSprites::age(). The fire's damage depends on the Hailfire Peaks overlay (hot/waterpoolbits entrypoint 5)."
+    },
+    {
+      "function": "func_8080076C_chfishshootgame",
+      "tu": "overlays/ch/fishshootgame.c",
+      "what": "Dialog-finished handler of Chris P. Bacon. Depending on the text id that just ended and the player's choice, it picks the next controller state and/or the next dialog: the rules chain 0xFEC->0x105E (sets flag 0x449), the choice answers 0x1025/0x1026, 0xFEF starts the minigame shell (susubgame 5) and continues with 0x105F, and the end lines 0x1023/0x1024/0xFF0/0x1060 jump to states 4/0xB/9/1. Retry or quit go through susubgame entry 2/4.",
+      "module": "bt_game::subsystems::minigame::chris_p_bacon",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Switch on text ids 0xFEC-0xFF0 (jtbl), 0x1023-0x1026, 0x105E-0x1060; func_800DA544(0x449); _susubgame_entrypoint_5(actor, data+0xB0, 5, 1), _susubgame_entrypoint_2/4; func_80800320 for 0xFEE; func_808003B0(actor, state); _subaddiedialog_entrypoint_11(marker, next, portrait 0xE/0x4E, pos, 0x63).",
+      "porting_note": "Both partials have every call. In Rust it becomes a match from (DialogId, choice) to (Option<State>, Option<DialogId>)."
+    },
+    {
+      "function": "func_808009C0_chfishshootgame",
+      "tu": "overlays/ch/fishshootgame.c",
+      "what": "Idle update (state 1) of Chris P. Bacon. It sets or clears the option bits 0x42 of its talk-trigger descriptor depending on flag 0x449 (rules already heard), then runs the proximity talk trigger.",
+      "module": "bt_game::subsystems::minigame::chris_p_bacon",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800DA298(0x449); D_808019A0 |= 0x42 / &= ~0x40 (andi 0xFFBF); _subaddiedialog_entrypoint_7(actor, pos, &D_8080198C).",
+      "porting_note": "Experten partial drops the _subaddiedialog_entrypoint_7 call and the clear; trivial to port from asm. The set uses |0x42 but the clear only removes 0x40 (asymmetric)."
+    },
+    {
+      "function": "func_80800050_chflamer",
+      "tu": "overlays/ch/flamer.c",
+      "what": "Per-frame update of the 'on fire' effect. It follows the linked victim (copies position, rotation and scale unless the victim is respawning) and runs states 1 (ignite: intensity +2 up to 20, then state 2), 2 (burn until the timer ends or the victim stops burning) and 3 (die down; once no particles remain, fade the light and despawn). Particles age as in the fire actor: frame += 15*dt, rise 300*dt, pushed away from a player within 40 units. The light is updated only when the map has dynamic lights.",
+      "module": "bt_game::subsystems::effects::fire",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_subaddielink_entrypoint_4(data+0x1B4) victim, func_801072A8 respawn test, func_80103F38 scale, copies +0x4/+0x44/+0x38; func_8080098C; data+0x18 intensity, +0x16 count, particles from +0x1C; func_80800738 end; func_800D9078(+0x58); func_800BF8E4() > 0 -> _chlightfader_entrypoint_1 / func_808009C0 light; func_800FFA88 despawn; func_808007A8 refill; rare_memcpy removal; func_800EFB24/EF368 push (1600 = 40^2).",
+      "porting_note": "Experten partial has every call. Its particle loop is nearly identical to the one in chfirefx_entrypoint_3; share FireSprites."
+    },
+    {
+      "function": "func_808001B4_chflysaucer",
+      "tu": "overlays/ch/flysaucer.c",
+      "what": "Course-event interpreter of the Saucer of Peril. Given the ride's progress position (message 0x3D), it runs every event of the current course table whose position is below it, starting at the cursor data+0x2A. An event either plays a positioned sound from table D_80804294 (flag bit 0) or spawns a target batch via func_80803AF0(kind, flags, param). The cursor then advances.",
+      "module": "bt_game::subsystems::minigame::saucer_of_peril",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80800080 returns the course event table (8-byte records {u16 pos, u8 kind, u8 flags, f32 param}) and its count; s16 cursor at data+0x2A; func_800C4140(sfx word from D_80804294[kind] with pitch*1023<<21) vs func_80803AF0; func_8080013C posts message 0x3D via func_80108B04 when the next event is due.",
+      "porting_note": "Both partials have every call. It answers the open question: func_80803AF0 is called from here, so target batches come from the spline event table."
+    },
+    {
+      "function": "func_80800CF8_chfpsgame",
+      "tu": "overlays/ch/fpsgame.c",
+      "what": "Phase setter of the multiplayer FPS controller. It stores the phase at +0x550 and runs its entry actions. 0: freeze the players. 1: set up. 2: unfreeze, set the target class, start the round (music variation 0xC for some forms). 3: 2 s timer. 4: freeze and broadcast message 0x78 (eggs). 5: per-player respawn reset, jingle 0x16. 6: results (rank by score column 2, 5 s, mark winners). 7: report every score to the tournament and leave via gcfrontend 10.",
+      "module": "bt_game::subsystems::minigame::multiplayer_fps",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "jtbl over phases 0..7; func_80800138(0/1) = func_800F7F98 per player (lock control); func_8080000C; func_8010A828(actor,0x18); func_80801814/func_808018B0/func_80801C9C; func_800F5410 form 6/0xC -> func_800FDC28; func_80101238(0x78,0) broadcast; func_808013DC(i,4); _sumultiscore_entrypoint_4/8/9/10; func_800AA20C (tournament score, 1E837B0); _gcfrontend_entrypoint_10; sw a1 -> 0x550.",
+      "porting_note": "Both partials have (almost) all calls. Phase -> enum with an on_enter match. Phase 7 is the link to minigame::tournament."
+    },
+    {
+      "function": "func_80800944_chgameselect",
+      "tu": "overlays/ch/gameselect.c",
+      "what": "Dispatches event 5 to the current menu state's callback (D_80807DE4 + state*0x34), if one is set.",
+      "module": "bt_game::session::game_select",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Index unk70_10 (lhu 0x72 >> 10) * 0x34 into D_80807DE4; jalr if non-null; called from func_80800AEC case 5.",
+      "porting_note": "The experten partial uses stride 4 instead of 0x34 (wrong). In Rust it is one hook of the GameSelectState trait."
+    },
+    {
+      "function": "func_80800998_chgameselect",
+      "tu": "overlays/ch/gameselect.c",
+      "what": "Dispatches event 3 to the current menu state's callback (D_80807DE8 + state*0x34), if one is set.",
+      "module": "bt_game::session::game_select",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Same shape as func_80800944 with table D_80807DE8; called from func_80800AEC case 3.",
+      "porting_note": "Trivial; check the partial's stride (must be 0x34)."
+    },
+    {
+      "function": "func_80800E24_chgameselect",
+      "tu": "overlays/ch/gameselect.c",
+      "what": "Update of the menu cursor (entrypoint_1 object). After an input-repeat delay, the analogue stick moves the cursor over a 4x2 grid (x by 1 inside a row, y by 4 between rows). If game flag 0x64A is set, A and B send messages 8/7 with the cursor index to the controller. It also handles the highlighted entry and fades the cursor in or out.",
+      "module": "bt_game::session::game_select",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80800D3C(parent) state != 9; unk58 repeat timer; func_80016068 stick + mlAbsF dominant axis, thresholds +-0.1; cursor in unk79 bits 4..6; func_80801338(+-1), func_808013C8(+-4); func_800DA298(0x64A) gate, func_80016B30(0,1/0) buttons, func_8010114C(parent, 8/7, index); func_808014F0 on entry data+0x60; +0x34 alpha fade by dt.",
+      "porting_note": "Both partials have every call. Flag 0x64A lies in the 0x648-0x6A7 block that §4.9 says gldbDll fills from anti-tamper values. If so, a port that leaves those flags at 0 makes the cursor ignore A/B, so check this before dropping gldbDll."
+    },
+    {
+      "function": "func_80801BA8_chgameselect",
+      "tu": "overlays/ch/gameselect.c",
+      "what": "Message handler of the eight selectable menu objects (actor 0x4A8). 0x95: pick the model per slot, start its animation, state 2; slots 5 and 7 are faded to alpha 100 unless gcfrontend entry 1(3) or entry 2 allows them. 0xA: highlight if the argument is this slot and show the slot's info text. 0x1F: draw set-up. 0x21: per-slot value update.",
+      "module": "bt_game::session::game_select",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Messages 0x95/0xA/0x1F/0x21; D_808080A8[slot] model id via func_801032B0, func_80104248/func_8008B304/func_801039E4/func_800B27E0/func_8008AEDC/func_8008C200 anim set-up, func_80102424(2); _gcfrontend_entrypoint_1(3)/_gcfrontend_entrypoint_2 + _subaddiefade_entrypoint_1(100); func_80802070 highlight, D_808080AA text -> func_80803D00(text,2); func_80801D74; func_808020CC.",
+      "porting_note": "Both partials have every call; the experten one is about twice as long. Slots 5/7 are presumably multiplayer and another mode that may be unavailable (gcfrontend checks)."
+    },
+    {
+      "function": "func_80806D98_chgameselect",
+      "tu": "overlays/ch/gameselect.c",
+      "what": "Update of the tournament scoreboard. It updates every player's zoombox and runs its states: 1 wait until all boxes are open; 2 round results with pulsing highlight, then after 7 s or A to state 6 (2+ games played) or 3; 3/4 close and reopen the boxes to switch pages; 5 overall standings, B or timeout to 6, A back to 3; 6 wait until the boxes are closed, then tell the parent (message 0x23) and despawn.",
+      "module": "bt_game::subsystems::minigame::tournament",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_gczoombox_entrypoint_4 per box; func_80807790(state) all boxes in zoombox state n; func_808075D0 state changes; func_80807824 highlight pulse; func_800D9078(+0x58); func_80016B30 A/B; func_800AA0D0 (tournament games count, 1E837B0); unk64 bit 20; func_8010114C(parent, 0x23), func_800FFAB0.",
+      "porting_note": "Both partials have every call. The scoreboard uses game_select's text and panel helpers (func_80803CA0, func_80802640/26C8/2730) and its parent link, so it depends on game_select."
+    },
+    {
+      "function": "func_808075D0_chgameselect",
+      "tu": "overlays/ch/gameselect.c",
+      "what": "State setter of the tournament scoreboard, with entry actions. States 2 and 5 start a 7 s timer (once the tournament is over, the final text is shown once). State 3 closes and refreshes all boxes and refills them with round results (coming from 2) or overall standings (coming from 5). State 4 reopens the boxes, state 6 closes them. Finally it sets the actor state.",
+      "module": "bt_game::subsystems::minigame::tournament",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "jtbl for states 2..6; func_800AA240 (tournament finished) + func_80803CA0 + flag data+0x26; unk58 = 7.0; _gczoombox_entrypoint_17/12 (close), 18/11 (open), 34 (hide); func_808074C8 (round page) / func_808073AC (standings page); func_80101FDC(actor, state).",
+      "porting_note": "Both partials have every call. Scoreboard states -> enum with on_enter."
+    },
+    {
+      "function": "func_80800688_chhoney",
+      "tu": "overlays/ch/honey.c",
+      "what": "Called when the 11th honey drop appears. It finds the oldest other live honey drop (smallest spawn frame among the honey actor kinds that are drops), falling back to the first one found, puts a sparkle on it and despawns it.",
+      "module": "bt_game::collectibles::honeycomb_energy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_8001210C/1211C frame counter; _subaddiefind_entrypoint_6(D_80801020 id list, out, 14); compares actor+0x54 (spawn frame) and actor+0x64 bit 0 (drop); _fxsparkle_entrypoint_1(pos, 0); func_800FFA88 despawn.",
+      "porting_note": "The experten partial is close in logic but has broken array indexing (sp48[84]); port from asm. It answers the old open question."
+    },
+    {
+      "function": "chhoneyb_entrypoint_2",
+      "tu": "overlays/ch/honeyb.c",
+      "what": "Not an ActorInfo getter. It is a custom HUD info-bar renderer (gfx, infobar item, x, y). It draws the row of health-honeycomb icons (sprite 0xB4D) right to left, 20 px * scale apart and capped at the bar's current value, and slides the newest icon in using the item's animation progress, so the gained energy segment is animated during Honey B's upgrade.",
+      "module": "bt_game::subsystems::ui::infobar::icon_row",
+      "same_as_current": false,
+      "confidence": "medium",
+      "evidence": "func_800D674C(0xB4D), the same sprite as sc/custom_banjo.c's icon-row renderer; _scinfobar_entrypoint_11/14/18/19/20 (value, anim progress, scale, count, alpha); func_800E257C/func_800E253C/func_800E30E0 sprite draw (bt_render::sprite). No C callers, so it is presumably reached through the overlay entry table as an info-bar style; Honey B shows HUD items 0x107/0x119 via func_800D2498.",
+      "porting_note": "Signature (Gfx**, infobar, x, y) like the sc/custom* renderers. It is an animated variant of the icon row, so make it a mode of the shared IconRow renderer instead of Honey B code. Experten partial misses 2 of 9 calls."
+    }
+  ],
+  "tu_updates": [
+    {
+      "tu": "overlays/ch/factory/light.c",
+      "summary": "Coloured rotating warning beacon in Grunty Industries: 8 colour variants (variant 0x32..0x39). The model spins and two point lights orbit 180 degrees apart at 200-300 deg/s scaled by intensity. It snaps to the wall via a raycast and fades its vertex alpha with intensity, and message 0xA switches it on/off. In Quality Control (MAP_10D) it starts on only when flag 0x1BD is set, powers up over 5 s and plays alarm sound 0x566 every 1.3 s.",
+      "confidence": "high",
+      "open_questions": "In-game name of the lamp not confirmed (alarm beacon). Related to sparkroom.c (same room, same flag 0x1BD).",
+      "note": "func_80800038 read from asm: it is the update; 'flicker' was really rotation plus a 5 s power-up ramp, and the QC alarm sound was found."
+    },
+    {
+      "tu": "overlays/ch/factory/robot.c",
+      "open_questions": "In-game name of these robots not confirmed. The reward kind 0x39 is not decoded. func_80801278 always returns 1, so the callers' result checks are dead code.",
+      "note": "func_80801278 confirmed as the movement/perception step (chase, patrol, locomotion, engine pitch); placement unchanged."
+    },
+    {
+      "tu": "overlays/ch/factory/sparkroom.c",
+      "summary": "Quality Control (MAP_10D) electricity. The controller actor finds up to 16 wire props (0x299), attaches each to a spline, and sends at most 4 sparks along them with flickering point lights and a buzz loop at the nearest spark. A player standing on the electrified floor (surface flag 0x08000000) is zapped (arc models to 10 player bones, hurt interrupt, rumble, four flashing room lights). The second actor is the room's light switch (0xA2F): it turns the lights on (flag 0x1BD), plays cutscene 0x41 or Mr. Tannoy dialog 0x1365/0x133C, and spawns actor 0x47C.",
+      "confidence": "high",
+      "open_questions": "Is the controller despawned once the lights are on (flag 0x1BD)? The update itself does not check the flag. Shares flag 0x1BD with light.c.",
+      "note": "All three asm functions read: update (sparks + floor shock), draw (spark billboards + shock arcs) and spark spawn."
+    },
+    {
+      "tu": "overlays/ch/factory/toxiccloud.c",
+      "open_questions": "Exact meaning of the timer started by func_800CF2D4(4) (air/poison) not confirmed.",
+      "note": "func_80800AD8 is the chase target (the player's face height, depending on form), not a zone clamp."
+    },
+    {
+      "tu": "overlays/ch/factory/trashbelt.c",
+      "open_questions": "Map not checked (probably MAP_104_GI_TRASH_COMPACTOR). Check whether empspell.c has the same per-segment vertex-instance handler, so both can share one ConveyorBelt type.",
+      "note": "func_8080041C is the message handler that owns the 7 per-segment model vertex instances (0x29 alloc, 0x2A free, 0x1F bind, 0x95 reset)."
+    },
+    {
+      "tu": "overlays/ch/factory/twinklies.c",
+      "summary": "The Twinkly Packing minigame (GI packing room MAP_10A, also the multiplayer map MAP_17D_MP_PACKING_GAME). It has a single-player controller with intro/retry dialogs, timer, HUD counters and high-score records, and a multiplayer controller with per-player scores, timed twinkly spawning (at most 4 alive) and tournament results. Twinklies come in three colours, rise from tubes, run around and sink back after their lifetime. Players catch and carry them. Each colour has a packing box: standing on its floor delivers the carried twinklies of that colour for (3 - colour) points each, and they fly into the box.",
+      "open_questions": "Is there a separate spawner-tube actor among the six ActorInfos, or are the tubes only the twinkly's rise/sink animation? Which entrypoint belongs to which actor kind is still to be mapped. World is grunty_industries although the MP map reuses it.",
+      "note": "Asm read: func_80800E9C = MP controller update (confirmed), func_808014B0 = packing-box update (not a spawner), func_808018A0 = twinkly update (confirmed)."
+    },
+    {
+      "tu": "overlays/ch/fair/coinbox.c",
+      "open_questions": "Which rides actors 0x340/0x307 are is not checked. What func_80090734(1) (-> func_800F45B0) does to the player/van is not confirmed (probably stop/lock).",
+      "note": "func_808002CC is the idle proximity talk trigger (per-variant flag and dialog). The dialog-id table sits at the mislabelled symbol func_808003E4."
+    },
+    {
+      "tu": "overlays/ch/fantasy/safe.c",
+      "summary": "The Superstash safe in Cloud Cuckooland. It sits at a fixed position and its dial angle comes from how many of the four numbered switches (flags 0x389-0x38C) have been hit. A switch hit (message 0x49) turns the dial, sets that switch's flag and points the scripted camera at the safe. When the code is complete the handle turns and the door swings open (FLAG_38D, dialog 0x13DD, jingle). There is a cutscene variant driven by a keyframe table, and four indicator sub-models show the hit switches.",
+      "confidence": "high",
+      "open_questions": "Does safeswitch.c enforce the hit order (1-9-8-4)? The safe itself does not check it. Contents of the cutscene key table D_80800A08 not decoded.",
+      "note": "Both asm functions read: func_808001A0 = update (dial, open sequence, cutscene keys), func_80800630 = message handler (switch hit, indicator draw)."
+    },
+    {
+      "tu": "overlays/ch/fire/fx.c",
+      "open_questions": "The fire hurts the player through _chhotwaterpoolbits_entrypoint_5 (a Hailfire Peaks level overlay). That 'burn/scald player' helper should become a shared function (subsystems::effects or combat) and not stay in hailfire_peaks::hot_pool. Its asm is not available to confirm what it does.",
+      "note": "chfirefx_entrypoint_3 read: intensity ramp, player burn damage, particle ageing (same code as chflamer), light and sound."
+    },
+    {
+      "tu": "overlays/ch/fishshootgame.c",
+      "open_questions": "Is actor 0x1D0 (spawned on message 0x3D arg 1) Chris P. Bacon's visible model or another helper? Flag 0x449 (FLAG_449_UNK) is set after the rules dialog 0x105E and shortens the intro; it could be named.",
+      "note": "func_8080076C = dialog-chain handler (text id + choice -> state/next dialog), func_808009C0 = idle talk trigger; both confirmed."
+    },
+    {
+      "tu": "overlays/ch/flamer.c",
+      "open_questions": "What func_800BF8E4 (> 0 gates the light) returns exactly (probably 'map uses dynamic lights').",
+      "note": "func_80800050 confirmed as the update (follow victim, ignite/burn/die states, particle ageing shared with fire/fx)."
+    },
+    {
+      "tu": "overlays/ch/flysaucer.c",
+      "open_questions": "Category 4 index 9 reward is probably a Cheato page (not confirmed). The course sound table D_80804294 is not decoded. bs/ride.c is listed in merge_with only as the player-side counterpart; it may rather stay a player state.",
+      "note": "func_808001B4 confirmed as the course-event interpreter (sound or target-batch events)."
+    },
+    {
+      "tu": "overlays/ch/fpsgame.c",
+      "open_questions": "Names of the six game types not confirmed. Why phase 2 picks music variation 0xC only for transformation 6/0xC is unclear.",
+      "note": "func_80800CF8 confirmed as the phase setter (+0x550, phases 0-7) with entry actions; phase 7 reports to the tournament."
+    },
+    {
+      "tu": "overlays/ch/gameselect.c",
+      "open_questions": "The cursor (entrypoint_1) only accepts A/B when game flag 0x64A is set; check whether 0x64A is one of the anti-tamper flags (0x648-0x6A7, §4.9). The scoreboard (entrypoint_6) is placed in minigame::tournament but uses game_select's panel and text helpers and its parent link. Either it moves to session::game_select::scoreboard, or those helpers become a shared front-end UI module.",
+      "note": "All six asm functions read and confirmed in place: two state-table dispatchers, the cursor update (4x2 grid), the slot-object message handler, and the scoreboard update and state setter. The entrypoint_1 object is the menu cursor."
+    },
+    {
+      "tu": "overlays/ch/honey.c",
+      "open_questions": "What exactly distinguishes models 0x22B and 0x22C (enemy drop size, or a multiplayer variant)?",
+      "note": "func_80800688 confirmed: it despawns the oldest honey drop with a sparkle when the 11th appears."
+    },
+    {
+      "tu": "overlays/ch/honeyb.c",
+      "summary": "Honey B, the bee in her hive (Isle o' Hags), who trades Empty Honeycombs (item 0x49) for health upgrades. Upgrade n costs 2n-1 combs. She checks the inventory, runs the dialog 0x1518-0x1553 and the honeycomb hand-over, grows max health with a HUD animation, and drives a minigame-style session (su/bgame). The TU has two ActorInfo getters (Honey B and a small companion prop that reacts to the upgrade count and fades out), plus entrypoint_2, a custom HUD info-bar renderer that draws the honeycomb health row with the new segment sliding in.",
+      "open_questions": "Who calls chhoneyb_entrypoint_2? No C caller exists, so it is presumably installed as an info-bar style for HUD item 0x119/0x107; the table that holds it is not identified. What is the companion actor (func_80800C34/C58/C78)? Probably the hive's honeycomb decorations that disappear per upgrade.",
+      "note": "chhoneyb_entrypoint_2 is not a third ActorInfo getter but an info-bar icon-row renderer (sprite 0xB4D, scinfobar accessors); moved to bt_game::subsystems::ui::infobar::icon_row."
+    }
+  ]
+}

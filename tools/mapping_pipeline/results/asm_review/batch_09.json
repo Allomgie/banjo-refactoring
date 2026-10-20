@@ -1,0 +1,317 @@
+{
+  "functions": [
+    {
+      "function": "func_80800B28_ncpoddialog",
+      "tu": "overlays/nc/pod/dialog.c",
+      "what": "Framing probe for one adjustment step: it moves the camera position by step vector D_80802A40[step] (rotated by the camera rotation, via func_80800A98), projects both participants' boxes to the screen (func_80800710), and returns the screen-box size and centre. For steps 5/6 it also returns whether the box fits inside the screen rect shrunk by 20 px on each side.",
+      "module": "bt_game::subsystems::camera::pod::dialog",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Stack arg 0x60 = step index into the 12-byte table D_80802A40 (x,y,z passed to func_80800A98); func_80800710 fills min/max at sp+0x40/0x48; writes size = max-min and centre = min + size*0.5 to the out pointers; for steps 5 or 6, compares min/max with rect[0..3] +/-0x14 and returns 0/1, otherwise returns 1.",
+      "porting_note": "The experten partial has wrong argument types (OSPiHandle etc.) and is unusable. Port from the asm: fn probe(step) -> (size, centre, fits). The camera position is modified in place, which is the side effect that makes the iteration work."
+    },
+    {
+      "function": "func_80800D10_ncpoddialog",
+      "tu": "overlays/nc/pod/dialog.c",
+      "what": "Iterative framing refinement. On viewport 0 with a fixed letterbox band (y=0x1C, h=0xC8), it repeats probe steps up to 10 times each: steps 1/2 centre the participants horizontally, steps 3/4 bring the vertical centre to y=114 (skipped for shot types 8/9), step 5 zooms in while the pair still fits (unless flag +0x217 is set), and step 6 zooms out until it fits.",
+      "module": "bt_game::subsystems::camera::pod::dialog",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800A8A04(0,&x,&y,&w,&h) (bt_render::gfx viewport rect), overrides y=0x1C and h=0xC8; target x = (int)(w*0.5 + x); loops on func_80800B28 with step 1..6, each bounded by 10 iterations; byte +0x211 (shot type) 8/9 skips the centring loops; byte +0x217 skips the zoom-in loop. Called from func_80800338 for shot types other than 0/1.",
+      "porting_note": "The experten partial has the right structure but uninitialised loop counters (var_s0, var_s0_3). In the asm, the counter is reset to 0 before every loop except the first, so the first and third loops share s0 = 0 from the start. A fixed 10-step budget per phase; keep it."
+    },
+    {
+      "function": "ncpoddialog_entrypoint_2",
+      "tu": "overlays/nc/pod/dialog.c",
+      "what": "Constructor: allocates the 0x21C-byte dialog-camera block in the movable handle table, zeroes the path, rotation and output arrays (10 vec3 each at +0x58/+0xD0/+0x188) and the participant blocks, sets phase +0x210 = 1, shot type +0x211 = -1 and all flags to 0, and returns the s16 handle.",
+      "module": "bt_game::subsystems::camera::pod::dialog",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_8001B668(0, 0x21C) (core1 movable handle table) then ncpoddialog_entrypoint_0 (get pointer); func_800EFD24 (vec3 zero) over 10 entries at +0x58/+0xD0/+0x188, then +0x148/+0x170/+0x17C/+0x200, two participants at +0x28/+0x40 and the 4-float ranges at +0x0; returns lh 0x3E(sp).",
+      "porting_note": "The experten partial is close. In Rust it becomes PodDialogCamera::new() -> Self (Default for the arrays); the handle-table allocation disappears."
+    },
+    {
+      "function": "func_80802048_ncpoddialog",
+      "tu": "overlays/nc/pod/dialog.c",
+      "what": "Keeps the camera clear of one participant (radius = 0.75 * the participant's size). If the camera is closer than that, or the participant blocks the view, it moves the camera around the target on the arc away from that participant. Then it nudges the yaw in steps of 5 degrees (at most 5 times) while the segment from the camera to the target still hits the participant sphere. The camera height stays unchanged.",
+      "module": "bt_game::subsystems::camera::pod::dialog",
+      "same_as_current": true,
+      "confidence": "medium",
+      "evidence": "Radius = arg*0.75 and returns early if it is below 5; func_800EFB8C distances, func_800F1DF4 yaws, func_800F2094 (angle difference) and func_800F20BC (angle within tolerance, bt_core::math); func_800EEB9C (polar to vec) and func_800EF04C (add) re-place the camera; func_800F05F8 (segment-sphere hit, out t < 1.0) in a loop of at most 5 with a +/-5 degree yaw step; saves and restores the camera y (+4). Called from func_8080230C for participant 0 (+0x28, size +0x20) and/or 1 (+0x34, size +0x24), depending on the shot type.",
+      "porting_note": "The experten partial is structurally right, but it has uninitialised var_s0 and loses the 'break when no hit' exit (the asm leaves the loop when func_800F05F8 returns 0). Port from the asm."
+    },
+    {
+      "function": "func_808023B4_ncpoddialog",
+      "tu": "overlays/nc/pod/dialog.c",
+      "what": "Sets up the camera goal for the current shot type (jump table over +0x211). 0/1 use the player-camera position, 500 back along its rotation. 2/6 use a side two-shot (func_80801E78). 3/5 use close-ups of participant 0 or 1 at +/-10 degrees (func_80801DB8). 4 uses an over-the-shoulder shot at +/-90 degrees (func_80801F88). 8 targets the midpoint, 250 units away along the player-camera direction, and sets the path start. 9 uses a fixed camera-database node (id +0x218) through _cadbfunc_entrypoint_0/2. The side flag +0x214 mirrors the angles, and func_8080230C then applies participant avoidance.",
+      "module": "bt_game::subsystems::camera::pod::dialog",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "jtbl_80802A10 has 10 cases: 0,1 -> func_800EEC30(-pitch, yaw, 500) from +0x158/+0x164; 2/6 -> func_80801E78; 3/5 -> func_80801DB8(+/-10); 4 -> func_80801F88(+/-90); 8 -> midpoint of func_80800000(0/1) * 0.5, func_800EF368(250), path start +0x188 = +0x58 offset by -200; 9 -> func_800A5800(+0x218) (camera node lookup, 1E7EE40) + _cadbfunc_entrypoint_0/2 (node position/rotation); a final func_8080230C(this, +0x148, +0xC4).",
+      "porting_note": "The experten partial has a broken switch (goto soup, fallthroughs); use the asm jump table. Shot type 9 ties the dialog camera to the camera node DB (ca/db*), so the Rust type needs a CameraDb reference. Shot ids now have names: 0/1 behind-player, 2/6 two-shot side, 3/5 close-up A/B, 4 over-shoulder, 7 none (default), 8 midpoint wide, 9 fixed node."
+    },
+    {
+      "function": "func_80800D28_ncpoducam",
+      "tu": "overlays/nc/pod/ucam.c",
+      "what": "Builder for the timed (kind 8) node camera. It counts the chained camera-DB nodes, allocates a susplinet timed spline with 2 vec3 channels and 2 scalar channels (handle at +0x2), and for each node copies position, rotation and two scalars, the s16 time key (_cadbfunc_entrypoint_24), and the node flags 0x100/0x200/0x400 as spline key flags 2/4/1. It then follows _cadbfunc_entrypoint_16 to the next node.",
+      "module": "bt_game::subsystems::camera::pod::node_cam",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80800CB8 (node count), _susplinet_entrypoint_18/19 (size/init 2,2), _susplinet_entrypoint_1(1,1), _susplinet_entrypoint_14/15/12/13 (channel pointers), loop: func_800A5800 node select, _cadbfunc_entrypoint_0/2/12/14/24/29(0x100/0x200/0x400) -> _susplinet_entrypoint_0(spline, key, flag, value); called from func_8080145C case 8.",
+      "porting_note": "Mirror of func_80800F64 (kind 6, suspline 3/4 channels). The experten partial drops the position copy (ep0) and the s3 time pointer. Port from the asm. In Rust it is NodeCamKind::Timed => TimedSpline::from_nodes(db, first)."
+    },
+    {
+      "function": "scradar_entrypoint_0",
+      "tu": "overlays/sc/radar.c",
+      "what": "Per-frame radar update. For each viewport it resets the blip lists, picks the background sprite and colour from the viewer's team, and anchors the radar at the bottom-right of the viewport. It sorts all 8 active players into that view's lists: self (slot 0), teammates (alpha 0x60, white), and enemies (red, alpha = the enemy player's model alpha, so invisible players fade out). It then computes every blip relative to the viewer's position and yaw+180 with func_808007D4.",
+      "module": "bt_game::subsystems::minigame::multiplayer_fps::radar",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800A946C (view count) and _gcstatusDll_entrypoint_16 (team of view/player); D_80800E30[team] (s16 sprite at +0xA) and D_80800E3C[team*2 + (func_80800768(0)==4)] colour; loop of 8 players with func_800F6438 (active), func_800A940C (player->view), func_800A9420, func_80092258 (player model alpha, player::appearance); func_800A8A04 viewport rect -> (x+w-25)*4, (y+h-19)*4; func_800F5A00 (position) and func_800F5F24 (yaw); func_8080074C colours (FF,FF,FF) and (FF,20,20); record stride 0xF0 (B_80800E50).",
+      "porting_note": "The experten partial is close in structure, but its offsets are mangled (+11 instead of +0x0/+0x4/+0x14/+0x16). The colour variant is chosen from player 0's blip kind (func_80800768(0)), not the viewer's. That is an original quirk; keep it. The fixed-point screen coordinates (<<2) are a GBI detail."
+    },
+    {
+      "function": "subaddiefx_entrypoint_0",
+      "tu": "overlays/su/baddie/fx.c",
+      "what": "Per-frame 'dizzy ring' effect on a stunned actor. At a bone (or at 0.8 * height above the actor), it spawns two rings of 4 particles each (emitters 0x15/0x16, sprites 0x9E0/0x9E9). The rings turn in opposite directions (+390 and -430 deg/s, angles packed in data[0]) and bob on sines. It also keeps one shared, reference-counted loop sound at the camera-nearest user (the first call per user increments the count). entrypoint_1 is the matching stop.",
+      "module": "bt_game::actors::framework::kit::stun_fx",
+      "same_as_current": false,
+      "confidence": "medium",
+      "evidence": "_subaddieskeleton_entrypoint_2 (bone position) or actor pos + 0.8*func_80103EF4 (model height); radius func_8010A40C*func_80103EAC (scale); gated by actor+0x7C bit 0x1000; func_800B5BE4(0x15/0x16) + func_800BA3FC(0x9E0/0x9E9) (bt_render::particles emitter/sprite), func_800BABB8 emit at func_800EEB9C ring points (4 x 90 deg, y += 30*sin); angle update 390*dt / -430*dt into two 15-bit fields of data[0]; func_80104118 shared block: nearest position to the camera (func_800E3980, func_800EEB40), _subaddieaudioloop_entrypoint_7(handle, block, 1, D_80800500); data[3] bits 0-1 = active, count +0xE++. Callers: ch/nutsnbolts states 7/8 (bone 4, stunned until a timer), ch/factory/battery, ch/boggy/boy.",
+      "porting_note": "The experten partial is close, but it misses the positional-scale multiply and the initial f22/f28 = 0. A StunFx { phase_a, phase_b, bob_a, bob_b, active } struct plus a world-level SharedLoop { count, nearest_pos, sfx }. That the effect shows dizzy stars is inferred from the motion and the callers; sprites 0x9E0/0x9E9 are not identified."
+    },
+    {
+      "function": "subaddiestore_entrypoint_1",
+      "tu": "overlays/su/baddie/store.c",
+      "what": "Restores a snapshot onto the map. Each live actor with a unique id is matched against the snapshot: a full record is applied (cutscene-only actors only while _glcutDll_entrypoint_1 holds), an id-only entry leaves the actor alone, and an actor with no entry is despawned unless it is a cutscene actor or has ActorInfo flag 0x80000. Then every full record whose actor no longer exists is respawned at the stored position and yaw, and the record is applied to it.",
+      "module": "bt_game::actors::framework::snapshot",
+      "same_as_current": false,
+      "confidence": "high",
+      "evidence": "func_801067C4/func_8010682C actor iteration; uid = actor+0x6C >> 21; func_80801054 (lookup 0/1/2); actor+0x70 bit 0x20000 + _glcutDll_entrypoint_1; func_80102F74(actor, 0x80000) (ActorInfo flag test, 1EDC7B0); func_800FFAB0 (mark for despawn, 1ED8C80); second loop func_80800330 (uid not live) -> func_80108474(type = +0x6C bits 11..20, pos +4, yaw +0x48) (spawn, 1EE1510) -> func_80800B24; walk with func_80800FD0. Only caller: co/sectionstor entrypoint_4 (map start), after func_800DAA28 and _gccollectDll_entrypoint_7.",
+      "porting_note": "The experten partial misses the iterator set-up (local_5 is never assigned) and inverts the 0x70 test. Port from the asm. Rust: ActorSnapshot::restore(&mut World)."
+    },
+    {
+      "function": "func_80800260_subaddiestore",
+      "tu": "overlays/su/baddie/store.c",
+      "what": "Store policy per actor: 0 means not stored (no marker, actor not flagged persistent at +0x74 bit 17, or already dying at +0x64 bit 17). 1 means a full record. 2 means id only (ActorInfo flag 0x80 set). A cutscene-only actor (+0x70 bit 17) is stored fully only while cutscene storage is active and the cutscene map differs from the current map.",
+      "module": "bt_game::actors::framework::snapshot",
+      "same_as_current": false,
+      "confidence": "high",
+      "evidence": "Tests actor+0, +0x74 & 0x20000, +0x64 & 0x20000, +0x70 & 0x20000; func_800DB9B0(0x80) (cutscene-storage query, subsystems::cutscene), _glcutDll_entrypoint_8 vs func_800EA05C (current map id); func_80102F74(actor, 0x80) -> 2 else 1.",
+      "porting_note": "The experten partial is nearly right, but it forgets the actor argument of func_80102F74. A pure fn: fn store_policy(&Actor, &Cutscene, map) -> StorePolicy {Skip, Full, IdOnly}."
+    },
+    {
+      "function": "func_808004FC_subaddiestore",
+      "tu": "overlays/su/baddie/store.c",
+      "what": "Writes one full actor record. It copies the first 0x9C bytes of the actor, clears runtime handles and transient flags (+0x0, +0x3C, +0x40, +0x5F, +0x60, +0x80, +0x8C, +0x8E, +0x90 and some bits), and packs marker/ActorInfo bits and the animation-controller state (anim index, playback type, flags, duration, subrange, timers as s16 *32768) into +0x9C..+0xAF. It then appends the anim block (0x48), the path block (0x18) and up to three local-data handle blocks with their sizes.",
+      "module": "bt_game::actors::framework::snapshot",
+      "same_as_current": false,
+      "confidence": "high",
+      "evidence": "rare_memcpy(dst, actor, 0x9C); func_80104248 (anim ctrl) + anctrl_getIndex/getPlaybackType/getAnimTimer, func_8008B28C/B29C/B2AC/B238/B2D4; func_8010A698; func_80105494 (anim component, 0x48), func_80106F30 (path, 0x18); func_8001B7B8/func_8001B798 on the three s16 handles at +0x82; record layout matches func_808003AC's size count and func_80800FD0's skip.",
+      "porting_note": "The experten partial follows the asm closely (bitfield packing included). In Rust: serde-like ActorRecord { core, anim: Option<AnimState>, path: Option<PathState>, locals: [Option<Vec<u8>>; 3] }. Keep the 32768 fixed-point rounding of the anim timers if restore equivalence matters."
+    },
+    {
+      "function": "func_80800B24_subaddiestore",
+      "tu": "overlays/su/baddie/store.c",
+      "what": "Applies one record to an actor, the inverse of func_808004FC. It frees the actor's current anim/path/local blocks, re-allocates and fills them from the record, copies the 0x9C core bytes back while keeping the live marker/+0x8C, and rebuilds the animation controller (index, playback type, smooth transition, duration, subrange, timer, start). It also restores model and flag state (func_80104328, func_8010A654, func_80103014).",
+      "module": "bt_game::actors::framework::snapshot",
+      "same_as_current": false,
+      "confidence": "high",
+      "evidence": "func_80105634/func_80106EE0 (free anim/path), func_8010556C/func_80106E88 (alloc) + rare_memcpy 0x48/0x18; func_8001B754/func_8001B668/func_8001B798 on the +0x82 handles; rare_memcpy 0x9C; func_80104248/func_801042B8 + anctrl_setPlaybackType/setIndex/setSmoothTransition/setDuration/setSubrange/start, func_8008B188/B10C/B2DC, func_800F0D50; func_80104328, func_8010A654, func_80103014.",
+      "porting_note": "The only partial (nonmatchings) is a readable hand rewrite and a good reading aid. The anim restore order (set index, then duration, then subrange, then start, then timer) affects which frame is shown; keep it."
+    },
+    {
+      "function": "sucoaster_entrypoint_11",
+      "tu": "overlays/su/coaster.c",
+      "what": "Matches the walk/run animation speed to the movement speed. It takes the base duration of the current animation (anim id actor+0x72 >> 10), scales it by speed * (brain+0xC / 256) / brain+0xE, with a minimum factor of 0.4, and sets that as the animation duration. Nothing happens if brain+0xE is 0.",
+      "module": "bt_game::actors::enemies::ai::walker",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80100094(actor,0) (local block), func_8010203C(actor, anim) (anim duration), s16 +0xC (*1/256) and +0xE of the coaster block, R_8080286C = 0.4 clamp, func_80101CDC(actor, duration*factor) (set anim duration).",
+      "porting_note": "The experten partial is wrong: it reads the block from &param_1 and calls func_80101CDC only when clamped. The asm always calls it when +0xE != 0. Port from the asm."
+    },
+    {
+      "function": "sucoaster_entrypoint_17",
+      "tu": "overlays/su/coaster.c",
+      "what": "Plays sound cue n of the walker kind's sound table (sucoasterdata entrypoint_1, 8-byte entries {?, sfx id, volume, pitch*256}) at the actor's position, with a random pitch jitter of +/-0.05 and a 3D range of 1250..2500. It plays only if the nearest player is within 2500 units, and returns whether it played.",
+      "module": "bt_game::actors::enemies::ai::walker",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Kind = coaster block +0x18 >> 28 -> _sucoasterdata_entrypoint_1; entry +4 sfx id (0 = none); func_8010D640 (player position, actor_player_sensing) + func_800EEB40 against 6250000 (=2500^2); func_800DC178(-0.05, 0.05) (RNG); func_800C4104(sfx, pitch, vol, pos, 1250, 2500) (sound source, bt_audio::sfx).",
+      "porting_note": "The experten partial is close but swaps the pitch/volume offsets (+8 is pitch*1/256, +6 is volume). Sibling of the flyer's func_80801CD0."
+    },
+    {
+      "function": "sucoaster_entrypoint_21",
+      "tu": "overlays/su/coaster.c",
+      "what": "Default message handler of the walking baddie, which the ch actors forward to from their own message callbacks. It handles 1/2 (touch: player-control hook), 3/4 (clear/set active bits), 0x29/0x2A (state helpers), 0x2B (pause with a 1.8 s timer), 0x38, 0x42, 0x4D (path test), 0x50 (kind 9 data query), 0x8F (reaction state 8), 0x94 (expression), 0x95 (route reset) and 0x9A (force anim 0xC + subaddieDll). It returns 1 if handled, 0 otherwise.",
+      "module": "bt_game::actors::enemies::ai::walker",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Jump table jtbl_80802884 over ids 4..0x50, explicit compares for 1/2/3/0x42 and 0x8F/0x94/0x95/0x9A; calls _sucoasterplayer_entrypoint_1, func_800D9058(1.8f) (timer), _sucoasterdata_entrypoint_1/5, func_80107070, func_8010A590, sucoaster_entrypoint_9/10, func_80802690/func_80802728, _suexpression_entrypoint_13, func_80101010/func_80101074 (mailbox reply), _subaddierouteDll_entrypoint_1, _subaddieDll_entrypoint_4. Callers: ch/hillbilly, 2dbaddy, dino/coaster, digger/ground, factory/goblin, fair/groundworker (via `return _sucoaster_entrypoint_21(a,msg,arg)`).",
+      "porting_note": "The experten partial gets the message set right, but case bodies are partly scrambled (case 4 stores an uninitialised value, 0x94 uses func_80100094 wrongly); use it only as a map of the message ids. In Rust: impl Walker { fn on_message(&mut self, msg: Message) -> Option<Reply> }, the default trait method that walker kinds call after their own handling (§4.3 mailbox -> return value)."
+    },
+    {
+      "function": "func_80801108_sucoasterfly",
+      "tu": "overlays/su/coaster/fly.c",
+      "what": "Damage handler of the flying baddie (hit callback). It reads damage, reaction and target-health index from the hit table, ignores hits that do not apply, and lowers the health byte at +0x5C+idx by 100/divisor. On reaction 1 it spawns hit sparks and freezes the baddie for an Ice Egg hit (attacker 0x26E, ch/freezy); on a kill (reaction 2 with health 0) it sets it on fire for a Fire Egg hit (0x26D, ch/flamer). On death it drops the reward via chbaddiesetup, enters the hurt or die state (func_80800EF0/F44), chains to the egg knock-back func_80800FA8, and plays a pooled hit sound plus the joystick feedback (subaddiejoy entrypoint_10).",
+      "module": "bt_game::actors::enemies::ai::flyer",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_glhittableDll_entrypoint_6/8/9/10, func_800F70EC/func_800F6C1C (player attack checks), func_800F0E28 (clamp), func_80109600 (hit sparks, subsystems::effects), attacker id (+0x24 >> 22) == 0x26D -> _chflamer_entrypoint_1, == 0x26E -> func_800EC370 + _chfreezy_entrypoint_1; func_8010A430, func_800F54E4/func_800F5F24, func_800EB860/func_800EB874 + _chbaddiesetup_entrypoint_5(_chbaddiesetup_entrypoint_10, ...) (deferred reward spawn); func_80800EF0/func_80800F44/func_80800FA8; func_8010D930 (sfx channel pool, bt_audio::sfx) + _subaddiejoy_entrypoint_10(1.0, 0.25).",
+      "porting_note": "A near copy of the walker's func_80800294_sucoasterhit without knock-back and without the damage filter. Share one fn apply_hit(&mut HealthBytes, hit) -> HitOutcome between walker and flyer. The experten partial is a reading aid only (wrong control flow around local_11)."
+    },
+    {
+      "function": "func_80801CD0_sucoasterfly",
+      "tu": "overlays/su/coaster/fly.c",
+      "what": "Plays sound cue n of the flyer kind's flydata sound table at the actor's position, through the subaddieaudioquick one-shot helper. It applies random pitch jitter of +/-0.05, volume and sfx id from the 8-byte entry, and plays only if the nearest player is within 3000 units.",
+      "module": "bt_game::actors::enemies::ai::flyer",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Kind = local block +0x11 >> 4 -> _sucoasterflydata_entrypoint_1; entry +4 sfx id, +6 volume, +8 pitch*256; func_8010D640 + func_800EEB40 vs 9e6 (=3000^2); func_800DC178(-0.05, 0.05); func_800C4B64/B7C/B70 (set pitch/sfx/volume of the descriptor) + _subaddieaudioquick_entrypoint_2(actor, pos, D_808022BC). Called from func_80801C44 (anim-frame threshold) and with 2 from the idle state.",
+      "porting_note": "The experten partial is close. Sibling of sucoaster_entrypoint_17 (2500 vs 3000 range, other sound API). Make it one generic play_kind_sfx(table, idx, range)."
+    },
+    {
+      "function": "func_80800294_sucoasterhit",
+      "tu": "overlays/su/coaster/hit.c",
+      "what": "Main damage handler of the walking baddie (hit callback). After the damage filter func_80800208, it lowers the health byte at +0x5C+idx by 100/divisor (halving the knock-back while the baddie is alive). It knocks the baddie away from the egg velocity or the attacking player's facing (chbounce), sets it on fire or freezes it (attackers 0x26D/0x26E), and for kind 9 with route type 1 it detaches the route. On death it drops the reward via chbaddiesetup. It then enters reaction state 0/1/2 (func_8080000C/0114/01C8) and plays the hit sound plus the joystick feedback.",
+      "module": "bt_game::actors::enemies::ai::walker::hit",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_glhittableDll_entrypoint_6/7/8/9/10; func_80800208 (damage filter, flags in sp88: 1 no damage, 2 no reaction, 4 no knock-back); _sueggmisc_entrypoint_0 + _suegg_entrypoint_18/19 (egg position/velocity) or func_800F57F0/func_800F5F24 (player); func_800F1DF4/func_800F1EA4; _chbounce_entrypoint_2/3/5 (knock-back); func_80109600 + _chflamer_entrypoint_1 (0x26D) / _chfreezy_entrypoint_1 (0x26E); func_8010965C for anim kind 9 + route type 1 (sets brain+0x19 |= 0x20); _chbaddiesetup_entrypoint_5; func_8010D930 + _subaddiejoy_entrypoint_10.",
+      "porting_note": "The experten partial follows the asm in outline, but its knock-back angle variables are garbled (temp_f12/temp_f0 uninitialised). Port the angle part from the asm. Shares the health/kill/reward core with the flyer's func_80801108; factor it out (actors::enemies::ai::common_hit or a trait default)."
+    },
+    {
+      "function": "sudeflect_entrypoint_2",
+      "tu": "overlays/su/deflect.c",
+      "what": "Axis-aligned box variant of the deflect service, given as two corner points. It queries the cube list around the box midpoint, collects the active players inside the box (func_800F4D18), and deflects eggs (func_80800BEC) and actor 0x27A (func_80800D14) in the box. It returns the hit mask (2/8/0x10). There is no camera push for this shape.",
+      "module": "bt_game::subsystems::physics::deflect",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Midpoint = a0 + (a1-a0)*0.5 on the stack; mask & 0x18 -> func_800BE3F8(midpoint) into B_80801020[0]; mask & 2 -> loop 8 players func_800F6438 + func_800F4D18(player, min, max) (player::api box test), records into B_80801020[1+n], count +0x24; mask & 8 -> func_80800BEC(min,max); mask & 0x10 -> func_80800D14(min,max); clears B_80801020[0].",
+      "porting_note": "The experten partial has the wrong signature (a float array plus a u8 mask; the actual arguments are min*, max*, mask) and omits the cube query. In Rust it is DeflectShape::Box { min, max }. No camera bit (4) for boxes; keep that asymmetry."
+    },
+    {
+      "function": "func_80800940_sudeflect",
+      "tu": "overlays/su/deflect.c",
+      "what": "Deflects projectile actor 0x27A for the sphere/cylinder shape of entrypoint_0. It walks the cube prop lists collected in B_80801020, and every live actor 0x27A (not despawning) within radius+40 of the centre (lifted by the height offset) gets message 5 (deflect). It returns the count.",
+      "module": "bt_game::subsystems::physics::deflect",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Centre = copy of pos with y += param_1; loop cubes via B_80801020 list, func_800E9E88/func_800E9EB4 (cube prop range, 12-byte entries, flag bit 1 = actor prop); marker +0x24 >> 22 == 0x27A; func_80106790 (marker -> actor), actor+0x64 bit 0x20000 = dying; func_800F0008(centre, radius, actorpos, 40.0) (sphere-sphere), func_8010108C(actor, 5, -1) (send message).",
+      "porting_note": "The experten partial keeps the loop but drops the func_800F0008 range test and the message send. Port from the asm. Same shape as func_80800A98/func_80800D14 for the other variants, so make it one generic fn deflect_actor_kind(shape, 0x27A)."
+    },
+    {
+      "function": "func_80800390_suegg",
+      "tu": "overlays/su/egg.c",
+      "what": "Multiplayer egg-vs-player hit test. On maps with map property 0x4000 it sweeps the segment from the egg's previous to its current position against the collision cylinder of every active player except the shooter (+0x3A). Radius and height come from the first-person state on property-8 maps, else from the player. It returns the index of the nearest hit player, or -1.",
+      "module": "bt_game::actors::player::abilities::eggs::common",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800EA068(0x4000) and func_800EA068(8) (map property query, world::manager); suegg_entrypoint_18 (previous position) + actor pos; func_800F5898 (player count), func_800F6438, owner index lh 0x3A(local); func_800F5A00 + func_800EEB40 (nearest); _bsfirstp_entrypoint_7 or func_800F551C (player cylinder); func_800F0734 (swept segment vs cylinder).",
+      "porting_note": "The experten partial is close (sp7C/var_s6 handling correct). This is the only multiplayer-specific part of the shared egg; keep the two collider sources (first-person vs third-person) as written."
+    },
+    {
+      "function": "suexpression_entrypoint_15",
+      "tu": "overlays/su/expression.c",
+      "what": "Head look-at step toward a point. It takes the head position (entrypoint_2), the actor's yaw and pitch, and the yaw and pitch toward the target. While the target is within the yaw limit (+6) and pitch limit (+0xA), it moves the head yaw offset (+4) and pitch offset (+8) 10% toward the target, clamped to the limits. When the target is beyond 1.5 * the limit, both offsets decay by 0.97 per frame.",
+      "module": "bt_game::actors::framework::expression",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Actor yaw from +0x28 >> 23 and pitch from +0x26 >> 7 (u32 -> float conversions with 4294967296 fix-up); suexpression_entrypoint_2 (head point); func_800F1E6C (yaw to point), func_800F1828 (pitch to point), func_80013728/func_800F0E7C (angle wrap); constants 0.1 (x4), 0.97 (x2), 1.5. Called by entrypoint_10; counterpart of the decay entrypoint_16.",
+      "porting_note": "The experten partial is incomplete (the yaw approach is missing and sp54 is never set). Port from the asm. The offsets are s16 degrees; keep the integer truncation after each 10% step, because it causes the slight dead zone."
+    },
+    {
+      "function": "suexpressjoint_entrypoint_3",
+      "tu": "overlays/su/expressjoint.c",
+      "what": "Per-frame update of the joint (face pose) part, driven by the dialog box. When this preset's model is the current speaker (func_800D52F4) and the box has asked for an expression (func_800D52A4 pose+1, func_800D5298 'new'), it selects that pose (or the default) and ramps an intensity byte toward 100; otherwise the intensity decays by 20%. Each joint value then eases 15% toward the pose row, and the weights are normalised by their sum (+0x1C).",
+      "module": "bt_game::actors::framework::expression::joint",
+      "same_as_current": true,
+      "confidence": "medium",
+      "evidence": "func_800D52F4/func_800D52A4/func_800D5298 read D_8012B432 (speaker model id), D_8012B430 (pose+1) and D_8012B431 (new flag) in core2/1EAEB40; these are written only by gc/zoombox func_808009E4 (func_800D52CC(model id at +0x172), func_800D527C(pose)). Also func_800D8FF8 (dt) for the 0.05 s hold timer, func_800F15F8 (approach), table D_80801818[variant] (+0xA default pose, +0xC joint count, +4 rows), constants 0.2/0.15/0.01.",
+      "porting_note": "The experten partial has the right loops, but it garbles the unsigned conversions and the weight write (+8 + 4*i). In Rust, pass the current dialog expression (speaker, pose, is_new) in as an input instead of reading core globals."
+    },
+    {
+      "function": "suexpressjoint_entrypoint_4",
+      "tu": "overlays/su/expressjoint.c",
+      "what": "Draw-time application of the joint pose. For each bone of the preset it sums the weighted rotation and translation offsets of all pose rows (weight * intensity/100), then writes bone-transform overrides (rotation via func_800E0AFC, translation via func_800E0C20, and a third kind via func_800E0B8C unless flag 4 is set), with signs chosen by preset flag bits 1/2. This happens on the actor's bone transform list.",
+      "module": "bt_game::actors::framework::expression::joint",
+      "same_as_current": true,
+      "confidence": "medium",
+      "evidence": "func_801040A8(actor) (actor bone/skeleton object, 1EDCA30) and func_800AE6BC (anim_mtx_list, bt_render::model); func_800E0AFC/func_800E0C20/func_800E0B8C (bone_transform_list overrides in core2/1EBA250: rotation/translation/scale kinds); scale constant 0.01 for the intensity byte; per-preset flags at table +1. Called from suexpression_entrypoint_19.",
+      "porting_note": "The experten partial is far off (wrong loops and sizeof tricks); port from the asm. The output is a set of BoneOverride entries for bt_render::model; the per-bone sign flags are data and belong in the JointPreset table."
+    }
+  ],
+  "tu_updates": [
+    {
+      "tu": "overlays/nc/pod/dialog.c",
+      "summary": "Conversation camera for the pod system: frames two participants (player and NPC) using their bounding boxes and chooses among shot types 0..9 (0/1 behind the player, 2/6 side two-shot, 3/5 close-ups of A or B, 4 over the shoulder, 8 midpoint wide, 9 fixed camera-database node). It refines the framing iteratively by projecting both boxes to a letterboxed screen rect (centre horizontally and vertically, zoom in or out in up to 10 steps each). It keeps the camera clear of each participant's sphere, tests line of sight against map geometry, and moves the camera along a 10-point interpolated arc with eased speed between shots.",
+      "confidence": "high",
+      "open_questions": "Shot type 7 has no set-up case (default) and is only accepted by ep11; is it 'no camera / keep current'? What sets flag +0x217 (skip the zoom-in pass) and the node id at +0x218 (ep8) in the callers?",
+      "note": "All five asm-only functions read: 80800B28 = framing probe per step, 80800D10 = iterative framing (10-step budget per phase, letterbox y=0x1C h=0xC8), ep2 = constructor (0x21C block), 80802048 = participant avoidance (arc + 5-degree nudges), 808023B4 = per-shot goal set-up. Shot type 9 uses the camera node DB (func_800A5800 + _cadbfunc_entrypoint_0/2), so the module depends on node_db. Module unchanged; confidence raised to high."
+    },
+    {
+      "tu": "overlays/nc/pod/ucam.c",
+      "confidence": "high",
+      "open_questions": "ncpoducam_entrypoint_0 calls func_800E6A00 (core2/1EBE020, asset streaming) and stores the result at +0x65; why is unclear. The name 'ucam' is not explained by the code.",
+      "note": "func_80800D28 confirmed as the kind-8 builder: a susplinet timed spline with 2 vec3 and 2 scalar channels, s16 time keys from _cadbfunc_entrypoint_24, node flags 0x100/0x200/0x400 -> key flags 2/4/1. Module unchanged; no asm-only functions remain."
+    },
+    {
+      "tu": "overlays/sc/radar.c",
+      "confidence": "high",
+      "open_questions": "Character ids 0xC and 6 (blip kinds 3/4 with a height marker) are not named yet. The colour variant from D_80800E3C uses player 0's blip kind for every view; is that intended or an original bug (keep as is)? What does func_800A9420 (self-blip alpha 0xC0) test?",
+      "note": "scradar_entrypoint_0 read: per-frame blip collection per viewport (self, teammates white alpha 0x60, enemies red with alpha = player model alpha via func_80092258), team from _gcstatusDll_entrypoint_16, radar anchored at the bottom-right of the viewport, positions via func_808007D4. Module unchanged."
+    },
+    {
+      "tu": "overlays/su/baddie/fx.c",
+      "summary": "Stun ('dizzy ring') effect with one shared loop sound. entrypoint_0 runs every frame while an actor is stunned: two rings of 4 particles (emitters 0x15/0x16, sprites 0x9E0/0x9E9) turn in opposite directions around a bone or above the actor and bob on sines, and a reference-counted loop sound is kept at the user nearest the camera. entrypoint_1 stops the effect and stops the sound when the last user leaves.",
+      "confidence": "medium",
+      "open_questions": "Sprites 0x9E0/0x9E9 and loop sound D_80800500 are not identified (stars/birds?). What actor+0x7C bit 0x1000 means (particles only when it is set: on screen?).",
+      "note": "entrypoint_0 shows that this is a visual particle effect plus a shared loop sound, not just an audio helper. Suggest moving the whole TU from actors::framework::kit::audio to a new leaf actors::framework::kit::stun_fx (it still uses kit::audio's audioloop). The callers (nutsnbolts states 7/8 with a timer, factory battery, boggy boy) fit a stun effect."
+    },
+    {
+      "tu": "overlays/su/baddie/store.c",
+      "summary": "Actor state snapshot for the per-map section storage. entrypoint_0 serialises the live actors into a blob: a header with counts, then per stored actor 0x9C core bytes plus packed animation-controller state (0xB0 total), optional anim (0x48), path (0x18) and up to three local data blocks, then the unique ids of 'id-only' actors. entrypoint_1 restores it at map start: it matches live actors by unique id, applies full records, despawns actors without an entry, and respawns stored actors that no longer exist. Per-actor policy: skip, full, or id only (ActorInfo flag 0x80); cutscene-only actors are stored only while cutscene storage is active.",
+      "confidence": "high",
+      "open_questions": "Which game feature sets actor+0x74 bit 17 (persistent across section reloads)? The exact meaning of the cutscene branch (_glcutDll_entrypoint_1/8) is inferred from the cutscene-director summary only.",
+      "note": "Callers found in asm: co/sectionstor entrypoint_3 (map exit: alloc, func_800DAA1C, _gccollectDll_entrypoint_6, subaddiestore_entrypoint_0) and entrypoint_4 (map start: func_800DAA28, _gccollectDll_entrypoint_7, subaddiestore_entrypoint_1, heap_free). This answers the TU's 'unknown users' question and co/sectionstor's 'what is saved' question. Since the snapshot is an actor-framework service used by world::manager::map_state_store, and not an actor-side helper used by ch actors, suggest moving the TU from actors::framework::kit::store to bt_game::actors::framework::snapshot."
+    },
+    {
+      "tu": "overlays/su/coaster.c",
+      "open_questions": "The name 'coaster' is Rare's; whether it means 'coast/patrol' is a guess. Exact meaning of messages 0x29/0x2A (func_80802690/func_80802728), 0x50 (kind-9 data query returning table +0x58 + arg) and 0x9A (force anim 0xC). Generic, used in many worlds, so no world path.",
+      "note": "All asm-only functions read: ep11 = match the anim duration to the move speed (min factor 0.4), ep17 = play kind sound cue n within 2500 units (pitch jitter), ep21 = default message handler that ch walkers forward to (hillbilly, 2dbaddy, dino/coaster, digger/ground, factory/goblin, fair/groundworker). Module unchanged."
+    },
+    {
+      "tu": "overlays/su/coaster/fly.c",
+      "open_questions": "The joystick branch (actor+0x64 bit 29, su/baddie/joy) - is it debug-only or used by a game mode? Attacker ids 0x26D/0x26E are taken to be the Fire/Ice Egg actors from the ch/flamer and ch/freezy hooks; confirm against ch/egg.",
+      "note": "func_80801108 = the flyer's damage handler (health bytes, freeze/burn hooks, reward drop via chbaddiesetup, hurt/die state, egg knock-back chain, hit sound); func_80801CD0 = per-kind sound cue within 3000 units. Both stay in ai::flyer. The damage core is a near copy of the walker's func_80800294 and should be shared."
+    },
+    {
+      "tu": "overlays/su/coaster/hit.c",
+      "confidence": "high",
+      "open_questions": "Which actor 0x27D is (damage doubled and reaction 7 in func_80800208). Meaning of the kind-9 / route-type-1 branch (func_8010965C, brain+0x19 |= 0x20).",
+      "note": "func_80800294 confirmed as the walker's main damage handler: hit-table read, damage filter, health byte decrement, chbounce knock-back from the egg velocity or the player's facing, burn/freeze for attackers 0x26D/0x26E, reward drop, reaction states 0/1/2, hit sound. Module unchanged; the open question about it is resolved."
+    },
+    {
+      "tu": "overlays/su/deflect.c",
+      "open_questions": "Which actor is 0x27A (a non-egg projectile deflected like eggs: Clockwork Kazooie, a grenade?). sudeflect_entrypoint_2 (box shape) has no decompiled callers; who uses it?",
+      "note": "sudeflect_entrypoint_2 = the axis-aligned box variant (two corners; players via func_800F4D18, eggs and 0x27A, no camera push). func_80800940 = the 0x27A deflect for the sphere/cylinder shape (radius+40, message 5). Module unchanged; both asm guesses confirmed."
+    },
+    {
+      "tu": "overlays/su/egg.c",
+      "open_questions": "Meaning of messages 0x92/0x98/0x9F is not confirmed. Map properties 0x4000 (multiplayer egg-vs-player hits) and 8 (first-person collider) are read via func_800EA068 but not named.",
+      "note": "func_80800390 confirmed: a swept-segment test of the egg against the collision cylinders of the other players (first-person or third-person collider), returning the nearest hit player or -1, on maps with property 0x4000 only. Module unchanged."
+    },
+    {
+      "tu": "overlays/su/expression.c",
+      "open_questions": "What the second byte pair at +0x10/+0x11 (set by entrypoint_14 as 100*x) controls exactly (look-at weight split between the two bones?).",
+      "note": "suexpression_entrypoint_15 confirmed as the look-at step: 10% approach of the head yaw/pitch offsets toward the target within the limits (+6/+0xA), decay 0.97 beyond 1.5 * the limit. Module unchanged."
+    },
+    {
+      "tu": "overlays/su/expressjoint.c",
+      "summary": "Joint part of the expression component: a table of per-model joint presets (pose rows of joint weights, default pose, per-bone sign flags). The block is initialised from the preset. Each frame it eases the weights toward the pose that the dialog box requests for the current speaker (intensity ramps up while that model talks and decays otherwise), and at draw time it writes the weighted rotation/translation/scale bone overrides into the actor's bone transform list.",
+      "confidence": "high",
+      "open_questions": "The exact meaning of the pose indices sent by gc/zoombox (func_800D527C) per model is unknown (smile/angry/...?).",
+      "note": "ep3 reads the dialog-expression request (D_8012B430..32, set only by gc/zoombox via func_800D52CC/func_800D527C), so the face poses are driven by the dialog box. ep4 applies bone overrides through core2/1EBA250. Module unchanged. Cross-TU note: in core.toml, func_800D5250..func_800D52F4 of core2/1EAEB40 sit under world::triggers, but they are the dialog-expression request state; they would fit subsystems::dialog (or actors::framework::expression) better."
+    }
+  ]
+}

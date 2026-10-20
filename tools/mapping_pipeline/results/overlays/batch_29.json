@@ -1,0 +1,718 @@
+[
+ {
+  "tu": "overlays/gz/public.c",
+  "summary": "Entry point of the 'gz' crash debugger overlay, started by the crash thread: it clears the framebuffer, prints the build date/time stamp (read from the build_data ROM segment) and the faulting thread's name, then cycles forever through the stack-trace, CPU-register and thread-list pages, showing each for five seconds (300 frames).",
+  "suggested_name": "crash_screen",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_platform::debug::crash_screen",
+    "functions": "all",
+    "what": "crash-screen page loop: header (build stamp, thread name) and 5-second page cycling over trace/registers/threads"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is core1/1E35DD0.c (_gzpublic_entrypoint_0 after the crash message). Strings 'Build: %02d:%02d %02d/%02d/00' and 'Thread: %s'. Calls the console in core1/1E34E70/1E34F80 (func_8001D3D8 printf_at, func_8001D96C clear, func_8001D9CC cursor, func_8001DA60 render into framebuffer), framebuffer access func_80014F00/func_80014EC8/func_80015430 in core1/1E2C940, wait_one_frame, and _gztrace_entrypoint_1, _gzreg_entrypoint_0, _gzthread_entrypoint_0/1. core.toml already lists overlays/gz/public.c in the merge_with of 1E34E70, 1E34F80 and 1E35DD0 (bt_platform::debug).",
+  "merge_with": [
+   "core1/1E35DD0.c",
+   "core1/1E34E70.c",
+   "core1/1E34F80.c",
+   "overlays/gz/reg.c",
+   "overlays/gz/thread.c",
+   "overlays/gz/trace.c"
+  ],
+  "rust_notes": "Becomes a debug-only crash/panic screen: a loop over an enum CrashPage { StackTrace, Registers, Threads } drawn into the DebugConsole overlay texture. The framebuffer memset (0x12211221) and the direct framebuffer blits disappear behind the backend. The build stamp comes from build-time env (e.g. env!/build.rs) instead of a ROM segment read. The busy-wait frame loop becomes a timer in the panic hook. Feature-gate it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gz/reg.c",
+  "summary": "CPU/RCP register page of the gz crash debugger: prints PC, the decoded Cause, FPCSR and SR registers (bit-name tables), all 29 GPRs and 16 FPRs (each float classified as NaN/INF/denormal/number) of the faulted thread's context, plus a second page with RDP current/start/end/status, RSP status and the free heap size.",
+  "suggested_name": "crash_registers",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_platform::debug::crash_screen",
+    "functions": "all",
+    "what": "register dump page (bitfield decoder, float classifier, GPR/FPR/SR dump, RDP/RSP status + free-heap line, PC getter) and its rodata name tables"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Strings 'pc:x%08X', 'cause', 'fpcsr', 'sr', 'RDP current = 0x%08X', 'RSP status:', 'Free memory was %d bytes.'. gzreg_entrypoint_1 reads MMIO 0xA4100000..0C (DPC) and 0xA4040010 (SP_STATUS) and calls heap_bytes_free (core1/heap.c). Callers: overlays/gz/public.c (_gzreg_entrypoint_0) and core1/1E35DD0.c (_gzreg_entrypoint_1). func_808000CC uses func_800F21C4 (float classification). The 110 asm-only R_* symbols are 4..0x1C bytes apart and sit between the code and the bit-name tables D_80800EA0/F30/FF0/D_80801140/D_808012B4, so they are almost certainly rodata (register bit-name strings, format strings), not functions.",
+  "merge_with": [
+   "core1/1E35DD0.c",
+   "core1/1E34E70.c",
+   "core1/1E34F80.c",
+   "overlays/gz/public.c",
+   "overlays/gz/thread.c",
+   "overlays/gz/trace.c"
+  ],
+  "rust_notes": "Only the idea survives: a register/state dump for a crash report. MIPS register contexts (RegCtx with u64 GPRs, FPRs, Cause/SR bit tables) and RDP/RSP MMIO have no PC equivalent, so the Rust page prints panic info, renderer/backend state and heap/alloc statistics instead. The bit-name tables can become a small `fn decode_bits(value, &[(mask, eq, name)])` if kept for an emulator-style debug view. gzreg_entrypoint_2 (PC from thread context) is trivial.",
+  "asm_only_functions": [
+   "R_808005A0_gzreg",
+   "R_808005BC_gzreg",
+   "R_808005D0_gzreg",
+   "R_808005E4_gzreg",
+   "R_808005FC_gzreg",
+   "R_80800614_gzreg",
+   "R_8080062C_gzreg",
+   "R_80800640_gzreg",
+   "R_80800658_gzreg",
+   "R_8080066C_gzreg",
+   "R_80800684_gzreg",
+   "R_8080069C_gzreg",
+   "R_808006A0_gzreg",
+   "R_808006B0_gzreg",
+   "R_808006C0_gzreg",
+   "R_808006D4_gzreg",
+   "R_808006E8_gzreg",
+   "R_808006FC_gzreg",
+   "R_8080070C_gzreg",
+   "R_80800724_gzreg",
+   "R_80800734_gzreg",
+   "R_80800748_gzreg",
+   "R_8080075C_gzreg",
+   "R_8080076C_gzreg",
+   "R_8080077C_gzreg",
+   "R_8080078C_gzreg",
+   "R_8080079C_gzreg",
+   "R_808007AC_gzreg",
+   "R_808007B0_gzreg",
+   "R_808007B4_gzreg",
+   "R_808007B8_gzreg",
+   "R_808007BC_gzreg",
+   "R_808007C0_gzreg",
+   "R_808007C4_gzreg",
+   "R_808007C8_gzreg",
+   "R_808007CC_gzreg",
+   "R_808007D0_gzreg",
+   "R_808007D4_gzreg",
+   "R_808007E0_gzreg",
+   "R_808007FC_gzreg",
+   "R_80800828_gzreg",
+   "R_80800840_gzreg",
+   "R_8080086C_gzreg",
+   "R_80800884_gzreg",
+   "R_808008B0_gzreg",
+   "R_808008D8_gzreg",
+   "R_808008F0_gzreg",
+   "R_80800908_gzreg",
+   "R_80800928_gzreg",
+   "R_80800948_gzreg",
+   "R_80800968_gzreg",
+   "R_80800978_gzreg",
+   "R_808009A8_gzreg",
+   "R_808009D0_gzreg",
+   "R_808009E8_gzreg",
+   "R_80800A18_gzreg",
+   "R_80800A1C_gzreg",
+   "R_80800A20_gzreg",
+   "R_80800A24_gzreg",
+   "R_80800A28_gzreg",
+   "R_80800A2C_gzreg",
+   "R_80800A30_gzreg",
+   "R_80800A34_gzreg",
+   "R_80800A38_gzreg",
+   "R_80800A3C_gzreg",
+   "R_80800A40_gzreg",
+   "R_80800A44_gzreg",
+   "R_80800A48_gzreg",
+   "R_80800A4C_gzreg",
+   "R_80800A50_gzreg",
+   "R_80800A54_gzreg",
+   "R_80800A58_gzreg",
+   "R_80800A5C_gzreg",
+   "R_80800A60_gzreg",
+   "R_80800A64_gzreg",
+   "R_80800A68_gzreg",
+   "R_80800A6C_gzreg",
+   "R_80800A70_gzreg",
+   "R_80800A74_gzreg",
+   "R_80800A78_gzreg",
+   "R_80800A7C_gzreg",
+   "R_80800A80_gzreg",
+   "R_80800A84_gzreg",
+   "R_80800A88_gzreg",
+   "R_80800A8C_gzreg",
+   "R_80800A90_gzreg",
+   "R_80800A94_gzreg",
+   "R_80800A98_gzreg",
+   "R_80800A9C_gzreg",
+   "R_80800AA0_gzreg",
+   "R_80800AB8_gzreg",
+   "R_80800ACC_gzreg",
+   "R_80800AE0_gzreg",
+   "R_80800AEC_gzreg",
+   "R_80800AF8_gzreg",
+   "R_80800B0C_gzreg",
+   "R_80800B10_gzreg",
+   "R_80800B14_gzreg",
+   "R_80800B18_gzreg",
+   "R_80800B1C_gzreg",
+   "R_80800B20_gzreg",
+   "R_80800B24_gzreg",
+   "R_80800B28_gzreg",
+   "R_80800B2C_gzreg",
+   "R_80800B30_gzreg",
+   "R_80800B34_gzreg",
+   "R_80800B38_gzreg",
+   "R_80800B3C_gzreg",
+   "R_80800B40_gzreg",
+   "R_80800B44_gzreg"
+  ],
+  "new_module_reason": "",
+  "open_questions": "The 110 R_* asm-only entries are listed as functions by the pipeline but look like rodata strings; confirm against the assembly and drop them from the function count if so. Decide whether a PC crash screen should exist at all or only a panic hook + log."
+ },
+ {
+  "tu": "overlays/gz/thread.c",
+  "summary": "Thread page of the gz crash debugger: a table of the game's 10 threads with name, OS state (Stopped/Runnable/Running/Waiting), priority/original priority, PC, SP and the message queue a waiting thread blocks on; it can highlight one row. Entry point 0 copies a thread's name out of the name table for the crash header.",
+  "suggested_name": "crash_threads",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_platform::debug::crash_screen",
+    "functions": "all",
+    "what": "thread-list page and thread-name lookup (plus the thread-name rodata strings)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Strings 'Thread', 'State', 'Pri', 'PC', 'SP', 'Queue', 'Stopped', 'Runnable', 'Running', 'Waiting', '(n/a)'. Uses func_8001DDA4 (core1/1E357E0 thread lookup by id), func_8001E7A0 (saved priority, core1/1E35DD0), func_8001DB90 (console cell tint, highlight), console printf in core1/1E34E70. Name table D_80800380_gzthread has 10 pointers; the 10 asm-only R_808002B0..R_808002F8 entries are 4..12 bytes apart, i.e. the thread-name strings themselves.",
+  "merge_with": [
+   "core1/1E35DD0.c",
+   "core1/1E34E70.c",
+   "core1/1E34F80.c",
+   "overlays/gz/public.c",
+   "overlays/gz/reg.c",
+   "overlays/gz/trace.c"
+  ],
+  "rust_notes": "N64 OSThread states map to nothing on PC; the Rust port has a few native threads (game, audio, render) or none. Keep only as a debug view listing native worker threads, or drop. The name table becomes a const [&str; N] on a ThreadId enum shared with bt_platform::os.",
+  "asm_only_functions": [
+   "R_808002B0_gzthread",
+   "R_808002B4_gzthread",
+   "R_808002BC_gzthread",
+   "R_808002C4_gzthread",
+   "R_808002D0_gzthread",
+   "R_808002D8_gzthread",
+   "R_808002E4_gzthread",
+   "R_808002EC_gzthread",
+   "R_808002F0_gzthread",
+   "R_808002F8_gzthread"
+  ],
+  "new_module_reason": "",
+  "open_questions": "The R_* asm-only entries are most likely string data, not code (verify). Thread ids 0..9 should be named from bt_platform::os (core1/1E357E0) once that mapping is fixed."
+ },
+ {
+  "tu": "overlays/gz/trace.c",
+  "summary": "Stack-trace page of the gz crash debugger: starting from the faulted thread's PC/SP/RA it walks up to 16 MIPS stack frames by scanning the function code for 'sw ra'/'addiu sp'/'jr ra' and decoding the caller's jal, maps every address to the overlay that contains it (name and load base from the overlay header) or 'core', and prints 'name (*f)() -caller' lines. Includes its own strcpy/strcat/strlen, a truncate-with-'~' padding helper and a hex formatter.",
+  "suggested_name": "stack_trace",
+  "world": "global",
+  "targets": [
+   {
+    "module": "none::replaced_by_std",
+    "functions": [
+     "func_80800038_gztrace",
+     "func_80800068_gztrace",
+     "func_808000B8_gztrace",
+     "func_808000E8_gztrace",
+     "func_80800290_gztrace",
+     "func_80800000_gztrace",
+     "func_808003D0_gztrace",
+     "func_808004B0_gztrace"
+    ],
+    "what": "libc-style string helpers (strcpy, strcat, strlen, truncate/pad, hex digits), code-address validity check, overlay header parser (name/base from core2/overlays.c layout) and the MIPS prologue-scanning unwinder: replaced by std::backtrace / symbolication and format!"
+   },
+   {
+    "module": "bt_platform::debug::crash_screen",
+    "functions": [
+     "func_808005C4_gztrace",
+     "gztrace_entrypoint_0",
+     "gztrace_entrypoint_1"
+    ],
+    "what": "stack-trace page: header (SP/PC/RA, 'Work-Station'/'N64'), frame loop and line formatting; empty entry point 0"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Strings 'Stack trace: %s', 'Work-Station', 'N64', 'Unable to trace, invalid PC,RA!', 'core', ' (*f)() '. func_808004B0 decodes opcodes 0x8FBF (lw ra), 0x27BD (addiu sp), 0x03E0 (jr ra), jal (op 3) and jalr (funct 9). func_808005C4 calls func_80081AA4 (core2/overlays.c: overlay header for an address) and compares against overlay_syscalls/overlay_syscalls_end; func_808003D0 parses the overlay header (words/shorts/pointers/4 blocks). Only caller: overlays/gz/public.c (_gztrace_entrypoint_1). func_80800000 accepts KSEG0 addresses 0x80000000..0x80800000 that are word aligned.",
+  "merge_with": [
+   "core1/1E35DD0.c",
+   "core1/1E34E70.c",
+   "core1/1E34F80.c",
+   "overlays/gz/public.c",
+   "overlays/gz/reg.c",
+   "overlays/gz/thread.c"
+  ],
+  "rust_notes": "In Rust use std::backtrace::Backtrace (or the backtrace crate) in the panic hook and print it into the DebugConsole; the overlay-name resolution is meaningless with static linking (R-3.6). Nothing here needs a faithful port.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/bounce.c",
+  "summary": "Bouncy-surface map-mesh effect: the vertices of a mesh behave like damped springs (per-vertex velocity buffer) that sag around the player's position and push the player back up with a launch speed depending on the transformation (Banjo 0.7, Kazooie 0.4, clockwork mouse 0.1). Used on maps 0xE2/0xE4/0xE5 (Witchyworld Crazy Castle lobby, Balloon Burst, Hoop Hurry), 0xF8 (JRL inside the big fish) and 0x138 (CCL cheese wedge), and on certain actor models.",
+  "suggested_name": "mesh_bounce",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::bounce",
+    "functions": "all",
+    "what": "spring-damped vertex sag under the player and player launch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000 switches on func_8008FD48 (TransformationId 0x11 clockwork, 0xA Banjo, 0xB Kazooie). idbounce_entrypoint_4 allocates a float per vertex (_glidmake_entrypoint_3 vertex count), reads a parameter record from table D_80800E50 keyed by mesh id, and for owner kind 4 uses the current actor (func_80106314/func_80106790, scale and position; actor ids 0x34C, 0x47E, 0x4C4-0x4C7, 0x50B, 0x50C, 0x531 choose modes 2/3) or checks func_800EA05C map ids 0xE2, 0xE4, 0xE5, 0xF8, 0x138 (maps.h). The kernel _2 reads player position (func_800F5A00), computes radial sag and sets player vertical speed via func_800F83E4(func_800F54E4(), v) once per frame (flag D_80135480[2]). entrypoint_6/7 are the per-frame hooks called from core2/1EC7E20.c; func_808008B4 tests player state flag 0x8000 via func_800F55FC/func_800F6C5C. Uses heap_alloc/free, sqrtf, vec helpers in 1EC8070.",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Global D_80135480 (active/was-active/launched-this-frame/instance count) becomes a BounceShared struct in the registry. The player launch is a cross-system call: route it through the player api (set vertical velocity) instead of writing from inside a vertex kernel. Keep the spring constants and the clamp (2000).",
+  "asm_only_functions": [
+   "idbounce_entrypoint_0",
+   "idbounce_entrypoint_1"
+  ],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "idbounce_entrypoint_0 and _1 (kernels for modes 0 and 1, plain map mesh and actor mesh) are asm only; assumed to be the same spring kernel without the player-interaction branch or without the floor clamp. Actor ids 0x34C... are not named in any header (bouncy castle, cheese?). The two idbounce per-frame hooks in core2/1EC7E20.c (func_800EE718/func_800EE748, mapped to world::scene) should move into this module."
+ },
+ {
+  "tu": "overlays/id/flame.c",
+  "summary": "Flame map-mesh effect: scrolls the texture V coordinate and sways vertices sideways with a sine of their height, using up to 8 height bands sorted from the mesh's distinct vertex X/height values; for fire and torch meshes.",
+  "suggested_name": "mesh_flame",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::flame",
+    "functions": "all",
+    "what": "flame sway by height band plus texture scroll"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "idflame_entrypoint_0 writes v.tc[1] (+scroll) and v.ob[0] (+amp[band]*sin((phase[band]-y)*freq[band])) via func_8001395C (sin); func_80800000 finds the band of a vertex from a sorted s16 table; idflame_entrypoint_1 is a vertex callback that insertion-sorts distinct values into B_80800560 (used while initialising). idflame_entrypoint_4 advances scroll (speed*64*dt, wrapped at 8192) and per-band phases, then runs the kernel via _glid_entrypoint_0. No external callers (only via the type table).",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The global sorted scratch list B_80800560 used during init becomes a local Vec in init().",
+  "asm_only_functions": [
+   "idflame_entrypoint_3"
+  ],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "idflame_entrypoint_3 (asm only) is by position and pattern the init that fills the band tables (calling _glid_entrypoint_2 with entrypoint_1, then deriving amplitudes/frequencies)."
+ },
+ {
+  "tu": "overlays/id/flash.c",
+  "summary": "Flash map-mesh effect: brightens a mesh's vertex colours (+50*level, clamped to 255) in step with the level of the flasha (random lightning flash) entry whose mesh id is 100 lower, so a lightning flash also lights up surrounding geometry.",
+  "suggested_name": "mesh_flash",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::flash",
+    "functions": "all",
+    "what": "vertex RGB brightening driven by a flasha level"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "idflash_entrypoint_3 calls _idworld_entrypoint_1(mesh id - 0x64) (type 8 lookup), reads _idflasha_entrypoint_1 (s16 level) * 1/255 and runs kernel _0 (cn[0..2] + level*50) through _glid_entrypoint_0; _2 init sets level 0; _1 is the empty free. Mesh id range 1000-1099 (type 7) versus flasha 900-999 (type 8) in idworldmake.",
+  "merge_with": [
+   "overlays/id/flasha.c",
+   "overlays/id/flashbaddie.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Reading another entry's state is a registry lookup -> in Rust pass the source level in via the registry (two-phase update: flasha first, then flash) to avoid aliasing.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/flasha.c",
+  "summary": "Flash source ('flash A') map-mesh effect: a random lightning-flash timer that idles 4-6 s, then fires bursts of 1-4 quick flashes (fade in/out over 0.04 s, peak 200-255) and writes the level into the mesh's vertex alpha; other effects (flash, flashbaddie) read its level.",
+  "suggested_name": "mesh_flash_source",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::flash",
+    "functions": "all",
+    "what": "random lightning-flash timer writing vertex alpha"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800038 (state change) uses RNG func_800DC214/func_800DC264 (core2/1EB5980) for peak 200..255, burst count 1..4 and timers 0.08-0.12 / 0.1-0.2 / 4-6 s; entrypoint_4 counts down with func_800F1574 (1ECA640 timer) and frame delta func_800D8FF8; kernel _0 writes byte 15 (alpha) of each 16-byte Vtx. _1 (level getter) is called by id/flash.c and id/flashbaddie.c.",
+  "merge_with": [
+   "overlays/id/flash.c",
+   "overlays/id/flashbaddie.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Two-state machine (idle / flashing) -> enum FlashPhase. RNG must use the gameplay RNG stream to stay equivalent.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/flashbaddie.c",
+  "summary": "Actor-model version of the flash effect: brightens an actor model's vertex colours by the level of the flasha entry 100 ids lower on the same actor (lookup through the actor vertex-group list), e.g. for enemies lit by lightning.",
+  "suggested_name": "actor_mesh_flash",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::flash",
+    "functions": "all",
+    "what": "actor-model variant of flash (source via actor vertex-group list)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Identical kernel to id/flash.c; entrypoint_3 differs only in using func_80106520 (core2/1EDED00.c: lookup in the current actor's vertex-group effect list D_80136ED4, type 7) instead of _idworld_entrypoint_1. core2/1EDED00.c is the actor-side host (D_80124440 callback table, 11 types) and is mapped to bt_render::model in core.toml.",
+  "merge_with": [
+   "overlays/id/flash.c",
+   "overlays/id/flasha.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Should be the same Rust type as Flash, parameterised by where the source level comes from (map registry vs. actor effect list).",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "core2/1EDED00.c's vertex-group part sits in bt_render::model while the map side goes to world::mesh_fx; the two hosts should share one MeshFx enum, so either move that part of 1EDED00 to mesh_fx or put the effect kernels in a shared module."
+ },
+ {
+  "tu": "overlays/id/glow.c",
+  "summary": "Glow map-mesh effect: pulses a mesh's vertex RGB brightness up and down between 0.3 and 1.0 at a speed given by the mesh id parameter ((n+1)*0.01 per tick).",
+  "suggested_name": "mesh_glow",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::glow",
+    "functions": "all",
+    "what": "RGB brightness pulse 0.3..1.0"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Kernel _0 multiplies cn[0..2] by the level; _2 init sets level 0.5 and speed (param+1)*0.01; _3 update bounces the level between 0.3 and 1.0 with func_800D8FF8 and runs the kernel via _glid_entrypoint_0. No direct callers.",
+  "merge_with": [
+   "overlays/id/glowa.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). ",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/glowa.c",
+  "summary": "Alpha glow ('glow A') map-mesh effect: fades a mesh's vertex alpha up to 1 and down to 0, then waits (state 2) before the next pulse; ch/boggy reads its level to time a sound.",
+  "suggested_name": "mesh_glow_alpha",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::glow",
+    "functions": "all",
+    "what": "alpha pulse with pause, level getter"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Kernel _0 scales cn[3]; _3 init (level 0.5, speed (n+1)*0.01, state 1); _4 update with states 1 (pulsing) and 2 (pause timer via func_800F1574); _1 level getter used by overlays/ch/boggy.c through _idworld_entrypoint_0(0x35C) (type 6, mesh 860) to play sfx 0xA2E at certain levels.",
+  "merge_with": [
+   "overlays/id/glow.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). States 1/2 -> enum GlowPhase { Pulsing, Paused }.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "The pause length (field +0xC) is set to 1.0 in func_808000E8 but there is no init of a longer pause; check whether the pause timer counts down from 1 s every time."
+ },
+ {
+  "tu": "overlays/id/light.c",
+  "summary": "Flickering light map-mesh effect: every frame the mesh's vertex RGB brightness takes a random step of +-0.04 clamped to 0.8..1.0, for candle/torch-lit geometry.",
+  "suggested_name": "mesh_light_flicker",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::light",
+    "functions": "all",
+    "what": "random brightness flicker 0.8..1.0"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Kernel _0 multiplies cn[0..2] by the level (same as glow); _2 init level 1.0; _3 update adds func_800DC264(-0.04, 0.04) (core2/1EB5980 RNG) and clamps to [0.8, 1.0]. No direct callers.",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The random walk is frame-rate dependent (no dt); keep that for equivalence or note it as a deviation.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/scroll.c",
+  "summary": "Texture-scroll map-mesh effect: scrolls the V texture coordinate of a mesh continuously (speed from the mesh id parameter, wrapped at 8192), used for flowing water, lava or conveyor textures.",
+  "suggested_name": "mesh_tex_scroll",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::scroll",
+    "functions": "all",
+    "what": "V texture-coordinate scroll"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Kernel _0 writes tc[1] = src.tc[1] + offset - 0x2000; _2 init offset 0 and speed = mesh param; _3 update offset += speed*64*dt with wrap at 8192 (same arithmetic as idflame_entrypoint_4). No direct callers.",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Pure UV animation; on PC it could be a shader uniform, but keep the CPU kernel for equivalence of the 8192 wrap.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/twinkle.c",
+  "summary": "Twinkle map-mesh effect: at random intervals picks a random vertex of the mesh, collects up to 10 distinct vertices within a random radius around it and fades their vertex colour towards white and back, producing sparkles on e.g. gold or crystal surfaces. Also exports its current sparkle point list for twinklea.",
+  "suggested_name": "mesh_twinkle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::twinkle",
+    "functions": "all",
+    "what": "random white sparkles on vertex clusters, point export"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "entrypoint_4 init: bbox from _glidmake_entrypoint_2, vertex count from _glidmake_entrypoint_3, radius = |bbox|/4, allocates 0xA0 bytes (10 points x 16); func_80800478 picks a random centre vertex (_glid_entrypoint_2 with callback _1) and gathers neighbours within r^2 (callback _0); _5 update fades each point (rate +-10/s) and restarts after a random delay; kernel _2 lerps cn towards 255. _6 returns the point array range and is called by overlays/id/twinklea.c; _3 frees it (heap_free).",
+  "merge_with": [
+   "overlays/id/twinklea.c",
+   "overlays/id/twinklecolour.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Fixed arrays (10 points) -> ArrayVec<[TwinklePoint; 10]>. Vertex identity is by equal s16 position, not by index (shared corners twinkle together); keep that.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/twinklea.c",
+  "summary": "Alpha companion of the twinkle effect ('twinkle A'): makes the vertices of its own mesh that coincide with the current sparkle points of the twinkle entry 200 ids lower fully opaque and all others transparent, so a separate highlight mesh shows only where the twinkle sparkles.",
+  "suggested_name": "mesh_twinkle_alpha",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::twinkle",
+    "functions": "all",
+    "what": "alpha mask following twinkle points"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "entrypoint_2 calls _idworld_entrypoint_2(mesh id - 0xC8) (type 12 = twinkle), gets the point range with _idtwinkle_entrypoint_6 and runs kernel _3, which sets vertex alpha (byte 15) to 255 for vertices whose position matches a point, else 0. _0 init clears the range, _1 empty free. Mesh range 2000-2099 (type 14).",
+  "merge_with": [
+   "overlays/id/twinkle.c",
+   "overlays/id/twinklecolour.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Cross-entry read like flash -> resolve in a second pass of the registry update.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "The fade level of the twinkle points is not used (alpha is 0 or 255, the 'if > 1' clamp is dead code); confirm this is the intended behaviour."
+ },
+ {
+  "tu": "overlays/id/twinklecolour.c",
+  "summary": "Coloured twinkle map-mesh effect: like twinkle, but keeps 1-20 independent sparkles alive (count from the mesh id parameter, default 5), each fading the vertex colours around a random vertex towards one of the colours of a small palette table, and only updates while the mesh is in view.",
+  "suggested_name": "mesh_twinkle_colour",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::twinkle",
+    "functions": "all",
+    "what": "multi-sparkle coloured twinkle, frustum-gated"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "entrypoint_4 init (bbox via _glidmake_entrypoint_2, count clamp 1..20 else 5, heap_alloc count*0x14, bzero); func_80800574 re-seeds one sparkle (random centre via _glid_entrypoint_2 + callback _1, neighbours via callback _0, random palette index func_800DC214(0,1)); _5 update is gated by the frustum test func_800E3DC0 (core2/1EBCFC0) and re-seeds finished sparkles; kernel _2 lerps cn towards D_80800970 palette colour; _3 frees.",
+  "merge_with": [
+   "overlays/id/twinkle.c",
+   "overlays/id/twinklea.c"
+  ],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Same building blocks as twinkle (neighbourhood gather, fade); share helpers. The visibility gate couples effect update to the camera frustum: keep it, since it changes when sparkles restart.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/water.c",
+  "summary": "Water-surface map-mesh effect: scrolls the texture UVs with two overlaid sine/cosine motions, bobs the surface height, and can ramp the water level from a low to a high value over a duration; exposes the current water height, which the particle system uses as a floor for splashes.",
+  "suggested_name": "mesh_water",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::water",
+    "functions": "all",
+    "what": "water UV wobble, surface bob, level ramp, height getter"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "entrypoint_4 update: t += dt; UV offsets = (150 sin(0.2t*180) + 100 cos(0.08t*180))*0.8 and (50 cos(0.5t*180) + 100 sin(0.22t*180))*0.8 (func_800138D0/func_80013970 sin/cos of degrees), level = lerp(lo, hi, cur/max) + amp bob, rounded to s16; kernel _0 adds level to ob[1] and UV offsets to tc. _3 init (random phase, amp = mesh param). _1 returns the height (+0x10) and is called by core2/1E8DFA0.c (particle emitter 'optional water-height source'). Same UV formula as id/wave.c (BK code_C7CC0 ancestor).",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The height getter is a world query used by bt_render::particles (Q-3): expose it through the world-query trait rather than letting particles call into the effect.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "Who sets lo/hi/max (fields +0xC/+0xE/+0x1C) is not in this TU; probably a level actor through the registry (raw field writes)."
+ },
+ {
+  "tu": "overlays/id/wave.c",
+  "summary": "Wave map-mesh effect: animates a water mesh with travelling sine/cosine waves in X and Z (vertex height), shades the vertex colours by wave height (205..255) and scrolls the UVs; a port of Banjo-Kazooie's water-wave effect.",
+  "suggested_name": "mesh_wave",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::wave",
+    "functions": "all",
+    "what": "BK-style X/Z sine waves with shading and UV wobble"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Kernel _0: y = base + amp*(sin(phaseX + (x-cx)*200) + cos(phaseZ + (z-cz)*200)) (func_800136D0/func_8001395C/func_800138BC), colour scale 50*y/diameter + 205, tc += UV offset. _2 init from the mesh bbox (_glidmake_entrypoint_2): centre, amplitude = height/4, strength = param*0.1 for params 0..10. _3 update advances phases and computes the same UV offsets as id/water.c. The source comment names the BK ancestor func_8034EF60 (code_C7CC0.c).",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Shares the UV-wobble formula with water: one helper fn uv_wobble(t) -> (i16, i16). BK used double, Tooie float: port with f32.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/id/wibble.c",
+  "summary": "Wibble (ripple) map-mesh effect: radial sine ripples from the mesh centre that move vertex heights, optionally modulate vertex brightness and distort UVs; settings come from a 6-entry table keyed by mesh id hundreds. A water-level offset can be set from outside, which Dippy's pool, the GI toxic pools and the CCL lake use to raise or lower their water.",
+  "suggested_name": "mesh_wibble",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::wibble",
+    "functions": "all",
+    "what": "radial ripple (height/colour/UV) with external water-level offset"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800000 computes sin((dist - phase)*k) via func_800EEF94 (vec length) and trig helpers; kernel _0 writes ob[1] (mode 1 absolute around mid height, mode 2 relative), cn (mode 1 brightness), tc (UV distortion). func_80800324 picks settings from D_80800770 by (id - id%100); _2 init from bbox (_glidmake_entrypoint_2, func_800EE88C). _3 update gated by frustum test func_800E3D0C (core2/1EBCFC0) unless always-on; _4 ungated update; _5 sets the Y offset (+0x34) and is called by overlays/ch/dippy.c, ch/factory/toxicpools.c, ch/fantasy/lakebits.c after _idworld_entrypoint_4 (type 10).",
+  "merge_with": [],
+  "rust_notes": "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Mode bytes -> small enums (HeightMode { None, Absolute, Relative }). The external water-level setter becomes a method on the registry entry (`registry.get_mut::<Wibble>(owner, mesh).set_level(y)`).",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there.",
+  "open_questions": "Why there are two updates (_3 gated, _4 ungated) in one TU: probably map mesh vs. actor/other owner; confirm with the type tables."
+ },
+ {
+  "tu": "overlays/id/world.c",
+  "summary": "Runtime side of the map-mesh effect registry ('idworld'): looks up an effect entry in the global vector D_80127EF8 (0xA8-byte records {owner key, mesh id, type, enabled, 0xA0 state}) by mesh id and type, with typed getters for glowa (6), flasha (8), twinkle (12), the core mesh-group animator (2) and wibble (10), and the per-frame dispatcher that calls each enabled entry's update from the type table D_808002C0.",
+  "suggested_name": "mesh_fx_registry",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::registry",
+    "functions": "all",
+    "what": "effect lookup by (mesh id, type) / (owner, mesh id) and per-frame update dispatch over enabled entries"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "idworld_entrypoint_5 is called from the map update in core2/1EC3810.c and iterates D_80127EF0.local_0 calling D_808002C0_idworld[type](state, owner, mesh id) for entries with enabled byte set. Typed getters and their users: _0 type 6 (ch/boggy.c reads the glowa level of mesh 0x35C), _1 type 8 (id/flash.c reads flasha), _2 type 12 (id/twinklea.c reads twinkle points), _3 type 2 (ch/fire/gen.c, ch/lava/columns.c, ch/lava/entrancebridge.c, ch/mine/light.c pass it to the core2/1EC6180 mesh-group animator, e.g. func_800EDCB8), _4 type 10 by (owner, mesh id) (ch/dippy.c, ch/factory/toxicpools.c, ch/fantasy/lakebits.c, all then call _idwibble_entrypoint_5 to move the water level). Uses vector_begin/end (core2/vector.c).",
+  "merge_with": [
+   "overlays/id/worldmake.c",
+   "core2/1EC7E20.c",
+   "overlays/gl/id.c",
+   "overlays/gl/idmake.c"
+  ],
+  "rust_notes": "Becomes MeshFxRegistry { entries: Vec<MeshFxEntry> } with MeshFxEntry { owner: OwnerKey, mesh_id: u16, enabled: bool, fx: MeshFx } where MeshFx is an enum over the 16 types (the 0xA0 blob becomes the variant payload). The typed getters become `fn get::<T>(mesh_id) -> Option<&T>` or match arms. The function-pointer table D_808002C0 becomes a match in MeshFx::update. Pass the model/vertex buffers explicitly instead of the global vector.",
+  "asm_only_functions": [],
+  "new_module_reason": "Q-5 (ARCHITECTURE.md) leans to a separate world::mesh_fx module for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*. The overlays confirm it: 17 TUs plus the gl/id helpers form one self-contained effect system with its own registry, type table and per-type state. core2/1EC7E20.c, gl/id.c and gl/idmake.c are currently mapped to world::scene / bt_render::model and are listed in merge_with because they would move into mesh_fx with it.",
+  "open_questions": "Type numbering is only partly confirmed (2 = core mesh-group animator, 6 = glowa, 7 = flash, 8 = flasha, 10 = wibble, 12 = twinkle, 14 = twinklea from the lookup ids; the rest come from the data tables D_808002C0/D_80800AB0, which are not in the source)."
+ },
+ {
+  "tu": "overlays/id/worldmake.c",
+  "summary": "Creation and lifetime side of the map-mesh effect registry: walks a model's vertex-group id list (from gl/idmake) and creates one effect entry per mesh id, choosing the type by id range (101-199 type 1, 200-299 type 0, 300-399 type 3, 400-499/600-699 type 2, 500-599 type 4, 700-799 type 5, 800-899 type 6, 900-999 type 8, 1000-1099 type 7, 1100-1199 type 9, 1200-1699/2100-2199 type 10, 1700-1799 type 11, 1800-1899 type 12, 1900-1999 type 13, 2000-2099 type 14, 2200-2299 type 15) and calling the type's init; it also creates a single entry on request, removes all entries of an owner, frees everything, and enables/disables entries by owner, by owner+mesh or by type mask.",
+  "suggested_name": "mesh_fx_registry",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::registry",
+    "functions": "all",
+    "what": "build effect entries from a model's mesh-id list, single-entry creation, removal by owner, free-all, enable/disable by owner / mesh / type mask (empty entry point 4)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "idworldmake_entrypoint_0 is called by overlays/gc/mapDll.c and gc/skyDll.c (map and sky models), _1 (single mesh with explicit type range) by ch/dippy, ch/factory/toxicpools, ch/fantasy/lakebits, ch/fire/icestorm, ch/mine/light, ch/poolkids, ch/powerhutwity, _2 (remove by owner) by gc/mapsects.c, _3/_4 (free all) by gs/worldDll.c, _5/_6/_7 (enable flags) by core2/1E97EF0.c (map model). Entry layout {s32 owner, s16 mesh id, u8 type, u8 enabled, 0xA0 state} is the same as in id/world.c; callbacks come from D_80800AB0_idworldmake {init, free}. Vector via core2/vector.c (vector_new 0xA8, push_back, erase, index_of, free); mesh-id list via _glidmake_entrypoint_1.",
+  "merge_with": [
+   "overlays/id/world.c",
+   "core2/1EC7E20.c",
+   "overlays/gl/id.c",
+   "overlays/gl/idmake.c"
+  ],
+  "rust_notes": "The id-range-to-type chain becomes `fn MeshFxKind::from_mesh_id(id) -> Option<(MeshFxKind, u16 param)>` (note the quirk: 2100-2199 maps to type 10 with param id-1200, and entrypoint_1 uses 0x7CF instead of 0x7D0 as an upper bound, so mesh id 1999 is not handled there; keep or document). Owner keys are the model/section pointer of the caller -> use a typed OwnerId. The free/init function-pointer table becomes the enum's constructor and Drop.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for core2/1EC6180, 1EC7E20, overlays/id/* and gl/id*; this TU is one of those map-mesh effect types, so it gets a leaf there. core2/1EC7E20.c, gl/id.c and gl/idmake.c are currently mapped to world::scene / bt_render::model and are listed in merge_with because they would move into mesh_fx with it.",
+  "open_questions": "Which overlay is which of types 0,1,3,4,5,9,11,13,15 (bounce, flame, glow, light, scroll, twinklecolour, water, wave and one more) needs the data tables D_80800AB0/D_808002C0."
+ },
+ {
+  "tu": "overlays/in/antab.c",
+  "summary": "Intro/story-cutscene animation cue table ('antab'): for a cutscene character and animation it looks up a cue set and registers animation-timed events on the character's anim sequence (an/seq) and ch/anim channels: light changes (drv_lights), particle effects (drv_fx), sound cues (drv_audio), map/sky model layer switches, camera-shake presets, random colour/brightness on the actor, and talk animations. The two big functions are hand-written per-cutscene event lists (~50 and ~20 cases).",
+  "suggested_name": "anim_cue_table",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::anim_cues",
+    "functions": "all",
+    "what": "per-character/per-animation cue lookup (D_80806D5C), the two cue-registration switches, camera-shake preset table, and small callback wrappers (map layer, actor tint, dialog anim)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "inantab_entrypoint_4 is called by overlays/ch/anim.c and maps (character, anim id) through the table D_80806D5C to a cue-set id, then func_808064DC tries func_80800020 and falls back to func_808057BC. Those register events with _anseq_entrypoint_2/3/4 (overlays/an/seq.c, mapped to bt_game::subsystems::cutscene::anim_seq) and _chanim_entrypoint_4/5, with callbacks _indrv_lights_entrypoint_0 (91 uses), _indrv_fx_entrypoint_0 (50), _indrv_audio_entrypoint_0 (6), func_800BFCD0 (84, sky layer select in core2/1E995C0) and _inantab_entrypoint_0 (wrapper for func_800BF744, map layer select in core2/1E97EF0). inantab_entrypoint_3 applies a preset from D_80806E30 through func_800E1540/13F0/1410/144C/1664 (core2/1EBAA10, camera shake). inantab_entrypoint_1 sets an actor colour value via func_80101CDC with a random range, _2 is func_8010114C(arg, 0x5A, arg) (actor message, core2/1EDA900) and is called by overlays/ch/intro/char.c.",
+  "merge_with": [],
+  "rust_notes": "The huge switches are data, not logic: turn them into a static cue table (const arrays of Cue { time: f32, kind: CueKind, args }) or a RON/asset file, with CueKind = Light(..) | Fx(..) | Audio(..) | SkyLayer(..) | MapLayer(..) | CameraShake(..) | ChannelAnim(..). The anseq callback pointers become enum variants dispatched by anim_seq. Check that the 0x7CCBFF00-style packed RGBA arguments survive as typed colours. Sits next to cue_drivers (in/drv_*) and the intro actors (ch/intro/char.c, cam.c) under cutscene::intro.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact cutscene ids behind the case labels (0x01, 0x07..0x6B) and the characters behind D_80806D5C are in data, not in the source. Whether func_80800020 and func_808057BC differ by cutscene group (story intro vs. later scenes) is a guess."
+ },
+ {
+  "tu": "overlays/in/drv_audio.c",
+  "summary": "Sound-cue driver for the intro/story cutscenes: given a cutscene actor and a cue id it finds all matching entries of a 181-entry table and plays the sound, either positionally at the actor or one of its bones (quieter if far from the camera), non-positionally, only if the actor is visible, or only if game flag 0xE is set.",
+  "suggested_name": "cue_audio",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::cue_drivers",
+    "functions": "all",
+    "what": "cutscene sound-cue table lookup and playback (positional / global / visibility- or flag-gated)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "indrv_audio_entrypoint_0 loops 181 entries of D_808014A4 {u16 id, sound script ptr} and switches on param_2 (-3 visible actor via func_80106790()->unk7C_12, -2 global, -4 gated by func_800DA298(0xE) game flag, >=0 bone index via func_800DBEFC). Playback uses the sound-source system core2/1E9A960 (func_800C4350 alloc/script, func_800C3AE0 volume 0.25 when func_800F20BC/func_800F1DF4 distance to camera (func_8010FFB0, core2/1EE92B0) exceeds 50, func_800C3BDC start). Callers: overlays/ch/intro/cam.c, ch/intro/char.c, in/antab.c.",
+  "merge_with": [
+   "overlays/in/drv_fx.c",
+   "overlays/in/drv_lights.c"
+  ],
+  "rust_notes": "Table becomes a const slice or HashMap<CueId, &[SoundScript]>; the sound scripts go to bt_audio::sfx. param_2's negative sentinels -> enum AudioCueTarget { Bone(i32), Actor, Global, IfVisible, IfFlag(GameFlag) }.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/in/drv_fx.c",
+  "summary": "Particle-effect driver for the intro/story cutscenes: maps 31 effect ids to particle emitter descriptors with a fixed particle count (1-32) and spawns them at a cutscene actor (or one of its bones).",
+  "suggested_name": "cue_fx",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::cue_drivers",
+    "functions": "all",
+    "what": "cutscene particle-effect id -> emitter descriptor table and the spawn helper"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "indrv_fx_entrypoint_0(actor, fx id 0..30, bone) is a switch that calls func_80800000_indrv_fx(actor, bone, 1.0, count, &descriptor) with 31 data blocks D_808005B0..D_80800EAC (0x30-0x68 bytes apart, the shape of particle emitter scripts). Only caller: overlays/in/antab.c (50 cue registrations).",
+  "merge_with": [
+   "overlays/in/drv_audio.c",
+   "overlays/in/drv_lights.c"
+  ],
+  "rust_notes": "The switch is a lookup table: const FX_CUES: [(count, &EmitterScript); 31]. The descriptors belong with the particle scripts of bt_render::particles (emitter bytecode).",
+  "asm_only_functions": [
+   "func_80800000_indrv_fx"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800000_indrv_fx is asm only; from its arguments (actor, bone, scale 1.0, count, descriptor) it is assumed to get the actor/bone position and spawn `count` particles from the emitter descriptor through the core particle system (core2/1E93440)."
+ },
+ {
+  "tu": "overlays/in/drv_lights.c",
+  "summary": "Lighting driver for the intro/story cutscenes: one cue entry point that, by command, sets or fades a scene light's colour, turns a light on or off, sets or fades its near/far range, or moves the light to a cutscene actor or one of its bones.",
+  "suggested_name": "cue_lights",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro::cue_drivers",
+    "functions": "all",
+    "what": "cutscene light commands (colour set/fade, on/off, range set/fade, attach to actor/bone)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "indrv_lights_entrypoint_0(cmd = light index<<16 | op, arg, arg2): op 0 fade colour via _sulights_entrypoint_1 (overlays/su/lights.c, packed RGBA in arg, duration arg2/256), op 5 set colour func_800C8E84, op 1/2 enable/disable func_800C8FE0, op 3 fade range _sulights_entrypoint_3, op 4 set range func_800C8D4C, op 6 position func_800C8CB8 from actor (func_80106790) or bone (func_800DBEFC); core2/1EA1DA0 is the light set. Only caller: overlays/in/antab.c (91 cue registrations).",
+  "merge_with": [
+   "overlays/in/drv_audio.c",
+   "overlays/in/drv_fx.c"
+  ],
+  "rust_notes": "Packed command word -> enum LightCue { FadeColour{light, rgb, secs}, SetColour, Enable(bool), FadeRange, SetRange, AttachTo{bone} }. The light calls go to bt_render::lighting / the su/lights fader.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ }
+]

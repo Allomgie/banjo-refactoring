@@ -1,0 +1,401 @@
+[
+ {
+  "tu": "overlays/ch/clockworkmouse.c",
+  "summary": "Cloud Cuckooland Canary Mary race (map 0x161 CCL_RACE). Two actor kinds: the player's clockwork-mouse racer (speed from alternating button presses, spline-path following, roll/tilt, engine sfx, a trail of 10 glowing sprite markers) and Canary Mary herself (dialog, rubber-band AI that keeps her speed near the player's path progress, race state machine with intro/start/win/lose, jiggy and retry handling). It also drives the race camera through the ca/pod overlay.",
+  "suggested_name": "canary_mary_race_ccl",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland",
+    "functions": "all",
+    "what": "CCL Canary Mary race: mouse racer actor, Canary Mary rival actor, race state flags, race camera, path triggers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Race state in FLAG3_A37_CANARY_MARY_RACE_STATE_1 (3 bits) and FLAG3_9DA (2 bits); FLAG_504_PROGRESS_CANARY_MARY_IN_CCL; collected-jiggy test func_800D0A9C(0x4A,1) = jiggies.h CCL_CANARY_MARY; warps via _gcgoto_entrypoint_1(0x161 MAP_161_CCL_RACE / 0x136 MAP_136_CCL_CLOUD_CUCKOOLAND); spline ids 0x313/0x314/0x384/0x385/0x388/0x389 via _glsplinefind; button mashing via core1 func_80016B30; func_80801850 spawns actor 0x383 and cross-links both actors through unk3C; rubber band in func_80802724 (path progress func_80105AE8 of both actors, different speeds once the jiggy is owned = rematch); camera through _capod_entrypoint_1/2/3/6/7/8/20 and _gcdialogcamera; two ActorInfo getters chclockworkmouse_entrypoint_0/1. Sister TU overlays/ch/handcart.c (GGM race) starts with the same func_80800000/func_80800024 flag helpers and also uses func_80016B30 and ca/pod.",
+  "merge_with": [],
+  "rust_notes": "Two actor kinds -> two ActorKind impls sharing a RaceState struct (instead of the unk3C cross-link and both actors calling each other's set-state functions func_80800D14/func_808022E4). unk70_10 state numbers (2..23) -> enum per actor. Camera mode switch (unkFA 0..4) -> small enum driving the camera-pod API. D_80803CD8/D_80803E08 tables (spline control points, trigger points) are static data. Race state packed into game flags -> typed accessor in progress. Consider a shared canary_mary_race module with handcart.c (GGM) and per-world configuration.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which of the two descriptors is the mouse and which Canary Mary is inferred from behaviour (entrypoint_0 block = button-driven racer, entrypoint_1 block = dialog + rubber band). The meaning of func_800D0A9C(4,4)/(0x16,4) gating (category 4 items) is not confirmed. The decomp name 'clockworkmouse' is kept, although the overlay is the whole race."
+ },
+ {
+  "tu": "overlays/ch/coderoombits.c",
+  "summary": "Mayahem Temple Code Chamber controller: the podium/wall actor that explains the chamber (first-time dialog, Cheato instructions), locks the player into egg-aim mode near the podium, and receives egg hits on a 6x5 letter grid (chcoderoombits_entrypoint_1). Typed letters are matched against a table of cheat sequences; a finished code toggles a cheat (core2 cheat table), unlocks a frontend entry, or unlocks all (flags 0xC08-0xC0C). It also animates per-letter glow through map-mesh vertex colour callbacks (glid).",
+  "suggested_name": "code_chamber",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cheats::code_chamber",
+    "functions": "all",
+    "what": "code chamber podium actor, letter-grid hit test, cheat sequence matcher, cheat activation, letter glow vertex colours"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_06A_FTT_MT_CODE_CHAMBER_PODIUM and FLAG_06B_FTT_CHEATO_CODE_CHAMBER_INSTRUCTIONS_GIVEN; ability test func_800C6E38(0x16) = flag 0x103 ABILITY_EGG_AIM; player put in a locked aiming state (func_800F497C/func_800F49D4/func_800F4A8C/func_800F7F98); entrypoint_1 maps a hit position into a 6x5 grid D_808011B8 (cell size 1/0.005882353 = 170 units); func_8080052C walks the sequence table D_808011F4; func_8080077C calls func_800D3F2C (core2/1EAD6C0.c cheat_codes) or _gcfrontend_entrypoint_9, and case 3 unlocks frontend ids 0x20-0x2C, 0x60-0x76, 0x80-0x85 plus GFLAG 0xC08/9/A/C; func_80800B40 tests func_800D3E6C/func_800D3EC8 (cheat unlocked/active) and _gcfrontend_entrypoint_3; func_80800FDC counts active cheats 1..12; glow via _glid_entrypoint_0 with chcoderoombits_entrypoint_2 as vertex callback; dialog ids 0x1140-0x115C (Cheato range, shared with eato/quiz).",
+  "merge_with": [],
+  "rust_notes": "Cheat sequences -> static array of {letters: &[u8], kind: enum CheatAction{Toggle(CheatId), Unlock(FrontendId), UnlockAll}, ...}. Per-sequence progress (s16 array at +0x154) -> Vec<usize>. Letter glow states 0..3 -> enum with timer. The glid vertex-colour callback becomes a closure/trait on the map mesh effect (see Q-5). Interaction with the player's aim lock should go through the player API, not raw func_800F4xxx indices.",
+  "asm_only_functions": [
+   "func_80800D90_chcoderoombits",
+   "R_80801040_chcoderoombits",
+   "R_80801048_chcoderoombits",
+   "R_80801054_chcoderoombits",
+   "R_8080105C_chcoderoombits",
+   "R_80801068_chcoderoombits",
+   "R_80801074_chcoderoombits",
+   "R_8080107C_chcoderoombits",
+   "R_80801088_chcoderoombits",
+   "R_80801090_chcoderoombits",
+   "R_8080109C_chcoderoombits",
+   "R_808010A8_chcoderoombits",
+   "R_808010B4_chcoderoombits",
+   "R_808010C0_chcoderoombits",
+   "R_808010CC_chcoderoombits",
+   "R_808010D4_chcoderoombits",
+   "R_808010E0_chcoderoombits",
+   "R_808010EC_chcoderoombits",
+   "R_808010F4_chcoderoombits",
+   "R_80801100_chcoderoombits",
+   "R_80801108_chcoderoombits",
+   "R_8080111C_chcoderoombits",
+   "R_80801128_chcoderoombits"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800D90 is not decompiled: from its single caller (func_8080052C, arg = letter index - 1, followed by sfx 0xE) it most likely starts the glow animation of one letter cell; it is assigned to the same module. The R_808010xx/R_808011xx entries are .late_rodata float blocks after the code, not functions. The frontend ids passed to _gcfrontend_entrypoint_9 are not named yet."
+ },
+ {
+  "tu": "overlays/ch/coderoomdoor.c",
+  "summary": "The breakable door in front of the Mayahem Temple Code Chamber. On hit message 0x40 it spawns an explosion 100 units in front of itself (ch/exploder); on destruction message 0x90 it emits debris particles, plays a sound and sets game flag 0x366.",
+  "suggested_name": "code_chamber_door",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::interactables::code_chamber_door",
+    "functions": "all",
+    "what": "breakable door actor: hit -> explode, destroyed -> particles, sfx, flag 0x366"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only two functions: ActorInfo getter and a message handler (0x40 -> func_800EE7F8/func_800EF1B8 offset along yaw -100, _chexploder_entrypoint_3(actor,pos,0xF); 0x90 -> func_800BABB8 particle burst, _subaddieaudioquick_entrypoint_2, func_800DA544(0x366)). The world comes from the overlay name next to ch/coderoombits.c (Code Chamber, MT); flag 0x366 is unnamed in gameflags.h.",
+  "merge_with": [],
+  "rust_notes": "A data-driven 'breakable door' kind: message handler -> match on an ActorMessage enum; explosion/debris/sfx parameters as static config. Likely shares a generic BreakableProp implementation with crackarwall.c and crate.c.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag 0x366 is unnamed; it is not checked inside this TU, so the despawn-on-load logic must live elsewhere (ActorInfo flag gate in core2/1EE1510.c func_80108C14). Which attack opens it (in-game: Golden Goliath kick) cannot be seen here."
+ },
+ {
+  "tu": "overlays/ch/collballcontrol.c",
+  "summary": "Hailfire Peaks Colosseum kickball: the match controller (spawns balls of three kinds at random arena positions, round timer and scoring via su/multiscore, intro text, per-player kick setup, round end warp to MAP_12D_HP_KICKBALL_LOBBY), the kickball actors (rise-in, carried, kicked, burst/fade; kinds 0x42/0x43/0x44 with special bursts) and the AI kicker actors that chase and kick balls. All three build on the shared su/kickball overlay, like the MT version ch/stoneballcontrol.c.",
+  "suggested_name": "colosseum_kickball",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::kickball::colosseum",
+    "functions": [
+     "func_80800000_chcollballcontrol",
+     "func_80800040_chcollballcontrol",
+     "func_80800070_chcollballcontrol",
+     "func_8080009C_chcollballcontrol",
+     "func_808000C8_chcollballcontrol",
+     "func_808000F4_chcollballcontrol",
+     "func_80800114_chcollballcontrol",
+     "func_80800138_chcollballcontrol",
+     "func_8080014C_chcollballcontrol",
+     "func_808001B8_chcollballcontrol",
+     "func_808002B8_chcollballcontrol",
+     "func_808006FC_chcollballcontrol",
+     "func_808008FC_chcollballcontrol",
+     "func_80800B5C_chcollballcontrol",
+     "func_80800BF0_chcollballcontrol",
+     "func_80800CF8_chcollballcontrol",
+     "func_80800D60_chcollballcontrol",
+     "func_80800DD8_chcollballcontrol",
+     "func_80801038_chcollballcontrol",
+     "func_808010B8_chcollballcontrol",
+     "func_808010F8_chcollballcontrol",
+     "func_80801108_chcollballcontrol",
+     "func_808011E8_chcollballcontrol",
+     "func_80801350_chcollballcontrol",
+     "func_80801500_chcollballcontrol",
+     "func_80801578_chcollballcontrol",
+     "func_808015D4_chcollballcontrol",
+     "func_80801650_chcollballcontrol",
+     "chcollballcontrol_entrypoint_0"
+    ],
+    "what": "match controller actor: difficulty tables, ball spawning, round flow, scores, player placement, end-of-round warp"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::kickball::colosseum::ball",
+    "functions": [
+     "func_80801764_chcollballcontrol",
+     "func_80801920_chcollballcontrol",
+     "func_80801964_chcollballcontrol",
+     "func_80801A20_chcollballcontrol",
+     "func_808020B0_chcollballcontrol",
+     "func_808020F4_chcollballcontrol",
+     "func_808021D4_chcollballcontrol",
+     "func_80802264_chcollballcontrol",
+     "func_808022F0_chcollballcontrol",
+     "func_80802324_chcollballcontrol",
+     "func_8080237C_chcollballcontrol",
+     "func_808023FC_chcollballcontrol",
+     "func_80802764_chcollballcontrol",
+     "func_808028D0_chcollballcontrol",
+     "func_80802964_chcollballcontrol",
+     "func_808029D8_chcollballcontrol",
+     "func_80802A50_chcollballcontrol",
+     "func_80802AF8_chcollballcontrol",
+     "chcollballcontrol_entrypoint_1",
+     "func_80802CE0_chcollballcontrol",
+     "func_808030D0_chcollballcontrol",
+     "func_80803208_chcollballcontrol",
+     "chcollballcontrol_entrypoint_2",
+     "chcollballcontrol_entrypoint_3",
+     "chcollballcontrol_entrypoint_4"
+    ],
+    "what": "kickball actor (three ActorInfo variants): rise-in, carried by a player, kicked roll with debris, goal/burst particles, contact callback"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::kickball::colosseum::kicker",
+    "functions": [
+     "func_8080324C_chcollballcontrol",
+     "func_808032CC_chcollballcontrol",
+     "func_80803420_chcollballcontrol",
+     "func_80803484_chcollballcontrol",
+     "func_80803D54_chcollballcontrol",
+     "func_80803E18_chcollballcontrol",
+     "func_80803EF4_chcollballcontrol",
+     "func_80803F70_chcollballcontrol",
+     "func_8080405C_chcollballcontrol",
+     "func_80804420_chcollballcontrol",
+     "func_808044F4_chcollballcontrol",
+     "func_8080451C_chcollballcontrol",
+     "func_8080486C_chcollballcontrol",
+     "func_80804A48_chcollballcontrol",
+     "func_80804AA8_chcollballcontrol",
+     "chcollballcontrol_entrypoint_5"
+    ],
+    "what": "AI kicker actor: wander inside the +-720 arena, find nearest ball (ids 0x1A1-0x1A3), chase, kick toward a goal, animations via su/kickball"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Goto _gcgoto_entrypoint_1(0x12D,5) and func_800EA05C()==0x12D (MAP_12D_HP_KICKBALL_LOBBY); 56 calls into overlays/su/kickball.c, which only this TU and ch/stoneballcontrol.c use; controller spawns actors 0x1A1/0x1A2/0x1A3 at func_800DC178(-470,470) (func_808001B8) and kickers look them up with _subaddiefind_entrypoint_0(...,0x1A1/0x1A2/0x1A3); scores via _sumultiscore_entrypoint_2 and _gcstatusDll_entrypoint_11; intro text _chintrotext_entrypoint_1/2, FLAG2_6AD_CURRENTLY_SHOWING_INTROTEXT; player slots driven through func_800F82D4/func_800F832C/func_800F8294 (core2/1ECE0B0.c), so several players can take part; ball kinds via ActorInfo id (unk24>>22) 0x42/0x43/0x44 with particle sprites 0x679/0x67A; section boundaries follow the ActorInfo getters entrypoint_0 (controller), entrypoint_2..4 (balls), entrypoint_5 (kicker).",
+  "merge_with": [],
+  "rust_notes": "Three actor kinds -> three ActorKind impls in one minigame module, with su/kickball as the shared kickball library (kickball::common) also used by stoneballcontrol (MT). Ball kind checks on ActorInfo id -> enum BallKind. State numbers -> enums. Difficulty tables D_80804CB4/D_80804CF0/D_80804D68 indexed by round -> static config. func_800136E4/func_800137AC/func_800137C4 (unresolved, core1 asm sin/cos-like helpers) -> bt_core::math.",
+  "asm_only_functions": [
+   "func_808002B8_chcollballcontrol"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808002B8 (0x444 bytes) is not decompiled; by position between ball spawning (func_808001B8) and the controller update (func_808006FC) it is assigned to the controller, probably its init or per-round setup. Which ball kind is fire/ice/normal is not confirmed. Whether this overlay also serves the multiplayer kickball mode (MP maps) is not checked; only the HFP lobby id appears."
+ },
+ {
+  "tu": "overlays/ch/colldoors.c",
+  "summary": "The three doors of the Hailfire Peaks Colosseum kickball area: variant 0x33/0x34/0x35 watches flags 0x577/0x368/0x369; when the flag becomes set the door waits 1.5 s, unlocks frontend entry 0x6E/0x6F/0x70 and slides up 250 units with a looping sound. If the flag is already set at load, it starts open.",
+  "suggested_name": "colosseum_doors",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::colosseum_doors",
+    "functions": "all",
+    "what": "flag-driven sliding doors (init, update state machine, ActorInfo)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Variant via unk74_7 (0x33..0x35) -> func_800DA298(0x577/0x368/0x369); rise of 250 units at 150 units/s (func_800D8FF8 delta time); _subaddieaudioloop_entrypoint_4 loop sound; _gcfrontend_entrypoint_9(0x6E..0x70) as also used by credits.c/coderoombits.c for unlocks. World from the 'coll' prefix shared with ch/collballcontrol.c (Colosseum kickball, MAP_12D_HP_KICKBALL_LOBBY); the flags themselves are unnamed.",
+  "merge_with": [],
+  "rust_notes": "Generic 'door opens when flag set' kind with per-variant config {flag, unlock_id}; three states -> enum Closed/Opening/Open.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flags 0x577/0x368/0x369 and frontend ids 0x6E-0x70 are unnamed; they look like 'kickball round N won' and the matching minigame-replay unlocks, which would tie the doors to the three kickball rounds. If confirmed, this could live next to the kickball minigame instead of interactables."
+ },
+ {
+  "tu": "overlays/ch/conga.c",
+  "summary": "Conga the ape as a Witchyworld NPC who holds a Big Top ticket (model 0x4E2 = inventory item 0x4D). His dialog depends on whether the player has Airborne Egg Aiming and Grenade Eggs; when hit the right way he hands over the ticket (flag 0x4A) and may start a timed sequence. He deflects the player and has expression/dialog-camera support.",
+  "suggested_name": "conga",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::conga",
+    "functions": "all",
+    "what": "Conga NPC: init/despawn rules, update state machine, dialog choice, held ticket item, messages"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_subaddieitem_entrypoint_0(...,0x4E2,...) and core2/1EAAD80.c func_800D1B34 maps model 0x4E2 -> item 0x4D; ch/bigtopticket.c increments the same item 0x4D on pickup; func_800D1824/func_800D1A04(0x4D) item counter; ability tests func_800C6E38(0x1B)=flag 0x108 AIRBORNE_EGG_AIM and func_800C6E38(0x2D)=flag 0x11A EGGS_GRENADE choose dialog 0x1112/0x10FF/0x1113; dialog ids 0x10B0-0x1113 interleave with the ids used by Witchyworld overlays (starspinner, inflatableboss, burgerstand, balloonburst, dodgemcontrol, madamegrunty, hoopswoop, cablecar); flags 0x17F (FLAG_17F_RETRY_BOSS_MR_PATCH, despawn rule), 0x9C, 0x4A; _sudeflect_entrypoint_0 radius 150/175.",
+  "merge_with": [],
+  "rust_notes": "States 1..5 -> enum. Dialog-id choice tables -> match on (has_airborne_aim, has_grenade_eggs). Held-item component (su/baddie/item) -> shared HeldItem component. The globals D_808006FC/FE (dialog option ids) become fields.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World is inferred from item 0x4D (Big Top ticket) and the dialog-id range, not from a map id check. The exact meaning of flag 0x9C (despawn) and the func_80101180(0x46E,7,0)/func_80101180(0x13C,10,0) broadcasts is unknown."
+ },
+ {
+  "tu": "overlays/ch/crackarwall.c",
+  "summary": "A cracked arch wall that can be broken: its placement parameter is a game flag. If the flag is set at load it removes itself; when broken it sets the flag and spawns an explosion (ch/exploder); on destruction it emits debris particles and a sound.",
+  "suggested_name": "cracked_arch_wall",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::cracked_arch_wall",
+    "functions": "all",
+    "what": "breakable wall message handler and ActorInfo"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Message handler only: 0x95 -> func_800DA298(placement>>7) then func_800FFAB0 (despawn); 0x40 -> func_800DA544(flag), _chexploder_entrypoint_3(actor,pos,12); 0x90 -> func_800BABB8 particles scaled by actor scale, func_800C4AF0 sound. The flag comes from the placement data (u16 at +0x76 >> 7), so the same kind can be placed in several maps.",
+  "merge_with": [],
+  "rust_notes": "Same shape as coderoomdoor.c and crate.c: a BreakableProp kind configured with a flag from placement data; handler -> match on ActorMessage.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which maps place it is not visible in the code; 'global' is chosen because the flag is a placement parameter."
+ },
+ {
+  "tu": "overlays/ch/crashmat.c",
+  "summary": "A crash mat that plays a sound (sfx 0x599C5699) once when the main player steps onto it, with a 0.5 s cooldown.",
+  "suggested_name": "crash_mat",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::crash_mat",
+    "functions": "all",
+    "what": "step-on sound trigger actor"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_plsu_entrypoint_3(marker) (overlays/pl/su.c) returns the index of the player standing on this marker or -1; the update plays func_800C3F48(0x599C5699) when player 0 newly stands on it and the countdown func_800D90A4(&unk58) has run out; unk64_20 remembers the 'standing' edge.",
+  "merge_with": [],
+  "rust_notes": "Tiny kind: edge detection on 'player 0 standing on me' plus cooldown timer. Note the C tests !index, so only player slot 0 triggers it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which maps use it is unknown; it has no world-specific checks."
+ },
+ {
+  "tu": "overlays/ch/crate.c",
+  "summary": "Breakable crate. Its placement parameter selects the content: below 0x32 a 'crate opened' flag 0xA40+(0x31-n), 0x33-0x3B a spawned pickup actor from a table (spawned after the break through ch/baddiesetup), 0x39 a collectible via the collectible registry. On break it explodes, sprays splinters, plays sounds, and either despawns or resets to a broken state. Three ActorInfo variants.",
+  "suggested_name": "crate",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::crate",
+    "functions": "all",
+    "what": "breakable crate kinds, content table, deferred content spawn"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800380: flag = 0xA40 + 0x31 - (placement>>7) for placement < 0x32; chcrate_entrypoint_3 spawns func_80108474(table D_8080053C[n-0x32]) for 0x33-0x3B and func_800D1000(6,2,...) (core2/1EA9160.c collectible registry, category 6) for 0x39; break in func_80800104: _chexploder_entrypoint_12, func_800BBCB8 splinters, func_801096C8 hit sparks, two _subaddieaudioquick sounds, _chbaddiesetup_entrypoint_5 deferred spawn; message 0x40/0x90 handler; ActorInfo getters chcrate_entrypoint_0/1/2. No map id checks.",
+  "merge_with": [],
+  "rust_notes": "Content -> enum CrateContent{Flag(GameFlag), Actor(ActorId), Collectible(..)} decoded from placement data. The deferred spawn passes floats as s32 bit patterns through chbaddiesetup; use a typed closure/event. Shares a BreakableProp core with crackarwall.c/coderoomdoor.c.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether 0x39 / func_800D1000(6,2) is a note nest or another category-6 collectible is not confirmed. Flags 0xA40-0xA71 are unnamed."
+ },
+ {
+  "tu": "overlays/ch/credits.c",
+  "summary": "End-credits / character-parade director (maps 0x19C CS_CREDITS and 0x19D CS_CHARACTER_PARADE). It steps through a table of shots (map id + camera node per entry, two tables for credits vs parade), warps between maps with gl/cutDll, fades text in and out, loads name/role strings from the dialog string database and prints them centred with a drop shadow, draws a rotating logo model, and allows skipping with a button. chcredits_entrypoint_1 tells other actors (ch/dippy.c) which shot is running.",
+  "suggested_name": "credits",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::credits",
+    "functions": "all",
+    "what": "credits/character-parade shot sequencer, text loading and drawing, logo model draw, skip handling"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800EA05C()==0x19C/0x19D (MAP_19C_CS_CREDITS, MAP_19D_CS_CHARACTER_PARADE), 0x116 (TDL inside mountain, longer hold) and goto 0x194 (MAP_194_CS_ABOUT_TO_BOB); global state D_80127610 {shot index, mode, start arg}; shot tables D_80801208/D_808012C0 with _glcutDll_entrypoint_24(map,...) warps and camera via _capod_entrypoint_13/21 and func_800A5854 (camera node kind, core2/1E7EE40.c); strings via _gldbstring_entrypoint_0/1/2 with ids 0x1B68/0x1B6F/0x1B86/0x1B88 and func_800E715C (strcpy); text drawn with the bitmap-font printer in core2/1E91790.c (func_800B8E28 etc.), fade rectangle func_800B99CC (core2/1E93280.c); 3D logo via func_800DE498 with asset 0x9A1 and a custom projection (core2/1EBCFC0.c); skip via core1 func_80015ECC; flag 0x650 = credits already seen; caller overlays/ch/dippy.c uses _chcredits_entrypoint_1()==0x61.",
+  "merge_with": [],
+  "rust_notes": "Shot tables -> static arrays of CreditShot{map, camera_node, text_ids}. D_80127610 lives in core2 BSS (D_8012760D+3) and survives map warps: keep it in the session/cutscene state, not in the actor. States 2..8 -> enum. The ActorInfo is defined inline as D_8080159C (raw words + function pointers) -> a static ActorKind impl. Text printing goes through bt_render::sprite text API.",
+  "asm_only_functions": [
+   "R_808011B0_chcredits",
+   "R_808011B4_chcredits",
+   "R_808011B8_chcredits",
+   "R_808011BC_chcredits",
+   "R_808011C0_chcredits"
+  ],
+  "new_module_reason": "",
+  "open_questions": "R_808011B0..R_808011C0 are .late_rodata blocks, not functions. The meaning of mode 2 vs other modes (parade vs credits table) is inferred from the two map ids."
+ },
+ {
+  "tu": "overlays/ch/crusher.c",
+  "summary": "Machinery of the Glitter Gulch Mine Crushing Shed, gated by flag 0x4FB (crusher switched on): the stamping crusher (animation-timed slam with camera shake and rumble, crush volume that hurts/flattens the player, spawns actor 0x386 on message 0x49), three crusher variants with different timing, a rotating part, the conveyor belt that pushes the player, and the on/off switch (ch/swit) - five ActorInfo descriptors.",
+  "suggested_name": "crushing_shed_machinery",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::glitter_gulch_mine::crushing_shed",
+    "functions": "all",
+    "what": "crusher, conveyor belt, rotating parts and power switch of the crushing shed"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Every state machine keys on func_800DA298(0x4FB); func_80800AD4 calls _chswitch_entrypoint_14(arg, FLAG_4FB_UNK); slam at anim 0.9 -> func_800E1610 camera shake (core2/1EBAA10.c) and core1 func_80018820 rumble; func_808003E4 tests the player against the crush box and calls func_800904C8(0x59) (player hurt/state); func_808008FC moves the player along -x (144 or 504 units/s) while on the belt via func_800907C0; message 0x49 spawns actor 0x386 (func_80108474). World: crusherboulder.c, which shares flag 0x4FB, checks map 0xCB and warps to 0xCB/0xC7 (0xC7 = MAP_C7_GGM_GLITTER_GULCH_MINE; 0xCB is mislabelled MT_KICKBALL_3 in maps.h but is the Crushing Shed); GI's crushers are a separate overlay (ch/factory/crusher.c).",
+  "merge_with": [
+   "overlays/ch/crusherboulder.c"
+  ],
+  "rust_notes": "Five small kinds in one environment module; all read the same 'shed powered' flag -> pass a &Progress query. Crush volume vs player -> world trigger/hazard helper. Timing table D_80800B48[variant][4] -> static config. func_808005C8 decodes variant from placement data (0x32..0x34).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "0x4FB is unnamed; 'shed powered/crusher on' is inferred. Actor 0x386 (spawned on message 0x49) is not identified; it may be the crushed boulder's reward. maps.h names 0xCB wrongly (MAP_CB_MT_KICKBALL_3), which should be fixed in the decomp headers."
+ },
+ {
+  "tu": "overlays/ch/crusherboulder.c",
+  "summary": "The big boulder of the Glitter Gulch Mine Crushing Shed puzzle: outside (map 0xC7) Mumbo's levitate magic (su/mumbofx, ch/mumbo/pad) lifts it, a cutscene warps into the Crushing Shed (map 0xCB), where it drops onto the crusher, rumbles while being ground down (dust and spark particles) and sets the progress flags 0x4FC/0x4FD/0x4FF/0x500, ending in a reward cutscene.",
+  "suggested_name": "crushing_shed_boulder",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::glitter_gulch_mine::crushing_shed",
+    "functions": "all",
+    "what": "levitated boulder actor: Mumbo magic fx, drop and crush sequence, particles, cutscene glue"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EA05C()==0xCB branch; _glcutDll_entrypoint_6(0xCB,0x19) and (0xC7,0x19) (MAP_C7_GGM_GLITTER_GULCH_MINE); 17 calls into overlays/su/mumbofx.c and _chmumbopad_entrypoint_0(1) (Mumbo magic link); flags 0x4FB (shared with crusher.c), 0x4FC, 0x4FD, 0x4FF, 0x500; camera via _capod_entrypoint_13/14/15; dust/sparks via func_800BABB8/func_800BA22C/func_800BBCB8 with sprite 0x9DD; _chglowbo_entrypoint_6 and _sudeflect_entrypoint_0 also used. gameflags.h has FLAG_260_JIGGY_GGM_CRUSHING_SHED and FLAG_3B4_WARP_GGM_OUTSIDE_THE_CRUSHING_SHED, which fits.",
+  "merge_with": [
+   "overlays/ch/crusher.c"
+  ],
+  "rust_notes": "States 2..12 -> enum BoulderState; the progress chain 0x4FC -> 0x4FD -> 0x4FF -> 0x500 -> typed flags. Mumbo magic effect -> shared MumboMagicFx component (su/mumbofx). The draw function rotates around a pivot 150 units up - keep that offset.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of each of the flags 0x4FC/0x4FD/0x4FF/0x500 is inferred from order of use. Why _chglowbo_entrypoint_6 is called (glowbo-like sparkle or reward) is unclear."
+ },
+ {
+  "tu": "overlays/ch/crystalbaddie.c",
+  "summary": "A crystal enemy that idles on a route, waits, then chases the player when they are within 1200 units and visible, rams with an attack collision, returns to its route, and shatters on death (exploder pieces, particles, sound, respawn record).",
+  "suggested_name": "crystal_baddie",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::crystal_baddie",
+    "functions": "all",
+    "what": "route/chase baddie: update state machine, messages, draw, death shatter"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Route following via _subaddierouteDll_entrypoint_1/3/4/5/7; chase via _suchase_entrypoint_1 and _subaddiejoy_entrypoint_9/10; perception func_8010C9B0(pos,1200) and func_8010C500 (core2/1EE5DF0.c); attack collision func_8010C3A8/func_8010B990; death on message 0x90: _chexploder_entrypoint_9/12/14/15, func_800BBCB8, func_80107070 (respawn, core2/1EE06E0.c); footsteps func_80105230. No map id or flag checks.",
+  "merge_with": [],
+  "rust_notes": "Standard baddie: states 1..4 -> enum Idle/Alert/Chase/Return; route component from su/baddie/routeDll; death via shared Exploder helper. Good candidate for a common 'route + chase baddie' trait together with other su/baddie users.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World is not visible in the code (no map ids, no flags); the name suggests a Glitter Gulch Mine crystal creature, but that is a guess. If it turns out to be used in one world only, move it under that world's enemies."
+ },
+ {
+  "tu": "overlays/ch/deflect.c",
+  "summary": "An invisible deflector: it pushes players out of a cylinder (radius = scale * 100) every frame and removes itself once the Grip Grab move is learned. Used to block areas until the move is available.",
+  "suggested_name": "move_gate_deflector",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::deflector",
+    "functions": "all",
+    "what": "invisible push-out barrier gated by an ability"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000: func_800C6E38(0x14) (core2/1EA0690.c: flag 0xED+0x14 = FLAG_101_ABILITY_GRIP_GRAB) -> func_800FFAB0 (despawn); func_80800034: _sudeflect_entrypoint_0(pos, 0, scale*100, 2), flag 2 = push the 8 player slots out (overlays/su/deflect.c); ActorInfo getter.",
+  "merge_with": [],
+  "rust_notes": "Trivial kind: config {radius from scale, required ability}. su/deflect becomes a reusable push-out helper in subsystems::physics (players, camera, eggs by bitmask).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which maps place it is unknown. The ability id 0x14 is hard-coded, so every instance waits for Grip Grab; check whether the placements are all in Mayahem Temple (where Grip Grab is taught) before keeping it global."
+ }
+]

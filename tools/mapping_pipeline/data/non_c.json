@@ -1,0 +1,205 @@
+[
+ {
+  "unit": "boot hasm 0x1000",
+  "kind": "hasm",
+  "segment": "boot",
+  "module": "bt_platform::os",
+  "note": "Entry point / boot stub; replaced by the native executable's main."
+ },
+ {
+  "unit": "boot hasm 0x12A0",
+  "kind": "hasm",
+  "segment": "boot",
+  "module": "bt_platform::os",
+  "note": "Boot-time assembly; N64 start-up, no port."
+ },
+ {
+  "unit": "boot libultra (56 modules)",
+  "kind": "libultra",
+  "segment": "boot",
+  "module": "bt_platform::os",
+  "note": "Boot copy of libultra (threads, PI/DMA, exceptions, TLB, caches). Replaced by the host OS."
+ },
+ {
+  "unit": "build_data",
+  "kind": "bin",
+  "segment": "boot",
+  "module": "bt_rom::verify",
+  "note": "Build date and CRCs of some functions; read for ROM identification only."
+ },
+ {
+  "unit": "assets",
+  "kind": "bin",
+  "segment": "boot",
+  "module": "bt_rom::tables",
+  "note": "The packed asset archive. Read from the user's ROM at run time (R-1)."
+ },
+ {
+  "unit": "unknown2, unknown3",
+  "kind": "bin",
+  "segment": "boot",
+  "module": "bt_rom::tables",
+  "note": "Unidentified ROM blobs; to be identified before porting."
+ },
+ {
+  "unit": "1E2B200",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "bt_core::math",
+  "note": "Angle helpers: mlNormalizeAngle, mlAbsNormalized, sin/cos, an atan2-like func_80013B70. Used by 20+ TUs."
+ },
+ {
+  "unit": "mtx_asm",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "bt_core::math",
+  "note": "mlMtxTranslate, mlMtxScale_xyz; belongs to the matrix stack in mlmtx.c."
+ },
+ {
+  "unit": "memory_asm",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "none::replaced_by_std",
+  "note": "aligned8_memcpy / aligned8_memset."
+ },
+ {
+  "unit": "1E33E20",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "bt_rom::compression",
+  "note": "inflate, inflate_block, huft_build, ...: the rarezip decompressor core."
+ },
+ {
+  "unit": "1E357D0",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "bt_platform::os",
+  "note": "__osGetSR_2."
+ },
+ {
+  "unit": "1E358F0",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "bt_rom::crypt",
+  "note": "cic_send_challenge, cic_read_response, rom_read_word: CIC handshake. Probably not a no-op: overlays/gl/dbDll derives a key stream from the CIC response to decrypt asset type 10 (inferred, the loader entrypoint is still asm). rom_read_word also feeds obfuscated constants (warp pads, silo, Jiggywiggy)."
+ },
+ {
+  "unit": "1E35920",
+  "kind": "hasm",
+  "segment": "core1",
+  "module": "bt_platform::os",
+  "note": "Unnamed low-level assembly next to the CIC code; to be identified."
+ },
+ {
+  "unit": "core1bss1_*.s",
+  "kind": "bss",
+  "segment": "core1",
+  "module": "none::matching_artifact",
+  "note": "BSS placement for byte-matching; the variables belong to the modules that use them."
+ },
+ {
+  "unit": "core1 libultra (149 modules)",
+  "kind": "libultra",
+  "segment": "core1",
+  "module": "bt_platform",
+  "note": "libultra: threads/messages/timers -> os; VI/RSP/RDP (vi*, sp*, dp*) -> gfx_backend; AI (ai*) -> audio_backend; controllers, EEPROM, controller pak, rumble (cont*, eep*, pfs*, motor) -> storage / bt_input backend; sprintf/string/bcopy/ldiv/sqrtf -> std."
+ },
+ {
+  "unit": "n_aspMain",
+  "kind": "microcode",
+  "segment": "core1",
+  "module": "bt_platform::audio_backend",
+  "note": "Audio RSP microcode (n_audio). Emulated by the software mixer; never stored in the repo."
+ },
+ {
+  "unit": "rspboot, gspF3DEX2.NoN.fifo, gspF3DEX2.fifo, gspL3DEX2.fifo",
+  "kind": "microcode",
+  "segment": "core1",
+  "module": "bt_platform::gfx_backend",
+  "note": "Graphics RSP microcode. The GBI it executes is interpreted by the graphics backend; never stored in the repo."
+ },
+ {
+  "unit": "core1data1, core1data1_2, core1data2, rodata",
+  "kind": "data",
+  "segment": "core1",
+  "module": "(owner module)",
+  "note": "Initialised data and constants; each table moves to the module that owns it."
+ },
+ {
+  "unit": "1E5B6F0 (ovl_entrypoint, syscall_handler, ovl_relocate, ovl_shift, ...)",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_platform::overlay",
+  "note": "Overlay trampolines and relocation. Not ported (R-3.6)."
+ },
+ {
+  "unit": "overlay_syscalls",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_platform::overlay",
+  "note": "Syscall trampoline table (one slot per overlay entrypoint). Replaced by direct calls."
+ },
+ {
+  "unit": "1E88110",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_render::model",
+  "note": "func_800AE820, called from the bone matrix list (1E875C0)."
+ },
+ {
+  "unit": "1EB2C90",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_core::math",
+  "note": "func_800D93A0 (f32[4], f32[3]) and neighbours: quaternion helpers used by the pose code."
+ },
+ {
+  "unit": "1EB9DB0",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_render::animation",
+  "note": "func_800E04C0 (keyframe interpolation), func_800E084C; needed by animation evaluation (1EB9940). Port from the assembly."
+ },
+ {
+  "unit": "1ECB9F0",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_core::math",
+  "note": "mlAbsF and small float helpers used by yaw, physics and the math TUs."
+ },
+ {
+  "unit": "1EEFCA0",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_render::model",
+  "note": "Called from the bone matrix list (1E875C0) and the vertex lighting/env-map code (1EE8860)."
+ },
+ {
+  "unit": "1EF0140",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_game::subsystems::progress",
+  "note": "Hand-written assembly: func_801168AC is the step function of the save-file checksum (caller overlays/gl/crc.c). Must be bit-exact."
+ },
+ {
+  "unit": "1EF0820",
+  "kind": "hasm",
+  "segment": "core2",
+  "module": "bt_rom::compression",
+  "note": "Rest of the core2 inflate copy (func_80117248, called from the DEFLATE streamer in 1EBE020)."
+ },
+ {
+  "unit": "core2bss*.s",
+  "kind": "bss",
+  "segment": "core2",
+  "module": "none::matching_artifact",
+  "note": "BSS placement for byte-matching."
+ },
+ {
+  "unit": "core2 data, rodata",
+  "kind": "data",
+  "segment": "core2",
+  "module": "(owner module)",
+  "note": "Initialised data and constants; each table moves to the module that owns it."
+ }
+]

@@ -1,0 +1,496 @@
+[
+ {
+  "tu": "core2/1E6A480.c",
+  "summary": "Player subsystem at PlayerState+0x2C (BaUnknown2C, size 0x1C): each frame looks up which camera/bound volume the player is in (search radius 300, fallback 900 restricted to the previous zone id) and stores the resulting zone id (unk8) plus 'zone found this frame' flags; the player camera controller reads them to choose camera mode.",
+  "suggested_name": "player_camera_zone_tracker",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "player-side tracking of the current camera zone/volume (last stable position, zone index, zone id)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller is core2/1E7D460.c (player camera controller: CAMERA->requestMode/savedMode, func_80110D08 camera calls): func_80090E24 (zone id) feeds func_800A5854/func_800A5904 to choose camera type; func_80090C34 is called from func_800A4B08 each frame. Callees func_800CCDF4/func_800CBBC0/func_800CBB70 live in core2/1EA5180.c, which wraps _gcboundDll entrypoints and 0x1C-byte volume records (field 0x14 = returned id). Last position is refreshed only when stable/flag/state 0xB (func_8009C128 = player position). playerstate.h comments unk2C as 'something with camera'.",
+  "merge_with": [
+   "core2/1E7D460.c"
+  ],
+  "rust_notes": "Tiny struct owned by the player (Option<ZoneId> instead of -1 sentinels). func_80090C00 writes a global byte array D_8012AE98 in 1EA5180 (zone enable table) -> belongs to the zone/bounds resource, not the player. Two copies of func_80090C34 (#ifndef NONMATCHING raw-pointer version and a readable one); port the readable one, they are equivalent.",
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of the 1EA5180 volume system (camera nodes vs generic 'gcbound' zones) is not proven; mode values 1/6 passed to func_800CCDF4 (6 when func_8008E37C, likely underwater/flying) are unclear."
+ },
+ {
+  "tu": "core2/1E6A730.c",
+  "summary": "Player subsystem at PlayerState+0x30 (size 0x18): underwater breath-bubble emitter. Random timers produce bursts of 1, 1-4 or 6-15 bubbles from Banjo's or Kazooie's mouth bone with bubble SFX 0x3ED; func_80091290 is a speed-proportional bubble trail emitter used by the Kazooie torpedo state.",
+  "suggested_name": "player_breath_bubbles",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "player underwater breath/bubble-trail effect driver (spawns fx via fxairbub)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8009FBB0 (1E78BF0) forwards to _fxairbub_entrypoint_1 with the water surface height; particle setup via func_800BA930/BA6B0/BA7C4/BA7FC/BA8F8/BA22C (1E93440 particle emitter API). func_80091110 runs only when func_800F40EC(player)==2 (submerged; same test used in 1ECD170 for underwater) and is gated in 1E72180 update by game flag FLAG2_6B5. Bone helpers func_80092E5C/func_80092DE4 (bone 5/8 of the player model, 1E6B900). Random intervals via func_800DC178/func_800DC0C0 (random range). Callers: 1E72180 (init/free/update), overlays/bs/kaz/torpedo.c (func_80091290, func_800910BC), overlays/bs/wim.c (mode setter func_800910BC).",
+  "merge_with": [],
+  "rust_notes": "Pure gameplay-side effect spawning; owns no rendering. Mode byte unkE: 2 = Kazooie mouth only, 3 = single bubble, 4 = disabled -> enum. func_80090E48 reads an uninitialised local ((local_1[0]==0)*0), result is always 0 -> pass 0. Uses frame delta (func_800D8FF8) and RNG; port with injected RNG for determinism.",
+  "new_module_reason": "",
+  "open_questions": "Exact purpose of game flag 0x6B5 gating the update (possibly 'bubbles enabled' / not in cutscene) is unknown."
+ },
+ {
+  "tu": "core2/bastatetimer.c",
+  "summary": "Per-player list of 10 countdown timers (now/prev pairs plus a 'pause when not controllable' flag) at PlayerState+0x3C: get/set/clear, isActive/isDone/isAt edge test, and a per-frame update that counts down by frame delta and clamps at 0.",
+  "suggested_name": "player_state_timers",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "player state timer list (10 countdowns)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Named functions; struct BaStateTimerList in overlays/ba/statetimer.h; init/free/update called from the player lifecycle in core2/1E72180.c; used by many bs states (overlays/bs/kaz/stilt.c) and player code (1E700B0 timer 7 = ledge re-grab cooldown, 1E72180 timers 2/3 read for shoe/persistent state). Delta from func_800D8FF8; pause condition func_800F424C.",
+  "merge_with": [
+   "overlays/ba/timer.c"
+  ],
+  "rust_notes": "[Countdown; 10] indexed by an enum. Generic countdown logic can be a bt_core::time Countdown type. IMPORTANT: the matching (#ifndef NONMATCHING) bastatetimerlist_init sets unk8 = (i==2 || i==3) (timers 2 and 3 freeze while the player is not controllable), but the NONMATCHING 'readable' version sets 0 for all; port the matching behaviour. isAt(t) = crossed threshold this frame (now < t <= prev).",
+  "new_module_reason": "",
+  "open_questions": "Names of the 10 timer ids are mostly unknown."
+ },
+ {
+  "tu": "core2/bakey.c",
+  "summary": "Per-player button layer at PlayerState+0x40 on top of the controller reader (core2/1E965B0): pressed/held/released/newlyReleased, hold/release frame counts, stick, controller index, plus a per-button lock state (0 free, 1 locked, 2 locked until released) that suppresses input after state changes or when the control-mask bit 0x40 is off.",
+  "suggested_name": "player_buttons",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "player button state / lock layer (bakey)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Named functions (bakey_*), BaKey struct in overlays/ba/key.h (state[14], prev_state[14], u32 lock bitfield unk4). All raw reads delegate to func_800BCxxx in core2/1E965B0.c (controller abstraction, created by func_800BD0DC(2)). bakey_update consults func_80091E80(self,0x40) (input-enable bit of the control mask stack in 1E6B700). Called by ~35 overlays/bs/* states, bainput.c, bastick.c, 1ECE0B0.c.",
+  "merge_with": [
+   "core2/bainput.c",
+   "core2/bastick.c"
+  ],
+  "rust_notes": "Game-agnostic part (pressed/held/counts) belongs in bt_input; this layer only adds per-player lock semantics and should hold a handle/index to a bt_input controller instead of a heap pointer (free/defrag functions disappear). bakey_getBitfield returns true when all 14 buttons are locked (mask 0x3FFF). Several bakey_func_* names still unknown.",
+  "new_module_reason": "",
+  "open_questions": "Meaning of unk9 (set by overlays/ba/bykaz.c, forces locking) and of the bakey_func_8009191C/80091940 controller calls (likely set hold/repeat thresholds) is unclear."
+ },
+ {
+  "tu": "core2/1E6B700.c",
+  "summary": "Two tiny player subsystems: (1) PlayerState+0x48: a byte stack of capability masks (push/pop/test top) initialised to 0x7F; bits gate draw (0x1), movement/physics (0x2), collision (0x4), animation (0x10), the whole update (0x20) and button input (0x40). (2) PlayerState+0x4C: a one-byte death-sequence state; when a death is signalled it waits until no cutscene is active, then sets a global flag, broadcasts actor message 0x96 and, if nobody intercepts it, runs the respawn/game-over routine func_800A05DC.",
+  "suggested_name": "player_control_mask_and_death_trigger",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80091E10",
+     "func_80091E18",
+     "func_80091E20",
+     "func_80091E48",
+     "func_80091E6C",
+     "func_80091E80"
+    ],
+    "what": "capability mask stack (push/pop/test) gating player update/draw/input"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80091EA0",
+     "func_80091EA8",
+     "func_80091EC8",
+     "func_80091EF0",
+     "func_80091F30",
+     "func_80091F74",
+     "func_80091FE4"
+    ],
+    "what": "deferred death trigger state machine (wait for cutscene end, then respawn/game over)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Mask bits as used in 1E72180.c: func_80091E80(p,0x20) wraps the whole update, 0x2 wraps roll/physics, 0x10 baanim_update, 0x1 gates draw (func_80098BA8 -> func_80092444); 1E6F080 collision checks bit 4; bakey/bainput check 0x40. Push/pop used by overlays/bs/silowait.c, firstp.c, babykaz.c and 1ECE0B0. Death part: func_80091EF0 called from overlays/ba/sudie.c (death); func_80091FE4 = !func_800DB9B0 (commented 'Is in a cutscene', FLAG2_641_CUTSCENE_STORAGE_ACTIVE); func_80101238 iterates actors sending message 0x96; func_800A05DC (1E78BF0) handles respawn/game over.",
+  "merge_with": [],
+  "rust_notes": "Mask stack -> Vec<PlayerCaps> with bitflags; no overflow check in the original (unbounded byte index into a 4-byte struct!) -> use a bounded Vec and assert. Death state -> enum {Idle, Armed, WaitCutscene, Fire}. func_80091EC8 is mis-decompiled (writes via s32* arithmetic); semantics: reset then set state 1.",
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of states 1/2 of the 0x4C byte and of the global D_801354FC set by func_800F9104(1). Whether bit 0x8 of the mask is used anywhere."
+ },
+ {
+  "tu": "core2/1E6B900.c",
+  "summary": "Large TU containing two player subsystems. (1) PlayerState+0x50 (size 0x118): the player model component - current model asset id, anim-ctrl, bone position queries, yaw/roll/pitch/scale/alpha/colour tint (invisibility fade), model swap on transformation, distance/memory-based model variant per map (model 0x607 table), a secondary model slot (first-person/duo view), a companion actor (0x215), matrix build, and the draw routines. (2) PlayerState+0x64 (size 4): egg ammo selection - per-mode egg lists, cycling with R, HUD egg display, unlimited-egg timer (batimer 0xD) and egg-availability checks via gcegg.",
+  "suggested_name": "player_model_and_egg_select",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80092010",
+     "func_80092018",
+     "func_800920C8",
+     "func_800920F0",
+     "func_8009216C",
+     "func_800921E0",
+     "func_80092224",
+     "func_80092234",
+     "func_8009224C",
+     "func_80092258",
+     "func_8009239C",
+     "func_800923A8",
+     "func_80092444",
+     "func_8009272C",
+     "func_80092738",
+     "func_80092744",
+     "func_80092750",
+     "func_80092778",
+     "func_800927C4",
+     "func_80092864",
+     "func_80092880",
+     "func_80092898",
+     "func_80092A1C",
+     "func_80092AA4",
+     "func_80092AB0",
+     "func_80092AD8",
+     "func_80092B04",
+     "func_80092B80",
+     "func_80092B8C",
+     "func_80092BC4",
+     "func_80092BD0",
+     "func_80092BDC",
+     "func_80092BE8",
+     "func_80092BF4",
+     "func_80092C00",
+     "func_80092C24",
+     "func_80092C48",
+     "func_80092C6C",
+     "func_80092C90",
+     "func_80092CDC",
+     "func_80092D18",
+     "func_80092D44",
+     "func_80092D9C",
+     "func_80092DC0",
+     "func_80092DE4",
+     "func_80092E08",
+     "func_80092E2C",
+     "func_80092E50",
+     "func_80092E5C",
+     "func_80092E80",
+     "func_80092EA4",
+     "func_80092EB0",
+     "func_80092EBC",
+     "func_80092EC8",
+     "func_80093070",
+     "func_8009312C",
+     "func_8009316C",
+     "func_800931AC",
+     "func_80093230",
+     "func_8009328C",
+     "func_800932BC",
+     "func_800932CC",
+     "func_80093300",
+     "func_8009332C",
+     "func_8009333C",
+     "func_80093360",
+     "func_80093370",
+     "func_8009337C",
+     "func_80093388",
+     "func_80093448",
+     "func_800934C4",
+     "func_80093504",
+     "func_80093528",
+     "func_80093584",
+     "func_8009359C",
+     "func_800936CC",
+     "func_800936D8",
+     "func_800936E8",
+     "func_800936F4",
+     "func_80093700",
+     "func_8009370C",
+     "func_80093738",
+     "func_8009375C",
+     "func_80093864",
+     "func_80093AB8",
+     "func_80093DF4",
+     "func_80093E18",
+     "func_80093ECC",
+     "func_80093F30",
+     "func_80093F7C",
+     "func_80093FD4",
+     "func_80094070",
+     "func_800941C8",
+     "func_800942D0"
+    ],
+    "what": "player model component: model/anim asset slots, bone position queries, transform/scale/alpha/tint, model variants (per-map + distance/heap LOD), companion actor, draw path"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80094340",
+     "func_80094348",
+     "func_80094370",
+     "func_80094390",
+     "func_80094430",
+     "func_800944E0",
+     "func_800944F8",
+     "func_80094510",
+     "func_80094538",
+     "func_80094574",
+     "func_80094644",
+     "func_800946C4",
+     "func_800947EC",
+     "func_80094824",
+     "func_80094864",
+     "func_800949BC",
+     "func_80094A10",
+     "func_80094AB4",
+     "func_80094B14",
+     "func_80094BC0",
+     "func_80094C0C",
+     "func_80094C64",
+     "func_80094C88",
+     "func_80094D04",
+     "func_80094DA8",
+     "func_80094E40"
+    ],
+    "what": "egg ammo selection: egg list per mode, cycle on R, HUD egg item, unlimited-egg timer"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Model part: getSize 0x118; draw func_80092444 is gated by mask bit 0x1 in 1E72180 and calls the model draw API (func_800DE448, func_800DF72C/DF47C/DF5D8 in 1EB5E70, model ids via func_800D674C/func_800D70F8 in 1EAF950, anim ctrl func_8008C200/baanim_getAnimCtrlPtr); bone lookups func_800921E0(p, 1..0xA) used by bs/ba overlays (mouth bones for 1E6A730); alpha uses _bainvisible_entrypoint_2; 0x607 (Banjo-Kazooie model) per-map table D_80117DF0 + camera-distance thresholds D_80117DD0 and heap check func_8001BDAC>=0x32000 choose a model variant; companion actor 0x215 spawned via _chbaddiesetup_entrypoint_5. Egg part: getSize 4, PlayerState+0x64, R-button tap via bainput_func_80097C7C, _gcegg_entrypoint_5/6 (egg type availability), HUD calls func_800D1824/func_800D27C8, unlimited timer _batimer 0xD with sfx 0x1CD and counter func_800D2498(0x105,..); callers overlays/bs/beggass, begghead, kaz/eggass, kaz/egghead, kaz/crouch.",
+  "merge_with": [
+   "core2/1E79FD0.c",
+   "core2/1E71B00.c"
+  ],
+  "rust_notes": "Split into two Rust files (player::model, player::eggs). Model: s16/u8 asset handles allocated from the asset cache (func_800ADFE0/func_800AE020) -> owned handles with Drop; draw callbacks passed as fn pointers to the renderer (func_800DF47C(func_80092234, p)) -> closures/trait. Many tiny getters/setters become struct fields. The heap-free check (func_8001BDAC) to pick a high-detail model is an N64 memory trick that can be dropped (always allow). Egg list tables D_80117E30/E3C are static data -> const arrays.",
+  "new_module_reason": "",
+  "open_questions": "Role of the secondary model slot at +0x90 (first-person hands vs. split-up Kazooie) and of the companion actor 0x215 (shadow/marker?) is not confirmed. Egg ids per list index not mapped."
+ },
+ {
+  "tu": "core2/1E6E760.c",
+  "summary": "Player subsystem at PlayerState+0x74 (size 0x1C): per-ground-medium (5 media) override of the physics traction/acceleration factor; func_80094E98 returns the override for the player's current medium if enabled, else the default from the global table D_8011B964.",
+  "suggested_name": "player_medium_traction_override",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "per-medium physics factor override (used by player physics)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80094E78 calls func_800964D0 (1E6F080: collision field 0xA8, the current medium 1..4 set by func_80096254: air/ground/water/special surface). Default value func_800D8840(i) reads f32 at D_8011B964 + i*8 (1EB2130). Only real consumer is core2/baphysics.c, which multiplies velocity blending by func_80094E98. Init (func_80094F38, clear 5 flags) called from the 1E72180 player init.",
+  "merge_with": [
+   "core2/baphysics.c"
+  ],
+  "rust_notes": "[Option<f32>; 5] indexed by a Medium enum; trivial. The default table belongs to static physics config data.",
+  "new_module_reason": "",
+  "open_questions": "Which states call func_80094F14 to set an override is not visible (overlays undecompiled); exact semantic of the value (traction vs acceleration) is inferred from baphysics usage."
+ },
+ {
+  "tu": "core2/1E6E870.c",
+  "summary": "Player subsystem at PlayerState+0x78 (size 0x20): 4-channel eyelid/blink animator. Each channel has a duration and a state (1 close, 2 hold, 3/4 open, 5 close-and-stay) and drives a 0..1 value; channels 0/1 write the Banjo/Kazooie eyelid values in the model-params struct at PlayerState+0x138, which the model code turns into eye texture frames.",
+  "suggested_name": "player_eye_blink",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "eyelid/blink animation channels feeding model params"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Channels 0/1 read/write via func_800A0C2C/0C38 and func_800A0D74/0D84 = floats 0 and 4 of PlayerState+0x138 (1E79FD0); 1E79FD0 func_800A0714 maps value0/value1 through func_800F1214(v,1,8) to model part selectors 52/53/56/57 for models 0x607/0x608 (eye frames). func_8009514C (duration 0.09, state 5) and func_800951B4 (0.034, state 4) called from ow/die/snooze/timeout/tnt/still states in overlays/bs; func_800950FC called from anim-event code 1E6A190. Update func_800951F4 is in the 1E72180 player update loop.",
+  "merge_with": [
+   "core2/1E79FD0.c"
+  ],
+  "rust_notes": "Small fixed array of tween channels -> [EyeChannel; 4] with an enum state; channels 2/3 are no-ops in this game. Frame-delta driven.",
+  "new_module_reason": "",
+  "open_questions": "Whether channels are truly eyelids (vs. other facial blend) is inferred from the part selectors; channels 2 and 3 are unused."
+ },
+ {
+  "tu": "core2/1E6EC70.c",
+  "summary": "Player subsystem at PlayerState+0x7C (size 0x18): fall-height tracker. Records the last position where the player was stable/in water/in special states, and computes the fall distance against a threshold table (s16 height, u8 damage type, u8 amount), with +1000 tolerance for one transformation/ability; landing code reads the resulting fall damage.",
+  "suggested_name": "player_fall_damage",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "fall height tracking and fall-damage lookup"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80095388 walks table D_80117E60 of {s16 threshold, u8, u8} entries terminated by negative threshold and compares 'threshold+1000+bonus < fall height'; func_800953E0 adds 0x3E8 when func_800A3274()==10 (transformation id) and func_8009E71C(p,0x13). func_8009561C resets the reference height when player_isStable, func_800F40EC (water) or states 0xBE/0x15C. func_800954E8 (returns damage, zero type when func_800D3E40(3)) is used by core2/1E66990.c and overlays/bs/bbuster.c; func_80095588 used by overlays/bs/bflap.c.",
+  "merge_with": [],
+  "rust_notes": "Fall table is static data -> const slice of structs. Reference Y stored as part of a full position (func_8009C128 writes 3 floats into the struct start).",
+  "new_module_reason": "",
+  "open_questions": "Meaning of mode byte unkC (1 normal, 2/3 reset) and of the two u8 columns of D_80117E60 (damage amount vs. reaction type) is inferred; table contents not inspected (data not extracted)."
+ },
+ {
+  "tu": "core2/baflag.c",
+  "summary": "Per-player boolean flag array (0x42 bytes) at PlayerState+0x80 with set/clear/isTrue/isFalse/clearAll.",
+  "suggested_name": "player_flags",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "player transient flag set (BaFlagId)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Named functions; BaFlag/BaFlagId in overlays/ba/flag.h (HAS_FLAPPED, ON_FLIGHT_PAD, TOUCHING_TURBO_TRAINERS, ...); used by ~30 bs state overlays and player core TUs (1E66990, 1E72EA0, 1E78BF0, 1E6F080 clears flags 1/2 every frame).",
+  "merge_with": [],
+  "rust_notes": "Replace byte array with a bitflags/bitset (bt_core::collections) keyed by an enum; clearAll starts at id 1 (id 0 unused).",
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "core2/1E6F080.c",
+  "summary": "Player collision component at PlayerState+0x94 (size 0xAC): owns a floor/ground-info object, collision radius/height, collision flags and mode, and per frame sweeps the player against world geometry (mode 1/3/4/9 normal, 5 climbing clamp, 7 ledge, 8 alternate, 10 hit-spline), derives the current medium (air/ground/water/special surface), water-surface clamping, stood-on actor notification (message 0x91) and many floor/water/normal getters.",
+  "suggested_name": "player_collision",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "player collision/ground-contact component (sweep, medium, floor & water queries)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "LocalCollision struct at +0x94 (floor ptr, radius/height 80/35 target and current, hit flags, triangle copy, position/previous/delta, mode9C). Sweep via func_800D4584 and floor object API func_800C5A38/C670C/C6784/C67D8/C68E8 (1E9F060); gated by mask bit 4 (func_80091E80) and func_8008E454. Modes dispatch to func_800978A4 (ledge, 1E700B0), func_80095798 (climb clamp using 1E71B00 getters), _bahitspline. Medium written by func_80096254 (1 air, 2 ground, 3 water, 4 surface type 0x18) and read by 1E6E760. Very wide caller set: baphysics, 1ECD170, 1ECE0B0, 1E7B250, many bs overlays (fly, glide, torpedo, ledge, swim).",
+  "merge_with": [
+   "core2/1E700B0.c"
+  ],
+  "rust_notes": "Function-pointer fields at +0xC/+0x10 (func_80095A6C/func_80095A64 callbacks) -> trait/closure. Mode -> enum CollisionMode with match. Floor object is heap-allocated and defragged (func_80096728/func_800C5BC4) -> owned struct, defrag disappears. File was split from 1E700B0 only for byte-matching (.rodata boundary); in Rust the split is by concern (collision vs ledge).",
+  "new_module_reason": "",
+  "open_questions": "Mode numbers 1/3/4/8/9 are not named; func_800D4584 internals (in 1EADCF0?) belong to world::spatial and were not inspected."
+ },
+ {
+  "tu": "core2/1E700B0.c",
+  "summary": "Ledge detection/grab component at PlayerState+0x98 (size 0x28): fetches nearby collision triangles, finds the nearest near-vertical wall edge crossing the player's forward probe, checks headroom and floor with ray/sphere tests (flags 0x420025), stores ledge direction/position/hang offset, and in collision mode 7 keeps the player attached to the ledge.",
+  "suggested_name": "player_ledge_grab",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "ledge detection probes and ledge-hang collision mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers overlays/bs/ledge.c (func_800974FC, func_80097524, func_80097530), core2/1E66990.c (func_800976DC = 'can grab ledge' check, uses state timer 7 as cooldown via bastatetimer_isActive/set 0.2f) and 1E6F080 (mode 7 enter/exit/update). Geometry: func_800BED70 (triangles in AABB into D_80126D20, max 15, normal threshold 0.98), func_800BEE40, ray func_800C6A7C and sphere func_800C6C94 with collision mask 0x420025; wall normal threshold 0.028..0.98 on Y.",
+  "merge_with": [
+   "core2/1E6F080.c"
+  ],
+  "rust_notes": "Uses global scratch buffers D_80126D20 (triangle list) and D_80126E30 (hit list) -> local Vec/arrayvec. The generic 'edge vs. probe-plane intersection' helpers (func_800967C8, func_80096ACC) could live in bt_core::math or world::spatial if reused elsewhere.",
+  "new_module_reason": "",
+  "open_questions": "Meaning of states 2..5 written to LocalState.state (failure reasons: no wall, no ledge, ceiling, floor) inferred only."
+ },
+ {
+  "tu": "core2/bainput.c",
+  "summary": "Player action-intent layer (PlayerState+0xA4): translates button presses from bakey plus ability/state predicates into intents (beak barge, beak bust, first-person enter/exit, camera rotate, shoot/poop egg, feathery flap, flap flip, dive with cooldown, egg cycle tap on R, trot, wonderwing...), with per-intent enable bits.",
+  "suggested_name": "player_action_input",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": "all",
+    "what": "button-to-action intent mapping with enable bits and dive cooldown"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Named functions (bainput_should_*), BaInput struct in overlays/ba/input.h; uses bakey_pressed/held/heldCount/newlyReleased, ability checks func_800C6E38(0x22/0x1D), move predicates func_8008D0A0.. (1E66990), mask bit 0x40, baflag HAS_FLAPPED/HAS_PECKED; _suinv_entrypoint_0 (inventory) for the Z action. Callers: bs overlays, 1E7D460 (camera), 1E78BF0, 1E6B900 (egg cycle).",
+  "merge_with": [
+   "core2/bakey.c",
+   "core2/bastick.c"
+  ],
+  "rust_notes": "Pure query functions -> methods on a PlayerInput view; enable bits -> bitflags; the BaInputId enum is incomplete. Game-specific, so it stays in the player crate rather than bt_input::mapping.",
+  "new_module_reason": "",
+  "open_questions": "Several bainput_func_* intents unnamed (R hold-count thresholds 7/9 frames, Z-held with ability 0x22)."
+ },
+ {
+  "tu": "core2/1E71B00.c",
+  "summary": "Two player subsystems: (1) PlayerState+0xAC (size 0x30): bone pose overrides applied to the Banjo-Kazooie models 0x607/0x608 during animation (angles for bones 0x2C-0x2E/0x3D, rotation/scale of bone 0x3C, scale factor on bone 0x6C). (2) PlayerState+0xE0 (size 0x34): climb target - bottom/top points, radius, type and flags of the pole/tree the player can climb, a re-grab cooldown, a cube-search for climbable props, and a per-frame check that triggers the climb interrupt when the climb ability is known.",
+  "suggested_name": "player_bone_overrides_and_climb",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80098210",
+     "func_80098218",
+     "func_80098408",
+     "func_80098480",
+     "func_80098494",
+     "func_800984CC",
+     "func_800984F0",
+     "func_80098520"
+    ],
+    "what": "bone pose override hook for player models (called from baanim)"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80098530",
+     "func_80098538",
+     "func_80098590",
+     "func_800985B8",
+     "func_800985C4",
+     "func_80098610",
+     "func_8009861C",
+     "func_80098628",
+     "func_80098634",
+     "func_80098640",
+     "func_8009864C",
+     "func_80098658",
+     "func_80098730",
+     "func_80098778",
+     "func_800987CC",
+     "func_80098840"
+    ],
+    "what": "climb target (pole/tree bottom, top, radius, type, cooldown, climb interrupt)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Bone part: func_80098218 is called only from core2/baanim.c and uses func_800DFFDC/DFFA0/DFF64/DFC20 (set bone rotation/scale/get) on model ids from func_80092B80 (player model id) 0x607/0x608. Climb part: matches BK climb.c layout (climbSet with equality test on position, getters for bottom/top/radius); func_800987CC decrements cooldown and, if a climb was offered and func_800C6E38(5) (ability 5 = climb in BK numbering) is set, calls func_8009E7C8(p,0xC) (state interrupt); 1E6F080 mode 5 clamps the player between func_800985B8 (bottom y) and func_8009864C (top y) and faces the pole; setters func_80098730/80098778 called from 1ECE0B0, getters from baphysics.",
+  "merge_with": [
+   "core2/1E6B900.c",
+   "core2/1E6F080.c"
+  ],
+  "rust_notes": "Bone override part belongs next to the player model (closure/hook passed to the animation evaluator). Climb part is a plain struct; type byte 0x2E (0/1/2) -> enum. _gccubesearch/_gspropctrl calls go to the world/prop system (overlay) -> trait calls.",
+  "new_module_reason": "",
+  "open_questions": "Which states set the bone overrides (aiming? backpack?) is not visible; meaning of climb flags 0x2D/0x2F and type 2's extra float (0x30) unknown."
+ },
+ {
+  "tu": "core2/1E72180.c",
+  "summary": "Player lifecycle orchestrator (PlayerState+0xB8, size 0xC: deferred callback, arg, initialized flag) that calls init, free, per-frame update (with mask-stack and active-subsystem gating), draw and defrag of all ~60 player subsystems in fixed order; plus a world-bounds component (PlayerState+0xBC, size 0x1C) that loads per-map bounds and kills/respawns the player (or triggers special handling) when leaving them.",
+  "suggested_name": "player_lifecycle_and_world_bounds",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80098BA0",
+     "func_80098BA8",
+     "func_80098BE0",
+     "func_80098C48",
+     "func_80098E64",
+     "func_8009919C",
+     "func_800991B0",
+     "func_80099544"
+    ],
+    "what": "player subsystem orchestration: init/free/update/draw/defrag order, deferred callback"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_80098890",
+     "func_80098898",
+     "func_800989E4",
+     "func_80098B4C",
+     "func_80098B5C"
+    ],
+    "what": "out-of-world-bounds check (per-map bounds table, void-out handling)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80098C48/func_80098E64/func_800991B0/func_80099544 are called from core2/1ECD170.c (player object create/destroy) and call every ba* init/free/update (bakey_init, bainput_init, baflag_clearAll, bastatetimerlist_init, baanim_*, _bashoes/_bamum/_bahold/... overlay entrypoints); update gated by func_80091E80 bits 0x20/0x2/0x10 and optional subsystems by func_8009AD78(p,id); free also saves persistent player state (func_8009EAD0/EB0C/E9D8, transformation id func_800A3274). Bounds: func_80098898 reads map bounds via func_800BED18 and adjusts by per-map table D_80117EC0 keyed by func_800EA05C (map id); func_800989E4 tests func_800EFED0(pos inside box) and calls func_800A05DC (respawn/death), func_800F7B9C, or _gcfrontend_entrypoint_12; func_80098B4C is used by overlays/bs/drone/falldie.c to disable it.",
+  "merge_with": [
+   "core2/1ECD170.c"
+  ],
+  "rust_notes": "Hard-coded init/update order is semantically important (keep a single explicit update fn rather than a dynamic registry). Optional overlay subsystems (_ba*_entrypoint_N) become Option<Box<dyn PlayerSubsystem>> or enum-gated modules; defrag functions vanish. Deferred callback (fn ptr + s32 arg) -> Option<Box<dyn FnOnce>>. Bounds table D_80117EC0 is static per-map data.",
+  "new_module_reason": "",
+  "open_questions": "Bounds part could alternatively live in bt_game::world::spatial; kept with the player because its state and actions are player-only. func_800F7B9C(index, 0x1F/0x88) meaning (warp/respawn variants for transformation 0x11 and map mode 3) unknown."
+ }
+]

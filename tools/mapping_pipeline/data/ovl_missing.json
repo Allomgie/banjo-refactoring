@@ -1,0 +1,695 @@
+{
+ "missing": {
+  "overlays/sc/radar": [
+   "scradar_entrypoint_0"
+  ],
+  "overlays/sc/custom": [
+   "R_80800910_sccustom"
+  ],
+  "overlays/gl/rtc": [
+   "func_80800474_glrtc",
+   "func_808005B0_glrtc"
+  ],
+  "overlays/gl/gamedata": [
+   "func_80800098_glgamedata"
+  ],
+  "overlays/gl/savegame": [
+   "glsavegame_entrypoint_0"
+  ],
+  "overlays/gl/dbstring": [
+   "gldbstring_entrypoint_1"
+  ],
+  "overlays/gl/hittableDll": [
+   "func_808004D8_glhittableDll"
+  ],
+  "overlays/gl/dbDll": [
+   "gldbDll_entrypoint_0"
+  ],
+  "overlays/gl/spline/node": [
+   "glsplinenode_entrypoint_1"
+  ],
+  "overlays/gl/spline/funcs": [
+   "glsplinefuncs_entrypoint_1"
+  ],
+  "overlays/gl/spline/Dll": [
+   "glsplineDll_entrypoint_0",
+   "glsplineDll_entrypoint_2"
+  ],
+  "overlays/ba/snowll": [
+   "func_808007CC_basnowball",
+   "basnowball_entrypoint_12"
+  ],
+  "overlays/ba/fly": [
+   "bafly_entrypoint_11"
+  ],
+  "overlays/ba/kaztorpedo": [
+   "bakaztorpedo_entrypoint_8"
+  ],
+  "overlays/ba/egg/cursor": [
+   "baeggcursor_entrypoint_11"
+  ],
+  "overlays/bs/sub": [
+   "func_80800254_bssub"
+  ],
+  "overlays/bs/firstp": [
+   "func_8080056C_bsfirstp",
+   "func_80801FD0_bsfirstp",
+   "func_808052C8_bsfirstp",
+   "bsfirstp_entrypoint_26",
+   "func_80806588_bsfirstp",
+   "func_808069FC_bsfirstp",
+   "func_80808148_bsfirstp",
+   "func_80809F74_bsfirstp",
+   "func_8080A03C_bsfirstp",
+   "func_8080A194_bsfirstp"
+  ],
+  "overlays/gs/propsDll": [
+   "gspropsDll_entrypoint_2"
+  ],
+  "overlays/vp/light": [
+   "vplight_entrypoint_2",
+   "vplight_entrypoint_3",
+   "vplight_entrypoint_4"
+  ],
+  "overlays/fx/fontstring": [
+   "fxfontstring_entrypoint_2"
+  ],
+  "overlays/id/bounce": [
+   "idbounce_entrypoint_0",
+   "idbounce_entrypoint_1"
+  ],
+  "overlays/id/flame": [
+   "idflame_entrypoint_3"
+  ],
+  "overlays/co/sectionstor": [
+   "cosectionstor_entrypoint_3",
+   "cosectionstor_entrypoint_4"
+  ],
+  "overlays/ch/quiz": [
+   "func_80800C8C_chquiz",
+   "func_80800E44_chquiz",
+   "func_80803BFC_chquiz"
+  ],
+  "overlays/ch/beanstalkseed": [
+   "func_808003D8_chbeanstalkseed"
+  ],
+  "overlays/ch/spotlight": [
+   "func_8080000C_chspotlight"
+  ],
+  "overlays/ch/terryegg": [
+   "func_808005C4_chterryegg"
+  ],
+  "overlays/ch/dragonbrothers": [
+   "func_808038AC_chdragonbrothers"
+  ],
+  "overlays/ch/appearfx": [
+   "func_808003A0_chappearfx"
+  ],
+  "overlays/ch/minisubgame": [
+   "func_80801058_chminisubgame"
+  ],
+  "overlays/ch/flamer": [
+   "func_80800050_chflamer"
+  ],
+  "overlays/ch/pufferfish": [
+   "func_80800AB0_chpufferfish"
+  ],
+  "overlays/ch/dumbwaiterlift": [
+   "func_80800044_chdumbwaiterlift"
+  ],
+  "overlays/ch/billdrillplate": [
+   "func_80800738_chbilldrillplate"
+  ],
+  "overlays/ch/inflatableboss": [
+   "func_8080000C_chinflatableboss",
+   "func_80800A98_chinflatableboss",
+   "func_80801164_chinflatableboss",
+   "func_80801554_chinflatableboss"
+  ],
+  "overlays/ch/weldarboss": [
+   "func_808014CC_chweldarboss",
+   "func_808026BC_chweldarboss"
+  ],
+  "overlays/ch/monsterinterior": [
+   "func_808002D4_chmonsterinterior",
+   "func_80800E0C_chmonsterinterior"
+  ],
+  "overlays/ch/masterjiggy": [
+   "func_808007F0_chmasterjiggy"
+  ],
+  "overlays/ch/nutsnbolts": [
+   "func_808005D0_chnutsnbolts"
+  ],
+  "overlays/ch/newshovel": [
+   "func_80800330_chnewshovel"
+  ],
+  "overlays/ch/stinger": [
+   "func_80800000_chstinger"
+  ],
+  "overlays/ch/quicksandbaddy": [
+   "func_80800140_chquicksandbaddy",
+   "func_80801154_chquicksandbaddy"
+  ],
+  "overlays/ch/honeyb": [
+   "chhoneyb_entrypoint_2"
+  ],
+  "overlays/ch/stonedartgunhead": [
+   "func_80800364_chstonedartgunhead"
+  ],
+  "overlays/ch/collballcontrol": [
+   "func_808002B8_chcollballcontrol"
+  ],
+  "overlays/ch/armouredcaveman": [
+   "func_80800370_charmouredcaveman"
+  ],
+  "overlays/ch/evilspirit": [
+   "func_80800A4C_chevilspirit",
+   "func_80800E20_chevilspirit",
+   "func_80800F8C_chevilspirit",
+   "func_8080104C_chevilspirit",
+   "func_80801684_chevilspirit"
+  ],
+  "overlays/ch/skeletonexplode": [
+   "func_808001BC_chskeletonexplode",
+   "chskeletonexplode_entrypoint_0"
+  ],
+  "overlays/ch/jinjo": [
+   "func_80800C10_chjinjo"
+  ],
+  "overlays/ch/fpsgame": [
+   "func_80800CF8_chfpsgame"
+  ],
+  "overlays/ch/seaweedbaddy": [
+   "func_80800018_chseaweedbaddy"
+  ],
+  "overlays/ch/rainbow": [
+   "func_80800838_chrainbow"
+  ],
+  "overlays/ch/fishshootgame": [
+   "func_8080076C_chfishshootgame",
+   "func_808009C0_chfishshootgame"
+  ],
+  "overlays/ch/potogoldbits": [
+   "func_80800188_chpotogoldbits"
+  ],
+  "overlays/ch/toothyfish": [
+   "func_80800908_chtoothyfish"
+  ],
+  "overlays/ch/uffyglow": [
+   "func_80800180_chchuffyglow"
+  ],
+  "overlays/ch/balloonburst": [
+   "func_80800BE8_chballoonburst"
+  ],
+  "overlays/ch/biggafoot": [
+   "func_808004D4_chbiggafoot"
+  ],
+  "overlays/ch/flysaucer": [
+   "func_808001B4_chflysaucer"
+  ],
+  "overlays/ch/zubba": [
+   "func_80800040_chzubba"
+  ],
+  "overlays/ch/laundry": [
+   "func_80800058_chlaundry"
+  ],
+  "overlays/ch/lensflare": [
+   "func_808000FC_chlensflare"
+  ],
+  "overlays/ch/transparentfish": [
+   "func_80800000_chtransparentfish",
+   "func_8080078C_chtransparentfish",
+   "func_80800B60_chtransparentfish"
+  ],
+  "overlays/ch/bounce": [
+   "func_80800190_chbounce"
+  ],
+  "overlays/ch/credits": [
+   "R_808011B0_chcredits",
+   "R_808011B4_chcredits",
+   "R_808011B8_chcredits",
+   "R_808011BC_chcredits",
+   "R_808011C0_chcredits"
+  ],
+  "overlays/ch/potogoldgame": [
+   "func_80800A94_chpotogoldgame",
+   "func_808016E8_chpotogoldgame"
+  ],
+  "overlays/ch/octopus": [
+   "func_80800540_choctopus"
+  ],
+  "overlays/ch/eel": [
+   "func_8080031C_cheel"
+  ],
+  "overlays/ch/exploder": [
+   "func_8080067C_chexploder",
+   "func_80800AC8_chexploder",
+   "func_80800D7C_chexploder",
+   "chexploder_entrypoint_2"
+  ],
+  "overlays/ch/banjocurrent": [
+   "func_808001D0_chbanjocurrent",
+   "func_808005F4_chbanjocurrent"
+  ],
+  "overlays/ch/gameselect": [
+   "func_80800944_chgameselect",
+   "func_80800998_chgameselect",
+   "func_80800E24_chgameselect",
+   "func_80801BA8_chgameselect",
+   "func_80806D98_chgameselect",
+   "func_808075D0_chgameselect"
+  ],
+  "overlays/ch/newfreezy": [
+   "func_808002C0_chnewfreezy",
+   "func_80800824_chnewfreezy",
+   "func_80800974_chnewfreezy"
+  ],
+  "overlays/ch/honey": [
+   "func_80800688_chhoney"
+  ],
+  "overlays/ch/dodgemcontrol": [
+   "func_8080010C_chdodgemcontrol",
+   "func_808004E4_chdodgemcontrol",
+   "func_80800938_chdodgemcontrol",
+   "func_80802D04_chdodgemcontrol",
+   "func_8080349C_chdodgemcontrol"
+  ],
+  "overlays/ch/bouncycastle": [
+   "func_80800308_chbouncycastle"
+  ],
+  "overlays/ch/drips": [
+   "func_80800394_chdrips"
+  ],
+  "overlays/ch/kingjinjo": [
+   "func_80800194_chkingjinjo"
+  ],
+  "overlays/ch/bonfirecavern": [
+   "func_80800080_chbonfirecavern"
+  ],
+  "overlays/ch/stoneballcontrol": [
+   "func_80800360_chstoneballcontrol",
+   "func_8080145C_chstoneballcontrol"
+  ],
+  "overlays/ch/canarymarycage": [
+   "func_80800000_chcanarymarycage"
+  ],
+  "overlays/ch/handcart": [
+   "R_808043C0_chhandcart",
+   "R_808043C8_chhandcart",
+   "R_808043D0_chhandcart"
+  ],
+  "overlays/ch/coderoombits": [
+   "func_80800D90_chcoderoombits",
+   "R_80801040_chcoderoombits",
+   "R_80801048_chcoderoombits",
+   "R_80801054_chcoderoombits",
+   "R_8080105C_chcoderoombits",
+   "R_80801068_chcoderoombits",
+   "R_80801074_chcoderoombits",
+   "R_8080107C_chcoderoombits",
+   "R_80801088_chcoderoombits",
+   "R_80801090_chcoderoombits",
+   "R_8080109C_chcoderoombits",
+   "R_808010A8_chcoderoombits",
+   "R_808010B4_chcoderoombits",
+   "R_808010C0_chcoderoombits",
+   "R_808010CC_chcoderoombits",
+   "R_808010D4_chcoderoombits",
+   "R_808010E0_chcoderoombits",
+   "R_808010EC_chcoderoombits",
+   "R_808010F4_chcoderoombits",
+   "R_80801100_chcoderoombits",
+   "R_80801108_chcoderoombits",
+   "R_8080111C_chcoderoombits",
+   "R_80801128_chcoderoombits"
+  ],
+  "overlays/ch/hoopswoop": [
+   "func_80800D28_chhoopswoop"
+  ],
+  "overlays/ch/anglerboss": [
+   "func_80800B7C_changlerboss",
+   "func_808015F4_changlerboss"
+  ],
+  "overlays/ch/starspinner/star": [
+   "func_8080000C_chstarspinnerstar"
+  ],
+  "overlays/ch/jigsaw/bitcont": [
+   "func_80800214_chjigsawbitcont"
+  ],
+  "overlays/ch/jigsaw/collect": [
+   "func_808000CC_chjigsawcollect"
+  ],
+  "overlays/ch/bad/shad": [
+   "chbadshad_entrypoint_4",
+   "func_80800664_chbadshad"
+  ],
+  "overlays/ch/fire/fx": [
+   "chfirefx_entrypoint_3"
+  ],
+  "overlays/ch/fantasy/safe": [
+   "func_808001A0_chfantasysafe",
+   "func_80800630_chfantasysafe"
+  ],
+  "overlays/ch/temple/lobbydoor": [
+   "func_808000E4_chtemplelobbydoor",
+   "func_80800248_chtemplelobbydoor"
+  ],
+  "overlays/ch/lava/archgrill": [
+   "func_80800044_chlavaarchgrill"
+  ],
+  "overlays/ch/boggy/boy": [
+   "func_808000B8_chboggyboy"
+  ],
+  "overlays/ch/boggy/fatboy": [
+   "func_808005AC_chboggyfatboy"
+  ],
+  "overlays/ch/boggy/girl": [
+   "func_808000A8_chboggygirl"
+  ],
+  "overlays/ch/anglerboss/bubble": [
+   "func_80800200_changlerbossbubble"
+  ],
+  "overlays/ch/mine/lobbydoor": [
+   "func_808000D0_chminelobbydoor"
+  ],
+  "overlays/ch/boiler/boss": [
+   "func_80800030_chboilerboss",
+   "func_808008B0_chboilerboss"
+  ],
+  "overlays/ch/jiggy/gamenew": [
+   "func_80800834_chjiggygamenew",
+   "func_808024F0_chjiggygamenew",
+   "func_80802858_chjiggygamenew",
+   "chjiggygamenew_entrypoint_2",
+   "func_80802F3C_chjiggygamenew"
+  ],
+  "overlays/ch/digger/groundgen": [
+   "func_80800118_chdiggergroundgen"
+  ],
+  "overlays/ch/digger/boss": [
+   "func_80801A04_chdiggerboss",
+   "func_80803E84_chdiggerboss",
+   "func_80804AC8_chdiggerboss",
+   "func_80804D44_chdiggerboss",
+   "func_80804FE4_chdiggerboss",
+   "func_80805448_chdiggerboss",
+   "func_808057D0_chdiggerboss",
+   "func_808066A0_chdiggerboss"
+  ],
+  "overlays/ch/light/halo": [
+   "func_80800068_chlighthalo"
+  ],
+  "overlays/ch/intro/text": [
+   "func_80800154_chintrotext"
+  ],
+  "overlays/ch/intro/char": [
+   "func_80803990_chintrochar"
+  ],
+  "overlays/ch/factory/trashbelt": [
+   "func_8080041C_chfactorytrashbelt"
+  ],
+  "overlays/ch/factory/robot": [
+   "func_80801278_chfactoryrobot"
+  ],
+  "overlays/ch/factory/crusher": [
+   "func_808008F0_chfactorycrusher"
+  ],
+  "overlays/ch/factory/drums": [
+   "func_808003DC_chfactorydrums"
+  ],
+  "overlays/ch/factory/twinklies": [
+   "func_80800E9C_chfactorytwinklies",
+   "func_808014B0_chfactorytwinklies",
+   "func_808018A0_chfactorytwinklies"
+  ],
+  "overlays/ch/factory/toxiccloud": [
+   "func_80800AD8_chfactorytoxiccloud"
+  ],
+  "overlays/ch/factory/light": [
+   "func_80800038_chfactorylight"
+  ],
+  "overlays/ch/factory/sparkroom": [
+   "func_8080013C_chfactorysparkroom",
+   "func_80800838_chfactorysparkroom",
+   "func_80800BE0_chfactorysparkroom"
+  ],
+  "overlays/ch/factory/battery": [
+   "func_80800AB8_chfactorybattery"
+  ],
+  "overlays/ch/fair/coinbox": [
+   "func_808002CC_chfaircoinbox"
+  ],
+  "overlays/nc/pod": [
+   "ncpod_entrypoint_5"
+  ],
+  "overlays/nc/ba/1p": [
+   "ncba1p_entrypoint_5"
+  ],
+  "overlays/nc/pod/ucam": [
+   "func_80800D28_ncpoducam"
+  ],
+  "overlays/nc/pod/dialog": [
+   "func_80800B28_ncpoddialog",
+   "func_80800D10_ncpoddialog",
+   "ncpoddialog_entrypoint_2",
+   "func_80802048_ncpoddialog",
+   "func_808023B4_ncpoddialog"
+  ],
+  "overlays/ml/wave": [
+   "mlwave_entrypoint_8"
+  ],
+  "overlays/ml/spline": [
+   "mlspline_entrypoint_4",
+   "mlspline_entrypoint_5",
+   "mlspline_entrypoint_7",
+   "mlspline_entrypoint_8",
+   "mlspline_entrypoint_9",
+   "mlspline_entrypoint_13"
+  ],
+  "overlays/db/morph": [
+   "dbmorph_entrypoint_3"
+  ],
+  "overlays/db/light": [
+   "dblight_entrypoint_1"
+  ],
+  "overlays/gz/thread": [
+   "R_808002B0_gzthread",
+   "R_808002B4_gzthread",
+   "R_808002BC_gzthread",
+   "R_808002C4_gzthread",
+   "R_808002D0_gzthread",
+   "R_808002D8_gzthread",
+   "R_808002E4_gzthread",
+   "R_808002EC_gzthread",
+   "R_808002F0_gzthread",
+   "R_808002F8_gzthread"
+  ],
+  "overlays/gz/reg": [
+   "R_808005A0_gzreg",
+   "R_808005BC_gzreg",
+   "R_808005D0_gzreg",
+   "R_808005E4_gzreg",
+   "R_808005FC_gzreg",
+   "R_80800614_gzreg",
+   "R_8080062C_gzreg",
+   "R_80800640_gzreg",
+   "R_80800658_gzreg",
+   "R_8080066C_gzreg",
+   "R_80800684_gzreg",
+   "R_8080069C_gzreg",
+   "R_808006A0_gzreg",
+   "R_808006B0_gzreg",
+   "R_808006C0_gzreg",
+   "R_808006D4_gzreg",
+   "R_808006E8_gzreg",
+   "R_808006FC_gzreg",
+   "R_8080070C_gzreg",
+   "R_80800724_gzreg",
+   "R_80800734_gzreg",
+   "R_80800748_gzreg",
+   "R_8080075C_gzreg",
+   "R_8080076C_gzreg",
+   "R_8080077C_gzreg",
+   "R_8080078C_gzreg",
+   "R_8080079C_gzreg",
+   "R_808007AC_gzreg",
+   "R_808007B0_gzreg",
+   "R_808007B4_gzreg",
+   "R_808007B8_gzreg",
+   "R_808007BC_gzreg",
+   "R_808007C0_gzreg",
+   "R_808007C4_gzreg",
+   "R_808007C8_gzreg",
+   "R_808007CC_gzreg",
+   "R_808007D0_gzreg",
+   "R_808007D4_gzreg",
+   "R_808007E0_gzreg",
+   "R_808007FC_gzreg",
+   "R_80800828_gzreg",
+   "R_80800840_gzreg",
+   "R_8080086C_gzreg",
+   "R_80800884_gzreg",
+   "R_808008B0_gzreg",
+   "R_808008D8_gzreg",
+   "R_808008F0_gzreg",
+   "R_80800908_gzreg",
+   "R_80800928_gzreg",
+   "R_80800948_gzreg",
+   "R_80800968_gzreg",
+   "R_80800978_gzreg",
+   "R_808009A8_gzreg",
+   "R_808009D0_gzreg",
+   "R_808009E8_gzreg",
+   "R_80800A18_gzreg",
+   "R_80800A1C_gzreg",
+   "R_80800A20_gzreg",
+   "R_80800A24_gzreg",
+   "R_80800A28_gzreg",
+   "R_80800A2C_gzreg",
+   "R_80800A30_gzreg",
+   "R_80800A34_gzreg",
+   "R_80800A38_gzreg",
+   "R_80800A3C_gzreg",
+   "R_80800A40_gzreg",
+   "R_80800A44_gzreg",
+   "R_80800A48_gzreg",
+   "R_80800A4C_gzreg",
+   "R_80800A50_gzreg",
+   "R_80800A54_gzreg",
+   "R_80800A58_gzreg",
+   "R_80800A5C_gzreg",
+   "R_80800A60_gzreg",
+   "R_80800A64_gzreg",
+   "R_80800A68_gzreg",
+   "R_80800A6C_gzreg",
+   "R_80800A70_gzreg",
+   "R_80800A74_gzreg",
+   "R_80800A78_gzreg",
+   "R_80800A7C_gzreg",
+   "R_80800A80_gzreg",
+   "R_80800A84_gzreg",
+   "R_80800A88_gzreg",
+   "R_80800A8C_gzreg",
+   "R_80800A90_gzreg",
+   "R_80800A94_gzreg",
+   "R_80800A98_gzreg",
+   "R_80800A9C_gzreg",
+   "R_80800AA0_gzreg",
+   "R_80800AB8_gzreg",
+   "R_80800ACC_gzreg",
+   "R_80800AE0_gzreg",
+   "R_80800AEC_gzreg",
+   "R_80800AF8_gzreg",
+   "R_80800B0C_gzreg",
+   "R_80800B10_gzreg",
+   "R_80800B14_gzreg",
+   "R_80800B18_gzreg",
+   "R_80800B1C_gzreg",
+   "R_80800B20_gzreg",
+   "R_80800B24_gzreg",
+   "R_80800B28_gzreg",
+   "R_80800B2C_gzreg",
+   "R_80800B30_gzreg",
+   "R_80800B34_gzreg",
+   "R_80800B38_gzreg",
+   "R_80800B3C_gzreg",
+   "R_80800B40_gzreg",
+   "R_80800B44_gzreg"
+  ],
+  "overlays/gc/boundDll": [
+   "func_80800F6C_gcboundDll"
+  ],
+  "overlays/gc/mapsects": [
+   "func_808005D0_gcmapsects",
+   "gcmapsects_entrypoint_6"
+  ],
+  "overlays/gc/zoombox": [
+   "func_808009E4_gczoombox",
+   "func_80800E44_gczoombox",
+   "func_80801C0C_gczoombox",
+   "gczoombox_entrypoint_5"
+  ],
+  "overlays/gc/sectionDll": [
+   "func_808000F0_gcsectionDll"
+  ],
+  "overlays/gc/collectDll": [
+   "func_808003E0_gccollectDll"
+  ],
+  "overlays/gc/transitionDll": [
+   "gctransitionDll_entrypoint_0"
+  ],
+  "overlays/gc/newoption": [
+   "gcnewoption_entrypoint_0"
+  ],
+  "overlays/gc/dialog/exec": [
+   "func_80801268_gcdialogexec"
+  ],
+  "overlays/gc/dialog/camera": [
+   "gcdialogcamera_entrypoint_7"
+  ],
+  "overlays/gc/dialog/Dll": [
+   "gcdialogDll_entrypoint_0"
+  ],
+  "overlays/gc/mapsects/_lagoontop": [
+   "gcmapsects_lagoontop_entrypoint_1"
+  ],
+  "overlays/in/drv_fx": [
+   "func_80800000_indrv_fx"
+  ],
+  "overlays/su/quiz": [
+   "suquiz_entrypoint_28"
+  ],
+  "overlays/su/coaster": [
+   "sucoaster_entrypoint_11",
+   "sucoaster_entrypoint_17",
+   "sucoaster_entrypoint_21"
+  ],
+  "overlays/su/multiscore": [
+   "sumultiscore_entrypoint_4"
+  ],
+  "overlays/su/splinet": [
+   "func_808007D0_susplinet",
+   "func_80800D3C_susplinet"
+  ],
+  "overlays/su/spline": [
+   "suspline_entrypoint_17"
+  ],
+  "overlays/su/egg": [
+   "func_80800390_suegg"
+  ],
+  "overlays/su/expression": [
+   "suexpression_entrypoint_15"
+  ],
+  "overlays/su/expressmorph": [
+   "suexpressmorph_entrypoint_0",
+   "func_808002BC_suexpressmorph"
+  ],
+  "overlays/su/mole": [
+   "sumole_entrypoint_2"
+  ],
+  "overlays/su/deflect": [
+   "sudeflect_entrypoint_2",
+   "func_80800940_sudeflect"
+  ],
+  "overlays/su/expressjoint": [
+   "suexpressjoint_entrypoint_3",
+   "suexpressjoint_entrypoint_4"
+  ],
+  "overlays/su/baddie/store": [
+   "subaddiestore_entrypoint_1",
+   "func_80800260_subaddiestore",
+   "func_808004FC_subaddiestore",
+   "func_80800B24_subaddiestore"
+  ],
+  "overlays/su/baddie/fx": [
+   "subaddiefx_entrypoint_0"
+  ],
+  "overlays/su/coaster/hit": [
+   "func_80800294_sucoasterhit"
+  ],
+  "overlays/su/coaster/fly": [
+   "func_80801108_sucoasterfly",
+   "func_80801CD0_sucoasterfly"
+  ]
+ }
+}

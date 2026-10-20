@@ -1,0 +1,285 @@
+[
+ {
+  "tu": "overlays/ch/flysaucer.c",
+  "summary": "The Saucer of Peril ride in Witchyworld: the rideable flying saucer actor that carries the player along a spline course (5 courses from camera-database node lists), runs the 'shoot the targets' score game with high score 0x8D, hands out the Jiggy (>=500 points) and a category-4 collectible (>=400 points, probably a Cheato page), and talks to the player before/after the ride. The second actor in the TU is the ride's target (actor 0x2A4): three scoring tiers (1-3 points), spawned in batches along the course, which add to the ride score and fade out when hit.",
+  "suggested_name": "saucer_of_peril",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::saucer_of_peril",
+    "functions": [
+     "func_80800000_chflysaucer",
+     "func_8080003C_chflysaucer",
+     "func_80800080_chflysaucer",
+     "func_8080013C_chflysaucer",
+     "func_80800388_chflysaucer",
+     "func_80800424_chflysaucer",
+     "func_808004B0_chflysaucer",
+     "func_808004F0_chflysaucer",
+     "func_80800514_chflysaucer",
+     "func_808005FC_chflysaucer",
+     "func_80800728_chflysaucer",
+     "func_80800758_chflysaucer",
+     "func_808007C4_chflysaucer",
+     "func_808009DC_chflysaucer",
+     "func_80800C3C_chflysaucer",
+     "func_80800DAC_chflysaucer",
+     "func_80800E48_chflysaucer",
+     "func_80800F98_chflysaucer",
+     "func_80800FF0_chflysaucer",
+     "func_80801034_chflysaucer",
+     "func_8080105C_chflysaucer",
+     "func_80801130_chflysaucer",
+     "func_808012A4_chflysaucer",
+     "func_808013B4_chflysaucer",
+     "func_80801428_chflysaucer",
+     "func_8080149C_chflysaucer",
+     "chflysaucer_entrypoint_0",
+     "func_80801534_chflysaucer",
+     "func_80801568_chflysaucer",
+     "func_808017D0_chflysaucer",
+     "func_8080185C_chflysaucer",
+     "func_80801E98_chflysaucer",
+     "func_80802014_chflysaucer",
+     "func_80802044_chflysaucer",
+     "func_80802114_chflysaucer",
+     "func_808021C0_chflysaucer",
+     "func_80802290_chflysaucer",
+     "func_808024E0_chflysaucer",
+     "func_80802CF0_chflysaucer",
+     "func_80802ED8_chflysaucer",
+     "func_80803150_chflysaucer",
+     "func_808031C8_chflysaucer",
+     "func_80803224_chflysaucer",
+     "func_8080329C_chflysaucer",
+     "func_808035C4_chflysaucer",
+     "chflysaucer_entrypoint_1"
+    ],
+    "what": "Saucer actor (ActorInfo D_80804668 via entrypoint_1): course/progress byte (flag block 0xA34, 3 bits), spline course build and following, ride states (idle, boarding, take-off, flying, landing), first-/third-person view modes and player attachment, score thresholds and reward dialogs, engine sound, draw with first-person viewport, message handler; entrypoint_0 lets bs/ride sync the boarding animation"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::saucer_of_peril::target",
+    "functions": [
+     "func_80803844_chflysaucer",
+     "func_808038C4_chflysaucer",
+     "func_808039B8_chflysaucer",
+     "func_80803AF0_chflysaucer",
+     "func_80803B60_chflysaucer",
+     "func_80803BE8_chflysaucer",
+     "func_80803BF0_chflysaucer",
+     "func_80803C3C_chflysaucer",
+     "func_80803CC4_chflysaucer",
+     "func_80803D30_chflysaucer",
+     "chflysaucer_entrypoint_2"
+    ],
+    "what": "Target actor (ActorInfo D_8080470C via entrypoint_2): tier selection (random, fixed or table, all-blue easter egg flag 0x6E9), batch spawn of actor 0x2A4 along the saucer path, model by tier (0x826/0x827), timeout fade, hit handler (score points popup via chscorepoints, adds tier+1 to the ride score D_801275C8)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80802ED8 (init) checks map ids 0xD6 MAP_D6_WW_WITCHYWORLD, 0x124 MAP_124_WW_SAUCER_OF_PERIL, 0x13C MAP_13C_WW_STAR_SPINNER_SOP, 0x13B MAP_13B_WW_CRAZY_CASTLE_SOP; func_80800514 warps with _gcgoto_entrypoint_1 to the same maps. Flag 0xEB FLAG_0EB_MAGIC_POWER_SAUCER_OF_PERIL (Mumbo power) gates the ride; flag 0x6E9 FLAG2_6E9_EASTER_EGG_WW_SAUCER_OF_PERIL_ALL_BLUE in func_80803844/func_80802ED8. Score lives at D_80127194+0x434, record id 0x8D through func_800D211C/func_800D2054 (core2/1EAB8B0 minigame records), HUD item 0xC0 via func_800D24E8/func_800D2770 (core2/1EABAC0). Rewards: func_800D1000(0x18,1,..) and func_800D1000(9,4,..) (core2/1EA9160 collectible registry); thresholds 500/400 in message 0x30. Spline course from _cadbfunc_* nodes into _suspline_*; player attached via core2/1E691A0 player api (func_800904F4(0x27,..), func_800906B0/DC). Caller: overlays/bs/ride.c uses _chflysaucer_entrypoint_0. Targets: func_808038C4 spawns actor 0x2A4, func_80803D30 handles hit message 0x40 and calls _chscorepoints_entrypoint_2.",
+  "merge_with": [
+   "overlays/bs/ride.c"
+  ],
+  "rust_notes": "Two actor kinds -> two impls of the actor-kind trait sharing one module. Bytes 0x24 (view mode), 0x25 (ride sub-state), 0x26 (course 0..6) and unk70_10 (actor state) become enums; the course tables (D_808042D4.., D_808045DA, D_808045E8, D_80804274/D_80804624 spline-event tables) become const arrays per course. The score global D_80127194+0x434 should be a field of a SaucerOfPerilGame resource rather than raw game-state memory. The jtbl/as1 data-table hacks in the TU (D_exp_*) are matching artefacts. func_80801034 writes the fixed start position (-7800,1700,-2900) with an off-by-one index into param[1..3] in the C; check the assembly before porting.",
+  "asm_only_functions": [
+   "func_808001B4_chflysaucer"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808001B4_chflysaucer (asm only) is called from message 0x3D with an argument; it is probably the spline-node event handler that spawns target batches through func_80803AF0 (which nothing else in the C calls). Category 4 index 9 reward is probably a Cheato page (not confirmed from jiggies.h). bs/ride.c is listed in merge_with only as the player-side counterpart; it may rather stay a player state."
+ },
+ {
+  "tu": "overlays/ch/flysaucercrate.c",
+  "summary": "The crate that holds the Saucer of Peril. It is lifted and pushed along in map 0xCA (GGM, see open questions), waits at a door (flag 0xB3) and then flies into Witchyworld, where it lands at the ride site (-7800, 1700, -2900), opens and sets flag 0x94, which makes the saucer appear. It also talks to the player (dialogs 0xF92/0xF94/0xFA5/0xFA6).",
+  "suggested_name": "saucer_crate",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::saucer_delivery",
+    "functions": "all",
+    "what": "Crate actor: 10-state move script (lift, move along x, wait at door, continue, fly in WW, descend, open, fade, remove), random wobble, engine sound, dialog and cutscene hooks, map-dependent init"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800A88 (init) checks map 0xD6 MAP_D6_WW_WITCHYWORLD and map 0xCA; flags 0x91/0x93/0x94/0xB3/0x80/0x90/0x92 (all FLAG_*_UNK). Flag 0x94 is the same flag that chflysaucer's func_80802ED8 checks on map 0xD6 before showing the saucer, and the crate's final WW position matches func_80801034_chflysaucer (-7800/1700/-2900). Cutscenes via _glcutDll_entrypoint_6(0xCA,0x17) and (0xD6,0x23). Dialogs through _subaddiedialog_entrypoint_11. Spawns actor 0x2A2 on message 0x3D.",
+  "merge_with": [
+   "overlays/ch/flysaucerdoor.c"
+  ],
+  "rust_notes": "Actor state (bits 0x72>>10) -> enum CrateState; the hard-coded coordinates (525, 4750, 6300, -2900, 1700) become named constants of the delivery script. The progress flags should get names (crate lifted, door passed, delivered, opened) when the port defines them.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "include/maps.h names 0xCA MAP_CA_MT_KICKBALL_3 (as also 0xC9..0xCD), which looks like a placeholder copy; from the context (crate journey with a door and a train-like route ending in WW) 0xCA is most likely the GGM Fuel Depot. The world could therefore also be glitter_gulch_mine; witchyworld was chosen because the quest serves the WW ride."
+ },
+ {
+  "tu": "overlays/ch/flysaucerdoor.c",
+  "summary": "The door that blocks the Saucer of Peril crate, built on the generic door maker (chdoormake) and opened by a switch (chswitch, flag FLAG0_008). When it opens for the first time it sets flag 0xB3, plays a cutscene and lets the crate continue.",
+  "suggested_name": "saucer_crate_door",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::saucer_delivery",
+    "functions": "all",
+    "what": "Door actor config (doormake size/speed), open/close message handler with cutscenes and flag 0xB3, switch config (two ActorInfos via entrypoint_0/1)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Calls _chdoormake_entrypoint_3/5/8 and _chswitch_entrypoint_14(FLAG0_008_UNK). Message 7: func_800DA9E4(0xB3,1) then _glcutDll_entrypoint_6(0xD6,0x25) and message to actor 0x30C via func_80101180; message 11: if flag 0x91 (crate lifted, see flysaucercrate) _glcutDll_entrypoint_6(0xCA,0x16). The crate waits at x=4750 until flag 0xB3 is set.",
+  "merge_with": [
+   "overlays/ch/flysaucercrate.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door and switch: in Rust a DoorConfig/SwitchConfig plus a small on_open callback; no own state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which map the door is placed in (0xCA or WW) is not visible in the code; same map-id question as flysaucercrate."
+ },
+ {
+  "tu": "overlays/ch/fog.c",
+  "summary": "A hazardous fog/gas volume actor: on init it pushes an air-drain environment type onto the player's air meter (types 2/4/6/7/8 depending on the map, so the air meter runs down as under water), and pops it again on removal (message 0x4F). It draws a slowly drifting, camera-compensated fog layer in a fixed screen-space view and fades in/out.",
+  "suggested_name": "gas_fog",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::hazards::gas_fog",
+    "functions": "all",
+    "what": "Fog actor: map-specific setup (air-drain type, fade, companion actors), drift/camera-motion update, screen-space draw, cleanup message"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800CF2D4 (push) and func_800CF494 (pop) are the air-meter water-type stack of core2/1EA78C0 (mapped to bt_game::actors::player::vitals); the same calls are used by ba/airr.c, ch/toxicroombits.c, ch/factory/toxiccloud.c, ch/volcanobits.c, ch/boiler/id.c. Map ids checked: 0x10D MAP_10D_GI_FLOOR_4_QUALITY_CONTROL (needs flag 0x1BD), 0x138 MAP_138_CCL_CHEESEWEDGE, 0x162 MAP_162_GI_FLOOR_4_CLINKERS_CAVERN, 0x19A MAP_19A_CK_CAULDRON_KEEP_HAG_1, 0xDB MAP_DB_GGM_CANARY_CAVE (sends message 0xAB to actor 0x176). Draw uses the viewport facade of core2/1EBCFC0 (func_800E41CC/E3BAC/E3C30/E44FC/E4208).",
+  "merge_with": [],
+  "rust_notes": "The push/pop pair becomes an RAII-style guard or explicit enter/leave calls on the player's AirMeter (vitals). The map switch becomes per-map config data (drain type, fade, render mode). The drift state (offsets, directions, speeds) is a small struct; keep the quirks noted in the C (both damping tests use +0.15, the fallback damps speedX, not speedY).",
+  "asm_only_functions": [],
+  "new_module_reason": "No hazard role exists in the taxonomy. This fog and its siblings (toxicroombits, factory/toxiccloud, volcanobits) are reusable environment hazards that act on the player's air meter; an actors::hazards module would hold them together. Alternative: world::environments::<world>::... per user, but the fog is used in four worlds.",
+  "open_questions": "What 0xDB (GGM Canary Cave) fog does with actor 0x176 and message 0xAB is unclear; in that map it may be a dust cloud rather than toxic gas. Meaning of flag 0x1BD (FLAG_1BD_UNK) for GI Quality Control."
+ },
+ {
+  "tu": "overlays/ch/foodwarn.c",
+  "summary": "A Witchyworld trigger actor that warns the player when they carry burgers (item 0x4B) or fries (item 0x4C) towards an exit: it finds two marker positions (props 0x521/0x522), decides on which side the player is, and shows a warning dialog (text 0x541+n) instead of the default one.",
+  "suggested_name": "food_warning",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::food_stands",
+    "functions": "all",
+    "what": "Food warning zone: marker lookup, side test, warning dialog trigger, reset message 0x95"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800D1A04(0x4B)/func_800D1A04(0x4C) are inventory counters (core2/1EAAD80); the same items are sold by ch/burgerstand.c (0x4B) and ch/friesstand.c (0x4C) and dropped by su/autobaddies.c. _gccubesearch_entrypoint_1(0x521+n) + _gspropctrl_entrypoint_11 fetch the two marker positions; func_8010C500/func_8010D254 (core2/1EE5DF0) test player range and position; dialog via _subaddiedialog_entrypoint_7.",
+  "merge_with": [
+   "overlays/ch/burgerstand.c",
+   "overlays/ch/friesstand.c"
+  ],
+  "rust_notes": "The two marker positions become fields resolved at init; the 'which side' test is a distance comparison. The mutable static dialog descriptor D_80800270 (text id patched before each call) should become a value built per call.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact text of dialogs 0x541.. and where in WW the zone is placed; that su/autobaddies removes the food when leaving is inferred, not verified."
+ },
+ {
+  "tu": "overlays/ch/footwear.c",
+  "summary": "The special-shoe pickups (five kinds, one ActorInfo each via entrypoint_0..4; e.g. Springy Step Shoes, Claw Clamber Boots, Turbo Trainers, Wading Boots): a hovering/spinning shoe pair that the player puts on by touching it if the move is learned (otherwise a hint dialog), then hides with a sparkle until the shoes wear off and respawns.",
+  "suggested_name": "footwear",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::footwear",
+    "functions": "all",
+    "what": "Shoe pickup: kind from actor id (0x21A, 0x22E, 0x3DB, 0x16A, 0x471), idle animation per kind, alpha fade when not usable, touch handler (message 0x3E) with ability/form checks, respawn timer states"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000 maps actor ids 0x21A/0x22E/0x3DB/0x16A/0x471 to kind 0..4; func_8080050C checks func_800C6E38 (ability learned, core2/1EA0690), func_800F64A4(player,0x501), func_800F6D24 and hands the shoes over with func_800F7C0C(player, D_808006E2[kind], ..) == 2; func_800F549C(player, kind) == 0 waits until they wear off. Hint dialog via _sudialog_entrypoint_0 when the move is not learned; flag 0x64F gates pickup; _fxsparkle_entrypoint_1 on pickup.",
+  "merge_with": [],
+  "rust_notes": "Five ActorInfo descriptors over one implementation -> one actor kind with a ShoeKind enum and a const table (ability id, shoe id, hint text, sparkle). States 1-4 (available, picked, worn, cooldown) -> enum. func_800136E4 (core1, unresolved here) is an angle wrap helper from bt_core::math.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actor id is which shoe type was not checked against an actor list; func_800136E4 is unresolved in the fact sheet. Could also go to collectibles, but the pickup respawns and changes player state like a pad."
+ },
+ {
+  "tu": "overlays/ch/fpsgame.c",
+  "summary": "The controller actor of the multiplayer first-person shooting game: it sets up the players for game types 1-6 (via gcstatusDll), keeps per-player scores through su/multiscore, handles kills, respawns with invisibility, team scoring, a timed 'it' mode, per-player lists of at most 10 placed proximity eggs, a round clock drawn as '%d:%02d', and the end-of-round state machine.",
+  "suggested_name": "multiplayer_fps",
+  "world": "multiplayer",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::multiplayer_fps",
+    "functions": "all",
+    "what": "Game controller: per-mode setup, spawn of pickups from cube props 0x2BA, kill/score messages 0x70-0x75, player respawn states, round timer and HUD clock, egg (mine) lists, game phase state machine"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Uses _gcstatusDll_entrypoint_11/13/14/15/16/17/18/19 (player count, game type, teams, time limit), _sumultiscore_* (multiplayer score table), _badeathmatch_entrypoint_7/9/10/11, _sudeathmatch_entrypoint_0 (spawn point), _bsfirstp_entrypoint_3/4/5 (first-person player state), _bainvisible_* (respawn invisibility), _suegg_entrypoint_7, _scradar_entrypoint_0/1. String '%d:%02d' for the clock. Mode 5 rotates the 'it' player with a 6/4/2 second timer by player count.",
+  "merge_with": [],
+  "rust_notes": "func_80800CF8 (asm only) is the phase setter for the field at +0x550 (phases 0-7); phases -> enum. The 0x13C-byte score records belong to the multiscore module; here they become a typed field. Per-player egg lists (4 x {count, [10 x (actor, time)]}) -> ArrayVec<(ActorId, u32), 10> per player; the 'oldest egg detonates' rule must stay. Player access through func_800F53D0(index) -> &mut Player.",
+  "asm_only_functions": [
+   "func_80800CF8_chfpsgame"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800CF8_chfpsgame is asm only; from its callers it switches the game phase (0 intro dialog 0xCEC, 1, 2 running, 3 sudden end, 4 wait for eggs, 5 wait for players, 6 results, 7 end) and probably starts the HUD/clock. Names of the six game types are not confirmed."
+ },
+ {
+  "tu": "overlays/ch/freezy.c",
+  "summary": "The ice block that encases an enemy frozen by an Ice Egg. It is spawned from the damage code (core2/1EE27C0 calls entrypoint_1), links itself to the frozen actor (su/baddie/link), scales to its size, sparkles, deflects shots, and on melt time-out, touch (0x3E/0x3F) or hit (0x40) releases or destroys the enemy through su/freezy.",
+  "suggested_name": "freezy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::combat::freeze",
+    "functions": "all",
+    "what": "Ice block actor: spawn on freeze (via chnewfreezy or actor 0x363), link to the frozen actor, scale fit (model 0x2F6), melt timer, twinkle effect, message handling for touch/hit"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from core2/1EE27C0.c (actor damage handling with burn/freeze reactions) through _chfreezy_entrypoint_1. Uses _sufreezy_entrypoint_1..7 (shared freeze logic, also used by ch/newfreezy.c and ch/1pfreeze.c), _subaddielink_* (actor link), _chbaddiesetup_entrypoint_5 for the delayed spawn, _sudeflect_entrypoint_0, _fxtwinkle_entrypoint_1(..,0x9E5).",
+  "merge_with": [
+   "overlays/su/freezy.c",
+   "overlays/ch/newfreezy.c"
+  ],
+  "rust_notes": "The link through su/baddie/link becomes an ActorId field in both actors (frozen <-> ice block). su/freezy, ch/newfreezy and ch/freezy are one feature: a Frozen component on the victim plus an IceBlock actor kind. The melt timer and scale lerp are simple fields.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "How ch/newfreezy differs (it is tried first, actor 0x363 is the fallback) is not checked; ch/1pfreeze (player frozen) may also belong to the same module."
+ },
+ {
+  "tu": "overlays/ch/friendlystonehead.c",
+  "summary": "The friendly Stony (stone villager) NPC of Mayahem Temple: it wakes up and turns to the player in range, talks with per-instance dialog tables (special text when the player is not a Stony, random MT prison code hint via flag 0x32B), and on the kickball maps it acts as the kickball host: on 0xBB it awards the MT kickball Jiggy, on 0x12D the HFP kickball Jiggy.",
+  "suggested_name": "stony",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::stony",
+    "functions": "all",
+    "what": "Stony NPC: wake/sleep states by distance, turn-to-player, dialog selection by map and progress flags, dialog-end actions (flags, cutscene camera, jiggy award)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800540 checks maps 0xBB MAP_BB_MT_KICKBALL_STADIUM and 0x12D MAP_12D_HP_KICKBALL_LOBBY; func_808006C4 awards func_800D1000(3,1,..) = jiggy MT_KICKBALL (0x3 in jiggies.h) and func_800D1000(0x44,1,..) = HFP_KICKBALL (0x44). Flag 0x32B FLAG_32B_RANDOMISER_MT_PRISON_CODE_1 with func_800DC128 random. Kickball progress flags 0x5E/0x5F/0x9CA/0x9CB and 0x368/0x369/0xA16/0xA17. func_800F64A4(player, 0x1000) chooses text 0xF5A (player form check). Dialog via _subaddiedialog_entrypoint_7/8/11, camera via _capod_entrypoint_13.",
+  "merge_with": [],
+  "rust_notes": "Actor states 1-6 (asleep, waking, awake, talking, going back, in dialog) -> enum. The per-instance table D_80800908 indexed by unk74_7-1 becomes a const table keyed by placement id. The map switch for the two kickball hosts can become a variant field (Villager / KickballHost(world)). The patched static dialog descriptor D_80800998 should be built per call.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Used in Mayahem Temple and in the Hailfire Peaks kickball lobby, so world is 'global'; the main home is mayahem_temple. Whether the kickball host should be a separate subsystems::minigame::kickball host is open (ch kickball controller TUs may be the better home for the 0xBB/0x12D branches)."
+ },
+ {
+  "tu": "overlays/ch/friesstand.c",
+  "summary": "Salty Joe's fries stand in Witchyworld (the twin of ch/burgerstand.c): the vendor NPC who serves fries (item 0x4C, refills to 5) with cooking animation, steam particles and dialogs, the fries tray actor 0x32E he hands over, the stand's shutter door (chdoormake) and the switch that opens it (flag 0xA0).",
+  "suggested_name": "fries_stand",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::food_stands",
+    "functions": "all",
+    "what": "Fries stand: vendor actor (states, expressions, dialog flow, serving fries), tray spawn, shutter door config, opening switch (four ActorInfos via entrypoint_0..3)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D175C(0x4C, 5 - func_800D1A04(0x4C)) refills the fries counter (core2/1EAAD80); burgerstand.c has the same 20-function layout with item 0x4B. Uses _suexpression_* (face expressions), _subaddiedialog_entrypoint_8/9/11, dialogs 0x10E0/0x10FD/0x110B/0x10AE/0x10AF/0x1109/0x110A, _chdoormake_entrypoint_3/5/8 and _chswitch_entrypoint_7/9/10 with FLAG_0A0_UNK; spawns actor 0x32E and messages actors 0x331/0x32D. func_80800C3C checks map 0x124 (MAP_124_WW_SAUCER_OF_PERIL).",
+  "merge_with": [
+   "overlays/ch/burgerstand.c",
+   "overlays/ch/foodwarn.c"
+  ],
+  "rust_notes": "burgerstand and friesstand are the same code with different item id, texts, sounds and actor ids: port once as a FoodStand kind with a FoodStandConfig (Burger/Fries). The door and switch parts are thin configs of the generic door/switch interactables.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Why the shutter init checks map 0x124 (Saucer of Peril map) is unclear; maybe the stand model is also placed there, or the map label is off."
+ }
+]

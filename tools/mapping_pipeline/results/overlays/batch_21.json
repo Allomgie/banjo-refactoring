@@ -1,0 +1,689 @@
+[
+ {
+  "tu": "overlays/ch/oildrill.c",
+  "summary": "The Hailfire Peaks Oil Drill puzzle. The main actor is the oil drill: in map 0x111 (GI Waste Disposal) it is the drill bit that breaks through, spins up along a keyframed speed curve with engine sounds, is stopped by a hit (message 0xB from actor 0x54), drops and bounces back to its origin, and releases the HFP Oil Drill jiggy (0x42) with cutscene 0x85; elsewhere (the HFP rig, model 0x91F) it pumps with a rocking-beam animation once flag 0x351 is set. The second actor is the switch (chswitch-based, flag 0x351) that starts the drill, with two hint dialogs.",
+  "suggested_name": "oil_drill",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::oil_drill",
+    "functions": [
+     "func_80800000_choildrill",
+     "func_80800104_choildrill",
+     "func_808007DC_choildrill",
+     "choildrill_entrypoint_0",
+     "func_808008AC_choildrill",
+     "func_8080097C_choildrill",
+     "func_808009F8_choildrill",
+     "func_80800B90_choildrill",
+     "func_80800BCC_choildrill",
+     "func_80800CF0_choildrill",
+     "func_80800F08_choildrill",
+     "choildrill_entrypoint_1"
+    ],
+    "what": "Oil drill actor (ActorInfo D_808014A8 via entrypoint_1): map-dependent init (jiggy 0x42 already collected -> despawn), 9-state machine (idle, spin-up along key table D_8080130C, running, bounce x4 back to origin, dust puffs, spin-down), pump/rocking-beam bone animation for model 0x91F, engine and impact sounds, debris/dust particles (entrypoint_0 is the particle-landing callback), sparkle/twinkle draw while spinning, jiggy spawn + cutscene on message 0xB"
+   },
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::oil_drill::switch",
+    "functions": [
+     "func_808010C0_choildrill",
+     "func_80801110_choildrill",
+     "choildrill_entrypoint_2"
+    ],
+    "what": "Drill switch (ActorInfo D_808014F0 via entrypoint_2): chswitch with flag 0x351; on press sends message 0xA to the drill actors 0x484; hint dialogs 0x12BE (one form) / 0x12BD (others) once each"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000 checks func_800EA05C()==0x111 (MAP_111_GI_BASEMENT_WASTE_DISPOSAL) and jiggy 0x42 = HFP_OIL_DRILL (jiggies.h) via func_800D0B68/func_800D0A9C (core2/1EA9160 collectible registry); func_80800BCC spawns it with func_800D1000(0x42,1,..) and plays _glcutDll_entrypoint_6(0x111,0x85). Other maps: flag 0x351 (FLAG_351_UNK) gates the drill; the switch uses _chswitch_entrypoint_7/9/10 (overlays/ch/swit.c) on 0x351 and broadcasts message 0xA to actor 0x484 (func_80101180). Switch dialogs 0x12BD/0x12BE sit in the HFP dialog range (0x12B0 hot/waterpoolbits, 0x12C3 gobi/hailfire). Model check 0x91F and bone ids 0x2A/0x2B via func_800E0AFC (core2/1EBA250 bone transform list). Music track 0x18 via func_800FC6B0 when running. No callers outside the TU.",
+  "merge_with": [],
+  "rust_notes": "The 6-bit actor state becomes an enum DrillState; D_8080130C (time, speed, event, volume, terminated by time -1.0) becomes a const keyframe table; the event bits (2,4,8) passed to func_80800CF0 become a bitflags type for 'emit dust / play sound A / play sound B'. The model-id branch (0x91F) is really two visual variants of one actor: model it as a DrillVariant enum chosen at spawn. Particle callbacks (entrypoint_0 passed to func_800BA544) become closures.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which HFP map hosts the rig (the else-branch has no map check), and whether 0x111 is really reached through the drill shaft (the jiggy is HFP's, the map is GI's). Actor ids 0x54 (the hitter in message 0xB) and 0x484 (receiver of the switch message) are not resolved. func_80800CF0 compares actorData[7] > 135.0 as a float through an s32 array - check the type in the assembly."
+ },
+ {
+  "tu": "overlays/ch/ompaslun.c",
+  "summary": "'Chompa's lunch' (chchompaslunch): a prop actor that only exists while the end-credits sequence runs (it despawns otherwise). It picks one of 4 colour variants at random, plays a 3-state animation with timed sound cues, and sets model render channels 4-8 from the variant table when drawn.",
+  "suggested_name": "chompas_lunch",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::credits::chompas_lunch",
+    "functions": "all",
+    "what": "Credits-only prop: init (despawn unless credits, random variant 0..3), 3-state anim script with sound triggers, draw-time render channel setup (message 0x1F), removal on message 0xBC"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080000C despawns the actor unless _glcutDll_entrypoint_20() is true; that function returns true only when D_801275E8.unk4 is 0x8C or 0x8A, and ch/credits.c sets 0x8C with _glcutDll_entrypoint_22(0x8C). Variant via func_800DC128(0,3) (core2/1EB5980 RNG). func_8080017C passes the variant table D_80800428 to func_800DF744 channels 4/5/6/8 (core2/1EB5E70 model renderer) before func_801015D0 (actor draw). Sound cues via func_800C4350/func_800C301C/func_800C31DC (core2/1E9A960 sfx) and _subaddieaudioquick. The name refers to Chompa (TDL_CHOMPAS_BELLY, MAP_123_TDL_INSIDE_CHOMPA_BELLY), but no map id is checked.",
+  "merge_with": [
+   "overlays/ch/credits.c"
+  ],
+  "rust_notes": "Tiny actor kind; variant index becomes a u8 field and the colour table a const [[i16;4];4]. The 'only during credits' rule should be one shared predicate (Credits::is_running) rather than a per-actor check, since many actors (poolkids, powerhut, prisonbits, sabreman, starspinner) query the same thing.",
+  "asm_only_functions": [],
+  "new_module_reason": "No credits sub-module exists yet; subsystems::cutscene::credits (from ch/credits.c) is the closest owner of credits-only props.",
+  "open_questions": "Which credits shot shows it (presumably a TDL scene with Chompa) and what the 'lunch' model is; whether credits props should live under the world they are filmed in instead."
+ },
+ {
+  "tu": "overlays/ch/onearmbandit.c",
+  "summary": "The One-Armed Bandit, a slot-machine baddie of Witchyworld: it idles, wakes when the player is within 1500 units, turns towards the player and hops after them, fires a spinning projectile (actor 0x35B) from bone 4, turns away when the player is the van transformation, and on death explodes and drops either a placed category-8 collectible or a random baddie drop. The second actor kind is that projectile, which flies with a random spin, leaves a particle trail, fades after 4 s and explodes on contact.",
+  "suggested_name": "one_armed_bandit",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::one_armed_bandit",
+    "functions": [
+     "chonearmbandit_entrypoint_0",
+     "func_80800018_chonearmbandit",
+     "func_80800040_chonearmbandit",
+     "func_8080007C_chonearmbandit",
+     "func_80800520_chonearmbandit",
+     "func_8080063C_chonearmbandit",
+     "func_80800680_chonearmbandit",
+     "func_808006F8_chonearmbandit",
+     "func_80800740_chonearmbandit",
+     "func_808008E0_chonearmbandit",
+     "func_80800A14_chonearmbandit",
+     "func_80800AB8_chonearmbandit",
+     "func_80800D00_chonearmbandit",
+     "func_80800E78_chonearmbandit"
+    ],
+    "what": "Bandit actor (ActorInfo D_808012BC): route/Dll init, 7-state AI (idle, hop, turn, chase, fire, flee-from-van, hurt), yaw tracking toward the player or route, stick-driven variant (joy flag), landing dust, projectile spawn with clamped yaw/pitch, death explosion and drop logic, draw"
+   },
+   {
+    "module": "bt_game::actors::enemies::one_armed_bandit::projectile",
+    "functions": [
+     "chonearmbandit_entrypoint_1",
+     "func_80800EBC_chonearmbandit",
+     "func_80800F80_chonearmbandit",
+     "func_80801008_chonearmbandit",
+     "func_80801040_chonearmbandit",
+     "func_808010AC_chonearmbandit",
+     "func_80801114_chonearmbandit",
+     "func_80801154_chonearmbandit"
+    ],
+    "what": "Projectile actor 0x35B (ActorInfo D_80801304): random spin init, flight with fade-out timer, particle trail, locomotion collision test, explode-and-despawn on hit or message 0x40, custom draw"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080007C/func_80800D00: state 6 is chosen when func_8010D278()==0x10, i.e. the cached player transformation (func_8008FD48 via core2/1EE5DF0) is TRANSFORM_10_VAN, Witchyworld's transformation. Distance checks 1500/800 via func_8010C9B0 (core2/1EE5DF0). func_80800AB8 spawns actor 0x35B with func_80108528 (core2/1EE1510) at skeleton bone 4. Death: _chexploder_entrypoint_9/6, _subaddiefade, func_800D1000(idx,8,..) where idx = marker byte 0x76>>7 minus 0x31 (category 8 has 4 entries in core2/1EA9160), otherwise _chbaddiesetup_entrypoint_5 with drop 0x18/0x19. Route movement via _subaddierouteDll; stick control via _subaddiejoy when bit 29 of +0x64 is set.",
+  "merge_with": [],
+  "rust_notes": "Two actor-kind impls in one module. The state numbers (1..7) become an enum; the 'joy' (stick-controlled) branch is a separate controller strategy and should be a trait object or enum Controller {Ai, Stick}. Distance thresholds 1500/800 and the turn rate become constants. The drop index computed from marker bits should be read from the spawn data, not from bitfields.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Category 8 (4 entries) is probably the Big Top tickets of Witchyworld; not confirmed. No map id is checked, so the bandit could also appear outside WW (the van check suggests WW). Projectile model/identity (coin?) unknown."
+ },
+ {
+  "tu": "overlays/ch/pawnbroker.c",
+  "summary": "Pawno, the pawnbroker of Jolly Roger's Lagoon (Pawno's Emporium, map 0xEE). He sells the JRL Pawno's jiggy (0x27) for 20 doubloons and a Cheato page (category 4 index 10) for 5, checks the doubloon count (item 0x4E), talks through a dialog camera, takes the doubloons with a thrown-item animation and sets the purchase flags 0xB4/0xB5. Two small helper actors belong to him: the item on display (actor 0x353), which holds the jiggy or Cheato page and vanishes with sparkles when sold, and an animated prop (actor 0x354) spawned at his side.",
+  "suggested_name": "pawno",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::pawno",
+    "functions": [
+     "chpawnbroker_entrypoint_0",
+     "func_80800024_chpawnbroker",
+     "func_80800320_chpawnbroker",
+     "func_80800514_chpawnbroker",
+     "func_80800534_chpawnbroker",
+     "func_80800664_chpawnbroker",
+     "func_80800694_chpawnbroker",
+     "func_808006FC_chpawnbroker",
+     "func_808007BC_chpawnbroker",
+     "func_8080083C_chpawnbroker",
+     "func_80800A50_chpawnbroker",
+     "func_80800AA8_chpawnbroker",
+     "func_80800AE4_chpawnbroker",
+     "func_80800B88_chpawnbroker",
+     "func_80800C00_chpawnbroker"
+    ],
+    "what": "Pawno (ActorInfo D_80800FD0, defined in this TU with update/init/free/message): shop state machine (greeting, offer jiggy, offer page, sold out), price check against doubloons, dialog tree 0xFE4..0x1225, payment via subaddieitem, purchase flags, dialog camera/pod handling, expressions, spawn of helper actors"
+   },
+   {
+    "module": "bt_game::actors::npc::pawno::shop_item",
+    "functions": [
+     "chpawnbroker_entrypoint_1",
+     "func_80800C70_chpawnbroker",
+     "func_80800CB4_chpawnbroker",
+     "func_80800D5C_chpawnbroker"
+    ],
+    "what": "Sale display actor 0x353: links to the unbought jiggy (func_800D0634) or Cheato page actor 0x136, keeps it in place, vanishes with sparkles and sound on message 5 (sold)"
+   },
+   {
+    "module": "bt_game::actors::npc::pawno::prop",
+    "functions": [
+     "chpawnbroker_entrypoint_2",
+     "func_80800DE8_chpawnbroker",
+     "func_80800E34_chpawnbroker",
+     "func_80800E3C_chpawnbroker"
+    ],
+    "what": "Animated prop actor 0x354 attached to Pawno on spawn (message 0x95): plays one animation with sound cues, then idles"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x27 = JRL_PAWNOS and flags 0xB4/0xB5 = FLAG_0B4_PROGRESS_JRL_PAWNOS_JIGGY_PURCHASED / FLAG_0B5_PROGRESS_JRL_PAWNOS_CHEATO_PAGE_PURCHASED (gameflags.h). Price check func_80800C00: func_800D1A04(0x4E) >= 20 or 5 (core2/1EAAD80 inventory; item 0x4E is what actor 0x4E4 maps to in func_800D1B34, the doubloon pickup also given in pickups.c), then func_800F64A4(player,0x201) (Banjo/BK only). Cheato page: func_800D1000(10,4,..) with category 4. Map MAP_EE_JRL_PAWNO in maps.h. D_80800FD0 in the TU lists func_80800024 (update), func_80800320 (init), func_80800514 (free), func_80800534 (message). Dialog camera via _gcdialogcamera_entrypoint_0/3/4/5/8 and _capod_entrypoint_2/3/6/7/8.",
+  "merge_with": [],
+  "rust_notes": "Shop logic is a small dialog-driven state machine: the dialog ids (0xFE4..0x1225) should become an enum of shop lines and the two offers a table [Offer {item, price, flag}]. The message union (two s16 in a word for 0x2E/0x57) becomes a typed message enum. The in-TU ActorInfo table D_80800FD0 is the descriptor that becomes the trait impl.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What prop 0x354 is (e.g. Pawno's till or a sign) is not visible in the code."
+ },
+ {
+  "tu": "overlays/ch/perspexbox.c",
+  "summary": "A perspex (glass) box that shatters when it receives message 7: it spawns glass particles, plays a smash sound and music cue 0x18, and despawns. It is opened by the perspex box switch (perspexboxswit.c), which broadcasts message 7 to actor 0x4C0.",
+  "suggested_name": "perspex_box",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::perspex_box",
+    "functions": "all",
+    "what": "Breakable glass box: message 7 -> particles, sound, jingle 0x18, despawn; ActorInfo getter"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000: message 7 -> func_800BABB8 (core2/1E93440 particle emitter) with D_80800090, _subaddieaudioquick_entrypoint_2, func_800FC6B0(0x18) (core2/1ED4E30 music), func_800FFAB0 (despawn). Sender: perspexboxswit.c func_80800000 calls func_80101180(0x4C0,7,0). No map id or flag in the TU.",
+  "merge_with": [
+   "overlays/ch/perspexboxswit.c"
+  ],
+  "rust_notes": "Trivial actor kind; shares one module with its switch. The broadcast 'message 7 to all actors of kind 0x4C0' should become a typed event (BreakPerspexBoxes) or a direct link between switch and box.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World unknown: no map ids; the switch flag 0x43A is unnamed (FLAG_43A_UNK). What the box contains is not visible."
+ },
+ {
+  "tu": "overlays/ch/perspexboxswit.c",
+  "summary": "The switch that opens the perspex boxes: a generic chswitch (flag 0x43A) that only Banjo or Banjo-Kazooie can press; when pressed it sends message 7 to all perspex boxes (actor 0x4C0) and triggers a short camera pod.",
+  "suggested_name": "perspex_box_switch",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::perspex_box",
+    "functions": "all",
+    "what": "Switch config (flag 0x43A, allowed forms mask 0x201), press handler that breaks the boxes, ActorInfo getter"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800080: _chswitch_entrypoint_7(this,0x43A), _chswitch_entrypoint_8(this,0x201) - 0x201 = ALLOW_BK|ALLOW_BANJO (bits 0 and 9 per include/core2/1ECE0B0.h), _chswitch_entrypoint_9, func_80104E78 (core2/1EDDC40 floor tint). func_80800000: message 7 -> func_80101180(0x4C0,7,0) (core2/1EDA900 broadcast) and _capod_entrypoint_13(..,0xE,0x10).",
+  "merge_with": [
+   "overlays/ch/perspexbox.c"
+  ],
+  "rust_notes": "A configuration of the generic switch (ch/swit.c): in Rust a Switch { flag, allowed_forms, on_press } value rather than its own actor kind.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World unknown (flag 0x43A unnamed, no map check)."
+ },
+ {
+  "tu": "overlays/ch/phlegm.c",
+  "summary": "Terry's phlegm attack in Terrydactyland: a controller actor warns the player (dialogs 0x1800 within 1000 units, 0x17FF when the player enters a flagged state) and then drops a phlegm ball from 2500 units above the player every 3-4 s. The ball (actor 0x398) spins, splats with goo particles on contact and spawns a goo blob (actor 0x399); up to 4 blobs crawl after the player, sliding along the ground, and burst (with a baddie drop) when hit.",
+  "suggested_name": "terry_phlegm",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::terry::phlegm",
+    "functions": [
+     "chphlegm_entrypoint_0",
+     "chphlegm_entrypoint_1",
+     "func_80800024_chphlegm",
+     "func_808000C4_chphlegm",
+     "func_8080026C_chphlegm",
+     "func_80800354_chphlegm",
+     "func_808003B4_chphlegm",
+     "func_808005E4_chphlegm",
+     "func_80800704_chphlegm",
+     "func_80800748_chphlegm",
+     "func_808007EC_chphlegm"
+    ],
+    "what": "Phlegm ball 0x398 (random spin init, fall, splat on collision mask 0x28, spawn blob on message 0x3D, model swap on 0x95) and goo blob 0x399 (init, chase with stick/AI yaw, max 4 active, ground-following step, death with explosion and drop), shared splat/trail particles and draw"
+   },
+   {
+    "module": "bt_game::actors::bosses::terry::phlegm_spitter",
+    "functions": [
+     "chphlegm_entrypoint_2",
+     "func_80800848_chphlegm",
+     "func_80800850_chphlegm",
+     "func_808009DC_chphlegm",
+     "func_80800A58_chphlegm"
+    ],
+    "what": "Spitter controller: warning dialogs (flags 0x1A6/0x170), spit timer 3-4 s, spawns a ball aimed at the player from 2500 units above"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Dialogs 0x17FF/0x1800 with speaker 0x57 lie between Terry's boss lines in ch/dino/boss.c (0x17FB/0x17FC/0x1801/0x1802, same speaker 0x57). func_80800A58 spawns actor 0x398 2500 units above func_8008FE68 (player position, core2/1E691A0) and aims it with func_800EFB24/func_800EF368. func_8080026C spawns 0x399 on message 0x3D; func_808003B4 counts 0x399 actors with _subaddiefind_entrypoint_4 and stops at 4. Flags 0x1A6/0x170 (unnamed) gate the two warnings. Particles 0x95C/0x95D via func_800BA3FC/func_800BABB8 (core2/1E93440). Death of the blob uses _chexploder_entrypoint_9/10 and _chbaddiesetup_entrypoint_5 (drop type 3).",
+  "merge_with": [
+   "overlays/ch/dino/boss.c"
+  ],
+  "rust_notes": "Three actor kinds -> three impls; the ball and the blob share particle helpers. The 'max 4 blobs' rule is a query over actors of one kind - in Rust a counter held by the spitter would be cheaper and clearer. Collision masks (0x404007, 0x28) become named bitflags.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether this is the pre-fight nest guard or part of the boss fight: the spitter is a separate actor with its own warning flags, which suggests the area around Terry's nest before the fight. The player condition (bit 27 of func_800F55FC plus func_80090150) is not decoded; flag 0 tested in func_808003B4 looks odd."
+ },
+ {
+  "tu": "overlays/ch/pickups.c",
+  "summary": "The generic thrown-item pickups: 11 actor kinds (doubloons 0x4E4, Cheato-related 0x4E3, Honey B's honeycomb 0x4B7, Heggy's eggs 0x515/0x516, nests 0x1D9, 0x3CA/0x3CB/0x481/0x4D7/0x4E2 and others) that an NPC tosses to the player in a ballistic arc. When they land the player can collect them, which adds the mapped inventory item; while held they follow the player and they are dropped again if another player takes over. One kind (0x1DD) is deflected unless the gold relic flag is set or the player is Banjo/BK.",
+  "suggested_name": "pickups",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::pickups",
+    "functions": "all",
+    "what": "11 ActorInfo getters, collect handler (inventory add, nest sparkle + jingle), throw-arc solver to a target point, flight/landing with landing sounds, held-by-player follow and drop, deflector special case, doubloon variant update"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800110 calls func_800F6388(player, actor id) -> core2/1E68670 func_8008F788 -> func_800D1844(func_800D1B34(id)) (core2/1EAAD80 inventory); func_800D1B34 maps exactly these actor ids (0x29F,0x523,0x1D9,0x3CA,0x3CB,0x40D/0x481,0x4E2,0x4E3,0x4E4,0x4BA/0x4D7,0x515/0x516,0x4B7) to items 0x48..0x54. Throwers: subaddieitem_entrypoint_0 with 0x4E2 (ch/conga.c), 0x4E3 (ch/eato.c), 0x4E4 (ch/pawnbroker.c, ch/captainblubber.c), 0x4B7 (ch/honeyb.c); 0x515/0x516 in ch/heggy.c. func_80800740 chains to _chdoubloon_entrypoint_1. Flag 0x5A = FLAG_05A_PHYSICAL_MT_GoldRelicReturned, form check func_80090178(ALLOW_BK|ALLOW_BANJO). Hold/drop through player api func_800F822C (_bahold_entrypoint_7), func_800F63E0, func_800F5D44.",
+  "merge_with": [
+   "overlays/su/baddie/item.c"
+  ],
+  "rust_notes": "One generic Pickup actor kind parameterised by a PickupKind (the 11 ActorInfos differ only in data), with the actor->item mapping of core2/1EAAD80 func_800D1B34 as a method on PickupKind. The throw arc (step 28 down by 5 per tick until below target) is a discrete simulation that should be kept as is for equivalence. States (thrown, landed, held, dropping, idle) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which kinds 0x3CA/0x3CB/0x481/0x4D7/0x4E2/0x29F/0x523 are (items 0x4B/0x4C/0x50/0x51/0x4D/0x48/0x54); su/baddie/item.c is listed in merge_with as the thrower side and may instead stay with the baddie helpers."
+ },
+ {
+  "tu": "overlays/ch/ping.c",
+  "summary": "The sonar ping of the submarine transformation in Jolly Roger's Lagoon: entrypoint_0 (called from ba/sub.c) spawns actor 0x169 at the player; for 4.2 s it follows the sub, draws three staggered expanding rings, pans the ping sound left/right, and for the first 3 s sends a growing hit sphere (radius 14 to 840) to nearby actors.",
+  "suggested_name": "sonar_ping",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::submarine::sonar_ping",
+    "functions": "all",
+    "what": "Ping actor: spawn helper for ba/sub, ring draw, sound panning, expanding hit sphere, self-removal after 4.2 s"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Caller: overlays/ba/sub.c uses _chping_entrypoint_0 (fact sheet). chping_entrypoint_0 spawns actor 0x169 with func_80108474 at func_800F5A00(player) position. func_808001B8: func_800C4B90(func_800A940C(player), ..) stereo pan (core2/1E9E480), func_80109CC4(position, radius 14..840, marker) between func_800CB840(5)/func_800CB870 (core2/1EE27C0 actor hits, core2/1EA5130), despawn at 4.2 s via func_800FFA88. Draw: three rings through func_800DE448 (core2/1EB5E70).",
+  "merge_with": [
+   "overlays/ba/sub.c"
+  ],
+  "rust_notes": "A short-lived effect actor owned by the submarine: in Rust a SonarPing struct updated by the sub component, with the hit sphere as an area query instead of a broadcast between begin/end calls.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Earlier batches used both transformations::submarine (ba/sub.c) and transformations::sub (bs/sub.c); the two need one name."
+ },
+ {
+  "tu": "overlays/ch/piranha.c",
+  "summary": "A school of piranhas: one actor that simulates N fish (0x30 bytes each: offset, velocity, target) with a spring-based steering model, draws each fish plus a water-surface shadow, guards a nearby object (actors 0x211/0x199/0x19A within 500 units) and attacks a swimming player by biting (player damage 0xD), losing fish over time in one player mode. Three kinds share the code: 0x2C1 (wider school), 0x2C2 (aggressive, follows fast players) and the default.",
+  "suggested_name": "piranha_school",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::piranha",
+    "functions": "all",
+    "what": "Swarm actor: per-fish allocation and steering (func_80801250 spring integrator), wall collision bounce, 7-state AI (guard target, idle, follow, attack, retreat, bounced, carried target), bite damage, fish loss with splash particles, distance-based sound loop, draw of fish and shadows, spawn/placement handler (message 0x95)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080106C allocates unk6C_0 * 0x30 + 0x1C bytes of fish data (func_80100074, core2/1ED8C80). func_808002A0 bites with func_80090434(0xD) (core2/1E691A0 player api -> damage) when the player speed^2 (func_8008FFBC) > 5000 for 0x2C2; func_8010D284()==3 (cached player value from func_8008FF6C, core2/1EE5DF0) removes one fish every 0.2 s with particles D_80801B10. func_808016D0 picks the nearest of actors 0x211/0x199/0x19A within 500 units as guard target and sets flag 0x34 (func_800DA3B8). Flag 0x650 (set by ch/credits.c) and func_800DB9B0 make the school passive. No map id is checked.",
+  "merge_with": [],
+  "rust_notes": "The school is a boids-style simulation: a Vec<Fish> inside one actor, with the spring step func_80801250 as a pure function (good fuzzing target). The three ActorInfo variants (0x2C1/0x2C2/default) differ only in tuning constants -> one kind with a PiranhaVariant enum. Keep the per-fish random re-targeting (func_80800CEC, 10 tries) RNG-exact.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World(s) unknown (no map ids); the guarded actors 0x211/0x199/0x19A and the meaning of player mode 3 (func_8008FF6C) and flag 0x34 are not resolved."
+ },
+ {
+  "tu": "overlays/ch/platuegrill.c",
+  "summary": "The grill that opens the Pine Grove door on the Isle o' Hags Plateau: one actor is the door itself (a chdoormake door bound to flag 0x3EA FLAG_3EA_PHYSICAL_IoH_PineGroveDoorOpen), the other is the grill that, when hit, plays its animation and a jingle and then sends message 7 to the door (actor 0x518).",
+  "suggested_name": "pine_grove_door",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::pine_grove_door",
+    "functions": "all",
+    "what": "Door configuration via chdoormake (flag 0x3EA, swing 90 deg), grill actor (init from flag, hit handler on message 0x40, open animation, message 7 to the door), two ActorInfo getters"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800000: _chdoormake_entrypoint_3(this, yaw, 90, size*1.1, 1, 0x3EA) plus _chdoormake_entrypoint_5/6/8/9 (overlays/ch/doormake.c); flag 0x3EA = FLAG_3EA_PHYSICAL_IoH_PineGroveDoorOpen. func_80800148: message 0x40 in state 1 -> state 3 and func_800FC660(0xE). func_808000DC: after the animation func_80101180(0x518,7,0). MAP_152_IOH_PLATEAU exists in maps.h ('platue' in the TU name).",
+  "merge_with": [],
+  "rust_notes": "Door = data for the generic door (chdoormake) plus a small Grill actor; the broadcast to 0x518 becomes a direct link.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which of the two ActorInfos (D_808001D0 / D_80800238) is the door and which the grill is inferred from the function order."
+ },
+ {
+  "tu": "overlays/ch/podiumbankaz.c",
+  "summary": "The Split-Up pads: two podium actors, one for Banjo and one for Kazooie. When the Split Up ability (0x1C) is known they light up; stepping on the Banjo pad as Banjo-Kazooie (or Banjo) starts the split-up state 0x3A, stepping on the Kazooie pad as Kazooie triggers state 0x3B, and each pad stays active until the player leaves it. A first-time dialog 0xD82 is shown near either pad.",
+  "suggested_name": "split_up_pads",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::split_up_pads",
+    "functions": "all",
+    "what": "Two pad kinds (Banjo pad: flag 0xA84, form BK/Banjo, player state 0x3A; Kazooie pad: flag 0xAC2, form Kazooie, state 0x3B): brightness by ability, first-time dialog, occupy/release state machine, ActorInfo getters"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C6E38(0x1C) is 'has ability' (core2/1EA0690: flag 0x1C + FLAG_0ED_ABILITY_BK_BEAK_BARGE). Flag 0x4F4 = FLAG_4F4_FTT_SPLIT_UP_PAD gates dialog 0xD82. func_80800228 accepts transformations 1 (BK) and 10 (Banjo) and calls func_800F7D38(player,0x3A,..); func_80800318 accepts 0xB (Kazooie) and calls func_800F7CF4(player,0x3B,..) (core2/1ECE0B0 player api). Pad occupancy via func_800F6BE4/func_800F7B9C. No map ids: pads exist in every world.",
+  "merge_with": [],
+  "rust_notes": "One SplitUpPad actor kind with a PadSide enum {Banjo, Kazooie} instead of two copies of the same code; the player states 0x3A/0x3B are calls into actors::player::party (split-up).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flags 0xA84/0xAC2 (FLAG3_*_UNK) are probably 'pad enabled' switches per pad pair; not confirmed."
+ },
+ {
+  "tu": "overlays/ch/poolkids.c",
+  "summary": "The piglets' pool in Jolly Roger's Lagoon: two piglet NPCs (0x3A3, 0x3A4) who complain until both fixes are done - flag 0x166 (set by the GI toxic pools) and flag 0x167 (HFP hot pool drained) - and then give the Piglets' Pool jiggy (0x22). The third actor controls the pool itself: it fades two map mesh layers (dirty and cold water) with vertex alpha callbacks, plays the change cutscenes 0x29/0x2A, and drives a water sound loop and particles. During the credits both fixes count as done.",
+  "suggested_name": "piglets_pool",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::piglets",
+    "functions": [
+     "chpoolkids_entrypoint_0",
+     "chpoolkids_entrypoint_1",
+     "func_80800024_chpoolkids",
+     "func_80800058_chpoolkids",
+     "func_80800290_chpoolkids",
+     "func_808003DC_chpoolkids",
+     "func_80800618_chpoolkids",
+     "func_808006F8_chpoolkids",
+     "func_808007F0_chpoolkids",
+     "func_80800884_chpoolkids",
+     "func_808008DC_chpoolkids",
+     "func_80800944_chpoolkids",
+     "func_80800AA0_chpoolkids",
+     "func_80800B38_chpoolkids"
+    ],
+    "what": "Two piglet kinds: proximity dialogs per pool state, dialog results (0x1020/0x1021/0x1022 -> jiggy 0x22), cutscene hooks, swim state with ripples/splashes/air bubbles, morph-blended draw (message 0x1F), credits placement"
+   },
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::piglets_pool",
+    "functions": [
+     "chpoolkids_entrypoint_2",
+     "func_80800B68_chpoolkids",
+     "func_80800D3C_chpoolkids",
+     "func_80800D74_chpoolkids",
+     "chpoolkids_entrypoint_3",
+     "func_808011A8_chpoolkids"
+    ],
+    "what": "Pool controller: map-section bound, two mesh layers faded through glid vertex callbacks (entrypoint_3), cutscene-driven fade timers, map layer toggles (func_800BF744), steam particles, sound loop"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x22 = JRL_PIGLETS_POOL given by func_800D0C78(0x22,1,0) in func_808007F0 after dialog 0x1022. Flag 0x167 = FLAG_167_PHYSICAL_HFP_DrainedHotPool (also read by ch/hot/waterpoolbits.c); flag 0x166 is read by ch/factory/toxicpools.c (GI). Cutscenes 0x29/0x2A via _glcutDll_entrypoint_19; the credits check _glcutDll_entrypoint_20 forces both states. Mesh effects: _glidmake_entrypoint_2, _idworldmake_entrypoint_1(..,0x8D,..), _glid_entrypoint_0 with callback chpoolkids_entrypoint_3 that scales vertex alpha; map layers func_800BF744/func_800BEA88 (core2/1E97EF0). Map section via _gcmapsects_entrypoint_4/5.",
+  "merge_with": [],
+  "rust_notes": "Pool state = two booleans from progress flags (clean, warm) -> a PoolState struct read by both piglets and the controller. The vertex-colour callbacks become mesh-effect closures in world::mesh_fx (see Q-5). The two piglet kinds share all code except the dialog tables -> one kind with a variant.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flags 0x168/0x1CE cleared after the cutscenes are unnamed; whether 0x166 means 'GI toxic waste stopped' is inferred from ch/factory/toxicpools.c."
+ },
+ {
+  "tu": "overlays/ch/potogoldbits.c",
+  "summary": "Entrance pieces of the Pot O' Gold in Cloud Cuckooland: a switch (flag 0xA2D, Banjo/Kazooie/BK) that sends message 7 to actor 0x408, the actor 0x408 itself (a lid or platform that opens on message 7, closes on message 8 or when a gameplay timer expires, and starts lowered in map 0x136), and a door built with chdoormake that sends message 8 when the player leaves through exit 0xD.",
+  "suggested_name": "pot_o_gold_entrance",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::pot_o_gold::entrance",
+    "functions": "all",
+    "what": "Switch config and press handler, timed lid actor 0x408 (init by map/exit, open/close messages, timer slot 0 with close callback entrypoint_1), exit door, ActorInfo getters; func_80800188 (asm only) is the lid's update"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080007C checks func_800EA05C()==0x136 (MAP_136_CCL_CLOUD_CUCKOOLAND) and func_800EA090()==1 (entry exit). func_80800618 message 0xB arg 3 starts timer slot 0 with func_800CE8D8/func_800CE928/func_800CE88C (core2/1EA78C0 gameplay timers) and callback chpotogoldbits_entrypoint_1, which broadcasts message 8 to 0x408. Switch: _chswitch_entrypoint_7(this,0xA2D), _chswitch_entrypoint_8(this,0x601) = ALLOW_BK|ALLOW_BANJO|ALLOW_KAZOOIE. Door: _chdoormake_entrypoint_3/5/7/8 and exit check func_800EA090()==0xD.",
+  "merge_with": [
+   "overlays/ch/potogoldgame.c"
+  ],
+  "rust_notes": "Three small actor kinds; the timer callback (entrypoint_1 passed as a function pointer) becomes a closure or an event on timer expiry. The lid's states (lowered, opening, open, closing, ...) -> enum once func_80800188 is decompiled.",
+  "asm_only_functions": [
+   "func_80800188_chpotogoldbits"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800188_chpotogoldbits (asm only, ~0x490 bytes) is presumably the update/state machine of actor 0x408 (states 2,4,5,7,8,9 are set from the message handler and init). What 0x408 physically is (pot lid, rainbow bridge, platform) is not visible."
+ },
+ {
+  "tu": "overlays/ch/potogoldgame.c",
+  "summary": "The Pot O' Gold minigame of Cloud Cuckooland (map 0x13D): the controller is activated by four triggers (flags 0x9F6-0x9F9 set by actors 0x15A-0x15D), then runs a 45-second game in which eggs (actor 0x15F) shot into a 5x4x5 grid of 100 cells light the cells (map vertex colours via glid callbacks). It keeps the score and best time records (0x84/0x89), awards the CCL Pot O' Gold jiggy (0x49) and a Cheato page (category 4 index 0x17), plays win/lose jingles and dialogs, and supports the replay mode.",
+  "suggested_name": "pot_o_gold",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::pot_o_gold",
+    "functions": "all",
+    "what": "Game controller: activation by four lamps, 15-state flow (attract, light-up demo, rules dialog, play with 45 s timer, result dialogs by score/record, rewards), egg tracking with links (10 slots), grid state [5][4][5] and score, record update, brightness of five map parts, vertex colour callbacks (entrypoint_1/3), dialog camera; entrypoint_0 is the timer-expiry callback"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x49 = CCL_POT_O_GOLD (func_800D0A9C(0x49,1), func_800D1000(0x49,1,..) at prop 0x1F6); Cheato page func_800D1000(0x17,4,..) at prop 0x201. Flag 0x1DB = FLAG_1DB_PHYSICAL_CCL_PotOGoldActivated. Timer slot 0 for 45 s: func_800CE8D8(0,45.0,45), func_800CE928(0,_chpotogoldgame_entrypoint_0,..) (core2/1EA78C0). Records 0x84/0x89 via func_800D211C/func_800D2054 (core2/1EAB8B0); HUD item 0xEB via func_800D2498 (core2/1EABAC0). Replay mode func_800D395C (core2/1EAD060). Egg actors 0x15F gathered with _subaddiefind_entrypoint_4 and tracked with _subaddielink. Grid lights through _glid_entrypoint_0 with callback chpotogoldgame_entrypoint_1. Music 0x16/0x17 (win/lose) via func_800FC6B0. Dialogs 0x13CD..0x1441 with speaker 0x22.",
+  "merge_with": [
+   "overlays/ch/potogoldbits.c"
+  ],
+  "rust_notes": "The grid is a plain [[[bool;5];4];5] with a count method; the result-dialog selection (three nested ladders for first play / jiggy owned / page owned / record mode) should become a table-driven function returning (dialog, jingle). Egg tracking via link handles becomes a small Vec of (actor handle, last position). Mesh vertex callbacks belong to world::mesh_fx (Q-5).",
+  "asm_only_functions": [
+   "func_80800A94_chpotogoldgame",
+   "func_808016E8_chpotogoldgame"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800A94_chpotogoldgame (asm only, ~0x5D0 bytes, between the state setter and entrypoint_0) is presumably the message handler (dialog results 0x2E moving to states 6/7/9/10/11, and the 0x95 spawn); func_808016E8_chpotogoldgame (asm only) maps an egg's last position to grid indices (x,y,z) and returns whether it hit a cell. Speaker 0x22 (the host) is not identified."
+ },
+ {
+  "tu": "overlays/ch/powerhut.c",
+  "summary": "Shared logic of the Witchyworld power huts that Mumbo powers up with his spell: a Dll-style set of entrypoints (init, update, draw, message, height test) parameterised by a per-hut config record. It runs the Mumbo beam effect while spell flag 0x9DE is active, consumes a glowbo-style charge, switches the hut on (sets the hut's flag, rumbles, shakes the camera, sends message 0xA to actors 0x33D), plays a hum loop and sparks, and draws flickering lights.",
+  "suggested_name": "power_hut",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::power_huts",
+    "functions": "all",
+    "what": "PowerHut base: init from config (flag, cutscene, durations), 4-state update (wait, charging by Mumbo beam, powering up, on), power-on effects and flag, sound loop, light draw (entrypoint_2), message handler for spell start (0xA) and spawn (0x95), height test helper (entrypoint_4)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers: overlays/ch/powerhutwity.c (_chpowerhut_entrypoint_0/1/3) and overlays/ch/starspinner/ctrl.c (_chpowerhut_entrypoint_0/1/3/4), both Witchyworld. Beam via _sumumbofx_entrypoint_* (overlays/su/mumbofx.c) and _chmumbopad_entrypoint_0(3); spell flags 0x9DE/0x9DF (func_800DA524/func_800DA544). Power-on: func_800DA544(config flag), func_80018820 (core1/1E2F380 rumble), func_800E15CC (camera shake), func_80101180(0x33D,0xA,0) - also sent by ch/weldarboss/fusebox.c. _chglowbo_entrypoint_6 during charging. The config record's first u16 is the flag: 0xEB FLAG_0EB_MAGIC_POWER_SAUCER_OF_PERIL / 0xEC FLAG_0EC_MAGIC_POWER_DODGEM_DOME (powerhutwity), 0xEA FLAG_0EA_MAGIC_POWER_STAR_SPINNER (starspinner).",
+  "merge_with": [
+   "overlays/ch/powerhutwity.c"
+  ],
+  "rust_notes": "A 'Dll' base used by three concrete actors: in Rust a PowerHut component struct plus a PowerHutConfig const per hut, embedded in the concrete actor kinds instead of entrypoint calls. The mumbofx beam belongs to the Mumbo effect module (su/mumbofx).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What actors 0x33D are (they also react to the GI Weldar fusebox) - probably generic 'powered' lights/props; if so the power-on event is a cross-world mechanism and this base could move to interactables::mumbo_power."
+ },
+ {
+  "tu": "overlays/ch/powerhutwity.c",
+  "summary": "The concrete Witchyworld power huts built on powerhut.c: the Saucer of Peril hut (flag 0xEB) and the Dodgem Dome hut (flag 0xEC), each switching map layers on when powered and animating map vertices (scale/colour/alpha) during power-up; the Dodgem hut also opens the dome doors (messages to 0x39E/0x39F) and adds a map mesh effect in the main WW map. The two door actors (chdoormake doors bound to flag 0xEC) are in the same TU.",
+  "suggested_name": "witchyworld_power_huts",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::power_huts",
+    "functions": [
+     "chpowerhutwitchy_entrypoint_0",
+     "chpowerhutwitchy_entrypoint_1",
+     "func_80800030_chpowerhutwitchy",
+     "func_80800068_chpowerhutwitchy",
+     "func_80800168_chpowerhutwitchy",
+     "func_8080024C_chpowerhutwitchy",
+     "chpowerhutwitchy_entrypoint_4",
+     "func_808005C8_chpowerhutwitchy",
+     "func_80800610_chpowerhutwitchy",
+     "func_8080073C_chpowerhutwitchy",
+     "func_80800890_chpowerhutwitchy",
+     "chpowerhutwitchy_entrypoint_5",
+     "func_808009FC_chpowerhutwitchy"
+    ],
+    "what": "Saucer of Peril hut (config D_80800B00, flag 0xEB) and Dodgem Dome hut (config D_80800B14, flag 0xEC): map layer toggles 1-8, vertex animation callbacks (entrypoint_4/5), cutscene end -> open dome doors, map mesh effect 0x89D on map 0xD6"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::dodgems::dome_doors",
+    "functions": [
+     "chpowerhutwitchy_entrypoint_2",
+     "chpowerhutwitchy_entrypoint_3",
+     "func_80800A58_chpowerhutwitchy"
+    ],
+    "what": "Dodgem Dome entrance doors 0x39E/0x39F: chdoormake doors bound to flag 0xEC, mirrored swing"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags 0xEB = FLAG_0EB_MAGIC_POWER_SAUCER_OF_PERIL and 0xEC = FLAG_0EC_MAGIC_POWER_DODGEM_DOME (gameflags.h). func_8080073C on message 0xB/0x31 sends func_80101180(0x39E,7,0) and (0x39F,7,0); func_80800A58 builds the doors with _chdoormake_entrypoint_3(..,0xEC). func_808009FC checks MAP_D6 (func_800EA05C()==0xD6, WW main) before _idworldmake_entrypoint_1(..,0x89D,4,1). Map layers via func_800BF744 (core2/1E97EF0), vertex callbacks via _glid_entrypoint_0. All behaviour beyond that goes through _chpowerhut_entrypoint_0/1/3.",
+  "merge_with": [
+   "overlays/ch/powerhut.c"
+  ],
+  "rust_notes": "Each hut = PowerHut base + a PowerHutConfig + a hook for 'on powered' (layer toggles, doors). The duplicated layer toggling (!powered / powered pairs) becomes a small table of (layer, on_when_powered).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Assignment of the four ActorInfo getters (entrypoint_0..3) to SoP hut, Dodgem hut and the two doors is inferred from order. The doors could also join dodgemdoors.c (minigame::dodgems::lobby_doors) if both are the same doors."
+ },
+ {
+  "tu": "overlays/ch/prisonbits.c",
+  "summary": "The Prison Compound of Mayahem Temple (map 0xB9): three code switches placed relative to actor 0x120 must be pressed in a random order (one of 3 codes, stored in the 2-bit flag 0x32B) to open the compound door (flag 0xD5 FLAG_0D5_PROGRESS_MT_PRISON_COMPOUND_OPEN, chdoormake door). The second part is Dilberta, the prisoner: she paces in her cell, talks to the player (dialogs 0xF18/0xF42/0xF4F), walks out once the door is open and leaves along spline 0x127, which sets flag 0x5C (Dilberta in GGM).",
+  "suggested_name": "prison_compound",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::mayahem_temple::prison_compound",
+    "functions": [
+     "chprisonbits_entrypoint_0",
+     "chprisonbits_entrypoint_1",
+     "chprisonbits_entrypoint_2",
+     "chprisonbits_entrypoint_3",
+     "chprisonbits_entrypoint_4",
+     "func_8080003C_chprisonbits",
+     "func_8080005C_chprisonbits",
+     "func_808000C0_chprisonbits",
+     "func_808001E0_chprisonbits",
+     "func_80800200_chprisonbits",
+     "func_80800224_chprisonbits",
+     "func_80800280_chprisonbits",
+     "func_808002A0_chprisonbits",
+     "func_80800344_chprisonbits"
+    ],
+    "what": "Code lock: random code selection (flag 0x32B, table D_808010F0), three switch kinds at x offsets -0xAF/0/+0xAF, sequence check on message 0xA, door open (flag 0xD5, message 7 to 0x11E), compound door via chdoormake; the five ActorInfo getters of the TU"
+   },
+   {
+    "module": "bt_game::actors::npc::dilberta",
+    "functions": [
+     "func_8080044C_chprisonbits",
+     "func_80800518_chprisonbits",
+     "func_8080090C_chprisonbits",
+     "func_80800970_chprisonbits",
+     "func_808009C4_chprisonbits",
+     "func_80800BB4_chprisonbits",
+     "func_80800C18_chprisonbits",
+     "func_80800C84_chprisonbits",
+     "func_80800CC4_chprisonbits",
+     "func_80800DAC_chprisonbits",
+     "func_80800DFC_chprisonbits",
+     "chprisonbits_entrypoint_5"
+    ],
+    "what": "Dilberta (actor 0x117): init (gone if flag 0x5C on map 0xB9, credits placement), 10-state behaviour (pace in cell, approach the bars when the player is near, talk, walk out when flag 0x514 is set, follow spline 0x127 and despawn), dialogs and expressions, subgame/dialog camera helpers, cutscene callback entrypoint_5 (dialog 0xF4F, flag 0x6A4)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags: 0x32B = FLAG_32B_RANDOMISER_MT_PRISON_CODE_1 (func_800DA564/func_800DA7A8 2-bit read/write, seeded with func_800DC128(0,3)+1), 0xD5 = FLAG_0D5_PROGRESS_MT_PRISON_COMPOUND_OPEN, 0x5B = FLAG_05B_FTT_MT_DilbertaIntro, 0x5C = FLAG_05C_PROGRESS_DilbertaInGGM (set in func_8080090C when the spline ends). func_8080044C checks func_800EA05C()==0xB9 (MAP_B9_MT_PRISON_COMPOUND). Switches use _chswitch_entrypoint_7/10; message 7 broadcasts 0xA to 0x11F, success broadcasts 7 to 0x11E. Door: _chdoormake_entrypoint_0(..,0xD5). Dilberta: _susubgame_entrypoint_*, _subaddiedialog_entrypoint_7/11, _suexpression_*, _glsplinefind_entrypoint_1(0x127), func_801058C4 path follow (core2/1EDED00).",
+  "merge_with": [],
+  "rust_notes": "The code lock is a tiny puzzle: Code([u8;5]) + index, with the broadcast/answer messages replaced by direct calls between the three switches and a lock resource. Dilberta's state number (bits >>10 of +0x72) becomes an enum; the dialog ids an enum of lines. Keep the code randomisation on the save-flag (it persists the chosen code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which of the five ActorInfo getters is Dilberta's is not visible (all five are listed under the lock target). Flags 0x514 and 0x6A4 are unnamed; 0x514 makes Dilberta walk to the exit (probably 'door opened while she watched')."
+ },
+ {
+  "tu": "overlays/ch/proplighter.c",
+  "summary": "A generic 'prop lighter' actor: on spawn it finds the nearest cube prop of type 2 within 500 units, takes over its position, yaw, pitch, model (via the prop lookup table) and scale, marks the prop as replaced, and becomes an actor with floor-tint lighting; if no prop is found it removes itself. Used to give static props dynamic lighting.",
+  "suggested_name": "prop_lighter",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::prop_lighter",
+    "functions": "all",
+    "what": "Prop-to-actor conversion at spawn (cube search, copy transform/model/scale, disable the prop, floor tint), empty update, ActorInfo getter"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080000C: _gccubesearch_entrypoint_16(pos,&cube,&prop,2,500) (overlays/gc/cubesearch.c), sets two bits of prop word +8, func_800136E4(2*prop[2]/prop[3]) for yaw/pitch, model via _gsproplookup_entrypoint_0(prop) and func_80103140 (core2/1EDCA30), scale prop[0xA]*0.01 via func_80102FDC, floor tint via func_80105010/func_80104E78 (core2/1EDDC40 actor_floor_tint), func_8010A63C. No map ids.",
+  "merge_with": [],
+  "rust_notes": "Belongs to the prop/actor boundary of Q-1: in Rust a spawn-time conversion function 'promote prop to lit actor' in the framework rather than an actor kind with an empty update.",
+  "asm_only_functions": [],
+  "new_module_reason": "The framework has no sub-module for prop promotion yet; prop_lighter is a leaf under actors::framework (or world::spatial if Q-1 moves cube props there).",
+  "open_questions": "The exact meaning of the two prop flag bits set (26/27 of word +8: 'replaced by actor', 'visible') should be checked with gc/cubesearch."
+ },
+ {
+  "tu": "overlays/ch/pufferfish.c",
+  "summary": "The pufferfish, an underwater baddie: it swims around its home (wander/chase radii 300/600/450-550), blows bubbles, inflates to twice its size with a sound loop when the player comes within 500 units, and deflates again; hitting it while inflated (or message 0x40) makes it explode into particles. A stick-controlled variant exists (joy flag).",
+  "suggested_name": "pufferfish",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::pufferfish",
+    "functions": "all",
+    "what": "Pufferfish actor: Dll init, swim behaviour (modes wander/chase/attack), inflate/deflate animation states with scale and sound, bubbles from bone 4, explosion and respawn, stick-controlled swim, message handler"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800274 state 4: _subaddieaudioquick_entrypoint_2 + four func_800BBCB8 particle bursts (core2/1E93440) and func_80107070(..,3) (core2/1EE06E0 respawn). func_80800518 scales between actorData[7] and 2x (inflate) with _subaddieaudioloop; distance 500 via func_8010C9B0. Bubbles via _fxairbub_entrypoint_1 at skeleton bone 4. func_80800040 compares func_8008FCC8(marker) with 0x14 to choose attack mode. Placed through _subaddieDll_entrypoint_1 (generic baddie setup); no map ids.",
+  "merge_with": [],
+  "rust_notes": "Two state layers (swim mode in unk79_4, animation state in unk70_10) -> two enums. The swim target selection is in the asm-only func_80800AB0; port it from the assembly.",
+  "asm_only_functions": [
+   "func_80800AB0_chpufferfish"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800AB0_chpufferfish (asm only, ~0x370 bytes) is the swim steering called with (mode, min radius, max radius): presumably picks a wander point around home and turns towards it. Which worlds use it (probably JRL) is not visible; func_8008FCC8()==0x14 is not decoded."
+ },
+ {
+  "tu": "overlays/ch/pumproomgrill.c",
+  "summary": "A destructible grill in the Witchyworld castle pump room: when hit (message 0x40) it is blown 400 units back by the exploder, and when destroyed (message 0x90) it plays a sound and sets flag 0x162.",
+  "suggested_name": "pump_room_grill",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::crazy_castle_pump_room",
+    "functions": "all",
+    "what": "Grill actor: exploder hit, destroy sound and flag 0x162, empty update, ActorInfo getter"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800014: message 0x40 -> _chexploder_entrypoint_3(this, pos - 400 along yaw, 0xF) (overlays/ch/exploder.c); message 0x90 -> func_808000AC: _subaddieaudioquick_entrypoint_2 + func_800DA544(0x162) (FLAG_162_UNK). The world comes from the TU name together with pumproomswit.c, which checks MAP_E3_WW_CASTLE_PUMP_ROOM.",
+  "merge_with": [
+   "overlays/ch/pumproomswit.c"
+  ],
+  "rust_notes": "Breakable with a progress flag: a data-driven Breakable { flag, sound } is enough.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag 0x162 is unnamed and there is no map check in this TU, so the pump-room location is inferred from the name only."
+ },
+ {
+  "tu": "overlays/ch/pumproomswit.c",
+  "summary": "The Witchyworld castle pump room: two split-up switches (one for Banjo, flag 0x9E7, and one for Kazooie, flag 0x9E6, chosen by marker byte 0x32) that both must be pressed, and the pump actor that then starts (message 0xA), runs a cutscene in map 0xE1 (Crazy Castle Stockade, cutscene 0x20), sets the pumped state (flag 0xB2) and plays a slowing pump sound.",
+  "suggested_name": "crazy_castle_pump_room",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::crazy_castle_pump_room",
+    "functions": "all",
+    "what": "Switch kind (flag per side, allowed form 0x400 Kazooie / 0x200 Banjo, model per side, message 0xA to pump 0x3D2) and pump kind (start when both flags set, cutscene 0xE1/0x20, pump sound by map), two ActorInfo getters"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_808001E4 checks func_800EA05C()==0xE3 (MAP_E3_WW_CASTLE_PUMP_ROOM) for the sound table; func_808002A0 plays _glcutDll_entrypoint_6(0xE1,0x20) (MAP_E1_WW_CRAZY_CASTLE_STOCKADE) and requires flags 0x9E6 and 0x9E7. _chswitch_entrypoint_8 mask 0x400 = ALLOW_KAZOOIE / 0x200 = ALLOW_BANJO (include/core2/1ECE0B0.h), i.e. one switch per split-up character. Switch press broadcasts func_80101180(0x3D2,10,0); flag 0xB2 (FLAG_0B2_UNK) marks the finished state; cutscene 0x20 checked with _glcutDll_entrypoint_19.",
+  "merge_with": [
+   "overlays/ch/pumproomgrill.c"
+  ],
+  "rust_notes": "Two switches = config of the generic switch with a Side enum; the 'both pressed' check moves into the pump or a small PumpRoom resource. Message numbers 10/11 become typed events.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What the pump does in the stockade (cutscene 0x20, flag 0xB2: probably fills the pool for a WW jiggy) is not visible here."
+ },
+ {
+  "tu": "overlays/ch/quicksandbaddy.c",
+  "summary": "A baddie that lives in quicksand or sludge and lunges at the player: it spawns at up to three marker props (0x510), stays submerged at a random depth, and only the nearest of its group (actor 0x1EF) attacks when the player is in reach and in a suitable state; it throws up sand/sludge particles whose colour depends on the map (MT sand, GI/IoH Quagmire grey sludge, GI floor 2 green).",
+  "suggested_name": "quicksand_baddy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::quicksand_baddy",
+    "functions": "all",
+    "what": "Init (spawn points from props 0x510, depth from ground probe), attack eligibility (nearest of group, line of sight, height/distance limits), particle splashes with per-map colours, ActorInfo getter; func_80800140 (asm only) is the main update and func_80801154 (asm only) a further handler"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_808010A0 picks particle colours by map: 0xB9 MAP_B9_MT_PRISON_COMPOUND and 0xC4 MAP_C4_MT_JADE_SNAKE_GROVE (sand), 0x100 MAP_100_GI_OUTSIDE / 0x10F MAP_10F_GI_BASEMENT / 0x15C MAP_15C_IOH_QUAGMIRE (grey), 0x106 MAP_106_GI_FLOOR_2 (green). Spawn points: _gccubesearch_entrypoint_9(0x510,..,3) + _gspropctrl_entrypoint_11. Group check over actor 0x1EF with _subaddiefind_entrypoint_4 and player state tests func_800F55D0/func_800F6E00/func_800F6C5C (core2/1ECE0B0). Line of sight func_800C6A7C, ground func_800C6920 (core2/1EA0210). Used in several worlds -> global.",
+  "merge_with": [],
+  "rust_notes": "The per-map colour switch becomes a small const table keyed by map id (or a field in level data). The 'only the nearest of the group attacks' rule is a group query that could be a shared helper of the enemy framework.",
+  "asm_only_functions": [
+   "func_80800140_chquicksandbaddy",
+   "func_80801154_chquicksandbaddy"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800140_chquicksandbaddy (asm only, ~0xB80 bytes) is the main update/state machine (lunge, bite, submerge); func_80801154_chquicksandbaddy (asm only) is probably the message or draw handler. Its link to the MT prison compound quicksand jiggy (MT_PRISON_COMPOUND_QUICKSAND) is not visible in the C."
+ }
+]

@@ -1,0 +1,670 @@
+[
+  {
+    "tu": "core2/1E72EA0.c",
+    "summary": "Receiving side of the player interrupt (message) system. PlayerState+0xC0 holds the interrupt payload (f32 x2, vec3, marker/actor ptr at 0x14, s32 args at 0x18/0x1C/0x20) plus a 5-slot deferred-interrupt queue (0x28-byte entries at 0x4C); this TU has the payload setters/getters, the queue (enqueue/one-per-frame replay), and the big default dispatcher func_80099B94 that maps ~90 interrupt codes to state changes, health changes, baflags and ba-overlay calls.",
+    "suggested_name": "player_interrupt_dispatch",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player interrupt payload, deferred-interrupt queue and default interrupt->state dispatcher"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Setters func_8009ACF4..func_8009AD44 are called exclusively from core2/1ECE0B0.c wrappers (func_800F7664, func_800F76B0, func_800F7750...) that fill the payload and then call func_8009E7C8(player, code) (interrupt send in 1E77A20) and test the result ==2. func_80099B94 switches on func_8009E6EC (current interrupt code, state->unkC), ends with func_8009E830(result)+bs_setState; called from bs overlays (bs/kaz/*, bs/mum.c, bs/drone/bubbled.c, bs/snowball.c, bs/trexsmall.c). func_80099970 (dequeue + func_8009E7C8) is called each frame from player update core2/1E72180.c; func_8009AC6C is the reset called from player init there. Uses health API func_800A1718/func_800A17A8 (1E7AB30) for damage interrupts.",
+    "merge_with": [
+      "core2/1E77A20.c",
+      "core2/1E76360.c"
+    ],
+    "rust_notes": "Interrupt codes are magic numbers -> define an `Interrupt` enum with payload variants instead of the untyped C0 blob filled by separate setters. The 5-entry deferred queue -> small fixed ArrayVec/VecDeque. The dispatcher is a giant switch with fallthrough-into-case tricks (case 106 inside case 81, case 49 inside 31, case 51 inside 33) that must be untangled carefully. Many calls go to ba/bs overlay entrypoints (_badrone_, _baduo_, _badata_, _bafpctrl_...) -> direct calls into statically linked player submodules.",
+    "new_module_reason": "",
+    "open_questions": "Exact meaning of func_800995B8 modes 0-3 (sets a position via func_800A34AC, possibly knockback/respawn reference point) and of most interrupt codes; overlays/ba/data.c is only partly decompiled."
+  },
+  {
+    "tu": "core2/baphysics.c",
+    "summary": "Player physics (PlayerState+0xC8): position/velocity/target-velocity, gravity and terminal velocity, target yaw and per-type movement integrators selected by baphysics_set_type (types 0-19, several delegated to ba overlays: movegoto, moveledge, movethrust, movespline, movehover). The first 6 functions are unrelated: a 15-byte per-player array at PlayerState+0xC4 of on/off flags that enable optional ba subsystems in the player update loop.",
+    "suggested_name": "player_physics",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_8009AD70",
+          "func_8009AD78",
+          "func_8009AD88",
+          "func_8009AD90",
+          "func_8009ADF0",
+          "func_8009AE00"
+        ],
+        "what": "per-player enable flags (15 bytes at +0xC4) for optional ba subsystems (duo, translate, dust, eggcursor, cough, invisible, mum, fpctrl, squash, shoes, hold) checked by the player update loop"
+      },
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_8009AE08",
+          "func_8009B08C",
+          "func_8009B170",
+          "func_8009B1FC",
+          "func_8009B27C",
+          "func_8009B3B8",
+          "func_8009B414",
+          "func_8009B450",
+          "func_8009B4D0",
+          "func_8009B4FC",
+          "func_8009B590",
+          "func_8009B7C0",
+          "baphysics_set_type",
+          "func_8009B94C",
+          "func_8009B98C",
+          "baphysics_set_target_horizontal_velocity",
+          "baphysics_set_target_yaw",
+          "func_8009B9F0",
+          "baphysics_set_vertical_velocity",
+          "baphysics_set_horizontal_velocity",
+          "func_8009BA9C",
+          "func_8009BADC",
+          "func_8009BAE8",
+          "func_8009BAF4",
+          "baphysics_get_target_horizontal_velocity",
+          "func_8009BB0C",
+          "func_8009BB18",
+          "func_8009BB24",
+          "baphysics_get_vertical_velocity",
+          "func_8009BB5C",
+          "func_8009BB94",
+          "func_8009BBB8",
+          "func_8009BC08",
+          "func_8009BC34",
+          "func_8009BC5C",
+          "baphysics_reset_gravity",
+          "baphysics_reset_terminal_velocity",
+          "baphysics_set_gravity",
+          "baphysics_set_terminal_velocity",
+          "func_8009BCD4",
+          "func_8009BD18"
+        ],
+        "what": "player physics state, movement-type integrators and accessors"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named functions baphysics_set_gravity/terminal_velocity/target_yaw etc. are used by almost every bs overlay (bflip, bflap, kaz/fly, kaz/glide, mum/swim...). func_8009B590 (per-frame update, called from 1E72180 when func_80091E80(p,2)) switches on the physics type and writes the result back via func_8009C0F8 (player position, 1E75920). func_8009AD78(p, i) is checked in core2/1E72180.c to gate _baduo_entrypoint_13 (i=2), _batranslate_ (6), _badust_ (3), _bacough_ (9), _baeggcursor_ (8), _bainvisible_ (0xC), _bamum_ (5), _bafpctrl_ (7), _basquash_ (0xA), _bashoes_ (0xD), _bahold_ (0xE); overlays/ba/cough.c and translate.c set their own flag via func_8009ADF0.",
+    "merge_with": [
+      "core2/1E75920.c",
+      "core2/1E72180.c"
+    ],
+    "rust_notes": "Physics type is an int switch plus overlay enter/exit hooks -> `enum PhysicsMode` with per-variant state, or a trait for the overlay-provided movers (goto/ledge/thrust/spline/hover). Reads dt via func_800D8FF8 (global frame time). The +0xC4 flag array -> a bitflags/[bool; 15] owned by the player update module, not physics. Size getters (func_8009AD70, func_8009AE00 returning sizeof) only exist for the C allocator layout and disappear.",
+    "new_module_reason": "",
+    "open_questions": "Physics types 8/9/10/11/16/17 lack names (11 is a sinusoidal bob, 10 follows something supplied by func_80098590/func_8009861C, 16/17 are first-person)."
+  },
+  {
+    "tu": "core2/1E75620.c",
+    "summary": "One-byte per-player damage-vulnerability mode at PlayerState+0xD4: 1 = vulnerable, 3 = temporarily invulnerable until state timer 4 expires (default 0.6 s), with an update that reverts to 1.",
+    "suggested_name": "player_iframes",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "post-hit invulnerability window (i-frames)"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_8009BD88 (0.6 s) is called from hurt/knockback states (bs/splat.c, bs/crashout.c, bs/mum/splat.c, bs/kaz/glide.c, ba/bounce.c); bs/bbuster.c sets 0.9 s. func_8009BD44()==3 suppresses damage: in core2/1E67DA0.c hit handling, in 1E72EA0 damage interrupts (cases 31,33,71,78,32), and in 1ECE0B0 func_800F70EC and a hittable check near line 1153 of that file. Uses bastatetimer slot 4; func_8009BDE4 is called every frame from 1E72180.",
+    "merge_with": [
+      "core2/bastatetimer.c"
+    ],
+    "rust_notes": "Tiny state machine (enum Vulnerability { Off, Normal, Invulnerable }) driven by a timer; fold into the player health/damage module.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of value 0 (set at reset before 1) and whether value 2 is ever used."
+  },
+  {
+    "tu": "core2/1E75710.c",
+    "summary": "Player pitch angle at PlayerState+0xDC: {value, ideal, max angular speed, step factor} with a limited-rate approach update (same algorithm as yaw's limited mode), setters/getters and default rate 500 deg/s, 0.8.",
+    "suggested_name": "player_pitch",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player pitch angle with rate-limited approach to ideal"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Structurally identical to yaw.c __yaw_update_limited (func_80013728 angle diff, func_800F0D50 clamp, func_800F212C, func_800136E4 normalize). Used together with yaw/roll: 1E76880 func_8009D2F0 sets func_8009BF5C (pitch ideal) and baroll_setIdeal from floor normal; 1E78BF0 func_800A042C zeroes pitch and roll; 1E6B900 builds the model matrix from yaw_get, func_8009BFCC and baroll_get; kaz/fly and kaz/torpedo set it (flying/swimming tilt). Update func_8009BF34 runs from 1E72180 next to baroll_update.",
+    "merge_with": [
+      "core2/yaw.c",
+      "core2/baroll.c",
+      "core2/1E76880.c"
+    ],
+    "rust_notes": "Pitch, yaw and roll are three copies of the same 'angle approaching ideal' pattern -> one generic `RateLimitedAngle` struct in bt_core::math, instanced three times in the player orientation component.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1E75920.c",
+    "summary": "Player position block at PlayerState+0xE4: current position, previous position, position two frames ago, and a pending displacement (+0x24) that is accumulated and applied once per frame; getters/setters used everywhere.",
+    "suggested_name": "player_position",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player position, position history and pending displacement"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_8009C128 (copy position out) is called from ~40 TUs/overlays; func_8009C150 returns Y. func_8009C21C shifts pos->prev->prev2 (called from func_8009C08C each frame in 1E72180), func_8009C25C adds the +0x24 delta into position and clears it. baphysics writes the integrated position back via func_8009C0F8. 1ECD170 uses func_8009C0BC (set pos and prev) for teleports.",
+    "merge_with": [
+      "core2/baphysics.c"
+    ],
+    "rust_notes": "Plain struct with [Vec3; 3] + delta; the history shift is a 3-element ring. Many callers pass out-pointers -> return Vec3 by value.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1E75B90.c",
+    "summary": "Single helper: maps a player body-part index through the s16 table D_80117F02 to a model bone index and fetches that bone's world position via func_800DBEFC (out-vector passed implicitly in a2).",
+    "suggested_name": "player_bone_lookup",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player body-part -> model bone position lookup"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Only caller is core2/1E6B900.c func_800921E0 (player model code, which falls back to func_8009C128 player position). func_800DBEFC in 1EB57A0.c copies vec3 at base + bone*12 + 4 (bone position array).",
+    "merge_with": [
+      "core2/1E6B900.c"
+    ],
+    "rust_notes": "Relies on an implicit third argument (a2 not re-set) -> make the out vector explicit / return Vec3. The table becomes a const array/enum of player bone ids.",
+    "new_module_reason": "",
+    "open_questions": "Contents of D_80117F02 (not decompiled data)."
+  },
+  {
+    "tu": "core2/baroll.c",
+    "summary": "Player roll angle (value, ideal, angular limit, rate) with a rate-limited, wrap-aware approach update and setters/getters; default 700 deg/s, 7.5.",
+    "suggested_name": "player_roll",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player roll angle with rate-limited approach to ideal"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named baroll_* functions; update called from 1E72180 player update, model matrix built from baroll_get in 1E6B900; set by kaz/fly, kaz/torpedo, kaz/stilt, mum/move (banking).",
+    "merge_with": [
+      "core2/yaw.c",
+      "core2/1E75710.c",
+      "core2/1E76880.c"
+    ],
+    "rust_notes": "Same pattern as yaw/pitch -> share one angle type from bt_core::math.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/yaw.c",
+    "summary": "Player yaw (facing) angle: value/ideal plus update modes NONE/DEFAULT(700,7.5)/UNBOUNDED(constant deg/s)/BOUNDED(custom), timed rotation, setters/getters.",
+    "suggested_name": "player_yaw",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player facing angle and its update modes"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named yaw_* API with YawType enum; used by baphysics, 1E76880 (stick -> ideal yaw), and dozens of bs overlays (bflip uses yaw_rotateTimed, kaz/* use yaw_setUpdateType).",
+    "merge_with": [
+      "core2/baroll.c",
+      "core2/1E75710.c",
+      "core2/1E76880.c"
+    ],
+    "rust_notes": "YawType -> Rust enum carrying its parameters (Bounded{limit,step}, Unbounded{speed}). Angle wrap helpers (func_800136E4, func_80013728) belong in bt_core::math.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1E76360.c",
+    "summary": "Accessors for the player state descriptor table (12-byte entries around D_80117F30: s16 state class at +2, flag word at +4, handler function pointer at +8). The single handler per state is called with a message: 0 = exit, 1 = enter, 2 = update, 3 = interrupt.",
+    "suggested_name": "player_state_table",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player state table lookups (flags, class, per-state handler with enter/update/exit/interrupt message)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "bs_setState in 1E77A20 calls func_8009CAAC (handler(0)) on the old state and func_8009CAF8 (handler(1)) on the new one; func_8009E83C calls func_8009CB90 (handler(2)) every frame; func_8009E7C8 (interrupt send) calls func_8009CB44 (handler(3)). func_8009CA70 tests flag bits of a state (e.g. 64 in 1E72EA0 before falling back to a stable state), func_8009CBDC returns the class compared against 9 in 1E72EA0 and via func_8009E71C.",
+    "merge_with": [
+      "core2/1E77A20.c",
+      "core2/1E72EA0.c"
+    ],
+    "rust_notes": "Function-pointer table indexed by state id with an int message -> `trait PlayerState { fn enter; fn update; fn exit; fn interrupt }` or a `match` over a `StateId` enum; flags -> bitflags const per state. The table data (in ROM .data, pointing into overlays) must be rebuilt by hand, not loaded.",
+    "new_module_reason": "",
+    "open_questions": "Field at +0 of each entry is unused here; table contents are not decompiled."
+  },
+  {
+    "tu": "core2/1E76500.c",
+    "summary": "Per-player stack (max 8 entries of 16 bytes at PlayerState+0xF0, count at +0x80, active type at +0x81) of external 'hold/lock' requests, each with a type byte, a has-target flag and a target position. Each frame the effective type (1 wins over the top entry) is compared with the active one and an interrupt (0x1E/0x1C/0x1D/0x25 for types 1-4) is sent; popping the last entry grants 1.2 s of invulnerability.",
+    "suggested_name": "player_lock_request_stack",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "stack of external player hold/lock requests (cutscene/rest style) driving interrupts"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Push/pop/target are only reached via 1ECD170 func_800F457C/func_800F45B0 which 1ECE0B0 exposes per player index (func_800F82D4, func_800F8300; func_800F521C also forces the idle state from badata_entrypoint_35 before pushing). func_8009CF04 runs every frame from 1E72180 and calls func_8009CDE0 -> func_8009E7C8 with codes 0x1E/0x1C/0x1D/0x25. overlays/bs/rest.c checks func_8009CC68()==4 and turns toward func_8009CC18's target. Pop at zero calls func_8009BDAC(\u2026, 1.2f) (i-frames, 1E75620).",
+    "merge_with": [
+      "core2/1E72EA0.c"
+    ],
+    "rust_notes": "Fixed 8-entry array + count -> ArrayVec<LockRequest, 8>; types 1-4 -> enum. func_8009CCA4 passes the float 1.2 as a raw int bit pattern (0x3F99999A) - a decomp artifact.",
+    "new_module_reason": "",
+    "open_questions": "What gameplay situations push which type (only type 4 = 'rest facing a point' is visible in bs/rest.c); the state-selector tables in overlays/ba/data.c for interrupts 0x1C-0x1E/0x25 are only partly decompiled."
+  },
+  {
+    "tu": "core2/1E76880.c",
+    "summary": "Player yaw-control mode at PlayerState+0xFC: per-frame mapping of analog-stick direction (camera-relative) to ideal yaw in several modes (follow stick, reversed, snap, threshold, keep current, stick-X steering) followed by yaw_update; plus helpers that align pitch/roll to the floor normal.",
+    "suggested_name": "player_turn_control",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "stick-to-facing control modes and floor-slope pitch/roll alignment"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_8009D088 (called each frame from 1E72180) switches on the mode and calls bastick_distance/bastick_getAngleRelativeToBanjo and yaw_setIdeal/yaw_set/yaw_update; func_8009CFE8 steers from bastick_getX. func_8009D2D8 (set mode) is called from bs overlays and from 1E78BF0 func_8009FFD8 alongside yaw_setUpdateType and baphysics_set_type. func_8009D2F0 takes the floor normal (func_800963C0) and sets pitch (func_8009BF5C) and roll (baroll_setIdeal); used by kaz/move, kaz/stilt, mum/move.",
+    "merge_with": [
+      "core2/yaw.c",
+      "core2/baroll.c",
+      "core2/1E75710.c"
+    ],
+    "rust_notes": "Mode int -> enum. Pure game logic over the input+orientation components.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1E76CC0.c",
+    "summary": "Player-owned sound handling at PlayerState+0x104: three persistent sfx source handles plus a looping one, positional sfx playback helpers at the player position, cycling footstep/variant tables, randomized pitch, a Dragon-Kazooie pitch adjustment, and init/free of the handles.",
+    "suggested_name": "player_sfx",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player sound-source ownership and player-positioned sfx helpers"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800C2E04 allocates sfx sources and func_800C2FDC frees them (func_8009D4D8 init / func_8009D5E0 free); func_800C301C (sound id), func_800C31DC (pitch), func_800C35E8 (position), func_800C3BDC (play). func_8009DAAC strips flag 0x4000 from the sound id and lowers pitch by 0.2 when func_8009EA2C (FLAG_3EC_ABILITY_DRAGON_KAZOOIE) is set. Sound tables D_80119200/D_80119208 cycled by counters; _badata_entrypoint_17/19 choose per-transformation sounds.",
+    "merge_with": [],
+    "rust_notes": "Raw u8 sfx handles -> owned handle type with Drop. Implicit-argument tricks (func_8009D940 passes &param_1) and the 0x4000 flag packed into the sound id should become explicit parameters. Generic sfx engine calls belong to bt_audio::sfx; only the player-specific wrapper lives here.",
+    "new_module_reason": "",
+    "open_questions": "Exact semantics of the flag bits above 0xFFF in sound ids (only 0x4000 is handled here)."
+  },
+  {
+    "tu": "core2/1E77A20.c",
+    "summary": "Two units. (1) PlayerState+0x114: three player collision spheres, each with radius, model-bone anchor (or callback), local offset rotated by pitch/yaw, extra height and orbit offset, plus save/restore of the whole set. (2) PlayerState+0x120: the player state machine core - bs_setState (exit/enter via state table), current/next/previous state, state-class/flag queries and interrupt delivery (func_8009E7C8) with result code.",
+    "suggested_name": "player_state_machine",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_8009E130",
+          "func_8009E138",
+          "func_8009E154",
+          "func_8009E388",
+          "func_8009E390",
+          "func_8009E474",
+          "func_8009E4AC",
+          "func_8009E4E0",
+          "func_8009E4FC",
+          "func_8009E53C",
+          "func_8009E55C",
+          "func_8009E5A4"
+        ],
+        "what": "player collision spheres (radius + bone-anchored world position) with snapshot/restore"
+      },
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_8009E5C0",
+          "bs_setState",
+          "func_8009E674",
+          "func_8009E69C",
+          "func_8009E6C4",
+          "func_8009E6EC",
+          "bs_getCurrentState",
+          "bs_getNextState",
+          "bs_getPreviousState",
+          "func_8009E71C",
+          "func_8009E74C",
+          "func_8009E77C",
+          "func_8009E7AC",
+          "func_8009E7C8",
+          "func_8009E830",
+          "func_8009E83C"
+        ],
+        "what": "player state machine: transitions, queries, interrupt send/result, per-frame update dispatch"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "core2/1E67DA0.c loops i<3 over func_8009E138 (radius) and func_8009E154 (world pos) and feeds arrays to func_800CDBA8 (actor collision); defaults radius 32/28/0 on bones 1/2/3; bs/mum.c, bs/ledge.c, bs/bbarge.c, bs/ban/packwhack.c restore/override spheres (packwhack installs _babackpack_entrypoint_5 as anchor callback). bs_setState is the named transition; func_8009E7C8 sets state->unkC (interrupt code) and unkE=1 then calls the current state's handler(3); used by 1ECE0B0, 1E76500, ba/dialog.c.",
+    "merge_with": [
+      "core2/1E76360.c",
+      "core2/1E72EA0.c"
+    ],
+    "rust_notes": "Collision spheres: [Sphere; 3] with Option<fn> anchor callback -> enum Anchor { Bone(u16), Custom(Box<dyn Fn>) }; the save/restore memcpy of 0x78 bytes -> Clone. State machine: replace function-pointer lookups and the 'interrupt result' s16 (1/2) with a trait method returning an enum. Collision-sphere half could also live next to bt_game::subsystems::collision if actor collision is centralized.",
+    "new_module_reason": "",
+    "open_questions": "Fields 0x1C/0x20/0x24 of a sphere (orbit radius/angle/height?) are inferred only from func_800EF4E4 usage."
+  },
+  {
+    "tu": "core2/1E78170.c",
+    "summary": "Global (not per-player) persistent player/session state in bss 0x80127040-0x80127080: misc floats/bytes with trivial getters/setters (ridden/entered actor id, transformation id, Dragon-Kazooie ability flag 0x3EC wrapper, mode bytes) reset on game start and level change, plus a 4-entry stack of (map, entrance) return points.",
+    "suggested_name": "player_globals",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_8009E880",
+          "func_8009E8B4",
+          "func_8009E8D4",
+          "func_8009E958",
+          "func_8009E964",
+          "func_8009E970",
+          "func_8009E97C",
+          "func_8009E988",
+          "func_8009E994",
+          "func_8009E9A0",
+          "func_8009E9A8",
+          "func_8009E9D8",
+          "func_8009E9E4",
+          "func_8009E9F0",
+          "func_8009E9FC",
+          "func_8009EA08",
+          "func_8009EA14",
+          "func_8009EA20",
+          "func_8009EA2C",
+          "func_8009EA4C",
+          "func_8009EA58",
+          "func_8009EA64",
+          "func_8009EA70",
+          "func_8009EA7C",
+          "func_8009EA88",
+          "func_8009EA94",
+          "func_8009EAA0",
+          "func_8009EAAC",
+          "func_8009EAD0",
+          "func_8009EADC",
+          "func_8009EAE8",
+          "func_8009EAF4",
+          "func_8009EB00",
+          "func_8009EB0C",
+          "func_8009EB18"
+        ],
+        "what": "global player session variables (ridden actor id, dragon-kazooie flag, misc mode bytes) with init/level-reset"
+      },
+      {
+        "module": "bt_game::world::transit",
+        "functions": [
+          "func_8009EB24",
+          "func_8009EB8C",
+          "func_8009EBD0",
+          "func_8009EC08",
+          "func_8009EC3C",
+          "func_8009EC60",
+          "func_8009EC7C",
+          "func_8009EC88"
+        ],
+        "what": "stack of (map, entrance) return points used when leaving transformations/sub-areas"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_8009E8D4/func_8009E8B4 are called from overlays/gc/game.c init/teardown, func_8009E9A8/func_8009E9A0 from overlays/gc/level.c. func_8009EA2C/func_8009EAAC wrap func_800DA298/func_800DA3B8(0x3EC = FLAG_3EC_ABILITY_DRAGON_KAZOOIE). func_8009EA64 (set from marker data in 1E72EA0 func_80099B54) selects the ride state in overlays/ba/data.c (0x38A handcart, 0x305, 0x171, 0x2A2) and is checked by ch/handcart.c and ch/clockworkmouse.c. overlays/su/restart.c pushes (mapId, entranceId) of the transformation home via func_8009EB24 and pops with func_8009EBD0; 1E78BF0 func_800A05DC and 1E72EA0 interrupts 149/150 use the same stack.",
+    "merge_with": [
+      "core2/1E78BF0.c"
+    ],
+    "rust_notes": "Pure global mutable bss -> a `PlayerSession` struct owned by the game state, passed explicitly. The return stack (s16 pairs, count byte, explicit shift loops) -> ArrayVec<(MapId, EntranceId), 4>.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of most anonymous floats/bytes (D_80127040/44/48, D_80127068-70, D_80127074-7B); several have no decompiled caller."
+  },
+  {
+    "tu": "core2/bastick.c",
+    "summary": "Player analog-stick view: reads the stick from bakey, zeroes it when input is locked, computes distance/angle, camera-relative angle, and a 5-zone classification with push/pop of zone thresholds for states.",
+    "suggested_name": "player_stick",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player-side stick processing (dead zones, zones, camera-relative angle, lock flags)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named bastick_* API; bastick_update called from 1E72180 right after bakey_update; bakey_getStick provides raw values; bastick_getAngleRelativeToBanjo uses func_800A4C48 (player camera) with func_800CAF00; zone thresholds set by bs/kaz/*, bs/mum/*, bs/bflip.",
+    "merge_with": [
+      "core2/bakey.c",
+      "core2/bainput.c"
+    ],
+    "rust_notes": "stored_zones array with unk66 index -> Vec/ArrayVec stack. Raw stick polling belongs in bt_input::controller; the zone logic is gameplay-specific and stays with the player.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of lock flags unk64/unk65/unk67 (unk65 set by ba/bykaz.c, unk64 via 1ECE0B0)."
+  },
+  {
+    "tu": "core2/1E78BF0.c",
+    "summary": "Grab-bag of player-state helpers: jump/attack/first-person state selection from input (bs_getTypeOfJump, func_800A01F8, func_800A02DC), a combined 'set anim/yaw/turn/physics modes' helper used by nearly every bs overlay, look-at helpers, death music trigger; push-player-out-of-volume routines (box, unrotated box, cylinder, sphere) used by actors; water/air-bubble/ripple/splash/sparkle effect spawns at the player; and the 'warp to stored return point' routine.",
+    "suggested_name": "player_state_helpers",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_8009F300",
+          "func_8009F308",
+          "func_8009F354",
+          "func_8009F3BC",
+          "func_8009FBE8",
+          "func_8009FE58",
+          "func_8009FE78",
+          "bs_getTypeOfJump",
+          "func_8009FF00",
+          "func_8009FF44",
+          "func_8009FFD8",
+          "func_800A0024",
+          "func_800A0064",
+          "func_800A00CC",
+          "func_800A0110",
+          "func_800A0150",
+          "func_800A0180",
+          "func_800A01F8",
+          "func_800A02DC",
+          "func_800A042C",
+          "func_800A046C",
+          "func_800A04F4",
+          "func_800A055C"
+        ],
+        "what": "common bs helpers: input-driven state selection, mode setup, orientation/look-at, death jingle"
+      },
+      {
+        "module": "bt_game::subsystems::collision",
+        "functions": [
+          "func_8009F440",
+          "func_8009F678",
+          "func_8009F860",
+          "func_8009FA20"
+        ],
+        "what": "push player out of solid actor volumes (rotated box, box, cylinder, sphere)"
+      },
+      {
+        "module": "bt_game::subsystems::effects",
+        "functions": [
+          "func_8009FBB0",
+          "func_8009FC34",
+          "func_8009FC80",
+          "func_8009FD24"
+        ],
+        "what": "spawn air bubbles, ripples, sparkles and splashes at the player"
+      },
+      {
+        "module": "bt_game::world::transit",
+        "functions": [
+          "func_800A05DC"
+        ],
+        "what": "warp the player to the stored return map/entrance (or the multiplayer/transformation home)"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_8009FFD8 calls func_8008CA4C (anim update type), yaw_setUpdateType, func_8009D2D8 (turn mode) and baphysics_set_type and is called from ~35 bs overlays. func_800A01F8 uses bakey_pressed(8/9), bainput_should_beak_barge, bainput_should_enter_first_person. Push-out functions read player position via func_800F4200, write via func_800F4648 and are only called from 1ECE0B0 (public player API for actors); func_8009F440 transforms through an mlMtx (func_8001980C/func_80019750). Effect functions call _fxairbub_, _fxripple_, _fxsplash_ entrypoints. func_800A05DC pushes/reads the return-point stack (func_8009EB24/func_8009EC08) and calls func_800A794C (map change in 1E80A70). func_800A0180 from death states calls func_800FC240/func_800FC660 in 1ED4E30 (music/jingle control).",
+    "merge_with": [
+      "core2/1E78170.c"
+    ],
+    "rust_notes": "Uses the global matrix stack (func_80019CD4 etc.) for box transforms -> pass explicit Mat4. Fixed-step simulation in func_8009F3BC assumes 60 Hz (0.0166667). Return-state ids are magic numbers -> StateId enum.",
+    "new_module_reason": "",
+    "open_questions": "Exact semantics of func_800A04F4/func_800A055C (talon-trot / attack selection by transformation?) and of the jingle ids passed to func_800FC660."
+  },
+  {
+    "tu": "core2/1E79FD0.c",
+    "summary": "Two per-player blocks. PlayerState+0x138: model appearance parameters (eye/expression indices with timed revert, two blend floats, misc part selectors) applied per player model asset (0x607, 0x61C, 0x665, 0x988...) via func_800DF744 part-variant setters. PlayerState+0x150: water-surface tracking (below-surface flag with hysteresis, entry splash/ripple/bubble effect when entering fast, swim offsets).",
+    "suggested_name": "player_appearance_and_water",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_800A06E0",
+          "func_800A06E8",
+          "func_800A0714",
+          "func_800A0C20",
+          "func_800A0C2C",
+          "func_800A0C38",
+          "func_800A0C44",
+          "func_800A0CD0",
+          "func_800A0CDC",
+          "func_800A0CE8",
+          "func_800A0CF4",
+          "func_800A0D14",
+          "func_800A0D44",
+          "func_800A0D68",
+          "func_800A0D74",
+          "func_800A0D84",
+          "func_800A0D94",
+          "func_800A0DA0",
+          "func_800A0DAC",
+          "func_800A0DB8",
+          "func_800A0DC4",
+          "func_800A0DD0",
+          "func_800A0DDC"
+        ],
+        "what": "player model appearance parameters (expression/part variants per model asset)"
+      },
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_800A0E50",
+          "func_800A0E58",
+          "func_800A0E64",
+          "func_800A0FCC",
+          "func_800A0FD8",
+          "func_800A0FE4",
+          "func_800A0FF0",
+          "func_800A1040",
+          "func_800A106C",
+          "func_800A10A0"
+        ],
+        "what": "player water-surface state and water-entry splash"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800A0714 is called from player model code 1E6B900 and ba/ckpack.c with the model asset id (func_80092B80) and switches on asset ids 0x607/0x608/0x61F/0x992 (Banjo-Kazooie), 0x61C/0x83A/0x993, 0x665, 0x988 etc., calling func_800DF744(part, variant). func_800A0CF4 (expression with optional 0.2 s timed revert, decremented in func_800A0DDC) is set from many bs overlays. func_800A10A0 compares player Y (func_8009C150) to water level func_800964DC and, on entry with vertical velocity < -40, calls func_800A0E64 (sound 0x409, _fxsplash_, _fxripple_, _fxairbub_). bs/kaz/paddle.c uses func_800A1040/func_800A106C.",
+    "merge_with": [
+      "core2/1E6B900.c"
+    ],
+    "rust_notes": "Asset-id switch -> per-model data table/enum. func_800A0FD8 uses an obfuscated pointer computation (param_0 - (-0x150)) that is just a field access. Appearance half could live next to the player model renderer; water half next to floor/water queries in core2/1E6F080.c.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of individual part slots (9/15, 10/16, 34-47, 50-57) - likely eyes/beak/feathers but not provable from this code alone."
+  },
+  {
+    "tu": "core2/1E7AB30.c",
+    "summary": "Player health front-end and the auto-show logic of the health HUD. Health get/max/add/refill dispatch either to multiplayer per-player health (func_800F9Exx when PlayerState+0x158 set) or to per-transformation health storage (func_800D4E7C/func_800D4EB8); damage respects a global no-damage flag and cheats; regeneration timer. A global byte block D_80127090 decides when to show/hide HUD items 0xCF/0xCD/0xC9 (health/related counters) on level entry, low health and changes.",
+    "suggested_name": "player_health",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": [
+          "func_800A1618",
+          "func_800A16F4",
+          "func_800A1718",
+          "func_800A1760",
+          "func_800A17A8",
+          "func_800A1870",
+          "func_800A18C8",
+          "func_800A18E8"
+        ],
+        "what": "player health get/max/damage/heal, no-damage flag, regeneration"
+      },
+      {
+        "module": "bt_game::subsystems::ui",
+        "functions": [
+          "func_800A1240",
+          "func_800A1294",
+          "func_800A1364",
+          "func_800A13A0",
+          "func_800A13B0",
+          "func_800A1450",
+          "func_800A1624",
+          "func_800A1658",
+          "func_800A1694",
+          "func_800A16A4",
+          "func_800A16B0",
+          "func_800A16BC"
+        ],
+        "what": "health HUD visibility logic (show on damage/low health/level entry, suppression counters)"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800A17A8 is the damage/heal entry used by interrupt dispatcher 1E72EA0 (negative values, -0x3E7 = kill), 1E67DA0 hit code, kaz/fly; it calls func_800D4E18 (store health, 1EAE6C0) and func_800A1294 (show HUD). func_800D3E40(n) reads cheat flags (1EAD6C0): cheat 9 forces full health, cheat 4 enables 3 s regeneration (_batimer slot 0xE, func_800A18E8 adds 1 and plays func_800FC660(8)). func_800D2748/func_800D2498/func_800D24E8/func_800D284C/func_800D2820 in 1EABAC0 are HUD item set/show/hide/query functions; func_800A1450 is called from 1EC3810 per frame, func_800A1364 from gc/game.c, func_800A13A0 from gc/level.c.",
+    "merge_with": [
+      "core2/1EAE6C0.c"
+    ],
+    "rust_notes": "Global byte array D_80127090 with index-addressed fields -> named struct. Health dispatch on a 'multiplayer' flag -> trait/enum over single-player vs deathmatch health storage. Many functions return garbage (implicit int, missing return) - fix in port.",
+    "new_module_reason": "",
+    "open_questions": "Exact identity of HUD items 0xCD/0xC9 and of D_80127099; health storage itself lives in core2/1EAE6C0.c (other batch)."
+  },
+  {
+    "tu": "core2/1E7B250.c",
+    "summary": "Player model tint from the environment at PlayerState+0x108: samples the vertex colours of the floor triangle under the player and interpolates them at the player position, fades toward white with height above floor, applies a fade-actor tint and a darkness/greyscale floor flag, then smooths the stored RGB by 40/frame; per-map list (D_80119260) selects mode 2, mode stack for states.",
+    "suggested_name": "player_floor_tint",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": "all",
+        "what": "player model lighting tint sampled from floor vertex colours"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800A1968 gets floor triangle vertices (func_80096604) and colours (func_800965E0), barycentric-style interpolation, height falloff /1000 from func_800962D4, floor flags 0x200000/0x4000000, _subaddiefade_entrypoint_9 tint; result read by func_800A1F0C which 1E7BAB0 uses for model lighting. func_800A1F78 (init) checks map id against D_80119260; func_800A2060 per-frame smoothing called from 1E72180; func_800A2018 (push/restore mode) from bs/ledge.c and bs/kaz/shoessuckspline.c.",
+    "merge_with": [
+      "core2/1E7BAB0.c"
+    ],
+    "rust_notes": "Pure colour math over floor triangle data; could become a generic actor 'floor tint' helper usable by NPCs too. Clamp/lerp per channel loops -> Vec3 ops.",
+    "new_module_reason": "",
+    "open_questions": "Whether NPC actors use an equivalent routine elsewhere (would argue for a shared bt_render helper)."
+  },
+  {
+    "tu": "core2/1E7BAB0.c",
+    "summary": "Player dynamic lighting at PlayerState+0xB4: per-map table (D_80119270) gives a light limit and enable flag; allocates a light query (func_800B3310), each frame collects nearby point lights around the player, mixes in the ambient light tinted by the floor tint (1E7B250), smooths colours and hands the result to the model renderer (func_800DF660/func_800DF5D8).",
+    "suggested_name": "player_dynamic_lighting",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": "all",
+        "what": "per-player light query and model lighting colours"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800A2540 is called from player model draw code 1E6B900; without lighting it passes the floor tint to func_800DF5D8, with lighting it calls func_800A235C once per frame (guard byte +3 reset by func_800A2534 from 1E72180) and then func_800DF660 (1EB5E70, sets global model light parameters D_8012C838/D_8012CA08). func_800B3494/func_800B36C0/func_800B37A4/func_800B38A8 (1E8CC00) query and fill light slots; func_800C87B8/func_800C8960 supply ambient/directional colours; func_800A21C8 looks the map up in D_80119270 (-1 terminated).",
+    "merge_with": [
+      "core2/1E7B250.c"
+    ],
+    "rust_notes": "Owns a light-query handle (alloc/free via func_800B3310/func_800B3370/func_800B38E8) -> RAII handle. Per-map lighting table -> data in bt_assets::level or a const table. Writes renderer globals through func_800DF660 -> pass lighting as part of the draw call instead.",
+    "new_module_reason": "",
+    "open_questions": "Exact semantics of the light system in core2/1E8CC00.c (other batch)."
+  }
+]

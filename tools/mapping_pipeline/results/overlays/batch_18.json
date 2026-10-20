@@ -1,0 +1,747 @@
+[
+  {
+    "tu": "overlays/ch/jadesnake.c",
+    "summary": "Ssslumber, the giant jade snake in Jade Snake Grove (Mayahem Temple). A state machine (states 1..8: idle, rising, talking, sinking and so on) that reacts when a player-state condition holds (func_8080009C). It holds jiggy #10 and, on message 13, moves the linked actor (probably the jiggy) out of its mouth over 7 frames. It has first-meeting dialogs 0xF3C/0xF3D and a camera pod.",
+    "suggested_name": "ssslumber",
+    "world": "mayahem_temple",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::ssslumber",
+        "functions": "all",
+        "what": "Ssslumber actor: wake/sleep state machine, jiggy hand-over, dialog camera"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Uses FLAG_434_FTT_MT_SSSLUMBER (0x434) and 0x435 for its first-time texts 0xF3C/0xF3D. The jiggy (category 1, index 10) is queried with func_800D0B68/func_800D0A9C(10,1) and spawned with func_800D1000(0xA,1,...) in collectible_registry core2/1EA9160. The player check in func_8080009C_chjadesnake goes through player_roster_api core2/1ECE0B0 (func_800F56AC == 0x10 plus three flag tests). It uses capod entrypoints 13/14 for cutscene cameras and gcdialogcamera entrypoint 3 on message 0x52. The model points come from core2/1EB57A0 (func_800DBEFC with 4 and 5).",
+    "merge_with": [],
+    "rust_notes": "Make an enum SnakeState for unk70_10 (1..8). The message handler (13 = launch jiggy, 0x2E = dialog finished, 0x52 = dialog camera) becomes a match in the actor trait. Keep the 7-frame jiggy flight counter (unk6C_0) frame-based as in the original.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "What exactly func_800F56AC(player) == 0x10 tests (a move or state id, maybe sneaking) is not confirmed. The map is not checked in the code; MT comes from the flag name."
+  },
+  {
+    "tu": "overlays/ch/jadestatue.c",
+    "summary": "A breakable jade statue of a set of 20 (collectible category 5, index = unk74_7-50). The statue spins; when hit (message 0x3E) it bursts into sparkles, marks itself collected, updates HUD counter 0xEE and at 10 and 20 broken statues sends message 7 to actors of type 0x2B4. A second actor info (entrypoint_1) shows the counter and despawns once all 20 are done.",
+    "suggested_name": "jade_statue",
+    "world": "mayahem_temple",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::mayahem_temple::jade_statues",
+        "functions": "all",
+        "what": "jade statue breakable (counter 5) plus its counter/HUD helper actor"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D0B68/func_800D0BD4/func_800D035C(.., 5) are collectible_registry core2/1EA9160 with category 5. func_800D24E8(0xEE, count) is hud_item_counters core2/1EABAC0. overlays/ch/temple/lobbydoor.c opens its door only when func_800D035C(5) >= 20, and temple/bossdoor.c also reads counter 5, which ties the statues to Targitzan's temple in Mayahem Temple. func_8010A5B0 hides the statue's collision while flag 0x680 is clear. fxsparkle entrypoint 1 is used for the burst and comusic func_800FC63C(0xE, 0x3E80) for a jingle.",
+    "merge_with": [
+      "overlays/ch/temple/lobbydoor.c",
+      "overlays/ch/temple/bossdoor.c"
+    ],
+    "rust_notes": "The count lives in the collectible registry, not in the actor. The thresholds 10 and 20 become constants. Message 0x3E (hit) and 0x95 (init) map onto actor-trait methods.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which actor kind 0x2B4 is (the receiver of messages at 10 and 20) and what flag 0x680 means are unknown. The map ids are not checked in this TU."
+  },
+  {
+    "tu": "overlays/ch/jamjarsdummy.c",
+    "summary": "A cutscene stand-in: a model with three variants (table D_8080032C: model and animation per unk6C_0) that fades in over 2 s, waits until temp flag 0x9F1 is set (or for a 5 s timeout), then fades out and deletes itself. Variant 2 emits the chswappy particle trail every frame. The name suggests Jamjars.",
+    "suggested_name": "jamjars_dummy",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::jamjars::dummy",
+        "functions": "all",
+        "what": "fading stand-in model for Jamjars-type scenes"
+      }
+    ],
+    "confidence": "low",
+    "evidence": "It only uses subaddiefade entrypoint 8 (alpha), frame delta core2/1EB2840, the lerp func_800F10B4 in core2/1ECA640, and func_800DA9E4(0x9F1, 0) (test-and-clear of a temp flag in core2/1EB3750). Flag 0x9F1 is also read by overlays/fx/dialog.c, and its neighbour 0x9F3 is the Mumbo spell cue in bs/mum/cast.c and ch/newmumbo.c, so 0x9F1 is probably a dialog or cutscene cue. The particles come from _chswappy_entrypoint_0. No callers are recorded, so the actor is spawned from map setup data.",
+    "merge_with": [],
+    "rust_notes": "A three-state fade enum (FadeIn, Hold, FadeOut) and a variant table. It is a small generic 'fade-in prop'. If several cutscene stand-ins share this pattern, they can become one parametrised type.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Who the three variants are and where the dummy is placed (no map checks) is unknown. Is it really Jamjars (the name), and what is chswappy?"
+  },
+  {
+    "tu": "overlays/ch/jellycastle.c",
+    "summary": "The wobbly jelly castle: each time the player lands on it (a pl/su standing test goes from false to true), it plays the jelly squelch sound 0x599C5699, with a 0.5 s cooldown.",
+    "suggested_name": "jelly_castle",
+    "world": "cloud_cuckooland",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::cloud_cuckooland::jelly_castle",
+        "functions": "all",
+        "what": "landing sound trigger on the jelly castle"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "It uses _plsu_entrypoint_3(marker) (player-on-object test), func_800D90A4 (countdown timer in core2/1EB2840) and func_800C3F48(0x599C5699) (sfx_source core2/1E9A960, packed sfx id with parameters). The world comes from the name: Jelly Castle is a Cloud Cuckooland jiggy area. There are no map checks.",
+    "merge_with": [],
+    "rust_notes": "A tiny actor: an edge-triggered 'player just landed' check plus a cooldown. A good candidate for a generic 'on landed play sfx' component.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "The world comes from the name only."
+  },
+  {
+    "tu": "overlays/ch/jiggy/beam.c",
+    "summary": "A minimal draw-only effect actor of the Jiggywiggy temple set. Its init sets one float to 1.0, update and free are empty, the message handler always returns 0, and draw reads the camera rotation (func_800E3A58) before the normal actor draw, presumably to billboard a light beam.",
+    "suggested_name": "jiggy_beam",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::isle_o_hags::jiggywiggy_temple::beam",
+        "functions": "all",
+        "what": "light-beam effect prop"
+      }
+    ],
+    "confidence": "low",
+    "evidence": "It lives in the ch/jiggy/ folder next to temple.c, post.c and gamenew.c. Its only calls are func_800E3A58 (viewport rotation getter, core2/1EBCFC0) and func_80101870 (actor_draw, core2/1EDAEA0). temple.c's third actor uses the same 'face the camera yaw' draw (func_80800688_chjiggytemple sets rotation[1] from func_800E3A58). No callers or map ids.",
+    "merge_with": [
+      "overlays/ch/jiggy/temple.c",
+      "overlays/ch/jiggy/post.c"
+    ],
+    "rust_notes": "A static billboarded prop. The camera-yaw read in draw has no visible effect in the decompiled C (the result is not stored), so check the assembly before porting.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Is the camera rotation really unused, or did the decompiler drop a store? Where is the beam placed?"
+  },
+  {
+    "tu": "overlays/ch/jiggy/gamenew.c",
+    "summary": "Jiggywiggy's jigsaw challenge (the puzzle in Jiggywiggy's temple): a board of 20 jiggy pieces in slots, a cursor actor, rotating pieces in 90-degree steps, a time limit shown with the core timer slot 4, and result dialogs (0x14F9..0x1564) that open the next world through su/jiggy. The picture is rendered into the 160x128 off-screen buffer (func_800E81D0) and drawn as a texture. entrypoint_1 spawns the three actors (0x1DF board, 0x1E2, 0x1DE).",
+    "suggested_name": "jiggywiggy_challenge",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+        "functions": "all",
+        "what": "jigsaw puzzle board, pieces, cursor, picture render target, timer and result flow"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Dialogs are spoken by speaker 0x97 (Jiggywiggy). It uses FLAG5_D49_TEMPCOPY_ATTEMPTED_JIGGYWIGGY_PUZZLE (0xD49) and 0xD4B. It calls sujiggy entrypoints 3/10/11/12/18/21/24, timers func_800CE88C/func_800CE8D8/func_800CE980(4, ...) in core2/1EA78C0, the off-screen target func_800E81D0 (core2/1EC1990) plus a gSPSegment 0xDB060010 with osVirtualToPhysical, the viewport and projection set-up in core2/1EBCFC0 (func_800E3C8C(50,2000), func_800E44FC), and the globalsettings entrypoint 3 (picks one of two hit-box tables). Music track 0x83 tempo is driven by the remaining time (func_800FCD14). Puzzle text comes from gldbstring 0x186D. core2/1E831D0 (special_sequence_mode, kind 1) is the mode that runs this challenge.",
+    "merge_with": [
+      "core2/1E831D0.c",
+      "core2/1EC1990.c",
+      "overlays/su/jiggy.c",
+      "overlays/ch/masterjiggy.c"
+    ],
+    "rust_notes": "ANTI-TAMPER (add to ARCHITECTURE §4.9): func_808007E4 reads a 16-bit value from ROM (rom_read_word(0xB0000000 + off)) and stores it as a piece's state code. All state comparisons (0x18 solved, 0x6B54, 0xC, 0x800, 0x1FFF, 0x3000, 0xA000, 0x2A1, 0xF018, 0x32D4, 0xB825, 0xB41D, 0xE825) are therefore ROM bytes at fixed offsets (0x78, 0xF54, 0xEB0, 0x2E4, 0x194, 0x55C, 0x7F4, 0x844, 0x9EC, ...). A patched ROM breaks the puzzle. In Rust, use an enum PieceState with the original values as constants and list this in DEVIATIONS.md. The time limit uses osGetCount (CPU cycles, 46.875 MHz → 0.021333 µs per tick), so it runs in real time, not frame time. Map that to a monotonic clock, scaled the same way. 20 slots of 0x18 bytes become [PieceSlot; 20]. The cursor, board and preview become three actor types that share one ChallengeState.",
+    "asm_only_functions": [
+      "func_80800834_chjiggygamenew",
+      "func_808024F0_chjiggygamenew",
+      "func_80802858_chjiggygamenew",
+      "chjiggygamenew_entrypoint_2",
+      "func_80802F3C_chjiggygamenew"
+    ],
+    "new_module_reason": "",
+    "open_questions": "Five functions are asm-only. func_80800834 (state 1→2, probably shuffles and lays out the pieces), func_808024F0 and func_80802858 (probably draw the board and pieces with the picture texture, after the projection helpers 80802464/808024C8), chjiggygamenew_entrypoint_2 and func_80802F3C (0x628 bytes between the cursor init and its helpers, probably the cursor's input and update). The ROM offsets of the state codes must be read from the US ROM to get the constant values."
+  },
+  {
+    "tu": "overlays/ch/jiggy/post.c",
+    "summary": "The jiggy requirement post (Altar of Knowledge) in front of a world entrance (world index = unk74_7-51). It shows the HUD jiggy count and how many are needed, and Jiggywiggy (speaker 0x97) explains the requirement. If the player has enough jiggies and is Banjo-Kazooie, it offers a trip to Jiggywiggy's Temple (gcgoto MAP_151_IOH_JIGGYWIGGY_TEMPLE, exit 4).",
+    "suggested_name": "jiggy_post",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::isle_o_hags::jiggywiggy_temple::post",
+        "functions": "all",
+        "what": "requirement post with dialog and warp offer"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Uses FLAG_4E8_FTT_ALTAR_OF_KNOWLEDGE, FLAG_35B_FTT_CS_JIGGYWIGGY, TRANSFORM_1_BK and _gcgoto_entrypoint_1(MAP_151_IOH_JIGGYWIGGY_TEMPLE, 4). sujiggy entrypoint 0 (number of open worlds) and 2 (jiggies needed for world n). HUD items 0x10E/0x106 via func_800D2498 (core2/1EABAC0). Cheat 11 (func_800D3E40, core2/1EAD6C0) gives alternative text 0x155A. Message 0x30 returns the requirement to other actors.",
+    "merge_with": [
+      "overlays/ch/jiggy/temple.c",
+      "overlays/ch/jiggy/beam.c",
+      "overlays/su/jiggy.c"
+    ],
+    "rust_notes": "The requirement table belongs to su/jiggy (one JiggyProgress service). The post is a thin NPC-like interactable: a dialog tree as a match over text ids.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/jiggy/temple.c",
+    "summary": "Three actors at Jiggywiggy's Temple. (1) Jiggywiggy's disciple (speaker 0x98): shows the HUD jiggy counts and tells the player whether the next world can be opened (texts 0x1505..0x1509, 0x154A). On first success it sets flag 0x532 and starts a camera pod. (2) The temple door (doormake), opened once 0x532 is set and enough jiggies exist. (3) The world-opening ritual effect: a particle emitter, screen fade with angle-dependent glow, camera shake and rumble during cutscene 0x67; at the end it opens the next world (_sujiggy_entrypoint_15).",
+    "suggested_name": "jiggywiggy_temple",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::isle_o_hags::jiggywiggy_temple::disciple",
+        "functions": [
+          "chjiggytemple_entrypoint_0",
+          "func_8080000C_chjiggytemple",
+          "func_80800034_chjiggytemple",
+          "func_808000A8_chjiggytemple",
+          "func_808000B0_chjiggytemple"
+        ],
+        "what": "disciple NPC: idle dialog, HUD counters, requirement dialog tree"
+      },
+      {
+        "module": "bt_game::world::environments::isle_o_hags::jiggywiggy_temple::door",
+        "functions": [
+          "chjiggytemple_entrypoint_1",
+          "func_80800320_chjiggytemple",
+          "func_80800438_chjiggytemple"
+        ],
+        "what": "temple door built with chdoormake"
+      },
+      {
+        "module": "bt_game::world::environments::isle_o_hags::jiggywiggy_temple::opening_ritual",
+        "functions": [
+          "chjiggytemple_entrypoint_2",
+          "func_8080047C_chjiggytemple",
+          "func_808004D8_chjiggytemple",
+          "func_80800688_chjiggytemple",
+          "func_80800784_chjiggytemple",
+          "func_808007F4_chjiggytemple"
+        ],
+        "what": "world-opening light/fade/shake effect during cutscene 0x67"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "sujiggy entrypoints 0/2/15/16/17, HUD func_800D2498(0x10E/0x106) in core2/1EABAC0, flag 0x532, glcutDll entrypoint 19/18 with cutscenes 0x67 and 0x7A. The door uses chdoormake entrypoints 3/5..9 and chdoor entrypoint 1. The ritual uses the particle emitter core2/1E93440 + 1E8DFA0, camera_shake core2/1EBAA10 (func_800E15CC/func_800E13F0/func_800E1720), rumble func_80018820 (core1/1E2F380) and sufade entrypoint 0. The speaker id 0x98 differs from Jiggywiggy's 0x97 (used in gamenew.c and post.c), hence 'disciple'.",
+    "merge_with": [
+      "overlays/ch/jiggy/post.c",
+      "overlays/ch/jiggy/beam.c",
+      "overlays/su/jiggy.c",
+      "overlays/ch/masterjiggy.c"
+    ],
+    "rust_notes": "Three actor types in one module. They share the JiggyProgress service (su/jiggy). The ritual's fade value is curve-driven (func_800F3780 with D_80800A30) and it owns an emitter, a shake slot and an audio loop: use RAII handles so free() (func_80800784) disappears.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "ch/masterjiggy.c has a near-identical ritual effect (func_80800A40/func_80800C08/func_80800DDC). Is temple.c an older or alternative set that the shipped game still uses? Which map holds these actors (no map check: Wooded Hollow 0x14F or the temple 0x151)?"
+  },
+  {
+    "tu": "overlays/ch/jigsaw.c",
+    "summary": "The jiggy collectible actor: it spins (230 deg/s), twinkles, drops to the floor if asked, carries a point light, and is registered in the collectible registry (category 1, index unk50). On collection (message 0x3D) it spawns the jiggy-collect sequence (chjigsawcollect) and deletes itself. A second small actor (entrypoint_1) shows text 0xD0A once and unlocks a front-end (replay) entry 0x85 via gcfrontend entrypoint 9, unless the game is in replay mode.",
+    "suggested_name": "jiggy",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::collectibles::jiggy",
+        "functions": [
+          "func_80800000_chjigsaw",
+          "func_80800070_chjigsaw",
+          "func_8080011C_chjigsaw",
+          "func_8080017C_chjigsaw",
+          "func_808001D0_chjigsaw",
+          "func_808001F8_chjigsaw",
+          "func_808004A0_chjigsaw",
+          "func_80800518_chjigsaw",
+          "chjigsaw_entrypoint_0"
+        ],
+        "what": "jiggy actor: registry, spin, twinkle, light, collect message"
+      },
+      {
+        "module": "bt_game::collectibles::jiggy::unlock_notice",
+        "functions": [
+          "func_808006CC_chjigsaw",
+          "chjigsaw_entrypoint_1"
+        ],
+        "what": "one-shot text 0xD0A + front-end unlock 0x85 (skipped in replay mode)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "It calls the collectible_registry core2/1EA9160 with category 1 (func_800D0B68, func_800D05E4, func_800D0778, func_800CF9E4, func_800D0BD4). The light list in core2/1EA1DA0 (func_800C8A98/C8CB8/C8B84). Floor probe func_800BEF00 (map_model core2/1E97EF0). fxtwinkle and fxgenlist particles, RNG core2/1EB5980, and _chjigsawcollect_entrypoint_1 on message 0x3D. _suautobaddies_entrypoint_3 and flag 0x665 on message 0x3E (spawned-by-enemy jiggies). func_800D395C (core2/1EAD060, the game-mode query) suppresses the notice; klungo.c uses the same query to return to the replay menu, so it is the replay-mode test.",
+    "merge_with": [
+      "overlays/ch/jigsaw/collect.c",
+      "overlays/ch/jigsaw/dance.c",
+      "overlays/ch/jigsaw/bitcont.c",
+      "core2/1EA9160.c"
+    ],
+    "rust_notes": "Jiggy = collectible actor + optional light handle + optional sparkle emitter. Messages 0x12/0x13/0x14/0x3D/0x3E/0x55 become an enum. The unlock notice is a tiny one-shot script and could become a generic 'show text then unlock' helper.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Text 0xD0A and front-end id 0x85 are unconfirmed (probably 'this can now be replayed'). This adds evidence to ARCHITECTURE Q-8: func_800D395C (game mode 2) looks like Replay mode."
+  },
+  {
+    "tu": "overlays/ch/jigsaw/bitcont.c",
+    "summary": "A jiggy assembled from pieces. The container (entrypoint_0) reads a per-puzzle table (jiggy index, piece count, flag bases), finds the piece positions from markers 0x312 (gccubesearch) and spawns piece actors 0x17F (entrypoint_1). The pieces bounce, spin and get collected on contact. Each collected piece sets a flag and raises a music cue; when all pieces are in, the container hands out the jiggy (chjigsawcollect) via message 0x3D.",
+    "suggested_name": "jiggy_bits",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::collectibles::jiggy::bits",
+        "functions": "all",
+        "what": "jiggy-piece container and piece actors"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Table D_808009A8 (0x10 bytes per puzzle: jiggy index, piece count, two float spawn delays, base flags), but only puzzle 0 survives (unk74_7-50 must be 0, otherwise the actor deletes itself). Collected-check func_800D0B68(index, 1), jiggy given with func_800D0BD4(.., 1) (core2/1EA9160). Pickup test func_8010C9B0(pos, 50) (actor_player_sensing core2/1EE5DF0). Bounces via subaddiebounce entrypoints 0..2, music track 5 volume via func_800FC660/func_800FCAE0 (core2/1ED4E30), spawn func_801084B0(0x17F).",
+    "merge_with": [
+      "overlays/ch/jigsaw.c",
+      "overlays/ch/jigsaw/collect.c",
+      "overlays/ch/jigsaw/dance.c"
+    ],
+    "rust_notes": "Container + Vec of piece handles instead of actors that find each other through unk3C markers. The piece count and positions become data.",
+    "asm_only_functions": [
+      "func_80800214_chjigsawbitcont"
+    ],
+    "new_module_reason": "",
+    "open_questions": "func_80800214_chjigsawbitcont is asm-only (between the message handler and the container init; probably the container update that spawns pieces or watches the count). Which jiggy and world use the single table entry is unknown."
+  },
+  {
+    "tu": "overlays/ch/jigsaw/collect.c",
+    "summary": "The 'jiggy collected' sequence actor 0x4EF, spawned by chjigsawcollect_entrypoint_1(spawner, jiggy index, flag). It moves the light of the collected jiggy along, plays the jiggy jingle (track 0x1C) and ducks track 5, and restores the music on free. The main sequence update (func_808000CC) is not decompiled yet.",
+    "suggested_name": "jiggy_collect",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::collectibles::jiggy::collect",
+        "functions": "all",
+        "what": "post-collection sequence: light, jingle, hand-over to the jig state"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Callers: overlays/ch/jigsaw.c, overlays/ch/jigsaw/bitcont.c and overlays/ch/oildrill.c (so it is shared by every jiggy source). It spawns via func_80108528(0x4EF) (actor_spawn core2/1EE1510), uses the light list core2/1EA1DA0 with collectible light slots (func_800CFA70/func_800CF9E4 in core2/1EA9160), music func_800FC660(0x1C)/(5), and func_800FCAE0(0x1C, 0, 500) on free.",
+    "merge_with": [
+      "overlays/ch/jigsaw.c",
+      "overlays/ch/jigsaw/dance.c",
+      "overlays/ch/jigsaw/bitcont.c"
+    ],
+    "rust_notes": "One CollectSequence object per collected jiggy, triggered by an event instead of a spawned actor. The asm-only update must be read from the assembly before porting.",
+    "asm_only_functions": [
+      "func_808000CC_chjigsawcollect"
+    ],
+    "new_module_reason": "",
+    "open_questions": "func_808000CC_chjigsawcollect (0x458 bytes, the main update) is asm-only. It probably moves the jiggy to the player and starts the jig player state (bs/jig)."
+  },
+  {
+    "tu": "overlays/ch/jigsaw/dance.c",
+    "summary": "The jiggy shown during the player's jiggy dance. It copies the player's position, yaw and current animation index and timer every state change, so the held jiggy model animates in sync with the dance, and it keeps the jiggy's point light at the player's hand bone (bone 7). It is driven by bs/jig.c through chjigsawdance_entrypoint_1 (commands 1..5; 5 = remove).",
+    "suggested_name": "jiggy_dance",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::collectibles::jiggy::dance",
+        "functions": "all",
+        "what": "dance prop synchronised with the player's jig animation"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Its only caller is overlays/bs/jig.c (_chjigsawdance_entrypoint_1). It uses the anctrl API (core2/anctrl.c: setIndex/getIndex/getAnimTimer/setStart/setDuration/start), player api func_8008FD20 (player anim ctrl), func_80090010 (yaw) and func_8008FE94(7, pos) (bone position) in core2/1E691A0, and the light list core2/1EA1DA0.",
+    "merge_with": [
+      "overlays/ch/jigsaw.c",
+      "overlays/ch/jigsaw/collect.c",
+      "overlays/ch/jigsaw/bitcont.c"
+    ],
+    "rust_notes": "Not a real actor in Rust: it becomes a 'held prop' of the jig player state that samples the player's AnimCtrl. Keep the copy of the animation timer (it relies on equal anim durations of 1000).",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/jinjo.c",
+    "summary": "The Jinjo collectible (45 Jinjos in 9 colour families, collectible category 0). Idle/wave/turn-to-player animations; when collected it does the jump-and-spin dance with twinkles and sounds, and when its family is complete it triggers the Jinjo Village family cutscene (glcutDll 0x142/0x84). It also has the lookup tables map id <-> family colour (entrypoints 0..3) used by the family-house controller, and a variant 0x48F placed in the Jinjo houses.",
+    "suggested_name": "jinjo",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::collectibles::jinjo",
+        "functions": "all",
+        "what": "Jinjo actor, collection dance, family tables"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Collectible registry core2/1EA9160: func_800D0CC8 (family of a Jinjo), func_800D1338/func_800D129C (family size and collected count), func_800D0C78, func_800D035C(0) (total collected; == 1 means the first Jinjo). Flags FLAG_43D_FTT_COMPLETE_JINJO_FAMILY, 0x6D0 (last family, 4 bits, via func_800DA7A8), 0x653. It calls _glcutDll_entrypoint_6(0x142 MAP_142_JV_JINJO_VILLAGE, 0x84). func_800EA05C (current map, core2/1EC3810) is matched against the house table D_80801304. Callers: overlays/ch/jinjovillagecamera1.c (entrypoints 0..3). Uses suexpression, subaddieskeleton, fxtwinkle and the player-collect helpers (func_800F82D4).",
+    "merge_with": [
+      "overlays/ch/jinjovillagecamera1.c",
+      "core2/1EA9160.c"
+    ],
+    "rust_notes": "Two ActorInfos (entrypoint_5/6). The family tables become a const array of (map, family). The family-complete check belongs to the collectible registry. Collection is a state enum 1..9.",
+    "asm_only_functions": [
+      "func_80800C10_chjinjo"
+    ],
+    "new_module_reason": "",
+    "open_questions": "func_80800C10_chjinjo is asm-only (0x2D4 bytes after entrypoint_4; probably the message handler with the collect-on-touch logic). Is entrypoint_4 (glcutDll 0x142/0x84) a callback for the dialog system?"
+  },
+  {
+    "tu": "overlays/ch/jinjovillagecamera1.c",
+    "summary": "The controller of the Jinjo family return cutscene. In Jinjo Village (map 0x142) it frames the family's house with a camera pod. In a family house (0x145..0x14E) it plays the family's thank-you dialog (0x1522/0x1523/0x1524/0x1565), sets the family-complete flags, toggles the house map layers, spawns the returning Jinjos (0x48F) and ends the cutscene.",
+    "suggested_name": "jinjo_family_cutscene",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::collectibles::jinjo::family_cutscene",
+        "functions": "all",
+        "what": "family-house cutscene controller"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "It uses flags 0x6D0 (last completed family), FLAG_39E_FTT_COMPLETE_JINJO_FAMILY_UNK, FLAG_43C/43D, the map id 0x142 (MAP_142_JV_JINJO_VILLAGE) via func_800EA05C, chjinjo entrypoints 0..3 (family tables), glcutDll entrypoints 9/17/19/24 (cutscene control, cutscene 0x84), capod entrypoint 13, func_800BF744 (map layer visibility, core2/1E97EF0), func_80101180(0x48F, 0x7E) (broadcast to the house Jinjos) and func_800FDC28(0x12) (music theme, core2/1ED68A0).",
+    "merge_with": [
+      "overlays/ch/jinjo.c"
+    ],
+    "rust_notes": "A cutscene script: in Rust, a sequence (enum of steps) owned by the Jinjo module, not a free-standing actor. The per-family tables D_80800470/47C/488 become const data.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/jollyroger.c",
+    "summary": "Three actors of Jolly's inn in Jolly Roger's Lagoon. (1) Jolly Roger, the innkeeper: idle dialog, asks for doubloons for a room (item 0x4E, needs 2), gives jiggy #36, and has a dialog camera. (2) Probably Merry Maggie Malpass: present at Jolly's (map 0xED) or inside the big fish (map 0xF8) depending on rescue flag 0xC0; once the player is in range with a certain ability she follows a path and talks (0xFFB/0x1054). (3) The door to the inn's room, which can be blown open (exploder, flag 0x41) with a comment from Jolly (0x1044).",
+    "suggested_name": "jolly_roger",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::jolly_roger",
+        "functions": [
+          "chjollyroger_entrypoint_0",
+          "func_80800024_chjollyroger",
+          "func_808002E8_chjollyroger",
+          "func_80800370_chjollyroger",
+          "func_8080056C_chjollyroger",
+          "func_8080059C_chjollyroger",
+          "func_80800624_chjollyroger",
+          "func_80800DB8_chjollyroger",
+          "func_80800DD8_chjollyroger",
+          "func_80800E30_chjollyroger",
+          "func_80800E6C_chjollyroger",
+          "func_80800F3C_chjollyroger",
+          "func_80800FBC_chjollyroger"
+        ],
+        "what": "Jolly Roger NPC plus the dialog/camera-pod helpers both NPCs share"
+      },
+      {
+        "module": "bt_game::actors::npc::merry_maggie",
+        "functions": [
+          "chjollyroger_entrypoint_1",
+          "func_80800930_chjollyroger",
+          "func_80800AEC_chjollyroger",
+          "func_80800BA0_chjollyroger",
+          "func_80800CC4_chjollyroger",
+          "func_80800D28_chjollyroger"
+        ],
+        "what": "rescued frog NPC (Jolly's / inside the big fish)"
+      },
+      {
+        "module": "bt_game::world::environments::jolly_rogers_lagoon::jollys_inn",
+        "functions": [
+          "chjollyroger_entrypoint_2",
+          "func_8080103C_chjollyroger",
+          "func_808010A0_chjollyroger",
+          "func_80801194_chjollyroger"
+        ],
+        "what": "inn room door that can be exploded"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Map ids 0xED (MAP_ED_JRL_JOLLYS) and 0xF8 (MAP_F8_JRL_INSIDE_BIG_FISH) in func_80800AEC. Item 0x4E via func_800D1824/func_800D1A04 (core2/1EAAD80, inventory counters). Jiggy 0x24 via func_800D0A9C/func_800D1000(0x24, 1) (core2/1EA9160). Flags 0xC0, 0xC2, 0xC3, 0x41. Actor kind 0x360 (Jolly) is looked up by the door (_subaddiefind_entrypoint_2(0x360)) and decides the camera preset in func_80800E6C. Ability checks func_800F64A4(player, 0x201/0x200) (core2/1ECE0B0). Path following func_80105230/func_80105854/func_80105A5C (core2/1EDDC40/1EDED00). Door: chdoormake 0/5/8, chdoor 1, chexploder 3/12.",
+    "merge_with": [],
+    "rust_notes": "Jolly and Maggie share the capod/dialog-camera helper set (states at actor+0x28): make that a reusable 'DialogCameraPod' component, because kingjinjo.c and klungo/spiral.c carry copies of the same helpers.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Is the second actor really Merry Maggie Malpass (inferred from the two maps and the rescue flag 0xC0)? Is item 0x4E the doubloon counter? Which abilities are 0x201/0x200?"
+  },
+  {
+    "tu": "overlays/ch/jrinnlight.c",
+    "summary": "A white point light (radius 500..700) that is created at spawn only if FLAG_3A9_PHYSICAL_JRL_SecretWallDestroyed is set, so the room behind the secret wall at Jolly's inn becomes lit. It is freed with the actor.",
+    "suggested_name": "jolly_inn_light",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::jolly_rogers_lagoon::jollys_inn",
+        "functions": "all",
+        "what": "conditional room light"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Only the light list in core2/1EA1DA0 (func_800C8A98 alloc, func_800C8CB8 position, func_800C8E54 radius 500/700, func_800C8FB0 colour 255,255,255, func_800C8F64 type 0xB, func_800C8B84 free) and func_800DA298(0x3A9). The 'jrinn' name = Jolly Roger's inn.",
+    "merge_with": [
+      "overlays/ch/jollyroger.c"
+    ],
+    "rust_notes": "A placed light with a flag condition. It could become plain level data (a light that has a 'requires flag' field) instead of an actor.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/jujubagfx.c",
+    "summary": "The visual effect of Mumbo's spell (the juju bag magic): a sumumbofx ribbon/sparkle object (sound 0x9E4) that follows either the player when the player is Mumbo (transformation 0xD) or the NPC Mumbo (chnewmumbo), runs while the spell is cast and fades out when the cast cue flag 0x9F3 is set. entrypoint_2 queues the spawn through chbaddiesetup; entrypoint_1 spawns actor 0x2F9 at the player.",
+    "suggested_name": "mumbo_spell_fx",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::effects::mumbo_magic",
+        "functions": "all",
+        "what": "Mumbo spell effect actor (shared by player Mumbo and NPC Mumbo)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Callers: overlays/bs/mum/cast.c (player Mumbo's spell state) and overlays/ch/newmumbo.c (NPC Mumbo), both through _chjujubagfx_entrypoint_2. Both set flag 0x9F3 at the moment of the spell, and this TU clears it (func_800DA524) and fades. It uses sumumbofx entrypoints 0..4/7/8/14..17/19/21..24, func_8010D278 (player transformation, core2/1EE5DF0) == 0xD TRANSFORM_D_MUMBO, func_8008FE94(1, pos) (bone 1 of the player) and subaddiefind.",
+    "merge_with": [
+      "overlays/su/mumbofx.c"
+    ],
+    "rust_notes": "An effect object with two possible anchors (enum Anchor { PlayerBone(1), Actor(handle) }). The temp flag 0x9F3 is used as a cross-actor event and should become a real event in Rust.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/kingjinjo.c",
+    "summary": "King Jingaling in his throne room in Jinjo Village. Before his life is sapped he greets the player, runs camera pods, and offers dialogs (0x14FD, 0x1535) that lead to Bottles' house (cutscene 0x143/0x65) or back to the village (gcgoto 0x142). After FLAG_360_PROGRESS_JINGALING_LIFE_SAPPED he wanders as a zombie along a route. A second actor (entrypoint_1) is a throne-room prop with three ambient sound loops, a deflect box and two model-variant render parameters chosen from the same story flags.",
+    "suggested_name": "king_jingaling",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::actors::npc::king_jingaling",
+        "functions": [
+          "chkingjinjo_entrypoint_0",
+          "func_80800018_chkingjinjo",
+          "func_80800194_chkingjinjo",
+          "func_80800634_chkingjinjo",
+          "func_808009D0_chkingjinjo",
+          "func_808009FC_chkingjinjo",
+          "func_80800AE4_chkingjinjo",
+          "func_80800B28_chkingjinjo",
+          "func_80800BBC_chkingjinjo",
+          "func_80800C18_chkingjinjo",
+          "func_80800C60_chkingjinjo",
+          "func_80800CFC_chkingjinjo"
+        ],
+        "what": "King Jingaling NPC (normal and zombie), dialog camera pods"
+      },
+      {
+        "module": "bt_game::actors::npc::king_jingaling::throne_room_prop",
+        "functions": [
+          "chkingjinjo_entrypoint_1",
+          "func_80800D80_chkingjinjo",
+          "func_80800E58_chkingjinjo",
+          "func_80800F60_chkingjinjo",
+          "func_80800F74_chkingjinjo"
+        ],
+        "what": "throne-room prop with ambient sounds and flag-dependent model variant"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Flags FLAG_360_PROGRESS_JINGALING_LIFE_SAPPED, 0x3B, 0x43, 0x1A5. _gcgoto_entrypoint_1(0x142 = MAP_142_JV_JINJO_VILLAGE, 1) and _glcutDll_entrypoint_6(0x143 = MAP_143_JV_BOTTLES_HOUSE, 0x65). Markers 0x154/0x32..0x34 (camera points, subaddiemarker). It looks up actor 0x147 via subaddiefind. Route walking via subaddierouteDll 1/3. Speaker ids 0xAE (normal) / 0xA5 (zombie) via suexpression 7. Player positioning via func_800F497C/49A8/49D4/4A58 (core2/1ECE0B0). The capod/dialog-camera helper set at actor+0x6C is identical in shape to the one in jollyroger.c.",
+    "merge_with": [],
+    "rust_notes": "NPC with two modes (normal / zombie) chosen from the progress flags at init. Share the DialogCameraPod helper with the other NPCs. The prop is mostly data (sounds + deflect box).",
+    "asm_only_functions": [
+      "func_80800194_chkingjinjo"
+    ],
+    "new_module_reason": "",
+    "open_questions": "func_80800194_chkingjinjo is asm-only (0x4A0 bytes, the main update after init). What the second actor is exactly (throne, band, party decoration?) is not confirmed."
+  },
+  {
+    "tu": "overlays/ch/kingjinjobits.c",
+    "summary": "The story director of the Jingaling plot. One actor type picks a script by current map: the Jinjo Village intro (0x142, text 0x154C/0x154D, cutscene 0x66), Jinjo house hints (0x145..0x14E, 0x1536), Wooded Hollow (0x14F, flag 0x367 and dialog 0x1537 that starts cutscene 0x18E/0x68), the temple drain (0x190) and repair (0x198) sequences, and Cauldron Keep's gun chamber (0x160, dialog 0x14D7). The drain and repair sequences fade map layers through a glid vertex callback (entrypoint_1) that sets vertex alpha by distance from a centre, and set or clear FLAG_360 / 0x3B / 0x1A5.",
+    "suggested_name": "jingaling_story",
+    "world": "isle_o_hags",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::isle_o_hags::jingaling_story",
+        "functions": "all",
+        "what": "map-dependent story script actor plus the vertex-alpha dissolve callback"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Map ids in func_80800354: 0x142 MAP_142_JV_JINJO_VILLAGE, 0x145..0x14E the Jinjo houses, 0x14F MAP_14F_IOH_WOODED_HOLLOW, 0x190 MAP_190_JINGALING_TEMPLE_DRAIN, 0x198 MAP_198_CS_JINGALING_TEMPLE_FIX, 0x160 MAP_160_CK_GUN_CHAMBER, plus func_800EA364() == 0x143 (previous map Bottles' house). It sets FLAG_360_PROGRESS_JINGALING_LIFE_SAPPED, 0x3B, 0x1A5, 0x367 and tests 0x67A/0x67B/0x67D. It checks jiggy 0x5A (func_800D0B68(0x5A, 1)). Map layers via func_800BF744 (core2/1E97EF0), and the glid effect _glid_entrypoint_0 with the vertex callback chkingjinjobits_entrypoint_1 (alpha = lerp of distance - radius over 200 units). Cutscene glcutDll 0/6/7/12/16/19/22.",
+    "merge_with": [],
+    "rust_notes": "Split the script by map into an enum of story beats. The vertex callback belongs with the map mesh effects (ARCHITECTURE Q-5 world::mesh_fx) as a 'radial dissolve' mesh effect with centre D_80800AC8 and radius from a 12 s timer.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "The CK gun chamber case (0x160, state 8) uses this actor outside Isle o' Hags. Should the story director live under a 'story' module rather than one world? Is the radial-dissolve callback a candidate for world::mesh_fx (Q-5)?"
+  },
+  {
+    "tu": "overlays/ch/klungo.c",
+    "summary": "Klungo, Gruntilda's minion, as a three-fight boss. A per-fight table D_808038A0 (map id, flags, texts, potion timings; 0x84 bytes per fight) picks the fight from the current map. Klungo walks a route, drinks and throws potions (phials), taunts with dialogs 0x1622..0x1638, takes hits through the su/bgame boss framework, and after defeat sets FLAG_318/319/31A_PROGRESS_DEFEATED_KLUNGO_n, unlocks the replay entry and, after the third fight, starts the Cauldron Keep cutscene (0x15D/0x5B). In replay mode it returns to the replay menu instead.",
+    "suggested_name": "klungo",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::bosses::klungo",
+        "functions": "all",
+        "what": "Klungo boss actor: fight state machine, potion phases, route walking, boss HUD, defeat flow"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Flags FLAG_318..31A_PROGRESS_DEFEATED_KLUNGO_1..3 (0x318 + fight index), FLAG2_6AD_CURRENTLY_SHOWING_INTROTEXT, 0x683..0x685, 0xC07+n. Boss framework susubgame (su/bgame) entrypoints 0..6/12, the boss intro name text chintrotext 1/2 (0x18B9, fight + 0xB), gcfrontend 9 (unlock), 10/11 (replay-mode exit and retry) together with func_800D395C (game mode, core2/1EAD060). Spline 0x3A1 via glsplinefind, plcamera entrypoints 8..10, camera core2/1EE92B0/1EEF790, camera shake 1EBAA10, rumble core1/1E2F380, particles 1E93440, zone bounds core2/1EA5180 and collision 1EA0210. The ActorInfo is inline (D_80803B6C: actor id 0xB3/0x41E, update func_808002D0, free func_8080101C, draw func_808011B4, message func_80801220).",
+    "merge_with": [
+      "overlays/ch/klungo/doors.c",
+      "overlays/ch/klungo/forcefield.c",
+      "overlays/ch/klungo/leave.c",
+      "overlays/ch/klungo/phial.c",
+      "overlays/ch/klungo/spiral.c"
+    ],
+    "rust_notes": "The big update (func_808002D0, 578 lines) and the state-entry function (func_80801964, 346 lines) become an enum KlungoState with enter/update and a FightConfig struct per fight (from D_808038A0). The replay-mode branches are a session query, not actor state.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which three maps the fight table names cannot be read from the C (it is data). It should be confirmed from the ROM data so 'world' can be filled in per fight."
+  },
+  {
+    "tu": "overlays/ch/klungo/doors.c",
+    "summary": "The arena doors of the three Klungo fights (actor kinds 0x41F and 0x420). A 3-entry table keyed by map id picks the model, opening angle, sliding or swinging mode and lock flag. The doors stay locked during the fight, hum while visible, flash with an electric-fence spark when touched (message 0x3F) and open on messages 7/8.",
+    "suggested_name": "klungo_doors",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::bosses::klungo::doors",
+        "functions": "all",
+        "what": "per-fight arena doors"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800EA05C map lookup against D_80800490 (3 entries = 3 fights). chdoormake entrypoints 3/4/5/6/8, chdoor entrypoints 0/1, _chelectricfence_entrypoint_1, func_800EC75C (marker position, core2/1EC4CC0), collision on/off func_8010A570/8010A590/8010A5B0 (core2/1EE27C0), and a subaddieaudioloop hum scaled by fade.",
+    "merge_with": [
+      "overlays/ch/klungo.c",
+      "overlays/ch/klungo/forcefield.c",
+      "overlays/ch/klungo/leave.c",
+      "overlays/ch/klungo/phial.c",
+      "overlays/ch/klungo/spiral.c"
+    ],
+    "rust_notes": "Data-driven door: the per-fight table becomes part of Klungo's FightConfig.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/klungo/forcefield.c",
+    "summary": "Klungo's spinning forcefield bubble. It is an animated sprite (sprite-frame animator from core2/1EC2350) with a random spin direction (30..45 deg/s), a coloured point light whose radius follows the fade alpha, a looping hum whose volume follows the alpha, and a light-fader effect when it pops.",
+    "suggested_name": "klungo_forcefield",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::bosses::klungo::forcefield",
+        "functions": "all",
+        "what": "forcefield effect actor"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "It uses the sprite-frame animator func_800E8B74/8D28/8D5C/8DB0/8C08/8C58 (core2/1EC2350), the light list core2/1EA1DA0, subaddiefade 0/2/3, subaddieaudioloop 1/4, chlightfader entrypoint 1, RNG core2/1EB5980 and the target class func_8010A828(0x40) (core2/1EE4020). It is in the klungo folder. No callers are recorded (spawned by actor id).",
+    "merge_with": [
+      "overlays/ch/klungo.c",
+      "overlays/ch/klungo/doors.c",
+      "overlays/ch/klungo/leave.c",
+      "overlays/ch/klungo/phial.c",
+      "overlays/ch/klungo/spiral.c"
+    ],
+    "rust_notes": "An effect with three handles (sprite anim, light, sfx loop) as RAII fields.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Is the forcefield Klungo's protective bubble during a potion phase, or the barrier around the arena?"
+  },
+  {
+    "tu": "overlays/ch/klungo/leave.c",
+    "summary": "Klungo walking off after his final defeat: in cutscene 0x5B he says text 0x162E, a camera pod follows him, and he walks along a fixed path (D_80800178) at speed 300. Outside that cutscene the actor deletes itself.",
+    "suggested_name": "klungo_leave",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::bosses::klungo::leave",
+        "functions": "all",
+        "what": "post-defeat exit cutscene actor"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "glcutDll entrypoint 19 with 0x5B, the same cutscene klungo.c starts after the third fight (_glcutDll_entrypoint_6(0x15D, 0x5B), map 0x15D = Cauldron Keep). Path follow func_80105230/80105834/80105A9C/80105BAC (core2/1EDDC40, 1EDED00), capod entrypoint 13, dialog 0x162E.",
+    "merge_with": [
+      "overlays/ch/klungo.c",
+      "overlays/ch/klungo/doors.c",
+      "overlays/ch/klungo/forcefield.c",
+      "overlays/ch/klungo/phial.c",
+      "overlays/ch/klungo/spiral.c"
+    ],
+    "rust_notes": "A cutscene puppet: a path plus one line of dialog. In Rust, data for a generic 'walk path in cutscene' puppet.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/klungo/phial.c",
+    "summary": "Klungo's thrown potion bottle. A phial aimed at the player's predicted position (func_8010D12C) tumbles, has a light, breaks on impact (message 0x40 or a locomotion hit) with particles, sound and a light fader. A helper actor 0x423 (entrypoint_1) draws up to 50 trail/splash sprites that the flying phials emit.",
+    "suggested_name": "klungo_phial",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::bosses::klungo::phial",
+        "functions": "all",
+        "what": "thrown potion projectile and its sprite-trail renderer"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_8010D12C (player position prediction) and func_8010B990 (actor_locomotion core2/1EE4270, hit bit 0x20), the light list core2/1EA1DA0, particles core2/1E93440 (func_800BABB8, func_800BBCB8), chlightfader 1, the sprite renderer core2/1EBB4F0 (func_800E2588/2594/24D8/2720/2A14) with sprite asset 0x9CF via func_800D674C (core2/1EAF950), and func_80108A30(0x423) to spawn the trail actor. func_800BFA1C (in-map-bounds test) deletes stray phials.",
+    "merge_with": [
+      "overlays/ch/klungo.c",
+      "overlays/ch/klungo/doors.c",
+      "overlays/ch/klungo/forcefield.c",
+      "overlays/ch/klungo/leave.c",
+      "overlays/ch/klungo/spiral.c"
+    ],
+    "rust_notes": "Projectile + a shared particle pool (Vec with capacity 50) instead of a second actor found by id.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/klungo/spiral.c",
+    "summary": "A non-fight Klungo encounter (by its name, in Spiral Mountain). The actor waits until the player is close, then runs a camera pod and dialog 0x1638, walks off along a path (D_80800668), sets flag 0x3C and deletes itself. It has its own copy of the capod/dialog-camera helpers.",
+    "suggested_name": "klungo_spiral",
+    "world": "spiral_mountain",
+    "targets": [
+      {
+        "module": "bt_game::actors::bosses::klungo::spiral",
+        "functions": "all",
+        "what": "Klungo's walk-off encounter outside the fights"
+      }
+    ],
+    "confidence": "low",
+    "evidence": "Proximity test func_8010C500 (core2/1EE5DF0), dialog 0x1638 (speaker 0xAB, the same as klungo/leave.c), path follow core2/1EDDC40/1EDED00, flag 0x3C, capod 2/3/6/7/8 and gcdialogcamera 0/3/4/5/8 (the same helper set as jollyroger.c and kingjinjo.c). The world is guessed from the TU name only; there are no map checks.",
+    "merge_with": [
+      "overlays/ch/klungo.c",
+      "overlays/ch/klungo/doors.c",
+      "overlays/ch/klungo/forcefield.c",
+      "overlays/ch/klungo/leave.c",
+      "overlays/ch/klungo/phial.c"
+    ],
+    "rust_notes": "Same pattern as klungo/leave: a scripted puppet. Share the DialogCameraPod component.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Where this Klungo appears (the 'spiral' name suggests Spiral Mountain) and what flag 0x3C means need checking against the map setup data."
+  },
+  {
+    "tu": "overlays/ch/lagoon/billdrillcover.c",
+    "summary": "Bill-Drill-breakable covers in Jolly Roger's Lagoon (stone slabs over hidden items). Breaking one (message 0x40, Bill Drill accepted by subaddieDll 5) explodes it and saves flag 0x3C2+index. On message 0x3D it releases its content: doubloons 0x13..0x15 (category 7) for variants 0..2, or actor 0x210 for variants 3/4. Covers with index >= 0x35 stay as broken rubble instead of disappearing.",
+    "suggested_name": "bill_drill_cover",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::jolly_rogers_lagoon::breakables",
+        "functions": "all",
+        "what": "Bill Drill cover breakable with hidden content"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D10D4(index+0x13, 7, pos, 3, 0) spawns collectible category 7 (30 entries in core2/1EA9160; JRL has 30 doubloons). It uses _chexploder_entrypoint_3/12, particles func_800BBCB8 (core2/1E93440), collision off func_8010A570/8010A624 (core2/1EE27C0) and flag base 0x3C2 + unk74_7 (the gameflags.h name for 0x3C2 does not apply because the index starts at 0x32). The 'lagoon' folder = JRL.",
+    "merge_with": [
+      "overlays/ch/lagoon/bits.c"
+    ],
+    "rust_notes": "One Breakable type with a 'content' enum (Collectible(category, index) | Spawn(actor_id, arg)) and a 'persist as rubble' flag. lagoon/bits.c can use the same type.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "What actor 0x210 is (arguments 0x10E and 0) is unknown."
+  },
+  {
+    "tu": "overlays/ch/lagoon/bits.c",
+    "summary": "A set of small Jolly Roger's Lagoon scenery actors (six ActorInfos, kinds 0x366..0x36D): explodable walls and rocks that set flags 0xCB..0xCF and 0x45 when destroyed (one of them spawns props 0x156/0x157 and stays as rubble), plus a randomised Jinjo hiding spot. On first visit the game picks one of four spots (flag 0xD1, random 0..3); only that spot spawns Jinjo #20.",
+    "suggested_name": "lagoon_bits",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::world::environments::jolly_rogers_lagoon::breakables",
+        "functions": "all",
+        "what": "JRL explodable scenery set and random Jinjo spot"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Actor kinds 0x366..0x36D are dispatched in func_8080023C. Flags 0xCB/0xCC/0xCD/0xCE/0xCF/0x45/0xD0/0xD1. The random choice func_800DA7A8(0xD1, func_800DC128(0, 4), 2) is stored in a 2-bit field (core2/1EB3750, RNG core2/1EB5980). func_800D1000(0x14, 0, ...) spawns Jinjo 20 (category 0). Explosions via chexploder 3/6/7/12 and particles core2/1E93440, section visibility via subaddiesect 1/2. Bill Drill acceptance is the same subaddieDll entrypoint 5/6 pattern as billdrillcover.c.",
+    "merge_with": [
+      "overlays/ch/lagoon/billdrillcover.c"
+    ],
+    "rust_notes": "Model each kind as data (Breakable { flag, effect, rubble }). The random Jinjo spot is a 2-bit save field set once per save: keep the RNG call at the same point, so a fixed seed gives the same spot as the original.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which scenery pieces the kinds 0x366..0x36D are is not visible in the code."
+  }
+]

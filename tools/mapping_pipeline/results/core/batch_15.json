@@ -1,0 +1,216 @@
+[
+  {
+    "tu": "core2/1EE06E0.c",
+    "summary": "Actor respawn system. A freelist (D_80136F00) of 0x18-byte records, linked from a 10-bit index in actor+0x94, stores each actor's home position, kind/variant, yaw and a respawn state (s16 at +0xA, values 0..4: alive, dying, dead/fading, waiting, respawning). Per-frame func_80106F70 advances the state machine: fade out, start a countdown whose length depends on the current level (func_80107A80), wait until no player is within 200 units, then restore the home transform (func_8010754C), emit a particle burst over the actor's volume points (func_801078DC) and fade back in. A per-map multiplier is read from prop 0x4F0 (func_80107BB0/func_80107C00).",
+    "suggested_name": "actor_respawn",
+    "targets": [
+      {"module": "bt_game::actors::framework", "functions": "all", "what": "per-actor respawn record pool, respawn state machine, home-transform restore, level-dependent respawn delay, respawn particle burst"}
+    ],
+    "confidence": "high",
+    "evidence": "Pool lifecycle (freelist_new(0x18,0xC)/free/defrag) is called from the actor-manager init/free/defrag routines in 1ED8C80 (func_800FF390, func_800FF564, func_800FFE08). The per-frame actor update in 1ED8C80 (func_800FF62C) calls func_80106F70. The record is created only when ActorInfo+0x44 (respawn table: per-state animation id + flags, read by func_801073F8/func_801073AC) is non-null, from the actor constructor func_80107C2C via func_80106E88. State 3 checks the countdown with func_800D90A4 and blocks while func_8010CAC0(pos,200) (player within radius) is true. State 4 copies the stored position/kind/yaw back into the actor (func_8010754C -> func_80103014) and re-reads ActorInfo flags 0x80000004/8/0x1000. func_80107A80 switches on D_8012762C (the current level index, also used by gc/level.c and warppad.c). It calls the subaddiefade/subaddieaudioquick/subaddievolume overlays and sends event 0x8F to the actor (func_8010108C).",
+    "merge_with": ["core2/1ED8C80.c"],
+    "rust_notes": "The freelist and the 10-bit index in the actor bitfield become an Option<RespawnState> on the actor (or a slotmap keyed by actor id). The 5-state s16 becomes an enum. Global state (pool, D_80136F10 multiplier) moves into the actor-world struct. The level-to-delay switch is a pure lookup table. The fixed 20-entry stack array of volume points becomes a SmallVec. The transitions call fade/audio overlay entry points through the overlay table (_subaddiefade_entrypoint_*); in Rust these become direct calls to the sub-baddie behaviour modules.",
+    "new_module_reason": "",
+    "open_questions": "The exact meaning of states 1 and 2 (1 plays a sound and fades, 2 waits for fade completion) and of the prop-0x4F0 multiplier (D_80136F10, getter func_80107C00 has no known caller in this checkout). Whether respawn is used only by enemies (all the overlay helpers are subaddie*) or by any actor with ActorInfo+0x44 set."
+  },
+  {
+    "tu": "core2/1EE1500.c",
+    "summary": "A single empty void function (func_80107C10). It is called from the actor-manager defragment routine (func_800FFE08 in 1ED8C80) as a no-op defrag hook for a subsystem that has nothing to defragment.",
+    "suggested_name": "empty_defrag_hook",
+    "targets": [
+      {"module": "none::matching_artifact", "functions": "all", "what": "empty stub called from the actor defrag sequence"}
+    ],
+    "confidence": "high",
+    "evidence": "The function body is empty. Its only caller is 1ED8C80 func_800FFE08, which otherwise calls the *_defrag functions of the actor subsystems (func_80106E50, func_801041C8, ...).",
+    "merge_with": [],
+    "rust_notes": "Drop it. Rust has no heap defragmentation.",
+    "new_module_reason": "",
+    "open_questions": "It may be a compiled-out debug hook. It has no behaviour either way."
+  },
+  {
+    "tu": "core2/1EE1510.c",
+    "summary": "Actor construction and spawning. func_80107C2C is the generic actor constructor: it allocates an actor slot, fills position/yaw/scale/ids from an ActorInfo descriptor, creates and configures its marker (func_800EBED4), translates about 30 ActorInfo flag bits into actor/marker bitfields, and initialises collision-class bits, colour, animation, physics and respawn records. The other functions spawn an actor by id at a position through the actor's spawn callback (func_80108C90 -> ActorInfo+0x38), offer variants for s16/float/actor-relative positions, spline-attached spawns and chbaddiesetup spawn callbacks, set up the actor+0x78 'f7B' bits from flags/placement node, and despawn every actor whose ActorInfo game-flag (+0x20) is set (func_80108C14).",
+    "suggested_name": "actor_spawn",
+    "targets": [
+      {"module": "bt_game::actors::framework", "functions": "all", "what": "actor constructor from ActorInfo, spawn-by-id helpers, spline-attached spawn, flag-gated despawn"}
+    ],
+    "confidence": "high",
+    "evidence": "func_80107C2C calls func_80106668 (actor slot alloc in 1EDFED0), func_800EBED4 (marker create in 1EC4CC0), func_80102FA0 (ActorInfo flag test) many times, func_80102424 (set anim), func_80104F2C, func_80106E88 (respawn record). func_80108C90 resolves an id with _gemarkersDll_entrypoint_0 and calls the returned descriptor's function at +0x38 with (pos, yaw, info, ...). Callers include overlays ch/clockworkmouse, handcart, heggy, glowbo, su/mole, gc/collectDll (func_80108C90), and core2 1E68670/1E6B900/1EA9160 (func_80108474). func_80108C14 tests func_800DA298 (game-flag check) on ActorInfo+0x20 and despawns (func_800FFAB0 + func_800819B4). func_80108DC0 attaches a spline index found by _glsplinefind_entrypoint_2/4.",
+    "merge_with": ["core2/1ED8C80.c", "core2/1EDFED0.c"],
+    "rust_notes": "The flag-translation block maps one descriptor bitset to many actor bitfields; model it as a typed ActorInfoFlags (bitflags) and actor flag structs, and avoid hand-shifted bitfields. The spawn callback at ActorInfo+0x38, and the 'info getter' function pointer stored in the marker (+0x8, default func_80107C20), become trait methods or an enum registry of actor kinds. Overlay entry points (_gemarkersDll, _chbaddiesetup, _glsplinefind) become direct calls. func_8010856C and func_80108A8C pass floats reinterpreted as s32 through varargs-style callbacks; Rust uses typed closures.",
+    "new_module_reason": "",
+    "open_questions": "The meaning of the 2-bit field at actor+0x7B (f7B, set from flags 0x10000000/0x20000000/0x2000 or from placement node bits) and of the flag at +0x96; it looks like a draw-layer or 'sticky/ride' mode but is not confirmed. func_80108B44/func_80108B8C send events 0x3D/0x59 to actors matching a placement id (switch/trigger fan-out)."
+  },
+  {
+    "tu": "core2/1EE27C0.c",
+    "summary": "A mixed actor-interaction TU with four parts. (1) Damage handling: func_80108F08 applies a hit to one of three health counters at actor+0x5C, adds knockback via chbounce, triggers burn/freeze reactions, and on death rolls a level-dependent drop chance (func_8010A430) and spawns a drop through chbaddiesetup. (2) Hit-spark and debris particle spawning. (3) Area queries over the marker cubes: hit every actor in a radius, actor-vs-actor attack, nearest target in a cone, nearest hit point, line of sight to the player. (4) Small accessors for actor/marker bitfields: collidable bit, model-flag bits, an 8.8 fixed-point collision-size scale at actor+0x92, actor+0x66 flags, and event senders 0x3E..0x41.",
+    "suggested_name": "actor_damage_and_hits",
+    "targets": [
+      {"module": "bt_game::subsystems::combat", "functions": ["func_80108ED0", "func_80108EDC", "func_80108EE8", "func_80108EF4", "func_80108F08", "func_8010A430"], "what": "hit application: health decrement, knockback, burn/freeze reactions, death drop with per-level drop chance"},
+      {"module": "bt_game::subsystems::effects", "functions": ["func_801094E0", "func_80109518", "func_80109524", "func_80109538", "func_80109600", "func_8010963C", "func_8010965C", "func_801096C8", "func_80109704", "func_80109748"], "what": "hit-spark and debris particle spawning at an actor's hit point"},
+      {"module": "bt_game::subsystems::collision", "functions": ["func_801098D0", "func_801099D0", "func_80109BEC", "func_80109C20", "func_80109C4C", "func_80109CC4", "func_8010A01C", "func_8010A2FC", "func_8010A6B0"], "what": "radius/cone hit queries over marker cubes, actor-vs-actor attack, nearest target, line of sight to player"},
+      {"module": "bt_game::actors::framework", "functions": ["func_80109EE0", "func_80109EEC", "func_80109EF4", "func_80109F08", "func_80109F18", "func_80109F40", "func_80109F68", "func_80109F90", "func_80109FB8", "func_80109FE8", "func_8010A3E8", "func_8010A40C", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C", "func_8010A654", "func_8010A698"], "what": "actor/marker bitfield accessors, collision-size scale, event senders"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_80108F08 reads hit parameters via _glhittableDll_entrypoint_6..10, decrements health bytes at actor+0x5C[0..2] (reset to 99), checks ActorInfo flags 0x80000020/0x1000000/0x2000000/0x10000/0x81000000, calls _chbounce_entrypoint_2/3/5 (knockback), _chflamer_entrypoint_1 for attacker kind 0x26D and _chfreezy_entrypoint_1 for kind 0x26E, spawns via _chbaddiesetup_entrypoint_5/10, and plays sfx 0x415/0x41F plus func_8010D930 (sfx pool). func_8010A430 switches on D_8012762C (level index) to pick a random-chance threshold (func_800DC298). The particle group uses func_800B53A4/func_800BA3FC/func_800BABB8/func_800B4470 (particle emitter API) and random ranges (func_800DC178). The query group iterates func_800BE444 cube lists via func_800E9E88/func_800E9EB4 and calls func_800EB210 (deliver collision). func_8010A01C uses cone helpers func_800F0C68/func_800F0BD0. func_8010A6B0 uses func_800C6A7C (line-vs-geometry, mask 0x4A0021) between player pos (func_800F57F0) and actor. Accessor callers: overlays ch/heggy, cauldronenergybars, secreteggs, newfreezy, pickups, glowbo, spiralgrill, tents, minecelldoor, gc/collectDll, plus 1EE06E0/1EE1510/1EE4270/1EE5DF0.",
+    "merge_with": ["core2/1EE4020.c", "core2/1EC4CC0.c"],
+    "rust_notes": "The health array of three u8s and the 'damage = flag ? n : 100/n' rule are game logic and port directly. Marker iteration over cubes (null-terminated pointer lists, begin/end entry ranges) becomes an iterator over a spatial index. Hit filters are C function pointers (param_3 predicate, marker handler at +0x10, func_80108EF4 passed to func_800EB860); use closures or trait objects. Floats are passed to chbaddiesetup as s32 bit patterns (*(s32*)&f); use typed parameters. The 8.8 fixed scale at +0x92 can become an f32 field. The accessor group is the field-level API of the Actor/Marker structs and should live next to their definitions.",
+    "new_module_reason": "bt_game::subsystems::combat: the taxonomy has collision (geometry/hitboxes) but no home for gameplay damage rules (health counters, damage scaling, knockback, death drops, burn/freeze status reactions). These are shared by every baddie and cut across actor kinds.",
+    "open_questions": "func_80108ED0/EDC/EE8 return the addresses of three 0x14-byte data blocks (D_801245D0/E4/F8) with no visible caller; they are probably hit/drop descriptors reached through a function-pointer table, so their placement is a guess. The meaning of the three health slots (index chosen by _glhittableDll_entrypoint_6; slot 2 = full kill with drop) is not confirmed. Whether func_8010A01C is egg/auto-aim targeting or generic nearest-enemy search is unknown."
+  },
+  {
+    "tu": "core2/1EE4020.c",
+    "summary": "Marker 'target class' bookkeeping plus actor-info callback dispatch. func_8010A800 and func_8010A828 set or replace an 8-bit class mask in marker+0x2A (classes 0..4 chosen from ActorInfo flags in the constructor). Each frame, func_8010A874 clears the seven per-class lists and pushes every active, in-zone marker into the distance-sorted list for each class bit (func_800EB3D0, distances to the player position from func_800E3A30). func_8010A764/func_8010A79C call the ActorInfo callback at +0x14 under actor-flag conditions, func_8010A85C sets a 4-bit mode at actor+0x77, and func_8010A730 is an empty stub.",
+    "suggested_name": "marker_target_classes",
+    "targets": [
+      {"module": "bt_game::actors::framework", "functions": "all", "what": "marker class-mask accessors, per-frame per-class sorted marker lists, ActorInfo +0x14 callback dispatch"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800EB3D0 (1EC4CC0) inserts a marker into D_80132E80.w[class] (vector_new(8,5)) sorted by squared distance to a reference point. func_800EB800 clears all 7 vectors, and func_8010A874 loops 7 class bits from (marker+0x28 << 23) >> 24. func_8010A800 is called from the constructor func_80107C2C with classes 0..4 depending on ActorInfo flags 0x800/0x20000/0x400000/0x80008000, and from overlays inflatablebossdoor, mumbo/skulls, spiralgrill. func_8010A828 (set full mask) is called from overlays/ch/warppad. func_8010A874 is called from 1E96E60 and func_8010A79C from 1EC4CC0.",
+    "merge_with": ["core2/1EC4CC0.c", "core2/1EE27C0.c"],
+    "rust_notes": "Seven global vectors rebuilt every frame become a struct of Vec<MarkerId> kept in the actor world and sorted with sort_by_key. The class mask becomes a bitflags type. The ActorInfo +0x14 callback becomes a trait method on the actor kind.",
+    "new_module_reason": "",
+    "open_questions": "What the seven classes mean (targetable by eggs, grabbable, talkable, ...). They are filled from ActorInfo flags 0x800, 0x20000, 0x400000, 0x80008000; meanings unknown. func_8010A73C (wraps func_801039E4) and func_8010A730 (empty) have no visible callers."
+  },
+  {
+    "tu": "core2/1EE4270.c",
+    "summary": "Generic actor locomotion and physics step. func_8010B990 decodes up to six 4-bit sub-step selectors from a packed movement word and dispatches each through the callback table D_80124714[6][16]. The steps cover forward motion along yaw/pitch at actor speed (+0x24, x1.5 under a global condition), gravity and floor snapping with different fall rates, a 'stay below ceiling' clamp, velocity integration, spline-zone following, and wall sweeps against level geometry (func_8010AAC0/func_8010AD4C/func_8010AE9C). Other functions push overlapping actors apart (cylinder/sphere separation, also triggering burn spread between actors), steer around obstacles (func_8010BFA4), and kill actors that fall 1000 units below the floor (func_8010C3E8). Last-collision results live in D_80136F20/30/40.",
+    "suggested_name": "actor_locomotion",
+    "targets": [
+      {"module": "bt_game::subsystems::physics", "functions": "all", "what": "table-driven actor movement steps, gravity/floor snapping, wall sweeps, actor-actor separation, fall-out kill"}
+    ],
+    "confidence": "high",
+    "evidence": "func_8010B990 loops 6 times over nibbles of param_1 into D_80124714[i][nibble](actor, pos, flags, acc). A return of -1 aborts and nonzero results are OR'ed into a bitmask. The step functions use func_800D8FF8 (delta time), func_800BEF00/func_800C6A7C/func_800BF340/func_800BF0E0/func_800D4584 (geometry ray/sphere tests), gravity constants -1200/-300 per second, a -200 terminal clamp (func_800F13F0) and func_801045AC (floor-contact callback). func_8010C3E8 compares against func_800BECCC()-1000 and despawns (func_800FFAB0) unless event 0x4D is handled. Actor separation iterates marker cubes (func_800BE3F8) and calls _chflamer_entrypoint_1 when exactly one of the two actors is burning (flag 0x80020000). Callers: 1EDED00 (func_8010B990) and overlays/ch/glowbo (func_8010B990, func_8010C3A8).",
+    "merge_with": [],
+    "rust_notes": "D_80124714 is a 6x16 table of function pointers; use an enum per movement slot (Move, Gravity, Wall, ...) with match dispatch, and pack the selectors into a typed struct instead of nibbles. Many functions share an (actor, pos, flags, acc) signature only to fit the table. Several functions take an actor pointer as s32 and index floats by hand (param_0[0x11], +0x2C, +0x34); these map to named Actor fields (velocity, gravity, pitch/yaw). The scratch results D_80136F20/30/40 are global mutable state; return them in a result struct. func_800136E4/func_800138D0 are angle normalise/trig from core1 (bt_core::math).",
+    "new_module_reason": "",
+    "open_questions": "The exact semantics of each table slot (which nibble is forward motion, which is gravity, etc.) cannot be read without the data table D_80124714. func_800D3E40(8) toggles the 1.5x speed multiplier; its meaning (e.g. a speed-up cheat or game mode) is unknown."
+  },
+  {
+    "tu": "core2/1EE5DF0.c",
+    "summary": "Actor-side view of the players. Each frame func_8010D1E8 caches the main player's position, activity flags and transformation in D_80136F50..64. Many small helpers answer AI questions against that cache or against all 8 player slots: is the player within a radius/cylinder/box, in the same zone/spline section, in front within a yaw window, which players are in range (with an iterator), nearest player in a cone, which player a segment hits, predicted player position from velocity, and the yaw/angle to the player (also turning toward it). A second group pushes players out of an actor's collision cylinder (func_8010C788/func_8010C878/func_8010D6E0).",
+    "suggested_name": "actor_player_sensing",
+    "targets": [
+      {"module": "bt_game::actors::framework", "functions": ["func_8010C500", "func_8010C550", "func_8010C5C0", "func_8010C668", "func_8010C710", "func_8010C754", "func_8010C9B0", "func_8010C9FC", "func_8010CA74", "func_8010CAC0", "func_8010CB0C", "func_8010CB84", "func_8010CBD0", "func_8010CC10", "func_8010CCE0", "func_8010CCEC", "func_8010CD28", "func_8010CD50", "func_8010CD88", "func_8010CE28", "func_8010CE70", "func_8010CEAC", "func_8010CEF8", "func_8010CFBC", "func_8010D09C", "func_8010D12C", "func_8010D1E8", "func_8010D23C", "func_8010D248", "func_8010D254", "func_8010D278", "func_8010D284", "func_8010D290", "func_8010D350", "func_8010D490", "func_8010D5DC", "func_8010D600", "func_8010D640"], "what": "per-frame cached player state and AI perception queries (distance, zone, angle, cone, segment hit, velocity lead, player enumeration)"},
+      {"module": "bt_game::subsystems::physics", "functions": ["func_8010C788", "func_8010C820", "func_8010C878", "func_8010C908", "func_8010C93C", "func_8010C964", "func_8010D690", "func_8010D6E0"], "what": "push players out of an actor's solid cylinder/sphere"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_8010D1E8 reads func_8008FE68 (player position), func_80090128/func_80090150 (player active/ok), func_8008FD48 (transformation id) and func_8008FF6C. It is called per frame from 1ED8C80 and 1E7F4D0. The range helpers wrap func_800EFFB4/func_800F00A4/func_800F0064 (sphere/cylinder/box containment) with D_80136F50.pos. The multi-player helpers loop func_800F5898() (=8) with func_800F6438(i) (slot active) and func_800F5A00/func_800F5BF0 (player position). func_800F4EC8 -> func_8009F860 and func_800F4F34 -> func_8009FA20 (1E78BF0) push the player out of a cylinder/sphere scaled by delta time. The push group reads actor bounds (+0x88/+0x8A height, +0x62 radius, +0x38 scale) and the 8.8 size scale func_8010A40C. Callers: overlays ch/glowbo, clockworkmouse, handcart, heggy, warppad, honeyb, terryegg, bottles/dead, bubbleelevator, su/mole, su/baddie/dialog, and core2 1EE06E0/1EE27C0.",
+    "merge_with": [],
+    "rust_notes": "The cached player snapshot (D_80136F50..D_80136F64) is global mutable state; refresh it into a PlayerSnapshot struct passed to actor updates. Player enumeration uses a global array plus a cursor (D_80136F68[0..7], count [8], cursor [9]); return a Vec or iterator instead. Several functions take f32 arguments as s32 and convert ((f32)param); use proper types. Fixed MAX_PLAYERS=8 maps to a const or the player list length.",
+    "new_module_reason": "",
+    "open_questions": "This group might deserve its own bt_game::actors::ai (perception) module rather than framework. func_8010C788 pushes an extra player slot (_plsu_entrypoint_1(0xA)) when func_800F8B88()==3; this is probably the split Banjo/Kazooie partner, but that is not confirmed. func_8010CEF8/func_8010CFBC use func_800F0008 over player hit points (func_800F5794); exact semantics unknown."
+  },
+  {
+    "tu": "core2/1EE7080.c",
+    "summary": "Pooled positional sound-effect channels. D_80136F90[13][2] holds per-category slots (the slot count per category comes from D_80124730), each a sfx-source handle plus a start timestamp. func_8010D930 grabs the least-recently-started slot in a category (stealing it if busy), configures the sfx source (position, distance range 200..3000, volume/pan mode, sample) and plays it. Other functions init the pool, free finished sources each frame, and stop all.",
+    "suggested_name": "sfx_channel_pool",
+    "targets": [
+      {"module": "bt_audio::sfx", "functions": "all", "what": "category-based LRU pool of positional sfx sources"}
+    ],
+    "confidence": "high",
+    "evidence": "Uses the 1E9A960 sfx-source API: func_800C2E04 (new source), func_800C2E40 (reuse), func_800C3584 (min/max distance 0x43480000=200.0f, 0x453B8000=3000.0f), func_800C330C, func_800C3418, func_800C32C4, func_800C4350 (set position/sound), func_800C3BDC (play), func_800C3D78 (is playing), func_800C2FDC (free). func_8001211C (core1 time/frame counter) stamps slots for LRU stealing. Callers: 1EE27C0 hit sounds (func_80108F08), 1EDDC40, overlays/ba/bee.c. The per-frame cleanup func_8010D7EC is called from 1EC3810.",
+    "merge_with": [],
+    "rust_notes": "A fixed 13x2 global array becomes a struct holding [Vec<Slot>; N] or an array keyed by a SfxCategory enum, owned by the audio system. Float parameters are passed as raw hex bit patterns (0x43480000), so use f32 constants. Timestamp-based LRU ports directly.",
+    "new_module_reason": "",
+    "open_questions": "The meaning of the 13 categories and of param_1 (sign selects mode 0/1/2 for func_800C3418, likely looping or attenuation type) are not confirmed."
+  },
+  {
+    "tu": "core2/1EE73D0.c",
+    "summary": "Shared animation slots for actors. Eleven slots (records from func_80104148 in 1EDD9C0) each hold a refcounted anctrl allocated from the actor anim-controller pool, configured from table D_80124740 (anim index, duration, playback-type/direction/start-phase flags, optionally random). Many actors of the same kind (e.g. nests) then share one animation: func_8010DD20 applies the shared animation to an actor's skeleton before drawing, optionally with a shared model-instance/buffer. Further functions acquire/release slots, clear per-frame 'applied' flags, update all shared controllers, and reset the slots.",
+    "suggested_name": "shared_actor_anims",
+    "targets": [
+      {"module": "bt_game::actors::framework", "functions": "all", "what": "refcounted shared animation controllers per actor kind, applied to actor skeletons at draw time"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_8010DAE0 calls anctrl_reset/setIndex/setDuration/setPlaybackType/start and func_8008B10C/func_8008B188/func_8008B4A8 using D_80124740[i] {f32 duration; index:14; flags:16}. func_8010DC50/func_8010DCB4 increment/decrement the refcount at slot+4 and allocate/free through func_80104268/func_801042D8 (anctrl freelist in 1EDDA60) and func_800AE020/func_800ADFE0. func_8010DEFC, func_8010DF3C and func_8010DF98 loop 11 slots and are called from the actor manager 1ED8C80. func_8010DD20 is called from overlays/ch/nests.c and uses func_8008C200 (skeleton/anim apply in 1E64F00) and func_80100D24/func_80100A74 (1ED9D70).",
+    "merge_with": ["core2/1EDDA60.c", "core2/1EDD9C0.c"],
+    "rust_notes": "Eleven fixed slots in a global array become a small Vec or HashMap<ActorKind, SharedAnim> with Rc-style refcounts (or explicit counts). The flag word drives anctrl configuration; convert it to bitflags plus an enum for playback type. The local_5 'volatile' and the union of pointer/id in func_8010DD20 exist for matching and disappear.",
+    "new_module_reason": "",
+    "open_questions": "Whether this belongs to the actor framework or to bt_render::model (it touches model buffers at draw time via func_800DF714/func_800DF818). The meaning of mode 1 (per-slot model-instance cache) versus mode 2 (copy of a draw buffer pointer) in D_80124744 flags & 3 is unclear."
+  },
+  {
+    "tu": "core2/1EE7920.c",
+    "summary": "One function that defragments a single heap block whose pointer is stored in the global D_80127614. It is called from the global per-subsystem defragment pass in 1E80A70.",
+    "suggested_name": "defrag_hook_80127614",
+    "targets": [
+      {"module": "none::replaced_by_std", "functions": "all", "what": "heap-defragmentation hook for one global buffer"}
+    ],
+    "confidence": "medium",
+    "evidence": "The body is `if (D_80127614) D_80127614 = defrag(D_80127614);` (defrag from core1/defrag.c). Its only caller, 1E80A70 (around line 612), sits in a long list of other subsystem defrag calls (defragment_overlays, func_800D15CC, ...).",
+    "merge_with": [],
+    "rust_notes": "Heap compaction does not exist in Rust; the owning subsystem simply keeps a Vec/Box.",
+    "new_module_reason": "",
+    "open_questions": "The owner of D_80127614 (a bss variable near D_8012762C, the level index) is not identified in decompiled code; it is probably allocated by an undecompiled overlay or by asm."
+  },
+  {
+    "tu": "core2/1EE7960.c",
+    "summary": "CPU directional vertex lighting for models. It keeps a light set (D_80137074, allocated through the 1E8CC00 light-list API) and per-draw state D_80137060 (ambient colour, light count, begin/end of a light array). Lights are transformed into model space, normalised to length 256, and their colours are reweighted. func_8010E4C4 lights a range of vertices: ambient plus the sum over lights of max(0, N·L)*colour in fixed point, multiplied by the vertex base colour and clamped to 255, with an ambient-only path when no lights are active.",
+    "suggested_name": "model_directional_lighting",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "per-vertex directional lighting of model vertex colours (light-set lifecycle, light transform, vertex shading)"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_8010E334/func_8010E358/func_8010E390 (create/defrag/free the light set: func_800B3310(4)/func_800B38E8/func_800B3370) are called from the model renderer 1EB5E70 (func_800DF38C, func_800DF35C, defrag). func_8010E4C4 reads vertex/normal/colour buffers of a model via func_800DF8B4/func_800DF8CC/func_800DF8BC and computes dot(N,L) with s8 normals and >>15 scaling. Its signature (mtx, int *vertex_cursor, count) matches the geometry callback D_8012CEC4 called by func_800DD65C in 1EB5E70, and func_8010E2C4 matches the 4-argument 'begin' callback from the 12-byte record table D_80123030.",
+    "merge_with": ["core2/1EE8100.c", "core2/1EE8B70.c", "core2/1EE8860.c"],
+    "rust_notes": "Model renderers select this through a C function-pointer table (D_80123030 begin/geometry/end records), which becomes an enum LightingMode with match. Global per-draw state D_80137060 becomes a context struct. The fixed-point integer maths (>>8, >>15, clamp 255) must be kept for exact visuals, or replaced by an equivalent GPU shader if bit-exactness is not required. The lights come from an engine light-list object (1E8CC00), which becomes a Vec<Light>.",
+    "new_module_reason": "",
+    "open_questions": "The exact table D_80123030 (data, not disassembled here) that maps model lighting modes to these callbacks; the begin/geometry match is inferred from call signatures. The source of the lights added in func_8010E204 (model-local light vs world lights)."
+  },
+  {
+    "tu": "core2/1EE8100.c",
+    "summary": "CPU point-light vertex lighting for models using world lights of type 1. For the current model it gathers world lights whose radius reaches the model's bounding sphere, keeps them in a distance-sorted fixed buffer (insertion sort with eviction, func_8010E81C), converts each to model-space position, inner radius, radius² and a falloff factor, then shades every vertex: ambient plus falloff-weighted light colour, times vertex base colour, clamped. Vertices with flag 0x1000 are skipped.",
+    "suggested_name": "model_point_lighting",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "per-vertex point-light shading with nearest-light selection"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_8010EACC iterates world lights with func_800C8760(0,1)/func_800C878C (1EA1DA0 light list, type 1) and reads light position/radii/colour via func_800C8800/func_800C883C/func_800C8900. It uses the model bounding sphere func_800B237C and scale func_800DF8C4, and pushes/pops a matrix (func_800DF900/mlMtxPop). func_8010EBE4 walks the model vertex buffer (+0x18, 16-byte vertices) with fixed-point falloff (0x4000, 16384/(outer-inner)). func_8010EECC is the entry point (same 4-argument begin-callback shape as 1EE7960's func_8010E2C4); no direct C callers, so it is reached through the renderer's callback table.",
+    "merge_with": ["core2/1EE7960.c", "core2/1EE8B70.c", "core2/1EE8860.c"],
+    "rust_notes": "The sorted fixed-capacity light buffer (D_8013709C, manual word-wise memmove) becomes an ArrayVec with insert plus truncate. Global state D_80137080 becomes a per-draw context. Fixed-point maths applies as for 1EE7960. Reached via a function-pointer table, so it becomes a LightingMode enum variant.",
+    "new_module_reason": "",
+    "open_questions": "The capacity of the light buffer (D_80137080.u18 limit is set from param_1) and how param_1 is chosen by the renderer."
+  },
+  {
+    "tu": "core2/1EE8860.c",
+    "summary": "Environment-map (reflection) texture-coordinate generation for models. func_8010EF70 builds a view-relative basis (right/up vectors from the camera-to-model direction) at model-draw start. func_8010F070 transforms a run of vertex normals and writes per-vertex S/T texture coordinates = component*992+992, giving a sphere-map look. func_8010F270 clears the state.",
+    "suggested_name": "model_envmap_uvs",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "sphere/environment-map UV generation from vertex normals"}
+    ],
+    "confidence": "medium",
+    "evidence": "The model renderer 1EB5E70 calls func_8010EF70 when model header flag 0x10 is set (before drawing), func_8010F270 after drawing, and func_8010F070 per vertex batch from several geometry-command handlers (lines ~732-1039). func_8010F070 writes vertex fields local_1[0..1] (the texture S/T of 16-byte N64 vertices) as dot*992+992 from basis vectors D_80137220/D_8013722C, using helper loops func_801164E0/func_8011649C (undecompiled) and scratch buffers func_80100480.",
+    "merge_with": ["core2/1EE7960.c", "core2/1EE8100.c", "core2/1EE8B70.c"],
+    "rust_notes": "Global basis vectors (D_80137210..D_80137238) become per-draw context. The 992 scale is tied to N64 texture coordinate units (S10.5 for a 64-texel texture); a GPU backend would compute this in a shader, but a faithful CPU path should keep the formula. It depends on undecompiled func_801164E0/func_8011649C (normal transform + dot product).",
+    "new_module_reason": "",
+    "open_questions": "Could be classified under bt_render::model instead, since it is invoked directly by the model renderer and changes UVs rather than lighting. The exact semantics of func_801164E0/func_8011649C are unknown (undecompiled)."
+  },
+  {
+    "tu": "core2/1EE8B70.c",
+    "summary": "Additive point-light vertex lighting for models using world lights of type 2. Lights reaching the model are ranked by brightness ((r+g+b)*(1-dist/range)) in a fixed sorted buffer, transformed to model space and added onto the vertex's base colour with fixed-point falloff. A 'dirty' bit restores the original colours when no light affects the model any more.",
+    "suggested_name": "model_additive_point_lighting",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "additive per-vertex point-light glow with brightness-sorted light selection and colour restore"}
+    ],
+    "confidence": "medium",
+    "evidence": "Mirrors 1EE8100 but iterates func_800C8760(0,2) (light type 2), sorts by an integer brightness key (func_8010F280 is the same insertion routine with s32 key and reversed order), stores colour via func_800EE830, and in func_8010F68C adds light contributions to the base colour instead of multiplying, setting/clearing the buffer's dirty bit. Entry point func_8010F950 has the same 4-argument begin-callback shape and no direct C callers.",
+    "merge_with": ["core2/1EE7960.c", "core2/1EE8100.c", "core2/1EE8860.c"],
+    "rust_notes": "Same as 1EE8100: ArrayVec light list, per-draw context instead of D_80137240 globals, LightingMode enum instead of a callback table. The duplicated insertion-sort code can be shared generically (sort key f32 vs i32).",
+    "new_module_reason": "",
+    "open_questions": "Which in-game light sources are type 2 (likely glowing objects/fire) versus type 1."
+  },
+  {
+    "tu": "core2/1EE92B0.c",
+    "summary": "Per-player camera controller object (0x40 bytes, heap-allocated per viewport). It owns a view (1EA3AA0), a dynamic follow camera (1EE9AB0), a camera-effect object (1EED8E0, e.g. shake/zoom values) and an optional extra helper (1EEE770, created when game flag 0x6B5 is set). A mode field at +0x16 switches between 1 = none, 2 = dynamic follow camera, 3 = fixed position/rotation (ncfixposrot overlay) and 8 = pod camera (ncpod overlay). Per-frame update applies queued position/rotation or 'look at' requests (codes 0x28/0x29), consults the ncstart overlay for overrides, and writes the resulting position/rotation into the view.",
+    "suggested_name": "camera_controller",
+    "targets": [
+      {"module": "bt_game::subsystems::camera", "functions": "all", "what": "per-player camera controller: mode switching, per-frame update into the view, accessors, defrag relocation"}
+    ],
+    "confidence": "high",
+    "evidence": "1E82660 creates one controller per player/viewport (func_8010FB34(func_800CA334(), playerIndex)) and calls func_8010FE34/func_80110164 per frame for each of up to 8 players. The mode switch calls _ncfixposrot_entrypoint_0/1/6 and _ncpod_entrypoint_0/1/2/14 ('nc' = camera overlays, as in Banjo-Kazooie's ncDynamicCamera/ncStaticCamera naming) and func_80110424/func_80110B68 (dynamic camera in 1EE9AB0). The update writes position/rotation with func_800CA5B8/func_800CA668/func_800CA628/func_800CAF34 (view setters in 1EA3AA0). func_80110068 relocates the inner objects after defrag(). Accessors are used by 1E7D460, 1E7E9A0, 1E9A960, baanim.c, 1EE9AB0, 1EEBA50, 1EEC780, 1EED8E0 and 1EEE770.",
+    "merge_with": ["core2/1EE9AB0.c"],
+    "rust_notes": "heap_alloc(0x40) plus manual defrag relocation (func_80110068) becomes Box<CameraController> with owned sub-objects. The s16 mode with switch on enter/exit becomes an enum CameraMode { None, Dynamic(DynamicCam), Fixed(FixedCam), Pod(PodCam) } whose variant data replaces the separate +4/+8/+0x14 handles. Pending-request byte codes 0x28/0x29 become an enum Option<CameraRequest>. Overlay entry points (_ncpod, _ncfixposrot, _ncstart) become direct module calls.",
+    "new_module_reason": "",
+    "open_questions": "The meaning of game flag 0x6B5 (it enables the 1EEE770 helper, which may be a first-person/aim mode or a debug camera) and of the +0x18/+0x19 'force update' bytes."
+  }
+]

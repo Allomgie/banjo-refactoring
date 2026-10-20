@@ -1,0 +1,196 @@
+[
+  {
+    "tu": "core2/1EBA250.c",
+    "summary": "Bone transform override list: a header plus a fixed-capacity array of 0x14-byte entries {weight, vec3, bone index u8, kind u8}, plus a 128-bit bitset of the bones that are affected and a global weight (unkC). Kind 0 is a rotation (euler to quat, then slerp or multiply into the bone quaternion), kind 3 is a scale and kind 6 is a translation. It is applied per bone during skeletal pose evaluation. The list can live in the heap (heap_alloc) or in core1's handle-based pool (func_8001B668 type 3).",
+    "suggested_name": "bone_transform_list",
+    "targets": [
+      {"module": "bt_render::model", "functions": "all", "what": "procedural per-bone rotation/scale/translation overrides applied on top of the animated skeleton pose"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800E0AFC/0B8C/0C20 append entries tagged 0/3/6 and set bit (bone>>5, bone&31) in unk10[4]. func_800E0CB4 uses quaternion helpers (func_800D952C euler->quat, func_800D9470 quat mul, func_800D9888/func_800D9AD4 slerp variants from 1EB2EF0). func_800E0E94 multiplies the scale, func_800E0FE8 adds the translation. Callers: ba/wobble.c calls func_800E0B8C(list, bone 3, ...) with wobbling scale values (a scale wobble on bone 3); ba/van.c, ba/washer.c, bs/kaz/torpedo.c and ch/handcart.c add rotations with func_800E0AFC. Allocation and defrag go through 1E875C0/1EDB4D0/1E6B900 (model/anim setup) and core1/1E32FE0 (handle pool, which calls func_800E0AC0 to fix up the self-pointer after relocation). This matches Banjo-Kazooie's bone-transform list.",
+    "merge_with": [],
+    "rust_notes": "The self-referential layout (header followed by an inline array, unk0 = &self[1], fixed up after defrag/handle relocation: func_800E0A98, func_800E0AC0) becomes a struct with a Vec<BoneOverride> or SmallVec. Replace the bitset with [u32;4] or a u128. The three near-identical add functions become one add(kind: OverrideKind, ...). Callers hold an s16 handle (the core1 handle pool) or a raw pointer, so in Rust this is an arena index or owned by the model instance. A negative weight means 'blend toward target' and a positive weight means 'additive'; keep the exact float semantics, including the == -1.0 special case.",
+    "new_module_reason": "",
+    "open_questions": "func_800E0CB4/0E94/0FE8 have no decompiled C callers; they are probably called from undecompiled skeletal-animation code. Only the matching would confirm whether this belongs with bt_assets::anim (pose evaluation) rather than bt_render::model."
+  },
+  {
+    "tu": "core2/1EBAA10.c",
+    "summary": "Camera shake/quake system: a global pool of 10 slots of 0x7C bytes (D_8012CF90). Each slot has a state (1=free, 2=starting, 3=decaying oscillation, 4=curve-driven), an axis type (0=offset along rotated Y, 1=X, 2=Z, 3=add yaw), an amplitude, a duration, optional world-space position with near/far falloff (default 1000/2000) and an optional keyframe curve. func_800E1804 ticks the slots every frame, and func_800E1A58 applies their sum to the camera position/rotation.",
+    "suggested_name": "camera_shake",
+    "targets": [
+      {"module": "bt_game::subsystems::camera", "functions": "all", "what": "camera shake slots: start (func_800E1540/15CC/1610/1664), parameter setters, per-frame tick, apply offsets to camera position/rotation"}
+    ],
+    "confidence": "high",
+    "evidence": "core2/1EE92B0.c (the camera mode dispatcher with _ncfixposrot/_ncpod cases) reads the viewport position/rotation (func_800CA8B4), calls func_800E1A58(&pos,&rot) and writes them back (func_800CA628). func_800E1804 is called from the world update func_800EA170 in 1EC3810. func_800E1A58 attenuates by distance (func_800EEAD4) between local_1/local_2 (set by func_800E148C to 1000/2000). The offsets are rotated by pitch/yaw (func_800EF8BC/func_800EF934) in func_800E1120/119C/1218. When a slot is full, the slot is chosen at random (func_800DC128(0,10)). ch/cauldronentrydoor.c stops a shake with func_800E1720. The map-property check func_800EA068(0x20) changes the default attenuation.",
+    "merge_with": [],
+    "rust_notes": "Global static array -> a CameraShake struct owned by the camera subsystem, with [ShakeSlot;10] or a Vec. The raw byte-offset accesses (0x74 state, 0x76 positional flag, 0x78 key count, 0x34 keys) must become proper fields; the four overlapping typedef views (LocalEffect, S8012CF90, EffectE1804, EntryE1A58) describe the same struct. Random slot stealing uses the game RNG, so keep it deterministic. func_800E1748 has no return value (an int function); ignore.",
+    "new_module_reason": "",
+    "open_questions": "The exact meaning of map property 0x20 in func_800E1378 (it sets the 'local_3' decay to 0 instead of 0.5), and which of local_2..local_5 is frequency and which is decay, are not fully pinned down."
+  },
+  {
+    "tu": "core2/1EBB4F0.c",
+    "summary": "Sprite renderer with a global 'current sprite render settings' block (D_8012D470: size override, scale x/y, prim/env colors, alpha, combine mode, roll, depth, draw-distance, optional pre-draw callback). It draws 3D billboard sprites (distance-culled against the viewport with a fade near the far limit) and 2D screen sprites (screen coordinates translated by -0x260/0x1C8 under an ortho matrix). Each draw emits the sprite frame's display list via gSPDisplayList on the frame's vertex/texture segments.",
+    "suggested_name": "sprite_render",
+    "targets": [
+      {"module": "bt_render::sprite", "functions": "all", "what": "render-settings setters, render-state display-list emission, 3D billboard and 2D HUD sprite drawing, distance cull/fade"}
+    ],
+    "confidence": "high",
+    "evidence": "The functions emit raw GBI words: 0xDE (gSPDisplayList D_801231B0), 0xFA/0xFB (prim/env color), 0xE2001C (render mode variants), 0xDB06 (segment 8/4 = func_800AF5D8/func_800AF5E4 of the sprite asset), 0xDA38 (matrix). func_800AF5FC(sprite, frame) gets the frame header, and func_800AF5F0 gets the frame display list. func_800E1C00 culls by distance against viewport func_800E3928 * draw scale func_800E42C0 (default limit 20000, fade over 500 units). 2D path: func_800E42F0 (ortho) and func_800E2E48/func_800E30E0/func_800E32CC. Callers: gc/newpause.c (func_800E30E0, 2D), ch/clockworkmouse.c and ch/handcart.c (func_800E2594/func_800E2720/func_800E2A14 begin/draw/end batches), 1E95650/1E993C0/1E8F430. Same design as Banjo-Kazooie's spriteRender_* API.",
+    "merge_with": [],
+    "rust_notes": "Global mutable settings block -> a SpriteRenderer struct passed explicitly, with a builder-like settings value that is reset after each draw (func_800E23A4). The callback pointer at +0x78/+0x7C (func_800E24E4) becomes Option<Box<dyn FnMut>>. The emitted GBI words become calls on an abstract draw-list API; keep the colour/combine variants as an enum (local_3 cases 1..5). func_800E1C00 also mutates the global alpha D_8012D48C as a side effect. Many K&R and implicit-int signatures have no real return values.",
+    "new_module_reason": "",
+    "open_questions": "The meaning of the five combine/render-mode variants (local_3 = 1..5) and of the 0x4E20-specific cull rule in func_800E1C00 (it rejects tiny far sprites only with the default distance)."
+  },
+  {
+    "tu": "core2/1EBCFC0.c",
+    "summary": "Facade over the 'current viewport' object D_8012D500 (implemented in 1EA3AA0): getters and setters for position, rotation, FOV and near/far, frustum tests for points, spheres and AABBs (retried in mirrored space when a mirror is active), world-to-screen projection per player, push/pop of a saved viewport, and builders for the perspective view-projection (func_800E44FC) and ortho (func_800E42F0, widescreen-aware) matrices. Two small AABB math helpers (max corner projection onto a direction, floor-division of integer AABB bounds) sit at the start of the file.",
+    "suggested_name": "viewport",
+    "targets": [
+      {"module": "bt_core::math", "functions": ["func_800E36D0", "func_800E37E8"], "what": "AABB helpers: max signed distance of the box corners along a direction; floor-divide integer AABB bounds by a cell size"},
+      {"module": "bt_render::camera", "functions": ["func_800E3900", "func_800E3928", "func_800E3958", "func_800E3980", "func_800E39A8", "func_800E39D8", "func_800E3A08", "func_800E3A30", "func_800E3A58", "func_800E3A80", "func_800E3AA4", "func_800E3B50", "func_800E3B88", "func_800E3BAC", "func_800E3BD4", "func_800E3BFC", "func_800E3C30", "func_800E3C58", "func_800E3C8C", "func_800E3CB8", "func_800E3CE8", "func_800E3D0C", "func_800E3DC0", "func_800E3E8C", "func_800E3EFC", "func_800E3F8C", "func_800E401C", "func_800E4040", "func_800E4064", "func_800E4088", "func_800E40AC", "func_800E40DC", "func_800E4140", "func_800E4190", "func_800E41CC", "func_800E4208", "func_800E4244", "func_800E4278", "func_800E4290", "func_800E42A8", "func_800E42B4", "func_800E42C0", "func_800E42E4", "func_800E42F0", "func_800E443C", "func_800E44FC", "func_800E4628", "func_800E4640", "func_800E46A4", "func_800E46D4", "func_800E46E0"], "what": "current-viewport accessors, frustum culling, world-to-screen, projection/ortho matrix setup"}
+    ],
+    "confidence": "high",
+    "evidence": "Every accessor forwards D_8012D500 to func_800CA* in core2/1EA3AA0.c (func_800CB124 builds the projection and returns the perspNormalize value, func_800CA6E8 is the world scale, func_800CA7AC gets the view rotation matrix). func_800E42F0/func_800E44FC emit gSPMatrix PROJECTION/MODELVIEW and gSPPerspNormalize, which the in-source comments document. The frustum tests func_800E3D0C/func_800E3DC0/func_800E3E8C/func_800E3EFC/func_800E3F8C retry via func_800BCC28 (a mirror-matrix transform in 1E95F80) when func_800BCC58 reports an active mirror. func_800E4190/func_800E4140 project through func_800C4C34(player=func_800A89F8(), ...). There are many callers: 1E6B900, 1E80A70 (frame setup), 1EB5E70, 1EBB4F0 (sprites), 1EC3810 (world draw), and overlays such as ch/jiggy/gamenew.c and ch/bubbleelevator.c. func_800E36D0 is used by 1EED8E0 and func_800E37E8 by 1E97EF0 (cube grid).",
+    "merge_with": ["core2/1EA3AA0.c"],
+    "rust_notes": "The global current-viewport pointer and saved copy (D_8012D500/D_8012D504) become an explicit &Viewport context or a camera stack. Saved matrix pointers D_8012D554/D_8012D558 and the 'segment 8 DL' flag D_8012D508 (func_800E4640) are draw-list state. The fixed-point Mtx overflow workaround in func_800E44FC (rebuild with 2x scale if func_80018BC4 reports out-of-range) is N64-specific and disappears with f32 matrices. Widescreen is a global flag. Many functions are implicit-int K&R wrappers whose return values come from the callee; give them proper return types.",
+    "new_module_reason": "",
+    "open_questions": "Whether func_800E37E8 (cell index from bounds) belongs to the world cube grid (bt_game::world::spatial) rather than generic math. What segment 8 / D_8012D508 is used for (an alternative projection DL in func_800E4640)."
+  },
+  {
+    "tu": "core2/1EBE020.c",
+    "summary": "ROM asset decompression. (a) An incremental 'streaming' loader with 4 slots (D_8012D560[4]) that decompresses an asset by id over several frames: a state machine reads 0x1800-byte ROM chunks and inflates with a per-call budget of 2500 codes. (b) A full DEFLATE implementation (zlib-style huft_build, stored/fixed/dynamic blocks) fed from ROM chunks. (c) A synchronous load-and-decompress-by-id into a sided heap buffer (func_800E6950). It also holds a stray getter for an unrelated global byte (func_800E6A00).",
+    "suggested_name": "asset_inflate_stream",
+    "targets": [
+      {"module": "bt_rom::compression", "functions": ["func_800E4D28", "func_800E4E54", "func_800E5390", "func_800E589C", "func_800E5EC0", "func_800E659C", "func_800E6728"], "what": "DEFLATE core: block header, Huffman table build, dynamic/fixed/stored block decoding (budgeted and unbudgeted variants)"},
+      {"module": "bt_assets::cache", "functions": ["func_800E4730", "func_800E47CC", "func_800E488C", "func_800E4AF0", "func_800E4B1C", "func_800E4BB8", "func_800E4BF4", "func_800E4C7C", "func_800E4CE8", "func_800E692C", "func_800E6950"], "what": "asynchronous 4-slot asset preload/streaming state machine, slot lookup/free/defrag, synchronous load+decompress by asset id"},
+      {"module": "bt_assets::anim", "functions": ["func_800E6A00"], "what": "getter of global byte D_801275E0 used as the default animation-controller playback mode (2 vs 0)"}
+    ],
+    "confidence": "high",
+    "evidence": "Classic inflate.c structure: the length/distance base tables D_80123204/D_80123244/D_80123264/D_801232A0, the code-length order table D_801231F0, the mask table D_801232C0, fixed-Huffman lengths 8/9/7/8 for 288 codes and 30 distance codes of 5 bits, 19 code-length codes, and the 257+HLIT/1+HDIST/4+HCLEN fields. Input is refilled through func_8001311C(buffer, rom) in 0x1800 steps. func_800E488C: states 1 (alloc 0x2800 Huffman pool, 0x1800 input, output size = header>>16<<4), 2 (block type), 3 (budgeted decode, limit 0x9C4), 4 (final -> free and writeback the dcache). core2/1EAED30.c (asset cache) calls func_800E4AF0/func_800E4BF4 first (finish the stream if the asset is being streamed), otherwise func_800E6950. 1E6B900 drives func_800E488C. overlays/db/tex.c also uses func_800E6950. func_800E6A00 is used only by core2/anctrl.c (anctrl_reset: func_8008B2E8(ctrl, func_800E6A00() ? 2 : 0)) and 1EDED00.",
+    "merge_with": [],
+    "rust_notes": "Replace the inflate core with a standard crate (miniz_oxide/flate2 raw inflate) as long as Rare's container header (u16 size>>4 in the first word) is parsed separately; it becomes almost none::replaced_by_std. The budgeted streaming exists only to spread decompression over N64 frames: in Rust, do synchronous loads or use a background thread, and keep the API (start/poll/finish) only if load timing matters. Globals D_8012D560[4] and D_8012D570 (a 0x40 alloc that is only defragged, never used here) go away. The DCache writebacks disappear.",
+    "new_module_reason": "",
+    "open_questions": "Nothing in this C writes D_801275E0 (func_800E6A00), so what the flag means (PAL? reduced framerate? anim interpolation mode?) is unknown. It may belong to bt_core::time or the session settings instead. What the 0x40 block D_8012D570 is for is also unknown."
+  },
+  {
+    "tu": "core2/1EC0300.c",
+    "summary": "Rare's string library: strcat/strcatc/strcpy/strcmp/strlen/toupper/tolower, integer, float, hex and binary to string appenders, a minimal sprintf (%b %c %d %f %p %s %x) with a hand-rolled va_list, delimiter tokenizing helpers, and one dialog-language-dependent offset helper.",
+    "suggested_name": "strings",
+    "targets": [
+      {"module": "none::replaced_by_std", "functions": ["func_800E6A10", "func_800E6A58", "func_800E70DC", "func_800E715C", "func_800E7188", "func_800E72E0", "func_800E7324", "func_800E73D4"], "what": "strcat, strcat-char, strcmp, strcpy, strlen, to_upper, to_lower, clear string"},
+      {"module": "bt_core::util", "functions": ["func_800E6A90", "func_800E6AFC", "func_800E6B7C", "func_800E6BAC", "func_800E6CA8", "func_800E6DB4", "func_800E6DD8", "func_800E6F7C", "func_800E6FEC", "func_800E705C", "func_800E71EC", "func_800E7254", "func_800E729C", "func_800E7368", "func_800E73DC", "func_800E7428", "func_800E7480"], "what": "number formatting (int/float/hex/binary with game-specific quirks), mini sprintf, delimiter token compare/skip/copy"},
+      {"module": "bt_assets::text", "functions": ["func_800E71B8"], "what": "adds 2 to an index when _gldialog_entrypoint_1() is true (language/dialog variant selection)"}
+    ],
+    "confidence": "high",
+    "evidence": "The bodies are textbook C string functions; func_800E7480 switches on 'b','c','d','f','p','s','x'; the string literals are \"-\", \".\", \"0\" and \" \". func_800E6DD8 has a flag that emits digits as value+0x10 instead of '0'+value (glyph indices for the game font). Callers: 1EB45C0 (func_800E6A10, func_800E6DB4) and 1E8F430/1E91790/1EAC810/gc/zoombox.c (func_800E7188 = strlen). This corresponds to Banjo-Kazooie's strings.c.",
+    "merge_with": [],
+    "rust_notes": "Use String/&str/format! for nearly everything. Keep the exact float formatting (two decimals with manual zero padding, and the always-positive path of func_800E6B7C, whose case 0 is dead), the 0x10 digit-glyph quirk and the '0.'-prefixed uppercase hex of func_800E6FEC wherever the output reaches the screen. The hand-rolled va_list macro and the K&R stack-address tricks (func_800E73DC) disappear. Game text may not be ASCII/UTF-8: operate on byte strings (Vec<u8>) where text comes from ROM.",
+    "new_module_reason": "",
+    "open_questions": "What _gldialog_entrypoint_1 reports (probably a non-English/alternate text set) and what kind of index func_800E71B8 shifts; it has no decompiled callers."
+  },
+  {
+    "tu": "core2/1EC0F10.c",
+    "summary": "Render-state cache (D_8012D580) for 2D/translucent drawing. It remembers the last combiner (3 presets), cycle type plus matching render mode, prim color, texture filter, texture LUT and texture perspective. It emits GBI commands only on a change, with a lazy pipesync, and has begin/end helpers that load the base DL D_80123310 and reset the cache.",
+    "suggested_name": "render_state_cache",
+    "targets": [
+      {"module": "bt_render::gfx", "functions": "all", "what": "redundant-state-change filter for combiner/cycle/render mode/prim color/texture filter/LUT/persp"}
+    ],
+    "confidence": "high",
+    "evidence": "The in-file comments and the struct field names (prim_color, texture_lut, cycle_type, filtering_mode, texture_persp, combiner, needs_pipesync). GBI macros: gDPSetCombineLERP, gDPSetCycleType, gDPSetRenderMode (G_RM_XLU_SURF / G_RM_PASS), gDPSetPrimColor, gDPSetTextureFilter, gDPSetTextureLUT, gDPSetTexturePersp, gDPPipeSync. Its only caller is core2/1E8F430.c, which uses all setters (probably the text/font printer, which also uses the sprite renderer and strlen).",
+    "merge_with": [],
+    "rust_notes": "A small struct with Option<State> fields; the comparison-before-emit becomes part of the draw-list builder. Pipesync tracking is N64 RDP-specific and can disappear or move into the backend (bt_platform::gfx_backend). The combiner presets become an enum. The unk25 flag marks 'inside a begin/end block'.",
+    "new_module_reason": "",
+    "open_questions": "Whether 1E8F430 is the font/print module. If it is, this cache could be private to bt_render::sprite text drawing."
+  },
+  {
+    "tu": "core2/1EC1380.c",
+    "summary": "Per-frame framebuffer setup. It tracks the scissor (frame scissor plus active scissor with redundant-change filtering), sets the depth image and color image and clears the z-buffer and the framebuffer (via fill-rect helpers in 1E95650), sets up the initial geometry mode / face-culling segment, and ends the frame display list (gDPFullSync + gSPEndDisplayList).",
+    "suggested_name": "frame_setup",
+    "targets": [
+      {"module": "bt_render::gfx", "functions": "all", "what": "scissor state, color/depth image setup, z-buffer/framebuffer clear, face-culling segment, end-of-frame DL"}
+    ],
+    "confidence": "high",
+    "evidence": "In-file comments (apply_frame_scissor, end_frame_displaylist, reset_scissor, set_face_culling_mode). gDPSetScissor, gDPSetDepthImage, gDPSetColorImage (RGBA16, width D_80127750), gDPFullSync, gSPEndDisplayList, gSPSegment(RSP_SEGMENT_FACE_CULLING, D_80123418/D_80123428). func_800E7C28 clears the depth buffer by drawing into it as a color image with func_800BC5B0, skipped when func_800A8184()==4 unless func_800EA358() is set. Callers: 1E80A70 (the main frame driver: func_800E7E70, func_800E7EC0, func_800E7EF4, func_800E7FB0), 1E82660 (framebuffer dims), 1EBB4F0 (func_800E8078), 1EC1990.",
+    "merge_with": ["core2/1EC1990.c"],
+    "rust_notes": "Global ScissorState -> a field of the frame/draw context. Clearing the z-buffer by rendering into it as a color image is an N64 trick: the backend gets a 'clear depth/color' command instead. Framebuffer and depth-buffer addresses (func_8001A0A8, func_800A989C) become render-target handles. func_800E7EF4 also calls func_800A9800, which resets the render-target size to the default 304x228.",
+    "new_module_reason": "",
+    "open_questions": "Which game mode func_800A8184()==4 is (it skips the depth image/clear)."
+  },
+  {
+    "tu": "core2/1EC1990.c",
+    "summary": "Allocates and frees a 64-byte-aligned 0xA040-byte off-screen color buffer (160x128 RGBA16), switches the render target size to 160x128 (func_800A9828) and, while it is active, sets it up as the frame's color/depth target with a clear.",
+    "suggested_name": "lowres_offscreen_target",
+    "targets": [
+      {"module": "bt_render::gfx", "functions": "all", "what": "160x128 off-screen render target lifecycle and per-frame binding"}
+    ],
+    "confidence": "medium",
+    "evidence": "heap_alloc(0xA040) with an alignment loop (& 0x3F). func_800A9828(buf, 0xA0, 0x80) sets D_80127754/D_80127750/D_80127752 (address/width/height; the default is 0x130x0xE4 = 304x228). func_800E817C calls the frame-setup functions func_800E7C28/7CF4/7D4C from 1EC1380 and func_800A8B24. The only caller is core2/1E831D0.c, where 'mode 1' of a scene mode switch (alongside mode 2 = _gsattract_* attract demo and _glrecord_*) allocates, binds, renders and frees the buffer.",
+    "merge_with": ["core2/1EC1380.c"],
+    "rust_notes": "In Rust this becomes a texture render target in the backend. The manual alignment and raw global pointers D_8012D5F0/D_8012D5F4 disappear. The returned buffer (func_800E81D0) is probably sampled later as a texture, so the port needs render-to-texture support.",
+    "new_module_reason": "",
+    "open_questions": "What the 160x128 capture is used for (save-slot/file-select thumbnail, a pause/photo snapshot, or a picture-in-picture effect). It depends on what mode 1 in 1E831D0 means."
+  },
+  {
+    "tu": "core2/1EC1AD0.c",
+    "summary": "Z-buffer occlusion probes. Callers register probe objects in a freelist (D_8012D600, 2 frames x 5 viewports of samples). Each frame a probe projects its 3D point to screen space; the next frame func_800E82EC reads the z-buffer at that pixel (func_8001A0C0), decodes the N64 compressed depth to linear depth using the viewport near/far, and marks the point as visible or occluded (or tests z==0xFFFC for 'nothing drawn'). It is used by the dynamic camera to tell whether its target is hidden behind geometry.",
+    "suggested_name": "zbuffer_occlusion_probe",
+    "targets": [
+      {"module": "bt_platform::gfx_backend", "functions": ["func_800E81E0"], "what": "decode the N64 18-bit floating z-buffer value (exponent table D_801234C0, 11-bit mantissa) at a pixel into linear view depth"},
+      {"module": "bt_render::occlusion", "functions": ["func_800E829C", "func_800E82EC", "func_800E86DC", "func_800E8714", "func_800E87E0", "func_800E8830", "func_800E8870", "func_800E88AC", "func_800E88E4", "func_800E8918", "func_800E8A20"], "what": "probe pool (freelist), per-frame z-buffer visibility evaluation (double-buffered), register/unregister/set position/set tolerance/query visibility"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800E81E0 extracts bits 13..15 (exponent) and 2..12 (mantissa) from a 16-bit z sample, which is the N64 z-buffer format. func_800E82EC uses near/far from func_800CA6D4 of each viewport (func_800A8984(0..4)), bounds-checks the screen against 304x228 and alternates the frame index (local_2 ^ 1 per frame). func_800E8918 projects with func_800C4C34(player, ...) and stores the distance (func_800E3928). The default tolerance is 20 (func_800E8714), and 1EEC780 sets it to 10. Callers: core2/1EEC780.c (the Banjo-Kazooie dynamicCamera counterpart per its header comment) registers 4 probes and queries func_800E8918; 1E80A70 runs the update and defrag. func_800E82EC also calls _chjiggygamenew_entrypoint_2 when flags 0xD4E/0xD4F are set (func_800DA298).",
+    "merge_with": [],
+    "rust_notes": "Reading back the GPU depth buffer one frame late is costly on modern APIs. The port either needs an async depth readback in the backend (returning linear depth, which makes func_800E81E0 unnecessary) or should replace this with a CPU raycast against collision geometry; the latter changes behaviour, so decide deliberately. The freelist becomes a slotmap. The double-buffered [2][5] sample arrays stay. The jiggy-game hook inside the update loop (flags 0xD4E/0xD4F) should move to the caller.",
+    "new_module_reason": "bt_render::occlusion: z-buffer visibility queries are a renderer readback service that the camera behaviour consumes. They do not fit 'camera' (pure view math), 'gfx' (DL building) or 'effects', and the port needs to keep them separate because they require backend depth-readback support.",
+    "open_questions": "Why the update triggers _chjiggygamenew_entrypoint_2 when flag 0xD4E or 0xD4F is set (possibly a jiggy-game rendering mode that needs the probes). Whether other callers besides the camera (e.g. lens flare/sun) use probes from undecompiled overlays."
+  },
+  {
+    "tu": "core2/1EC2350.c",
+    "summary": "Two unrelated parts. (1) A sprite-frame animator: a freelist of 0x50-byte objects {frame count taken from a sprite asset, key count, phase, duration, current value, up to 8 curve keys}. Each frame the phase advances by dt/duration and wraps, a curve (func_800F3780) is evaluated, and func_800E8C58 turns it into a frame index (used by the pause menu's B-button/joystick icons). (2) An audio instrument/wave descriptor cache: a ROM table (unknown2: count plus 18-byte instrument entries, each with a sub-item count) and 0xD8-byte wave records (pointers relocated into unknown3 = sample ROM), DMA'd on demand into 2 LRU pools with refcounts and age-based eviction. A blocking PI-DMA helper serves both pools.",
+    "suggested_name": "sprite_frame_anim_and_audio_bank_cache",
+    "targets": [
+      {"module": "bt_render::sprite", "functions": ["func_800E8A60", "func_800E8A68", "func_800E8B04", "func_800E8B3C", "func_800E8B74", "func_800E8C08", "func_800E8C58", "func_800E8CB0", "func_800E8CDC", "func_800E8D28", "func_800E8D5C", "func_800E8DB0", "func_800E8DE4", "func_800E8E3C"], "what": "looping curve-driven sprite frame animators (create from a sprite asset id, set keys/speed, tick all, get frame index)"},
+      {"module": "bt_rom::read", "functions": ["func_800E8E70"], "what": "blocking PI DMA from ROM into RAM on one of two DMA channels/message queues, with cache writeback/invalidate"},
+      {"module": "bt_assets::sound", "functions": ["func_800E8F68", "func_800E8F8C", "func_800E9048", "func_800E9054", "func_800E9070", "func_800E90A4", "func_800E90D8", "func_800E9300", "func_800E9320", "func_800E9340", "func_800E93AC", "func_800E93CC", "func_800E9438", "func_800E94E4", "func_800E9574", "func_800E95AC", "func_800E96B0"], "what": "instrument table load, on-demand wave-record cache (2 pools, 940-entry index map, LRU by frame counter, refcounts), eviction"}
+    ],
+    "confidence": "high",
+    "evidence": "Animator: func_800E8B74 gets the frame count from the first s16 of func_800D674C(id), the sprite/ImageStruct asset getter in 1EAF950. gc/newpause.c creates animators for sprites 0xB59/0xB57 (ShowBButton, JoystickIndicator), sets keys with func_800E8D5C and reads func_800E8C58. func_800E8A68 is called from the world update func_800EA170 (1EC3810) with dt from func_800D8FF8. Audio part: core1/1E411A0.c types the results of func_800E93AC and func_800E9300 as TTInstrI* and TTWaveI*. core1/1E36640.c uses pool 0 (func_800E9320) with refcount inc/dec (func_800E9070/func_800E90A4). Boot (core1/1E2E730) calls func_800E9574. Eviction func_800E96B0 runs with an age of 200 frames. ROM symbols unknown2_ROM_START (0x1A14580) and unknown3_ROM_START (0x1A46560) come from baserom.us.yaml.",
+    "merge_with": [],
+    "rust_notes": "Split into two Rust modules. The animator freelist becomes a slotmap of SpriteAnim. The audio cache exists only because RAM is small: in Rust, parse the whole instrument/wave table from the user's ROM at startup (bt_assets::sound) and keep it resident. The LRU/refcount/DMA logic and the 2 DMA channels (func_80012EE8/EF4/F60/F6C message queues) disappear; the ROM-pointer relocation (+unknown3_ROM_START) becomes offsets into the sample blob. The globals D_8012D690 (a big cache struct accessed through 3 overlapping typedefs), D_80132560 and D_80132650 must become typed fields. func_800E8A60 is an empty function.",
+    "new_module_reason": "",
+    "open_questions": "Whether the two pools (param 0/1) are sfx vs music/sequence instruments. What func_800E8F68 is for (it returns &rec[8] if rec[9]!=rec[8]; it has no decompiled callers, so it may be a loop-point check for a wave record). Whether func_800E8A60 is a real (empty) init hook or a leftover."
+  },
+  {
+    "tu": "core2/1EC2FD0.c",
+    "summary": "Storage for the props placed in the world's spatial cubes. Two global variable-length arrays hold all cubes' props: 0x14-byte node props (D_80132DB0) and 0xC-byte actor/model/sprite props (D_80132DB4). Each cube keeps (start index, count) into them. The file inserts props (with initialisation of the bitfields), removes them, iterates them, fixes up marker back-pointers and all cube pointers after a reallocation, and handles defrag. It also has the init/free/update lifecycle hooks of the world-object system, which call into the marker system (1EC4CC0) and the platform-carry code (1EC3810).",
+    "suggested_name": "cube_prop_storage",
+    "targets": [
+      {"module": "bt_game::actors::framework", "functions": "all", "what": "prop arrays per cube (insert/remove/iterate/fixup/defrag), prop initialisers, world-object subsystem init/free/reset and per-frame update wrapper"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800E9728 creates func_800B42FC(0x14,10) and func_800B42FC(0xC,10), the vla/array allocator in 1E8D2C0, and calls func_800EB70C (1EC4CC0 marker init). func_800E9804/func_800E9AC0 insert/remove via func_800B3CDC/func_800B3FD0 on (cube+4 index, cube+6 count). If the array moved, func_800BE4C4 (1E96E60) re-points all cubes; otherwise func_800E9CF4 rewrites marker->prop back-pointers for props with bit0 set (actor props). func_800E9C44 frees the markers (func_800EBE24) of a cube's actor props. func_800E9EE8 removes a node prop found by _gccubesearch_entrypoint_17. Iteration helpers func_800E9E88/func_800E9EB4 (begin/end of the 12-byte props) are used by 1EC3810 collision, 1EC4CC0, 1EA6B20, 1EDA900, 1EE27C0, 1EE4270 and 1EED8E0. func_800E9D68/func_800E9D90 (node props) are used by gc/collectDll.c and 1EA78C0. func_800E98C0 gives a new prop a random phase (func_800DC0C0()*32). func_800E97C0 runs carry-pre (func_800EA45C), func_800A5CFC -> func_800FF62C (likely the actor update) and carry-post (func_800EA51C) unless world state == 1. This matches Banjo-Kazooie's cube.c prop arrays.",
+    "merge_with": ["core2/1E96E60.c"],
+    "rust_notes": "Props are bitfield-packed u32 words (position s16x3, yaw/scale u8, actor/model/sprite flags, marker pointer). Define typed enums (Prop::Actor(MarkerId) | Prop::Model{..} | Prop::Sprite{..}) and keep a Vec<Prop> per cube, or one Vec with ranges. The pointer fix-ups after VLA growth (func_800BE4C4, func_800E9CF4) and defrag (func_800E9DF8) disappear when markers refer to props by index. Several K&R functions (func_800E9898, func_800E9D68, func_800E9E88) only forward return values.",
+    "new_module_reason": "",
+    "open_questions": "The props are owned by the cube grid, so bt_game::world::spatial is a valid alternative; I chose actors::framework because the taxonomy lists props there and the main consumers are actor/marker code. Which game state func_800EA09C()==1 is (it skips the actor update)."
+  },
+  {
+    "tu": "core2/1EC3810.c",
+    "summary": "Core in-game world driver. It contains the world draw pass (func_800E9F20: projection, sky/environment, cubes and props, actors and layers in a fixed order, fade), the per-frame world update calling about 45 subsystems (func_800EA170), current map/section getters and gsworld-DLL lifecycle wrappers, and update/draw enable flags. It also has an 8-slot 'carried by moving actor' system (records which actor marker a player stands on, and moves the player with it before/after the actor update). Further parts: collision queries against all props of a cube (ray/segment, sphere-sweep, sphere: static model props via prop lookup and actor markers via per-marker collision callbacks or the actor model), and dispatch of marker collision callbacks (touch/attack/other) with eligibility checks.",
+    "suggested_name": "world_core",
+    "targets": [
+      {"module": "bt_game::world::scene", "functions": ["func_800E9F20"], "what": "world draw pass ordering (projection, sky, cubes, actors, layers, fade)"},
+      {"module": "bt_game::world::manager", "functions": ["func_800EA05C", "func_800EA068", "func_800EA090", "func_800EA09C", "func_800EA0A8", "func_800EA0CC", "func_800EA124", "func_800EA148", "func_800EA170", "func_800EA334", "func_800EA340", "func_800EA34C", "func_800EA358", "func_800EA364"], "what": "current map id / map section property query / exit, world state, gsworld DLL load/unload/update wrappers, per-frame world update, update/draw enable flags"},
+      {"module": "bt_game::subsystems::physics", "functions": ["func_800EA370", "func_800EA390", "func_800EA398", "func_800EA3A0", "func_800EA400", "func_800EA45C", "func_800EA51C"], "what": "moving-platform carry: record the actor a player collided with, then move the player along with that actor's transform change across the actor update"},
+      {"module": "bt_game::subsystems::collision", "functions": ["func_800EA600", "func_800EA614", "func_800EA628", "func_800EAA2C", "func_800EADFC", "func_800EB350"], "what": "per-cube prop collision queries (segment, swept sphere, sphere) against static model props and actor markers; set/clear the global on-hit callback"},
+      {"module": "bt_game::actors::framework", "functions": ["func_800EB15C", "func_800EB210", "func_800EB2DC"], "what": "marker collision-callback eligibility check and dispatch (callback slots 0/1/2 and the extra 0xC callback)"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800EA05C is commented 'Get World Section', returns MapId and has over 30 callers (ch/glowbo, ch/handcart, gl/cutDll, su/restart, ...). func_800EA068 queries _gcsectionDll_entrypoint_3(D_80132DC4, flag). func_800EA0CC and the others wrap _gsworldDll_entrypoint_1..4 and _cothemedll. func_800EA170 is the world tick, calling func_800E1804 (camera shake), func_800E8A68 (sprite anims), func_800E97C0 (actors + carry), _sulights, etc. func_800E9F20 calls func_800E44FC (projection) and the per-layer func_800EB51C(n) before the fade (_sufade). Collision: the three queries iterate func_800E9E88..func_800E9EB4 props; static props go through _gsproplookup_entrypoint_0 -> func_800BFC54/func_800B2720 (model collision) with prop position/rotation(*2)/scale(*0.01); actor props through marker->collisionFunc (a function-pointer table) or func_800AB868/func_800AC848/func_800AD1AC (model collision tests in 1E83B90). On a hit by player index (func_800CB854), func_800EA400 stores the marker in the carry slots. func_800EA45C/func_800EA51C use func_800D8B80/func_800D89C8 (record and reapply the relative transform) and func_800F8418 (set player position). func_800EB210 picks callback slot 0/1/2 from func_800EC3C4(marker) (1EC4CC0). The callers of func_800EA628/AA2C/ADFC are in 1EA6B20 (the collision front-end). This corresponds to Banjo-Kazooie's 'world' functions (map_get, cube collision func_80330xxx).",
+    "merge_with": [],
+    "rust_notes": "Several concerns in one TU, so split it. The world tick is a long hard-coded call list: keep the order exactly (determinism) as an explicit schedule in the Rust world loop. Globals D_80132DC0..DCE (world state, map id, section, flags) belong in a World struct. Marker callback tables (marker->local_0() returning a handler struct with fn pointers; func_800EC3C4 tables with 4 slots) become a trait (CollisionHandler) or an enum dispatch. The carry system uses 8 fixed slots, which suggests per player/sub-player index. The on-hit callback pair at D_80132DD0[0..1] overlaps the carry array base in func_800EA3A0's indexing, so the true layout must be checked against the BSS map. The empty stubs func_800EA390/func_800EA398 are init/free placeholders.",
+    "new_module_reason": "",
+    "open_questions": "The exact layout of D_80132DD0 (callback pair plus 8 x 0x14 carry entries vs. D_80132DD8..D_80132E78). What func_800EA090 (D_80132DC8, used by ch/warppad.c and 1E831D0) is: possibly the entry/exit id. Whether func_800EA170 belongs in bt_game::session (top-level loop) instead of world::manager. The meaning of world state values (func_800EA09C: 1 skips the actor update, 2 enables extra updates)."
+  }
+]

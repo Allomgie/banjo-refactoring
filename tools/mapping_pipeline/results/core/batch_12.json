@@ -1,0 +1,432 @@
+[
+  {
+    "tu": "core2/1EC4CC0.c",
+    "summary": "Prop/marker layer on top of the cube prop lists (counterpart of BK prop.c marker code). It holds the marker pool: 200 markers of 0x30 bytes in D_80132ED0, a 25-byte allocation bitmap at +0x2580 and a running marker id at +0x259C that wraps from 0x8000 to 0x6B7. It creates, frees and moves markers between cubes, gives model/radius/scale/position accessors and dispatches the draw callback. It also builds 7 per-layer, distance-sorted prop draw lists (D_80132E80, vectors) and runs a nearest-prop search over cube props (D_80132EA0).",
+    "suggested_name": "prop_marker",
+    "targets": [
+      {
+        "module": "bt_game::actors::framework",
+        "functions": [
+          "func_800EBB50",
+          "func_800EBB5C",
+          "func_800EBB6C",
+          "func_800EBB74",
+          "func_800EBB94",
+          "func_800EBC04",
+          "func_800EBC0C",
+          "func_800EBCD0",
+          "func_800EBD2C",
+          "func_800EBD78",
+          "func_800EBE24",
+          "func_800EBE74",
+          "func_800EBED4",
+          "func_800EBF8C",
+          "func_800EBFD4",
+          "func_800EBFF4",
+          "func_800EC030",
+          "func_800EC058",
+          "func_800EC0EC",
+          "func_800EC124",
+          "func_800EC340",
+          "func_800EC358",
+          "func_800EC360",
+          "func_800EC368",
+          "func_800EC370",
+          "func_800EC398",
+          "func_800EC3C4",
+          "func_800EC3E8",
+          "func_800EC428",
+          "func_800EC48C",
+          "func_800EC504",
+          "func_800EC5C0",
+          "func_800EC708",
+          "func_800EC75C",
+          "func_800EC7D4",
+          "func_800EC800",
+          "func_800EC828",
+          "func_800EC854"
+        ],
+        "what": "Marker (ActorMarker-like) pool and API. Covers alloc/free via the bitmap, unique id counter, create at a position inside a cube, move/re-cube on position change, setters for model id (+0x14), +0x16 and +0x0C, position get/set as s16/f32, model lookup (func_800D674C), cached model radius with actor scale applied, and the draw-callback invoke."
+      },
+      {
+        "module": "bt_game::world::scene",
+        "functions": [
+          "func_800EB3D0",
+          "func_800EB51C",
+          "func_800EB5E0",
+          "func_800EB70C",
+          "func_800EB750",
+          "func_800EB7A8",
+          "func_800EB800",
+          "func_800EB854"
+        ],
+        "what": "Per-frame prop draw ordering. Props of the visible cubes are inserted by squared distance into 7 layer vectors (the layer comes from a bitmask at marker+0x28 bits 0..6). Each layer is drawn either through the actor draw (func_800EC7D4) or through the gsprop overlay. Also init, free, defrag and clear of the layer vectors, plus the current-layer getter."
+      },
+      {
+        "module": "bt_game::world::spatial",
+        "functions": [
+          "func_800EB860",
+          "func_800EB874",
+          "func_800EB880",
+          "func_800EB8C0",
+          "func_800EBB30"
+        ],
+        "what": "Nearest-prop query over cube prop lists. The state lives in D_80132EA0: origin, max dist^2, mode 1/2 = actor props (split by flag) and mode 3 = static props with an optional filter callback. func_800EBB30 returns the result."
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800EBD78 scans a 25-byte bitmap at D_80132ED0+0x2580 and returns D_80132ED0 + i*0x180 + bit*0x30, so the pool is 200 entries of 0x30 bytes (200*0x30 = 0x2580). func_800EBE24 clears the bit again. func_800EC854/func_800EC828/func_800EBB5C handle an id counter at D_80132ED0+0x259C (=D_8013546C) in the range 0x6B7..0x7FFF. func_800EBB5C is called from overlays/gc/game.c and from the core2 per-frame tick (1E80A70). func_800EBC0C gets a cube entry (func_800E99E0 in 1EC2FD0, the cube prop list) and stores the room id from func_800DC214 and the back-pointer. func_800EC058 re-cubes when func_800BD97C(pos) != marker->cube. The cube iteration helpers func_800E9E88/E9EB4/E9D68/E9D90 come from 1EC2FD0. The marker callers are actor code (1EE1510, 1EE27C0, 1EA6B20), overlays/ch/warppad.c and overlays/ch/cauldronenergybars.c. The draw-list code uses vector_new/push_back/defrag (core2/vector.c) and _gspropprop_entrypoint_2/3. func_800EB5E0/func_800EB800 are called from 1EAC810 and 1EE4020. func_800EB7A8 is in the global defrag pass in 1E80A70.",
+    "merge_with": [
+      "core2/1EC2FD0.c"
+    ],
+    "rust_notes": "Several pieces of global mutable state: the marker pool, the 7 draw-list vectors and the search-state struct. In Rust the pool becomes a slab/arena with generational handles; the 0x6B7..0x7FFF id counter is only needed if save data or scripts persist marker ids. The marker+0x08 field is a draw function pointer, which becomes a trait object or enum. Heavy bitfield packing (room 5 bits, flags) can be plain fields. Distance sort via aligned4_memmove becomes Vec::insert/sort_by_key. vector_defrag/defrag calls disappear. The nearest search should be a function returning Option<(cube, prop)>, not global state. Raw-pointer marker<->cube back-references should be indices.",
+    "new_module_reason": "",
+    "open_questions": "The exact meaning of the 7 draw layers and of the marker fields +0x0C/+0x16/+0x1A (setters func_800EC358/func_800EC368/func_800EC340) is unclear. func_800EBFD4's parameter names (map, exit, direction) in the source look wrong: it only forwards to the marker-create path. The split between the scene draw-ordering and actors::framework could instead be one 'prop' module merged with 1EC2FD0."
+  },
+  {
+    "tu": "core2/1EC6180.c",
+    "summary": "Animator for map-model vertex groups (mesh ids, through the glid/glidmake overlays). A per-effect state struct (~0xA0 bytes) holds a mode byte at +0x29: 1/2 translate (ease^4 or linear), 3/7 Y or Z offset, 4 2D scale about the bbox centre, 5 alpha, 6 colour lerp, plus a separate vertex-colour fade. It also has a timer/duration, an optional looping positional sfx (id 1004) whose pitch and volume jitter randomly and fade near the end, and start and finish callbacks. func_800EE108 is the per-frame update that runs per-vertex kernels over the mesh through _glid_entrypoint_0.",
+    "suggested_name": "mesh_group_animator",
+    "targets": [
+      {
+        "module": "bt_game::world::scene",
+        "functions": [
+          "func_800EC890",
+          "func_800EC898",
+          "func_800EC9E0",
+          "func_800ED964",
+          "func_800ED9B4",
+          "func_800EDA24",
+          "func_800EDA2C",
+          "func_800EDAF4",
+          "func_800EDB20",
+          "func_800EDBA0",
+          "func_800EDC10",
+          "func_800EDC64",
+          "func_800EDCB8",
+          "func_800EDCEC",
+          "func_800EDD20",
+          "func_800EDD68",
+          "func_800EDDDC",
+          "func_800EDE54",
+          "func_800EDF2C",
+          "func_800EDF98",
+          "func_800EDFBC",
+          "func_800EE010",
+          "func_800EE040",
+          "func_800EE0F0",
+          "func_800EE0F8",
+          "func_800EE100",
+          "func_800EE108"
+        ],
+        "what": "Controller. Covers init from the mesh bbox, the start-move/colour/alpha/scale commands, the XZ-in-bbox test, the sfx attach/stop, the callback setters, and the per-frame update and dispatch. func_800EC898 initialises a related parameter block from table D_80123580 keyed by (current section id, mesh id)."
+      },
+      {
+        "module": "bt_render::model",
+        "functions": [
+          "func_800EC9F0",
+          "func_800ECD60",
+          "func_800ECEEC",
+          "func_800ED064",
+          "func_800ED0D4",
+          "func_800ED144",
+          "func_800ED424",
+          "func_800ED79C",
+          "func_800ED7F8"
+        ],
+        "what": "Per-vertex kernels (callbacks for _glid_entrypoint_0): translate by lerp/ease, Y/Z offset, RGBA colour set/lerp and modulate, alpha byte write, and XY scale about a centre."
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "_glid_entrypoint_0(model, meshId, kernel, state) is used as a for-each-vertex-of-mesh with the kernels as callbacks. _glidmake_entrypoint_2(model, meshId, &min, &max) fills an s16 bbox at +0x14/+0x1A, which func_800EDA2C tests against an XZ point. The kernels write Vtx.v.cn (func_800ED144) and vertex xyz shorts. The sfx calls come from 1E9A960 (func_800C2E04 alloc source, func_800C31DC pitch, func_800C3058 volume, func_800C2FDC stop) with the sound id 1004 and a 0.7..0.9 pitch range. The timer uses func_800D8FF8 (frame delta) and the random range uses func_800DC214/func_800DC264. func_800EA05C (1EC3810) is commented 'Get World Section' and keys table D_80123580. No core2 callers exist, so it is driven from overlays (gl/id* helpers), which are not decompiled.",
+    "merge_with": [
+      "overlays/gl/id.c",
+      "overlays/gl/idmake.c"
+    ],
+    "rust_notes": "Mode byte plus kernel function pointers become an enum MeshAnim { Translate{ease}, OffsetY, OffsetZ, Scale2D, Alpha, Colour, ... } with a match in update. Start/finish callbacks become a boxed closure or event enum. Per-vertex mutation of the shared model vertex buffer needs &mut access to a mesh slice, so no unsafe is needed if the model owns its Vtx Vec. Duration is clamped to 1e-5/0.001 to avoid divide-by-zero; keep that. The 'pending' 2-frame countdown exists because the N64 double-buffers vertex data, so on the PC side one write may be enough, but keep it for fidelity.",
+    "new_module_reason": "",
+    "open_questions": "The exact field layout differs between functions (func_800EC898 uses a different block than LocalEffect), so two related structs may be mixed in. The decompiled overlays do not show which overlays call it, though plausibly the id*/gl* overlays and level-specific actors (gates, water levels). It is unclear whether func_800EC890/func_800EC9E0 are intentional no-op callbacks or dead stubs."
+  },
+  {
+    "tu": "core2/1EC7E20.c",
+    "summary": "Heap-defragmentation glue for the 'idworld' list D_80127EF8 (a vector of 0xA8-byte map-mesh effect entries handled by the overlays/id/* effects). func_800EE670 calls a per-type defrag routine from table D_80123590, indexed by entry byte +6, and then defrags the vector. func_800EE5D8 defrags a block and patches the matching references in idworld entries. Three small helpers defrag fields +0x24/+0x2C of an entry. It also has two per-frame hooks that run the idbounce overlay when flag D_80135483 is set.",
+    "suggested_name": "id_effect_defrag",
+    "targets": [
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800EE530",
+          "func_800EE55C",
+          "func_800EE5AC",
+          "func_800EE5D8",
+          "func_800EE670"
+        ],
+        "what": "Heap defrag/relocation of the id-effect entries and of blocks they reference. This is compaction plus pointer fixup and has no meaning with Rust ownership."
+      },
+      {
+        "module": "bt_game::world::scene",
+        "functions": [
+          "func_800EE718",
+          "func_800EE748"
+        ],
+        "what": "Per-frame hooks into the idbounce map-mesh effect overlay (_idbounce_entrypoint_6/7) when it is active."
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Every function except the two hooks calls defrag (core1/defrag.c) or vector_defrag. func_800EE670 is called from the big defrag pass in 1E80A70, the list that also contains func_800EB7A8 and other *_defrag-style calls. func_800EE5D8 is called from the defrag routines of 1E97EF0 and 1E995C0. D_80127EF8 is guarded in 1EC3810's map update by '_idworld_entrypoint_5()'. func_800EE718/748 are called in that same update (func_800EA170) around func_800E97C0. overlays/id/ contains bounce, flame, flash, glow, light, scroll, twinkle, water, wave, wibble and world (map-mesh effect types). Entry stride 0xA8 and type byte at +6 come from the loops.",
+    "merge_with": [
+      "core2/1EC6180.c"
+    ],
+    "rust_notes": "Five of the seven functions disappear: no defrag in Rust. D_80123590 is a per-type function table, and the per-type behaviour of id effects belongs on an IdEffect trait or enum (update/draw), not on defrag. The idbounce hooks become calls on the effect registry, gated by an Option or flag instead of a global u8.",
+    "new_module_reason": "",
+    "open_questions": "The fields +0x24/+0x2C refreshed by func_800EE530/55C/5AC look like a begin/end vector inside some entry type, possibly the per-type entries of D_80123590. What the idbounce effect is (vertex bounce of map meshes?) is not visible in this checkout."
+  },
+  {
+    "tu": "core2/1EC8070.c",
+    "summary": "The core 3D vector library (BK 'ml' vec3 functions). It covers add/sub/scale/copy/clear and conversions between f32/s32/s16 vec3, dot/cross products, length, distance (and squared), XZ-plane distance, normalise/set-length, equality and near-equality, reflection, and rotation of a vector about the X/Y/Z axes or by yaw/pitch/roll. It also builds direction vectors from yaw/pitch angles using the sin/cos helpers in core1.",
+    "suggested_name": "ml_vec3",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": "all",
+        "what": "vec3 (f32/s32/s16) arithmetic, conversions, rotations and direction-from-angle helpers"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Source comments already name several functions (ml_vec3f_sum, ml_vec3f_copy, ml_vec3f_cross_product, ml_vec3f_distance, ml_vec3f_set_length, ...). The functions are pure arithmetic with no global state except the constant D_80125EA0 (octagonal-distance factor in func_800EFBFC). The trig wrappers func_800137F4/func_80013788/func_800137AC/func_800137C4 (sin, then cos of the same angle) are in core1. There are callers in more than 80 TUs across core1, core2 and overlays (ba, bs, ch, su, fx, gc, nc).",
+    "merge_with": [
+      "core2/1EC9740.c",
+      "core2/1ECA640.c",
+      "core2/1ECB0F0.c",
+      "core2/1ECBB80.c",
+      "core2/1ECBCC0.c",
+      "core2/1ECD070.c"
+    ],
+    "rust_notes": "Replace with Vec3/IVec3/I16Vec3 types (glam or a hand-rolled type) with operator overloads. Many functions are typed int and return nothing, which is a K&R artefact. func_800EEFFC is a non-matching fragment that computes sqrt(x^2+z^2) and drops the result; implement it as the XZ length. Watch out for the f32->s32/s16 truncating casts, and for trig helpers that return sin and leave cos in a global (func_800137F4 then func_80013788), which in Rust is sin_cos(). The angle unit is degrees.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1EC9740.c",
+    "summary": "3D geometry helpers on top of the vec3 library: vec3 lerp, point-in-AABB, sphere/sphere and point-in-radius tests (3D and XZ), point-in-vertical-cylinder, closest point on a line/segment/triangle edge, projection onto a plane, reflection, ray-circle intersection in XZ, segment vs vertical cylinder intersection, 2D segment-segment intersection, a facing/cone check and ray-plane intersection.",
+    "suggested_name": "ml_geometry",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": "all",
+        "what": "intersection, containment and closest-point geometry"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Pure math on f32[3]: only callees are vec helpers in 1EC8070 and sqrtf, with no globals. The functions are used by collision/physics code (1EE5DF0 uses 7 of them, 1EADCF0 uses the closest-point-on-triangle func_800F0410/func_800F0524), by the mesh animator (1EC6180 uses the lerp func_800EFE50) and by overlays/ch/bubbleelevator.c and overlays/ch/heggy.c.",
+    "merge_with": [
+      "core2/1EC8070.c"
+    ],
+    "rust_notes": "Pure functions that port directly. Return counts (0/1/2 roots) become Option/arrays. Some prototypes use s32 for pointer params (K&R style), so treat them as &Vec3. The 0.01 epsilon for degenerate segments must be preserved for identical collision behaviour.",
+    "new_module_reason": "",
+    "open_questions": "func_800F0C68 normalises param_1 and returns p2/sqrt(p2^2+p3^2), discarding the vector arguments' result. It may be an incompletely matched decomp, so check against the asm/BK when porting."
+  },
+  {
+    "tu": "core2/1ECA640.c",
+    "summary": "Scalar math helpers: float/int clamp, min/max, symmetric clamp, angle wrap (int degrees 0..360, float nearest-angle unwrapping, unwrapping of keyframe angle arrays), fmod, sine/cosine-based periodic waves, linear remap with and without clamping, lerp, random-in-range, ease in/out (cosine), smoothstep, power by squaring, approach-value-by-step and a countdown timer decrement. All ports reuse a core1 trig/random primitive set.",
+    "suggested_name": "ml_scalar",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": [
+          "func_800F0D50",
+          "func_800F0D90",
+          "func_800F0DC0",
+          "func_800F0E00",
+          "func_800F0E28",
+          "func_800F0E44",
+          "func_800F0E7C",
+          "func_800F0EF0",
+          "func_800F0F9C",
+          "func_800F0FC4",
+          "func_800F101C",
+          "func_800F1074",
+          "func_800F10B4",
+          "func_800F1198",
+          "func_800F11E4",
+          "func_800F1214",
+          "func_800F122C",
+          "func_800F1274",
+          "func_800F12D4",
+          "func_800F130C",
+          "func_800F1344",
+          "func_800F13C4",
+          "func_800F13F0",
+          "func_800F1418",
+          "func_800F1434",
+          "func_800F1480",
+          "func_800F14AC",
+          "func_800F14D4",
+          "func_800F14FC",
+          "func_800F15C4",
+          "func_800F15F8",
+          "func_800F1660",
+          "func_800F16AC",
+          "func_800F1738"
+        ],
+        "what": "clamp/min/max, angle wrapping, remap/lerp/ease/smoothstep, fmod, pow, approach"
+      },
+      {
+        "module": "bt_core::time",
+        "functions": [
+          "func_800F1574"
+        ],
+        "what": "generic countdown: subtract dt and report reaching zero"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "No globals and no game structures. The trig/random primitives func_80013970/func_800138D0/func_8001395C/func_800F2108 are in core1. func_800F16AC/func_800F1738 use the angle-difference func_800F1DCC from 1ECB0F0. func_800F10B4 (clamped remap) is called from more than 40 TUs including core1, ba*/bs*/ch* overlays and baanim/baphysics. func_800F1574 is used by 1EB2840 and overlays/bs/ban/packwhack.c as a timer.",
+    "merge_with": [
+      "core2/1EC8070.c",
+      "core2/1ECB0F0.c"
+    ],
+    "rust_notes": "Map to f32::clamp/min/max, rem_euclid and the like. Keep exact formulas: func_800F13C4 uses truncation (not floor) and func_800F10B4 clamps in either direction depending on the sign of the range. func_800F1274/func_800F12D4/func_800F130C pass an easing fn pointer, so take a generic Fn(f32)->f32. Several K&R-typed functions silently drop return values (func_800F1274, func_800F14AC, func_800F1480, func_800F1344), which is a decomp artefact: implement them as returning the computed value.",
+    "new_module_reason": "",
+    "open_questions": "func_800F122C uses func_800F2108 (assumed random 0..1) in an odd formula. Verify that against the asm."
+  },
+  {
+    "tu": "core2/1ECB0F0.c",
+    "summary": "Angle math for degree-based yaw/pitch. It computes yaw and pitch from a vector or between two points, splits a vector into yaw and XZ magnitude, gives the signed shortest angle difference (func_800F1DCC) and its absolute value with a within-tolerance test, turns an angle toward a target with a max step or with damping and dead zone, gives the XZ cross/sin between vectors, and maps a stick-like vector into a facing-relative velocity (func_800F1B78).",
+    "suggested_name": "ml_angles",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": "all",
+        "what": "yaw/pitch extraction, angle difference, turn-toward"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Only core1 trig/atan2 primitives are used (func_80013B7C atan2-like, func_80013B70, func_80013AAC asin/acos, func_80013728 angle wrap, func_800136E4 normalise 0..360) along with vec helpers. There is no global state except constants. Heavy use comes from player/actor code (1EDC070, 1EE4270, 1EEC090, baphysics-adjacent TUs) and the bs/kaz/* and ch/* overlays.",
+    "merge_with": [
+      "core2/1ECA640.c",
+      "core2/1EC8070.c"
+    ],
+    "rust_notes": "Pure functions. Angles are in degrees with 0..360 normalisation, so keep degrees for fidelity. func_800F1DCC and func_800F1E28 are partly decompiled (the return of func_80013728 is not propagated, and func_800F1E28 discards its atan2). Implement them as the obvious wrapped difference and yaw-from-s16-points. Out-params with bool returns become Option<f32>.",
+    "new_module_reason": "",
+    "open_questions": "func_800F1B78's exact semantics (it remaps a vector magnitude by angle difference into x/z components) is not fully clear."
+  },
+  {
+    "tu": "core2/1ECBB80.c",
+    "summary": "A handful of 2D (vec2f) helpers: 2D cross product, unit vector from angle, length, octagonal distance approximation, subtraction and perpendicular.",
+    "suggested_name": "ml_vec2",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": "all",
+        "what": "vec2 math"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Pure arithmetic on f32[2]. The only external data is the constant D_80125EE0 (same octagonal-distance factor role as D_80125EA0 in 1EC8070). It uses the core1 sin/cos helpers. The only caller is core2/1EEF790.c (func_800F22EC, func_800F2388).",
+    "merge_with": [
+      "core2/1EC8070.c"
+    ],
+    "rust_notes": "Becomes Vec2 methods. func_800F22EC drops its sqrtf result (decomp artefact), so it should return the length.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1ECBCC0.c",
+    "summary": "Float 4x4 matrix helpers: transform point/direction (row- and column-vector variants), axis-angle rotation, scale, translate, identity, multiply, copy, extract euler angles, and vec4 transform. It also has a guLookAtReflectF clone that fills a LookAt light struct, plus small integer and u8 RGB/RGBA colour vector helpers (copy, convert, scale, lerp with a done flag, clamp to 0..255, equality).",
+    "suggested_name": "ml_mtx_color",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": [
+          "func_800F23D0",
+          "func_800F2454",
+          "func_800F24D0",
+          "func_800F254C",
+          "func_800F26B0",
+          "func_800F2704",
+          "func_800F274C",
+          "func_800F27D4",
+          "func_800F293C",
+          "func_800F2C1C",
+          "func_800F2D34",
+          "func_800F2E60",
+          "func_800F2E7C",
+          "func_800F2EA0",
+          "func_800F2EBC",
+          "func_800F2EE0",
+          "func_800F2EFC",
+          "func_800F2F20",
+          "func_800F2F3C",
+          "func_800F2F60",
+          "func_800F2FD0",
+          "func_800F31DC",
+          "func_800F31EC",
+          "func_800F31FC",
+          "func_800F3214",
+          "func_800F32D4",
+          "func_800F3320",
+          "func_800F35AC",
+          "func_800F362C",
+          "func_800F36D4",
+          "func_800F371C"
+        ],
+        "what": "mat4 ops, euler extraction, ivec3/ivec4 and u8 colour vector copy/lerp/clamp"
+      },
+      {
+        "module": "bt_render::camera",
+        "functions": [
+          "func_800F2984"
+        ],
+        "what": "look-at view matrix plus the reflection-mapping LookAt struct (guLookAtReflectF equivalent)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "It includes core1/mlmtx.h. func_800F274C is the identity loop and func_800F27D4 is the 4x4 multiply. func_800F2984 is called only from core1/1E2B7B0.c func_80013C80, which builds the matrix and calls guMtxF2L (the guLookAtReflect pattern). The LookAt col values 0/128 and the dir*128 clamp to 127 match libultra. The colour helpers are used by 1EC0F10, 1E93440, 1ED9D70 and 1EE1510 (fog/env colour style data) and the matrix helpers by 1E7F6A0, 1E875C0 and 1EB5E70.",
+    "merge_with": [
+      "core2/1EC8070.c"
+    ],
+    "rust_notes": "Use Mat4 (glam) and keep the N64 row-vector convention (translation in m[3][*]), or transpose consistently. The LookAt struct output is GBI-specific: in Rust, return the view matrix plus a reflection-light descriptor for the renderer. The colour lerps return 'reached end' (t==1) bools, which can stay. u8 truncation semantics matter for matching colours.",
+    "new_module_reason": "",
+    "open_questions": "The colour helpers could arguably live in bt_render::gfx (as an Rgb8/Rgba8 type), but they are generic enough for bt_core::math."
+  },
+  {
+    "tu": "core2/1ECD070.c",
+    "summary": "Piecewise-linear curve evaluation: binary search over a sorted (x,y) f32 pair table, then clamped linear remap between the bracketing points. Outside the table range it interpolates between the first and last points, which clamps to the end values.",
+    "suggested_name": "ml_curve_lookup",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": "all",
+        "what": "piecewise-linear table interpolation"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800F3780(x, table, count) does a binary search on entry.x and calls func_800F10B4 (clamped remap) from 1ECA640. It is used by 1EBAA10, 1EC2350, overlays/bs/kaz/wingwhack.c, overlays/ch/glowbo.c and overlays/ch/heggy.c (tuning curves).",
+    "merge_with": [
+      "core2/1ECA640.c"
+    ],
+    "rust_notes": "A pure fn taking &[(f32, f32)], or a slice of a Curve type. Count is s16.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1ECD170.c",
+    "summary": "PlayerState object lifecycle and high-level queries. func_800F43A8 allocates one heap block of 0x19C bytes of header plus 0x56 (86) 4-aligned subsystem sub-blocks, sized lazily through the table D_801235D0 of {cached size, size fn}. The file also handles free, defrag with pointer fix-up, the active flag (+0x17C) and the second flag (+0x180). Queries cover the movement-mode classification (func_800F3ED0, 0..0x10 from bs state/baflags/shoes), airborne-or-swimming class (func_800F40EC), the can-interact/can-be-controlled checks (func_800F3930, func_800F3A78, func_800F424C), the position of a named anchor point (func_800F3BD0) and the rotation get/set as pitch/yaw/roll.",
+    "suggested_name": "player_state",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "PlayerState alloc/free/defrag, subsystem init fan-out, state classification and query helpers"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "core2/1ECE0B0.c (player manager with D_80135490[] of PlayerState*) calls func_800F43A8 to create each player, func_800F452C to init subsystems, func_800F45B0 to draw and func_800F46D8 to defrag. Callees are player subsystems: baflag_isTrue, bs_getCurrentState, bastick_distance, yaw_get/setIdeal/applyIdeal, baroll_*, bastatetimer_isActive, _bashoes_entrypoint_1, _bsjump_entrypoint_16. The +0x184 field is a character index passed to func_800F64A4(characterIndex, AllowedTransformation). Callers include bainput.c, bastatetimer.c, overlays/ba/data.c, overlays/ba/cough.c, overlays/ba/bee.c and the bs overlays rest/wingwhack. func_800F3BD0 adds per-transformation head heights (func_800A3274 cases 1..19, +40..+575 units).",
+    "merge_with": [
+      "core2/1ECE0B0.c"
+    ],
+    "rust_notes": "The 86-slot pointer table with runtime-computed sizes (function-pointer table D_801235D0) is a hand-rolled struct-of-subsystems. In Rust it becomes a PlayerState struct with typed fields (or Box<dyn Subsystem> per slot), so heap_realloc layout and defrag pointer rebasing (func_800F46D8) vanish. The movement-mode and airborne classifications return magic ints, which should become enums. The transformation-specific height offsets in func_800F3BD0 are data that would suit a table keyed by a Transformation enum.",
+    "new_module_reason": "",
+    "open_questions": "The meanings of the return codes of func_800F3ED0 (0..0x10) and of the anchor kinds 0..9 in func_800F3BD0 are not named yet. func_800F3930's param_2 is not passed by func_800F3A78 (decomp K&R artefact)."
+  }
+]

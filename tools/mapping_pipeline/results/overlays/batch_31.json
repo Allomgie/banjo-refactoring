@@ -1,0 +1,835 @@
+[
+ {
+  "tu": "overlays/pl/camera.c",
+  "summary": "Player-indexed camera API ('pl' = per-player): 15 entrypoints that look up a player's camera controller (func_800F5EF8 -> 1EE92B0) and its dynamic follow camera (func_80110014 -> 1EE9AB0) and forward: reset camera behind the player, snap yaw behind the player (+180), set camera mode / mode flag / position / target, camera deflect (push away, ncbadeflect), queued position+rotation (0x28) or look-at (0x29) requests, target-mode parameters, and a 'goto' look-at that probes the cube grid. Entrypoint 1 leaves first-person view (bsfirstp) when a scene condition holds.",
+  "suggested_name": "player_camera",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera::player_camera",
+    "functions": "all",
+    "what": "per-player camera commands (reset, snap, mode, pos/target, deflect, requests, goto look-at)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Every function starts with func_800F5EF8(player) (camera controller of player i, core2/1ECE0B0) and mostly func_80110014 (its dynamic camera, 1EE92B0). Callees: func_801108A0 (reset from view + _ncba1p_entrypoint_1), func_80110928 (yaw = player yaw + 180), func_801106A8/801106A0 (set/get camera mode at +0x6C), func_80110770/80110790/80110848 (vectors +0x74/+0x80), func_801110EC (only in mode 0x14 -> _ncbatarget_entrypoint_4/5), func_8010FDA8/8010FDEC (request codes 0x28/0x29), _ncbadeflect_entrypoint_0/1 (with 1000.0f). entrypoint_11 uses _gccubesearch_entrypoint_6 + _gspropctrl_entrypoint_11 and a 2000-unit (4e6 squared) range. Callers: core2/1E7EAB0 (the plcamera_facade, entrypoints 0..7), core2/1ED2190 (party, 12/14), ba/fpctrl, ba/setup, gc/goto (11), nc/ba/1p (1), nc/pod/dialog (14), and many bosses/minigames (anglerboss, klungo, weldarboss, digger boss, boiler boss: 8/9/10), su/baddie/multi (8).",
+  "merge_with": [
+   "core2/1E7EAB0.c"
+  ],
+  "rust_notes": "Becomes methods on a per-player CameraHandle (players[i].camera()), e.g. reset_behind(), snap_behind(), set_mode(CameraMode), deflect(...), request(CameraRequest::PosRot | LookAt). The core facade 1E7EAB0 (current-player wrappers) collapses into the same impl. Several 'int' wrappers have no return statement (K&R artefact); entrypoint_10 is a getter whose value comes from func_801106A0.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact semantic of func_80110720 (entrypoint_3, called with 0 before the goto look-at) and of the scene check func_800EA068(8) in entrypoint_1 are not confirmed. Answers the core open question of 1E7EAB0 ('what plcamera controls'): it is the per-player camera command layer, not a separate camera."
+ },
+ {
+  "tu": "overlays/pl/su.c",
+  "summary": "Player roster queries over the 8 player slots: nearest live player to a point (returns index and copies its position), find the slot whose character/transformation id equals X, 'both Banjo (0xA) and Kazooie (0xB) exist' (split-up active), and find the stable player whose controlled marker (func_800F55D0) equals a given marker.",
+  "suggested_name": "player_queries",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::party",
+    "functions": "all",
+    "what": "roster lookups: nearest player, player by character id, split-up test, player by marker"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Loops 0..func_800F5898() (=8) with func_800F6BE4 (slot alive), func_800F5410 (character id), func_800F55D0 (player->unk94->unk50 marker), func_800F6C5C (player_isStable), func_800F5A00 (position), func_800EEB40 (distance squared). entrypoint_2 tests plsu_entrypoint_1(0xA) and (0xB). Callers: core2/1ECE0B0, 1ED2190, 1E72EA0, 1E6B900, 1E7F6A0, 1E66990, 1E9A960, 1EE5DF0, ba/duo, ba/bykaz, bs/kaz/torpedo, bs/drone/waitbabykaz, ch/swit, ch/swappy, ch/pawnbroker, and many 'which player stands on me' ch users of entrypoint_3 (crashmat, dingpot, floaty, jellycastle, terryegg, tiptup, ...).",
+  "merge_with": [
+   "core2/1ECE0B0.c"
+  ],
+  "rust_notes": "Iterator helpers on the Party/roster: players.nearest_to(pos), players.find_by_character(CharacterId), players.split_up_active(), players.find_by_marker(MarkerId). The magic ids 0xA/0xB become CharacterId::Banjo/Kazooie. plsu_entrypoint_0 returns an uninitialised local if no player is alive (decomp artefact) -> Option<usize>.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What func_800F55D0 returns (player->unk94->unk50) is read as 'controlled marker/actor'; the ch callers of entrypoint_3 suggest 'player standing on / carried by this marker', which should be confirmed."
+ },
+ {
+  "tu": "overlays/rt/light.c",
+  "summary": "Real-time (dynamic) point-light relighting of the map mesh: at map load it builds a 3D cell grid over the map's vertex list (per cell: AABB padded by 20 units, a range of vertex indices with their baked colours, 15 light slots); each frame it assigns the active point lights of the light list (1EA1DA0) to overlapping cells and, for visible cells, rewrites map vertex colours = baked colour + sum of light colour * falloff, clamped to 255, restoring baked colours when no light touches a cell.",
+  "suggested_name": "map_point_lights",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::lighting::map_point_lights",
+    "functions": "all",
+    "what": "cell grid build/free and per-frame point-light vertex colouring of the map mesh"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "rtlight_entrypoint_1 heap_allocs n*32 + m*12 + 12 bytes, fills cells from the source grid (origin, strides) and copies colours from func_800B2190(arg1) (map model vertex array, 1E8A670); entrypoint_0 heap_free. entrypoint_2 iterates lights with func_800C8760/func_800C878C(…,2,2) (light-list iterator with predicate, 1EA1DA0), reads position func_800C8800, radii func_800C883C/func_800C8898, colour func_800C8900, does a cell box query (func_8080036C, max 150 cells in D_80135550) and a view test func_800E3DC0(min,max) (1EBCFC0), falloff 0x4000 - ((d - r0) * invRange >> 8), sqrtf. Callers: gc/mapDll.c (create/free) and core2/1E97EF0.c (map model draw) for the per-frame update.",
+  "merge_with": [],
+  "rust_notes": "RtLightGrid { cells: Vec<Cell>, vertex_refs: Vec<VertexRef> } built per map; the 15-byte light-slot array per cell becomes a small ArrayVec<LightId, 15>; the static 150-entry scratch list D_80135550 becomes a local Vec. Keep the integer fixed-point falloff exactly (8.8 / 2.14 maths) so colours match. It writes into the map model's vertex colours, so the renderer must allow CPU-side vertex colour updates (or do the same maths in a shader with identical integer rounding). Note func_808005AC stores r[1] = r*r (a squared radius) next to r*256 and invRange*16384.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Q-5 style placement: it modifies map mesh vertices like the map mesh effects; it could also sit in world::scene (or world::mesh_fx). Which maps provide the light grid data (arg to entrypoint_1) is decided by gc/mapDll and level data, not by this TU."
+ },
+ {
+  "tu": "overlays/sc/custom.c",
+  "summary": "Info-bar value renderers for the HUD counters: draws a counter's text right- or left-aligned glyph by glyph with the infobar's slide-in offset and fade (alpha from slide position), optional grey/pulsing tint, for three formats: plain number, 'value/max' (separator '/' 0x2F, with a 'full' flag when value==max) and h:mm:ss time (func_800DB8BC); value 999 (0x3E7) switches to a fixed wide string. Also returns the width of each format for layout.",
+  "suggested_name": "infobar_counter_text",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::infobar::counter_text",
+    "functions": "all",
+    "what": "number / fraction / time counter drawing and width functions used as infobar style callbacks"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "All values come from the infobar object via _scinfobar_entrypoint_11 (slide position), 18 (scale), 15 (alignment, 2 = mirrored), 17 (tint mode 0/1/2, 2 pulses with func_8001211C frame counter), 19/20 (value / max). Text is built with Rare's string lib (func_800E73D4 clear, func_800E6DB4 append int, func_800E6A58 append char 0x2F, func_800E7188 strlen, 1EC0300) and drawn by the bitmap-font printer (func_800B7F14/func_800B811C/func_800B8C50/func_800B8C8C/func_800B8CBC/func_800B8DEC, 1E91790). Time format func_800DB8BC (1EB45C0, hours/minutes/seconds). No direct callers: the entrypoints are reached through the infobar style tables D_80800D54/D_80800D58 in sc/infobar.c (only relocations reference them).",
+  "merge_with": [
+   "overlays/sc/custom_big.c"
+  ],
+  "rust_notes": "One CounterFormat enum { Number, Fraction, Time } with draw(&InfoBar, x, y) and width(&InfoBar); the glyph spacing (8 / 10 px here, 16 in custom_big) becomes a parameter of a CounterStyle. The static string buffers B_80800930/40/50 become a local String. The R_80800910 asm-only item is a rodata block (late_rodata constants), not code.",
+  "asm_only_functions": [
+   "R_80800910_sccustom"
+  ],
+  "new_module_reason": "",
+  "open_questions": "R_80800910_sccustom is listed as asm-only but by its R_ prefix it is rodata (float constants), not a function; to be confirmed. Which HUD items use which style is decided by the infobar style table, not visible here. The special string D_80800920 used when value==999 is unknown (perhaps an 'infinite' or '---' string)."
+ },
+ {
+  "tu": "overlays/sc/custom_banjo.c",
+  "summary": "Info-bar icon-row renderers: draws a row of N sprite icons (sprite asset 0xB4D) where the first 'value' icons are bright (alpha 255) and the rest dim (alpha 120), with three highlight modes, sliding in with the bar; a vertical variant draws the air meter (sprite 0x9DA, count = air capacity 6 or 10, bright = remaining air, tinted blue). Plus width functions for both.",
+  "suggested_name": "infobar_icon_row",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::infobar::icon_row",
+    "functions": "all",
+    "what": "honeycomb-style icon row and air-meter row drawing + widths"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Sprite handles via func_800D674C(0xB4D / 0x9DA) (asset cache, 1EAF950), sprite draw func_800E30E0 with alpha func_800E257C, scale func_800E253C, colour func_800E24F8(0x80,0x80,0xFF) (1EBB4F0). entrypoint_1/3 read func_800CF6B0 (timer slot 1 value = air) and func_800CF6D0 (capacity 10 if flag 0x1BF else 6) from core2/1EA78C0 (air meter). entrypoint_0 reads value/max/mode via _scinfobar_entrypoint_19/20/14. Icon spacing 20 px from 40 px, scaled. No direct callers (infobar style table).",
+  "merge_with": [],
+  "rust_notes": "IconRowStyle { sprite: SpriteId, vertical: bool, highlight: HighlightMode } drawn from InfoBar state. 'cnt * 0 + 0x28' and 'if (1) {}' are matching tricks; the value is plainly 40.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which counter uses the horizontal row with sprite 0xB4D (health honeycombs is the likely one, the name 'custom_banjo' suggests Banjo's own bars) is not proven here; the mode values 1/2 of entrypoint_0 (highlight only the current icon / all dim) are inferred."
+ },
+ {
+  "tu": "overlays/sc/custom_big.c",
+  "summary": "Large-font variant of the info-bar counter renderers in sc/custom.c: number and 'value/max' formats drawn with font 0xC26 and 16 px glyph spacing, with the same slide/fade logic, plus width functions.",
+  "suggested_name": "infobar_counter_text_big",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::infobar::counter_text",
+    "functions": "all",
+    "what": "big-font number / fraction counter style"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Same structure as sc/custom.c (func_800E73D4/E6DB4/E6A58 string building, func_800B7F14..B8DEC bitmap-font printing, _scinfobar_entrypoint_11/15/18/19/20), but func_800B8C98(1) + func_800B8CE0(0xC26) select a font and spacing is 16 px with a 24*scale+8 margin. No direct callers (infobar style table).",
+  "merge_with": [
+   "overlays/sc/custom.c"
+  ],
+  "rust_notes": "Same CounterFormat code as sc/custom.c with CounterStyle { font: Some(0xC26), spacing: 16, margin: 8 }; no separate module needed.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/sc/infobar.c",
+  "summary": "The HUD info-bar element object behind each counter slot of core2/1ED3900: allocation/free, slide state machine (0x64 hidden, 0x65 opening, 0x66 shown, 0x67 closing) driven by delta time, value/max/mode setters, deferred 'switch to item X' cross-fade between two item icons, the icon sprite animator per item (table D_808008B0) and drawing that dispatches to the per-style value renderer (sc/custom*, via table D_80800D54).",
+  "suggested_name": "infobar",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::infobar",
+    "functions": "all",
+    "what": "InfoBar element: slide in/out, values, item icon cross-fade, style dispatch"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1ED3900.c (the HUD info-bar slot manager, subsystems::ui) uses entrypoints 0,1,2,3,4,16,21,22,23,24; sc/custom, custom_big and custom_banjo call the getters 11,14,15,17,18,19,20 and setter 5. heap_alloc/heap_free of a 0x34-byte object; state bytes 0x64..0x67 ('d'=100 tested in entrypoint_21); dt via func_800D8FF8 (1EB2840); icon sprite animator func_800E8B74/E8C08/E8D28/E8D5C/E8C58 (1EC2350); icon drawing through _fxdialog_entrypoint_0..4 (fx/dialog.c). Per-style speed table D_80800D5C (3 words per style).",
+  "merge_with": [
+   "core2/1ED3900.c"
+  ],
+  "rust_notes": "struct InfoBar { state: SlideState, item: ItemId, pending_item: Option<ItemId>, value, max, mode, style: InfoBarStyle, icon: Option<SpriteAnimHandle>, ... } owned by the HUD slot of 1ED3900, with the slide enum replacing the 0x64..0x67 bytes. The style function-pointer table D_80800D54 becomes enum InfoBarStyle with a match into the sc/custom* renderers. The 24 accessor entrypoints become fields/methods.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of fields +0x2C/+0x2E/+0x30 (values parked while a cross-fade is pending) and of the D_80800D58 callback that sets the initial value (case 0x65) is inferred from code shape."
+ },
+ {
+  "tu": "overlays/sc/radar.c",
+  "summary": "Radar HUD of the multiplayer first-person shooter mode: per viewport it draws a radar background sprite and up to 6+8 blips as small textured rectangles (cross, dot, blinking cross, arrow with height marker), computes each blip relative to the viewer's facing (distance capped at 5000, scaled 0.01) and chooses the blip kind from the other player's character (0xC / 6 = special forms) or state 0x20.",
+  "suggested_name": "fps_radar",
+  "world": "multiplayer",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::multiplayer_fps::radar",
+    "functions": "all",
+    "what": "radar blip computation and drawing for the multiplayer FPS HUD"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller ch/fpsgame.c (func_80801780: in game mode 3 calls _scradar_entrypoint_0 then _scradar_entrypoint_1 after _sumultiscore). Loop over func_800A946C() viewports (1E82660), B_80800E50 per-view blip records, func_800F5A00 player position, func_800F5410 character id, func_8009E674(player,0x20) state test, func_800A7180 framebuffer/view, sprite draw func_800E30E0 + func_800D674C, raw GBI TEXRECT/SETFOGCOLOR building, func_800B9990.",
+  "merge_with": [
+   "overlays/ch/fpsgame.c"
+  ],
+  "rust_notes": "Blip kinds -> enum BlipKind { Cross, Dot, Blink, Arrow, ArrowShadowed }; the raw G_TEXRECT/fog-colour display-list code becomes calls into a 2D HUD quad API (colour from the blip, a 1-texel texture). Viewport loop over split-screen views. 'gDPSetColor' in the fact sheet is a local macro, not a function.",
+  "asm_only_functions": [
+   "scradar_entrypoint_0"
+  ],
+  "new_module_reason": "",
+  "open_questions": "scradar_entrypoint_0 is not decompiled; from its position (called right before the draw each frame, no arguments) it is the per-frame blip update that fills B_80800E50 using func_808007D4/func_8080074C. Character ids 0xC and 6 (blip kinds 3/4 with height) are not named yet."
+ },
+ {
+  "tu": "overlays/seq/dat.c",
+  "summary": "Data-only overlay: a lookup table that maps a cutscene-script animation index to an animation id (s16 table D_80800030), used by the cutscene spline script interpreter (opcode 14 'play animation').",
+  "suggested_name": "cutscene_anim_table",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::sequence_tables",
+    "functions": "all",
+    "what": "cutscene animation index -> animation id table"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Single function returns D_80800030_seqdat[index] (second argument must be 0). Only caller gl/spline/cs.c case 14: anctrl_setIndex(…, _seqdat_entrypoint_0(arg & 0xFFFF, 0)) then anctrl_setDuration/anctrl_start.",
+  "merge_with": [
+   "overlays/seq/define.c"
+  ],
+  "rust_notes": "A const table (const CUTSCENE_ANIMS: [AnimId; N]) extracted from ROM data; no code to port.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The table length and contents need to be dumped from the overlay's data section."
+ },
+ {
+  "tu": "overlays/seq/define.c",
+  "summary": "Data-only overlay: maps a cutscene sequence number to a game flag id (s16 table D_80800020). Used to test/reset 'sequence already played' flags in the cutscene/path player and to set or clear flags from cutscene scripts (opcode 27).",
+  "suggested_name": "cutscene_sequence_flags",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::sequence_tables",
+    "functions": "all",
+    "what": "cutscene sequence -> game flag table"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Single function returns D_80800020_seqdefine[index]. Callers: core2/1EAF950.c (func_800DA298(_seqdefine_entrypoint_0(sequence-1)) flag test, func_800DA524 flag clear when resetSequence) and gl/spline/cs.c case 27 (func_800DA3B8(flag, set/clear by bit 0x4000)).",
+  "merge_with": [
+   "overlays/seq/dat.c"
+  ],
+  "rust_notes": "Const table SequenceId -> GameFlag; better typed as an enum-indexed array.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Contents not dumped; 1EAF950 is mapped to bt_assets::cache/subsystems::paths in core.toml, so the 'sequence' user there may be a path/camera sequence rather than a cutscene."
+ },
+ {
+  "tu": "overlays/su/autobaddies.c",
+  "summary": "Map-load 'auto baddies': after a map is set up, spawns the always-present system actors when their conditions hold: the intro text actor (unless a cutscene, record/replay mode, flag 0x647 or level flag 0x40 blocks it), actor 0x153 (game mode 1 or Spiral Mountain, with flag 0x6A7), the quiz (su/quiz) when flag 0x6B6 and cutscene storage are active, actor 0x174 at the origin (flag 0x650, not in credits/character parade), a delayed item 0x4B/0x4C hand-over timer (Pine Grove, MT Kickball 3 or flag 0x6E7), the lens flare actor 0x3FE, actor 0x374 for map sections with bit 0x2000, the Jiggywiggy challenge actor in record mode 1, and actor 0x524 when 90 jiggies are collected. entrypoint_1 broadcasts message 0x49 (cutscene id) to all actors.",
+  "suggested_name": "auto_spawn",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::auto_spawn",
+    "functions": "all",
+    "what": "conditional system-actor spawns after map load + cutscene broadcast"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Spawns via _chbaddiesetup_entrypoint_4(&_chbaddiesetup_entrypoint_8, id, 0,0,0) with ids 0x153, 0x374, 0x3FE, 0x524 and func_80108474(0x174, origin). Map ids checked with func_800EA05C: 0xAF MAP_AF_SM_SPIRAL_MOUNTAIN, 0x19C CS_CREDITS, 0x19D CS_CHARACTER_PARADE, 0x154 IOH_PINE_GROVE, 0xCA MT_KICKBALL_3. Flags 0x647/0x650/0x6A7/0x6B6/0x6E7 (FLAG2_*_UNK), func_800DB9B0 = FLAG2_641_CUTSCENE_STORAGE_ACTIVE, func_800A9C98/A9CD0 = glrecord mode (1E831D0), func_800D3934/D395C = game mode 1/2 (1EAD060), func_800D035C(1)==0x5A (collectible count), items 0x4B/0x4C via func_800D1A04/D1864 (1EAAD80) with a 1.5 s timed callback func_800C9DAC (1EA1DA0). Callers: ch/bad/dieDll.c (entrypoint_0), core2/1ED8C80.c (entrypoint_1), ch/jigsaw.c (entrypoint_3).",
+  "merge_with": [
+   "core2/1E7F4D0.c"
+  ],
+  "rust_notes": "A list of (condition, ActorKind) rules evaluated once after map load: fn spawn_auto_actors(world: &mut World). Actor ids should become ActorKind constants once the ch overlays are named (0x524 is probably a Grunty/Jiggywiggy event actor, 0x3FE the lens flare). The self-referencing timed callback in suautobaddies_entrypoint_2 (re-arms itself) becomes a scheduled action in subsystems::cutscene's timed queue.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor ids 0x153, 0x174, 0x374, 0x524 and items 0x4B/0x4C are not named; flags 0x647/0x650/0x6A7/0x6B6/0x6E7 are unnamed FLAG2 entries. The meaning of the 90-jiggy actor 0x524 (likely the Jiggywiggy / Grunty event when all jiggies are found) needs the ch overlay."
+ },
+ {
+  "tu": "overlays/su/baddie/3d.c",
+  "summary": "Two vertical map probes for actors: cast a ray from pos+up to pos+down and return the hit height, once against the floor/solid collision mask 0x20020 and once against the water/material mask 0x1F00.",
+  "suggested_name": "vertical_probe",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::probe",
+    "functions": "all",
+    "what": "vertical ray probe for floor height / water surface height"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Both functions call func_800BEF00(from, to, hit, mask) (map line collision, core2/1E97EF0) with masks 0x20020 and 0x1F00 and return the hit Y. Callers: ch/floorbubbles.c (0 and 1), ch/toothyfish.c (0).",
+  "merge_with": [],
+  "rust_notes": "fn probe_down(pos, up, down, mask: CollisionMask) -> Option<f32>; the two functions differ only by mask, so one function with CollisionMask::SOLID / ::WATER.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "Mask 0x1F00 is the material field of collision flags (1EA1DA0 surface-type mapping); calling it 'water' follows the callers (floor bubbles, toothy fish) and should be checked."
+ },
+ {
+  "tu": "overlays/su/baddie/Dll.c",
+  "summary": "Grab-bag of baddie utility functions: one-time actor 'freeze' (mark collidable bit, sync marker), choose a zone route/node for an actor from its position and test whether a point stays inside its zone, reset an actor's sound-timer word from its ActorInfo, test 'player is riding/standing on this actor' (state 0xB), random wobble of a rectangle, despawn helpers (with flag set), cube-search bounds of a marker id, random point inside a rectangle.",
+  "suggested_name": "baddie_util",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::util",
+    "functions": "all",
+    "what": "misc baddie helpers: route/zone choice, rider test, despawn, bounds, random rect point"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Zone queries func_800CBC3C/func_800CC338 (core2/1EA5180 zone_bounds) writing the 7-bit route / 6-bit node fields at actor+0x70; func_80100368 (ActorInfo, 1ED8C80); func_800F52B8(..)==0xB and func_800F55D0 (player API, 1ECE0B0); func_8010A698/8010A654/80103014 (1EE27C0/1EDC7B0); func_80106790+func_8010A570 (marker->actor, despawn); func_800DA544 flag set; _gccubesearch_entrypoint_7; RNG func_8001210C/func_800DC128. Callers: core2/1EA9160 (4), core2/1EE1510 (1) and ~80 ch overlays (most use 1,3,4,5,6,7).",
+  "merge_with": [],
+  "rust_notes": "Split into ActorExt methods: actor.assign_zone_route(), actor.point_in_zone(), actor.is_ridden_by_player(), actor.despawn_with_flag(flag). The route/node bitfields at +0x70 become typed Option<RouteId>/Option<NodeId> fields shared with kit::route. subaddieDll_entrypoint_7 calls func_80800260 with no arguments (K&R thunk; real arguments are passed through registers) - port from the callers.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "Entrypoint_0 sets bit 0 at marker+0x13 and re-applies func_8010A654 - read as 'freeze/collidable once'; to be confirmed. Entrypoint_7 is a no-argument thunk around func_80800260 whose real arguments come from registers (decomp artefact)."
+ },
+ {
+  "tu": "overlays/su/baddie/audioloop.c",
+  "summary": "Looping sound helpers for actors: start/stop/update a looping sound source stored in the actor's sound handle byte (actor+0x5F), optionally only within a distance (default 3000) of the camera/player, set volume/pitch, and a fade-in variant (0.7 s).",
+  "suggested_name": "audio_loop",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::audio",
+    "functions": "all",
+    "what": "actor-owned looping sound: start/stop/update, distance-gated"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Sound-source API of core2/1E9A960 (func_800C4350 create/set, func_800C3BDC play/update, func_800C2FDC stop, func_800C3058, func_800C31DC); distance gate func_8010D640 (camera/player position, 1EE5DF0) + func_800EEB40; func_800D9154 (timer, 1EB2840). Calls _subaddieaudioquick_entrypoint_0 to set the 3D/positional mode by actor bit 0x70&1. Callers: core2/1ED8C80 (entrypoint_2 = stop on actor free) and ~50 ch overlays (mostly entrypoint_4).",
+  "merge_with": [
+   "overlays/su/baddie/audioquick.c"
+  ],
+  "rust_notes": "ActorSound { handle: Option<SoundSourceId> } with fn loop_sound(&mut self, pos, enabled, params) and Drop-style stop on actor free. The default D_808003C0/D_808003CC sound descriptors are ROM data.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/audioquick.c",
+  "summary": "One-shot positional sound helpers for actors: create a sound source at a position with a descriptor, set 3D or 2D mode from the actor's flag, play it; variants that play only when the actor's animation passes a given time (or any time of a -1-terminated list).",
+  "suggested_name": "audio_quick",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::audio",
+    "functions": "all",
+    "what": "one-shot actor sounds, optionally on animation keyframes"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C4350/func_800C3BDC/func_800C3418/func_800C32C4 (sound sources, 1E9A960); func_80101E14(actor, t) = animation passed time t (1EDB4D0). entrypoint_4 loops a float list until -1.0. Callers: core2/1EE06E0 and >100 ch overlays (entrypoint_2/3/4).",
+  "merge_with": [
+   "overlays/su/baddie/audioloop.c"
+  ],
+  "rust_notes": "actor.play_sound(desc, pos) and actor.play_sound_on_frames(desc, &[f32]) (the -1 terminator becomes a slice).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/bounce.c",
+  "summary": "Ballistic hop/bounce helpers: precompute the flight time of a jump to a target floor height (60 Hz step simulation) and the horizontal velocity to reach a target; integrate vertical motion with gravity and bounce (velocity * -0.5) on landing, for an actor and for a free state block.",
+  "suggested_name": "bounce",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::bounce",
+    "functions": "all",
+    "what": "jump-to-target and bounce physics helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Step 0.01666 (1/60) loop in entrypoint_0, func_800EFB24 (vector sub) + func_800EF334 (scale) -> velocity; entrypoint_1/2 use func_800D8FF8 delta time, gravity field, *-0.5 on hitting the floor. Only caller ch/jigsaw/bitcont.c (jigsaw pieces).",
+  "merge_with": [],
+  "rust_notes": "Pure functions over a BounceState { pos, vel, floor_y, gravity }. The 60 Hz precompute must stay a fixed-step loop (not a closed form) to match.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/customhits.c",
+  "summary": "Custom hit volumes for actors: mark an actor as using model-based hit detection, test a sphere against the actor's model collision (with result cached per frame), sphere-vs-actor-radius test, and give the hit centre/radius (cached custom hit or default actor sphere * 1.15).",
+  "suggested_name": "custom_hits",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::custom_hits",
+    "functions": "all",
+    "what": "model-based actor hit tests with per-frame cache"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EC358/func_800EC75C (1EC4CC0), model collision func_800B1F8C/func_800B2824/func_800AE0B8 (1E8A670/1E8BFE0/1E875C0), actor model/anim func_80103AA0/func_801040A8/func_80103F38/func_80103DFC (1EDCA30), scratch cache func_80104124 (1EDD9C0) keyed by marker id and frame counter func_8001211C. Callers: core2/1EA6B20 (5), core2/1EDCA30 (0), core2/1EE27C0 (4), ch/anemone, octopus, statueboss, dragonbrothers, digger/boss.",
+  "merge_with": [],
+  "rust_notes": "trait HitShape for actors (Sphere | Model); the global one-entry cache becomes a per-frame field. Belongs close to subsystems::collision; kept with the kit because the API is actor-bound.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "Could also live in subsystems::collision (hitboxes); decide together with Q-2."
+ },
+ {
+  "tu": "overlays/su/baddie/dialog.c",
+  "summary": "Actor-side dialog triggers: 'can talk' tests combining distance to the player (or a 150-unit box), player facing the actor and actor facing the player (angle windows), player able to talk (state check) and the B button; data-driven approach dialogs (entrypoint_7/8/9) with per-transformation text tables, 'once only' flags, actor reply messages 0xB8; start dialog with camera target (func_800C0534); send dialog-reply messages 0x2E/0x2F/0x30/0x3A; a 'dialog allowed now' check.",
+  "suggested_name": "talk_triggers",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::talk",
+    "functions": "all",
+    "what": "proximity/facing/B-button talk triggers, approach-dialog tables, dialog start and reply messages"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Distance func_8010CAC0/func_8010CB0C (1EE5DF0), player can-talk func_800F4B8C/func_800F4BB8, transformation func_800F64A4, facing func_800F5F24 + func_800F1DCC/F1DF4 + mlAbsF, B button func_80016B30(0,1) (input, 1E2D890), flags func_800DA298/func_800DA544 (1EB3750), message send func_8010108C(…,0xB8)/func_8010114C(0x2E..0x3A) (1EDA900), dialog start func_800C0534 and busy check func_800C0638 (1E99980 = subsystems::dialog), cutscene storage func_800DB9B0. 166 caller lines: nearly every talking NPC (eato, honeyb, boggy kids, jamjars, mumbo, wumba, jinjos ...).",
+  "merge_with": [],
+  "rust_notes": "TalkTrigger { range, facing_window, require_b, once_flag } evaluated by one function; the approach tables (subaddiedialog_UnkStruct0/1/2) become typed Rust structs with TransformationId -> TextId maps; flag bit 0x40 (flag inverted) and 0x20/0x10/0x4/0x2/0x1 bits become a bitflags type. Strongly coupled to subsystems::dialog (1E99980).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "An alternative home is bt_game::subsystems::dialog::triggers next to the dialog front-end; kept in the kit for consistency with the other subaddie helpers."
+ },
+ {
+  "tu": "overlays/su/baddie/draw25d.c",
+  "summary": "'2.5D' actor drawing: draw an actor's sprite (billboard) model with the actor's alpha/fade mode, optional RGB tint and environment light, as a rotated sprite (entrypoint_1, with yaw/pitch) or a plain billboard (entrypoint_2); a draw callback sets a flag on the actor.",
+  "suggested_name": "draw_2_5d",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::draw_2_5d",
+    "functions": "all",
+    "what": "sprite/billboard drawing of an actor with fade, tint and light"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Sprite drawing API of core2/1EBB4F0 (func_800E2C54 rotated, func_800E2AA4 billboard, func_800E257C alpha, func_800E2588 blend mode, func_800E24F8 colour, func_800E249C/E24C0 light, func_800E24E4 callback), model asset func_80103AE4 (1EDCA30), func_800AF5A8 sprite flags & 0xB00, light from ActorInfo +0x1A or func_800D2F20 (1EAC810). Callers: ch/egg/proximity.c (1), ch/dragonbrothers.c (2).",
+  "merge_with": [
+   "overlays/su/baddie/fade.c"
+  ],
+  "rust_notes": "fn draw_sprite_actor(actor, gfx, rotated: bool) in the actor render path; blend mode 1/3 by fade state or sprite translucency flags.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/fade.c",
+  "summary": "Actor fade and tint state: get/set alpha (actor+0x9B), request fade-in / fade-out / fade-out-and-delete (2 bits at +0x79), per-frame fade update (fixed 7 per frame, or timed over a duration), clamp-add alpha, set/get the RGB tint at +0x98, and tint from the environment ambient colour or greyscale.",
+  "suggested_name": "fade_tint",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::fade",
+    "functions": "all",
+    "what": "actor alpha fade (in/out/delete) and colour tint"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Bits at actor+0x79 (values 1 fade in, 2 fade out + delete via func_800FFAB0 unless func_80107070(actor,3), 3 fade out), alpha byte +0x9B, timed mode with func_800D8FF8; colour helpers func_800F2EE0/F2EFC/F2F20/F2F3C (1ECBCC0), func_800EFA88, ambient func_800C87DC (1EA1DA0), clamp func_800F0D90. Callers: core2/1ED8C80 (update, entrypoint_7), 1EE06E0, 1EE1510, 1EDDC40, 1EDCA30, 1E7B250, 1EE0310 and >100 ch overlays.",
+  "merge_with": [
+   "overlays/su/baddie/draw25d.c"
+  ],
+  "rust_notes": "enum FadeState { None, In, Out { delete: bool } } plus alpha: u8 and tint: Rgb on the Actor (or a FadeComponent); the update is called by the framework every frame, so it belongs to the actor update loop. func_80800450 (greyscale) is a pure helper; note its float average is truncated into ints.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/find.c",
+  "summary": "Actor search over the actor array: nearest actor of a kind to a point or to another actor (skipping two special kinds 0x215/0x243 and dead actors), first actor of a kind, iterate from an iterator, collect up to N actors of a kind (optionally within a radius with a custom distance function, or of any kind in a -1-terminated list), find by marker id, count of a kind, find by kind + instance id, find by unique id, and collect all live actors in the cube cells around a point.",
+  "suggested_name": "actor_find",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::find",
+    "functions": "all",
+    "what": "actor queries: nearest/first/all of kind, by id, count, in nearby cubes"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Iterates with func_801067C4/func_8010682C (actor array iterators, 1EDFED0); kind = actor bitfield unk6C_9, dead = unk64_17; marker id (+0x12 >> 1); unique id (+0x6C >> 21); cube grid func_800BE3F8 + func_800E9E88/E9EB4 (1E96E60/1EC2FD0), scratch list func_8010413C. Used by ~120 ch/bs overlays (bs/ride, bs/splitup and most bosses/minigames).",
+  "merge_with": [],
+  "rust_notes": "Iterator adaptors on the actor array: world.actors().of_kind(k).alive().nearest_to(p). The fixed-size output arrays (param_1, max N) become Vec or iterators; the scratch-list return of entrypoint_13 becomes a Vec. Part of the perception queries of Q-6.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "Q-6: together with core2/1EE5DF0 and 1EE27C0 these queries are the 'ai/perception' layer; if an actors::framework::ai module is created, find.c belongs there."
+ },
+ {
+  "tu": "overlays/su/baddie/fx.c",
+  "summary": "Small shared-effect helper with one looping sound for all users: entrypoint_1 stops an actor's effect (clears its flags and timers) and decrements a global user count, stopping the shared loop sound when the last user stops; entrypoint_0 (not decompiled) starts it.",
+  "suggested_name": "shared_fx_loop",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::audio",
+    "functions": "all",
+    "what": "start/stop of a shared, reference-counted actor effect loop"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "entrypoint_1: if flags&3, clear +4/+6 and the flag bits, then on the global block func_80104118() (D_80136BE8, 1EDD9C0) decrement the s16 count at +0xE and, when it reaches 0, stop the sound handle at +0xC with _subaddieaudioloop_entrypoint_3. Callers: ch/boggy/boy.c, ch/factory/battery.c, ch/nutsnbolts.c (nutsnbolts calls _subaddiefx_entrypoint_0(actor, 4, data) to start and entrypoint_1 to stop in its states 7/8).",
+  "merge_with": [
+   "overlays/su/baddie/audioloop.c"
+  ],
+  "rust_notes": "A refcounted shared sound (Rc-like counter in a world resource) instead of the global block at D_80136BE8.",
+  "asm_only_functions": [
+   "subaddiefx_entrypoint_0"
+  ],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "subaddiefx_entrypoint_0 is not decompiled: from the caller (actor, 4, data) it starts the effect for n units and increments the shared count / starts the loop sound. What visual effect (if any) belongs to it is unknown; the target may need to move to subsystems::effects once entrypoint_0 is known."
+ },
+ {
+  "tu": "overlays/su/baddie/item.c",
+  "summary": "'Give me an item' exchange for NPCs: a small state block that waits until the player holds out the requested item near the actor (radius, item id), links the carried item actor, and when it is handed over deletes it, plays jingle 0xE, removes N items from the inventory counter and sends message 0x2D with the item id to the NPC.",
+  "suggested_name": "item_exchange",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::item_exchange",
+    "functions": "all",
+    "what": "NPC item hand-over state machine"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Player item API func_800902E4 (in range), func_8008FE14 (held item id), func_80090818, func_8008FDEC (held item actor), func_80090768, func_80090658 (1E691A0); _subaddielink_entrypoint_0/1/2/4 for the item actor link; inventory func_800D175C(func_800D1B34(id), -n) (1EAAD80); music func_800FC660(0xE) (1ED4E30); delete func_800FFAB0; message func_8010108C(npc,0x2D,id). Callers: shop/trade NPCs: ch/eato (Cheato pages), honeyb, heggy, jollyroger, conga, captainblubber, pawnbroker, boggy/fatboy + girl, nicecavemen.",
+  "merge_with": [],
+  "rust_notes": "enum ExchangeState { Idle, Waiting, Linked(ActorLink), Done } with item: ItemId, radius, count; returning an event instead of message 0x2D.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/joy.c",
+  "summary": "Controller helpers for player-controlled actors: map the stick direction to a world yaw relative to the camera (with fallback), stick magnitude clamped to 1 (optionally writing the yaw into the actor), button pressed / held / any-button tests for the controller assigned to the actor, button-down edges, and rumble for that controller.",
+  "suggested_name": "joy_control",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::joy",
+    "functions": "all",
+    "what": "stick-to-yaw, buttons and rumble for the actor's controller"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Controller index = actor+0x64 bits (2 bits); input API core1/1E2D890 (func_80016068 stick, func_80015F28/func_80015E80 buttons, func_80016A74 stick angle, func_80016B30/func_80016B54); camera yaw func_800E3A80 (1EBCFC0); clamp func_800F13F0; rumble func_80018820 (core1/1E2F380) gated by a bit. Callers: core2/1EE27C0 (10 = rumble on hit), ch/bad/jinjo, bad/beehive, crystalbaddie (9), collballcontrol (3), 2dbaddy/eel/drums/robot/cablespark (6).",
+  "merge_with": [],
+  "rust_notes": "ActorController { pad: PadIndex } with stick_yaw(camera_yaw), buttons(), rumble(); uses bt_input::controller. Angle maths via the shared angle helpers (func_800136E4 = normalise).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/link.c",
+  "summary": "Weak actor links: a {marker pointer, marker id} pair that can be cleared, set from a marker, validated (still the same marker id and actor not dead, otherwise cleared), re-resolved by id after the marker moved, dereferenced to the actor, and copied.",
+  "suggested_name": "actor_link",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::link",
+    "functions": "all",
+    "what": "weak reference to another actor via marker + id"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Marker id = (u16 at marker+0x12) >> 1, dead bit unk64_17 via func_80106790 (marker -> actor, 1EDFED0); re-resolve with _subaddiefind_entrypoint_8(id). Callers: ch/appearfx, evilspirit, fire/fx, flamer, freezy, mrsicecube, sabreman, canarymarycage, potogoldgame, fantasy/eyeball, digger/groundgen ... and su/baddie/item.",
+  "merge_with": [],
+  "rust_notes": "This is exactly a generational handle: struct ActorLink(Option<ActorHandle>) with get(&world) -> Option<&Actor>; the re-resolve step disappears with stable slot-map handles (§4.3).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/marker.c",
+  "summary": "Map-marker search: collect up to 40 level-setup markers near a position (optionally only of one marker type), returning each marker's position, type, yaw (stored as 9 bits) and scale/radius.",
+  "suggested_name": "marker_search",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::marker",
+    "functions": "all",
+    "what": "nearby level markers by type with position/yaw/radius"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gccubesearch_entrypoint_9(pos, buffer, 40) (cube search, gc/cubesearch.c), _gspropmarker_entrypoint_3 (marker radius/scale, gs/propmarker.c), type = u16 at +6 >> 7, yaw = word at +0xC >> 23, position func_800EE88C (s16 -> f32). Callers: su/bgame (10) and many bosses/minigames (klungo, weldarboss, statueboss, waspnestgame, kingjinjo, honeyb ...).",
+  "merge_with": [],
+  "rust_notes": "world.markers_near(pos).filter(|m| m.kind == k).take(40) returning MarkerInfo { pos, kind, yaw, radius }. Overlaps with world::spatial (cube grid, Q-1).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/multi.c",
+  "summary": "All-players helpers for minigames and set pieces: lock or release control of every live player (optionally forcing a state), place every player at successive markers with a yaw and snap their cameras, set a fixed camera for all players, get the 'owner' player of an egg/projectile (or the current player), and push all players out of a radius around a point.",
+  "suggested_name": "all_players",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::multi",
+    "functions": "all",
+    "what": "apply control locks, placement, camera and push-out to all players"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Loops 8 players with func_800F6438 (alive), control lock func_800F82D4/func_800F8300, state func_800F608C, placement func_800F8294/func_800F832C, push func_800F8418 (1ECE0B0), _gccubesearch_entrypoint_14 (marker by index), _plcamera_entrypoint_8 (snap camera), _ncfixposrot_entrypoint_8 (fixed camera), _sueggmisc_entrypoint_0/_suegg_entrypoint_7 (egg owner). Callers: ch/balloonburst, hoopswoop, factory/twinklies, monsterinterior, trashcangame, waspnestgame, dino/boss.",
+  "merge_with": [],
+  "rust_notes": "for p in world.players.alive_mut() { ... } loops; becomes methods on the Party (party.lock_all(), party.place_all(&markers)). Could equally sit in actors::player::party; kept in the kit because only minigame actors use it.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "Could be merged into actors::player::party (with pl/su.c) instead of the kit."
+ },
+ {
+  "tu": "overlays/su/baddie/palette.c",
+  "summary": "Animated texture-palette swap for an actor: copy a 0x800-byte palette asset into a per-actor buffer, cross-fade from one palette to another over a duration (512 colour entries interpolated, via the db/palette overlay), and upload the palette to the actor's model or vertex instance for one or two frames.",
+  "suggested_name": "palette_fade",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::palette",
+    "functions": "all",
+    "what": "per-actor palette copy, cross-fade and upload"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "rare_memcpy of 0x800 bytes from func_800D674C(asset) (asset cache 1EAF950), func_800D6CEC (release), _dbpalette_entrypoint_0/1 (read/write palette entry, db/palette.c), colour lerp func_800F3214 (1ECBCC0), timer func_800D9078 + func_800F12D4; upload func_800B25D8/func_800B2840 (model texture, 1E8A670/1E8BFE0) or vertex instance func_80100F0C/func_800DF720 (1ED9D70/1EB5E70). Callers: ch/nicecavemen, ch/sabreman, ch/terryegg (all five entrypoints).",
+  "merge_with": [],
+  "rust_notes": "In a modern renderer this is a per-instance palette texture (or a uniform blend factor between two palettes); the 'upload for 1 or 2 frames' counter is double-buffering and can become 'dirty' state. Keep the 512-entry RGBA5551 interpolation exact.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/routeDll.c",
+  "summary": "Zone-graph navigation for walking/flying actors: on first use per route it builds a refcounted adjacency graph of the zone volumes of a zone group (two cylinders are neighbours if they overlap), then offers: free graphs, assign a route/node, pick a random neighbouring node, steer an actor towards a goal while staying inside the zones (probing in 30-degree steps left/right, avoiding other actors in the nearby cubes, ground checks), and keep the actor's current node up to date as it moves.",
+  "suggested_name": "zone_route",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::route",
+    "functions": "all",
+    "what": "zone-volume graph build + wander/steer/stay-in-zone navigation"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Zone groups and volumes via func_800CC5E8/CC5F4/CC61C/CC63C/CC684/CC6CC (core2/1EA5180 zone_bounds); handles from core1/1E32FE0 (func_8001B668 alloc, B798 deref, B754 free, B7F0 clear) stored in the baddie DLL block func_801015B0 (1EDAEA0); 7-bit route / 6-bit node fields at actor+0x70; steering entrypoint_7 with flags 0x800/0x1000/0x4000 and 30-degree probes (func_8080160C), ground probe func_800BEF00, cube search func_800BE444 + func_800E9E88/E9EB4, RNG func_800DC128/func_8001210C. Callers: ~25 overlays: su/coaster (+fly, hit), ch/bad/jinjo, bad/beehive, glowbo, klungo, bkcart, crystalbaddie, flowerbaddie, factory/*, monsterinterior, tnt/mineshoot, and gs/worldDll.c (entrypoint_0 = free all on map unload).",
+  "merge_with": [],
+  "rust_notes": "ZoneGraph { nodes, neighbours: Vec<SmallVec<NodeId>> } cached per route with Rc instead of the handle refcount; steering returns a yaw. Port the 30-degree alternating probe order and RNG calls exactly. Belongs to the actor AI/navigation side of Q-6.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "subaddierouteDll_entrypoint_9 in the assembled source is a 'compile repair' of a broken partial match (comment: invented types/fields replaced), so it is not verified against the ROM; port it from the assembly. The exact meaning of the steering flags 0x800/0x1000/0x4000/0x5802 needs the coaster callers."
+ },
+ {
+  "tu": "overlays/su/baddie/sect.c",
+  "summary": "Map-section awareness for actors: when the actor's map section is not loaded, optionally hide/despawn it, disable collision or flags; when it is, re-enable and fade the actor back in; get the actor's section id; and snap an actor onto the section mesh below it (ray +/-100) with surface-aligned pitch/roll.",
+  "suggested_name": "map_section",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::section",
+    "functions": "all",
+    "what": "section-visibility gating and snap-to-section-floor for actors"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gcmapsects_entrypoint_4/5/25 (map sections overlay gc/mapsects.c), func_800BF704 (map model, 1E97EF0), func_8010A570/A590/A624/A63C (1EE27C0 actor flag helpers), func_8010381C (1EDCA30), surface alignment func_800F1B78, func_801045AC (1EDDC40), _subaddiefade_entrypoint_2 (fade in). Callers: water-world actors (ch/lagoon/*, mermaidstatue, poolkids, octopus, tiptup, toothyfish, transparentfish), ch/warppad, glowbo, beehive, nests, shockjump, su/coaster.",
+  "merge_with": [],
+  "rust_notes": "actor.section_gate(SectionId, GateFlags) with bitflags for the 1/2/4/8/0x10 options.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/skeleton.c",
+  "summary": "Bone queries for actors: world position of a bone (animated pose if the actor has one, otherwise the model's bind pose via db/skeleton) scaled and rotated by the actor transform; bone matrix/position from the actor's vertex-instance or skeleton cache (with fallback to the actor position).",
+  "suggested_name": "bone_query",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::skeleton",
+    "functions": "all",
+    "what": "bone world positions / matrices for actors"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_801040A8 (actor anim), func_800AE0D0/func_800AE630 (pose bone, 1E875C0), func_800B27E0 (model skeleton, 1E8BFE0), _dbskeleton_entrypoint_2 (bind pose, db/skeleton.c), func_800EF334/F5A0/E780 (scale, rotate, add), func_800DBEFC (bone matrix cache, 1EB57A0), func_80102F74/func_80104130. Callers: core2/1EDAEA0 (4) and many bosses/NPCs (aliendad, alienkids, anglerboss, digger/boss, dino/boss, dippy, captainblubber, burgerstand, ...).",
+  "merge_with": [],
+  "rust_notes": "actor.bone_world_pos(BoneId) -> Option<Vec3>; uses bt_render::animation for the pose. Note entrypoint_1 passes too few arguments to func_800DBEFC (K&R artefact).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/store.c",
+  "summary": "Actor state snapshot: serialises the live actor array into a resizable blob (header with counts; per kept actor 0xB0 bytes + optional animation 0x48, path 0x18 and up to three data blocks; per 'id-only' actor its unique id) and searches a snapshot for an actor's record by unique id; used to save and restore actors across a map reload.",
+  "suggested_name": "actor_snapshot",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::store",
+    "functions": "all",
+    "what": "serialise / look up actor records for save-and-restore"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Iterates actors (func_801067C4/func_8010682C, 1EDFED0), heap_realloc of the blob, sizes 0xB0/0x48/0x18 and func_8001B7B8 (size of a handle block, core1/1E32FE0) for the three data handles at actor+0x82; unique id = actor+0x6C >> 21; func_80800260 (asm) classifies each actor as 0 skip / 1 full / 2 id only; func_80801054 finds a record (1) or id-only entry (2). No callers in decompiled C (entrypoints are probably called from undecompiled code).",
+  "merge_with": [],
+  "rust_notes": "With serde-style typed actor state this becomes a Vec<ActorSnapshot>; the byte-size bookkeeping disappears. Behaviour to keep: which actors are stored fully, which only by id, and how a restore matches by unique id.",
+  "asm_only_functions": [
+   "subaddiestore_entrypoint_1",
+   "func_80800260_subaddiestore",
+   "func_808004FC_subaddiestore",
+   "func_80800B24_subaddiestore"
+  ],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "Not decompiled: subaddiestore_entrypoint_1 (probably the restore entry, counterpart of entrypoint_0), func_80800260 (store policy per actor: 0/1/2), func_808004FC (writes one full actor record), func_80800B24 (restores one record). The users are unknown (no decompiled callers); it may serve the cutscene storage (FLAG2_641_CUTSCENE_STORAGE_ACTIVE) or the game-over/return snapshots. Could belong to actors::framework itself rather than the kit."
+ },
+ {
+  "tu": "overlays/su/baddie/taxi.c",
+  "summary": "Taxi Pack passenger logic: passengers (Groggy, the sick Styracosaurus child, the GI battery, Floaty, Sabreman, Terry's egg ...) register in the 16-slot passenger registry of core2/1EA4CD0; this TU handles pickup tests (player in taxi state 0x13 facing the passenger, passenger visible), the pickup and drop-off flights into/out of Banjo's backpack (lerp along an arc with scale and sparkles, bs/taxi calls 7/8), restoring passengers after a map change at their stored map/position, falling back to the floor when dropped, and the drop-off message/actor spawn.",
+  "suggested_name": "taxi_pack_passenger",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::taxi_pack",
+    "functions": "all",
+    "what": "passenger pickup/drop flights, registry sync across maps, drop fall"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Registry calls func_800CB3E0 (slot state), CB3FC/CB45C (stored map+position), CB4D0 (claim slot), CB518 (event bits), CB534, CB698 (set state), CB6B4, CB70C (commit), CB764 (core2/1EA4CD0); func_800EA05C current map; player API func_8008FCC8()==0x13 and func_800905C4 (1E691A0), facing func_80090010 (90-degree window); anctrl callbacks func_8008AEE4/8008AF04; fxsparkle 0xB; shake func_800E1610; sounds via subaddieaudioquick. Callers: overlays/bs/taxi.c (7/8, the Taxi Pack state), core2/1E7F4D0.c (3/4 at map start: re-place stored passengers), ch/boggy/fatboy, ch/dino/familysick, ch/factory/battery, ch/floaty, ch/sabreman, ch/terryegg.",
+  "merge_with": [
+   "core2/1EA4CD0.c"
+  ],
+  "rust_notes": "PassengerRegistry (16 slots) + trait Passenger for the passenger actors; slot state bytes become enum PassengerState (1..6 seen); the stored map/pose survive map changes as data in the registry. The arc flight (func_800EFE50 lerp + sin(pi*t)*200 height) must stay frame-exact. bs/taxi.c (player state) uses this module.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "This TU answers the open question of core2/1EA4CD0 (low-confidence core TU): its 16-slot registry with 'current' and 'committed' pose is the Taxi Pack passenger registry, and music track 0xE is the hand-over jingle. core.toml should move 1EA4CD0 from actors::framework to this module. Slot-state numbers 1..6 are not named."
+ },
+ {
+  "tu": "overlays/su/baddie/volume.c",
+  "summary": "Random points on an actor's hit volumes: picks N points on the surfaces of the actor's model-defined boxes, cylinders and spheres (each attached to a bone, transformed by the current pose and actor matrix), cycling through the volumes; falls back to random points on the actor's bounding sphere.",
+  "suggested_name": "volume_points",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::volume",
+    "functions": "all",
+    "what": "random surface points on bone-attached actor volumes (for particles)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Volume header with box/cylinder/sphere counts from func_80103D98 (model volumes, 1EDCA30); matrix stack core1/mlmtx (func_80019CD4 push, 80019750 actor transform, 80019AA0 bone, 80019994/800198D4 rotate, mlMtxTranslate, 80019224 transform point, mlMtxPop); bone matrices func_800ADE2C (1E875C0); RNG func_800DC178/DC128/DC298. Callers: core2/1EE06E0, ch/evilspirit, ch/flamer, su/coaster/hit (particle emission points, e.g. burning/freezing effects).",
+  "merge_with": [],
+  "rust_notes": "fn sample_volume_points(actor, per_volume, max, cursor) -> Vec<Vec3> with explicit matrices instead of the global matrix stack; keep the RNG call order. Note: the mlMtxPop is skipped when the loop returns early (stack imbalance in the original; harmless with local matrices).",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/baddie/zone.c",
+  "summary": "Two tiny helpers that keep an actor's environment-zone index (actor+0x78) up to date via the gl/zone overlay (zone lookup for the actor's position against the current map's zone set) and notify the zone system of the actor's zone.",
+  "suggested_name": "env_zone",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::zone",
+    "functions": "all",
+    "what": "actor environment-zone lookup/update via gl/zone"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_glzone_entrypoint_5(func_800BEC28(0), actor pos, cached index) and _glzone_entrypoint_4(func_800BEC1C(), actor+0x78) (map model zone data, 1E97EF0). Callers: core2/1ED8C80 and core2/1EE1510 (actor update/spawn), core2/1EE4020, ch/clinker, ch/fire/fx.",
+  "merge_with": [],
+  "rust_notes": "Cached zone index on the actor (Option<ZoneIdx>) updated in the framework's actor update; could merge into kit::section or into world::spatial.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": "What the gl/zone zones control (lighting/fog/water/music areas) is defined in gl/zone.c, not here."
+ },
+ {
+  "tu": "overlays/su/bgame.c",
+  "summary": "'Sub-game' harness shared by minigames and challenges: a small state block that sets up the pod camera views of all participating players (scale/position/rotation, dialog-camera framing), shows the intro dialog through the dialog camera, runs pod camera scripts for the current player or all players, closes them again (ending a cutscene if one was started), tests 'all players ready', places the player at a start marker (with player-control script or teleport) and stops a timer slot.",
+  "suggested_name": "sub_game",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::sub_game",
+    "functions": "all",
+    "what": "shared minigame start/intro/camera/teardown harness"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Pod camera calls _ncpod_entrypoint_12/16/17/20/21/22/23/24/32 (nc/pod.c) for each participating player func_808008DC (game mode 2 multiplayer: all alive players with a view, else the current player, func_800D3948/func_800A9420), views func_800A93E4/func_80110024; _gcdialogcamera_entrypoint_0/7; _glcutDll_entrypoint_6(map,0x79)/17 (cutscene start/end); start marker via _subaddiemarker_entrypoint_0 and player script func_800F497C/49A8/49D4/4A58 or placement func_800F8294/F832C; timer func_800CEAA8/CE88C (1EA78C0 timer slots). Callers: ~20 minigame/challenge actors: ch/balloonburst, hoopswoop, factory/twinklies, fishshootgame, minisubgame, waspnestgame, honeyb, klungo, cablecar, weldarhead, prisonbits, coderoombits, evilspirit, lagoon/ufoext+ufoint, amazongoldhordeofficial, monsterinterior.",
+  "merge_with": [],
+  "rust_notes": "struct SubGame { state: SubGameState (0 init, 1 script, 2 views set, 3 alt script), cutscene_started: bool, flags } with methods; the fall-through switch cases become explicit transitions. Participant selection becomes an iterator over Party.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The overlay name is 'bgame' but all symbols are 'susubgame'; the state numbers and the camera script ids (unk2 = s16 id, default 0x15) are not named."
+ },
+ {
+  "tu": "overlays/su/chase.c",
+  "summary": "Chase token: once per frame it finds the nearest 'chasing' actor to the player in the nearby cube cells; suchase_entrypoint_1 lets an actor chase only if nobody else is chasing or it is the nearest chaser, so only one baddie at a time hunts the player.",
+  "suggested_name": "chase_token",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::kit::chase",
+    "functions": "all",
+    "what": "one-chaser-at-a-time arbitration per frame"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Frame cache D_808001D0 {frame, marker} refreshed when func_8001211C (frame counter) changes; player position func_8010D254 (1EE5DF0); cube cells func_800BE444 + func_800E9E88/E9EB4; actor bits at +0x64 (chasing set, dead clear); func_800EEB40 distance. Callers: ch/bad/jinjo, bad/beehive, crystalbaddie, flowerbaddie, newshovel, phlegm, seaweedbaddy, su/coaster (+fly).",
+  "merge_with": [],
+  "rust_notes": "A per-frame resource ChaseArbiter { frame, chaser: Option<ActorHandle> } computed lazily; deterministic tie-breaking by iteration order must be kept.",
+  "asm_only_functions": [],
+  "new_module_reason": "New submodule actors::framework::kit: the su/baddie/* overlays are Rare's shared 'subaddie' helper library, a set of small Actor-bound utilities used by 100+ ch overlays (and by core2 framework TUs). ARCHITECTURE §3 has no place for actor-side helper APIs between the framework core and the individual actors; keeping them together gives one 'ActorExt' layer instead of scattering them over subsystems.",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/coaster.c",
+  "summary": "'Coaster': the shared brain of generic ground baddies (Hillbillies, 2D baddy, warrior baddy, Digger ground, Bigfoot, factory goblin, pirate, fair ground worker, dino coaster ...): per-kind parameters from su/coaster/data, a 10+ state machine (idle, wander along zone routes, notice, chase the player with the chase token, attack within range, hit/knockback, return home, die/fade) driven by subaddierouteDll navigation, map-section gating, facial expressions (suexpression) and a player-controlled mode (su/coaster/player).",
+  "suggested_name": "coaster_baddie_ai",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::coaster",
+    "functions": "all",
+    "what": "generic walking-baddie AI state machine and helpers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "sucoaster_entrypoint_0 init: component via func_80100074, _sucoasterdata_entrypoint_0 (kind index), _subaddiesect_entrypoint_1 (section), _subaddierouteDll_entrypoint_3 (route). Update entrypoint_2 -> func_8080027C (338 lines, switch states 1..10+) using _subaddierouteDll_entrypoint_4/5/6/7, _suchase_entrypoint_1, ranges _sucoasterdata_entrypoint_2/3/4, _sucoasterhit_entrypoint_2, _suexpression_entrypoint_*; 'player controlled' bit (actor+0x64 bit 29) -> _sucoasterplayer_entrypoint_0. Callers: ch/2dbaddy, hillbilly, warriorbaddy, bigfoot, digger/ground, digger/boss (4), digger/bossinterior (5), dino/coaster, factory/goblin, fair/groundworker, lagoon/pirate, statueboss (4), su/coaster/hit and su/coaster/player.",
+  "merge_with": [
+   "overlays/su/coaster/data.c",
+   "overlays/su/coaster/fly.c",
+   "overlays/su/coaster/flydata.c",
+   "overlays/su/coaster/hit.c",
+   "overlays/su/coaster/player.c"
+  ],
+  "rust_notes": "enum CoasterState with one update fn per state; per-kind data as a const table of CoasterParams (from coaster/data). The actor component allocated by func_80100074 (0x1C+ bytes, bitfields) becomes a typed CoasterBrain struct; the entrypoints become a trait implemented once and reused by the actor kinds that embed it. Port the RNG and route-steer call order exactly.",
+  "asm_only_functions": [
+   "sucoaster_entrypoint_11",
+   "sucoaster_entrypoint_17",
+   "sucoaster_entrypoint_21"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Not decompiled: sucoaster_entrypoint_11 (called in states 8/10 with a speed/range from sucoasterdata_entrypoint_3, probably 'move towards target at speed'), sucoaster_entrypoint_17 (called with 2 every ~1.8 s while a timer runs, probably play an idle/taunt animation or sound) and sucoaster_entrypoint_21 (unknown, no visible callers). The name 'coaster' is Rare's; whether it means 'coast/patrol' is a guess. Generic, used in many worlds, so no world path."
+ },
+ {
+  "tu": "overlays/su/coaster/data.c",
+  "summary": "Parameter tables of the coaster baddie AI: maps an actor kind (ActorInfo id) to one of 9 coaster kinds (records of 0x5C bytes), returns the record, and per-kind distances (three range tables, e.g. attack 40..120, notice 120..300, give-up 300..460) plus per-kind animation/sound lists.",
+  "suggested_name": "coaster_params",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::coaster::params",
+    "functions": "all",
+    "what": "per-kind coaster parameters and range tables"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "sucoasterdata_entrypoint_0 compares ActorInfo +0x24 >> 22 with u16 ids every 0x5C bytes in D_8080041C (9 kinds); entrypoint_1 returns D_808003C0[kind]; entrypoint_2/3/4 are switch tables over kinds 0..8 (0x3C..0x78, 0x78..0x12C, 0x12C..0x1CC); entrypoint_5 returns a list pointer and count. Only caller su/coaster.c (and coaster sub-TUs).",
+  "merge_with": [
+   "overlays/su/coaster.c"
+  ],
+  "rust_notes": "const COASTER_KINDS: [CoasterParams; 9] with fields for the three ranges and the lists; lookup by ActorKind via a match.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actor ids the 9 kinds are must be read from the data section D_8080041C; the meaning of the three range tables (attack / notice / leash) is inferred from their sizes and use in the state machine."
+ }
+]

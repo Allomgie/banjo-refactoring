@@ -1,0 +1,398 @@
+[
+  {
+    "tu": "core1/1E33860.c",
+    "summary": "Heap inspection and free-block search helpers for the main heap in core1/heap.c: round-up-to-16, a fragmentation test (largest free block vs. fraction of total free), walking the free-block chain backwards from the end sentinel, and first-fit searches over the block list (by prev, by free-list link at +0x14, and forward by next with state bits == 0).",
+    "suggested_name": "heap_block_search",
+    "targets": [
+      {"module": "bt_core::memory", "functions": "all", "what": "heap block header walking, first-fit search, fragmentation check, size rounding"}
+    ],
+    "confidence": "high",
+    "evidence": "All functions dereference block headers relative to D_8007E990 (heap start, set in 1E36310.c) and heap_bytes_allocated()/heap_bytes_free()/heap_largest_free() from core1/heap.c; header struct has prev/next pointers, 24-bit size + 2-bit state bitfield; func_8001BD30 is round_up_16; callers are heap.c (func_8001BD30, func_8001C0A0), core2/1E80A70.c (func_8001BD50 fragmentation check) and core2/1E6B900.c / 1E837B0.c (func_8001BDAC block iteration).",
+    "merge_with": ["core1/heap.c", "core1/defrag.c", "core1/memory.c", "core1/1E36310.c"],
+    "rust_notes": "Pure pointer arithmetic over an in-place block-header heap with a global base (D_8007E990). In Rust the heap becomes an arena/Vec; these helpers only survive if the original allocator semantics (defrag, block iteration used by core2) must be reproduced. func_8001C070 calls func_8001BF80 with no argument (UB in C, an original bug).",
+    "new_module_reason": "",
+    "open_questions": "Exact purpose of the core2 callers of func_8001BDAC (debug heap viewer vs. defrag driver) not checked."
+  },
+  {
+    "tu": "core1/1E33CF0.c",
+    "summary": "Thin C wrapper around Rare's hand-written inflate (rarezip) routine in the hasm block 1E33E20: decompress src->dst with a work buffer, advance both cursors (dst rounded up to 16 bytes), and expose the decompressor's running CRC1/CRC2 and the last output size.",
+    "suggested_name": "rarezip_wrapper",
+    "targets": [
+      {"module": "bt_rom::compression", "functions": "all", "what": "inflate init, decompress-and-advance, decompressed-data CRC getters"}
+    ],
+    "confidence": "high",
+    "evidence": "Callees func_8001C324/func_8001D1E0/func_8001D30C/func_8001D31C/func_8001D32C live in the hasm segment 0x1E33E20 directly following this TU (baserom.us.yaml); core1/1E319F0.c calls func_8001C1E0 with the comment 'Decompress the overlay's .text section' and then reads func_8001C26C/func_8001C28C as 'checksums'; core2/overlays.c uses func_8001C2AC to decompress an overlay and XORs the header with crc1/crc2; func_8001C1C0 is called once at boot in 1E29B60.c and is listed in crc.c's crc_entries.",
+    "merge_with": [],
+    "rust_notes": "Real decompression lives in assembly (1E33E20); port as a safe inflate implementation (e.g. miniz_oxide/raw deflate) returning (bytes, crc1, crc2). Global D_8007C700 (last size) and the in-place cursor advancing (u8**) become return values.",
+    "new_module_reason": "",
+    "open_questions": "The CRC1/CRC2 algorithm computed inside the asm inflate must be reproduced if overlay header de-obfuscation (core2/overlays.c XOR) or anti-tamper checks are kept."
+  },
+  {
+    "tu": "core1/1E34E70.c",
+    "summary": "printf front-end for the on-screen debug text console: a _Printf output callback that feeds characters into the console buffer, plus console_printf and console_printf_at(x, y, fmt, ...) variants.",
+    "suggested_name": "debug_console_printf",
+    "targets": [
+      {"module": "bt_platform::debug", "functions": "all", "what": "varargs printf into the debug text console"}
+    ],
+    "confidence": "high",
+    "evidence": "func_8001D37C/func_8001D3D8 call libc _Printf with callback func_8001D340, which forwards to func_8001DA00 (console write in 1E34F80.c); func_8001D3D8 first sets cursor via func_8001D9CC. overlays/gz/public.c calls func_8001D3D8(0x22, 0, \"Build: %02d:%02d %02d/%02d/00\", ...) and (0, 0, \"Thread: %s\", ...); 1E35DD0.c crash handler is the other caller.",
+    "merge_with": ["core1/1E34F80.c", "core1/1E35DD0.c", "overlays/gz/public.c"],
+    "rust_notes": "Manual va_list pointer arithmetic (&param_0 + 7 & ~3) disappears; use format_args!/write! into the console buffer.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E34F80.c",
+    "summary": "Framebuffer debug text console: a 30x56 character ring buffer (D_8007D170) with cursor/scroll handling and control codes (\\t, \\n, clear), and a renderer that blits 5x7 RGBA5551 glyphs from a font table (D_8003F778) directly into the framebuffer with D-cache invalidate/writeback; includes colour halving/blending helpers and a visibility toggle.",
+    "suggested_name": "debug_text_console",
+    "targets": [
+      {"module": "bt_platform::debug", "functions": "all", "what": "text console buffer, cursor, glyph blitting into the framebuffer, colour helpers"}
+    ],
+    "confidence": "high",
+    "evidence": "Buffer of 30 rows x 0x38 bytes (bzero 0x690), char filter 0x20..0x7E, codes 9/10/12/13 in func_8001D800; func_8001D6C0 writes 7 rows x 5 u16 pixels per glyph at framebuffer offset (y*0x850 + x*5 + 0x260), using font D_8003F778 with 0x11 as transparent key and func_8001D450 (RGBA5551 halve) as shadow; func_8001DA60 renders into func_80014ED4()/func_80014F00() framebuffer with osInvalDCache/osWritebackDCache; func_8001DC6C toggles D_8007D810 (int index 424 after the buffer), which suppresses func_8001DA60. Called from the crash handler (1E35DD0.c) and overlays/gz/public.c.",
+    "merge_with": ["core1/1E34E70.c", "core1/1E35DD0.c", "overlays/gz/public.c"],
+    "rust_notes": "Global mutable console state -> a struct DebugConsole. Direct framebuffer writes with cache maintenance become drawing into a CPU-side overlay texture; cache ops vanish. The font table D_8003F778 is ROM data (bt_rom boundary) or can be replaced by an embedded own font. func_8001DA58 is an empty stub; func_8001DB90 (cell tint) appears unused.",
+    "new_module_reason": "",
+    "open_questions": "Framebuffer row stride 0x130 u16 implied by the glyph math; unclear whether this console is ever visible in the retail build outside the crash path."
+  },
+  {
+    "tu": "core1/1E357E0.c",
+    "summary": "Thread creation wrappers around osCreateThread that attach Rare's odd-float-register save area to the OSThread and register the thread in a global table indexed by thread id (D_8007D820), plus get_thread(id).",
+    "suggested_name": "thread_registry",
+    "targets": [
+      {"module": "bt_platform::os", "functions": "all", "what": "create thread + register by id, lookup by id"}
+    ],
+    "confidence": "high",
+    "evidence": "osCreateThread call, t->odd_float_save = fp_storage, D_8007D820[id] = t; func_8001DDA4 is commented get_thread; callers are boot/scheduler/idle TUs (1E29B60.c, 1E2B840.c, 1E2C940.c, idle.c, tidy.c, ...) and the crash handler 1E35DD0.c, which iterates ids 0..9 to save and change priorities.",
+    "merge_with": [],
+    "rust_notes": "N64 threads become std threads/tasks or a single-threaded main loop; the id->thread table becomes a registry of JoinHandles or disappears. Odd-float save storage is an N64 FPU (FR=0) quirk and vanishes.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E35DD0.c",
+    "summary": "Crash / fault handler: on a fault, watchdog timeout, scheduler hang or out-of-memory it records the reason, saves all thread priorities, identifies the culprit thread, and starts a high-priority crash thread (id 9) that prints a reason-specific message to the debug console and jumps into the gz debugger overlay; also getters/setters for crash state.",
+    "suggested_name": "crash_handler",
+    "targets": [
+      {"module": "bt_platform::debug", "functions": "all", "what": "crash reason dispatch, crash thread startup, crash message printing, crash state accessors"}
+    ],
+    "confidence": "high",
+    "evidence": "func_8001E5DC(reason) is called with 0 on SCHEDULER_EVENT_FAULT (1E2B840.c), 1 from a scheduler check in 1E2B840.c, 2 from a frame-counter watchdog (counter == 0x258 && func_8001E7C0()==0) in 1E2C940.c, 5 from heap allocation failure (heap.c func_8001A6C0); it uses osGetThreadId/osGetThreadPri/osSetThreadPri, __osFaultedThread/__osRunningThread, creates thread 9 via func_8001DCB0 with entry func_8001E578, which calls func_8001E4B0 (switch on reason -> console messages via func_8001D37C/func_8001D3D8) and then _gzpublic_entrypoint_0 / _gzreg_entrypoint_1 (gz overlay).",
+    "merge_with": ["core1/1E34E70.c", "core1/1E34F80.c", "overlays/gz/public.c", "overlays/gz/reg.c", "overlays/gz/thread.c", "overlays/gz/trace.c"],
+    "rust_notes": "Thread-priority juggling and the dedicated crash thread are N64-specific; in Rust map to a panic hook / error screen with an enum CrashReason {Fault, SchedulerHang, Watchdog, OutOfMemory, ...}. Global struct at D_8007E948 (reason, culprit thread, saved priorities) -> a CrashInfo struct.",
+    "new_module_reason": "",
+    "open_questions": "Message strings (D_80041840 etc.) are in .rodata and not visible in this checkout, so the exact meaning of reasons 3, 4, 6 is unconfirmed; func_8001211C (1E29B60.c) value printed in the default case not identified."
+  },
+  {
+    "tu": "core1/1E36310.c",
+    "summary": "Computes the main heap bounds at boot: heap end = 0x80400000, heap size = 0x2C8800, heap start = end - size, stored in D_8007E990/D_8007E994/D_8007E998.",
+    "suggested_name": "heap_region_setup",
+    "targets": [
+      {"module": "bt_core::memory", "functions": "all", "what": "heap region start/end/size constants"}
+    ],
+    "confidence": "high",
+    "evidence": "func_8001E7E8 is called from boot code 1E29B60.c right before heap_setup(1); func_8001E830 also called from heap.c; D_8007E990 is the heap base used throughout 1E33860.c and heap.c.",
+    "merge_with": ["core1/heap.c", "core1/1E33860.c", "core1/defrag.c", "core1/memory.c"],
+    "rust_notes": "Hard-coded RDRAM addresses vanish; becomes a configurable arena capacity (0x2C8800 bytes) if original out-of-memory behaviour is to be preserved.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/crc.c",
+    "summary": "Anti-tamper code-integrity check: incrementally (one word per call) checksums 8 code regions in RAM, starting at listed function addresses, with Rare's two-accumulator CRC and compares against expected values stored in the ROM build_data segment; on mismatch the game hangs forever.",
+    "suggested_name": "code_integrity_crc",
+    "targets": [
+      {"module": "bt_rom::verify", "functions": "all", "what": "incremental anti-tamper CRC over code regions"}
+    ],
+    "confidence": "high",
+    "evidence": "Named symbols crc_entries/init_crc_check/advance_crc_check/do_crc_check; expected values read via rom_read_word from build_data_ROM_START + offsetof(CrcValues, ...); infinite while(TRUE) on failure; called from boot/main loop in 1E29B60.c.",
+    "merge_with": [],
+    "rust_notes": "It hashes N64 machine code in RAM, which does not exist in a native port; implement as a no-op (or drop) behind bt_rom::verify. If kept for documentation, the CRC step (crc1 += b; crc2 ^= b << (crc1 & 0x17)) is trivially portable.",
+    "new_module_reason": "",
+    "open_questions": "Could arguably be none::matching_artifact since nothing meaningful remains to verify in a native build."
+  },
+  {
+    "tu": "core1/1E36640.c",
+    "summary": "Rare-modified libultra sound player (n_alSndPlayer): sound-state pool and voice event handling (_handleEvent state machine for play/stop/volume/pan/pitch/fx/release), allocation/free of sound states, chained multi-part sound playback by sound id, stop-by-mask, per-channel-group volume table (32 entries, default 0x7FFF), plus the global n_alInit/n_alClose that create the synthesizer.",
+    "suggested_name": "sound_player",
+    "targets": [
+      {"module": "bt_audio::engine::sndplayer", "functions": ["func_8001EB10", "func_8001ED68", "func_8001EE34", "func_800200B8", "func_80020128", "func_800201A4", "func_80020298", "func_8002039C", "func_800205D0", "func_80020738", "func_80020760", "func_80020790", "func_80020A60", "func_80020AD0", "func_80020B90", "func_80020BB8", "func_80020BE0", "func_80020C08", "func_80020C74", "func_80020CA0"], "what": "sound player: init, voice handler, event state machine, sound state alloc/free, play-by-id chain, stop, set param, group volumes"},
+      {"module": "bt_platform::audio_backend", "functions": ["func_80020D80", "func_80020DEC"], "what": "n_alInit / n_alClose: install audio globals and create/delete the synthesizer"}
+    ],
+    "confidence": "high",
+    "evidence": "Structure matches libultra sndplayer.c: player node with handler func_8001ED68 registered via func_800267F0 (alSynAddSndPlayer), event queue at +0x14 (alEvtqNew/PostEvent/NextEvent in 1E3DEF0.c), event types 0x1 PLAY, 0x2/0x400/0x1000 STOP/END, 0x4 PAN, 0x8 VOL, 0x10 PITCH, 0x100 FXMIX, 0x40/0x80/0x200, 0x20 timer with 0x3E80 us; voices via alSynAllocVoice/StartVoiceParams/SetVol/SetPan/SetPitch/SetFXMix/StopVoice/FreeVoice (1E3DEF0/1E3E710/1E3E7E0/1E3E910.c); osSetIntMask(1) critical sections; three lists D_800411D0/D4/D8 (playing head/tail, free). func_80020790 resolves ids via core2/1EC2350.c func_800E9320 (sfx definitions loaded from unknown2_ROM_START) and follows a next-id field to chain sounds; refcounts via func_800E9070/func_800E90A4. Caller core2/1EB5C70.c (game sfx layer) uses func_8001EB10, func_80020790, func_80020C08(types 0x10/8/0x100/4). func_80020D80 sets D_800411F0/D_800411F4 then calls n_alSynNew (func_80020F70), exactly like n_alInit; called from 1E2A0E0.c.",
+    "merge_with": ["core1/1E3DEF0.c", "core1/1E3ECA0.c"],
+    "rust_notes": "Heavy raw-offset access (M2C-style) -> proper SoundState struct; three intrusive linked lists -> Vec/slab with indices; osSetIntMask critical sections -> Mutex or single audio thread; event types -> enum SndEvent; handler function pointer (unk8) -> trait object/enum dispatch. Volume formula vol*vol*sample_vol/16129*groupvol/32767 and 33333-us-per-tick duration must be kept bit-exact for sound parity.",
+    "new_module_reason": "bt_audio::engine (with submodules sndplayer/seqplayer/cseq/evtq) is new: the taxonomy has only game-side sfx/music/voice and the low-level audio_backend; the Rare-modified libultra n_audio player layer (MIDI sequencing, sound player, event queues) needs its own home between them.",
+    "open_questions": "Whether the port should keep libaudio's sound-player semantics (voice stealing, priority) or replace it with a modern mixer; the Rare-specific group-volume table (D_8007EA24) could instead live in bt_audio::sfx."
+  },
+  {
+    "tu": "core1/1E38970.c",
+    "summary": "libultra alLink/alUnlink: insert a node after another and unlink a node in an intrusive doubly-linked list (next/prev).",
+    "suggested_name": "al_link",
+    "targets": [
+      {"module": "bt_core::collections", "functions": "all", "what": "intrusive doubly-linked list insert/remove"}
+    ],
+    "confidence": "high",
+    "evidence": "Exact alLink/alUnlink bodies; callers are only audio TUs (1E2A0E0, 1E36640, 1E38AA0, 1E39CE0, 1E3DEF0, 1E411A0).",
+    "merge_with": [],
+    "rust_notes": "Intrusive raw-pointer lists; in Rust replaced by Vec/VecDeque/slab indices (effectively none::replaced_by_std). Only kept if the audio engine is transliterated with unsafe pointers.",
+    "new_module_reason": "",
+    "open_questions": "Could also be classified none::replaced_by_std; kept under collections because it shapes the audio data structures."
+  },
+  {
+    "tu": "core1/1E389F0.c",
+    "summary": "libultra alHeapInit / alHeapDBAlloc: a bump allocator for the audio heap (base, cur, len, count) that rounds allocations of num*size up to 16 bytes and returns NULL when exhausted.",
+    "suggested_name": "audio_heap",
+    "targets": [
+      {"module": "bt_core::memory", "functions": "all", "what": "audio bump-arena init and allocate"}
+    ],
+    "confidence": "high",
+    "evidence": "Signature (file, line, heap, num, size) matches alHeapDBAlloc; all callers are audio TUs (1E2A0E0, 1E36640, 1E38AA0, 1E39740, 1E39CE0, 1E3EDE0) allocating sound states, voices, event items and reverb buffers.",
+    "merge_with": [],
+    "rust_notes": "Replace with Vec/Box allocations at audio init (or a typed arena); the 16-byte alignment matters only for RSP DMA buffers.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E38AA0.c",
+    "summary": "Rare-modified libultra synthesizer driver core: n_alSynNew (allocates aux buses, physical voices, client list, parameter free list, main-bus FX pull), n_alAudioFrame (run client handlers until the next event time, then build RSP audio command lists in chunks), parameter-block alloc/free, physical-voice collection, time-to-samples conversions, next-client-time search, and Rare's audio output-mode flags (per-bus stereo-reverb / mix flags).",
+    "suggested_name": "synth_driver",
+    "targets": [
+      {"module": "bt_platform::audio_backend", "functions": "all", "what": "synth init, audio frame/command-list generation, param pool, pvoice lists, time conversion, output-mode flags"}
+    ],
+    "confidence": "high",
+    "evidence": "func_80020F70 is called from n_alInit (func_80020D80) and allocates 0x48-byte aux buses, 0xC0-byte pvoices (func_800293B4 init), 0x24-byte param free list and installs func_800272B0 (n_alFxPull) as main-bus handler; func_80021574 loops client handlers via func_80021960 (__nextSampleTime), then calls func_800295D0 per chunk of at most 0xB8 samples and returns command count (bytes>>3) — n_alAudioFrame, called from 1E2A0E0.c; func_80021794/func_800217F4 are __allocParam/__freeParam; func_800218C4 = time*outputRate/1e6 + 0.5 (_timeToSamplesNoRound); func_80021A00/func_80021AD0 set D_8007EA30..35 flags that 1E3EDE0.c reverb (func_800272B0) reads as D_8007EA33[bus]; func_80021A00 is called from 1E2A0E0.c with a game-side mode value.",
+    "merge_with": ["core1/1E3E710.c", "core1/1E3E7E0.c", "core1/1E3E910.c", "core1/1E3ED50.c", "core1/1E3EDE0.c"],
+    "rust_notes": "Global synth singleton D_800411F4 -> owned Synth struct. Output is RSP audio microcode (Acmd) lists; a port either emulates the audio microcode or replaces the frame builder with a native mixer, so this is the main N64-specific audio seam. Function-pointer client handlers -> trait AudioClient.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of output modes 1/3/4 in func_80021A00 (likely stereo/mono/headphones/surround menu options) not confirmed from game-side callers."
+  },
+  {
+    "tu": "core1/1E39740.c",
+    "summary": "Oscillator callbacks for the sequence player (libultra demo-style initOsc/updateOsc/stopOsc): a free-list pool of 0x2C-byte oscillator states supporting tremolo (type 1, sine on volume) and vibrato (type 0x80, sine on pitch in cents), with a pow-by-squaring helper; setup function installs the three callbacks into the sequence-player config.",
+    "suggested_name": "seq_oscillators",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "vibrato/tremolo oscillator pool and callbacks"}
+    ],
+    "confidence": "high",
+    "evidence": "func_80022084 allocates count*0x2C via alHeapDBAlloc, links a free list (D_8007EA40) and stores func_80021C8C/func_80021E1C/func_80022060 into config fields +0x10/+0x14/+0x18 (initOsc/updateOsc/stopOsc slots of ALSeqpConfig); update returns 0x3E80 us and uses func_8001395C (sine) and func_80027170 (cents->ratio); called from music manager core1/1E2E730.c with count 0x30 before creating sequence players.",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"],
+    "rust_notes": "Free-list global pool -> Vec<Osc> with indices; callback function pointers -> a trait or direct method calls on the seqplayer.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c): home for the Rare-modified n_audio sequencing layer.",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E39CE0.c",
+    "summary": "Rare-modified compact MIDI sequence player (n_alCSPlayer): player init, voice handler/event loop, posting the next sequence event, MIDI message handling (note on/off, controllers incl. Rare custom controllers 0xFC-0xFF/0x5B/0x5C/0x1E..., program change, pitch bend) with game callbacks via osSendMesg, tempo meta handling with re-timing of queued note-off events, and tempo/uspt helpers.",
+    "suggested_name": "compact_seq_player",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "compact sequence player core: init, handler, MIDI/meta event processing, tempo"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800221B0 (alCSPNew) allocates 0x38-byte channel states and 0x44-byte voice states, sets uspt 0x1E8, 0x7FFF volume, registers handler func_8002241C via func_80026860 (alSynAddSeqPlayer); func_80022D1C pulls the next event from the cseq parser func_80025084 and dispatches types 1/3/4/0x12-0x14 (AL_SEQ_MIDI_EVT, AL_TEMPO_EVT, AL_SEQ_END_EVT, track end/loop start/end); func_80023008 switches on 0x90/0x80/0xA0/0xB0/0xC0/0xD0/0xE0; func_80024A5C handles meta 0xFF/0x51 and rescales 0x15 (CSP_NOTEOFF) events; osSendMesg to a player queue on note events and controller 0x1E (game-visible music callbacks); called from music manager core1/1E2E730.c.",
+    "merge_with": ["core1/1E39740.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c", "core1/1E411A0.c", "core1/1E42660.c", "core1/1E42810.c"],
+    "rust_notes": "func_80023008 (568 lines) is m2c-quality raw offset code and needs a real struct layout first. osSendMesg callbacks -> channel/callback into bt_audio::music. Intrusive event lists, osSetIntMask critical sections, function-pointer handler -> enums/Vec/single audio thread. Rare's custom MIDI controllers must be documented for music parity.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": "Remaining seqplayer helpers (voice lookup/mapping, vsVol, send-MIDI func_8002ACE0, func_8002ABE0, func_8002A0CC) live in 1E411A0/1E42660/1E42810 (other batches) and should be confirmed to belong here; meaning of each Rare custom controller unknown."
+  },
+  {
+    "tu": "core1/1E3C9C0.c",
+    "summary": "alCSPStop: posts an AL_SEQP_STOPPING_EVT (0x11) to the compact sequence player's event queue.",
+    "suggested_name": "csp_stop",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "sequence player stop API"}
+    ],
+    "confidence": "high",
+    "evidence": "Event type 0x11 posted to evtq at +0x48 via alEvtqPostEvent (func_80026500); called from music manager 1E2E730.c.",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"],
+    "rust_notes": "One-line API wrapper; becomes a method SeqPlayer::stop().",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3CA10.c",
+    "summary": "libultra compact MIDI sequence (alCSeq) parser: init from a compressed-MIDI header (per-track offsets, division), next-event extraction across tracks (meta tempo/EOT/loop start/loop end, running status, note durations), back-reference decompression of the byte stream (0xFE escape), variable-length quantities, marker save/restore, and seeking to ticks or to loop markers.",
+    "suggested_name": "compact_midi_parser",
+    "targets": [
+      {"module": "bt_audio::engine::cseq", "functions": "all", "what": "compact MIDI sequence parsing, markers, seeking"}
+    ],
+    "confidence": "high",
+    "evidence": "Code is a near-verbatim alCSeqNew/alCSeqNextEvent/__alCSeqNextDelta/__getTrackByte/__readVarLen/alCSeqSetLoc/alCSeqGetLoc/alCSeqNewMarker plus a Rare loop-marker scan (func_8002597C on AL_CSP_LOOPSTART 0x13); constants 0xFF/0x51/0x2F/0x2E/0x2D/0xFE; called from 1E39CE0.c (func_80025084) and music manager 1E2E730.c (func_80024EE0 with sequence data from func_800D674C).",
+    "merge_with": [],
+    "rust_notes": "Pure parsing over a byte buffer: ideal for safe Rust (slice + cursor indices instead of u8* curLoc/curBUPtr). Note the loop-end handler writes the loop counter back into the sequence data buffer (in-place mutation) - needs a mutable copy of the sequence.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c); cseq is format parsing tied to the sequence player. Could alternatively go to bt_assets::sound.",
+    "open_questions": "Whether the format-parsing part should live in bt_assets::sound instead; it is tightly coupled to seqplayer runtime state, so kept in engine."
+  },
+  {
+    "tu": "core1/1E3D9B0.c",
+    "summary": "Compact sequence player API wrappers: set sequence (event 0xD), set volume (0xA), play (0xF), each posted to the player's event queue.",
+    "suggested_name": "csp_api_seq_vol_play",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "alCSPSetSeq / alCSPSetVol / alCSPPlay"}
+    ],
+    "confidence": "high",
+    "evidence": "Event types 0xD/0xA/0xF match AL_SEQP_SEQ_EVT/AL_SEQP_VOL_EVT/AL_SEQP_PLAY_EVT, posted via func_80026500 to evtq at +0x48; all three called from 1E2E730.c music manager.",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"],
+    "rust_notes": "Trivial methods on SeqPlayer.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3DAA0.c",
+    "summary": "Compact sequence player API wrappers: set channel FX mix (MIDI CC 0x5B), set channel CC 0x5C (Rare use), and a Rare-specific event 0x18 carrying two floats.",
+    "suggested_name": "csp_api_channel_ctrl",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "alCSPSetChlFXMix-style wrappers and Rare event 0x18"}
+    ],
+    "confidence": "high",
+    "evidence": "Posts AL_SEQP_MIDI_EVT (2) with status 0xB0 and controller 0x5B / 0x5C, and type 0x18 with two f32; func_80025FE0 called from 1E2E730.c.",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"],
+    "rust_notes": "Trivial methods on SeqPlayer.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": "Semantics of event 0x18 (two floats, maybe tempo/pitch scale) not traced into func_8002241C."
+  },
+  {
+    "tu": "core1/1E3DBE0.c",
+    "summary": "alCSPGetTempo: returns microseconds-per-tick divided by the sequence's quarter-notes-per-tick, or 0 without a target sequence.",
+    "suggested_name": "csp_get_tempo",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "tempo query"}
+    ],
+    "confidence": "high",
+    "evidence": "seqp->target (+0x18) NULL check, uspt (+0x24) / target->qnpt (+0x8) exactly like alCSPGetTempo; called from music manager 1E2F380.c.",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"],
+    "rust_notes": "Trivial getter.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3DC30.c",
+    "summary": "Rare extensions of the sequence player: reset channel mask and per-channel state bytes, and helpers that send Rare-custom MIDI controller messages (0xFC, 0xFF, 0x41) to a channel via the send-MIDI routine.",
+    "suggested_name": "csp_rare_channel_ctrl",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "channel state reset and custom controller senders"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_80026100 is called from alCSPNew (func_800221B0) and sets mask +0x30 = -1 and channel bytes +9/+0xA = 0xFF for each 0x38-byte channel; others call func_8002ACE0(seqp, 0, 0xB0, chan, ctrl, val) (alCSPSendMidi-like, 1E42810.c); func_80026238/func_800262DC are called from music manager 1E2F380.c in a per-channel loop (channel volume/fade).",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DE60.c"],
+    "rust_notes": "Small methods; custom controller numbers should become named constants once their effect in func_80023008 is understood.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": "Exact meaning of controllers 0xFC/0xFF/0x41 (likely per-channel volume/mute used for dynamic music layering)."
+  },
+  {
+    "tu": "core1/1E3DE60.c",
+    "summary": "alCSPSetTempo: posts a meta tempo event (0xFF 0x51 with 24-bit microseconds-per-quarter) to the sequence player's event queue.",
+    "suggested_name": "csp_set_tempo",
+    "targets": [
+      {"module": "bt_audio::engine::seqplayer", "functions": "all", "what": "tempo setter"}
+    ],
+    "confidence": "high",
+    "evidence": "Event type 7 (AL_SEQP_META_EVT) with status 0xFF, type 0x51, three tempo bytes; called from music manager 1E2F380.c.",
+    "merge_with": ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c"],
+    "rust_notes": "Trivial method.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3DEF0.c",
+    "summary": "Mixes two libultra audio pieces: the audio event queue (alEvtqNew, alEvtqNextEvent, alEvtqPostEvent with delta-time ordering, alEvtqFlushType) and synthesizer client/voice management (three alSynAddPlayer variants pushing a client onto the synth's list, alSynAllocVoice with priority-based voice stealing, and _allocatePVoice).",
+    "suggested_name": "audio_evtq_and_voice_alloc",
+    "targets": [
+      {"module": "bt_audio::engine::evtq", "functions": ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0"], "what": "delta-time ordered event queue shared by sound and sequence players"},
+      {"module": "bt_platform::audio_backend", "functions": ["func_80026780", "func_800267F0", "func_80026860", "func_800268D0", "func_80026AA4"], "what": "synth client registration, voice allocation/stealing"}
+    ],
+    "confidence": "high",
+    "evidence": "Event queue: free/alloc lists of items {link, delta, 16-byte event}, 0x7FFFFFFF post-at-end, osSetIntMask critical sections, bcopy of events; used by 1E36640 (sndplayer), 1E39CE0 and API wrappers (seqplayer), 1E411A0, 1E42810. Synth part: three identical functions push a node onto D_800411F4->head with the current time (alSynAddPlayer copies; func_800267F0 used by sndplayer, func_80026860 by seqplayer); func_800268D0 sets priority/fxbus, steals a voice by queuing type 0xB (volume 0 over 0x170) and 0xF (stop) param events after 0x228 us, exactly like alSynAllocVoice; func_80026AA4 picks from pFreeList/pLameList or lowest-priority allocated voice.",
+    "merge_with": ["core1/1E36640.c", "core1/1E39CE0.c"],
+    "rust_notes": "Event queue -> BinaryHeap/VecDeque of (delta, enum Event); interrupt masking -> Mutex or audio-thread ownership. Three identical add-player copies collapse into one function.",
+    "new_module_reason": "bt_audio::engine::evtq is part of the new bt_audio::engine module (see core1/1E36640.c).",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3E710.c",
+    "summary": "alSynSetVol: allocates a synth parameter block and queues an AL_FILTER_SET_VOLUME (0xB) update with target volume and ramp time (converted to samples) on the voice's physical voice.",
+    "suggested_name": "syn_set_vol",
+    "targets": [
+      {"module": "bt_platform::audio_backend", "functions": "all", "what": "voice volume ramp"}
+    ],
+    "confidence": "high",
+    "evidence": "Uses __allocParam (func_80021794), time = synth curTime (+0x1C) + pvoice offset (+0x88), type 0xB, _timeToSamples (func_80021928), and the pvoice param handler func_8002B684(pv, 3, evt) (AL_FILTER_ADD_UPDATE); called by sndplayer, seqplayer and 1E411A0.",
+    "merge_with": ["core1/1E38AA0.c", "core1/1E3E7E0.c", "core1/1E3E910.c", "core1/1E3ED50.c", "core1/1E3EDE0.c"],
+    "rust_notes": "Becomes Voice::set_volume(vol, ramp).",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3E7E0.c",
+    "summary": "alSynStartVoiceParams: queues an AL_FILTER_START_VOICE_ALT (0xD) update carrying wavetable, pitch, volume, pan, fx mix, ramp time, etc. for a voice.",
+    "suggested_name": "syn_start_voice_params",
+    "targets": [
+      {"module": "bt_platform::audio_backend", "functions": "all", "what": "start voice with full parameter set"}
+    ],
+    "confidence": "high",
+    "evidence": "Param block type 0xD with fields pitch (f32), vol, pan, fxmix, unity/priority bytes, wavetable pointer, ramp converted via func_80021928; posted with func_8002B684(pv, 3, evt); called from sndplayer (1E36640 _handleEvent PLAY) and seqplayer (1E39CE0).",
+    "merge_with": ["core1/1E38AA0.c", "core1/1E3E710.c", "core1/1E3E910.c", "core1/1E3ED50.c", "core1/1E3EDE0.c"],
+    "rust_notes": "Becomes Voice::start(params struct).",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3E910.c",
+    "summary": "Remaining synth voice parameter setters: alSynSetPan (0xC), alSynSetPitch (7), alSynSetFXMix (0x10), alSynStopVoice (0xF) and alSynFreeVoice (type 0 + return physical voice to the free list).",
+    "suggested_name": "syn_voice_params",
+    "targets": [
+      {"module": "bt_platform::audio_backend", "functions": "all", "what": "voice pan/pitch/fxmix/stop/free"}
+    ],
+    "confidence": "high",
+    "evidence": "Same param-block pattern as 1E3E710/1E3E7E0 with types 0xC/7/0x10/0xF/0; func_80027090 additionally calls _freePVoice (func_80021884); used by sndplayer and seqplayer.",
+    "merge_with": ["core1/1E38AA0.c", "core1/1E3E710.c", "core1/1E3E7E0.c", "core1/1E3ED50.c", "core1/1E3EDE0.c"],
+    "rust_notes": "Becomes methods on Voice; the param free list becomes a Vec of pending updates.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3ECA0.c",
+    "summary": "alCents2Ratio (pitch ratio from cents by exponentiation by squaring with 2^(1/1200) bases) and n_alSynDelete (clears the synth client list).",
+    "suggested_name": "cents_to_ratio_syn_delete",
+    "targets": [
+      {"module": "bt_audio::engine", "functions": ["func_80027170"], "what": "cents -> frequency ratio helper shared by sndplayer, seqplayer, oscillators"},
+      {"module": "bt_platform::audio_backend", "functions": ["func_80027200"], "what": "synth delete (head = NULL)"}
+    ],
+    "confidence": "high",
+    "evidence": "func_80027170 matches alCents2Ratio (positive/negative base constants D_80041CD0/D4); called by 1E36640 (pitch), 1E39740 (vibrato), 1E39CE0. func_80027200 writes 0 to the first word of the synth (D_800411F4) and is called only from n_alClose (func_80020DEC).",
+    "merge_with": ["core1/1E36640.c"],
+    "rust_notes": "func_80027170 = 2f32.powf(cents/1200.0) but the squaring loop must be kept if bit-exact float results matter.",
+    "new_module_reason": "bt_audio::engine is new (see core1/1E36640.c).",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3ED50.c",
+    "summary": "n_alSynAllocFX: creates the reverb/effect unit for aux bus idx and returns it.",
+    "suggested_name": "syn_alloc_fx",
+    "targets": [
+      {"module": "bt_platform::audio_backend", "functions": "all", "what": "allocate FX unit for an aux bus"}
+    ],
+    "confidence": "high",
+    "evidence": "Calls func_80028DF0 (alFxNew in 1E3EDE0.c) with &synth->auxBus[idx].fx (stride 0x48, field +0x24); called only from n_alSynNew (func_80020F70) when cfg fx flag for the bus is set.",
+    "merge_with": ["core1/1E38AA0.c", "core1/1E3EDE0.c"],
+    "rust_notes": "Trivial; folds into Synth::new.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E3EDE0.c",
+    "summary": "Rare-modified libultra reverb/effects unit (n_reverb): FX pull that emits RSP audio commands (mix/clear/move) for multi-tap delay lines with feed-forward/feedback coefficients, optional modulated resampling and low-pass filters, stereo-reverb mode per bus; FX parameter setter, delay buffer load/save/filter helpers, LFO, low-pass and biquad coefficient computation, alFxNew from preset tables, and physical-voice (envmixer/resampler/loader) initialisation; also contains a semitone/cents ratio helper used by the sequence player.",
+    "suggested_name": "reverb_fx",
+    "targets": [
+      {"module": "bt_platform::audio_backend", "functions": ["func_800272B0", "func_80027AF0", "func_80028010", "func_80028328", "func_80028520", "func_800286FC", "func_800287FC", "func_800288C0", "func_80028A24", "func_80028C04", "func_80028DF0", "func_800293B4"], "what": "reverb/FX DSP command generation, FX params, filters, FX/pvoice construction"},
+      {"module": "bt_audio::engine::seqplayer", "functions": ["func_80028B74"], "what": "pitch ratio helper (pow by squaring) used only by the sequence player"}
+    ],
+    "confidence": "high",
+    "evidence": "CMD_MIX/CMD_CLEAR/CMD_MOVE macros, osVirtualToPhysical, DMEM addresses 0x7C0/0x930/0x4E0/0x650, section_count/delay[] with input/output/fbcoef/ffcoef/gain/rsinc/lp (ALDelay layout); func_80027AF0 switch on param&7 (AL_FX_SET_* params) called from 1E411A0.c; func_80028DF0 reads preset table D_80041268 or custom (type 6) table (alFxNew); func_800293B4 is invoked per pvoice from n_alSynNew; reads D_8007EA33[bus] (output-mode flags from 1E38AA0.c); func_80028C04 (filter coefficients) also used by 1E43D60.c and 1E44B60.c (22050 Hz); func_80028B74 is only called from 1E39CE0.c.",
+    "merge_with": ["core1/1E38AA0.c", "core1/1E3E710.c", "core1/1E3E7E0.c", "core1/1E3E910.c", "core1/1E3ED50.c"],
+    "rust_notes": "Generates RSP audio microcode; a native port either emulates these ABI commands or reimplements the reverb directly on f32/i16 buffers (DSP code, safe Rust). Constant 173123.404906676 and fixed-point coefficients must be preserved for faithful sound. Preset tables are code-side data (not ROM assets).",
+    "new_module_reason": "",
+    "open_questions": "Exact role of the 1E43D60/1E44B60 callers of func_80028C04 (Rare per-voice filters?) not examined."
+  }
+]

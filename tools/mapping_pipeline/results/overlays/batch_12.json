@@ -1,0 +1,634 @@
+[
+ {
+  "tu": "overlays/ch/dummyjigsaw.c",
+  "summary": "A decorative 'dummy' Jiggy actor: it spins about Y (230 deg/s), randomly emits twinkle sparkles (fxtwinkle 0x9E2) around itself when visible, and deletes itself when touched (message 0x3E) if its 'collectable' bit is set. It does not touch the jiggy registry or flags, so it is a prop jiggy (cutscene/showcase), not a real collectible.",
+  "suggested_name": "dummy_jiggy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::dummy_jiggy",
+    "functions": "all",
+    "what": "spinning, twinkling prop jiggy that vanishes on touch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only 3 functions. Update func_80800000 calls func_800D8FF8 (delta time, 1EB2840), RNG func_800DC0C0/func_800DC178 (1EB5980), func_80103DFC (actor centre, 1EDCA30) and _fxtwinkle_entrypoint_2(pos, 0x9E2). Message handler: 0x3E + unk64_20 -> func_800FFA88 (actor delete, 1ED8C80). No map id, flag or func_800D0xxx (collectible registry 1EA9160) calls; no callers from other TUs.",
+  "merge_with": [],
+  "rust_notes": "Trivial actor kind: update + message handler. func_800136E4 (core1 angle wrap, unresolved) maps to bt_core::math angle normalisation.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Where the dummy jiggy is placed is unknown (no map check in the TU; placement comes from level setup data). It may share model/visuals with the real jiggy actor, so it could become a 'display only' variant of the jiggy collectible."
+ },
+ {
+  "tu": "overlays/ch/eato.c",
+  "summary": "Cheato, the spell book NPC: he plays his music theme when the player is near, talks (intro, code-chamber clue), trades 5 Cheato Pages (item 0x4A) for each of the 5 cheats he gives, and opens a gcnewoption list menu that shows the cheats already given (on/off state and value from the cheat table). The dialog camera is driven through capod/gcdialogcamera.",
+  "suggested_name": "cheato",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::cheato",
+    "functions": "all",
+    "what": "Cheato NPC: dialog tree, page-for-cheat exchange, list of granted cheats"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Inventory item 0x4A (Cheato pages) read via func_800D1A04 / func_800D1824 (1EAAD80 inventory counters); pages>=5 and func_80800BB8 (first cheat 1..5 not yet unlocked, func_800D3DD0) decide dialogs 0x1144/0x1145/0x1147; func_800D3EF4 unlocks cheat n and returns text 0x114A+n (1EAD6C0 = subsystems::cheats). Flag 0x69 FLAG_069_FTT_CHEATO_CODE_CHAMBER_CLUE_GIVEN set via func_800DA544/read via func_800DA298 (1EB3750). Music track 0x44 faded in/out by func_800FC63C/func_800FCAE0 (1ED4E30 music) when player within 0x2EE units (func_8010CAC0, 1EE5DF0). Menu via _gcnewoption_entrypoint_* (0..40), header text 0x1849. subaddieitem entrypoints 0..3 (taking items), subaddiedialog_entrypoint_11 (start dialog), _sudeflect_entrypoint_0 (push player away, radius 150).",
+  "merge_with": [],
+  "rust_notes": "Dialog-reply dispatch (func_80800434, keyed by text id 0x1142..0x115E) becomes a match on a TextId enum. The actor sub-state (unk70_10: 1 idle, 3 give item, 4 open menu, 5 menu running, 6 close) becomes an enum. The cheat-list builder (func_808008B8..func_80800C0C) is the same pattern as in eatomenu.c; both should call a shared CheatMenu helper in subsystems::cheats instead of duplicating it. _gcnewoption entrypoints become a typed OptionMenu API.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World is inferred, not checked in code: the TU tests no map id. The flags named after the MT Code Chamber (0x69, 0x6A, 0xD3) and community knowledge put Cheato in Mayahem Temple's Code Chamber (MAP_BC_MT_CODE_CHAMBER), but this should be confirmed from the level setup data. func_80800C64 / message 0x57 return values (1/2) for the dialog camera are not fully understood."
+ },
+ {
+  "tu": "overlays/ch/eatomenu.c",
+  "summary": "The Code Chamber cheat menu podium: when the player presses the button near it (first time with an intro dialog, flag 0xD3), it opens a gcnewoption toggle list of all known cheats (ids 1..12 that are unlocked or entered) where each cheat can be switched on/off; toggling writes the cheat 'active' state and re-applies inventory capacities.",
+  "suggested_name": "cheat_menu",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cheats::menu",
+    "functions": "all",
+    "what": "in-world cheat toggle menu (podium actor + option list)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flag 0xD3 = FLAG_0D3_FTT_CHEATO_CODE_CHAMBER_MENU (gameflags.h) chooses _subaddiedialog_entrypoint_2 vs _5 and is set after the first use; dialog 0x1149 when no cheat is known. Loops over cheat ids 1..12 with func_800D3DD0/func_800D3E14/func_800D3E40/func_800D3FC0 and writes func_800D3F58(id, on/off), then func_800D3FD4(1) to re-apply capacities - all in core2/1EAD6C0.c (bt_game::subsystems::cheats). Menu via _gcnewoption_entrypoint_* with header text 0x1848; input check func_80090178(0xFFFEFFFF) (1E691A0 player api).",
+  "merge_with": [],
+  "rust_notes": "The podium itself is a tiny actor; the real content is a CheatMenu view over the cheat table. Put both under subsystems::cheats (next to the core cheat table) and let Cheato's 'granted cheats' list reuse the same builder. The option-row text index formulas (count*3+4 / +5 / i*3+3) are text-table offsets and should become explicit lookups.",
+  "asm_only_functions": [],
+  "new_module_reason": "subsystems::cheats is a single core TU today; a 'menu' leaf keeps the UI side apart from the cheat table logic.",
+  "open_questions": "It is not proven that this actor is placed only in the Code Chamber (no map check); the flag names suggest so. func_8080052C has a dead 'new_var = 0' before case 2 (matching artefact): the func_80101FDC(…,5) call in case 2 may get a NULL actor in the original - check the asm before porting."
+ },
+ {
+  "tu": "overlays/ch/eatopage.c",
+  "summary": "The Cheato Page collectible: it spins, becomes collectable once flag 0x666 is clear, and on touch it sparkles, adds one page to the inventory (item 0x4A), marks its registry entry (category 4) collected, plays the jingle, shows the 'first pages' dialog when the 5th page is counted, and then either vanishes or (if a dialog/tutorial is due) flies to the player in a short cutscene before deleting itself.",
+  "suggested_name": "cheato_page",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::cheato_page",
+    "functions": "all",
+    "what": "Cheato Page pickup actor"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D1844(0x4A) adds inventory item 0x4A (1EAAD80); func_800D0BD4(index, 4) marks collectible category 4 (25 entries) in the registry 1EA9160 and func_800D035C(4) counts them (==5 -> dialog 0x114A). Music/jingle ids 0x72/0x77 via func_800FC660 (1ED4E30). Flags: gameflags.h has 25 FLAG_2DB..FLAG_2F3_CHEATO_PAGE_<world>_* entries in every world, FLAG_067_FTT_ITEM_CHEATO_PAGE (func_800DA9E4(0x67,1) first-time check), FLAG2_666 gates collision. Cutscene end via _glcutDll_entrypoint_6(0xAD,1); player lock via func_800F82D4 (1ECE0B0).",
+  "merge_with": [
+   "core2/1EA9160.c"
+  ],
+  "rust_notes": "A collectible kind like jiggies/honeycombs: becomes an impl of the collectible trait with category 4 and inventory item CheatoPage. The actor+0x50 word holds the registry index (set by message 0x13). D_80800378 is a one-entry table of indices that skip the fly-to-player sequence.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_808002A0 (draw) and the exact meaning of FLAG2_666 (named UNK) are not confirmed; the 1-entry skip table D_80800378 is data that is not in the source."
+ },
+ {
+  "tu": "overlays/ch/eel.c",
+  "summary": "An electric eel enemy that swims around a home point inside its water zone, periodically electrifies (spark beams between two bones, light glow, loop sound), and hurts the player on contact; it reacts differently to the Submarine form (transformation 0xC) and can be stunned or killed by hits (0x3F/0x40).",
+  "suggested_name": "electric_eel",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::electric_eel",
+    "functions": "all",
+    "what": "electric eel AI, spark effects, damage handling"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8008FD48()==12 / 0xC = TRANSFORM_C_SUB (transformations.h) in func_80801200 and the touch handler (func_800904C8(0x54) vs func_80090460(0xF)); the Submarine exists only in JRL. Home zone via func_800CC338/func_800CC63C (1EA5180 zone_bounds) using the actor's zone/section bitfields at +0x70. Sparks: func_800B53A4 + func_800BABB8/func_800BA3FC(…,0x9E7)/func_800BA1D0 (particle emitter 1E93440) between bones func_800DBEFC; light via func_800C8A98/C8E54/C8FB0 (1EA1DA0); tint func_800DF5D8 (1EB5E70) when charged. Uses su/baddie/joy and audioloop.",
+  "merge_with": [],
+  "rust_notes": "States (unk70_10 1..12) -> enum; the 'charged' bit unk64_19 toggles randomly. The big movement function func_8080031C is still asm. The 6x9 float table in local data (func_80800000) is a per-segment motion buffer (probably body wave) - port as a fixed array.",
+  "asm_only_functions": [
+   "func_8080031C_cheel"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_8080031C_cheel (about 2.8 KB, the main swim/steer routine) is NOT YET DECOMPILED: its exact steering and bounds behaviour is unknown. World assignment rests on the Submarine check only; the eel may also appear elsewhere (no map id checked)."
+ },
+ {
+  "tu": "overlays/ch/egg/normal.c",
+  "summary": "Blue (normal) egg projectile: actor 0x15A, shot from the beak or laid from the rear, leaves a random blue sparkle trail (fxegg 1/2, or 7/8 with velocity when flagged) and breaks on impact via the shared egg code.",
+  "suggested_name": "normal",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::normal",
+    "functions": "all",
+    "what": "Blue (normal) egg projectile"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Constructors cheggnormal_entrypoint_1/_2 call _suegg_entrypoint_11(0x15A,...) and _sueggmove_entrypoint_5/6/7/10 (shared egg physics); only caller overlays/ba/egg/setup.c. Update func_80800194 is the shared two-state egg update (suegg 8/12/13/14/16/23, sueggmisc_1). func_800F693C(player) picks a flag variant (possibly Kazooie solo).",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/egg/fire.c",
+  "summary": "Fire egg projectile: actor 0x15B with a flame trail (fxegg 3, skipped on odd frames via func_8001210C(1)); on impact it calls the shared egg burn/impact routine with its own data table (D_808003B0).",
+  "suggested_name": "fire",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::fire",
+    "functions": "all",
+    "what": "Fire egg projectile"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_suegg_entrypoint_11(0x15B,...) in both constructors; func_80800228 -> _suegg_entrypoint_5 + _suegg_entrypoint_21(actor, D_808003B0). Caller overlays/ba/egg/setup.c.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/egg/ice.c",
+  "summary": "Ice egg projectile: actor 0x15C with a random two-sprite frost trail (fxegg 1/2) and the shared egg update/impact.",
+  "suggested_name": "ice",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::ice",
+    "functions": "all",
+    "what": "Ice egg projectile"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_suegg_entrypoint_11(0x15C,...); same update body as normal.c; caller overlays/ba/egg/setup.c.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": "The freezing effect on hit is not in this TU (it must come from the actor id in the damage code, 1EE27C0 freeze reaction, or su/egg)."
+ },
+ {
+  "tu": "overlays/ch/egg/golden.c",
+  "summary": "Golden egg projectile (cheat egg): actor 0x15F with a gold trail (fxegg 6, only when fewer than 3 views are active) and a bounce sound on ground contact.",
+  "suggested_name": "golden",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::golden",
+    "functions": "all",
+    "what": "Golden egg projectile (cheat egg)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_suegg_entrypoint_11(0x15F,...); func_800A946C()<3 (1E82660 player view slots) gates the trail in split screen; func_800C4140(0x7FEBBC18, pos, ...) sfx on _sueggmove_entrypoint_3 (bounce). Caller overlays/ba/egg/setup.c.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": "The golden egg effect (damage / cheat link) is not in this TU."
+ },
+ {
+  "tu": "overlays/ch/egg/grenade.c",
+  "summary": "Grenade egg projectile: actor 0x15D with an aimed trail (fxegg 5 + suegg_20 direction); on impact it is replaced by an egg explosion (cheggsplode) through a deferred spawn (chbaddiesetup_entrypoint_1).",
+  "suggested_name": "grenade",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::grenade",
+    "functions": "all",
+    "what": "Grenade egg projectile"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_suegg_entrypoint_11(0x15D,...); chegggrenade_entrypoint_0 -> _cheggsplode_entrypoint_1(&actor, player, _gcegg_entrypoint_0(id)) + _suegg_entrypoint_4; scheduled through _chbaddiesetup_entrypoint_1 from the update. Caller overlays/ba/egg/setup.c.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c",
+   "overlays/ch/egg/splode.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/egg/proximity.c",
+  "summary": "Proximity egg (mine): actor 0x160 laid on the ground; it lands, arms, waits for a player/actor to come near (with rumble via bamotor), then explodes through cheggsplode; it can be detonated or removed by messages (0x40 explode, 0x4F remove, 0x45/0x78).",
+  "suggested_name": "proximity",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::proximity",
+    "functions": "all",
+    "what": "Proximity egg (mine)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Constructor cheggproximity_entrypoint_1: _suegg_entrypoint_11(0x160,...), yaw from func_80013B7C(x,z); 6-state update func_80800330 (1/2 flying, 3/4 landing timers, 5 armed, 6 explode -> _chbaddiesetup_entrypoint_1(_cheggproximity_entrypoint_2)); player queries 1ECE0B0 (func_800F5898/F5A00/F6438/F6CC8), _bamotor_entrypoint_0 (rumble), draw via _subaddiedraw25d_entrypoint_1. Caller overlays/ba/egg/setup.c.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c",
+   "overlays/ch/egg/splode.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": "func_80013B7C (core1, atan2-like) is unresolved; func_80800874 (61 lines, detection) uses player hit tests whose semantics are only partly known."
+ },
+ {
+  "tu": "overlays/ch/egg/clockwork.c",
+  "summary": "Clockwork Kazooie egg: actor 0x15E fired by the player (or by baby Kazooie); while flying it keeps a 3-point position history; on landing it hands control to a Clockwork Kazooie player (func_800F7BC8/func_800F7CF4 with forms 0x4C/0x4D) or, on message/timeout, explodes with particles, a light and an egg explosion (entrypoint_3 -> cheggsplode).",
+  "suggested_name": "clockwork",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::clockwork",
+    "functions": "all",
+    "what": "Clockwork Kazooie egg"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_suegg_entrypoint_11(0x15E,...); func_8001B668(0,0x24)/func_8001B798/func_8001B754 (core1 movable handle table) allocate the 3x vec3 history; func_800F6DE0 checks a valid spawn point; func_80108B04 (1EE1510) dispatches the result; explosion entrypoint_3 = func_800C9C70 (light, 1EA1DA0) + 4x func_800BBCB8 particle bursts + _chbaddiesetup_entrypoint_6(_cheggclockwork_entrypoint_2) -> _cheggsplode_entrypoint_2(..., 5, ...). Callers: overlays/ba/egg/setup.c (_1) and overlays/bs/babykaz.c (_3).",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c",
+   "overlays/ch/egg/splode.c"
+  ],
+  "rust_notes": "All seven egg kinds share one state machine from su/egg + su/eggmove (state 1 = laid from the rear, state 2 = fired from the beak; entrypoint_1/_2 are the two spawn constructors called from ba/egg/setup.c). In Rust: one Egg actor with an EggKind enum and a per-kind table (actor id, scale 0.134/0.25, gravity, trail effect, impact action) instead of seven overlays; the per-kind leaf only keeps the trail/impact hooks. The trail timer loop (local+0x28 countdown, rate from func_800F10B4 on age) is identical in all kinds and belongs in the shared module. The handle-table history becomes a plain [Vec3; 3] in the egg's data.",
+  "asm_only_functions": [],
+  "new_module_reason": "player::abilities has no egg submodule yet; the egg projectiles are actor kinds owned by the egg ability (ba/egg/*), so they get an 'eggs' subtree with a shared base (su/egg, su/eggmove, su/eggmisc).",
+  "open_questions": "Which player form ids 0x4C/0x4D stand for (Clockwork Kazooie spawn vs. camera) is inferred, not verified."
+ },
+ {
+  "tu": "overlays/ch/egg/splode.c",
+  "summary": "Egg explosion actor 0x2B2 used by grenade, proximity and clockwork eggs: it grows a blast sphere over ~0.45 s, spawns smoke/fire particles, a light and camera shake + rumble, damages actors in the radius (func_80109C4C) and, in multiplayer-type mode 3, hurts other players in range with knockback.",
+  "suggested_name": "egg_explosion",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::explosion",
+    "functions": "all",
+    "what": "blast sphere actor shared by the explosive eggs"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Spawned by cheggsplode_entrypoint_1/_2 (callers: ch/egg/grenade.c, ch/egg/proximity.c, ch/egg/clockwork.c) via func_801084B0/func_80108474(0x2B2, ...). Radius 190/250 (func_80800548, bigger when func_800F693C) or 350 for kind 6. func_800D3948 (game mode 3, 1EAD060) gates player damage; player loop func_8010CCE0/func_8010CCEC (1EE5DF0 iterator) + func_800F7A7C (hurt player). func_80109C4C (1EE27C0 area hit); camera shake func_800E1610 (1EBAA10); rumble func_800187B4 (core1 1E2F380); light via 1EA1DA0 + _chlightfader_entrypoint_1.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c",
+   "overlays/su/eggmisc.c",
+   "overlays/ch/egg/grenade.c",
+   "overlays/ch/egg/proximity.c",
+   "overlays/ch/egg/clockwork.c"
+  ],
+  "rust_notes": "Kinds 4/5/6 (grenade/clockwork/proximity) become an enum field instead of an s16. The 'hit players' iterator becomes an iterator over world.players. Keep the float literal 2.2222223 (= 1/0.45) for timing equivalence.",
+  "asm_only_functions": [],
+  "new_module_reason": "The explosion is part of the egg ability family; it lives next to the egg kinds that spawn it.",
+  "open_questions": "func_800D3948 is assumed to be the multiplayer/mode-3 test (from 1EAD060); the message 0x9F/0x95 semantics are only partly known."
+ },
+ {
+  "tu": "overlays/ch/electricfence.c",
+  "summary": "Electric fence actor (with crackling loop sound and random spark arcs across its bounding box) that shocks the player on contact; it switches itself off at the Saucer of Peril map. Its two entrypoints are a shared 'electric zap' effect (spark bursts, sound, fading light) and a spark-arc particle helper used by about nine other actors (GI robots, Weldar, CK doors, Area 51 gate).",
+  "suggested_name": "electric_fence",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::electric_fence",
+    "functions": [
+     "chelectricfence_entrypoint_0",
+     "func_8080000C_chelectricfence",
+     "func_80800060_chelectricfence",
+     "func_8080010C_chelectricfence"
+    ],
+    "what": "the fence actor: init, update, hit/visibility messages"
+   },
+   {
+    "module": "bt_game::subsystems::effects::electric_sparks",
+    "functions": [
+     "chelectricfence_entrypoint_1",
+     "chelectricfence_entrypoint_2"
+    ],
+    "what": "reusable zap burst (particles+sfx+light) and spark arc between two box corners"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EA05C()==0x124 = MAP_124_WW_SAUCER_OF_PERIL (maps.h) disables the fence there. entrypoint_1 callers: ch/area51gate.c, cablespark.c, cauldronenergybars.c, cauldronentrydoor.c, digger/boss.c, digger/bossbattery.c, factory/robot.c, klungo/doors.c, weldarboss.c; entrypoint_2 callers: area51gate.c, cauldronentrydoor.c. Effects: func_800BBCB8 (particle bursts), func_800B5BE4/func_800BABB8/func_800BA930 (emitters, 1E8F430/1E93440), func_800C8A98/C8E84/C8E54 + _chlightfader (1EA1DA0 light). Message 0x95 sets collidable only when the player is active and lacks flag 0x8000.",
+  "merge_with": [],
+  "rust_notes": "Split: the fence actor is an interactable; the zap/arc helpers are an effect service called directly by many actors (in Rust plain functions taking a position/box, not overlay entrypoints).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The fence's main placement world is inferred from the 0x124 check and the Area 51 gate users (Witchyworld); it may also be used in other maps. Flag 0x8000 tested on the player (func_800F64A4) is not named."
+ },
+ {
+  "tu": "overlays/ch/evilmumbo.c",
+  "summary": "Mingy Jongo, the Cloud Cuckooland boss disguised as Mumbo ('evil Mumbo'): intro dialog and reveal, then a multi-phase fight in the CCL Mumbo skull where the robot fires homing spells, takes hits, loses parts (exploder), and finally explodes and drops jiggy 0x47; supports boss retry and the replay game mode. The TU also holds three helper actors: the homing spell projectile, a flag-driven moving prop of the arena, and a flash/glow effect attached to the boss.",
+  "suggested_name": "mingy_jongo",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::mingy_jongo",
+    "functions": [
+     "func_80800000_chevilmumbo",
+     "func_80800098_chevilmumbo",
+     "func_808000BC_chevilmumbo",
+     "func_80800144_chevilmumbo",
+     "func_808001F4_chevilmumbo",
+     "func_80800290_chevilmumbo",
+     "func_80800300_chevilmumbo",
+     "func_80800354_chevilmumbo",
+     "func_808003DC_chevilmumbo",
+     "func_80800670_chevilmumbo",
+     "func_80800774_chevilmumbo",
+     "func_808007C4_chevilmumbo",
+     "func_80800C50_chevilmumbo",
+     "func_80800E50_chevilmumbo",
+     "func_80800ECC_chevilmumbo",
+     "func_80800F60_chevilmumbo",
+     "func_80800FF8_chevilmumbo",
+     "func_808010C4_chevilmumbo",
+     "func_808011B8_chevilmumbo",
+     "func_808011F4_chevilmumbo",
+     "func_8080129C_chevilmumbo",
+     "func_8080241C_chevilmumbo",
+     "func_80802618_chevilmumbo",
+     "chevilmumbo_entrypoint_0",
+     "func_808023E8_chevilmumbo"
+    ],
+    "what": "boss state machine: intro, phases, damage, defeat, jiggy, retry"
+   },
+   {
+    "module": "bt_game::actors::bosses::mingy_jongo::spell",
+    "functions": [
+     "func_8080300C_chevilmumbo",
+     "func_808030AC_chevilmumbo",
+     "func_80803358_chevilmumbo",
+     "func_80803388_chevilmumbo",
+     "func_808034C8_chevilmumbo",
+     "func_808035A8_chevilmumbo",
+     "chevilmumbo_entrypoint_1"
+    ],
+    "what": "homing spell projectile (actor info entrypoint_1)"
+   },
+   {
+    "module": "bt_game::actors::bosses::mingy_jongo::arena_prop",
+    "functions": [
+     "func_8080362C_chevilmumbo",
+     "func_80803700_chevilmumbo",
+     "func_80803918_chevilmumbo",
+     "func_80803920_chevilmumbo",
+     "func_8080395C_chevilmumbo",
+     "chevilmumbo_entrypoint_2"
+    ],
+    "what": "prop that moves between two positions when flags 0xA32/0xA33 change (actor info entrypoint_2)"
+   },
+   {
+    "module": "bt_game::actors::bosses::mingy_jongo::flash",
+    "functions": [
+     "func_8080398C_chevilmumbo",
+     "func_80803A24_chevilmumbo",
+     "func_80803B28_chevilmumbo",
+     "func_80803B48_chevilmumbo",
+     "func_80803B50_chevilmumbo",
+     "func_80803C88_chevilmumbo",
+     "chevilmumbo_entrypoint_3"
+    ],
+    "what": "short scaled/alpha-faded flash sprite attached to the boss (actor info entrypoint_3)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x47 = CCL_BOSS_MINGY_JONGO (jiggies.h) checked with func_800D0A9C(0x47,1) and spawned via func_800D1000(0x47,...) (1EA9160 collectible registry). FLAG_408_RETRY_BOSS_MINGY_JONGO set via _gcfrontend_entrypoint_9(0x2B) + func_800DA544(0x408). Fight flags FLAG3_A32/A33 (unnamed) drive the arena prop. func_800D395C (game mode 2 = replay, 1EAD060) skips the jiggy. Intro text via _chintrotext_entrypoint_1(0x18B9,...). Uses chexploder entrypoints 3/6/9/10/12-16 (part break-off), su/expression, plcamera, capod/gcdialogcamera, gccubesearch_9(0x226,...). Map MAP_13F_CCL_MINGY_JONGO exists in maps.h (not checked in code).",
+  "merge_with": [],
+  "rust_notes": "Huge update func_8080129C (600 lines) and func_80802618 (404 lines) are phase state machines -> enums per phase. Part loss uses exploder; in Rust call the exploder service directly. Sub-actors become small actor kinds in submodules. Flags 0xA32/0xA33 are boss-internal signals between actors; in Rust they can be events/fields on the boss instead of global flags if save behaviour allows (check whether they are saved).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact role of the arena prop (entrypoint_2, moves toward (-130,0,-430)) and of the flash actor (entrypoint_3) is inferred from the code only. A comment in the source flags a jump-table compiler difference in func_80802618 (FLAG-VERDACHT) that does not change behaviour."
+ },
+ {
+  "tu": "overlays/ch/evilspirit.c",
+  "summary": "Evil spirit: a ghost-like enemy that appears in Spiral Mountain and the Digger Tunnel; it floats, fades in and out, chases and attacks the player in linked groups (su/baddie/link), emits volume particles and a light, and has a one-time talking variant in Spiral Mountain (dialogs 0x15C5..0x15CB) that runs a small scripted sequence; it disappears after the Tower of Tragedy is finished.",
+  "suggested_name": "evil_spirit",
+  "world": "spiral_mountain",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::evil_spirit",
+    "functions": "all",
+    "what": "ghost enemy AI, fade/light effects, scripted SM talk sequence"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EA05C()==0x141 = MAP_141_SM_DIGGER_TUNNEL with flag 0x38 (FLAG_038_UNK, set on first sight + dialog 0x15CA); ==0xAF = MAP_AF_SM_SPIRAL_MOUNTAIN with FLAG_03B_PROGRESS_FINISHED_TOWER_OF_TRAGEDY (deletes the actor) and flag 0xCA (talk done). func_80800FF8 tests a 2-entry map table D_808022E4 (data not in source). Uses su/bgame (scripted sub-sequence, same helper as minigame hosts), su/baddie/link (group), fade, volume, dialog; sound script func_800C4350 (1E9A960) with sfx 0x55F0; light 1EA1DA0; GBI fog colour set in a draw callback (gDPSetFogColor).",
+  "merge_with": [],
+  "rust_notes": "Many states (1..14) -> enum. The linked-group behaviour (subaddielink) becomes a shared 'actor group' helper. Draw callback with fog-colour override belongs to the renderer side (material override), not raw GBI.",
+  "asm_only_functions": [
+   "func_80800A4C_chevilspirit",
+   "func_80800E20_chevilspirit",
+   "func_80800F8C_chevilspirit",
+   "func_8080104C_chevilspirit",
+   "func_80801684_chevilspirit"
+  ],
+  "new_module_reason": "",
+  "open_questions": "5 functions are NOT YET DECOMPILED (func_80800A4C, func_80800E20, func_80800F8C - the init gate, func_8080104C, func_80801684 - the chase/attack step); their exact movement and attack logic is unknown. The 2 maps in D_808022E4 and the level test func_800EA068(16) are not resolved. The name 'evil spirit' is from the decomp; the in-game identity is not confirmed."
+ },
+ {
+  "tu": "overlays/ch/exploder.c",
+  "summary": "The generic 'exploder' (shatter) actor 0x1FF: it copies another actor's model, splits it into pieces (by bone or by vertex groups), throws them with random spin and velocity, lets them bounce off the map collision with dust particles, and fades them out; options do camera shake, rumble, delete the source actor. Its 16 entrypoints are the API that about 56 other actors use to break walls, doors, crates, bosses' parts etc.",
+  "suggested_name": "exploder",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::exploder",
+    "functions": "all",
+    "what": "model shatter/debris actor and its configuration API"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from 56 TUs (fact sheet: LagoonInnBlockedWall, TalTorpWall, crate, statueboss, digger/boss, evilmumbo, tnt/*, ...). chexploder_entrypoint_1 spawns actor 0x1FF via func_801084B0, copies model/anim ids, chooses bone (func_80800AC8) vs mesh (func_80800D7C) splitting by func_80104248, sends message 0x90 to the source. Piece physics func_808002FC: gravity, spin, map ray func_800BF340 (1E97EF0), bounce damping 0.35, max bounces; dust per surface kind func_80800834 (4 particle sets); func_808010E0 option bits 1 rumble (func_80018820), 2 camera shake (func_800E1610), 8 delete source, 0x40 clear flag. Model vertex groups via func_800ADD80/ADEC4/AE080 (1E875C0) and mlMtx (core1).",
+  "merge_with": [],
+  "rust_notes": "Port as a service: spawn_exploder(source, ExploderOptions) with a builder for the entrypoint_3..16 setters (velocity ranges, gravity, spin, particle type, bounce count). Pieces: Vec of struct Piece {pos, offset, vel, rot, spin, bounces, flags}. The per-frame alternating ray test (only even/odd pieces per frame, func_8001210C(1)) must be kept for equivalent behaviour.",
+  "asm_only_functions": [
+   "func_8080067C_chexploder",
+   "func_80800AC8_chexploder",
+   "func_80800D7C_chexploder",
+   "chexploder_entrypoint_2"
+  ],
+  "new_module_reason": "subsystems::effects is the gameplay-side effect module from §3; the exploder is its biggest user-facing effect, so it gets its own leaf.",
+  "open_questions": "4 functions are NOT YET DECOMPILED: func_8080067C (bounce/landing response), func_80800AC8 (split by bones), func_80800D7C (split by mesh) and chexploder_entrypoint_2 (an API call, unknown purpose). Q-3 applies: piece physics needs map collision queries, so the module needs a world-query trait if it moves to bt_render."
+ },
+ {
+  "tu": "overlays/ch/explodingainlinks.c",
+  "summary": "Exploding chain links: a camera-facing chain-link prop that, when broken (message 5), spawns a dust burst and shatters through the exploder (option 8 = delete source); message 0x90 configures the exploder's velocity range (300..400).",
+  "suggested_name": "exploding_chain_links",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::exploding_chain_links",
+    "functions": "all",
+    "what": "breakable chain-link prop using the exploder"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only 6 functions. func_80800034 sets yaw (+0x48) from func_800E3A58 (viewport rotation, 1EBCFC0) = billboard. Messages: 5 -> func_80101038 (mailbox position) + dust burst func_800BBCB8 + _chexploder_entrypoint_3(actor, pos, 8); 0x90 -> _chexploder_entrypoint_6(exploder actor, 300, 400). Init _subaddieDll_entrypoint_7(actor, 0xB). No map or flag checks.",
+  "merge_with": [
+   "overlays/ch/exploder.c"
+  ],
+  "rust_notes": "A thin client of the exploder; in Rust a breakable-prop config (model, particles, exploder options) rather than its own code. Could become one data-driven 'BreakableProp' kind together with similar wall/grille TUs that only call chexploder_entrypoint_3.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The world is unknown (the TU checks no map id); the name suggests chains that hold something (e.g. a cage or a bridge). The decomp file name drops the 'ch' ('explodingainlinks' = 'exploding chain links')."
+ },
+ {
+  "tu": "overlays/ch/factory/battery.c",
+  "summary": "Grunty Industries batteries and battery doors: the battery is a carriable item (taxi/carry system) that must be brought to its floor's door; the door (built with chdoor/doormake) opens once the floor's battery flag is set and has Mr Tannoy-style hint dialogs. Battery placement per floor is a map-id table (floors 1-4).",
+  "suggested_name": "battery",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::battery",
+    "functions": [
+     "chfactorybattery_entrypoint_0",
+     "func_8080000C_chfactorybattery",
+     "func_80800050_chfactorybattery",
+     "func_8080019C_chfactorybattery",
+     "func_808001F8_chfactorybattery",
+     "func_808003C0_chfactorybattery",
+     "func_80800444_chfactorybattery",
+     "func_80800480_chfactorybattery",
+     "func_808004E8_chfactorybattery",
+     "func_80800558_chfactorybattery",
+     "func_80800580_chfactorybattery",
+     "func_80800678_chfactorybattery",
+     "func_808006E4_chfactorybattery",
+     "func_80800760_chfactorybattery",
+     "func_808008C8_chfactorybattery",
+     "func_80800948_chfactorybattery",
+     "func_808009C8_chfactorybattery",
+     "func_80800AB8_chfactorybattery",
+     "func_80801040_chfactorybattery",
+     "func_8080130C_chfactorybattery",
+     "func_808014C0_chfactorybattery"
+    ],
+    "what": "carriable battery: carry/route, sparks light, sounds, delivery sets floor flag"
+   },
+   {
+    "module": "bt_game::interactables::battery_door",
+    "functions": [
+     "chfactorybattery_entrypoint_1",
+     "func_8080150C_chfactorybattery",
+     "func_80801728_chfactorybattery",
+     "func_80801804_chfactorybattery",
+     "chfactorybattery_entrypoint_2"
+    ],
+    "what": "floor battery doors (two actor infos) using the generic door code"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800480 maps MAP_101_GI_INSIDE / MAP_106_GI_FLOOR_2 / MAP_109_GI_FLOOR_3_BOILER_PLANT / MAP_10B_GI_FLOOR_4 to FLAG_1B0..1B3_PROGRESS_GI_BATTERY_FLOOR_1..4 (maps.h, gameflags.h); func_80800580 gives each map's delivery point and yaw. Carry via _subaddietaxi_entrypoint_0/2/10/13/16 and route via _subaddierouteDll; func_800F7A2C(player,5,...) attaches it to the player. Door: _chdoormake_entrypoint_1/3/5/6/8/9, _chdoor_entrypoint_0/1, hint dialogs 0x1352/0x1353 with flag 0x343. func_8080000C uses _gccubesearch_entrypoint_12(…,0x28C,…) to snap to a marker.",
+  "merge_with": [],
+  "rust_notes": "Split by actor kind: the battery (entrypoint_0) and the door (entrypoint_1/2). The map->flag/position tables become one const table keyed by MapId shared by both. Battery state (unk70_10 1..13) -> enum; carry glue becomes calls into the player's carry ability (actors::player::abilities).",
+  "asm_only_functions": [
+   "func_80800AB8_chfactorybattery"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800AB8_chfactorybattery (about 1.4 KB, probably the battery's main update) is NOT YET DECOMPILED. Why there are two door actor infos (entrypoint_1 and _2) is not clear; both share the same callbacks or one is a variant. func_80800558 lacks its return statement (matching artefact) - take the value from func_800DA298."
+ },
+ {
+  "tu": "overlays/ch/factory/btwmdoor.c",
+  "summary": "A Grunty Industries door that only the Washing Machine form can use: it slides open (with sound) when the player is close and has player flag 0x40, otherwise it stays shut; the first approach in each case triggers a Mr Tannoy announcement (dialog 0x1335 not washer / 0x1336 washer).",
+  "suggested_name": "washer_door",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::washer_door",
+    "functions": "all",
+    "what": "washing-machine-only sliding door with Mr Tannoy hints"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800F64A4(player, 0x40) (1ECE0B0) is the gating test; Mr Tannoy via _chmrtannoy_entrypoint_0 (GI announcer) + _subaddiedialog_entrypoint_11(0x1335/0x1336, ..., 0xA3); open/close lerp unk58 0..3 with func_800F10B4 over the model height func_80103EF4; sounds via su/baddie/audioloop/audioquick. Directory 'factory' = GI; 'btwm' read as 'B(anjo-)T(ooie) W(ashing) M(achine)'.",
+  "merge_with": [],
+  "rust_notes": "Three-state door (closed/opening/closing) -> enum; candidate for the same generic door component as chdoor/doormake with a 'transformation required' condition.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "That player flag 0x40 means 'is Washing Machine' is inferred from the name and the GI context, not verified against the transformation code."
+ },
+ {
+  "tu": "overlays/ch/factory/crusher.c",
+  "summary": "Grunty Industries wall crusher: two linked wall halves slam together when the player is in the crusher corridor (x -2350..3550, z 3400..4600), with camera shake, rumble and sound, squash or eject the player, and stop once FLAG_329 (crusher turned off) is set; a second actor info is the switch that turns it off (chswitch-based, with a Mr Tannoy line).",
+  "suggested_name": "wall_crusher",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::wall_crusher",
+    "functions": [
+     "chfactorycrusher_entrypoint_0",
+     "func_80800018_chfactorycrusher",
+     "func_80800150_chfactorycrusher",
+     "func_80800580_chfactorycrusher",
+     "func_8080067C_chfactorycrusher",
+     "func_808006CC_chfactorycrusher",
+     "func_80800738_chfactorycrusher",
+     "func_80800800_chfactorycrusher",
+     "func_80800898_chfactorycrusher",
+     "func_808008B8_chfactorycrusher",
+     "func_808008F0_chfactorycrusher"
+    ],
+    "what": "crusher wall pair: cycle, player squash/eject, collision boxes"
+   },
+   {
+    "module": "bt_game::interactables::wall_crusher::switch",
+    "functions": [
+     "chfactorycrusher_entrypoint_1",
+     "func_80800984_chfactorycrusher",
+     "func_808009BC_chfactorycrusher"
+    ],
+    "what": "switch that sets FLAG_329 and announces it"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_329_PHYSICAL_GI_WallCrusherTurnedOff (gameflags.h) read via func_800DA298(0x329) and set through _chswitch_entrypoint_7(this, 0x329). Partner wall found via _subaddiefind_entrypoint_1(…,0x3BA,…) and stored in unk3C. Shake func_800E1610/func_800E148C (1EBAA10), rumble func_80018820, player hurt/eject func_800F7B9C(player,0x5C)/func_800F7F98, player box collision func_800F4D18; cutscene camera _capod_entrypoint_13 with 0x1E/0x22. Mr Tannoy dialog 0x1340.",
+  "merge_with": [],
+  "rust_notes": "The two halves become one Crusher entity with two bodies (no partner lookup by actor id). The hard-coded corridor box is map data. Switch: data-only config of the generic switch (flag id) plus a dialog hook.",
+  "asm_only_functions": [
+   "func_808008F0_chfactorycrusher"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808008F0_chfactorycrusher (squash check while closing) is NOT YET DECOMPILED. The map id of the corridor is not checked in code (GI by directory and flag name)."
+ },
+ {
+  "tu": "overlays/ch/factory/drums.c",
+  "summary": "Grunty Industries oil-drum enemies: drums that wake up when the player comes close (random 3-5 s checks, limited by a cap of active drums in the same zone), roll/hop along a route toward the player, get knocked by attacks (0x3E/0x3F), die on 0x40 and spawn a follow-up actor 0x3FF on 0x3D.",
+  "suggested_name": "oil_drum",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::oil_drum",
+    "functions": "all",
+    "what": "drum enemy: wake-up limiter, route movement, hit/death reactions"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000 counts actors 0x3FF and active 0x3F0 (state 5) in the drum's zone (func_800CC338, 1EA5180) against cap unk74_7-0x32 via _subaddiefind_entrypoint_4; func_80800130 checks that other active drums are not on the same side of the player (dot product); route via _subaddierouteDll_entrypoint_1/3; hit sfx func_800C4140(0x7FEFA417, ...); spawn on 0x3D func_80108528(0x3FF, ...). Directory 'factory' = GI; no map id checked.",
+  "merge_with": [],
+  "rust_notes": "Group cap and 'not from the same side' rule are a small spawn director; keep them explicit. States -> enum. entrypoint_0/_1 are particle-burst helpers (dust) used by the drum's own data.",
+  "asm_only_functions": [
+   "func_808003DC_chfactorydrums"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808003DC_chfactorydrums (about 2.3 KB, the main movement update) is NOT YET DECOMPILED, so the actual attack/roll behaviour is inferred. Actor 0x3FF (spawned on 0x3D) is not identified (maybe a toxic puddle or a small drum)."
+ }
+]

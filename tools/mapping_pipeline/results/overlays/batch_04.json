@@ -1,0 +1,708 @@
+[
+ {
+  "tu": "overlays/bs/kaz/jump.c",
+  "summary": "Kazooie-alone airborne states: the normal jump (A, 610 up / gravity -1000, spring-pad variant that sparkles via bskazshock), the fall state (chooses fall anim by fall height, Z-dive / feathery-flap / beak-attack exits), an uncontrolled drop (no steering, marker collision off) and a pitch-spinning somersault launch (+20 deg pitch per frame, lands in state 0x176).",
+  "suggested_name": "kazooie_jump",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::jump",
+    "functions": "all",
+    "what": "Kazooie jump, fall, uncontrolled drop and somersault states (4 enter/update/exit/interrupt-table groups)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Four groups each ending in a 'return D_808xxxxx[idx]' interrupt-table getter (entrypoints 3/7/11/15). All use _bskaz_entrypoint_1/2 (Kazooie common enter/exit) and _bskazmove_entrypoint_0 (Kazooie stick->speed). Exits go to Kazooie state ids 0xBB/0xBC/0xC7/0xDE/0xDF/0x15C/0x160 (bs/state.h); bainput_should_feathery_flap -> 0x15C; BA_FLAG_2_ON_SPRING_PAD selects the shock-sparkle variant; anim ASSET_A9_ANIM_BSKAZJUMP_UNKNOWN; func_800C6E38(0xA)/func_800C6DA0(0x3C) are the has-ability / ability-used helpers of core2/1EA0690.c. Uses _batimer_* (overlays/ba/timer).",
+  "merge_with": [],
+  "rust_notes": "One Rust file with four PlayerState impls (Jump, Fall, Drop, Somersault). The per-state 'phase' in unk15C becomes a small enum. The identical if/else branches (610 vs 610, 0x4432 vs 0x4432) collapse. Interrupt tables (D_80800C40..C70) become match arms in the trait's interrupt().",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact game meaning of the third (entrypoint_8..11) and fourth (entrypoint_12..15) states; which state ids they are registered under (state table D_80117F38 is data, not visible)."
+ },
+ {
+  "tu": "overlays/bs/kaz/move.c",
+  "summary": "Kazooie-alone walking/running: the shared stick-to-target-speed helper used by every Kazooie state (entrypoint_0; shoe-dependent ranges for Turbo Trainers / Claw Clamber / Springy Step shoes via _bashoes_entrypoint_1), the slow-walk state and the run state (shoe-specific run animations, footstep dust and shoe sounds), plus a run-boost flag helper.",
+  "suggested_name": "kazooie_walk",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::walk",
+    "functions": "all",
+    "what": "Kazooie stick->speed helper, slow-walk and run states, shoe animation selection"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from kaz/glide, kaz/jump, kaz/ow, kaz/shock, kaz/shoesspringjump, kaz/shoessuckspline (_bskazmove_entrypoint_0/5/6). bastick_getZone zones 0/1/2 map to 80-250 / 250-800 (or 250-1200 with shoe type 3). Calls _bashoes_entrypoint_1/6/18/19/20, _badust_entrypoint_1/3, _baduo_entrypoint_12, _badrone_entrypoint_25, transitions to 0xBB/0xBC/0xC7/0xDD/0xDF/0x15D.",
+  "merge_with": [],
+  "rust_notes": "Export the speed helper as a pub fn (or a Kazooie trait default method) used by all Kazooie states. Shoe type ints 3/4/5 should become an enum shared with overlays/ba/shoes.c. The interrupt tables D_80800C70/C80 are data.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Mapping of shoe type ids 3/4/5 to Turbo Trainers / Claw Clamber Boots / Springy Step Shoes is inferred from speeds and the shoe-specific states."
+ },
+ {
+  "tu": "overlays/bs/kaz/ow.c",
+  "summary": "Kazooie-alone hurt knockback states (light and heavy bounce variants) built on the ba/bounce helper: play anim 0xC9, blink, steer with the Kazooie speed helper while airborne, return to idle or water landing.",
+  "suggested_name": "kazooie_ow",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::ow",
+    "functions": "all",
+    "what": "Kazooie weak/strong hurt-bounce states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_babounce_entrypoint_2/3/4/6/9 (overlays/ba/bounce.c) with strength 1 vs 2 and different durations; func_800951B4 (eye blink, core2 1E6E870); exits 0xBB (Kazooie idle) and 0x160 (water).",
+  "merge_with": [],
+  "rust_notes": "Two thin PlayerState impls parameterised by bounce strength; same pattern as bs/ow.c and bs/rebound.c for Banjo-Kazooie, so a generic BounceState<Params> can serve all three.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/kaz/paddle.c",
+  "summary": "Kazooie-alone water states: water entry (sinks, then rises), surface paddling/swimming with bubbles and paddle sounds, floating idle (first-person look, dive), a one-shot surface action, plus rest and drone wrappers; shared water enter/exit setup (gravity 100, terminal 133, collision mode 3).",
+  "suggested_name": "kazooie_swim",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::swim",
+    "functions": "all",
+    "what": "Kazooie water entry, paddle, float-idle, surface action, rest and drone states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Anims ASSET_139/13A_ANIM_BSKAZPADDLE; func_800961AC collision mode 1/3; func_8009FBB0+func_800BA930 bubble emitter; transitions 0x15D/0x15E/0x15F/0xBB/0xBD; _bsrest_entrypoint_13/14/16/20 and _bsdrone_entrypoint_0/1/2 wrappers; 6 interrupt-table getters.",
+  "merge_with": [],
+  "rust_notes": "Mirrors mum/swim.c almost line by line (same numbers 40/1000/-300/-1200, same bubble boxes): port once as a generic swim state parameterised by character (anims, exit state ids) and reuse for Mumbo.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/kaz/shock.c",
+  "summary": "Kazooie-alone charged spring jump: a sparkle particle helper (also used by kaz/jump on spring pads), a short jump with a charge window (holding A past the halfway point switches to state 0xC1) and the high launch itself (1820 up, gravity -1200, sets ability-used flag 0x45), with feathery-flap / dive exits.",
+  "suggested_name": "kazooie_leg_spring",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::leg_spring",
+    "functions": "all",
+    "what": "sparkle emitter helper, charge jump and high spring-launch states"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "bskazshock_entrypoint_0 uses func_800BBCB8 (particle spawn) with D_80800770; called from kaz/jump. entrypoint_1 sets up a light/emitter through func_800C2E04/func_800C3418/func_800C301C(0x41D)/func_800C3730; entrypoint_5 sets vertical velocity 1820 and func_800C6DA0(0x45). Exits 0xBB, 0xBE, 0xC1, 0xDF, 0xE0, 0x15C, 0x160.",
+  "merge_with": [],
+  "rust_notes": "Two PlayerState impls plus a pub sparkle helper. 'func_8001211C() % -2' is an every-other-frame test on the frame counter (keep the odd/even semantics).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether this is the in-game 'Leg Spring' move (name inferred from the high launch and the ability-used flag 0x45); meaning of the func_800C2E04.. handle (looks like a short-lived effect slot)."
+ },
+ {
+  "tu": "overlays/bs/kaz/shoesspringjump.c",
+  "summary": "Kazooie-alone Springy Step Shoes jump: crouch anim, then at 47% launches at 3207 up (gravity -2700) and consumes the shoes via _bashoes, falls into state 0xDF.",
+  "suggested_name": "kazooie_springy_step_jump",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::springy_step_shoes",
+    "functions": "all",
+    "what": "Springy Step Shoes super-jump state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Anim ASSET_24C_ANIM_BSKAZSHOESSPRINGJUMP; _bashoes_entrypoint_5/6/16/17 (overlays/ba/shoes.c); vertical velocity 3207, gravity -2700; one interrupt table D_80800270.",
+  "merge_with": [],
+  "rust_notes": "Small 3-phase enum state. Compare with the Banjo-Kazooie shoe code in bs/btrot.c, which drives the same ba/shoes entrypoints.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/kaz/shoessuckspline.c",
+  "summary": "Kazooie-alone Claw Clamber Boots: interrupt handler that catches the boots' wall-path (interrupt 0x58) and enters the clamber state 0x188; walking along the spline path up walls (bamovespline + bashoessuck), and standing still on the path; enter/exit toggle collision/camera modes.",
+  "suggested_name": "kazooie_claw_clamber",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::claw_clamber_boots",
+    "functions": "all",
+    "what": "shoe-suck spline walk and stand states plus their interrupt hook"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_bashoes_entrypoint_1()==4 (shoe type), _bashoessuck_entrypoint_1..5, _bamovespline_entrypoint_1/2/3, interrupt id 0x58 via func_8009E6EC, BA_FLAG_3D, states 0x187/0x188, _badrone_entrypoint_23 at the path end. Uses _bskazmove_entrypoint_0/5/6 for anims and speed.",
+  "merge_with": [],
+  "rust_notes": "Path following belongs to subsystems::paths; the state only steers. func_8009CA70(state,0x800) checks a flag in the state table, i.e. 'stay in shoe mode between these two states' -> a StateFlags bit.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Shoe type 4 = Claw Clamber Boots is inferred (wall-walk along a spline)."
+ },
+ {
+  "tu": "overlays/bs/kaz/spring.c",
+  "summary": "Kazooie-alone flap-jump: wind-up anim, one strong flap (1293 up, sound 0x45A5), then a hovering flap loop with reduced terminal velocity while A is held; Z queues an air attack (0xBE).",
+  "suggested_name": "kazooie_feathery_flap",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::feathery_flap",
+    "functions": "all",
+    "what": "flap launch + hover-flap state"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Anims ASSET_142_ANIM_BSKAZSPRING and ASSET_288_ANIM_BSKAZFLY loop; gravity -1200, terminal -533.3; stick zone push/pop; exits 0xDF on A release or landing, 0xBE (Z + falling). Other Kazooie air states send bainput_should_feathery_flap to state 0x15C.",
+  "merge_with": [],
+  "rust_notes": "4-phase enum. Note 'if (bastick_distance)' tests the function's address (always true) in the matching C, so the yaw is always taken from the stick even at zero deflection; verify against the asm before 'fixing' it (ARCHITECTURE 4.10).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether this is the state 0x15C that bainput_should_feathery_flap triggers (the game's Feathery Flap); name taken from the overlay ('spring')."
+ },
+ {
+  "tu": "overlays/bs/kaz/still.c",
+  "summary": "Kazooie-alone idle: random idle-animation cycler (4-entry table), idle-on-shoes animation per shoe type, stick turning in place, the shared 'what can Kazooie do from standing' transition check (also used by kaz/flamethrower), a landing state that returns to idle, plus drone and rest wrappers.",
+  "suggested_name": "kazooie_idle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::idle",
+    "functions": "all",
+    "what": "Kazooie idle, landing, drone and rest states plus the shared standing-transition function"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bskazstill_entrypoint_4 called by overlays/bs/kaz/flamethrower.c. Anims 0xA4/0xA5/0xAC/0xAD and shoe anims 0x24E/0x24B; func_800909CC/func_80090A2C (idle face sequence, core2 1E6E870-area), transitions to 0xBB/0xBC/0xC7/0xDD/0xDF/0x15D, _baduo_entrypoint_12 (regroup), _badrone_entrypoint_24/25.",
+  "merge_with": [],
+  "rust_notes": "bskazstill_entrypoint_4 lost its 'return' in the K&R-style C: it must return func_808001A4's result (ARCHITECTURE 4.10). Idle fidget table D_808008A0 becomes a const array.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/kaz/stilt.c",
+  "summary": "Kazooie-alone wading-boots (long-leg 'stilt') states: put on, idle, walk, jump, take off when the long-leg timer runs out (alarm ticking via ba/alarm), slide, rest and drone; common enter/exit set collision spheres, stick zones and the state timer.",
+  "suggested_name": "kazooie_wading_boots",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::wading_boots",
+    "functions": "all",
+    "what": "8 Kazooie stilt/wading-boots states sharing enter/exit and timer helpers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "BA_STATE_TIMER_ID_2_LONGLEG (same timer as Banjo-Kazooie's bs/blongleg.c), BA_FLAG_E_TOUCHING_WADING_BOOTS cleared on enter, _baalarm_new/free/entrypoint_3 (countdown alarm), anims ASSET_27F/149/14A/280 BSKAZSTILT, transitions among 0x48..0x4D and 0x160 (water) and 0xBB; func_800C77DC(1/2); 8 interrupt-table getters.",
+  "merge_with": [],
+  "rust_notes": "The shared get-on/get-off helpers (func_8080013C/func_80800234) become enter/exit of a 'WadingBoots' sub-mode; the countdown is a bastatetimer, not a new timer.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether state ids 0x48..0x4D are shared with Banjo-Kazooie's blongleg (BS_STATE_4C is named LANDING_IN_WATER in state.h, which conflicts); whether Kazooie really uses wading boots in-game or this is a 'stilt' variant."
+ },
+ {
+  "tu": "overlays/bs/kaz/torpedo.c",
+  "summary": "Talon Torpedo: Kazooie launched from Banjo's backpack as a controllable torpedo (works under and above water, A boosts, B/expiry ends it), with launch, cruise, fast-cruise, rest, drone, auto-return to Banjo (re-attaches her and restores party mode), spin and hurt states plus an interrupt dispatcher for hits/warps.",
+  "suggested_name": "kazooie_talon_torpedo",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::talon_torpedo",
+    "functions": "all",
+    "what": "launch/cruise/fast/rest/drone/return/spin/hurt torpedo states, steering helpers and interrupt handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bakaztorpedo_entrypoint_1..8 (overlays/ba/kaztorpedo.c, also called from ba/duo.c), _plsu_entrypoint_1(0xA) = locate Banjo (TRANSFORM_A_BANJO), _bamovegoto to fly back, func_800F82C0/func_800F911C(1) (party record free / party mode 1 in core2/1ED2190.c), _baduo_entrypoint_7, func_800F9BC4 (end), _bafpctrl first-person control, _bamovethrust, _baspin, _bareact; interrupt ids 0x1F..0x52 / 0x50 (-> state 0x158) / 0x6F / 0x88; speed thresholds 48/43 switch states 0x154/0x159.",
+  "merge_with": [],
+  "rust_notes": "Steering helpers (stick X -> roll/yaw rate, stick Y -> pitch) are pure and testable. Two in-TU function-pointer tables (D_80801730, D_80801884) are state descriptors that also hold the interrupt handler: in Rust these are trait impls. D_8012B420 note in 1ECE0B0 (torpedo exit) belongs here. Keep together with overlays/ba/kaztorpedo.c (its subsystem).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of interrupt 0x50 -> state 0x158 (probably a map exit / pickup)."
+ },
+ {
+  "tu": "overlays/bs/kaz/wingwhack.c",
+  "summary": "Kazooie-alone Wing Whack: an air version (slow fall, forward speed up to 1200, two wing hit-spheres with particle trails) and a ground version (three timed swings with hit spheres, sounds and trail particles), both setting BA_FLAG_36 (attack active) during the hit windows.",
+  "suggested_name": "kazooie_wing_whack",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::kazooie::wing_whack",
+    "functions": "all",
+    "what": "air and ground wing-whack attack states and the trail-particle helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Anims 0x138 and ASSET_137_ANIM_BSKAZWINGWHACK; BA_FLAG_36 set/cleared per hit window; func_800F3BD0(self,7/9) bone positions; func_800B5BE4(0xA)+func_800BABB8 (particle emitter, core2 particles); func_8009E4AC/E55C/E5A4 collision spheres; func_800F3780 (curve lookup on D_80800920); exits 0xBB/0xDF/0x15C/0x160.",
+  "merge_with": [],
+  "rust_notes": "Hit windows (anim time ranges) become const tables; attack flag -> an 'attack active' component used by player::abilities.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/ledge.c",
+  "summary": "Ledge hang for Banjo-Kazooie and Banjo alone: grab (from jump or fall), hang idle with random fidgets (per-character tables), shimmy left/right, pull up, drop, Kazooie-attack-from-ledge exit and a rest wrapper; enter/exit switch collision mode 7 (ledge-attached) and the backpack pose.",
+  "suggested_name": "ledge_hang",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::ledge_hang",
+    "functions": "all",
+    "what": "ledge grab/hang/shimmy/climb-up/fidget/rest states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800961AC(self,7) and func_80096388()==7 = ledge collision mode of core2/1E700B0.c (player_ledge_grab); func_800974FC (ledge direction), func_80097524/80097530 (ledge checks); states 0xA6..0xAA and 0x2F (fall), 0x1 (idle); func_800A3274()==TRANSFORM_A_BANJO selects fidget table D_80801390 vs D_80801388; _bapackctrl_entrypoint_5 (backpack pose); _bamotor (rumble); _bsrest_entrypoint_14/15/19.",
+  "merge_with": [],
+  "rust_notes": "The state is the consumer of player::collision's ledge detection; keep the detection there. The three NONMATCHINGS/#else duplicate definitions are one function each. func_80800D78 is the fidget phase machine -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether Kazooie-alone also uses these states (only Banjo vs non-Banjo is distinguished)."
+ },
+ {
+  "tu": "overlays/bs/mum.c",
+  "summary": "Mumbo Jumbo as a playable character: the common enter/exit hooks and default interrupt handler shared by all Mumbo states (a Mumbo-pad interrupt starts the spell-cast state), the stick-to-speed helper, and the basic Mumbo states: die, drone, fall, jump, two hurt bounces, rest and a somersault launch.",
+  "suggested_name": "mumbo_base",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::common",
+    "functions": [
+     "bsmum_entrypoint_0",
+     "func_80800130_bsmum",
+     "bsmum_entrypoint_1",
+     "bsmum_entrypoint_2",
+     "bsmum_entrypoint_13"
+    ],
+    "what": "Mumbo common enter/exit hooks (collision spheres, model scale, ba/mum wand), default interrupt handler (Mumbo-pad interrupt 0x43 -> cast state 0x11E), drone interrupt handler, stick->speed helper"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::die",
+    "functions": [
+     "func_80800040_bsmum",
+     "func_808002B8_bsmum",
+     "func_80800428_bsmum",
+     "func_80800454_bsmum",
+     "func_80800484_bsmum",
+     "bsmum_entrypoint_3"
+    ],
+    "what": "Mumbo death state (ba/sudie knock-back, bounces, landing sounds)"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::drone",
+    "functions": [
+     "func_80800560_bsmum",
+     "func_80800588_bsmum",
+     "func_808005B0_bsmum",
+     "bsmum_entrypoint_4"
+    ],
+    "what": "Mumbo drone (scripted/cutscene-driven) wrapper"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::fall",
+    "functions": [
+     "func_808005E4_bsmum",
+     "func_80800604_bsmum",
+     "func_8080065C_bsmum",
+     "bsmum_entrypoint_5"
+    ],
+    "what": "Mumbo fall state"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::jump",
+    "functions": [
+     "func_80800000_bsmum",
+     "func_808007A0_bsmum",
+     "func_80800980_bsmum",
+     "func_808009C8_bsmum",
+     "func_808009F8_bsmum",
+     "bsmum_entrypoint_6"
+    ],
+    "what": "Mumbo jump state (710 up, gravity -1350, voice clip)"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::ow",
+    "functions": [
+     "func_80800BC4_bsmum",
+     "func_80800BEC_bsmum",
+     "func_80800C2C_bsmum",
+     "bsmum_entrypoint_7",
+     "bsmum_entrypoint_8",
+     "bsmum_entrypoint_9",
+     "bsmum_entrypoint_10",
+     "bsmum_entrypoint_11"
+    ],
+    "what": "Mumbo weak/strong hurt-bounce states (ba/bounce)"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::rest",
+    "functions": [
+     "func_80800DC0_bsmum",
+     "func_80800DE8_bsmum",
+     "func_80800E10_bsmum",
+     "bsmum_entrypoint_12"
+    ],
+    "what": "Mumbo rest wrapper (bs/rest)"
+   },
+   {
+    "module": "bt_game::actors::player::states::mumbo::somersault",
+    "functions": [
+     "func_80800FA4_bsmum",
+     "func_80800FE0_bsmum",
+     "func_80801058_bsmum",
+     "bsmum_entrypoint_14"
+    ],
+    "what": "Mumbo pitch-spinning launch state landing in 0xFF"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from every mum/* TU (_bsmum_entrypoint_1/2 as enter/exit, _bsmum_entrypoint_13 for speed). Interrupt id 0x43 is sent by overlays/ch/mumbo/pad.c (func_800F7CF4(..,0x43,..)); target state 0x11E is the cast state. Uses _bamum_entrypoint_4 (overlays/ba/mum.c), _basudie_entrypoint_2/5/6, _babounce, _bsdrone, _bsrest, _bsmummove_entrypoint_0/1/2 (speed ranges 80/120/600). Mumbo state ids 0xE5..0xFF (bs/state.h) and TRANSFORM_D_MUMBO.",
+  "merge_with": [],
+  "rust_notes": "Split into the Mumbo 'character' module (common hooks = trait default enter/exit, interrupt fallback) and one impl per state. func_808007A0 had a NONMATCHINGS/#else pair (one function). Same skeleton as Kazooie's bskaz overlay (kaz.c) - a CharacterHooks trait would remove the copy-paste.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Mumbo is in the TransformationId enum (0xD) but is a Mumbo-pad character, not a Humba transformation; placed under player::states::mumbo - alternatively actors::transformations::mumbo. Game meaning of the somersault state (0x13C-like launch) is unclear."
+ },
+ {
+  "tu": "overlays/bs/mum/attack.c",
+  "summary": "Mumbo's wand attack (B): swing animation, wand glow and a coloured point light that grows while B is held (up to 3 s, flickers per frame), hit flag BA_FLAG_2C active during the zap, then recovery to Mumbo idle (0xEF).",
+  "suggested_name": "mumbo_wand_attack",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::wand_attack",
+    "functions": "all",
+    "what": "Mumbo wand-zap attack state with charge phase, glow and light"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bawandglow_entrypoint_3..7 (overlays/ba/wandglow.c), _bamum_entrypoint_5 (wand intensity), func_800C8A98/func_800C8B84/func_800C8CB8/func_800C8D4C/func_800C8E84 (allocate/free/position/range/colour of a dynamic light), func_8009D454 (effect slot), BA_FLAG_2C, _batimer_* timer 0 = 3.0 s, sounds 0x50D/0x512/0x513.",
+  "merge_with": [],
+  "rust_notes": "Phase machine -> enum; the light handle becomes an Option<LightHandle> owned by the state and released in exit().",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/mum/cast.c",
+  "summary": "Mumbo casting a spell on a Mumbo pad: snaps to the pad position, raises the wand (anim 0xFC), loops the casting animation while flag 0x9DE is set and the pad's target runs its effect, waits for completion flag 0x9DF, then plays the finish anim and returns to idle (0xE5) or the data-table state.",
+  "suggested_name": "mumbo_cast_spell",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::cast_spell",
+    "functions": "all",
+    "what": "Mumbo-pad spell-cast state (enter/update/exit/interrupt)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DA544(0x9DE)/func_800DA298(0x9DF)/func_800DA3B8(0x9DF,0) are game-flag ops (core2/1EB3750.c); 0x9DE is read by overlays/ch/mumbo/pad.c and 0x9DF by the spell-target actors (ch/gold/statue, ch/mumbo/healspell, ch/sunlightspell, ch/lifeforcespell, ch/rainbow ...). _chjujubagfx_entrypoint_2 spawns the magic effect; func_800FC6B0/func_800FCAE0/func_800FCA90(0x60) are music-track calls (core2/1ED4E30.c); interrupt filter ignores 0x15/0x1C/0x1D/0x1E/0x25/0x43.",
+  "merge_with": [],
+  "rust_notes": "The flag handshake with the pad (0x9DE start, 0x9DF done) should become an explicit event/message between the Mumbo-pad interactable and the player state, but keep it in progress flags if save/compat needs it. Three functions came from the NONMATCHINGS path - check them against asm.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/mum/move.c",
+  "summary": "Mumbo walking and running states and the three speed constants (80/120/600) used by the Mumbo stick-speed helper.",
+  "suggested_name": "mumbo_walk",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::walk",
+    "functions": "all",
+    "what": "Mumbo slow-walk and run states plus speed-range getters"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "bsmummove_entrypoint_0/1/2 return 600/120/80 and are called from mum.c (bsmum_entrypoint_13). States 0xE5/0xE6/0xE7/0xE8/0xE9/0xF0/0xF7; ASSET_B3/B4_ANIM_BSMUMMOVE; _badust_entrypoint_3, _badrone_entrypoint_25.",
+  "merge_with": [],
+  "rust_notes": "The speed getters are constants -> associated consts on the Mumbo character.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/mum/splat.c",
+  "summary": "Mumbo hard-landing (splat) state: applies fall damage via bs/splat's helper, plays the flop animation, slides to a stop, then gets up (0xEF) or dies (0xEB) if health is zero.",
+  "suggested_name": "mumbo_splat",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::splat",
+    "functions": "all",
+    "what": "Mumbo fall-damage landing state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bssplat_entrypoint_0 (overlays/bs/splat.c: fall damage + dust + camera shake), ASSET_CB_ANIM_BSMUMSPLAT, func_800A1718 (health > 0), func_8009BD88 (0.6 s invulnerability), exits 0xE9/0xEF/0xF0/0xEB.",
+  "merge_with": [],
+  "rust_notes": "Reuse the splat helper from states::splat; the state itself is a thin impl.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/mum/still.c",
+  "summary": "Mumbo idle: random idle animations (2-entry table) with sounds, standing-transition checks (walk/run/jump/attack/first person/water), and a short landing state that returns to idle.",
+  "suggested_name": "mumbo_idle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::idle",
+    "functions": "all",
+    "what": "Mumbo idle and landing states with the shared transition check"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Anims 0xB5/0xB6; func_800909CC/func_80090A2C (face sequence), func_800951B4 (blink); exits 0xE5..0xE9, 0xF0, 0xF7; _badrone_entrypoint_24/25.",
+  "merge_with": [],
+  "rust_notes": "Same shape as kaz/still.c and bs/stand.c: one IdleState with a per-character fidget table would cover all three.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/mum/swim.c",
+  "summary": "Mumbo water states: water entry, floating idle (bubbles, first person), paddling, rest and drone; shared water enter/exit physics setup.",
+  "suggested_name": "mumbo_swim",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::mumbo::swim",
+    "functions": "all",
+    "what": "Mumbo water entry, float, paddle, rest and drone states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Anims ASSET_9C/9D_ANIM_BSMUMSWIM; gravity 100/terminal 133.33, func_800961AC(3), bubble emitter func_8009FBB0+func_800BA930; exits 0xE5/0xE8/0xF0/0xF1; _bsrest_*, _bsdrone_*, _badrone_entrypoint_30.",
+  "merge_with": [],
+  "rust_notes": "Near copy of kaz/paddle.c (same constants); port as one generic swim state parameterised per character.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/ow.c",
+  "summary": "Banjo-Kazooie light hurt knockback ('ow'): bounce via ba/bounce with anim 0x4D, blink, steer while airborne with the walk speed helper, then idle, tumble-fall (0x3D) or water landing (0x4C).",
+  "suggested_name": "ow",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::ow",
+    "functions": "all",
+    "what": "Banjo-Kazooie hurt-bounce state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_babounce_entrypoint_1/2/3/4/5/9 (overlays/ba/bounce.c), _bswalk_entrypoint_1 (overlays/bs/walk.c speed helper), ASSET_4D_ANIM_BSOW, states BS_STATE_1_IDLE, BS_STATE_3D_FALL_TUMBLING, BS_STATE_4C_LANDING_IN_WATER.",
+  "merge_with": [],
+  "rust_notes": "Thin impl of a generic BounceState (shared with bs/rebound.c, kaz/ow.c, mum.c ow states, snowball/stonehead bounce).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/rebound.c",
+  "summary": "Banjo-Kazooie rebound: the stronger ba/bounce knock-back (anim 0xF) used when bouncing off something, ending in idle, tumble-fall or fall.",
+  "suggested_name": "rebound",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::rebound",
+    "functions": "all",
+    "what": "Banjo-Kazooie rebound/bounce-back state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_babounce_entrypoint_1/2/3/4(2)/5/9, _bswalk_entrypoint_1; exits BS_STATE_1_IDLE, 0x3D, 0x2F.",
+  "merge_with": [],
+  "rust_notes": "Same generic BounceState as bs/ow.c with strength 2 and a different anim.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/rest.c",
+  "summary": "The 'held by an external lock' state family: while a cutscene, dialog or actor holds the player (lock request stack, func_8009CC68 type 1-4) the player stands with a hold-type animation, turns to face the lock's target, and for type 4 aims the first-person camera at it; exports reusable helpers that every other character/state family wraps as its own rest state; three Banjo-Kazooie rest states for hold types 1-3.",
+  "suggested_name": "rest",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::rest",
+    "functions": "all",
+    "what": "lock/hold idle states and the reusable rest helpers (entrypoints 13-20)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8009CC68/func_8009CC18 = active lock type / target of core2/1E76500.c (player_lock_request_stack); _badata_entrypoint_9/10/11/15/34 (per-character hold anims, default next state); _ncba1p_entrypoint_6/7 (first-person camera mode overlays/nc/ba/1p.c) and func_80110BF0/func_80110C2C (camera calls into core2/1EE9AB0.c); _bafpctrl_entrypoint_4, _badrone_entrypoint_24. _bsrest_entrypoint_13/14/16/20 are called from ~30 bs TUs (babykaz, ban/*, bee*, kaz/*, mum*, snowball, statue, stonehead, sub, swim, tnt, trex*, van*, washer ...).",
+  "merge_with": [],
+  "rust_notes": "Entrypoints 13-20 are a library: in Rust a RestBehaviour helper (or default trait methods) that each character's rest impl calls. The lock types 1-4 should be an enum shared with player::state_machine's lock stack.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact game situations for hold types 1-3 (talk / cutscene / freeze?); type 4 = first-person look-at is clear from the camera calls."
+ },
+ {
+  "tu": "overlays/bs/ride.c",
+  "summary": "Riding a vehicle actor: a generic ride state that finds the vehicle (subaddiefind), locks the player to it and scales the ride animation by the vehicle's speed; an interrupt-driven ride animation table; a second ride pose; the hand-cart ride (pump anim synced to ch/handcart, Glitter Gulch Mine races); and the flying-saucer ride with first-person aiming (ch/flysaucer, Witchyworld).",
+  "suggested_name": "ride",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::ride",
+    "functions": "all",
+    "what": "generic vehicle-ride, hand-cart and flying-saucer ride states"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_subaddiefind_entrypoint_2(func_8009EA64()) gets the ridden actor; _chhandcart_entrypoint_1 (overlays/ch/handcart.c uses MAP_C7_GGM_GLITTER_GULCH_MINE, MAP_16F/170_GGM_RACE_1/2, MAP_DB_GGM_CANARY_CAVE); _chflysaucer_entrypoint_0 (Saucer of Peril); _bafpctrl_entrypoint_9/11/14 (first-person control), interrupt 0x28 = dismount, 0x4B toggles saucer aiming; exit to 0x2F (fall) when the vehicle disappears. func_800A34E4, func_800961AC(8).",
+  "merge_with": [],
+  "rust_notes": "Each vehicle gets its own small impl; the interrupt->animation table D_808009D0 becomes a const table. Many functions are K&R-style with dropped arguments (func_8080016C/func_808005B8 call func_8080008C without the player) - port from intent and check asm (ARCHITECTURE 4.10).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which vehicle uses the generic ride state (anim 0x256) and the second pose (anim 0x281); world use is mixed (GGM hand cart, WW saucer)."
+ },
+ {
+  "tu": "overlays/bs/silowait.c",
+  "summary": "Waiting inside a Jamjars move silo: the player floats in place (no gravity, anim 0x6F, input/control masked) until the silo actor sends interrupt 0x90, then returns to idle.",
+  "suggested_name": "silo_wait",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::silo_wait",
+    "functions": "all",
+    "what": "silo wait state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "overlays/ch/silo.c line ~179 sends func_800F7B9C(player,0x90); this TU's interrupt handler maps 0x90 to bs_setState(1) else falls back to func_80099AA8. func_80091E48(0x33)/func_80091E6C push/pop the control mask (core2/1E6B700.c); func_80092880 toggles something on enter/exit.",
+  "merge_with": [],
+  "rust_notes": "Tiny impl; the control-mask push/pop becomes an RAII guard held by the state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/snowball.c",
+  "summary": "Snowball transformation (Hailfire Peaks): idle, roll (speed grows with snowball size, B boosts to 1400, rolling sounds), jump, fall, death (ba/sudie, snow particles), drone, spin, bounce and rest states; common enter/exit set flags 3/4, stick zones and per-frame size updates via the ba snowball subsystem.",
+  "suggested_name": "snowball",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::snowball",
+    "functions": "all",
+    "what": "all Snowball player states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800A3274()==TRANSFORM_2_SNOWBALL guards the size update; _basnowball_entrypoint_1/2/3/7/8/9/10/12 are in overlays/ba/snowll.c; state ids 0x17D (idle) 0x17E (roll) 0x17F (jump) 0x180 (fall); _basudie, _baspin, _babounce, _bsdrone, _bsrest wrappers; particle tables D_80800F30/F84/1028.",
+  "merge_with": [
+   "overlays/ba/snowll.c"
+  ],
+  "rust_notes": "Put the bs and ba snowball code in one transformations::snowball module (state impls + size component). Many functions pass floats as hex ints (0x447A0000 = 1000.0) and drop arguments; port from intent.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/splat.c",
+  "summary": "Banjo-Kazooie hard landing ('splat') after a long fall: applies fall damage (helper reused by Kazooie flight and Mumbo), dust and camera shake, flop animation, get-up, then idle/landing, fall, water, or death if health is zero.",
+  "suggested_name": "splat",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::splat",
+    "functions": "all",
+    "what": "fall-damage landing state and the shared fall-damage helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "bssplat_entrypoint_0 is called from overlays/bs/kaz/fly.c and overlays/bs/mum/splat.c; it calls func_800954E8 (fall damage, core2 fall tracker) and func_800A17A8 (health change), _badust_entrypoint_8, _bashake_entrypoint_0 (camera shake). Exits 0x1/0x20/0x2D/0x2F/0x41.",
+  "merge_with": [],
+  "rust_notes": "Export the fall-damage helper as a pub fn used by the Kazooie and Mumbo states.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/splitup.c",
+  "summary": "Split-up pad sequences: Banjo's split anim (switches the controlled character to Banjo and closes the backpack), Kazooie jumping out and walking to her pad (records her parked position), a short wait state that hands control over, and two recoil states (backwards/forwards push of 800) used when the pair bump into each other; exit shows dialog 0x4F5.",
+  "suggested_name": "split_up",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::split_up",
+    "functions": "all",
+    "what": "Banjo/Kazooie split-up and related hand-over states"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800A3410(self,0xA/0xB) = TRANSFORM_A_BANJO / TRANSFORM_B_KAZOOIE (include/transformations.h); func_800F9098(0xB,pos) and func_800F8EE4 store parked-character records and func_800F54E4 = controlled player id, all in core2/1ED2190.c (player::party); _subaddiefind_entrypoint_5(0x156,...) finds the Kazooie split pad; _bamovegoto; _baduo_entrypoint_7/16; _bapackctrl_entrypoint_5(3); _sudialog_entrypoint_0(0x4F5); states 0x1, 0x5A, 0xB9, 0xBB.",
+  "merge_with": [],
+  "rust_notes": "The party/swap logic stays in player::party; these states are the animation side. Calls with missing arguments (baanim_isStopped(), func_800F54E4()) are K&R artefacts.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the two recoil states (anims 0x296/0x292) belong to split-up or to the regroup; actor id 0x156 = split pad is inferred."
+ },
+ {
+  "tu": "overlays/bs/stand.c",
+  "summary": "Banjo-Kazooie idle ('stand', state 1): idle fidget sequencer with two flag-coded sequences (Banjo alone vs with Kazooie) and per-frame sound/rumble cues, turning in place, the standing transition check (walk/run/crouch/jump/beak barge/first person/water), a landing-recovery state, and drone wrappers.",
+  "suggested_name": "stand",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::stand",
+    "functions": "all",
+    "what": "Banjo-Kazooie idle, landing recovery and drone states plus the standing-transition function"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bsstand_entrypoint_8 is called from overlays/bs/bkflamethrower.c; bs_getTypeOfJump, func_8008D714 (-> 0xB8), _baduo_entrypoint_12, _badrone_entrypoint_24/25, func_800A055C, transitions 0x2/0x3/0x4/0x7/0x1F/0x2D/0x2F; anims 0x6F/0x95/0xAE/0xF6/0xD2; func_8008E23C chooses sequence length 6 vs 0x15 from table D_80800D90; _bamotor_entrypoint_1 rumble.",
+  "merge_with": [],
+  "rust_notes": "Fidget sequence (bit flags 0x2/0x4/0x8/0x10/0x20/0x40 per step) -> enum list. bsstand_entrypoint_8 calls func_80800038 without arguments in the C (dropped args); it must forward (self, state).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/statue.c",
+  "summary": "Golden Goliath transformation (Mayahem Temple): enter/exit hooks that start/stop the countdown timer (slot 2, 75 s set from ba/duo), idle, walk, jump, kick attacks (0xF8 if interrupt 0x82 arrived this frame, else 0xFC), a timeout state that shows dialog 0x11E8 and returns the player to the previous character (return point), plus drone and rest wrappers.",
+  "suggested_name": "golden_goliath",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::golden_goliath",
+    "functions": "all",
+    "what": "all Golden Goliath states, timer glue and interrupt handlers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800CE8D8/func_800CE88C/func_800CEA84/func_800CEAA8/func_800CEAD0 with slot 2 = gameplay timer slots of core2/1EA78C0.c (subsystems::timers); overlays/ba/duo.c calls _bsstatue_entrypoint_1 (timer 75.0); TRANSFORM_E_GOLDENGOLIATH (include/transformations.h); spell target overlays/ch/gold/statue.c reads flag 0x9DF; _badialog_entrypoint_4(0x11E8); func_800A05DC (return point/respawn) and func_800FC660(0x17) (music); states 0xF8..0xFD.",
+  "merge_with": [],
+  "rust_notes": "Timer should be a TimerSlot handle from subsystems::timers; the kick choice compares the frame counter (func_8001211C) with the frame stored on interrupt 0x82 - model it as a 'kick target this frame' flag. Many hex-float literals and dropped args in the matching C.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact role of interrupt 0x81 counting dialog 0x11E8 hits (unk164)."
+ },
+ {
+  "tu": "overlays/bs/stonehead.c",
+  "summary": "Stony transformation (Mayahem Temple kickball): idle, walk, charge/dash, jump, fall, kick-ball (B release kicks the attached ball with a hold-time-based strength), death, drone, spin, bounce, rest and a dizzy spin-out state; common enter/exit switch the transformation's collision/scale.",
+  "suggested_name": "stony",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::stony",
+    "functions": "all",
+    "what": "all Stony player states"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_baattach_entrypoint_1/6 (overlays/ba/attach.c) - entrypoint_6 is also used by overlays/ch/collballcontrol.c and overlays/ch/stoneballcontrol.c (kickball balls); TRANSFORM_8_STONY; state ids 0xAD..0xB4; _basudie (death), _baspin, _babounce, _bsrest, _bsdrone; func_800DA298(0x65A) flag blocks jumping; bakey_func_80091940 hold time.",
+  "merge_with": [],
+  "rust_notes": "Ball attachment is a ba subsystem; the states just drive it. Lots of K&R/hex-float code from the permuter - port from intent.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether all states are Stony-only or some are shared with the multiplayer kickball; dizzy state (timer 1 = 3 s yaw spin) trigger."
+ }
+]

@@ -1,0 +1,697 @@
+[
+ {
+  "tu": "overlays/ch/quiz.c",
+  "summary": "Grunty's quiz show 'Tower of Tragedy' (Cauldron Keep, and the multiplayer quiz): the quiz-master controller actor 0x528 runs the rounds (intro dialogs, question text from gldbstring, answer menu built on gcnewoption, per-round timer HUD 0x116 with tick sounds, score HUD 0x10F-0x118, quiz camera through ncpod/cadbfunc, winner/loser outcome, exit warp). Further actor kinds: the contestants 0x529 (indices 0-2 single player, 3-6 multiplayer players, which also place the real player models), their podiums/buzzers 0x52B, a falling 'punishment' prop 0x52C that squashes a losing contestant, and podium lights 0x52E.",
+  "suggested_name": "tower_of_tragedy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy",
+    "functions": [
+     "func_80800000_chquiz",
+     "func_80800070_chquiz",
+     "func_8080008C_chquiz",
+     "func_808000A8_chquiz",
+     "func_808000C4_chquiz",
+     "func_808000E0_chquiz",
+     "func_808000FC_chquiz",
+     "func_80800218_chquiz",
+     "func_80800298_chquiz",
+     "func_808002F0_chquiz",
+     "func_8080034C_chquiz",
+     "func_808005C0_chquiz",
+     "func_80800728_chquiz",
+     "func_8080085C_chquiz",
+     "func_808008B0_chquiz",
+     "func_808008D4_chquiz",
+     "func_80800944_chquiz",
+     "func_808009D8_chquiz",
+     "func_80800A70_chquiz",
+     "func_80800B6C_chquiz",
+     "func_80800B90_chquiz",
+     "func_80800BD4_chquiz",
+     "func_80800C00_chquiz",
+     "func_80800C24_chquiz",
+     "func_80800C8C_chquiz",
+     "func_80800CE8_chquiz",
+     "func_80800DA8_chquiz",
+     "func_80800E38_chquiz",
+     "func_80800E44_chquiz",
+     "func_80800EF4_chquiz",
+     "func_80800F34_chquiz",
+     "func_80800FBC_chquiz",
+     "func_8080100C_chquiz",
+     "func_80801058_chquiz",
+     "func_80801170_chquiz",
+     "func_808013E0_chquiz",
+     "func_80801408_chquiz",
+     "func_80801470_chquiz",
+     "func_808014F8_chquiz",
+     "func_80801544_chquiz",
+     "func_8080154C_chquiz",
+     "func_80801600_chquiz",
+     "func_808016F8_chquiz",
+     "func_80801710_chquiz",
+     "func_8080171C_chquiz",
+     "func_80801724_chquiz",
+     "func_80801758_chquiz",
+     "func_80801760_chquiz",
+     "func_80801784_chquiz",
+     "func_80801794_chquiz",
+     "func_80801930_chquiz",
+     "func_80801A54_chquiz",
+     "func_80801B7C_chquiz",
+     "func_80801C08_chquiz",
+     "func_80803B54_chquiz",
+     "func_80803B88_chquiz",
+     "func_80803BFC_chquiz",
+     "func_808040D4_chquiz",
+     "func_80804110_chquiz",
+     "func_8080414C_chquiz",
+     "func_80804170_chquiz",
+     "func_808053BC_chquiz",
+     "func_80805404_chquiz",
+     "func_80805878_chquiz",
+     "func_808058F0_chquiz",
+     "func_808064F4_chquiz",
+     "chquiz_entrypoint_4"
+    ],
+    "what": "quiz-master controller 0x528 (ActorInfo D_80807684 via entrypoint_4, model 0x936): per-contestant model/anim tables, answer-option menu (gcnewoption), question/answer state (suquiz), question text (gldbstring), quiz camera (ncpod, cadbfunc, camera 1EE92B0), timer and score HUD, contestant ranking, round state machine func_80804170 with dialogs 0x1460-0x14C8, message handler, light helper; three asm-only helpers"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy::contestant",
+    "functions": [
+     "func_80802004_chquiz",
+     "func_80802108_chquiz",
+     "func_8080216C_chquiz",
+     "func_808021C8_chquiz",
+     "func_80802250_chquiz",
+     "func_80802434_chquiz",
+     "func_80802628_chquiz",
+     "func_80802664_chquiz",
+     "func_808029A4_chquiz",
+     "func_80802A2C_chquiz",
+     "chquiz_entrypoint_1",
+     "func_80803320_chquiz"
+    ],
+    "what": "contestant actor 0x529 (D_80807334 via entrypoint_1): per-index setup (Banjo/sisters or MP players, player model placement via 1ECE0B0), blink + expression (chblink, suexpression), buzz/answer/right/wrong/lose states driven by messages 0x82-0x8B, triggers its podium and the drop prop"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy::podium",
+    "functions": [
+     "func_80803368_chquiz",
+     "func_80803470_chquiz",
+     "func_80803588_chquiz",
+     "func_80803910_chquiz",
+     "chquiz_entrypoint_2"
+    ],
+    "what": "podium/buzzer actor 0x52B (D_80807480 via entrypoint_2): buzz animation with point light (1EA1DA0) and particles (suquiz_entrypoint_28), lighting slots per index, per-index camera node (func_80101074)"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy::drop",
+    "functions": [
+     "func_80801C7C_chquiz",
+     "func_80801CC4_chquiz",
+     "chquiz_entrypoint_0"
+    ],
+    "what": "punishment prop 0x52C (D_808072CC via entrypoint_0): falls (anims 0x596/0x597) onto a contestant with shadow, particles, rumble, screen shake (1EBAA10) and loop sound; func_80801C7C starts it for a contestant index"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy::light",
+    "functions": [
+     "func_80803954_chquiz",
+     "func_808039D4_chquiz",
+     "chquiz_entrypoint_3"
+    ],
+    "what": "light actor 0x52E (D_808074DC via entrypoint_3): flashes a point light on message 0x8C (right/wrong) and switches model light groups"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map ids MAP_15F_CK_QUIZ and MAP_189_MP_QUIZ exist in maps.h; quiz mode comes from su/quiz suquiz_entrypoint_4 (flag-block value 0x442: 0 = story, 1-3 = other modes) and multiplayer player count from _gcstatusDll_entrypoint_11/17/18. ActorInfo arrays D_80807480 (id 0x52B) and D_80807684 (id 0x528, model 0x936) are in the C; messages are broadcast to 0x529 (0x82-0x8B, handled by func_80802A2C), 0x52E (0x8C, handled by func_808039D4) and 0x528. Calls su/quiz (25 entrypoints), gc/newoption (answer menu), gl/dbstring (question text), nc/pod + ca/dbfunc (camera), ch/blink, su/expression, ch/introtext (0x1A89), gc/goto (exit), HUD items 0x10F-0x118 via func_800D2498 (core2/1EABAC0). Round-intro flags 0x584-0x586; flag 0x441 removes contestant 2.",
+  "merge_with": [
+   "overlays/su/quiz.c",
+   "overlays/ch/quizremotectrl.c",
+   "overlays/ch/quizexitdoor.c"
+  ],
+  "rust_notes": "Five actor kinds in one minigame module: controller as the minigame resource plus four actor-kind impls. The controller's round state machine (func_80804170, ~55 states) and the contestant states become enums; the per-index tables (func_80800000..func_808000E0, model 0x838 when func_8009EA2C) become const arrays indexed by a ContestantSlot enum. Messages 0x82-0x8C broadcast by actor id become typed events. HUD ids and dialog ids become named constants. Story vs multiplayer mode should be an explicit enum from su/quiz instead of a flag-block value.",
+  "asm_only_functions": [
+   "func_80800C8C_chquiz",
+   "func_80800E44_chquiz",
+   "func_80803BFC_chquiz"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Asm-only: func_80800C8C_chquiz (between question-state and question-text helpers, probably answer shuffling/selection), func_80800E44_chquiz (next to the camera-database helper func_80800EF4, probably a camera/node helper), func_80803BFC_chquiz (large, before the controller state functions; maybe the controller's dialog callback or draw). Which characters indices 0 and 1 are (probably Mingella and Blobbelda) and what the 0x52C prop is visually are not confirmed. World: used both in Cauldron Keep and multiplayer, so 'global'."
+ },
+ {
+  "tu": "overlays/ch/quizexitdoor.c",
+  "summary": "Exit door of the Tower of Tragedy quiz room: on message 7 it fades its alpha from 255 to 0 over 2 s, then sets flag 0x440 and despawns.",
+  "suggested_name": "quiz_exit_door",
+  "world": "cauldron_keep",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy::exit_door",
+    "functions": "all",
+    "what": "fade-out door actor (D_80800190 via entrypoint_0)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Name; flag 0x440 is next to the quiz flags 0x441/0x442 used by ch/quiz and su/quiz; func_800F10B4 alpha ramp 255->0 written to actor+0x9B; func_80103110 toggles collision.",
+  "merge_with": [
+   "overlays/ch/quiz.c"
+  ],
+  "rust_notes": "Tiny two-state actor; enum {Idle, Fading{t}}. Flag 0x440 becomes a named progress flag.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Who sends message 7 is not in this TU (probably the quiz controller after the quiz is won). It might also be placed as a generic interactable door; kept with the quiz because of flag 0x440."
+ },
+ {
+  "tu": "overlays/ch/quizremotectrl.c",
+  "summary": "A quiz presentation actor: it places model 0x9A1 in front of the quiz camera (camera position/rotation from su/quiz), spins it in over 1 s with jingle 0x1E, holds it for the round time (suquiz_entrypoint_8) or until su/quiz reports the answer, spins it out with jingle 0x1D and then advances the quiz (suquiz_entrypoint_25). It also picks a camera-pod transition depending on the camera-node type.",
+  "suggested_name": "quiz_remote_display",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy::remote_display",
+    "functions": "all",
+    "what": "spin-in/hold/spin-out state machine, fade sub-state, own projection set-up and model draw (func_800E3C8C/E39D8, func_800DE498), camera pod selection (capod 13/21)"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Calls su/quiz entrypoints 1, 5, 8, 13, 14, 25, 26; draws model func_800D674C(0x9A1) with its own near/far 50/2000 projection; func_800FC660/func_800FC74C(0x1E/0x1D) start/stop jingles (same API as the collect fanfare 0xE in ch/secreteggs); _glglobalsettings_entrypoint_3 changes the start depth (-300/-500); camera node type via func_800A5854 (core2/1E7EE40).",
+  "merge_with": [
+   "overlays/ch/quiz.c",
+   "overlays/su/quiz.c"
+  ],
+  "rust_notes": "States 1-5 and the fade sub-state (actor+0x79 high nibble) become enums. The global rotation D_80800664 should be a field. Drawing in front of the camera with its own projection is a UI-space model draw in bt_render.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What the model 0x9A1 shows (TV/remote control? picture-question card?) and which quiz round uses it are not visible from the code. _glglobalsettings_entrypoint_3 is a settings query (perhaps widescreen/aspect) whose meaning is unclear."
+ },
+ {
+  "tu": "overlays/ch/rainbow.c",
+  "summary": "The Cloud Cuckooland rainbow made by Mumbo's rain-dance spell: when the spell hits it (message 0x4B, arg 12) it starts rain (fxrain), sets FLAG_580_MAGIC_RAIN_DANCE, plays a camera sequence, fades in a 6-segment rainbow with particles, then stops the rain, sets FLAG_1E1 'rainbow spawned' and fades the rainbow mesh by vertex alpha (glid callback).",
+  "suggested_name": "rainbow",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::cloud_cuckooland::rainbow",
+    "functions": "all",
+    "what": "rainbow actor (D_80801010 via entrypoint_1): timed state machine 1-13, rain on/off, rainbow segment set-up and particles, vertex-alpha wipe callback chrainbow_entrypoint_0, Mumbo-spell message handling, draw with fog/tint"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_1E1_PHYSICAL_CCL_RainbowSpawned and FLAG_580_MAGIC_RAIN_DANCE; flags 0x9DE/0x9DF are the Mumbo-spell request flags also used by ch/powerhut; _fxrain_entrypoint_7/8 start/stop rain (fx/rain); message 0x4B with arg 12 is the Mumbo spell hit; _capod_entrypoint_13 camera shots; _chglowbo_entrypoint_6; actor 0x2B0 is messaged (0xBB,12) and actor 0x480 is queried with message 0x4B; _glid_entrypoint_0 registers chrainbow_entrypoint_0 as a map-mesh vertex callback.",
+  "merge_with": [],
+  "rust_notes": "State machine with time thresholds (5, 6.5, 10.5, 13.5, 18.5, 20.5 s) -> enum + timeline table. The vertex-alpha callback becomes a mesh-effect closure in world::scene. Segment array (6 x RainbowSeg, 0xC0 bytes) becomes a fixed array field.",
+  "asm_only_functions": [
+   "func_80800838_chrainbow"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800838_chrainbow is asm only; it is called every frame from the update, so it probably updates the segments and spawns the sparkle particles (func_8080063C). Identity of actors 0x2B0 and 0x480 (probably Mumbo and the spell target/pad) is not confirmed from this TU."
+ },
+ {
+  "tu": "overlays/ch/rainripples.c",
+  "summary": "Rain-ripple emitter: while weather rain is active (fxrain), it spawns ripple particles on a water surface at points of a placed path/point list, at a rate scaled by frame time; the height is found by a map ray cast.",
+  "suggested_name": "rain_ripples",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::rain_ripples",
+    "functions": "all",
+    "what": "ripple emitter actor (D_80800290 via entrypoint_0): water-height probe, per-frame ripple spawning"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800B7C98 (weather dispatcher, core2/1E8F430 -> bt_render::particles) and _fxrain_entrypoint_3 (is raining); func_800CC5F4/func_800CC63C (point list from 1EA5180) cycle through spawn points; particles via func_800B5BE4 (shared emitter slot 3) and func_800BABB8; func_800BEF00 ray cast with mask 0x1F00.",
+  "merge_with": [
+   "overlays/fx/rain.c"
+  ],
+  "rust_notes": "Small actor; could also be a component of the rain weather effect. The point-list index (actorData[4]) is a cursor field.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which levels place it is not visible (rain occurs at least in CCL via ch/rainbow and possibly elsewhere)."
+ },
+ {
+  "tu": "overlays/ch/sabreman.c",
+  "summary": "Sabreman, the frozen explorer in Hailfire Peaks: he waits in the cold (cold/warm palettes 0x7F0/0x7F1), is carried by Banjo with the Taxi Pack (su/baddie/taxi), revived with Mumbo's life-force spell, talks to the player with dialog cameras and gives the jiggy HFP_SABREMAN (0x3F). His progress is the 2-bit flag 0x1CA; the TU also has a linked companion actor 0x1FE and a post-rescue variant.",
+  "suggested_name": "sabreman",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::sabreman",
+    "functions": "all",
+    "what": "four actor descriptors (entrypoints 0-3): main Sabreman (init per FLAG_1CA state, update state machine, message handler with taxi/lifeforce/dialog, palette fades, ground probe, cube search on MAP_127), the rescued variant (func_8080158C..func_80801620) and the linked actor 0x1FE (func_80801864..func_808019A4); dialog-camera helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_1CA_PROGRESS_SABREMAN_STATE_1 (func_800DA564(0x1CA,2), values 0-3, written with func_800DA7A8); jiggy id 0x3F = HFP_SABREMAN in jiggies.h (func_800D1000(0x3F,..) after text 0x1275); func_800EA05C()==0x127 MAP_127_HP_LAVA_SIDE; su/baddie/taxi entrypoints (Taxi Pack), _chlifeforcespell_entrypoint_1/2 (the lifeforce spell lists Sabreman as a target), gc/dialog/camera and ca/pod for talking, su/baddie/palette 0x7F0/0x7F1, su/baddie/link for actor 0x1FE (spawned with func_801084B0(0x1FE,..), messages 0xA/0x48).",
+  "merge_with": [
+   "overlays/ch/lifeforcespell.c"
+  ],
+  "rust_notes": "FLAG_1CA (2-bit) -> enum SabremanProgress {Frozen, Carried, Revived, Done}. The large update (func_80800218, ~25 states) and message handler (func_808008C8) become enums with match arms. The linked actor 0x1FE becomes a child entity referenced by handle instead of su/baddie/link.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What the linked actor 0x1FE and the third/fourth descriptors are visually (tent, fire, ice block?) is not clear from the code. lifeforcespell is listed in merge_with only as the spell side of the interaction; it may stay under mumbo_pad."
+ },
+ {
+  "tu": "overlays/ch/scorepoints.c",
+  "summary": "Floating score popup used by minigames: a spawned actor 0x14E that prints a number at a world position (projected to screen), bobs for 0.8 s, then rises and fades; it plays a positive or negative jingle. Entry point 2 queues the spawn.",
+  "suggested_name": "score_popup",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::score_popup",
+    "functions": "all",
+    "what": "popup actor (D_808003C0 via entrypoint_0): number to string, bob/rise/fade, screen-space text draw; spawn API entrypoints 1/2"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ch/balloonburst, ch/flysaucer, ch/hoopswoop, ch/monsterinterior, ch/trashcangame, ch/waspnestgame (all _chscorepoints_entrypoint_2). Uses text printer func_800B8C50..func_800B8E28 (core2/1E91790), world-to-screen func_800C4C34 (1E9E480), number formatting func_800E73D4/E6DB4/E7188 (1EC0300), func_80108474(0x14E,..) spawn, _chbaddiesetup_entrypoint_6 deferred spawn, func_800FC660(0xE/0xF) jingles for positive/negative values, colour id func_800D3DA4(x)+0xC29.",
+  "merge_with": [],
+  "rust_notes": "A small reusable UI-in-world element; one function spawn_score_popup(value, pos, player, kind). Number formatting -> format!.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_80013970 (asm in core1) is used as a sine for the bob. Could also live in subsystems::ui; placed under minigame because only minigames use it."
+ },
+ {
+  "tu": "overlays/ch/screenadjust.c",
+  "summary": "The 'screen adjust' option: an actor that lets the player move the picture with the analogue stick (x -32..32, y -40..24) and stores the offset via gl/globalsettings, drawing two nested sets of corner brackets as guides.",
+  "suggested_name": "screen_adjust",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::screen_adjust",
+    "functions": "all",
+    "what": "stick-driven offset update, load offset on spawn (msg 0x95), corner-bracket drawing"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80016068 (stick, core1/1E2D890), _glglobalsettings_entrypoint_5/6 (get/set screen offset), rectangle draw func_800BC474 (core2/1E95650) at 0x130x0xE4 (304x228, the game's screen size) and an inner frame.",
+  "merge_with": [
+   "overlays/gl/obalsettings.c"
+  ],
+  "rust_notes": "Offset belongs in the settings resource; the backend applies it as a viewport offset. The bracket drawing is UI code.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/seaweedbaddy.c",
+  "summary": "An enemy (actor 0x35D, two descriptors) that follows a route, chases the player when in range and line of sight, hides/attacks in states driven by the asm-only update, swaps places with another 0x35D within 3500 units at spawn (40% chance), and shatters with the exploder on death.",
+  "suggested_name": "seaweed_baddy",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::seaweed_baddy",
+    "functions": "all",
+    "what": "enemy actor kinds (entrypoints 0/1): init with random position swap, route + chase checks, state set-up, message handler (hit 0x3F, egg 0x40, death 0x90, retire 2), exploder death, step sounds"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Calls su/baddie/routeDll (route following), su/chase (_suchase_entrypoint_0: which actor chases), su/baddie/Dll (common baddie lifecycle), ch/exploder (shatter on 0x90 and egg 0x40), su/deflect; _subaddiefind_entrypoint_5(0x35D,..) finds siblings for the swap. No map ids in the code.",
+  "merge_with": [],
+  "rust_notes": "Standard baddie pattern: state enum, route-follow + chase component shared with other su/baddie users. The update itself (func_80800018) is asm only.",
+  "asm_only_functions": [
+   "func_80800018_chseaweedbaddy"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800018_chseaweedbaddy (main update, 0x424 bytes) is asm only. The world is guessed from the name only (seaweed -> Jolly Roger's Lagoon); no map id is checked, so it could be in another world or several."
+ },
+ {
+  "tu": "overlays/ch/secreteggs.c",
+  "summary": "The Stop 'n' Swop eggs (pink 0x974, blue 0x975, yellow 0x976): collectible egg actors that sparkle, play sounds near the player, can be collected (sets FLAG_3E5 pink / FLAG_3E3 blue, dialog, inventory item 0x52, fanfare) and the yellow egg's hatch sequence (FLAG_3E7_SNS_EGG_HATCHED_YELLOW, message 0x18 to actor 0x514).",
+  "suggested_name": "stop_n_swop_eggs",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::stop_n_swop::eggs",
+    "functions": "all",
+    "what": "egg actor (D_8080050C via entrypoint_0): sparkle particles per colour, proximity sounds, hatch animation, collect handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Header ch/secreteggs.h; FLAG_3E3_SNS_EGG_ACQUIRED_BLUE, FLAG_3E5_SNS_EGG_ACQUIRED_PINK, FLAG_3E7_SNS_EGG_HATCHED_YELLOW; model ids 0x974-0x976 select sparkle sprites 0x9DF/0x9E0/0x9E2; collect message 0x3E -> func_800D1844(0x52) (inventory counters, core2/1EAAD80), dialogs 0x1551/0x1552; _plsu_entrypoint_3 / func_800F7BC8(player, 0x53, ..) probably hand the egg to the player (carry/show); message to 0x514 (Heggy, ch/heggy.c) when hatched.",
+  "merge_with": [
+   "overlays/ch/icekey.c"
+  ],
+  "rust_notes": "EggColour enum from the model id. The yellow-egg hatch belongs to the Heggy interaction. Flags become named progress flags.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/shockjump.c",
+  "summary": "The Shock Spring Pad and the Flight Pad: two pad kinds that, when the player stands on them and sends message 0x91, put Banjo-Kazooie into the shock-jump (interrupt 0x49) or flight take-off (0x4A) state. They glow brighter when the move is learned (ability 13 shock spring jump / 9 flying) and Banjo-Kazooie is on them; they can be shattered (exploder) and are culled by sector.",
+  "suggested_name": "move_pads",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::move_pads",
+    "functions": "all",
+    "what": "pad descriptors (entrypoints 0/1), message handlers per kind, glow/fade draw, init with sector culling and flag 0x661, shatter helper entrypoint_2"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C6E38 is 'has ability' (FLAG_0ED+n): n=13 FLAG_0FA_ABILITY_BK_SHOCK_SPRING_JUMP for actor 0x210, n=9 FLAG_0F6_ABILITY_BK_FLYING otherwise; func_800F7B9C(player, 0x49/0x4A) sends player interrupts (core2/1ECE0B0); func_800F64A4(player,0x401) tests the character; ch/hellterskelter spawns actor 0x210 and uses _chshockjump_entrypoint_2; su/baddie/sect for sector visibility.",
+  "merge_with": [
+   "overlays/ch/factory/flypad.c"
+  ],
+  "rust_notes": "One PadKind enum {ShockSpring, Flight} instead of two descriptors; the interrupt becomes Interrupt::ShockJump / Interrupt::FlightTakeoff on the player state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag 0x661 (FLAG2_661_UNK) passed to func_8010A654 is unexplained (maybe a 'pads visible' toggle). factory/flypad.c (a flight-pad switch) is listed in merge_with as a related pad, not confirmed to share code."
+ },
+ {
+  "tu": "overlays/ch/signpost.c",
+  "summary": "Hint signposts: the first time the player reads any sign (FLAG_03A_FTT_SIGNPOST) a tutorial text 0x16C2 plays; afterwards facing a sign and pressing the talk button shows its hint text 0x1686 + (index-0x32); texts 0x16B7-0x16BE are replaced by 0x16BF unless cheat 6 is active.",
+  "suggested_name": "signpost",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::signpost",
+    "functions": "all",
+    "what": "sign actor (D_808002E0 via entrypoint_0): text selection, proximity/facing talk trigger, dialog camera"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_03A_FTT_SIGNPOST; su/baddie/dialog entrypoints 6 (talk prompt) and 11 (show text); func_800D3E40(6) reads cheat flags (core2/1EAD6C0, see core.toml); gc/dialog/camera on message 0x52; index from actor+0x76 >> 7.",
+  "merge_with": [],
+  "rust_notes": "Text id = base + index -> const table; the cheat gate is a lookup in subsystems::cheats.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which cheat index 6 is (probably a 'signpost hints' cheat) is not confirmed."
+ },
+ {
+  "tu": "overlays/ch/silo.c",
+  "summary": "Jamjars' warp silos on the Isle o' Hags: each of the 7 silos (Jinjo Village, Wooded Hollow, Plateau, Pine Grove, Cliff Top, Wasteland, Quagmire) is opened by an egg hit or the player's approach (FLAG_32D-333), and when the player steps in, Banjo is lowered inside, a menu of the other opened silos appears (gcnewoption) and the chosen one warps the player (gcgoto); arriving by silo raises the player out (flag 0x6BF).",
+  "suggested_name": "warp_silo",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::warp_silo",
+    "functions": "all",
+    "what": "silo actor (D_80801384 via entrypoint_0): destination map from ROM data, open/enter/descend/menu/warp/arrive state machine, player locking and camera, first-time text 0xDA6/0xDA8"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_32D_SILO_JINJO_VILLAGE..FLAG_333_SILO_QUAGMIRE (flag = 0x32C + index), FLAG_334_FTT_SILO, FLAG2_6BF on arrival; menu via _gcnewoption_entrypoint_4/8/9/10/12/31; warp via _gcgoto_entrypoint_1 and func_800A7AD4; player control via core2/1E691A0 (func_800907C0 set position, func_80090708) and _plcamera_entrypoint_3; func_80800000 computes the destination map id by reading two halfwords from ROM (rom_read_word at 0xB0000000 + offsets from D_808012EC) and adding 0xA0.",
+  "merge_with": [
+   "overlays/bs/silowait.c"
+  ],
+  "rust_notes": "func_80800000 is an obfuscated lookup (destination map id = sum of ROM halfwords + 0xA0); treat it like the anti-tamper code in ARCHITECTURE 4.9: replace with a const table of the 7 destination maps/entrances and list it in DEVIATIONS.md. Silo index = SiloId enum (1..7). bs/silowait is the player-side state while inside.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The ROM offsets in D_808012EC are data, so the exact destination maps must be read from the ROM once to build the table."
+ },
+ {
+  "tu": "overlays/ch/skeletonexplode.c",
+  "summary": "Generic 'skeleton explode' effect: a spawned actor copies another actor's model and skeleton, splits it into one piece per bone, throws the pieces with random spin and velocity (bounce sound per material, 8 sound sets), draws them through per-bone matrices and fades them out. Its entrypoints are the API (spawn, sound set, per-piece options, light group) used by about eight actors.",
+  "suggested_name": "skeleton_explode",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::exploder::skeleton",
+    "functions": "all",
+    "what": "bone-shatter actor (D_80801138 via entrypoint_9): piece set-up from the skeleton/pose, piece physics (asm), per-bone matrix draw, API entrypoints 1-8"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ch/factory/linkgrill, ch/fantasy/drillfield, ch/fantasy/eyeball, ch/fantasy/lakebits, ch/heggy, ch/lava/gargoyle, ch/linkpipefan, ch/toxicroombits. Uses db/skeleton (bone count/position), bone matrix list 1E875C0 (func_800ADE50/ADEC4/AE080/AE124/AE630), animation pose func_8008C200 (1E64F00), mlMtx stack for per-bone transforms, _chbaddiesetup_entrypoint_6 deferred spawn with chskeletonexplode_entrypoint_0 as the init callback.",
+  "merge_with": [
+   "overlays/ch/exploder.c"
+  ],
+  "rust_notes": "Does the same job as ch/exploder's by-bone mode; one Shatter effect with a Bone/VertexGroup mode is enough. Pieces (0x40 bytes) become a Vec<Piece>; the 8 sound sets become an enum.",
+  "asm_only_functions": [
+   "func_808001BC_chskeletonexplode",
+   "chskeletonexplode_entrypoint_0"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808001BC_chskeletonexplode (piece physics/bounce update, 0x320 bytes) and chskeletonexplode_entrypoint_0 (the spawn/init callback passed to chbaddiesetup) are asm only."
+ },
+ {
+  "tu": "overlays/ch/smalltrexdoor.c",
+  "summary": "A Terrydactyland door built on the generic door framework that opens for the small T-Rex: when the player is the small T-Rex (transformation 0x12) within 500 units it opens; when he roars (state 0x18) the open message is turned into a timed open, and it closes when the player is away or behind it.",
+  "suggested_name": "small_trex_door",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::small_trex_door",
+    "functions": "all",
+    "what": "door actor (D_808002E0 via entrypoint_0): ground snap, chdoormake set-up, close check, roar-aware message filter around chdoor"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800F5410(player)==0x12 TRANSFORM_12_TREXSMALL; func_800F52B8(player)==0x18 (current state, the roar); ch/doormake entrypoints 2/5/6/8 and ch/door entrypoints 0/1.",
+  "merge_with": [
+   "overlays/ch/door.c",
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "A DoorBehaviour impl on top of the generic door (chdoor) with an 'open condition' closure; no own state machine needed.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/sounder.c",
+  "summary": "Ambient sound emitter: a placed actor that plays one of two looping sound sets at its position depending on its index (0x32 or 0x33).",
+  "suggested_name": "ambient_sounder",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::ambient_sounder",
+    "functions": "all",
+    "what": "sound-loop actor (D_808000BC via entrypoint_0) with empty init/free stubs"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only call: _subaddieaudioloop_entrypoint_5(actor, position, 1, -1, D_808000A0/AC) (su/baddie/audioloop); index from actor+0x76 >> 7; two empty functions.",
+  "merge_with": [
+   "overlays/su/baddie/audioloop.c"
+  ],
+  "rust_notes": "Could be a data-only map object (sound id + position) handled by bt_audio::sfx sound sources instead of an actor.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The sound ids are in the data tables D_808000A0/D_808000AC, not visible here."
+ },
+ {
+  "tu": "overlays/ch/sparkle.c",
+  "summary": "Sparkle emitter: each frame it spawns a random-coloured sparkle particle (one of 5 sprites) around the actor on the camera-facing side, falling downwards.",
+  "suggested_name": "sparkle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::sparkle",
+    "functions": "all",
+    "what": "sparkle actor (D_80800164 via entrypoint_0) and its particle spawn"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800B53A4/func_800BA3FC/func_800BABB8 particle API (core2/1E8DFA0, 1E93440); func_800E3980 camera position; sprite table D_80800120 (5 entries) chosen with func_800DC128(0,5).",
+  "merge_with": [],
+  "rust_notes": "A particle-emitter preset; could be data for bt_render::particles instead of an actor kind.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Where it is placed is unknown."
+ },
+ {
+  "tu": "overlays/ch/spiralgrill.c",
+  "summary": "The grate in Spiral Mountain that hides the pink Stop 'n' Swop egg: an egg hit (message 0x40) shatters it with the exploder, plays a camera shot (on actor 0x51A if present) and sets FLAG_033_PHYSICAL_SM_PinkSnsEggGrateBroken.",
+  "suggested_name": "spiral_mountain_egg_grate",
+  "world": "spiral_mountain",
+  "targets": [
+   {
+    "module": "bt_game::interactables::spiral_mountain_egg_grate",
+    "functions": "all",
+    "what": "grate actor (D_80800180 via entrypoint_0), init, hit/shatter handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_033_PHYSICAL_SM_PinkSnsEggGrateBroken set in func_8080003C; ch/exploder entrypoints 3/6/14; _capod_entrypoint_13 camera cut on actor 0x51A; func_80109EEC(actor, 0x40) makes it react to eggs.",
+  "merge_with": [],
+  "rust_notes": "Breakable with a progress flag; same shape as other 'breakable + flag + camera' interactables.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor 0x51A is probably the pink egg itself (camera target)."
+ },
+ {
+  "tu": "overlays/ch/spotlight.c",
+  "summary": "Spotlights in Mr. Patch's arena (Witchyworld Big Top): they switch on when the fight starts (flag 2 or 4 per index), flicker while powering up, then track the boss actor 0x13C with a moving point light and a light cone model, and turn off/return to rest when the boss is beaten (flag 3).",
+  "suggested_name": "mr_patch_spotlight",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::mr_patch::spotlight",
+    "functions": "all",
+    "what": "spotlight actor (D_808009B0 via entrypoint_0): power-up flicker, target tracking, point light, cone draw, return to rest"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map-local flags 2, 3, 4 are the same ones ch/inflatableboss.c (Mr. Patch) sets (func_800DA544(2/3/4)); target found with _subaddiefind_entrypoint_0(pos, 0x13C,..); point light API func_800C8CB8/C8D4C/C8E84/C8FE0 (core2/1EA1DA0); model light groups via func_800DF744; colour interpolation func_800F3214.",
+  "merge_with": [
+   "overlays/ch/inflatableboss.c"
+  ],
+  "rust_notes": "States 1-5 -> enum; light handle field becomes Option<LightHandle>.",
+  "asm_only_functions": [
+   "func_8080000C_chspotlight"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_8080000C_chspotlight (0x204 bytes, probably init/light creation) is asm only. That 0x13C is Mr. Patch is inferred from the shared flags, not from an id table."
+ },
+ {
+  "tu": "overlays/ch/squits.c",
+  "summary": "'Squits': an ambient chattering NPC/critter that appears only 20% of the time (toggling map-model layer 1), plays randomised sound-cue sequences, and when the player comes within 400 units speaks one of 10 lines picked without repetition.",
+  "suggested_name": "squits",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::squits",
+    "functions": "all",
+    "what": "actor (D_808006D8 via entrypoint_0): random spawn chance, line picker without repeats, timed sound-cue sequencer"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_800DC298(0.2f) on spawn (message 0x95) decides existence and func_800BF744(1, 0/1) (map-model layer toggle, core2/1E97EF0); su/baddie/dialog entrypoint_11 with dialog type 0x8F and texts from D_808006C4 (10 entries, bitmask in actorData[6]); sound cue tables D_80800694 played with func_800C4B64/70/7C (pitch/volume, core2/1E9A960).",
+  "merge_with": [],
+  "rust_notes": "Line picker = shuffle bag; cue sequences = const tables of (time, sound, volume, pitch).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What or where the Squits are cannot be told from the code (no map id or flag); world is set to global for that reason."
+ },
+ {
+  "tu": "overlays/ch/stadiumdoors.c",
+  "summary": "The three doors of the Mayahem Temple kickball stadium: each door (index 0x33-0x35) opens once its round is unlocked (flags 0x576, 0x5E, 0x5F, set by Stony after each round) and unlocks the matching replay entries 0x60-0x62.",
+  "suggested_name": "kickball_stadium_doors",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::interactables::kickball_stadium_doors",
+    "functions": "all",
+    "what": "door actor (D_80800280 via entrypoint_0): init per flag, opening rotation with sound loop and end sound"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "ch/friendlystonehead.c (Stony) sets 0x576/0x5E/0x5F after texts 0xF19/0xF1E/0xF1F and gives jiggy 3 (MT kickball); _gcfrontend_entrypoint_9(0x60..0x62) sets replay-unlock flags; func_80102B2C/func_80102CF4 yaw-to-target (core2/1EDC070). The HFP counterpart is ch/colldoors.c (flags 0x577/0x368/0x369).",
+  "merge_with": [
+   "overlays/ch/colldoors.c"
+  ],
+  "rust_notes": "Same behaviour as ch/colldoors with different flags and motion (rotate vs lift); one KickballDoor kind with a per-world config table.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/starspinner/ctrl.c",
+  "summary": "Controller of the Witchyworld Star Spinner ride: built on the ch/powerhut power-up helper, it reacts to Mumbo's power spell (FLAG_0EA_MAGIC_POWER_STAR_SPINNER), swaps the map-model layers (off/on), fades the ride's lighting and mesh colours and gives the star actors their lights. A second actor kind is an egg target that, when hit, sets flag 0x679 (stars move slower), with particles, screen shake and dialog 0x10F4.",
+  "suggested_name": "star_spinner_control",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::star_spinner",
+    "functions": [
+     "chstarspinnerctrl_entrypoint_0",
+     "chstarspinnerctrl_entrypoint_1",
+     "func_80800018_chstarspinnerctrl",
+     "func_8080003C_chstarspinnerctrl",
+     "func_80800184_chstarspinnerctrl",
+     "func_808002B4_chstarspinnerctrl",
+     "chstarspinnerctrl_entrypoint_2",
+     "chstarspinnerctrl_entrypoint_3",
+     "func_8080069C_chstarspinnerctrl",
+     "chstarspinnerctrl_entrypoint_4"
+    ],
+    "what": "power controller (entrypoint_0): powerhut-based power-up sequence, map layer swap, vertex-colour fade callback (entrypoint_2), ambient light colour, light helpers for the stars (entrypoints 3/4), tint of actors 0x336"
+   },
+   {
+    "module": "bt_game::world::environments::witchyworld::star_spinner::slow_switch",
+    "functions": [
+     "func_80800374_chstarspinnerctrl",
+     "func_808003B8_chstarspinnerctrl",
+     "func_8080044C_chstarspinnerctrl",
+     "func_808004CC_chstarspinnerctrl",
+     "func_80800554_chstarspinnerctrl"
+    ],
+    "what": "egg-target actor (entrypoint_1): hit message 0x40 sets FLAG2_679, particles, sound, camera shake, rumble, dialog 0x10F4, light groups"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_0EA_MAGIC_POWER_STAR_SPINNER, _glcutDll_entrypoint_20 (cutscene mode) and map-local flag 0; ch/powerhut entrypoints 0/1/3/4 (shared with ch/powerhutwity); func_800BF744 map-model layers 1/2 and _glid_entrypoint_0 vertex callback (core2/1E97EF0); ambient light func_800C8F08 (1EA1DA0); ch/starspinner/star.c calls _chstarspinnerctrl_entrypoint_3; star speed 400 vs 1000 depends on FLAG2_679 in star.c.",
+  "merge_with": [
+   "overlays/ch/starspinner/planet.c",
+   "overlays/ch/starspinner/star.c",
+   "overlays/ch/powerhut.c"
+  ],
+  "rust_notes": "Powered/unpowered becomes one bool resource of the ride; the 'powerhut' helper is a shared PowerUp component for Mumbo-powered rides (also used by the Saucer of Peril power hut). Layer swap and vertex fade go through world::scene APIs.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether 0x679 really means 'slow the stars' is inferred from star.c (speed 400 instead of 1000)."
+ },
+ {
+  "tu": "overlays/ch/starspinner/planet.c",
+  "summary": "The rotating planets of the Witchyworld Star Spinner: two kinds that spin (one on two axes with a hum loop, one around Y in the other direction) only while the ride is powered (map flag 0), tinted grey and culled outside the Star Spinner map.",
+  "suggested_name": "star_spinner_planet",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::star_spinner::planet",
+    "functions": "all",
+    "what": "two planet kinds (entrypoints 0/1): init (power flag, spawn of actor 0x335 for kind 0), spin updates with eased speed"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800EA05C() != 0xE6 MAP_E6_WW_STAR_SPINNER; FLAG_0EA_MAGIC_POWER_STAR_SPINNER sets map flag 0, which drives rotation; func_80108A30(0x335,..) spawns a child; su/baddie/fade tint 0xA0.",
+  "merge_with": [
+   "overlays/ch/starspinner/ctrl.c"
+  ],
+  "rust_notes": "Spin speed easing func_800F15F8 -> approach(); two kinds -> one Planet with an axis config.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/starspinner/star.c",
+  "summary": "The moving star platforms of the Witchyworld Star Spinner: each star moves up and down between its start height and +1900 (speed 1000, or 400 once flag 0x679 is set), gets a light from the controller, links to the nearest actor 0x337 and lights model parts while powered.",
+  "suggested_name": "star_spinner_star",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::star_spinner::star",
+    "functions": "all",
+    "what": "star actor (entrypoint_0): init (link to 0x337, light via _chstarspinnerctrl_entrypoint_3), vertical motion, message handler, draw with emissive colour"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "MAP_E6_WW_STAR_SPINNER check; FLAG_0EA_MAGIC_POWER_STAR_SPINNER and _glcutDll_entrypoint_20 gate the draw tint (func_800DBE60); FLAG2_679 changes the speed factor; _subaddiefind_entrypoint_0(pos, 0x337,..).",
+  "merge_with": [
+   "overlays/ch/starspinner/ctrl.c"
+  ],
+  "rust_notes": "Vertical ping-pong mover; a moving platform -> uses subsystems::physics platform carry.",
+  "asm_only_functions": [
+   "func_8080000C_chstarspinnerstar"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_8080000C_chstarspinnerstar (0x314 bytes, probably the update that calls func_80800454 and the light helper) is asm only. Actor 0x337 is unidentified (maybe the ride's centre/axis)."
+ },
+ {
+  "tu": "overlays/ch/statictor.c",
+  "summary": "Static (always lit) torch: a placed torch with a su/flamefx flame (sprite 0x9EB), a fire sound loop, an optional flame position at model bone 5, and a sphere around the flame registered through the player API (probably a hurt zone).",
+  "suggested_name": "static_torch",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::fire::static_torch",
+    "functions": "all",
+    "what": "torch actor (D_80800248 via entrypoint_0): flame set-up, update with damage sphere, draw with flame at model bone 5, free"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Overlay name chstatictorch; su/flamefx entrypoints 0/1/2/3/7; _subaddieaudioloop_entrypoint_4 sound loop; func_8008FB10(pos, 40, 0, 1) (player api 1E691A0, probably a damage sphere); func_800DBEFC(model, 5, ..) bone position.",
+  "merge_with": [
+   "overlays/ch/fire/fx.c",
+   "overlays/ch/flamer.c"
+  ],
+  "rust_notes": "Static counterpart of ch/fire/gen torches; one Torch kind with lit_forever = true.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether func_8008FB10 is a hurt or a warm-up sphere is not confirmed."
+ }
+]

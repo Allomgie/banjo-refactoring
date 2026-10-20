@@ -1,0 +1,504 @@
+[
+ {
+  "tu": "overlays/bs/blongleg.c",
+  "summary": "Banjo-Kazooie wearing the 'long leg' shoes (BK name of the Wading Boots): 8 states (put on/idle, walk, idle-enter, take-off exit, jump, slide, rest wrapper, drone wrapper). The shoes run on state timer 2 with an alarm beep (baalarm) and a looping step sound 0x41D, switch the zone music layer to 2 on enter/1 on exit, and leave to state 0x29 when the timer runs out or 0x4C in water.",
+  "suggested_name": "wading_boots",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::wading_boots",
+    "functions": "all",
+    "what": "wading-boots state family (idle/walk/jump/slide/exit/rest/drone) + shared enter/exit helpers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Same timer id as overlays/bs/kaz/stilt.c, which names it BA_STATE_TIMER_ID_2_LONGLEG and uses the same sound 0x41D, sfx 0x4433 and music call func_800C77DC(2)/(1) (core2/1EA0AA0 zone music layer); ba/shoes.c handles shoe types 3/4/5 on timer 3 instead. bastatetimer_isDone(p,2) -> 0x29, player_inWater -> 0x4C, A (bakey 8) -> 0x28 jump, stick -> 0x27 walk; _baalarm_entrypoint_3 ticks the warning beep; entrypoints 24-27 wrap bs/rest, 28-31 wrap bs/drone. No callers by trampoline (reached through the state table).",
+  "merge_with": [
+   "overlays/bs/kaz/stilt.c"
+  ],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. kaz/stilt.c is a near copy for solo Kazooie (same timer, sound, music layer) -> one generic wading-boots state set parameterised by form instead of two copies. Rest/drone wrappers = generic `Wrapped<Rest>`/`Wrapped<Drone>` with family enter/exit hooks.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is 'longleg' really the Wading Boots in Tooie (BK naming)? The in-game identity was inferred from BK decomp naming and the timed-shoe behaviour, not from a map/item id."
+ },
+ {
+  "tu": "overlays/bs/bpeck.c",
+  "summary": "Rat-a-tat Rap: the mid-air peck attack of Banjo-Kazooie. Plays anim 0x1A/0x19, keeps the player hovering (gravity -1400, vertical boost 120 on each peck), opens two hit spheres via func_8009E4FC/E55C and sets attack flag 0x2A; lands to idle (1), falls to 0x2F, water 0x4C.",
+  "suggested_name": "rat_a_tat_rap",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::rat_a_tat_rap",
+    "functions": "all",
+    "what": "peck state enter/update/exit + per-peck impulse helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "BK twin is bsbpeck (Rat-a-tat Rap). func_80800168 plays sfx 0x442C with pitch 1.13/1.1/1.32 per peck (the same three pitches as the claw swipe), sets baflag 5 and re-applies vertical velocity 120; previous-state check against 5/8/0x2F/0x3D/0x57/0x95 (jump states) adds a horizontal velocity scale; calls _bswalk_entrypoint_1 for steering; exit clears flag 0x2A and func_800C6DA0(0x46) (move-used marker).",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The previous-state condition contains a tautology bug ((x != 0x2F && ... && x == 0x95)) - port the matching behaviour, not the intent.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/breegullbash.c",
+  "summary": "Breegull Bash: Banjo pulls Kazooie out of the backpack (babackpack state 7) and slams her into the ground. On anim marks it opens a hit sphere (radius 60 -> 180), plays sfx 0x4595/0x416/0x4596/0x3EA, shakes the camera (bashake) and spawns two rings of dust (badust), then puts Kazooie back (backpack state 1).",
+  "suggested_name": "breegull_bash",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::breegull_bash",
+    "functions": "all",
+    "what": "breegull bash state + dust ring / backpack helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_babackpack_set_state(p,7)/(p,1), func_8009E55C(p,2,radius) + func_8009E4E0(p,2,&_babackpack_entrypoint_5) attach hitbox 2 to the backpack bone, baflag 0x3E = attack active, _bashake_entrypoint_0(p,3,2), _badust_entrypoint_2 in 6+6 directions. Entered from bs/claw.c as state 0x189 when B is pressed again inside the 0.24 s window and ability 0x32 is learned (func_800C6E38(0x32)).",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Here entrypoint_0 is the exit, _1 enter, _2 update (order differs from other TUs) - map by role, not by index. Hitbox attachment via function pointer (_babackpack_entrypoint_5) -> enum/closure for the bone position source.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/btrot.c",
+  "summary": "Talon Trot (Kazooie carries Banjo) with all its sub-states: enter, idle, walk, jump, exit, slide, fall/landing, rest and drone wrappers, ow/knockback, plus the shoe variants that run inside the trot: Turbo Trainers speed/anim switch, Springy Step Shoes launch (vertical 2383) and Claw Clamber Boots wall walking along a spline (bashoessuck + bamovespline, states 0x17B/0x17C). 14 states x 4 entrypoints.",
+  "suggested_name": "talon_trot",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::talon_trot",
+    "functions": "all",
+    "what": "talon trot state family incl. shoe-specific states (springy launch, claw-clamber wall walk) and interrupt handlers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "BK twin bsbtrot (comment in bsbtrot_entrypoint_13 names BK's bsbtrot_jump_update as identical source). func_8008E40C/E3E8/E430 (core2/1E66990, shoe type queries) pick anims 0x86/0xA0/0xA1 (claw), 0x29B/0x29C/0x29F (springy), 0x44 (turbo) and speeds 700/1000; _bashoes_entrypoint_1/5/6/14..20 (ba/shoes.c) drive shoe effects; _bashoessuck_entrypoint_1..5 and _bamovespline_entrypoint_1..3 implement wall walking, _badrone_entrypoint_23 leaves the wall; _bareact_entrypoint_1..5 knockback; Z release (bakey_released 1) -> 0x17 exit; func_80800308/3F0/163C are interrupt handlers (0x12, 0x8D, 0x58 cases). Wraps _bsrest_* and _bsdrone_*.",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Shoe type -> enum ShoeKind {None, Turbo, Springy, ClawClamber} instead of three predicate calls; func_80800000/70 'pick value by shoe' -> match. The jump/fall states are a 5-step anim-subrange machine -> enum JumpPhase. Contains a stray export-table stub D_exp_bsbtrot_entrypoint_13 (matching artefact, drop).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Could the shoe-only states (entrypoints 40-55, func_80802380/025D8/029D8/02A4C) be moved next to ba/shoes.c instead? Kept here because they reuse the trot enter/exit helpers."
+ },
+ {
+  "tu": "overlays/bs/bwhirl.c",
+  "summary": "Wonderwing: Kazooie wraps Banjo in her wings for invulnerability while Z+C is held. States enter/idle/walk/jump/exit plus drone and rest wrappers; consumes one golden feather every 2 s (suinv item 0x1E, chusefeather), drives a light/glow emitter that follows the player and particle sparkles, and ignores damage interrupts (0x1F/0x20/0x21/0x4E/0x51/0x52) in its interrupt handler.",
+  "suggested_name": "wonderwing",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::wonderwing",
+    "functions": "all",
+    "what": "wonderwing state family, feather drain, glow light, sparkle particles, damage-ignoring interrupt handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "BK twin bsbwhirl (Wonderwing). _suinv_entrypoint_0(&next, 0x1E, -1, 0x47, 1) drains feathers and forces exit when empty; _chusefeather_entrypoint_1(p->unk184,1); func_800C8A98/C8E54/C8F64/C8E84/C8CB8 create and move a point light, _chlightfader_entrypoint_1 fades it out on exit; func_800B5BE4(0xE)+func_800BABB8/BA930/BA22C spawn sparkle particles; func_800FC660(0xD)/FC74C(0xD) loop sfx; bakey_released(1) -> 0x1E exit; states 0x1B..0x1E, 0xA4/0xA5, 0xA8.",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Interrupt filter -> `fn interrupt(&mut self, i: Interrupt) -> InterruptReply` that swallows damage variants. Light handle stored in unk160 -> Option<LightHandle>.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/carry.c",
+  "summary": "Banjo-Kazooie carrying an object held by the bahold subsystem: idle, walk (slow) and run states with their own stick zones (0.03/0.2/1.0) and speeds 30-60/60-300, plus drone and rest wrappers. Drops back to normal idle (1) when bahold reports nothing held; interrupt handler maps hits (8 -> 0x3C, 18, 22 with state timer 1 -> 0x5B).",
+  "suggested_name": "carry",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::carry",
+    "functions": "all",
+    "what": "carry idle/walk/run states, stick zone push/pop, interrupt mapping, rest/drone wrappers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bahold_entrypoint_5 (ba/hold.c) is checked every update; anims 0x28/0x72/0x73; bastick_pushZone/popZone guarded by func_8009E6C4/E69C(p,0x400) (state flag 0x400 = carry family); func_808000D0 forwards non-hit interrupts to _bsdrone_entrypoint_3; func_8008F6B8 on interrupt 18. Only the D_ table lookups are exported (bscarry_entrypoint_0..4); enter/update/exit are referenced from those tables.",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Here the exported entrypoints are only the descriptor lookups; the state callbacks are static and reached through data -> in Rust the descriptor becomes the trait impl directly.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/chokedie.c",
+  "summary": "Death by choking: Banjo-Kazooie cough and collapse (anim 0xF0 over 4.2 s, cough sfx 0x574-0x577 and thuds 0x417), the death camera (_ncbadie) zooms in, and after 3.8 s the shared death sequence (basudie) finishes the life.",
+  "suggested_name": "choke_die",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::choke_die",
+    "functions": "all",
+    "what": "choke death state"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_basudie_entrypoint_1 on enter, _basudie_entrypoint_0 when _batimer 0 expires; _ncbadie_entrypoint_3(func_800A4CA8(p), 30.0) (camera mode for death), func_800A4DFC(p,10), func_800A0180 (vitals), func_80090A0C/0A2C and func_8009514C/951B4 toggle player components at anim marks.",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Anim-marker triggered side effects -> table of (time, action) pairs.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What chokes the player (toxic gas meter in ba/cough.c, smoke, gas clouds)? The trigger was not traced; the world is assumed global."
+ },
+ {
+  "tu": "overlays/bs/claw.c",
+  "summary": "Claw Swipe: Banjo's basic B-button ground attack. Three swipe windows set attack flag 0x1F, each with sfx 0x442C at pitch 1.13/1.1/1.32 and a lunge of 360; a second B press within 0.24 s (only if ability 0x32 is learned) chains into state 0x189 (Breegull Bash), A jumps, water exits.",
+  "suggested_name": "claw_swipe",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::claw_swipe",
+    "functions": "all",
+    "what": "claw swipe state (exit/enter/update/descriptor)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "BK twin bsclaw. func_800C6E38(0x32) gates the combo window (_batimer 0 = 0.24 s); bakey_pressed(p,9) -> 0x189; hit sphere 2 radius 40 via func_8009E5A4/E55C; bs_getTypeOfJump on A; exit func_800C6DA0(0x47) and clears flag 0x1F. Entry order: _0 exit, _1 enter, _2 update.",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Attack-active windows as a const table of (start,end) anim times.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/climb.c",
+  "summary": "Climbing poles/vines/ladders: idle-on-pole (with random fidget anim 0xB1), climb up/down with stick Y (100-300 units/s), a 'stick to top' state and the climb interrupt handler. Sound per climb surface comes from a table indexed by func_80098634; reaching the top hands over to a drone goto (_badrone_entrypoint_23) or state 0x51.",
+  "suggested_name": "climb",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::climb",
+    "functions": "all",
+    "what": "climb idle/move/top states + surface sound table + interrupt handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "BK twin bsclimb. Uses climbable-object queries from core2 (func_80098590/985B8/985C4/9861C/98634/98640/9864C, the player's pole contact data), baphysics_set_type 0xA/7, func_800A4DA4(p,0xC) camera mode, _bapackctrl_entrypoint_5(p,4/3) to fold the backpack when solo-Banjo; interrupt 0xC keeps the climb alive (unk160 heartbeat, otherwise exit to 1). States 0x4F/0x50/0x51, A -> 5 (jump off).",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The 'heartbeat' (unk160 set by interrupt 0xC each frame, cleared in update) -> explicit `still_on_pole` flag set by the movement subsystem.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/crashout.c",
+  "summary": "Crash / knock-down state: Banjo-Kazooie are thrown back at speed 600 (decaying 300/s) with a crash anim 0x3E, rumble and dust, then either get up (anim 0xD2) or, if health is 0 at 20 % of the anim, go into the death camera and the shared death sequence.",
+  "suggested_name": "crash_out",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::crash_out",
+    "functions": "all",
+    "what": "knock-down / crash state with optional death branch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "yaw from func_80099A34 (interrupt source direction, core2/1E72EA0), _bamotor_entrypoint_1 (rumble), _badust_entrypoint_9, sfx 0x417/0x427; func_800A1718 (health check in core2/1E7AB30) chooses death: _ncbadie_entrypoint_3, _basudie_entrypoint_1/0, func_800A4DFC(p,10). Exit restores components (func_8009BD88, func_8008E95C, func_800951B4).",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Phase enum {Crash, GetUp, Dying}.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which interrupt leads into this state (big hit, being run over, a fall)? Not traced; name follows the decomp ('crashout')."
+ },
+ {
+  "tu": "overlays/bs/crouch.c",
+  "summary": "Crouch (Z held) for Banjo-Kazooie and solo Banjo: slide-to-stop with dust, turning in place with anim speed by turn rate, idle fidget anims, and the crouch move table (entrypoint_4): duo moves (Wonderwing, Talon Trot, egg firing, flap flip, beak barge) or, when func_8008E23C (solo Banjo) is true, the pack moves on C buttons gated by abilities 0x21/0x2A/0x23/0x27 (states 0x16A/0x163/0x171/0x122/0x128/0x129) and 0x6C on A.",
+  "suggested_name": "crouch",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::crouch",
+    "functions": "all",
+    "what": "crouch state + crouch move selection (also used by the egg-aiming states)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Comments name the BK twin crouch.c (bscrouch_update, func_802ADCD4). bscrouch_entrypoint_4 is called by overlays/bs/beggass.c and begghead.c (egg aiming). bainput_should_wonderwing/trot/poop_egg/shoot_egg/flap_flip/beak_barge (core2/bainput.c), _suinv_entrypoint_0 for feather check, func_800C6E38(ability), _bapackctrl_entrypoint_1 + func_800CB7C4 pick the taxi/sack target (result 1/2 -> 0x129/0x128).",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The move selection is the same priority cascade as BK -> one `fn crouch_transition(&Player) -> Option<StateId>` exported for the egg-aim states; keep the 'last assignment wins' order.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/die.c",
+  "summary": "Ordinary death of Banjo-Kazooie in three variants (anims 9, 0xD8, 0xD7): the player is knocked up (510) and back (250, decaying), bounces with thud sfx 0x428/0x427, rumble and a ring of 8 dust puffs, slides to a stop, and leaves to state 0x54 when the shared death sequence (basudie) says it is done.",
+  "suggested_name": "die",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::die",
+    "functions": "all",
+    "what": "three death-animation states + dust ring helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "BK twin bsdie (comment on bsdie_entrypoint_1). _basudie_entrypoint_4 (launch params), _5 (per-frame), _6 (exit), _7 (done -> 0x54); _bamotor_entrypoint_1 rumble; _badust_entrypoint_5 x8 and _9; func_8008DF8C(p,0x96/0xC8) height-above-ground thresholds; func_8009E058/E084 component toggles.",
+  "merge_with": [],
+  "rust_notes": "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The three variants differ only in anim id, subrange marks and decay -> one `DieState` parameterised by a const variant table.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/drone.c",
+  "summary": "Generic 'drone' state dispatcher: while the game drives the player (cutscenes, scripted moves, transformations, hazards), the drone state looks up the current drone mode from badrone (_badrone_entrypoint_3) in a 20-byte table {mode id, enter, update, exit, interrupt} and forwards to the matching bs/drone/* sub-state. Every state family (trot, wonderwing, carry, mumbo, sub, ...) wraps it as its own 'drone' state.",
+  "suggested_name": "drone",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone",
+    "functions": "all",
+    "what": "drone state: mode lookup + enter/update/exit/interrupt dispatch to the drone sub-states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bsdrone_entrypoint_0..2 are called from 33 bs overlays (babykaz, ban/sack, ban/shack, ban/snooze, beemain, bfly, blongleg, btrot, bwhirl, carry (also _3), firstp, kaz/*, mum, mum/swim, snowball, stand, statue, stonehead, sub, swim, tnt, tntswim, trexlarge/small, van, vanswim, washer, wim). Enter calls _badrone_entrypoint_4 (copy pending mode into current mode). The table D_80800180 holds the sub-state callbacks as data (the bs/drone/* TUs have no call-site users, so they are reached only through this table).",
+  "merge_with": [],
+  "rust_notes": "The mode table -> `enum DroneMode { Goto, Jump, Look, Slide, Bitten, Bubbled, Fired, FallDie, SuckUnder, Vanish, WaitClockworkKazooie, Transform, ... }` with a `match` dispatching to the sub-state structs in states::drone::*; mode 0 fallback = first entry. Each family's drone wrapper becomes a generic wrapper type around this state. The badrone data block (player+0x54: mode, pending mode, target pos +0x10/+0x34, speed +8/+C, arrival callback +0x1C/+0x20) -> typed DroneRequest owned by the player (ba/drone.c).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact mode id -> sub-state mapping lives in the data table D_80800180 (not in the C) and still has to be read from the data section."
+ },
+ {
+  "tu": "overlays/bs/drone/bitten.c",
+  "summary": "Drone mode(s) 'bitten': the player is snapped up by something, launched (vertical 900) or carried along a goto arc (bamovegoto with a custom height curve) to a landing point, hits the ground with shake/dust/sfx 0x417, then either dies (health 0 -> _badata_entrypoint_20) or plays a per-form get-up anim (Banjo 0xD2, Kazooie 0x11E). Two modes: knock-up in place (entrypoints 0-3) and thrown to a target (6-9); 4/5 are goto curve callbacks.",
+  "suggested_name": "bitten",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::bitten",
+    "functions": "all",
+    "what": "bitten knock-up and thrown-to-target drone modes + arc callbacks"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_badata_entrypoint_4 (per-form bitten anim), _bamovegoto_entrypoint_0/7/8/11/12/13/3/4 (scripted goto motion, ba/move/goto), target from badrone block +0x34 and curve type +0x30 (stored at player+0x191); func_800A3274 (transformation id: 1/10 Banjo, 11 Kazooie); _bashake_entrypoint_0, _badust_entrypoint_8; func_800F64A4(p->unk184,0x201) + func_8008DA24 -> 0xA8; _bafpctrl_entrypoint_19 on exit.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Curve callbacks passed as function pointers to bamovegoto -> trait object or enum CurveKind {Linear, EaseOut} (param_0[0x191] 1/2). func_80013970 (sin) is an unresolved libm-style call -> f32::sin on degrees.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actors bite/throw the player (the caller that sets this drone mode) was not traced."
+ },
+ {
+  "tu": "overlays/bs/drone/bubbled.c",
+  "summary": "Drone mode 'bubbled': the player is trapped in a bubble held by an actor; loops the per-form bubbled anim, speeds it up when the player struggles (interrupt 0x7B adds 0.2 to a struggle value that decays 0.83/s), is released on interrupt 0x70 or 0x6F, and on exit notifies the capturing actor (message 0x2C via func_8010114C). Second mode (entrypoints 4-7): passive bubble float with double-speed anim.",
+  "suggested_name": "bubbled",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::bubbled",
+    "functions": "all",
+    "what": "bubbled (captured) drone modes"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_badata_entrypoint_0 (bubbled anim per form), badrone block +0x40/+0x44 (struggle value, base anim duration), +0x48 = capturing actor handle; func_8010114C(handle, 0x2C, p->unk184, p) (actor message API, core2 1EDA900 family); interrupt codes 0x21/0x6F/0x70/0x7B handled; listed by the core mapping as a user of func_80099B94 (core2/1E72EA0 interrupt dispatcher).",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Captor handle -> Option<ActorId>; message 0x2C -> a typed ActorMessage::PlayerReleased.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actor bubbles the player (and in which world) is not known from this TU."
+ },
+ {
+  "tu": "overlays/bs/drone/falldie.c",
+  "summary": "Drone mode 'fall death': the player has fallen out of the world (bottomless pit/void). Plays the per-form fall anim, freezes the camera on him (func_800A4DFC(p,5)), turns off the out-of-bounds check (func_80098B4C(p,0)) and the player model components, waits until the falling sound/fade finishes and then runs the shared death sequence (basudie).",
+  "suggested_name": "fall_die",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::fall_die",
+    "functions": "all",
+    "what": "fall-out-of-world death drone mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Core mapping entry of core2/1E72180.c (player_lifecycle_and_world_bounds): 'func_80098B4C is used by overlays/bs/drone/falldie.c to disable it' (map bounds -> respawn/death check). _badata_entrypoint_6 (anim + subrange), _badata_entrypoint_16 + func_800FCCD4 (wait for sound slot), _basudie_entrypoint_1/0, func_800A0180, func_80092880, func_800961AC(p,6); interrupt 0x91 swallowed.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Note the deliberate fall-through from case 1 into case 2 in entrypoint_3 (returns either way).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/drone/fired.c",
+  "summary": "Drone mode 'fired': the player is launched on a bounce trajectory (babounce) facing away from the source, with a per-form yelp (Banjo 0x420, Kazooie 0x598, Mumbo 0x5A3) pitched by _badata_entrypoint_18, and returns to the form's fall/landing state when the bounce ends.",
+  "suggested_name": "fired",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::fired",
+    "functions": "all",
+    "what": "launched/fired drone mode"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_babounce_entrypoint_3/4/10 (ba/bounce.c trajectory), _badata_entrypoint_7 (anim), _badata_entrypoint_24 (next state after landing), func_800A3274 transformation id switch (1/10, 11, 13).",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Per-form sound -> lookup in the form data table (ba/data) instead of a switch here.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "'Fired' may mean shot out of something (cannon, geyser) or set on fire; the launching source was not traced."
+ },
+ {
+  "tu": "overlays/bs/drone/goto.c",
+  "summary": "Drone mode 'goto': the game walks/flies the player to a target position (cutscene positioning, entering a building, following a script). Phase 1 waits until the player has landed (unless in water), phase 2 plays the per-form walk anim, moves along bamovegoto with either a fixed duration or a speed from the badrone request, and on arrival calls the request's callback and optionally returns control.",
+  "suggested_name": "goto",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::goto",
+    "functions": "all",
+    "what": "scripted move-to-target drone mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_badrone_entrypoint_6/7/8/9 (request data and arrival callback), _bamovegoto_entrypoint_0/1/4/7..13, _badata_entrypoint_1/14/32/34, _gcgoto_entrypoint_14(1/0) (gc/goto game-control side), func_80091E48/E6C(p,0x3F) lock/unlock; interrupt 0x8F re-targets the goto, 0x56/0x5D/0x61-0x63/0x95/0x96 go to the generic handler, the rest to func_80099AA8; func_8080009C excludes transformation 0x12 (small T-rex) from the land-first rule.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Arrival callback (fn ptr + arg in the drone block) -> boxed FnOnce or an enum of known completions. Phase enum {WaitLanding, Moving}.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/drone/jump.c",
+  "summary": "Drone mode 'jump': a scripted jump of the player to a target point (from the badrone block) along a bamovegoto path with a sine height arc and anim progress driven by path progress.",
+  "suggested_name": "jump",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::jump",
+    "functions": "all",
+    "what": "scripted jump-to-target drone mode + arc callback"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_badata_entrypoint_8 (anim id + anim start/end), func_800EEAD4 distance -> duration 0.4..4.5 s, func_800F1DF4 yaw to target, _bamovegoto_entrypoint_0/3/4/7/11/12/13 with _bsdronejump_entrypoint_0 as height callback (sin(t*180) * height * 0.5), func_8008C990 sets anim position; leaves via _badata_entrypoint_34.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Shares the arc formula with drone/bitten.c entrypoint_5 -> one helper in the goto movement code.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/drone/look.c",
+  "summary": "Drone mode 'look': forced first-person look (the game puts the player into the first-person camera via bafpctrl, e.g. to show something), plays the per-form look anim, stops movement and returns when first-person mode ends. entrypoint_2 is the shared first-person pitch clamp (-65..70 degrees, wrapping above 180) also used by egg aiming and the first-person controller.",
+  "suggested_name": "look",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::look",
+    "functions": "all",
+    "what": "forced first-person look drone mode + pitch clamp helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bsdronelook_entrypoint_2 is called from overlays/ba/egg/aim.c and overlays/ba/fpctrl.c; _bafpctrl_entrypoint_4/6/11/13/16/17, func_800A4E94/A4EC8 (camera), _badata_entrypoint_3, func_800A3274 form list 2/8/10/13..19 enables a first-person option, func_800A3404 still-in-first-person test.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Move the pitch clamp into the first-person controller module (player first-person/camera code) as a pure fn; it is not state logic.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Should bsdronelook_entrypoint_2 live with ba/fpctrl (first-person controller) instead? It is the only function here with outside callers."
+ },
+ {
+  "tu": "overlays/bs/drone/slide.c",
+  "summary": "Drone mode 'slide': the player is forced to slide down a slippery slope, facing up or down the slope, steering a little with the stick (60 degree cap), with dust; it ends when the ground is no longer slippery or in water, and A (after a 1 s lock) jumps off.",
+  "suggested_name": "slide",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::slide",
+    "functions": "all",
+    "what": "forced slope-slide drone mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8008E148 (on slippery ground, core2/1E66990), func_800963C0 + func_800F1988 slope normal -> slope angle/yaw, _badata_entrypoint_12/13 (facing-down/up anims), _badata_entrypoint_24/25 next states, _badust_entrypoint_7, timer 10 = 1 s jump lock, func_800A4DA4(p,8) camera; the bs/btrot and bs/blongleg slide states are the voluntary counterparts.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Facing (1 = uphill, 2 = downhill) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/drone/suckunder.c",
+  "summary": "Drone mode 'suck under': the player is pulled down (velocity -333 for 0.3 s, then held) while a per-form anim plays, e.g. sinking into a hazard or being swallowed; only interrupts 0x26/0x51/0x52/0x6A get through.",
+  "suggested_name": "suck_under",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::suck_under",
+    "functions": "all",
+    "what": "sink/suck-under drone mode"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8009BA9C(p, {0,-333.33,0}) (set velocity, core2 physics), _badata_entrypoint_4 anim, timer 10 = 0.3 s, func_800961A0(p,1/0) (collision off/on).",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What sucks the player under (quicksand, a whirlpool, a mouth)? The calling actor was not traced."
+ },
+ {
+  "tu": "overlays/bs/drone/vanish.c",
+  "summary": "Drone mode 'vanish': the player dissolves in sparkles (two particle emitters 0x9E5/0x9E2 at feet and +130), with a loop sound 0x1C, fades the model alpha from 255 to 0 over 0.4 s and waits 2 s before control returns (used for teleports/warps out of sight).",
+  "suggested_name": "vanish",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::vanish",
+    "functions": "all",
+    "what": "vanish-in-sparkles drone mode + particle helpers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_bastatemem_entrypoint_0/1 (per-state memory block at player+0x188), func_800B53A4/BABB8/BA3FC/B5450 (particle emitter API, bt_render::particles), func_800FC618/FCA90/FCAE0(0x1C) loop sfx, func_80092EBC alpha, func_80093370/92778 model visibility, _badata_entrypoint_3/34.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. The fixed-step emission loop (0.02 s steps) must keep its accumulator semantics for equivalence. Per-state memory (bastatemem) -> fields of the state struct.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which systems request it (warp pads, silos, Jamjars)? Not traced."
+ },
+ {
+  "tu": "overlays/bs/drone/waitbabykaz.c",
+  "summary": "Drone mode 'wait for Clockwork Kazooie': Banjo-Kazooie stand still with an idle anim while the Clockwork Kazooie egg (party slot of kind 0x11) is being controlled; damage interrupts on the waiting body are forwarded as message 0x87 to the clockwork (ending it), and the mode ends as soon as no clockwork slot exists.",
+  "suggested_name": "wait_clockwork_kazooie",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::wait_clockwork_kazooie",
+    "functions": "all",
+    "what": "wait-while-clockwork-kazooie drone mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_plsu_entrypoint_1(0x11) finds the player slot of transformation 0x11 (TRANSFORM_11_CLOCKWORK in transformations.h); func_800F7B9C(slot, 0x87) (player api, core2/1ECE0B0) sends the message; bs/babykaz.c (the clockwork state) calls _cheggclockwork_entrypoint_3 and ba/bykaz.c, so 'babykaz' = Clockwork Kazooie; damage-type interrupts 0x20..0x5C listed, 0x15/0x1C-0x1E ignored.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone. Party lookup -> `party.find(Form::Clockwork)`; message -> typed event to that player.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/bs/drone/xform.c",
+  "summary": "Drone mode 'transform': the generic transformation sequence (Humba Wumba, and form changes in general): two sparkle emitters spiral around the player, the model squashes/stretches over 9 timed phases with a red screen tint, at phase 6 the actual form switch happens (health handed over to the new form via func_800D5034, form set via func_800A3410, sfx 0x490, flash/explosion particles), then the new form plays its anim and control returns.",
+  "suggested_name": "transform",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::states::drone::transform",
+    "functions": "all",
+    "what": "transformation sequence drone mode + sparkle/scale helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Comment names the BK twin bsdronexform_update. func_800A3274/func_800A33F8 (current/target transformation, core2/1E7BFA0), func_800A3410 sets the new form, func_800D5034 (core2/1EAE6C0 player_health) converts the honeycomb energy to the new form, func_800C59F0 screen tint, func_800DFF64(p,3,scale) per-axis wobble via a func_8008C9D8 draw callback (_bsdronexform_entrypoint_0), func_800E1610 camera shake, func_800CA3F4 light flash, particle API func_800B53A4/BABB8/BA930/BA75C/BA22C, _badronemem_entrypoint_0/1 state memory.",
+  "merge_with": [],
+  "rust_notes": "Sub-state of states::drone; its phase 6 calls into the transformation code, so actors::transformations::* register their entry here. Phase -> enum with per-phase duration table; lerp helper func_80800B5C -> one inline fn. Draw-time scale callback -> a model scale override component instead of a function pointer.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ }
+]

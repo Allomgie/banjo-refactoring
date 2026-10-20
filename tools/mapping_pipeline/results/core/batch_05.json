@@ -1,0 +1,613 @@
+[
+ {
+  "tu": "core2/1E7BFA0.c",
+  "summary": "Two consecutive per-player 'ba' subsystems. (1) Footsteps (PlayerState+0x124, 0xC-byte block {fxstep handle, s8 step kind, f32 volume}): creates/frees the fxstep effect object, registers two footstep callbacks that, per ground/terrain type (func_8008FD48: 2 snowball, 7 washer, 14/19 shaking ground, 15 water, 16 van, 1/11 shoes...), play step sfx (0x448, 0x56E, 0x4C7, 0x4C1), screen shake and water splashes, and triggers steps on animation frames. (2) Common player state block (PlayerState+0xA0, size 0x58): current transformation id (+0x29, func_800A3274 returns TransformationId), per-transformation tables for collision cylinder/AABB size and scale (D_80119340, D_80119430, D_801194D0), last stable position, fall-start height tracking, slope-slide accumulator with state timers, hurt-sound cooldown with per-character 'ouch' sounds (0x1212..0x1217), plus ~30 byte/float getters/setters on that block.",
+  "suggested_name": "player_footsteps_and_common_state",
+  "targets": [
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_800A26B0",
+     "func_800A26B8",
+     "func_800A275C",
+     "func_800A2848",
+     "func_800A2A00",
+     "func_800A2C84",
+     "func_800A2CE8",
+     "func_800A2D2C",
+     "func_800A2D70",
+     "func_800A2D94",
+     "func_800A2E18",
+     "func_800A2EAC",
+     "func_800A2EDC",
+     "func_800A2EEC",
+     "func_800A2F90",
+     "func_800A2FCC",
+     "func_800A300C"
+    ],
+    "what": "footsteps sub-component (PlayerState+0x124): fxstep effect lifetime, per-surface step sound/splash/shake callbacks, anim-frame triggered steps"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_800A3040",
+     "func_800A3048",
+     "func_800A30B4",
+     "func_800A3148",
+     "func_800A3200",
+     "func_800A3274",
+     "func_800A3280",
+     "func_800A328C",
+     "func_800A3298",
+     "func_800A32C4",
+     "func_800A32EC",
+     "func_800A32F8",
+     "func_800A3304",
+     "func_800A3328",
+     "func_800A3354",
+     "func_800A3360",
+     "func_800A336C",
+     "func_800A3378",
+     "func_800A3394",
+     "func_800A33A0",
+     "func_800A33CC",
+     "func_800A33F8",
+     "func_800A3404",
+     "func_800A3410",
+     "func_800A34A0",
+     "func_800A34AC",
+     "func_800A34CC",
+     "func_800A34D8",
+     "func_800A34E4",
+     "func_800A34F0",
+     "func_800A3514",
+     "func_800A3538",
+     "func_800A3544",
+     "func_800A3550",
+     "func_800A355C",
+     "func_800A3644",
+     "func_800A380C",
+     "func_800A3820",
+     "func_800A38F0",
+     "func_800A3904",
+     "func_800A3910",
+     "func_800A391C",
+     "func_800A392C",
+     "func_800A3970",
+     "func_800A3A80"
+    ],
+    "what": "common player state block (PlayerState+0xA0): transformation id get/set, per-transformation size/scale tables, fall height, slope slide, hurt sound cooldown, accessors"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Header declares TransformationId func_800A3274(PlayerState*); func_800A3410 writes +0x29 and toggles func_800947EC/func_800A0D68 when id==TRANSFORM_A_BANJO; func_800A3970 switches on transformation 10/11/13/17 to sfx ids 0x1212-0x1217 via func_800C05B8; func_800A26B0 returns 0xC and func_800A3040 returns 0x58 (struct sizes, matching max offsets used at +0x124 and +0xA0); footstep code calls _fxstep_entrypoint_0..13, _fxsplash_entrypoint_2, _bashake_entrypoint_0, _bashoes_entrypoint_1, _basnowball_*, _bsvan_*, _bswasher_*; lifecycle callers in core2/1E72180.c (player init/free/update/defrag hub: func_800A2D94 init, func_800A2D70 free, func_800A3820 init, func_800A3A80 update, func_800A300C defrag); func_800A3274 is called by ~25 TUs and overlays (bs/*, ba/*).",
+  "merge_with": [
+   "core2/1E72180.c"
+  ],
+  "rust_notes": "Each block is a heap-allocated sub-struct hung off PlayerState via raw pointer offset (+0xA0, +0x124) with a size() function for the allocator -> plain struct fields on Player (footsteps: Footsteps, common: PlayerCommon). Footstep callbacks are passed as function pointers to the fxstep overlay -> closure or trait impl. Per-transformation tables indexed by u8 transformation id -> match on TransformationId enum / const arrays. Many accessors are permuter-shaped one-liners (func_800A33F8, func_800A391C) that collapse to field access.",
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of several +0xA0 fields (+0x2A, +0x2B, +0x3C/+0x3E/+0x3F, +0x44, +0x50/0x54/0x55) is unknown; func_800A3048's 1.2f / table scale is probably a camera or physics size factor depending on func_800D3E40(7). Ground type numbering of func_8008FD48 not confirmed by a header."
+ },
+ {
+  "tu": "core2/1E7D460.c",
+  "summary": "Player-side camera controller (PlayerState+0x38, 0x40-byte block). Tracks zoom level 1-3 (+2), camera mode (+6: 1 forced, 2 normal, 3/4 scripted, 5 ?, 6/7/8 water/Kazooie/sub variants, 9 first-person), per-map zoom distance presets, and reacts to camera-database volumes the player stands in (types 1 fixed-pos, 2 static, 3 dolly, 4 parameter override, 7 spiral) by switching the player's camera instance to the ncba* camera overlays. Handles C-button zoom (sfx 0x487/0x488) and rotate-left/right input, and forwards to the per-player camera instance via the player index (+0x184).",
+  "suggested_name": "player_camera_controller",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "per-player camera behaviour: zoom levels, mode switching, camera-volume reactions, C-button handling"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls _ncbadolly_entrypoint_4, _ncbafixpos_entrypoint_4, _ncbaspiral_entrypoint_5, _ncbaspline_entrypoint_8, _cadbfunc_entrypoint_* (camera database node fields), bainput_should_rotate_camera_left/right, bainput_should_exit_first_person; uses camera-node lookups func_800A5800/5854/5904 (1E7EE40) and per-map presets func_800A59B8 (1E7F220) and func_800A5B6C..BCC (1E7F3A0); func_800A4CA8 resolves PlayerState->unk184 -> per-player camera slot (1E82660 func_800A93E4) -> camera instance (1EE92B0 func_80110014); func_800A3B70 returns 0x40 (block size). Callers: player state overlays bs/kaz/fly, glide, swim, ledge, firstp, die etc. use func_800A4DA4/4DFC/4E30 to request camera modes.",
+  "merge_with": [
+   "core2/1E7F220.c",
+   "core2/1E7F3A0.c",
+   "core2/1E7EE40.c"
+  ],
+  "rust_notes": "Camera control block is a raw sub-struct at PlayerState+0x38 -> field of Player. Mode and zoom are small u8 codes -> enums. Uses an overlay timer (_batimer_*) slot 7 for zoom debounce. func_800A4338 contains the whole volume-type dispatch -> match on CameraNodeKind enum. No pointer tricks beyond offset access.",
+  "new_module_reason": "",
+  "open_questions": "Meaning of camera modes 5 and 8 and of byte +0x3B (camera lock flag set by func_800A509C from 1EE9AB0) is not certain."
+ },
+ {
+  "tu": "core2/1E7E9A0.c",
+  "summary": "Thin wrappers that apply camera-instance calls to the current player's camera (func_8008FFE8 -> camera of func_800F54E4 player): set/get camera type, broadcast to all player cameras (func_800A92A8/func_800A9318), plus func_800A516C which converts the direction between two points into pitch/yaw angles (roll 0, pitch negated and normalised).",
+  "suggested_name": "current_camera_facade",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": [
+     "func_800A50B0",
+     "func_800A50DC",
+     "func_800A5104",
+     "func_800A5124",
+     "func_800A5144"
+    ],
+    "what": "current-player camera convenience wrappers"
+   },
+   {
+    "module": "bt_core::math",
+    "functions": [
+     "func_800A516C"
+    ],
+    "what": "look-at rotation (pitch/yaw) from two points"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8008FFE8 (1E691A0) = func_800F5EF8(func_800F54E4()) i.e. camera of the current player; callees func_8010F9C0/func_8010FAE4/func_8010FD88 live in 1EE92B0 (camera instance with mode switch to ncfixposrot etc.); func_800A516C calls func_800F18FC (1ECB0F0: dx/dz atan2 + pitch from distance) and is used by bs/rest, ch/clockworkmouse, ch/handcart, 1EAF950, 1EE9AB0.",
+  "merge_with": [
+   "core2/1E7EAB0.c",
+   "core2/1E7EDB0.c",
+   "core2/1E7EC10.c"
+  ],
+  "rust_notes": "Wrappers vanish into methods on a CameraHandle for the active player. func_800A516C is a pure function -> math::look_rotation(from, to).",
+  "new_module_reason": "",
+  "open_questions": "func_800136E4 is assumed to be angle normalisation (undecompiled)."
+ },
+ {
+  "tu": "core2/1E7EAB0.c",
+  "summary": "Seven one-line wrappers that call the pl/camera overlay (_plcamera_entrypoint_0..7) with the current player (func_800F54E4).",
+  "suggested_name": "plcamera_facade",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "current-player wrappers around the plcamera overlay"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only callee besides the overlay is func_800F54E4 (current player index, 1ECE0B0); func_800A51C0 is called from core2/1EA1DA0.c in a mode switch (case 5) next to func_80090708 camera-mode calls; overlays/pl/camera.c is fully GLOBAL_ASM so exact semantics are unknown.",
+  "merge_with": [
+   "core2/1E7E9A0.c",
+   "core2/1E7EDB0.c"
+  ],
+  "rust_notes": "Pure forwarding; overlay entrypoints become direct calls into the camera module.",
+  "new_module_reason": "",
+  "open_questions": "What 'plcamera' controls (player-attached special camera? cutscene camera bound to player?) cannot be confirmed because pl/camera is undecompiled."
+ },
+ {
+  "tu": "core2/1E7EC10.c",
+  "summary": "func_800A5320 precomputes four view-frustum edge directions plus a centre direction into bss vectors D_801270A0..D_801270E0 by rotating (0,-1,0) by 68 degrees and scaling by an aspect-like factor D_801255C0; func_800A5430 rotates a 2D offset about Z and adds a base vector; func_800A5490 forwards to func_8010FFD8 for the current player's camera.",
+  "suggested_name": "view_frustum_helpers",
+  "targets": [
+   {
+    "module": "bt_render::camera",
+    "functions": [
+     "func_800A5320"
+    ],
+    "what": "frustum edge direction precompute"
+   },
+   {
+    "module": "bt_core::math",
+    "functions": [
+     "func_800A5430"
+    ],
+    "what": "rotate-about-Z and translate helper"
+   },
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": [
+     "func_800A5490"
+    ],
+    "what": "current-player camera wrapper"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_800A5320 only writes bss vectors (D_801270A0..E0) with no decompiled readers; uses vector helpers func_800EFA4C (set), func_800EF8BC (rotate) from 1EC8070. func_800A5430 calls func_800EF4E4 (rotation by angles) and func_800EE780 (vector add). func_800A5490 = func_8010FFD8(func_8008FFE8()), called from 1E91790, 1E9A960, 1ED4E30.",
+  "merge_with": [
+   "core2/1E7E9A0.c"
+  ],
+  "rust_notes": "Global bss vectors -> fields of a camera/frustum struct computed on demand.",
+  "new_module_reason": "",
+  "open_questions": "Who reads D_801270A0..E0 (probably an undecompiled overlay or culling code); meaning of D_801255C0 and the 68 degree constant; func_800A5430 has no decompiled callers."
+ },
+ {
+  "tu": "core2/1E7EDB0.c",
+  "summary": "Three wrappers that drive the ncfixposrot (fixed position+rotation) camera overlay for the current player's camera instance.",
+  "suggested_name": "fixposrot_camera_facade",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "current-player wrappers for the fixed pos/rot camera"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Calls _ncfixposrot_entrypoint_2/8/9 with func_8008FFE8() (current player's camera) or func_8011001C (camera instance field +8, which 1EE92B0 func_8010F9C0 frees as the ncfixposrot object when leaving mode 3).",
+  "merge_with": [
+   "core2/1E7E9A0.c",
+   "core2/1E7EAB0.c"
+  ],
+  "rust_notes": "Pure forwarding; becomes methods on the FixedPosRot camera variant (enum CameraKind).",
+  "new_module_reason": "",
+  "open_questions": "No decompiled callers; callers are probably overlays (cutscenes)."
+ },
+ {
+  "tu": "core2/1E7EE40.c",
+  "summary": "Global camera-database (camera volumes/nodes of the current map) owned via the cadbmgr overlay: D_80119540 points to a heap block with up to 8 loaded node-data assets (s16 asset ids at +0x20), a node table of (kind, sub-index) byte pairs at +0x3C with count at +0x38, the current node at +0x30 and its resolved data pointer at +0x34 (asset base + index * per-kind stride D_8011951C). Provides init/free/defrag/reset, node kind/data lookup, and two spline-camera callbacks.",
+  "suggested_name": "camera_node_database",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "per-map camera node database: load/reset/defrag, node kind + data lookup, spline callbacks"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Calls _cadbmgrDll_entrypoint_0/1/2 with &D_80119540; func_800A56A4 frees asset slots via func_8001B754 (core1 asset slot heap_free) and resets the node table to (0,0xFF); func_800A5790 computes data = func_8001B798(asset) + index*D_8011951C[kind]; func_800A5800/5854/5904 are consumed by 1E7D460 (player camera controller, switch on kinds 1/2/3/4/7); func_800A5654 is called from the global tidy (1E80A70 func_800A7FD4) and calls defrag; func_800A5550/5598 call _ncbaspline_entrypoint_5/6 on a per-player camera instance.",
+  "merge_with": [
+   "core2/1E7D460.c"
+  ],
+  "rust_notes": "Single global heap pointer -> owned CameraDb struct in world/camera state. Node data is raw ROM asset bytes indexed by stride -> parse into typed Vec<CameraNode> once in bt_assets::level. Defrag function disappears.",
+  "new_module_reason": "",
+  "open_questions": "The node-data parsing really belongs to an asset format (bt_assets::level) once the cadb* overlays are decompiled; asset id 0x7D passed by func_800A55E0 not identified."
+ },
+ {
+  "tu": "core2/1E7F220.c",
+  "summary": "Per-level/per-map camera zoom presets: func_800A5A4C selects the preset table for the current level (D_8012762C) from D_80119BD8 (default D_80119BC0); func_800A5930 finds the entry for (current map, preset index); func_800A59B8 returns its nine s16 values (three zoom levels x three parameters).",
+  "suggested_name": "camera_zoom_presets",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "per-level/per-map camera zoom distance presets"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "D_8012762C is the current level index (used as level in gc/level.c, ch/warppad.c); func_800EA05C returns the current MapId; only caller is 1E7D460 (func_800A3DB8 copies the nine values into the player camera block at +8..+0x28 and func_800A4074 calls func_800A5A4C on reset).",
+  "merge_with": [
+   "core2/1E7F3A0.c",
+   "core2/1E7D460.c"
+  ],
+  "rust_notes": "Static ROM data tables with 0-terminated linear search -> HashMap/match keyed by (level, map, preset). Tables are game data: read from the user's ROM (bt_rom::tables) or hand-written as gameplay constants.",
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "core2/1E7F3A0.c",
+  "summary": "Per-level/per-map default camera settings: func_800A5AB0 selects the current level's table from D_8011A1BC (default D_8011A1B0) and caches the entry for the current map in D_80127100; seven getters return its fields (default zoom, preset index, a float, initial mode, flags) for the player camera controller.",
+  "suggested_name": "camera_map_defaults",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": "all",
+    "what": "per-map default camera settings table and getters"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Same level/map lookup pattern as 1E7F220 (D_8012762C + func_800EA05C); all getters (func_800A5B6C..func_800A5BCC) are called only from 1E7D460 func_800A4338, which feeds them into func_800A3DB8 (zoom presets), func_800A3EC8, func_800A3D78 (zoom level) and camera instance setters func_80110D28/D58/D80.",
+  "merge_with": [
+   "core2/1E7F220.c",
+   "core2/1E7D460.c"
+  ],
+  "rust_notes": "Cached raw pointer into a static table -> Option<&'static CameraMapDefaults> or copied struct. Same ROM-data caveat as 1E7F220.",
+  "new_module_reason": "",
+  "open_questions": "Field names (+2,+3,+4 float,+8..+0xB) are inferred from usage only."
+ },
+ {
+  "tu": "core2/1E7F4D0.c",
+  "summary": "Lifecycle glue for the map's object population: allocates and manages the 0x2C0-byte chbaddie DLL state block D_80127110 (init at boot, free, defrag, accessor), runs map-start setup (gccollect, chbaddie, subaddietaxi, cosectionstor for current map, two core init calls), spawns auto-baddies after a map load when the D_80127115 flag is set, and runs a per-frame post-update (func_8010D1E8 + chbaddie update + actor flag sweep).",
+  "suggested_name": "map_object_population",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework",
+    "functions": "all",
+    "what": "map-level actor/baddie population lifecycle hooks (boot, map start, post-load spawn, per-frame, unload, defrag)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Calls _chbaddieDll_entrypoint_0..3, _gccollectDll_entrypoint_4, _subaddietaxi_entrypoint_3/4, _cosectionstor_entrypoint_4(func_800EA05C()); heap_alloc(0x2C0) and defrag on D_80127110; func_800A5C94 -> func_801002C0 (1ED8C80 actor manager: _suautobaddies_entrypoint_1 and spawn near player); func_800A5D1C is called every frame from core1/1E29B60 func_800123BC after the game update/draw; func_800A5BE0 is called at boot from core1/1E29B60; func_800A5C94/func_800A5CF0/func_800A5D6C are called from the map-transition/tidy code in 1E80A70.",
+  "merge_with": [],
+  "rust_notes": "Global heap block + global u8 flags D_80127114/D_80127115 -> fields of a World/ActorPopulation struct. Defrag disappears. Overlay entrypoints become direct calls once the ch/gc/su overlays are ported.",
+  "new_module_reason": "",
+  "open_questions": "What chbaddie stores (baddie respawn/kill state across maps?) is not visible because the chbaddie overlay is undecompiled; func_800A5C28 has no decompiled caller."
+ },
+ {
+  "tu": "core2/1E7F6A0.c",
+  "summary": "Player shadow object. Rendering part: a cheap blob shadow (model asset 0x637 scaled by height above floor) and a real-time projected shadow that builds an oblique projection matrix of the player (and backpack) model onto the floor plane along a light direction, renders it into an offscreen CI8 304x228 image, computes the projected screen bounding box of the model and blits that rectangle back with alpha via texture-rectangle strips; up to two shadows from nearby point lights with distance fade. Actor part: shadow actor init (disabled on certain maps, in multiplayer, demo modes), update (copy owner position/floor), draw decision, and setters used by the player model code (owner index, scale, enable bit, despawn).",
+  "suggested_name": "player_shadow",
+  "targets": [
+   {
+    "module": "bt_render::effects",
+    "functions": [
+     "func_800A5DB0",
+     "func_800A5EC4",
+     "func_800A61D4",
+     "func_800A6250",
+     "func_800A69F0",
+     "func_800A6B24"
+    ],
+    "what": "blob shadow + projected (render-to-texture) shadow drawing, light-based shadow direction selection"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_800A6DAC",
+     "func_800A6EF4",
+     "func_800A6FF0",
+     "func_800A7088",
+     "func_800A70B0",
+     "func_800A70D0",
+     "func_800A7108",
+     "func_800A7130",
+     "func_800A7168"
+    ],
+    "what": "player shadow actor: init/update/draw gate, owner/scale/flag setters, despawn, actor descriptor"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800A6250 builds I - (n*d^T)/(n.d) matrix, renders func_800DE448 model with player yaw/pitch/roll (func_80092BE8, func_8009BFCC, baroll_get) and optional _babackpack model, emits raw RDP words (0xFF48012F set color image CI8 width 304, 0xE7 pipesync) and clamps to 304x228; func_800A5EC4 emits DE/F9/FA/FD/F5/E6/F4/F2/E4/E1/F1 GBI words (texrect blit, osVirtualToPhysical); func_800A6B24 iterates func_800C8760/func_800C878C (1EA1DA0 light list) with radius/falloff; func_800A6EF4 checks map list D_8011A2E0, func_800A9C98 (demo/challenge mode), func_800A946C (player camera count); setters func_800A70D0/7108/7130 are called from 1E6B900 (player model) after spawning the shadow via func_80108474, func_800A70B0 -> func_800FFA88 (actor despawn); owner index is (u16 @0x76) >> 7.",
+  "merge_with": [],
+  "rust_notes": "Raw GBI words written by hand (incl. osVirtualToPhysical, KSEG0 address arithmetic) -> must go through the bt_render::gfx display-list builder; offscreen CI8 framebuffer trick (render shadow into framebuffer region, then texrect) needs an explicit render-to-texture path on modern GPUs or can be replaced by a stencil/shadow-map approach. Actor struct accessed via bitfields at 0x64/0x74/0x76 -> typed fields. func_800A7168 returns a static actor info record -> const ActorDescriptor.",
+  "new_module_reason": "",
+  "open_questions": "Exact identity of the asset 0x637 (blob shadow model) and of the light list in 1EA1DA0; func_800A7088 -> func_800F7364 purpose unknown."
+ },
+ {
+  "tu": "core2/1E80A70.c",
+  "summary": "The in-game core ('gamecore'): global game state D_80127630 (game mode at +2: 2 loading, 3 playing, 4 paused, 5 special sequence; warp request, target map/exit, transition type, game timer), game init/shutdown, per-frame update (process warp requests -> map transition, mode changes, pause enter/exit), per-frame draw (begin gfx buffers D_80127658, draw scene once per viewport, HUD, writeback cache, submit) with low-memory tidy, map load/unload sequencing via gcsection/gclevel/gcgame overlays, the global 'do_tidy' defragment-everything routine, a secret button sequence that enables the crash debugger, and the split-screen viewport table D_80127688[5] (layouts from D_8011A420 for 1-4 players, current viewport iteration, camera binding).",
+  "suggested_name": "game_core_loop",
+  "targets": [
+   {
+    "module": "bt_game::session",
+    "functions": [
+     "func_800A759C",
+     "func_800A7B24",
+     "func_800A7BB8",
+     "func_800A7D30",
+     "func_800A7D84",
+     "func_800A8168",
+     "func_800A8178",
+     "func_800A8184",
+     "func_800A8190",
+     "func_800A819C",
+     "func_800A8258"
+    ],
+    "what": "game mode state machine, init/shutdown, per-frame update, game timer and mode getters"
+   },
+   {
+    "module": "bt_game::world::manager",
+    "functions": [
+     "func_800A718C",
+     "func_800A72A4",
+     "func_800A7380",
+     "func_800A76F4"
+    ],
+    "what": "map load/unload sequencing and full map transition, default camera after load"
+   },
+   {
+    "module": "bt_game::world::transit",
+    "functions": [
+     "func_800A7584",
+     "func_800A791C",
+     "func_800A794C",
+     "func_800A7990",
+     "func_800A79D4",
+     "func_800A7A18",
+     "func_800A7A5C",
+     "func_800A7A6C",
+     "func_800A7A90",
+     "func_800A7AD4",
+     "func_800A7B18",
+     "func_800A7FB4",
+     "func_800A81C4",
+     "func_800A8230",
+     "func_800A8240",
+     "func_800A824C",
+     "func_800A8264"
+    ],
+    "what": "warp/exit requests (target map, entrance, transition type, warp flag), section-change checks"
+   },
+   {
+    "module": "bt_render::gfx",
+    "functions": [
+     "func_800A7180",
+     "func_800A73F4",
+     "func_800A7840",
+     "func_800A8380",
+     "func_800A8424",
+     "func_800A84EC",
+     "func_800A85A8",
+     "func_800A861C",
+     "func_800A8670",
+     "func_800A86D8",
+     "func_800A8710",
+     "func_800A877C",
+     "func_800A87FC",
+     "func_800A88C4",
+     "func_800A8948",
+     "func_800A8984",
+     "func_800A89A0",
+     "func_800A89BC",
+     "func_800A89F8",
+     "func_800A8A04",
+     "func_800A8A44",
+     "func_800A8A88",
+     "func_800A8AD4",
+     "func_800A8AF0",
+     "func_800A8B24",
+     "func_800A8BA8",
+     "func_800A8BD4",
+     "func_800A8CCC",
+     "func_800A8D00"
+    ],
+    "what": "frame draw orchestration + gfx buffer heads, split-screen viewport layout/pool, per-viewport iteration and scissor/camera binding"
+   },
+   {
+    "module": "bt_core::memory",
+    "functions": [
+     "func_800A71E0",
+     "func_800A7FD4"
+    ],
+    "what": "global defragment/flush of all subsystem heaps (do_tidy)"
+   },
+   {
+    "module": "bt_platform::debug",
+    "functions": [
+     "func_800A8278"
+    ],
+    "what": "secret controller button sequence that arms the crash debugger (D_8011A3F0)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "core1/1E29B60 main loop calls func_800A7D84 (update) then func_800A7840 (draw) each frame, func_800A7BB8 at game start and func_800A7B24 at shutdown; func_800A72A4/7380/76F4 call _gcsectionDll/_gclevel/_gcgame entrypoints and func_800EA0CC/func_800EA0A8 (map load/unload); func_800A759C switches on mode 2/3/4/5 calling pause code (func_800C08F8/0920/0948 in 1E99980) and special-sequence code (func_800A9998/9AF8 in 1E831D0); func_800A7B18 commented 'Set Warp Bit To On', used by gc/goto, gl/cutDll, su/jiggy via 1E831D0; func_800A7FD4 commented 'do_tidy' calls ~40 *_defrag functions incl. defragment_overlays and is triggered when func_8001BD50(0.4f) reports fragmentation; func_800A8278 matches controller input (func_80015E80/F28/FFC/F84 in core1/1E2D890) against sequence D_8011A3F8 and sets D_8011A3F0, which core1/1E35DD0 func_8001E5DC checks before running the crash handler; viewport functions call core1 viewport pool func_8001592C/func_800158E4/func_80015CE8 and 1E9E480 func_800C54CC/54F0/5668, layout halves from func_800A8D00(304,228).",
+  "merge_with": [
+   "core2/1E82660.c",
+   "core2/1E9E480.c",
+   "core2/1E831D0.c",
+   "core2/1E83680.c"
+  ],
+  "rust_notes": "One big global union D_80127630 accessed through three overlapping struct views -> a single GameCore struct with named fields. Game mode int -> enum with explicit transitions. Gfx buffer heads + osWritebackDCache disappear behind the renderer. Viewport table is a fixed [5] array (4 players + fullscreen) with handles into a core1 pool -> Vec/array of Viewport. do_tidy/func_800A71E0 (15x defrag loop) have no Rust equivalent and become no-ops. Secret debug combo can be kept as a debug feature flag.",
+  "new_module_reason": "",
+  "open_questions": "Whether the viewport layout code should live in render (gfx) or game (multiplayer split-screen policy) is a design choice; func_800A71E0's first calls (func_800D58CC, func_8001A570) not identified. func_800A73F4 draw order would be cleaner as its own bt_render::frame module."
+ },
+ {
+  "tu": "core2/1E82660.c",
+  "summary": "Per-player view slots (D_801276D0): for up to 8 players it binds a viewport index, a projection/view object (func_800CA334) and a camera instance (func_8010FB34), tracks how many viewports are in use (count from gcstatus = number of players when the map allows split screen) and which of the 4 split-screen quadrants are free; broadcasts camera calls to all slots, updates/defrags them, finds the camera nearest to a point. Also holds the render target size (default 304x228, or a custom framebuffer such as the 160x128 puzzle buffer) and recomputes the viewport layout when it changes.",
+  "suggested_name": "player_view_slots",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera",
+    "functions": [
+     "func_800A8D70",
+     "func_800A8E9C",
+     "func_800A8EF0",
+     "func_800A8F68",
+     "func_800A8FDC",
+     "func_800A9010",
+     "func_800A907C",
+     "func_800A91A8",
+     "func_800A91F4",
+     "func_800A92A8",
+     "func_800A9318",
+     "func_800A9378",
+     "func_800A93E4",
+     "func_800A93F8",
+     "func_800A940C",
+     "func_800A9420",
+     "func_800A9460",
+     "func_800A946C",
+     "func_800A9478",
+     "func_800A9514",
+     "func_800A95C4",
+     "func_800A965C",
+     "func_800A9670",
+     "func_800A96F0",
+     "func_800A9768"
+    ],
+    "what": "per-player camera/view slot management, viewport assignment, broadcast/update/defrag, nearest camera query"
+   },
+   {
+    "module": "bt_render::gfx",
+    "functions": [
+     "func_800A9800",
+     "func_800A9828",
+     "func_800A989C"
+    ],
+    "what": "render target (framebuffer pointer and size) selection, default 304x228"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800A8D70 reads _gcstatusDll_entrypoint_11 (player count) if _gcsectionDll_entrypoint_3(map,0x20) and allocates viewports via func_800A877C (1E80A70); func_800A907C allocates func_800CA334 (view object, 1EA3AA0) and func_8010FB34 (camera instance, 1EE92B0) and binds them via func_800A88C4 (viewport-camera); func_800A93E4/93F8/940C are indexed by PlayerState->unk184 from 1E7D460 and 1E79FD0; func_800A9514 picks min distance func_800EEB40 over all view positions; func_800A9828 stores framebuffer ptr + width/height (defaults 0x130/0xE4) and calls func_800A8D00 (1E80A70 viewport relayout); 1EC1990 calls func_800A9828(buf,0xA0,0x80) for the Jiggywiggy puzzle render target and func_800A9800 to restore.",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "core2/1E9E480.c",
+   "core2/1EE92B0.c"
+  ],
+  "rust_notes": "Parallel fixed arrays of 8 (ids, view objects, camera instances) at hard-coded offsets in one blob -> Vec<PlayerView { viewport, view, camera }>. Defrag (func_800A95C4) disappears. Framebuffer pointer override is an N64 render-to-RAM trick -> render-target handle in the renderer.",
+  "new_module_reason": "",
+  "open_questions": "func_800A9010/func_800A9670 use 4 'quadrant used' bytes D_801276D4..D7; semantics of the second index argument (param_2) of func_800A907C not fully clear."
+ },
+ {
+  "tu": "core2/1E831D0.c",
+  "summary": "Special 'side-trip' sequences run under game mode 5: kind 1 = Jiggywiggy challenge (switch to a 160x128 off-screen render target used as the jigsaw picture, via 1EC1990) and kind 2 = attract-mode demo (gsattract overlay). Stores the return map/exit, requests the warp with transition type 3, registers state-restore actions (func_800D3B6C journal in 1EAD060) and input record/playback (glrecord), runs per-frame update/draw hooks for the active kind, and restores everything when returning.",
+  "suggested_name": "special_sequence_mode",
+  "targets": [
+   {
+    "module": "bt_game::session",
+    "functions": "all",
+    "what": "game-mode-5 special sequences (Jiggywiggy challenge, attract demo): enter/exit, return warp, per-frame hooks"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers: 1E80A70 func_800A759C/func_800A7D84/func_800A73F4 call func_800A9998 (start), func_800A9A14 (update), func_800A9AA4 (draw), func_800A9AF8 (end), func_800A9924 (on warp type 3); overlays/su/jiggy.c (Jiggywiggy puzzle) calls func_800A9B8C(0x151,3) (return map/exit), func_800A9BA0(1, map, exit) and func_800A9C50 (return); kind 1 calls 1EC1990 (heap_alloc 0xA040 framebuffer, func_800A9828(buf,0xA0,0x80)); kind 2 calls _gsattract_entrypoint_0..3; func_800A9D08 registers restore callbacks (func_800D39DC/3A20/3AF0) for flag lists D_8011A470/D_8011A478; func_800A9C98 is used by 1E7F6A0 to disable shadows and by 1ECD170, 1EA78C0, ge/markersDll.",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "core2/1EC1990.c"
+  ],
+  "rust_notes": "Global struct D_80127760 with mode byte -> enum SpecialSequence { None, JiggywiggyChallenge, AttractDemo }. Switches on the kind -> trait or match. The off-screen framebuffer trick moves to the renderer as a render-to-texture target.",
+  "new_module_reason": "",
+  "open_questions": "Whether kind 1 is exclusively the Jiggywiggy challenge or also other picture-based sequences; the Jiggywiggy-specific part could live in subsystems::minigame."
+ },
+ {
+  "tu": "core2/1E83680.c",
+  "summary": "Out-of-memory handler called by the heap allocator: progressively evicts caches (overlays, model/asset cache levels 2 then 3, other subsystem caches) until a free block large enough for the request exists, and marks the game state as having purged memory.",
+  "suggested_name": "oom_cache_eviction",
+  "targets": [
+   {
+    "module": "bt_core::memory",
+    "functions": "all",
+    "what": "allocation-failure fallback: staged cache eviction"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is core1/heap.c; loops on has_free_block_after(arg0) and calls func_8008160C(2) (overlays.c), func_800BFCC4/func_800D6E54 with levels 2 and 3 (1EAF950 asset cache trim by age/type), func_8008B6E0, func_800FFD10, func_80100670, func_800B59E0; func_800A8168 sets D_80127630.unk4 = 1 in 1E80A70.",
+  "merge_with": [
+   "core2/1E80A70.c",
+   "core2/1E837B0.c"
+  ],
+  "rust_notes": "Pure N64 memory-pressure policy; with a normal allocator this becomes a no-op or an optional 'trim caches' hook. Callback from heap into game code is a layering inversion -> trait/hook registered by the game if kept.",
+  "new_module_reason": "",
+  "open_questions": "Identity of several evicted caches (func_8008B6E0, func_800FFD10, func_80100670, func_800B59E0)."
+ },
+ {
+  "tu": "core2/1E837B0.c",
+  "summary": "Two unrelated parts. (1) Asset-cache memory policy: a per-id free-memory threshold (table D_8011A480, default 256000 bytes), a check whether the largest free block exceeds it, and the cache age cutoff per trim level. (2) Multiplayer minigame tournament state: 14 selectable minigames stored as game flags 0xD5B..0xD68 (0xD1B + 0x40..0x4D), current round index, selected count, per-player score arrays, and starting the next round through the gcfrontend overlay.",
+  "suggested_name": "cache_budget_and_mp_tournament",
+  "targets": [
+   {
+    "module": "bt_assets::cache",
+    "functions": [
+     "func_800A9EC0",
+     "func_800A9F14",
+     "func_800A9F30"
+    ],
+    "what": "memory-budget threshold and age cutoff used by asset/overlay cache trimming"
+   },
+   {
+    "module": "bt_game::subsystems::minigame",
+    "functions": [
+     "func_800A9F60",
+     "func_800A9F80",
+     "func_800A9FA0",
+     "func_800AA00C",
+     "func_800AA054",
+     "func_800AA074",
+     "func_800AA0B8",
+     "func_800AA0C4",
+     "func_800AA0D0",
+     "func_800AA120",
+     "func_800AA148",
+     "func_800AA16C",
+     "func_800AA180",
+     "func_800AA194",
+     "func_800AA1A0",
+     "func_800AA200",
+     "func_800AA20C",
+     "func_800AA220",
+     "func_800AA240",
+     "func_800AA274"
+    ],
+    "what": "multiplayer minigame tournament: selected games (flags), round counter, scores, start next round"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800A9F30 compares D_80127770 against func_8001BDAC (largest free block) and is called by overlays.c and 1EAF950 func_800D6E54 (cache trim), which also uses func_800A9F14(level) as an age offset; func_800A9F60/F80 wrap func_800DA3B8/func_800DA298 (game flag set/get) at 0xD1B+i for i in 0x40..0x4D; func_800AA1A0 increments the round and calls _gcfrontend_entrypoint_7(func_800AA148(), 1) (frontend/menu overlay starting a game); D_80127780 holds round index, two flags and two s16[4] arrays (per-player values).",
+  "merge_with": [
+   "core2/1E83680.c"
+  ],
+  "rust_notes": "Cache budget becomes a tunable or disappears. Tournament state is a small global struct -> MultiplayerTournament { round, selected: BitSet over flags, scores: [[i16;4];2] }; flags stay in the progress/flag system.",
+  "new_module_reason": "",
+  "open_questions": "Tournament interpretation is inferred (no strings); the two per-player s16 arrays could be wins/points. func_800A9EC0's key (map id?) and caller are not in decompiled code."
+ }
+]

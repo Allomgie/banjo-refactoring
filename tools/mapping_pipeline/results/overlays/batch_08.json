@@ -1,0 +1,743 @@
+[
+ {
+  "tu": "overlays/ch/boggy/fatboy.c",
+  "summary": "Groggy, Boggy's fat son, lost in Witchyworld: talks to the player, wants a food item (item 0x3CA, checked in the carried-item inventory), eats it, then follows the player back like a taxi passenger (su/baddie/taxi) to Boggy (actor 0x13F) and sets the 'Groggy returned' flag.",
+  "suggested_name": "boggy_kid_groggy",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::boggy_kids::groggy",
+    "functions": "all",
+    "what": "Groggy NPC: state machine, feeding dialog, follow-the-player taxi behaviour, eating animation sounds"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_0BA_FTT_WW_GROGGY, FLAG_0BB_PROGRESS_WW_GROGGY_FED, FLAG_08E_PROGRESS_WW_GROGGY_RETURNED, FLAG_08C_PROGRESS_WW_MOGGY_RETURNED; calls _chboggykids_entrypoint_0 (shared spawn-point randomiser), su/baddie/taxi entrypoints 0..16, su/baddie/dialog, su/baddie/item, su/expression; looks up actor 0x13F with _subaddiefind_entrypoint_2; ActorInfo D_808011DC defined in the TU (update 0x808000AC, free 0x8080052C).",
+  "merge_with": [
+   "overlays/ch/boggy/boy.c",
+   "overlays/ch/boggy/girl.c",
+   "overlays/ch/boggy/kids.c",
+   "overlays/ch/boggy/kidshome.c",
+   "overlays/ch/boggy.c"
+  ],
+  "rust_notes": "One enum per actor state (1,5,6,9..15). The three kids share a lot of code (expression open/close helpers, inventory check func_80800FE0 == girl's func_80800B5C, footstep sound func_80800E80 == kidshome's func_80800300): factor into a common BoggyKid helper in boggy_kids::common. Taxi following is a reusable 'escort' behaviour (su/baddie/taxi).",
+  "asm_only_functions": [
+   "func_808005AC_chboggyfatboy"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808005AC_chboggyfatboy is asm-only; it sits in the ActorInfo slot after func_80107C2C (+0x40 = message handler per §4.3), so it is very likely Groggy's message handler (dialog/taxi messages); needs the asm to confirm."
+ },
+ {
+  "tu": "overlays/ch/boggy/fish.c",
+  "summary": "A small fish prop belonging to the Boggy family set: it oscillates a texture-animation value (0..4) for its model's animated textures, on message 0x3E gives the player an item (inventory 0x51) with a jingle and sets flag 0x438, and despawns at init once flag 0x438 is set.",
+  "suggested_name": "boggy_fish",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::boggy_fish",
+    "functions": "all",
+    "what": "fish pickup/prop with animated textures and one-shot reward"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Flag FLAG_438_UNK (unnamed); func_800D1844(0x51) inventory (core2/1EAAD80 item_inventory), func_800FC6B0(0xE) music jingle (core2/1ED4E30), func_800DBE60 animated-texture frames (core2/1EB52C0), _glcutDll_entrypoint_20 cutscene check. No map id is checked; world is inferred from the 'boggy' directory (Boggy lives in HFP, MAP_131_HP_BOGGYS_IGLOO).",
+  "merge_with": [
+   "overlays/ch/boggy/kidshome.c"
+  ],
+  "rust_notes": "Tiny actor: one state, one message handler. The texture oscillator (func_8080018C) is a ping-pong value; could reuse a generic PingPong helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which map spawns it and what exactly message 0x3E is (collect? eat?) is not visible in the code; the item 0x51 and the meaning of flag 0x438 need the flag/item tables. World is a guess."
+ },
+ {
+  "tu": "overlays/ch/boggy/girl.c",
+  "summary": "Boggy's daughter (game flags name her Soggy), lost in Witchyworld: walks a spline route, asks for a food item (item 0x3CB), and after getting it is sent home; sets the 'Soggy returned' flag and tells Boggy (actor 0x13F).",
+  "suggested_name": "boggy_kid_girl",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::boggy_kids::girl",
+    "functions": "all",
+    "what": "girl kid NPC: route walking, feeding dialog, return home"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_0B9_FTT_WW_SOGGY, FLAG_08D_PROGRESS_WW_SOGGY_RETURNED, FLAG_08C...; _chboggykids_entrypoint_0, su/baddie/routeDll (route following), _glsplinefind_entrypoint_0(0x3A1), gc/dialog/camera, su/baddie/dialog+item, su/expression; dialog ids 0x108B..0x1099.",
+  "merge_with": [
+   "overlays/ch/boggy/boy.c",
+   "overlays/ch/boggy/fatboy.c",
+   "overlays/ch/boggy/kids.c",
+   "overlays/ch/boggy/kidshome.c",
+   "overlays/ch/boggy.c"
+  ],
+  "rust_notes": "Same helper set as Groggy (inventory check, expression helpers): share in boggy_kids::common. Message handler (func_80800508) -> match on a Message enum returning dialog ids.",
+  "asm_only_functions": [
+   "func_808000A8_chboggygirl"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808000A8_chboggygirl is asm-only; by position (after init, before the message handler) it is most likely the per-frame update state machine. Flag naming (girl = Soggy, boy = Moggy) comes from gameflags.h and was not cross-checked against the game."
+ },
+ {
+  "tu": "overlays/ch/boggy/kids.c",
+  "summary": "Shared helper for Boggy's three lost kids: on first call it randomly picks one of three hiding spots for each kid (2-bit randomiser flags 0x59D/0x59F/0x5A1) and then tells a kid actor whether it is the instance placed at the chosen spot.",
+  "suggested_name": "boggy_kids_spawn",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::boggy_kids::common",
+    "functions": "all",
+    "what": "random hiding-spot selection shared by the three kids"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_59D_RANDOMISER_MOGGY_1, FLAG_59F_RANDOMISER_SOGGY_1, FLAG_5A1_RANDOMISER_GROGGY_1 (get/set-n-bits func_800DA564/func_800DA7A8, core2/1EB3750) and RNG func_800DC128 (core2/1EB5980); called from boggy/boy.c, boggy/fatboy.c, boggy/girl.c.",
+  "merge_with": [
+   "overlays/ch/boggy/boy.c",
+   "overlays/ch/boggy/fatboy.c",
+   "overlays/ch/boggy/girl.c",
+   "overlays/ch/boggy/kidshome.c",
+   "overlays/ch/boggy.c"
+  ],
+  "rust_notes": "Pure function over progress flags + RNG: fn is_chosen_spot(progress, rng, kid, spot) -> bool. Keep the RNG stream identical (first-use initialisation writes three save flags).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/boggy/kidshome.c",
+  "summary": "Boggy's three kids at home in Boggy's igloo after being returned: idle NPCs (actor ids 0x41D, 0x3E4, 0x34E) with per-kid dialog, dialog-camera presets, expressions and footstep sounds; they despawn while flag 0x1CD is clear outside cutscenes.",
+  "suggested_name": "boggy_kids_home",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::boggy_kids::at_home",
+    "functions": "all",
+    "what": "the three kids as home NPCs (dialog, expressions, sounds)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Three ActorInfo entrypoints; switch on actor id 0x41D/0x3E4/0x34E selecting dialog tables (_subaddiedialog_entrypoint_8) and _gcdialogcamera_entrypoint_3 presets; flag FLAG_1CD_UNK; expression ids 0x3B/0x3C/0x3D match the ones the WW kids use (fatboy 0x3D, girl 0x3C). Boggy's home is MAP_131_HP_BOGGYS_IGLOO.",
+  "merge_with": [
+   "overlays/ch/boggy/boy.c",
+   "overlays/ch/boggy/fatboy.c",
+   "overlays/ch/boggy/girl.c",
+   "overlays/ch/boggy/kids.c",
+   "overlays/ch/boggy.c"
+  ],
+  "rust_notes": "One actor kind parameterised by a Kid enum (Groggy/Soggy/Moggy) instead of three switches on the actor id. func_80800300 is a copy of fatboy's footstep sound helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag 0x1CD meaning (kids returned / jiggy given?) is unnamed; the igloo map is not checked in code."
+ },
+ {
+  "tu": "overlays/ch/boiler/boss.c",
+  "summary": "Old King Coal, the boss inside Chuffy's boiler in Glitter Gulch Mine: intro text, a multi-phase fight (three body-part flags, attacks that spawn particles/projectiles, hit reactions), boss health HUD (gc/frontend), cutscene camera pods (ca/pod), defeat explosion (ch/exploder) and the 'defeated' flag; it stokes the furnace mesh effect via ch/boiler/id entrypoints 5/6.",
+  "suggested_name": "old_king_coal",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::old_king_coal",
+    "functions": "all",
+    "what": "boss AI, phases, attacks, camera, HUD and defeat sequence"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_086_PROGRESS_DEFEATED_OLD_KING_COAL, FLAG_179_RETRY_BOSS_OLD_KING_COAL, FLAG2_670; calls _chboilerid_entrypoint_5/6, _chintrotext_entrypoint_1(0x18B9), _gcfrontend_entrypoint_9/10/11 (boss bar), _capod_entrypoint_2..8, _gcdialogcamera_*, _chexploder_entrypoint_5/12, _dbmorph_entrypoint_4 (morph), timers core2/1EA78C0, pl/camera entrypoints; map MAP_D1_GGM_INSIDE_CHUFFY_BOILER is the table index 0 of boiler/id.",
+  "merge_with": [
+   "overlays/ch/boiler/id.c",
+   "overlays/ch/boiler/bossdoor.c"
+  ],
+  "rust_notes": "Large state machine (states 1..13) -> enum with enter/update; func_80800F34 is 'set state with side effects' (enter hook). Body-part flags in ActorInfo+0x28 bits 11..13 drive model part visibility (func_800DF744) -> a typed PartMask. Many tiny particle helpers (func_808019C8..80801B88) become one particle-spawner impl.",
+  "asm_only_functions": [
+   "func_80800030_chboilerboss",
+   "func_808008B0_chboilerboss"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800030_chboilerboss (asm-only, 0x2D4 bytes, right after the entrypoints) is probably the init/spawn function; func_808008B0_chboilerboss (asm-only, between update and draw) is probably the message handler or a second update. Both need the asm to classify precisely."
+ },
+ {
+  "tu": "overlays/ch/boiler/bossdoor.c",
+  "summary": "The door to Old King Coal's arena: a chdoormake door that opens when the boss retry flag is set or in a cutscene, and messages itself to open otherwise.",
+  "suggested_name": "old_king_coal_door",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::old_king_coal_door",
+    "functions": "all",
+    "what": "boss arena door built on the shared door maker"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG_179_RETRY_BOSS_OLD_KING_COAL, _glcutDll_entrypoint_20, _chdoormake_entrypoint_3/5/8 (shared door helper overlays/ch/doormake.c), func_8010108C(self, 8) message.",
+  "merge_with": [
+   "overlays/ch/boiler/boss.c"
+  ],
+  "rust_notes": "Just a configuration of the generic door (Door::new(angle 90, speed 4, sfx 12, flag 0x179)); in Rust a data entry for the generic door kind, not its own code.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/boiler/id.c",
+  "summary": "Furnace fire map-mesh effect: an actor that registers vertex callbacks for map mesh layers 0x3C..0x3F (glid) and animates them with three ml/wave oscillators (vertex colour pulsing, UV scroll, vertical displacement), plays an audio loop, and switches between calm/raging/cooling states (entrypoints 5/6, used by Old King Coal). Settings come from a 3-entry table chosen by map (GGM boiler, WW Inferno, other).",
+  "suggested_name": "furnace_fire_mesh",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::scene::mesh_effects::furnace_fire",
+    "functions": "all",
+    "what": "actor-driven vertex animation of the furnace/lava map layers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EA05C map id switch: 0xD1 MAP_D1_GGM_INSIDE_CHUFFY_BOILER -> 0, 0xE7 MAP_E7_WW_INFERNO -> 1, else 2; _glid_entrypoint_0 with layer ids 0x3C..0x3F and callbacks chboilerid_entrypoint_1..4 (Vtx loops); _mlwave_entrypoint_0/1/3/4; flag FLAG2_66F; su/baddie/link to actor 0x118; entrypoints 5/6 called only from boiler/boss.c.",
+  "merge_with": [
+   "overlays/ch/boiler/boss.c"
+  ],
+  "rust_notes": "Vertex callbacks become a MeshEffect trait object the scene calls per layer (colour, uv, height variants = bitflags). Wave oscillators -> a small Wave struct in bt_core::math. The per-map settings table becomes a const array indexed by an enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World is 'global' because the table also covers WW Inferno and a default; whether other maps really use it is unverified. Meaning of the player test in state 3 (item 0x51 == 2 spawns particles) is unclear."
+ },
+ {
+  "tu": "overlays/ch/bonfirecavern.c",
+  "summary": "A bonfire actor in Terrydactyland's Bonfire Caverns built on the shared fire effect (ch/fire/fx): sets up flames sized by actor scale/param, and after a timer re-ignites (state 2).",
+  "suggested_name": "bonfire_caverns_bonfire",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::terrydactyland::bonfire",
+    "functions": "all",
+    "what": "bonfire using the shared fire-fx component"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Name matches MAP_11B_TDL_BONFIRE_CAVERNS; calls _chfirefx_entrypoint_2/3/6 (overlays/ch/fire/fx.c), func_800D9078 countdown, func_8010A590 collision enable.",
+  "merge_with": [],
+  "rust_notes": "Thin configuration of the shared FireFx component; the update is a two-state timer.",
+  "asm_only_functions": [
+   "func_80800080_chbonfirecavern"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800080_chbonfirecavern is asm-only (0x110 bytes, between init and update); likely the message handler (e.g. extinguish on hit) or the main update. Whether the fire hurts the player or can be put out is not visible."
+ },
+ {
+  "tu": "overlays/ch/bosskogsdoor.c",
+  "summary": "A heavy sliding door in Grunty Industries leading to the basement: opens through a cutscene (camera pod) once the electromagnet flag is set and the player arrives in the right form, moves in several axis-aligned stages with particles and audio loops, and remembers its open state in flag 0x1B8.",
+  "suggested_name": "boss_kogs_door",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::boss_kogs_door",
+    "functions": "all",
+    "what": "multi-stage GI door with cutscene opening"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags FLAG_1B8 and FLAG3_A06 (both also set/tested by overlays/ch/factory/magnet.c, the GI electromagnet on MAP_107); _glcutDll_entrypoint_6(0x10F = MAP_10F_GI_BASEMENT, 0x40); _capod_entrypoint_13/14; dialog 0x1354 when the player is not in form mask 0x40; two ActorInfo entrypoints (door body + second part).",
+  "merge_with": [],
+  "rust_notes": "Stage-by-stage movement (states 3..7) -> keyframe list with speed 1200/s instead of hand-written cases.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What 'kogs' refers to and which form mask 0x40 is are not confirmed."
+ },
+ {
+  "tu": "overlays/ch/bottles/dead.c",
+  "summary": "Bottles' dead body lying in his house after Grunty kills him: a scaled model with one model part hidden and no logic beyond a callback.",
+  "suggested_name": "bottles_dead",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::bottles::dead",
+    "functions": "all",
+    "what": "static dead-Bottles prop"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Scale x0.15 (func_80102FDC), draw hides part 3 (func_800DF744) then default draw func_80101870; no flags; Bottles' house maps are MAP_143_JV_BOTTLES_HOUSE and MAP_169_BOTTLES_HOUSE_STILL.",
+  "merge_with": [
+   "overlays/ch/bottles/family.c",
+   "overlays/ch/bottles/party.c"
+  ],
+  "rust_notes": "Pure data actor (scale + hidden part); func_80800034 calls func_8010C964 (unknown actor helper).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which map spawns it is not checked in code."
+ },
+ {
+  "tu": "overlays/ch/bottles/family.c",
+  "summary": "Bottles' family at his house in Jinjo Village (Mrs Bottles and the kids Speccy and Goggles, actor ids 0x43B..0x43D): wander on routes, play idle sounds/expressions, and run their dialog, including the hand-off to the Tower of Tragedy quiz cutscene.",
+  "suggested_name": "bottles_family",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::bottles::family",
+    "functions": "all",
+    "what": "Mrs Bottles, Speccy and Goggles NPCs"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags FLAG_03B_PROGRESS_FINISHED_TOWER_OF_TRAGEDY and FLAG_1A5; dialog 0x1501/0x1503/0x1539, _glcutDll_entrypoint_6(0x142 = MAP_142_JV_JINJO_VILLAGE, 0x66); actor ids 0x43B/0x43C/0x43D in the dialog switches; three ActorInfo entrypoints; su/baddie/routeDll, su/expression, su/baddie/audioquick.",
+  "merge_with": [
+   "overlays/ch/bottles/dead.c",
+   "overlays/ch/bottles/party.c",
+   "overlays/ch/bottles/plantgrill.c"
+  ],
+  "rust_notes": "Three actor kinds sharing one message handler (func_80800720): a FamilyMember enum. Wandering = route-follow component.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actor id is which family member was inferred, not verified against the actor table."
+ },
+ {
+  "tu": "overlays/ch/bottles/party.c",
+  "summary": "The revival party at Bottles' house after the Tower of Tragedy: party-guest actors that despawn before the quiz or after Hag 1, trigger a dialog when the player comes near, and coloured point lights that cycle through a palette.",
+  "suggested_name": "bottles_party",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::isle_o_hags::bottles_party",
+    "functions": "all",
+    "what": "party guests (dialog trigger) and colour-cycling party lights"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags FLAG_03B_PROGRESS_FINISHED_TOWER_OF_TRAGEDY, FLAG_043_PROGRESS_DEFEATED_HAG_1, FLAG2_67C; dialog 0x154F; point-light API func_800C8A98/8CB8/8E54/8E84 (core2/1EA1DA0 lights) with colour table D_808004CC indexed by actor param; two ActorInfo entrypoints.",
+  "merge_with": [
+   "overlays/ch/bottles/family.c",
+   "overlays/ch/bottles/dead.c"
+  ],
+  "rust_notes": "Two small actor kinds (guest: funcs 0x18..0x22C, light: 0x234..0x3E4) in one module; the light colour cycle is a lerp over a const palette.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The split of functions between the two ActorInfo descriptors is inferred from code order; which character the guest is (anim 0x653) is unknown."
+ },
+ {
+  "tu": "overlays/ch/bottles/plantgrill.c",
+  "summary": "A grille in Bottles' house, made with the shared door maker, that opens in cutscene 0x65 and is removed once the Tower of Tragedy is finished or flag 0x1A5 is set.",
+  "suggested_name": "bottles_plant_grill",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::bottles_plant_grill",
+    "functions": "all",
+    "what": "cutscene-opened grille in Bottles' house"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chdoormake_entrypoint_3/5/6/8/9/12 (overlays/ch/doormake.c), _glcutDll_entrypoint_19(0x65), flags FLAG_1A5 and FLAG_03B_PROGRESS_FINISHED_TOWER_OF_TRAGEDY.",
+  "merge_with": [
+   "overlays/ch/bottles/family.c"
+  ],
+  "rust_notes": "Configuration of the generic door kind; no own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/bounce.c",
+  "summary": "Shared bouncing-object physics (Banjo-Kazooie 'bundle' counterpart): gives an actor a velocity, integrates gravity, collides against map and collision providers, reflects and damps on impact with per-type bounce sounds, stops when slow, and despawns below the map; also picks a random enemy drop (actor 0x196/0x197 or none) from level abilities, RNG and a cheat.",
+  "suggested_name": "bounce",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::physics::bounce",
+    "functions": "all",
+    "what": "bouncing item/debris physics component and random drop choice"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from core2/1EE27C0 (actor damage), core2/1EA9160 (collectible registry), core2/1ED8C80 (actor update), core2/1E67DA0, ch/bad/diesetup, ch/bkcart, ch/billdrillplate, ch/digger/boss, ch/mrsicecube, su/mole, ch/boggy; init/free from gs/worldDll (entrypoint_0/1). Uses func_800BF0E0/func_800BEF00 (map model collision, core2/1E97EF0), func_800C6B78/func_800C6A7C (collision providers, core2/1EA0210), func_800CC338 zone bounds, cheat func_800D3E40(9), _gclevel_entrypoint_3(0x10/0x12). Code comment: 'BK twin bundle_update port'.",
+  "merge_with": [],
+  "rust_notes": "Becomes a Bounce component (Option<Bounce> on the actor) with a per-kind BounceParams table (flags 0x2/0x8/0x10/0x40/0x100/0x200/0x800 -> bitflags). Global D_8012716C (gravity/sound tuning written by entrypoints 2/3) -> fields of a BounceSettings resource. Drop choice func_80800078 could move to collectibles::drops if that module appears.",
+  "asm_only_functions": [
+   "func_80800190_chbounce"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800190_chbounce is asm-only; it is the spawn/launch function (called by entrypoints 4..7 with position and optional source actor, returns the new actor). Its exact velocity/spread formula needs the asm."
+ },
+ {
+  "tu": "overlays/ch/bouncycastle.c",
+  "summary": "The inflatable bouncy castle in Witchyworld's Crazy Castle: an actor whose skeleton/collision mesh inflates when the pump cutscene runs (camera pod), with inflation sounds, a jump-pad spawn once inflated (flag 0xB2), model-part toggles, and helpers that rebuild its map-collision mesh (gl/idmake).",
+  "suggested_name": "bouncy_castle",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::bouncy_castle",
+    "functions": "all",
+    "what": "inflatable castle: inflation states, collision mesh rebuild, related small actors"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map check MAP_E1_WW_CRAZY_CASTLE_STOCKADE (0xE1); FLAG_0B2; _glcutDll_entrypoint_19(0x21/0x22) and _capod_entrypoint_13; _glidmake_entrypoint_4/5 (collision mesh from model); func_800D1000 collectible spawn; spawns actor 0x210 (also spawned by castleshockpadswit.c); four ActorInfo entrypoints; actor id 0x3C7 in the message handler.",
+  "merge_with": [
+   "overlays/ch/castleshockpadswit.c"
+  ],
+  "rust_notes": "A deforming collision mesh (skeleton-driven, rebuilt after inflation) needs a hook in world::spatial for dynamic actor meshes. States -> enum; four actor kinds sharing the TU.",
+  "asm_only_functions": [
+   "func_80800308_chbouncycastle"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800308_chbouncycastle is asm-only (0x154 bytes, between the castle update and the next actor's init); probably the castle's message handler or a second actor's update. The roles of the other three descriptors are only partly clear."
+ },
+ {
+  "tu": "overlays/ch/boxingglove.c",
+  "summary": "A spring-loaded boxing-glove trap: waits under the floor, picks a spot near the player (avoiding nearby actors of type 0x34D and needing ground below), rises, punches with a sound and hit volume, then retracts; it drives a linked partner actor 0x36E in lock-step and despawns when flag 0 is set.",
+  "suggested_name": "boxing_glove",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::boxing_glove",
+    "functions": "all",
+    "what": "pop-up punching glove hazard"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Partner actor 0x36E found with _subaddiefind_entrypoint_2 (0x36E is also spawned by ch/inflatableboss.c, Mr. Patch in Witchyworld's Big Top); ground probe func_800BEF00; player position func_8010D254/func_8010D09C; despawn flag 0 (FLAG0_000, name probably meaningless for this use); two ActorInfo entrypoints (glove and its base).",
+  "merge_with": [],
+  "rust_notes": "Four-state cycle (wait/rise/punch/retract) -> enum; partner actor link -> handle field instead of unk3C.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World is a guess (fun-fair theme + link to Mr. Patch's spawn); no map id is checked. Meaning of flag 0 here is unknown."
+ },
+ {
+  "tu": "overlays/ch/bubble.c",
+  "summary": "Draws a refractive bubble: projects a world position to the screen, copies a 32x32 area of the current framebuffer behind it as a texture and draws it on a camera-facing quad with a bubble mask texture (assets 0x9CB/0x9CC), raw GBI commands.",
+  "suggested_name": "bubble_refraction",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::effects::bubble",
+    "functions": "all",
+    "what": "framebuffer-sampling refractive bubble billboard"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from overlays/ch/anglerboss/bubble.c and overlays/ch/bubbleelevator.c; reads the framebuffer pointer func_80014F00 (core1/1E2C940 video), screen projection func_800E4140 (core2/1EBCFC0), asset textures func_800D674C(0x9CB/0x9CC), mlMtxSet/mlMtxApply, raw Gfx words (SetTile/LoadTile F5/F4, G_MTX DA).",
+  "merge_with": [
+   "overlays/ch/bubbleelevator.c"
+  ],
+  "rust_notes": "Needs the backend to expose the previous/current colour buffer as a sampled texture (render-to-texture, like the projected shadow in §4.8). Port the GBI words as a typed draw call, not as raw words; clamp to the 304x228 framebuffer like the original (x<=272, y<=196).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/bubbleelevator.c",
+  "summary": "The bubble elevator between Isle o' Hags' Wasteland and Cloud Cuckooland: only Banjo and Kazooie may enter (warning dialog otherwise), it captures the player, rises with a camera pod, slows the frame rate (VI retrace count 3) during the ride and warps to the other map (gc/goto); also unlocks the CCL world flag.",
+  "suggested_name": "bubble_elevator",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::bubble_elevator",
+    "functions": "all",
+    "what": "world-entry bubble lift with player capture and warp"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map checks MAP_136_CCL_CLOUD_CUCKOOLAND / MAP_15A_IOH_WASTELAND; flags FLAG_399_PROGRESS_OPENED_WORLD_CCL, FLAG2_6CA_USING_BUBBLEELEVATOR, FLAG2_6EA_BUBBLE_AS_BK_WARNING, FLAG_504_PROGRESS_CANARY_MARY_IN_CCL; _sujiggy_entrypoint_20(7), cheat func_800D3E40(0xB); func_80015178/func_80015184 (core1 VI retrace count, §4.8); _gcgoto_entrypoint_1; _chbubble_entrypoint_0 for drawing; _capod_entrypoint_13.",
+  "merge_with": [
+   "overlays/ch/bubble.c"
+  ],
+  "rust_notes": "States 1..9 -> enum; the per-map route table D_80800C20 (map id, entrance, camera pods, heights) becomes a const table. The frame-pacing change must go through the frame-pacer hook (R-4.6) and be restored on exit.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World 'global' because it lives in two worlds (IOH Wasteland and CCL)."
+ },
+ {
+  "tu": "overlays/ch/burgerstand.c",
+  "summary": "Big Al's burger stand in Witchyworld: the vendor NPC (dialog, expressions, sounds, steam particles, selling burgers into the inventory, ask-the-player-to-step-back logic), the stand's shutter (door maker, opened by flag 0x9F) and the switch that opens it.",
+  "suggested_name": "burger_stand",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::burger_stand",
+    "functions": "all",
+    "what": "burger vendor, stand shutter and opening switch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map check MAP_124_WW_SAUCER_OF_PERIL; FLAG_09F; inventory func_800D175C/func_800D1A04(0x4B) (core2/1EAAD80); _chdoormake_* and _chswitch_entrypoint_7/9/10 (generic door and switch); actors 0x32B/0x32C/0x32F; dialog 0x10DF/0x10FE/0x10AB..0x1107; four ActorInfo entrypoints. Sister TU overlays/ch/friesstand.c has the same entrypoint layout.",
+  "merge_with": [
+   "overlays/ch/friesstand.c"
+  ],
+  "rust_notes": "Burger and fries stands are near-identical: one FoodStand kind parameterised by data (item id, dialog ids, actor ids). The vendor's message handler returns dialog ids -> Message enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The vendor's name (Big Al) is from game knowledge; the code only shows the burger item id 0x4B. Which of the four descriptors is which actor was not verified."
+ },
+ {
+  "tu": "overlays/ch/cablecar.c",
+  "summary": "The Witchyworld cable car: a powered (switch flag 0xD4) car that moves between two endpoints along a straight line with a wave sway; the player rides it as a sub-game vehicle (su/bgame), only in the allowed player form and after a button press; it slows the frame rate while moving and has a powering switch and a spawned passenger part.",
+  "suggested_name": "cable_car",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::cable_car",
+    "functions": "all",
+    "what": "rideable cable car, its power switch and rider handling"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map checks MAP_D6_WW_WITCHYWORLD and MAP_124_WW_SAUCER_OF_PERIL; flags FLAG_0D4, FLAG2_67E (car at top), FLAG2_67F (first-time dialog 0x10BA); _susubgame_entrypoint_0/4/6/8; _chswitch_entrypoint_7/9 with flag 0xD4; func_80015178 (VI retrace count) and func_80016B30 (controller button, core1/1E2D890); _mlwave_*; spawns actor 0x33F.",
+  "merge_with": [
+   "overlays/ch/cablespark.c"
+  ],
+  "rust_notes": "Linear path progress 0..1 -> f32 + lerp; ride state goes through the shared sub-game vehicle API; frame pacing via the pacer hook.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the endpoints are the Saucer of Peril area is inferred from the map check only."
+ },
+ {
+  "tu": "overlays/ch/cablespark.c",
+  "summary": "Electric sparks on Witchyworld's power cables: each spark is only active when its zone is powered (flags 0xEB Saucer of Peril, 0xEC Dodgem Dome, 0x18C), flickers on a timer, lights the area with a coloured point light, shocks the player on contact via the electric fence code, and uses a z-buffer visibility probe.",
+  "suggested_name": "cable_spark",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::cable_spark",
+    "functions": "all",
+    "what": "powered spark hazard with light and z-buffer probe"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags FLAG_0EB_MAGIC_POWER_SAUCER_OF_PERIL, FLAG_0EC_MAGIC_POWER_DODGEM_DOME, FLAG_18C; _chelectricfence_entrypoint_1 (damage), point lights func_800C8A98..8FE0 (core2/1EA1DA0), z-buffer probe func_800E8714/func_800E87E0 (core2/1EC1AD0, §4.8), _subaddiejoy_entrypoint_6.",
+  "merge_with": [
+   "overlays/ch/cablecar.c"
+  ],
+  "rust_notes": "Visibility uses the z-buffer probe (one frame late); keep that behaviour per §4.8. States 1..3 -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether these sparks are tied to the cable car or to other cables is not visible."
+ },
+ {
+  "tu": "overlays/ch/cactusofstrength.c",
+  "summary": "The Cactus of Strength strength-test attraction in Witchyworld's Wild West: hitting the pad (message 0x40, strength depends on the move) launches a puck up the cactus with audio and particles; reaching the top starts the reward sequence (timer, camera pod, jiggy); three actor kinds (probably pad, puck and top).",
+  "suggested_name": "cactus_of_strength",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::cactus_of_strength",
+    "functions": "all",
+    "what": "strength-test minigame: pad, rising puck, bell and jiggy reward"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy WW_CACTUS_OF_STRENGTH (jiggies.h 0x1E); collectible checks func_800D0A9C, timers func_800CE88C/8D8/EAA8 (core2/1EA78C0), _gcaudiolist_entrypoint_0, _capod_entrypoint_13, _chexploder_entrypoint_3, _mlwave_*, func_8008FCC8 (player move type -> strength 1/2/4), message func_80101180(0x13B, 0xA, strength).",
+  "merge_with": [],
+  "rust_notes": "Pad/puck/bell -> three small actor kinds in one module; puck physics is a simple velocity integration with fixed decrements (keep frame-step semantics).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/camerawibble.c",
+  "summary": "A placed actor that makes the camera wobble: applies a sine-driven roll/tilt (amplitude actor+0x54, speed actorData[3]) to view 0 every frame.",
+  "suggested_name": "camera_wibble",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera::wibble",
+    "functions": "all",
+    "what": "actor-driven sinusoidal camera tilt"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800C4B90(0, a, -a) on view 0 (core2/1E9E480 view_lens_letterbox, bt_render::camera); sine func_80013970; frame delta func_800D8FF8; no map checks.",
+  "merge_with": [],
+  "rust_notes": "Becomes a CameraEffect source (amplitude, phase, speed) consumed by the camera system instead of an actor writing the view directly.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which maps place it (ship decks?) is not known from the code."
+ },
+ {
+  "tu": "overlays/ch/camwaypoint.c",
+  "summary": "A placed camera waypoint actor: when the active player is within its radius and the camera is in mode 2, it feeds its position/direction into the waypoint camera mode (nc/ba/waypoint).",
+  "suggested_name": "camera_waypoint_actor",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::camera::modes::waypoint",
+    "functions": "all",
+    "what": "map-placed waypoint feeding the waypoint camera mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls _ncbawaypoint_entrypoint_2 (overlays/nc/ba/waypoint.c), func_8010FAE4/func_80110014 (core2/1EE92B0 camera_controller), func_801107F0 (core2/1EE9AB0 dynamic_camera), player api func_8008FFE8/func_8008FE68.",
+  "merge_with": [
+   "overlays/nc/ba/waypoint.c"
+  ],
+  "rust_notes": "Map-placed data for the waypoint mode; in Rust a component/marker the waypoint mode queries rather than an actor calling into the camera.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/canarymarycage.c",
+  "summary": "Canary Mary's cage in Glitter Gulch Mine's Canary Cave: breaks open when hit (exploder debris, particles, sound), sets the cage-broken and Canary-Mary-freed/ready-to-race flags, and positions the dialog trigger/camera target.",
+  "suggested_name": "canary_mary_cage",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::canary_mary_cage",
+    "functions": "all",
+    "what": "breakable cage freeing Canary Mary"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG0_001_STATE_CANARY_MARY_CAGE_BROKEN, FLAG_066_PROGRESS_GGM_CANARY_MARY_FREED_1, FLAG_507_PROGRESS_GGM_CANARY_MARY_FREED_READY_TO_RACE; _chexploder_entrypoint_4/6/9, su/baddie/link; ActorInfo D_80800674 in the TU (update 0x8080018C, message 0x80800410); map MAP_DB_GGM_CANARY_CAVE.",
+  "merge_with": [],
+  "rust_notes": "Breakable = exploder component + flag write; state set helper becomes an enter() hook.",
+  "asm_only_functions": [
+   "func_80800000_chcanarymarycage"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800000_chcanarymarycage is asm-only (0x18C bytes); it is the 'set state' function called with 2/3/4 from update, init and the message handler (likely func_80102424 plus per-state side effects)."
+ },
+ {
+  "tu": "overlays/ch/captainblubber.c",
+  "summary": "Captain Blubber, the pirate in Jolly Roger's Lagoon: long dialog trees (gold doubloon / item quest, reward unlock flag 0xE0), cutscene camera pods, animation-driven sounds and particles, a shadow and an item hand-over.",
+  "suggested_name": "captain_blubber",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::captain_blubber",
+    "functions": "all",
+    "what": "Captain Blubber NPC: dialog, quest and reward, cutscenes"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_0DF, FLAG_0E0_PROGRESS_JRL_BLUBBERS_ITEM_UNLOCKED; dialog ids 0x1006..0x106B; _capod_entrypoint_13/14/17/21/22, _chappearfx_entrypoint_1, _gccubesearch_entrypoint_1/_gspropctrl_entrypoint_11/12 (map props), su/baddie/item, _chbadshad_entrypoint_1 (shadow); map MAP_FF_JRL_BLUBBERS_SHOP exists.",
+  "merge_with": [],
+  "rust_notes": "Dialog handler with ~20 dialog ids -> table-driven dialog graph. Animation-event sounds (func_80800A1C, 193 lines) -> per-animation event lists.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/castleshockpadswit.c",
+  "summary": "A switch in Witchyworld's Crazy Castle (generic chswitch with flag 0xA2) that, when pressed, plays a camera pod and spawns a shock-jump pad (actor 0x210) with an appear effect at a marker position.",
+  "suggested_name": "crazy_castle_shock_pad_switch",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::crazy_castle_shock_pad_switch",
+    "functions": "all",
+    "what": "switch revealing a shock-jump pad"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chswitch_entrypoint_7/9/10 (overlays/ch/swit.c), FLAG_0A2, marker lookup _subaddiemarker_entrypoint_1(0x4E8), spawn func_80108528(0x210), _chappearfx_entrypoint_1, _capod_entrypoint_13. Actor 0x210 is also spawned by bouncycastle.c.",
+  "merge_with": [
+   "overlays/ch/bouncycastle.c"
+  ],
+  "rust_notes": "Generic switch + 'on pressed: spawn X at marker' data; no own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Map is inferred from the name (MAP_E1/E2 Crazy Castle); not checked in code."
+ },
+ {
+  "tu": "overlays/ch/cauldronenergybars.c",
+  "summary": "The electric energy barriers that block the way to Cauldron Keep and to the Hag 1 battle: removed once the matching world is opened (Jiggywiggy challenge 8/9 or the open-worlds cheat), fade out with an audio pitch sweep when opened (message 7), and shock the player on contact.",
+  "suggested_name": "cauldron_energy_bars",
+  "world": "cauldron_keep",
+  "targets": [
+   {
+    "module": "bt_game::interactables::cauldron_energy_bars",
+    "functions": "all",
+    "what": "world-opening energy barrier"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_39A_PROGRESS_OPENED_WORLD_CK, FLAG_39B_PROGRESS_OPENED_WORLD_HAG_1_BATTLE; _sujiggy_entrypoint_20(8/9); cheat func_800D3E40(0xB) with _glcutDll_entrypoint_19(0x82/0x83); _chelectricfence_entrypoint_1 (shock); actor param 0x32 selects CK vs Hag 1.",
+  "merge_with": [
+   "overlays/ch/cauldronentrydoor.c"
+  ],
+  "rust_notes": "Same 'world gate' pattern as the bubble elevator (jiggy check + open-worlds cheat + cutscene check): factor into one WorldGate helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Placement map not checked in code; assumed Cauldron Keep exterior (MAP_15D)."
+ },
+ {
+  "tu": "overlays/ch/cauldronentrydoor.c",
+  "summary": "The entrance to Cauldron Keep: an electrified door (door maker + electric fence shocks while flag 0x436 is set) and the drawbridge that lowers (rotation 270->360 with accelerating speed, sound, screen shake) once both drawbridge switches have sent their messages (0x68..0x6B); sets FLAG_436_PHYSICAL_CK_DRAWBRIDGE_OPEN.",
+  "suggested_name": "cauldron_keep_entry",
+  "world": "cauldron_keep",
+  "targets": [
+   {
+    "module": "bt_game::interactables::cauldron_keep_entry_door",
+    "functions": "all",
+    "what": "electrified entry door and drawbridge of Cauldron Keep"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_436_PHYSICAL_CK_DRAWBRIDGE_OPEN; messages 0x68..0x6B combine two 2-bit switch states (sent by overlays/ch/drawbridgeswites.c, which passes 0x69/0x68); _chdoormake_entrypoint_4/5/6/8/9, _chdoor_entrypoint_0/1, _chelectricfence_entrypoint_1/2, _capod_entrypoint_13, func_800C9DE4 timed callback; three ActorInfo entrypoints.",
+  "merge_with": [
+   "overlays/ch/drawbridgeswites.c",
+   "overlays/ch/cauldronenergybars.c"
+  ],
+  "rust_notes": "Switch-bit accumulation -> a small bitset; drawbridge = rotating platform with accelerating angular speed (x1.16 per frame: frame-rate dependent, keep it per-frame).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/caveofhorrorsdoors.c",
+  "summary": "Breakable doors in Witchyworld's Cave of Horrors: each door's 'broken' flag is 0x65 + its actor parameter; when hit it spawns exploder debris (and for low parameters pushes the player back), when destroyed it plays a sound, sets its flag and despawns.",
+  "suggested_name": "cave_of_horrors_doors",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::cave_of_horrors_doors",
+    "functions": "all",
+    "what": "breakable doors with per-door save flag"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chexploder_entrypoint_3/12, func_800F8300 (player knock-back), flag id = param + 0x65, _subaddiefade_entrypoint_14; name matches MAP_EA_WW_CAVE_OF_HORRORS.",
+  "merge_with": [],
+  "rust_notes": "Generic BreakableDoor kind with flag = base + param; could share code with other exploder-based breakables.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The resulting flag numbers depend on the placement params, which were not checked."
+ },
+ {
+  "tu": "overlays/ch/climbbase.c",
+  "summary": "Generic climb trigger at the foot of a climbable pole (actor 0x1F9) or ladder/rope (0x16E): finds the nearest top marker (0x1FA/0x1FB) via the cube grid, picks a climb style from scale or level ability, and when the player stands inside its radius below the top, starts the player's climb state.",
+  "suggested_name": "climb_base",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::climb_base",
+    "functions": "all",
+    "what": "pole/ladder climb trigger handing the player to the climb state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_gccubesearch_entrypoint_13(0x1FA/0x1FB), _gclevel_entrypoint_4(0x80), player api func_800F7F50 / func_800F7F00 (core2/1ECE0B0, start climbing), func_8010D254 player position; two ActorInfo entrypoints; no map checks.",
+  "merge_with": [],
+  "rust_notes": "Becomes a trigger volume that sends an Interrupt::StartClimb { base, top, radius, style } to the player state machine (§4.2).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/clinker.c",
+  "summary": "Clinker's Cavern minigame in Grunty Industries: a timed first-person shooting challenge inside Clinker; the controller sets up HUD counters (targets left, time), the timer, records (minigame scores), replay mode, dialog with results, and the jiggy reward; target actors count down and report hits.",
+  "suggested_name": "clinker",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::clinker",
+    "functions": "all",
+    "what": "Clinker's Cavern timed shooting challenge: controller, targets, HUD, records, reward"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Jiggy 0x35 = GI_CLINKERS_CAVERN (func_800D0A9C(0x35,1)); records func_800D2054/func_800D211C (core2/1EAB8B0); HUD counters func_800D2498/24E8/284C(0x103/0xCC) (core2/1EABAC0); timers core2/1EA78C0; replay/minigame mode func_800D395C; _gcfrontend_entrypoint_9/10/11; _chmrtannoy_entrypoint_0; _susubgame_entrypoint_11; dialog 0x1371..0x137F; map MAP_162_GI_FLOOR_4_CLINKERS_CAVERN; three ActorInfo entrypoints.",
+  "merge_with": [],
+  "rust_notes": "Controller states 2..9 (start, playing, fail, cleanup, replay, results...) -> enum; HUD counter ids and record ids become typed handles of ui/minigame.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "That the targets are Clinker's 'zits' is game knowledge, not visible in code; roles of the three descriptors are inferred."
+ }
+]

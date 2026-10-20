@@ -1,0 +1,157 @@
+{
+  "functions": [
+    {
+      "function": "suexpressmorph_entrypoint_0",
+      "tu": "overlays/su/expressmorph.c",
+      "what": "Size query for the morph block of a model: it looks up the model's preset index (func_80800000), returns 0 if the model has no preset, otherwise 8 + 8*count, where count is preset.count (byte 7 of the 12-byte D_80801320 entry). That is an 8-byte header plus count target weights plus count hold timers. It is the counterpart of suexpressjoint_entrypoint_0.",
+      "module": "bt_game::actors::framework::expression::morph",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "jal func_80800000_suexpressmorph (preset lookup by model id, -1 = none); lbu D_80801327 + idx*0xC (preset.count); return (count*4 + 8) + count*4. The layout matches entrypoint_5/func_808000EC: weights at +8, timers at +8 + count*4.",
+      "porting_note": "Exists only for the C allocator. In Rust it becomes `MorphState::new(preset)` with Vecs or fixed [f32; 4] arrays, and the size getter goes away. The experten partial is close; its volatile is a matching hack."
+    },
+    {
+      "function": "func_808002BC_suexpressmorph",
+      "tu": "overlays/su/expressmorph.c",
+      "what": "Picks morph targets for the current dialog line. If the global dialog speaker id (func_800D52F4) equals this block's model id, it finds the preset row whose s16 key equals the requested expression + 1. On the frame a new line starts (func_800D5298 pulse), it raises each weight's hold timer to the row's hold time and sets the target. On other frames while that actor is still speaking, it only sets the targets. A target value of -1.0 means 'leave this weight alone'.",
+      "module": "bt_game::actors::framework::expression::morph",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Calls func_800D52F4/func_800D52A4/func_800D5298 (core2/1EAEB40: D_8012B432 s16 speaker id, D_8012B430 byte0 expression+1, D_8012B431 one-frame 'line started' flag). gc/zoombox func_808009E4 sets these through func_800D52CC(zoombox+0x172 portrait/speaker id) and func_800D527C(expr), and core2/1EC3810 clears the pulse every frame (func_800D5270). Row layout is 0x24 bytes: {s16 key; pad; f32 target[4] at +4; f32 hold[4] at +0x14}. Timers are at block+8+count*4 (the same ones func_808000EC decrements).",
+      "porting_note": "If no row matches, t0 stays -1 and the code reads rows[-1] out of bounds. Port this as 'no match -> do nothing'. The experten partial has the right shape but loses the row-pointer load (var_a1 is uninitialised) and the -1 default. In Rust it takes a `DialogSpeaker { id, expression, line_started }` query instead of reading globals."
+    },
+    {
+      "function": "sumole_entrypoint_2",
+      "tu": "overlays/su/mole.c",
+      "what": "Jamjars' state setter `set_state(actor, new)`. It runs the exit action of the old state (6-bit state in the top of byte +0x72), stores the new state, then runs the entry action of the new state. Entry actions can redirect to another state, so it loops. Actions: dialog camera pod setups (func_808002E0 presets 0-3), molehill animations (ep7/ep9/ep13, chmolehill ep1 mode 7), player control mode (ep19), zone-music switch (func_800C78CC), flag 0x9F1, and the health-refill states (17/20: compare health with max, FLAG_422_FTT_JAMJARS_HEALTH_REFILL, 0.2 s refill tick at +0x30, then to state 9 or 0x12 depending on the molehill, closing the dialog with func_800C0850).",
+      "module": "bt_game::actors::npc::jamjars",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Two jump tables, on the old state (exit: 1 -> func_800C78CC(1) unless new == 0xC; 3 -> cam(2,0,2); 7/0x16 -> set flag 0x9F1 + cam(2,1,2); 8 -> ep19(3)) and on the new state (1 -> func_800C78CC(0), clear 0x9F1, release pod func_80800408, ep19(0), +0x54 = unk76>>7; 3/11/14 -> cam + molehill anim; 13 -> _chmolehill_entrypoint_1(...,7); 17/20 -> func_8008FC00/func_8008FC28 (player health/max via 1ECE0B0 -> func_800A1718/func_800A1760), func_800DA9E4(0x422,1), _chmolehill_entrypoint_3, func_800C0850 (1E99980 dialog close)). Writes the state with sb (s1<<2 | byte & 3) at +0x72.",
+      "porting_note": "`fn set_state(&mut self, mut s: JamjarsState)` with `loop { exit(old); store; match enter(s) { Redirect(n) => s = n, Done => break } }`. Give the state enum names after the move-lesson flow. The experten partial is far off (wrong switch layout), so port from the asm."
+    },
+    {
+      "function": "sumultiscore_entrypoint_4",
+      "tu": "overlays/su/multiscore.c",
+      "what": "Adds one score-card column of a given type to every player on the board. The card index is board->card_count (word +0). Each player block is 0x13C bytes with cards at +0x40 + idx*0x20. It initialises {type, arg2, arg3, alpha 0xFF, offsets 5/-5, ...}, then sets the icon/sprite id and scale by type: 0 invisible, 1 = 0xB4D x0.4, 3 = 0xB81 x0.5, 4 = 0xC14 x0.5, 6 = 0xB89 x0.75 (offset 10, -10), 7 = 0xB8B x0.75 (-10); types 2/5/8 use the player's character icon (func_80801340 via gcstatus ep13). It records board->card_of_type[type] = idx and increments card_count.",
+      "module": "bt_game::subsystems::minigame::scoreboard",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Loop over players (count at +0x518, stride 0x13C), stores at card+0..+0x10, jump table on type (9 cases), constants 0xB4D/0xB81/0xC14/0xB89/0xB8B with 0.4/0.5/0.75. jal func_80801340_sumultiscore (character -> icon 0xB50/0xBD9/0xBD0/0xBAB/0xBA2). Writes board+4+type*4 = card_count, then card_count++. Called from entrypoint_3 as (board, 0, 5, 0).",
+      "porting_note": "`Scoreboard::add_card(kind: CardKind, a, b)`. The experten partial has wrong constants: it swaps the 0.5/0.75 scales, gets the type 6/7 icons wrong (s7 = 0xB89, s6 = 0xB8B) and drops the type/[4]/[B] stores. Port from the asm. The 'sound' field in the func_80801340 typedef is really an icon id."
+    },
+    {
+      "function": "suquiz_entrypoint_28",
+      "tu": "overlays/su/quiz.c",
+      "what": "Plays a contestant's quiz sound. It reads entry D_808010FC[contestant][kind] (12 bytes: sfx id, f32 volume, pitch), packs it as id | (pitch>>5 & 0x3FF)<<11 | (u32)(volume*1023)<<21, and calls the packed one-shot sfx player.",
+      "module": "bt_game::subsystems::minigame::tower_of_tragedy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Index a1*0x30 + a0*0xC into D_808010FC, 1023.0f literal, field masks 0x7FF/0x3FF, jal func_800C3F48 (core2/1E9A960 sfx_source: unpacks exactly this layout and calls func_800C2840). The only caller is suquiz_entrypoint_1 (the per-frame quiz update), which calls (0, buzzing contestant, 0) when a contestant buzzes in.",
+      "porting_note": "In Rust it becomes `play_sfx(SfxDesc { id, volume, pitch })` from a const table `[[SfxDesc; 4]; 7]`. The packed u32 is only a calling convention. arg2 is unused. Both partials are garbage."
+    },
+    {
+      "function": "suspline_entrypoint_17",
+      "tu": "overlays/su/spline.c",
+      "what": "Samples every channel at the current progress. First it copies the vec3 at +0x3C to +0x48 (previous sample). With 4 or more points it finds the 4-point window and the local t (func_80800224), unwraps angles for channels flagged in the +0x87 bitset (func_800F0EF0), and evaluates each vec3 channel (_mlspline ep4, output self+ch*0xC) and each scalar channel (ep9, output +0x30+ch*4). With 3 points it uses quadratic ep2/ep3, with fewer linear ep0/ep1. Finally it clamps progress (+0x58) to 0.9999.",
+      "module": "bt_game::subsystems::paths::spline_follower",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Channel pointer arrays from the self-relative offsets +0x68 (vec, count +0x88) and +0x70 (scalar, count +0x89). Point count +0x78 picks between _mlspline_entrypoint_4/9 (cubic), 2/3 (quadratic) and 0/1 (linear). func_808000B4 (bit test at +0x87) -> func_800F0EF0 (core2/1ECA640: +/-360 deg unwrap of successive triples). R_80800EB8 = 0.9999. Callers: ch/flysaucer (after ep14/ep15, then ep3 reads channel 0 = position, channel 1 = rotation) and nc/pod/ucam (after ep13/ep9/ep14).",
+      "porting_note": "`SplineFollower::sample(&mut self)`. Port the angle unwrap as a per-channel `is_angle` flag. The experten partial is poor (wrong offsets, empty branches), so port from the asm."
+    },
+    {
+      "function": "func_808007D0_susplinet",
+      "tu": "overlays/su/splinet.c",
+      "what": "Arc-length / speed-profile reparametrisation for channel 0. Given time and the 4-key window, it returns the cubic parameter in [0.333, 0.666]: at the window edges it returns 0.333/0.666, and if keys 1 and 2 are within 25 units it maps linearly. Otherwise it samples the cubic at 30 steps, builds a cumulative length table, and uses the per-key speed percentages (s16 array at +0x34, *0.01) at both keys to build a trapezoid speed profile. From that it computes the distance travelled at this time and inverts the length table to get t.",
+      "module": "bt_game::subsystems::paths::timed_spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Key times at self+[+0x30], speeds at self+[+0x34]. Calls func_800EEDE8(p1, p2, 25.0) (1EC8070 'all axes within eps'), 30x func_800F10B4 (remap) + _mlspline_entrypoint_4 + func_800EEAD4 (distance) + func_800EE7F8. Constants 0.333/0.666, 0.01, 4.0, 0.5, 0.25, 1/29 (0.0345). Called only from func_80800D3C for vec channel 0 when speed[0] != -1.",
+      "porting_note": "Pure maths on the track. In Rust it becomes `fn eased_param(&self, time, window, pts) -> f32` and could sit next to bt_core::math splines. Keep the 30-sample table and the order of float operations for equivalence. The nonmatchings partial (m2c style) is a good reading aid."
+    },
+    {
+      "function": "func_80800D3C_susplinet",
+      "tu": "overlays/su/splinet.c",
+      "what": "Evaluates the timed track at a time. It clamps the time to [first key, last key] and does nothing if there are fewer than 4 keys. It gets the 4-key window and the base t (func_80800620). It sets byte +0x53 ('cut') when the window starts on two keys with equal time that were crossed this frame (ep5). Then it evaluates each vec3 channel with the cubic (channel 0 can use the eased param from func_808007D0 and also writes the derivative/tangent to +0x18 through _mlspline_entrypoint_8; angle-flagged channels from the +0x50 bitset are unwrapped first) and each scalar channel (+0x24+ch*4).",
+      "module": "bt_game::subsystems::paths::timed_spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Reads count +0x4E, vec count +0x51 (offsets +0x36..), scalar count +0x52 (offsets +0x3E..). Calls func_80800620 (segment + t), susplinet_entrypoint_5 (prev <= t < cur at +0x48/+0x44), func_808007D0, func_808000FC (bit test +0x50) -> func_800F0EF0 angle unwrap, _mlspline_entrypoint_4/8/9. sb +0x53 is read back by susplinet_entrypoint_6. Entry: susplinet_entrypoint_17(self) with the current time +0x44.",
+      "porting_note": "In Rust it becomes `TimedSpline::evaluate(&mut self, t)`. The original passes the f32 time in an integer register because of a K&R prototype (entrypoint_17 passes *(s32*)(+0x44)); in Rust it is just f32. Assumes vec_count <= 2, because the channel 0 tangent at +0x18 would overlap channel 2's output. Check this before using arrays. The nonmatchings partial is structurally faithful."
+    },
+    {
+      "function": "vplight_entrypoint_2",
+      "tu": "overlays/vp/light.c",
+      "what": "Update step. For each world light matching light-list predicate 2 (changed lights), it marks every group whose 14-slot light list contains the light as dirty, and removes the light from those lists if func_800C89D8 (light byte +0x19, moved/re-bin flag) is set. In that case it also re-inserts the light into every enabled group in the grid cells overlapped by its outer radius (func_80800134 AABB -> cells, cell table s16 -> group) and marks those groups dirty (group record +3 = 1).",
+      "module": "bt_game::world::mesh_fx::vp::light",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800C8760(2)/func_800C878C(prev,2) (1EA1DA0 light-list first/next with predicate table D_8011A9C0), func_800C89D8, func_800C8800 (position), func_800C883C (inner/outer radius), func_80800134. Group state 16 bytes {enabled, count, u8 lights[14]}, cell index z*def+0xE + y*def+0xC + x, records at def+def[0x1C], stride 0x14, dirty byte +3.",
+      "porting_note": "`fn update(&mut self, lights: &impl LightQuery)` with `groups: Vec<LightGroup { lights: ArrayVec<LightId, 14>, dirty }>`. An insert into a full group fails silently (keep that). Insertion does not check for duplicates. The nonmatchings partial is a faithful reading aid."
+    },
+    {
+      "function": "vplight_entrypoint_3",
+      "tu": "overlays/vp/light.c",
+      "what": "Applies the lights of one vertex group. For each light in the group's slot list and each vertex (Vtx, s16 pos, rgba at +0xC), if the integer squared distance is below outer^2, it adds the light's RGB times a fixed-point falloff to the vertex colour, clamped at 255. The falloff is 1.0 (0x10000) inside the inner radius and then linear: (0x4000 - (inv_range*16384 * (dist*256 - inner*256) >> 8)) << 2.",
+      "module": "bt_game::world::mesh_fx::vp::light",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Calls func_808004B0 (int position), func_80800518 (inner*256, outer^2, inv*16384), func_800C8900 (light RGB, or 0 if light byte +0x17 is off), sqrtf * 256.0. Vertex stride 0x10, colour bytes +0xC/+0xD/+0xE. Returns early if group.count == 0.",
+      "porting_note": "This confirms that func_80800518's local_0[1]*local_0[1] is intended: it is the outer radius squared, used for the d^2 < r^2 test, so it is not a bug. Use one shared fixed-point point-light falloff in bt_render::lighting. It is additive, so the driver must restore the base colours before calling it."
+    },
+    {
+      "function": "vplight_entrypoint_4",
+      "tu": "overlays/vp/light.c",
+      "what": "Per-vertex init/bake. For each vertex of a group it adds the contribution of every light matching light-list predicate 4 (walks the whole light list, no grid), with the same inner/outer fixed-point falloff as ep3, and writes the clamped RGB back into the vertex colour. This bakes the static lights into the base colours once.",
+      "module": "bt_game::world::mesh_fx::vp::light",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Signature (Vtx *v, s32 n). func_800C8760(0,4)/func_800C878C(prev,0,4), func_808004B0, func_80800518, func_800C8900, sqrtf*256, 0x4000/0x10000 fixed point, clamp 0xFF. It has the shape of the 5th 'init' callback that vpmodule calls only for kind 0.",
+      "porting_note": "`fn init_vertex_colors(&self, verts: &mut [Vtx], lights)`. It shares the falloff kernel with ep3. Factor that out once."
+    }
+  ],
+  "tu_updates": [
+    {
+      "tu": "overlays/su/expressmorph.c",
+      "summary": "Morph part of the expression component: per-model morph presets (rows of {key, 4 target weights, 4 hold times}), selection of the expression row while the actor is the current dialog speaker (zoombox speaker/expression state in core2/1EAEB40), hold timers, smooth blending of the current weights toward the targets (factor 0.2, clamped 0..1), and the draw-time application of the weights to the model's vertices through db/morph.",
+      "confidence": "high",
+      "open_questions": "The row key is compared with the expression byte + 1 (zoombox passes an index that 1EAEB40 already stores +1). The meaning of the expression indices, and how they relate to the dialog text commands, is still open. The rows[-1] out-of-bounds read when no row matches should be confirmed as unreachable in the data.",
+      "note": "Both asm-only functions are now understood (block size getter; talk-driven target/hold selection). This also changes the picture of core2/1EAEB40 (another batch): its D_8012B430/D_8012B432 'pending trigger' state is the dialog speaker/expression request, set by gc/zoombox func_808009E4 (func_800D52CC/func_800D527C), cleared every frame by 1EC3810, and read by su/expressmorph and su/expressjoint ep3. That part belongs with subsystems::dialog (or an expression query API), not world::triggers."
+    },
+    {
+      "tu": "overlays/su/mole.c",
+      "open_questions": "Names for the ~22 Jamjars states (6-bit field at +0x72). The meaning of FLAG3_9F1 (set when states 7/0x16 exit, cleared when state 1 is entered; probably 'Jamjars conversation active'). The exact semantics of func_800DA9E4(0x422, 1) (test-and-set of FLAG_422 health refill). The per-world ch/mole/_*.c TUs (other batches) should merge into the same module.",
+      "note": "sumole_entrypoint_2 is confirmed as the state setter with exit/entry actions and a redirect loop. It contains the camera pod setups, molehill animations, music switch and health-refill logic. Module and confidence are unchanged."
+    },
+    {
+      "tu": "overlays/su/multiscore.c",
+      "open_questions": "Which HUD sprites the icon ids 0xB4D/0xB81/0xC14/0xB89/0xB8B and the character icons 0xB50/0xBD9/0xBD0/0xBAB/0xBA2 are, and so the names of card types 0-8. func_800138D0/func_80013970 are unresolved core1 sin/cos helpers.",
+      "note": "sumultiscore_entrypoint_4 is the 'add score card column of type T to all players' function, which defines the card types. The 'sound' field in the func_80801340 typedef is really an icon/sprite id. Module unchanged."
+    },
+    {
+      "tu": "overlays/su/quiz.c",
+      "open_questions": "Flag names 0x441/0x442/0x582/0x583 are unnamed in gameflags.h. The contents of the contestant sound table D_808010FC (7 contestants x 4 sound kinds; only kind 0 is used by decompiled code) are still to be decoded.",
+      "note": "suquiz_entrypoint_28 plays a contestant's buzz/voice sound from a per-contestant table through the packed sfx call func_800C3F48. It is not an event to the quiz actor, as guessed before. Module unchanged."
+    },
+    {
+      "tu": "overlays/su/spline.c",
+      "summary": "Spline path follower component: a block with several channels of control points (vec3 channels and scalar channels, sharing one point count), progress 0..1 with speed, a per-channel angle flag (rotation channels are unwrapped by +/-360 before evaluation), a second bitset at +0x7E, looping, constant-speed correction, and sampling of all channels through ml/spline (cubic for 4+ points, quadratic for 3, linear for fewer).",
+      "open_questions": "The meaning of the +0x7E bitset (func_80800074). The role of the +0x3C -> +0x48 copy (previous sample of a vec3, probably for direction).",
+      "note": "suspline_entrypoint_17 is the 'sample all channels' step. It has callers in ch/flysaucer and nc/pod/ucam (after advancing, before the ep3 reads). The +0x87 bits are angle-channel flags (func_800F0EF0 unwrap), not segment break bits."
+    },
+    {
+      "tu": "overlays/su/splinet.c",
+      "summary": "Time-keyed spline track: keys with s16 frame times, per-key flags (hold/cut bits 2 and 4, branch bit 1) and per-key s16 speed percentages (-1 = none), up to 4 vec3 channels and 7 scalar f32 channels, a current and previous time with looping, segment lookup by time, a branch key that jumps depending on flag 0x644, cut detection (+0x53), and evaluation by a 4-key cubic. Channel 0 can use an arc-length reparametrised trapezoid speed profile and also outputs its tangent.",
+      "open_questions": "The purpose of byte +0x58 (set to 1 only during entrypoint_17's evaluation). Whether vec_count can exceed 2: channel 0's tangent output at +0x18 would overlap channel 2's output. The exact role of _mlspline_entrypoint_8 (assumed to be the cubic derivative; asm only in ml/spline).",
+      "note": "Both asm-only functions are now understood: func_80800D3C is the channel evaluation at a time, and func_808007D0 is the speed-profile/arc-length reparametrisation for channel 0. 'pair channels' was wrong: they are one f32 per key (scalar channels). Module unchanged."
+    },
+    {
+      "tu": "overlays/vp/light.c",
+      "summary": "Map-mesh vertex effect 'light' (kind 0, the only kind with a per-vertex init callback): world point lights from the core2 light list applied to map mesh vertex colours. Create builds per-group state (14-slot light lists) and a grid cell -> group table. Update (ep2) re-bins changed lights into the groups their outer radius overlaps and marks those groups dirty. Apply (ep3) adds each group light's colour to its vertices with an inner/outer linear fixed-point falloff. Init (ep4) bakes the static lights into the base vertex colours.",
+      "confidence": "high",
+      "open_questions": "What light-list predicates 2 and 4 (D_8011A9C0 in core2/1EA1DA0) select exactly (assumed: changed/dynamic lights vs. static lights), and what light byte +0x19 means (assumed: moved, needs re-binning). Kind 0 is still inferred from the syscall order. vp/light only reads the shared light list (it does not own lights), so a possible overlap with overlays/rt/light and overlays/id/light concerns where the falloff kernel lives, not this module.",
+      "note": "ep2/ep3/ep4 were read from the asm and match the guessed update/apply/init roles. func_80800518's radius-squared component is intended (it is used for the d^2 < r^2 test), so the old rust_notes caveat is resolved. Confidence goes from medium to high."
+    }
+  ]
+}

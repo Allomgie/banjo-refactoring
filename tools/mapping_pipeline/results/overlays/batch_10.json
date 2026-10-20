@@ -1,0 +1,227 @@
+[
+  {
+    "tu": "overlays/ch/digger/boss.c",
+    "summary": "The final boss fight: Gruntilda riding the Hag 1 drilling machine. The TU defines two actor kinds that point at each other via actor+0x3C: Gruntilda (dialog-driven phase state machine with about 72 states, face expressions, attack patterns, timed multiple-choice questions through the gcnewoption menu, end of fight / credits hand-off) and the Hag 1 vehicle (drill sounds, model parts toggled per phase, 4 lamps with point lights and z-buffer probes, 4 deflector helper actors, carrying Grunty on top). Touching Hag 1 bone 7 in one phase warps the player inside the digger (map 0x18A).",
+    "suggested_name": "hag1",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1", "functions": "all", "what": "Gruntilda + Hag 1 boss: phase script, attacks, quiz questions, vehicle components, lamps, deflector spawns, end-of-fight transitions"}
+    ],
+    "confidence": "high",
+    "evidence": "Checks/sets FLAG_043_PROGRESS_DEFEATED_HAG_1 (func_800DA298('C'), func_800DA544(0x43) at the end) and FLAG_044_RETRY_BOSS_HAG_1; map checks MAP_15D_CK_CAULDRON_KEEP and MAP_19A_CK_CAULDRON_KEEP_HAG_1 (func_80801DE0); _gcgoto_entrypoint_1(0x18A = CK_INSIDE_DIGGER) from func_8080783C, _gcgoto_entrypoint_1(0x191 = CS_PARTY_ENDED) and _gcfrontend_entrypoint_9/10/11 for ending/replay exit. Decomp comments say 'Graeberboss' (digger boss). Dialog ids 0x171C-0x1732 through _subaddiedialog_entrypoint_11; _suexpression for faces; gcnewoption menu at data+0x10C plus timer slot 8 (1EA78C0) and right/wrong jingles 0xE/0xF (func_800FC660) = timed questions. Two ActorInfos (entrypoint_0/1). Grunty roots: func_808008F8 (init), func_80800A4C (update), func_808019A8 (free), func_80801DE0 (map setup), func_80803694 (dialog callback); Hag 1 roots: func_8080233C (init), func_808023D8 (update), func_80802550 (free), func_808025D4 (messages 0x1F/0x9C/0x3D/0x3F). Lamps: func_80804C28 creates 4 point lights (1EA1DA0) each with a z-buffer probe (func_800E8714/8830/8870, core2/1EC1AD0). Spawns actor 0x50A x4 (2 large, 2 small, func_808089BC), 0x4FF (msg 0x3D/7) and waits for 0x4F4 (shell fragments) to be gone. Uses HUD item 0x10B with 2 - flag3 0xA4F (2-bit counter shared with bossinterior). func_800D395C (game mode 2) leads to _gcfrontend_entrypoint_10 = return to the replay menu.",
+    "merge_with": ["overlays/ch/digger/bossbattery.c", "overlays/ch/digger/bossdeflect.c", "overlays/ch/digger/bossdoor.c", "overlays/ch/digger/bossinterior.c", "overlays/ch/digger/bossshell.c", "overlays/ch/digger/fly.c", "overlays/ch/digger/ground.c", "overlays/ch/digger/groundgen.c"],
+    "rust_notes": "Port as bosses::hag1 with two actor kinds (hag1::grunty, hag1::machine) behind the actor-kind trait; the roots in evidence show the split, but helpers are interleaved (functions are grouped by component: init/update/free per component, e.g. 80803E10/80803E84/808040D8, 80804C28/80804D44/808053BC), so assign helpers by call graph when porting. The phase byte at data+0 becomes an enum GruntyPhase (~72 values, many pairs 'start attack N' / 'wait for result'); func_808066A0 returns 1/2 = attack succeeded/failed -> a Result-like enum. The 15 one-shot dialog flags (table D_80809EE4 + func_80802170) become a small bitset over progress flags. Cross-actor access through actor+0x3C (func_80802228 / func_808026F8 are the same lookup) becomes a typed handle pair. The lamp occlusion probes need bt_render::occlusion (depth readback, see 4.8). gcnewoption menu state embedded at data+0x10C becomes an owned OptionMenu value. Many K&R-style functions miss return statements (e.g. func_80802228, func_808026F8): take return values from the asm.",
+    "asm_only_functions": ["func_80801A04_chdiggerboss", "func_80803E84_chdiggerboss", "func_80804AC8_chdiggerboss", "func_80804D44_chdiggerboss", "func_80804FE4_chdiggerboss", "func_80805448_chdiggerboss", "func_808057D0_chdiggerboss", "func_808066A0_chdiggerboss"],
+    "new_module_reason": "",
+    "open_questions": "Asm-only functions guessed from position and callers: func_80801A04 (0x3DC bytes between Grunty's free and map setup; probably Grunty's message handler), func_80803E84 (Hag 1 component update, called from func_808023D8), func_80804AC8 (called by the Hag 1 engine-sound component func_808047A8), func_80804D44 (Hag 1 lamp component update, pairs with init func_80804C28 / free func_808053BC), func_80804FE4 (called from the draw helper func_80804EFC, model render), func_80805448 (lamp on/off toggle (actor, index 0..3, on), called by Grunty and Hag 1), func_808057D0 (lamp init helper), func_808066A0 (attack outcome check, returns 1 or 2). Is the 0x50A actor ch/digger/bossdeflect? (likely, not proven). What are actor 0x4FF and the 2-bit counter flag3 0xA4F exactly? The question/quiz reading of the gcnewoption + timer code is from the code only."
+  },
+  {
+    "tu": "overlays/ch/digger/bossbattery.c",
+    "summary": "A Hag 1 battery (power cell) that keeps an electric fence crackling around itself (spawns chelectricfence bolts every 1.5-3 s). Hit by message 0x40 it explodes (chexploder), sets its flag3 0xA1D+index and removes its linked actor; it despawns at init when already destroyed.",
+    "suggested_name": "hag1_battery",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::battery", "functions": "all", "what": "destructible battery with electric arcs, persistent destroyed flag"}
+    ],
+    "confidence": "medium",
+    "evidence": "Name chdiggerbossbattery; flags func_800DA298/DA544(unk74_7 + 0xA1D) (FLAG3_A1D.. range); _chelectricfence_entrypoint_1 on a random timer (func_800DC178(1.5,3.0)); message 0x40: _chexploder_entrypoint_3, func_800FC660(14), _subaddiefind_entrypoint_1 on linked id unk6C_9 then func_8010A570; message 0x90 drives the exploder of the actor from func_80101080; message 0x95 picks the model per index from a table before the ActorInfo. No map check in the TU; the world comes from the digger boss group.",
+    "merge_with": ["overlays/ch/digger/boss.c"],
+    "rust_notes": "Small actor kind; index (unk74_7) selects flag and model. Flag 0xA1D+n becomes a typed progress flag array. Exploder/electric fence calls become direct calls to their modules.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which map holds the batteries (most likely the Hag 1 arena or the inside-digger map 0x18A) and how many there are (flags 0xA1D.. suggest up to 4). Message 0x40 is assumed to be 'hit by an egg/attack'."
+  },
+  {
+    "tu": "overlays/ch/digger/bossdeflect.c",
+    "summary": "An inert helper actor for the Hag 1 fight: init sets three s16 collision/size fields (actor+0x62/0x68/0x6A) to 500, update is empty and messages are ignored. Most likely the invisible deflector bodies that Hag 1 places around itself (actor 0x50A).",
+    "suggested_name": "hag1_deflector",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::deflector", "functions": "all", "what": "passive collision proxy that deflects attacks"}
+    ],
+    "confidence": "low",
+    "evidence": "Only 4 tiny functions: entrypoint_0 returns the ActorInfo, func_8080000C writes 0x1F4 to +0x62/+0x6A/+0x68, func_80800020 empty, func_80800028 returns 0. ch/digger/boss.c func_808089BC spawns 4 actors 0x50A (scale 1.5 and 0.8, the small ones made invisible via _subaddiefade_entrypoint_12) and positions them relative to Hag 1 each frame (func_808088CC -> func_80808BE4), which fits this actor.",
+    "merge_with": ["overlays/ch/digger/boss.c"],
+    "rust_notes": "Can be a data-only actor kind (ActorInfo flags + default collision sizes); no behaviour to port.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Confirm that actor id 0x50A maps to this ActorInfo and what fields +0x62/+0x68/+0x6A mean (collision radii?)."
+  },
+  {
+    "tu": "overlays/ch/digger/bossdoor.c",
+    "summary": "The exit lift/trapdoor of the Hag 1 arena. It is part of the map mesh: a glid vertex callback shifts the mesh vertices by an animated height. After Hag 1 is defeated it lowers by 500 units over 6 s; when the player stands on it and confirms, it moves with a camera shot and warps the player to Cauldron Keep (map 0x15D, exit 5).",
+    "suggested_name": "hag1_exit_lift",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::exit_lift", "functions": "all", "what": "post-fight exit lift driving map-mesh vertices and the warp back to Cauldron Keep"}
+    ],
+    "confidence": "medium",
+    "evidence": "FLAG_043_PROGRESS_DEFEATED_HAG_1 checks; func_800EA090()==6 (entry point); _gcgoto_entrypoint_1(0x15D = CK_CAULDRON_KEEP, 5); func_800F12D4 lerp 0 <-> -500 over 6 s; func_800BEA88 + _glid_entrypoint_0 with chdiggerbossdoor_entrypoint_1, which adds the height to Vtx ob[1] (map mesh vertex callback); player tests func_800F55FC/func_80016B30/func_800F4BB8; _capod_entrypoint_21/22 camera shots 0x54/0x55; message 7 (sent by the boss on defeat) starts lowering.",
+    "merge_with": ["overlays/ch/digger/boss.c"],
+    "rust_notes": "State machine (1 idle, 2 lowering, 3 waiting for player, 4 riding/warp) -> enum. The glid vertex callback should become a mesh-effect hook in world::mesh_fx/scene (Q-5) that takes a height offset from the actor, not a raw Vtx loop.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Whether this lift is in map 0x19A (arena) and what the player check bits (func_800F55FC << 3, func_80016B30(0,1)) are exactly (on-platform + button press?)."
+  },
+  {
+    "tu": "overlays/ch/digger/bossinterior.c",
+    "summary": "Controller for the inside-of-the-digger section of the Hag 1 fight. It shows HUD item 0x10B with the remaining count (2 - flag3 0xA4F), plays an ambient loop, and on a cutscene/marker event (message 0x49) spawns digger ground minions (actor 0x131) at markers 0x154 ids 0x32 (and 0x33 when 0xA4F > 0), then activates their chase AI.",
+    "suggested_name": "hag1_interior",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::interior", "functions": "all", "what": "inside-digger controller: HUD counter, minion spawning"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D2498(0x10B, 2 - func_800DA980(0xA4F, 2)) (HUD item binding, core2/1EABAC0) - same call as digger boss func_8080783C right before _gcgoto_entrypoint_1(0x18A = CK_INSIDE_DIGGER); _subaddiemarker_entrypoint_1(…, 0x154, 0x32/0x33) + func_80108528(0x131, …) spawn; _subaddiefind_entrypoint_2/3(0x131) loop calling _sucoaster_entrypoint_5; actor 0x131 is also spawned by ch/digger/groundgen.c, so 0x131 = chdiggerground. func_800FE850 at init (core2/1ED68A0).",
+    "merge_with": ["overlays/ch/digger/boss.c", "overlays/ch/digger/ground.c"],
+    "rust_notes": "Could also live as a level script under world::environments::cauldron_keep, but it only serves the Hag 1 fight, so it stays a boss sub-part. Marker lookups become typed spawn points.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "What flag3 0xA4F counts (number of times inside / batteries destroyed?) and whether HUD item 0x10B is a battery counter."
+  },
+  {
+    "tu": "overlays/ch/digger/bossshell.c",
+    "summary": "Hag 1's mortar shell attack, two actor kinds. The shell flies a ballistic arc to a target (gravity 9800, egg-trail particles) and explodes on landing (particles, light flash, camera shake, rumble); on message 0x3D it splits into 4 bomblets (actor 0x4F4, models 0x905-0x908). Each bomblet explodes on player contact or hit (message 0x40) and otherwise fades out after 1.75 s.",
+    "suggested_name": "hag1_shell",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::shell", "functions": "all", "what": "ballistic shell projectile and its 4 cluster bomblets"}
+    ],
+    "confidence": "high",
+    "evidence": "Ballistic launch speed sqrt(d*d*9800/(d+h)) at pitch 45 (func_80800018); _fxegg_entrypoint_5 trail; landing explosion func_808001EC: func_800BBCB8 particles, _fxgenlist_entrypoint_2, func_800E1610 (camera shake), func_80018820 (rumble), func_808002CC light (1EA1DA0 + _chlightfader); func_80800330 spawns 4x actor 0x4F4 with func_80103140(0x905+i) at y >= 7500; bomblet func_8080045C uses func_8010B990(…, 0x400005) & 0x20 and _subaddiefade_entrypoint_3; digger boss waits for 'no 0x4F4 left' (_subaddiefind_entrypoint_2(0x4F4)).",
+    "merge_with": ["overlays/ch/digger/boss.c"],
+    "rust_notes": "Two actor kinds in one Rust file (Shell, Bomblet). Ballistics are pure maths and easy to unit-test. The light flash uses the light list (bt_render::lighting) through a gameplay-effects helper.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/ch/digger/fly.c",
+    "summary": "A flying digger minion: two ActorInfos whose only own code is an init that sets up the shared flying-baddie AI (sucoasterfly) at 0.75x scale. Everything else comes from the shared su/coaster/fly component.",
+    "suggested_name": "digger_fly_minion",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::minions::fly", "functions": "all", "what": "flying minion configuration on top of the shared flying baddie AI"}
+    ],
+    "confidence": "low",
+    "evidence": "func_80800018: _sucoasterfly_entrypoint_1(actor, 0), func_80102FDC(scale * 0.75), func_8010A3E8(0.75); entrypoint_0/1 return two ActorInfos. su/coaster/fly is shared with ch/fire/imp, ch/lilterry and ch/zubba. No map check and no known spawner; the world comes only from the 'digger' name group.",
+    "merge_with": ["overlays/ch/digger/ground.c"],
+    "rust_notes": "Mostly data: two ActorInfo entries that reuse the shared flying-baddie behaviour (trait impl with parameters).",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Where are the two fly variants placed or spawned? If they also appear outside the Hag 1 fight, move them to actors::enemies::digger_fly."
+  },
+  {
+    "tu": "overlays/ch/digger/ground.c",
+    "summary": "The walking digger minion (actor 0x131): it uses the shared walking-baddie AI (sucoaster) once activated, picks attack mode 2 or 3 at random, and on message 0xB6 kicks up a ring of 8 dust particles in front of itself.",
+    "suggested_name": "digger_ground_minion",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::minions::ground", "functions": "all", "what": "ground minion on the shared walking baddie AI"}
+    ],
+    "confidence": "medium",
+    "evidence": "_sucoaster_entrypoint_0/2/10/20/21 and _subaddieDll_entrypoint_1; func_800DC298(0.65) chooses mode 3 or 2; func_80800214 emits 8 particles at 45-degree steps (func_800B53A4, func_800BABB8). Actor 0x131 is spawned by ch/digger/bossinterior.c (at markers in the inside-digger section) and by ch/digger/groundgen.c.",
+    "merge_with": ["overlays/ch/digger/groundgen.c", "overlays/ch/digger/bossinterior.c"],
+    "rust_notes": "Thin specialisation of the shared sucoaster baddie AI: implement as a parameter set plus a dust hook on that trait. The 'local data missing -> lazy init' check (func_80100094 == NULL) becomes Option.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Message 0xB6 meaning (footstep/landing event from the coaster AI?)."
+  },
+  {
+    "tu": "overlays/ch/digger/groundgen.c",
+    "summary": "A spawner for digger ground minions: on message 0x3D it creates actor 0x131 with a random scale (0.8-1.2), then throws it in an arc (250 units high, 0.85 s) from the generator to a stored target point. On landing it emits dust and a sound and releases the minion to its AI.",
+    "suggested_name": "digger_minion_spawner",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::bosses::hag1::minions::spawner", "functions": "all", "what": "minion generator with arc-launch spawn"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_801084B0(0x131, …) in func_808002C4; _subaddielink_entrypoint_0/1/3/4 keeps the link to the spawned actor; func_8080035C: func_800EFE50 lerp + sin(t*pi)*250 height, func_8008FB10, landing func_800B4470 particles + func_800C4104(0x419 sfx); state 1 waits until the linked actor is gone, then calls the asm-only func_80800118.",
+    "merge_with": ["overlays/ch/digger/ground.c"],
+    "rust_notes": "Spawner state machine (1 wait, 2 launching) -> enum; the subaddielink handle becomes an Option<ActorHandle>.",
+    "asm_only_functions": ["func_80800118_chdiggergroundgen"],
+    "new_module_reason": "",
+    "open_questions": "func_80800118_chdiggergroundgen is asm only; from its caller (state 1, once the linked minion is gone) it probably restarts the spawn timer or triggers the next spawn (0x1AC bytes). Where the generator is placed is not visible here."
+  },
+  {
+    "tu": "overlays/ch/dingpot.c",
+    "summary": "Dingpot, the living cauldron NPC. It bubbles (random sound loop), talks when approached, and once flag 0x1AC is set and the active player is close and in a suitable state, it takes the player in, refills all egg and feather counters (items 0x40-0x44, 0x46, 0x47 to 9999) and shoots the player out in a launch arc with a camera shot.",
+    "suggested_name": "dingpot",
+    "world": "cauldron_keep",
+    "targets": [
+      {"module": "bt_game::actors::npc::dingpot", "functions": "all", "what": "Dingpot: idle bubbling, dialog, ammo refill and launch"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D175C(0x40..0x47 without 0x45, 0x270F) = inventory counters (core2/1EAAD80, items from 0x40 = egg types / feathers); func_800F7844(player, target, 1620, -4100) launch, func_800F4CC0, func_800F82D4; func_800DA298(0x1AC) gate, _plsu_entrypoint_3 + func_800F64A4(player, 0xB) + distance < 100 (func_800EEB40 < 10000); _capod_entrypoint_13 camera, func_800C9C04 timed sfx; _subaddiedialog_entrypoint_8 approach dialog, message 0x52 dialog camera. No map id check in the TU; the world is from game knowledge (Dingpot sits in Cauldron Keep).",
+    "merge_with": [],
+    "rust_notes": "Anim-state machine (1 idle + talk + proximity check, 2 idle, 3 take player in, 4 refill + launch) -> enum. The ammo refill must go through the inventory API (player::abilities / collectibles counters), not raw item ids.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which progress event FLAG_1AC_UNK marks (end of the Tower of Tragedy quiz?). Confirm the map where Dingpot is placed (Cauldron Keep assumed). Why item 0x45 is not refilled."
+  },
+  {
+    "tu": "overlays/ch/dino/boss.c",
+    "summary": "Terry the Terrydactyl, the Terrydactyland boss, in Terry's Nest. Phase state machine with dialog, flying and shooting goo balls (actor 0x398 at speed 3500), a hit counter (3 hits per phase), boss health HUD (item 0xC8), camera and cutscene control, and jiggy/flag rewards. After the fight it reacts to how many of its eggs were returned (flag 0x175, 4 bits). A second actor kind handles a post-fight cutscene (0x33) in the main TDL map / Oogle Boogle cave and spawns actor 0x234 with an appear effect.",
+    "suggested_name": "terry",
+    "world": "terrydactyland",
+    "targets": [
+      {"module": "bt_game::actors::bosses::terry", "functions": ["chdinoboss_entrypoint_0", "func_80800018_chdinoboss", "func_80800220_chdinoboss", "func_80800C50_chdinoboss", "func_80800E2C_chdinoboss", "func_80800E88_chdinoboss", "func_80800F28_chdinoboss", "func_80800F70_chdinoboss", "func_80801408_chdinoboss", "func_808015AC_chdinoboss", "func_80801660_chdinoboss", "func_808016C0_chdinoboss", "func_808017A0_chdinoboss", "func_808017D0_chdinoboss", "func_80801800_chdinoboss", "func_80801830_chdinoboss", "func_80801860_chdinoboss", "func_808018D0_chdinoboss", "func_80801900_chdinoboss", "func_80801A44_chdinoboss", "func_80801AE4_chdinoboss", "func_80801C28_chdinoboss", "func_80801C84_chdinoboss", "func_80801CDC_chdinoboss", "func_80801D08_chdinoboss", "func_80801DC8_chdinoboss", "func_80801E90_chdinoboss", "func_80801ECC_chdinoboss", "func_80801F44_chdinoboss", "func_80801FAC_chdinoboss", "func_8080232C_chdinoboss", "func_8080248C_chdinoboss", "func_80802500_chdinoboss", "func_80802540_chdinoboss"], "what": "Terry boss actor: phases, goo-ball attack, hit counter, health HUD, dialog, rewards, replay-mode exit"},
+      {"module": "bt_game::actors::bosses::terry::aftermath", "functions": ["chdinoboss_entrypoint_1", "func_808025E8_chdinoboss", "func_80802684_chdinoboss", "func_808026D0_chdinoboss", "func_80802864_chdinoboss"], "what": "second actor kind: post-fight cutscene 0x33 helper in maps 0x112/0x115, spawns actor 0x234"}
+    ],
+    "confidence": "high",
+    "evidence": "FLAG_0E5_PROGRESS_TDL_TERRY_DEFEATED checked and set (func_800DA544(0xE5) after dialog 0x17B5); dialog ids 0x17B3-0x17B7, 0x17DF, 0x17FB-0x1802 via _subaddiedialog_entrypoint_11; func_800D1000(0x2C / 0x2F, …) spawns collectibles (core2/1EA9160); func_80108528(0x398, …) projectile with velocity 3500 from skeleton bone 5; func_800D2498(0xC8, actor+0x5E) HUD; func_80800E88 counts hits to 3; func_800D395C (game mode 2) + _gcfrontend_entrypoint_10/11 on text 0xCEB = replay exit; second actor: map MAP_112_TDL_TERRYDACTYLAND / MAP_115_TDL_OOGLE_BOOGLE_CAVE, _glcutDll_entrypoint_19/24(0x115, 0x113, 0x33), func_80108528(0x234) + _chappearfx_entrypoint_1; camera via core2/1EE92B0 and _capod_entrypoint_13/14.",
+    "merge_with": [],
+    "rust_notes": "Phase state (unk70_10, up to 0x1A) -> enum TerryPhase; the many 3-line audio helpers (func_808017A0..func_808018D0) are anim-frame sound cues and become a data table. The second ActorInfo is a separate actor kind (TerryAftermath) in a submodule. Replay mode (game mode 2) handling should use a shared 'boss replay' service instead of each boss calling gcfrontend.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which actor is 0x234 (jiggy or Terry's baby/egg?) and which cutscene 0x33 is (babies hatching?). The assignment of entrypoint_0/1 to the two actor kinds is inferred from the ActorInfo order."
+  },
+  {
+    "tu": "overlays/ch/dino/coaster.c",
+    "summary": "A Terrydactyland dinosaur baddie on the shared walking-baddie AI (sucoaster), 1.25x scale, that tilts its pitch/roll to the ground slope and turns on the spot towards a goal yaw. It can also talk (approach dialog, dialog camera); finishing text 0x17B8 grants the T-Rex Roar ability.",
+    "suggested_name": "tdl_dinosaur",
+    "world": "terrydactyland",
+    "targets": [
+      {"module": "bt_game::actors::enemies::tdl_dinosaur", "functions": "all", "what": "dinosaur baddie with slope alignment, turning and talk mode"}
+    ],
+    "confidence": "medium",
+    "evidence": "_sucoaster_entrypoint_0/2/10/21/22; func_808002CC aligns rotation[0]/[2] to the ground normal (func_801051C8 + func_800F1B78, smoothed 30 deg/s); _subaddiedialog_entrypoint_7 approach dialog; message 0x2E with text 0x17B8 -> func_8009032C(0x20) -> func_800C7074(0x20, 1) = set ability flag FLAG_0ED + 0x20 = FLAG_10D_ABILITY_TREX_ROAR; message 0x38 sets the global mailbox func_80101074 and returns 10; message 0x52 dialog camera. No map check; world from the 'dino' group and the Roar ability (T-Rex is the TDL transformation).",
+    "merge_with": [],
+    "rust_notes": "Specialisation of the shared sucoaster baddie AI (trait impl with config + hooks). The ability grant should call the player abilities API. The global mailbox (func_80101074) becomes a return value (see 4.3).",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which dinosaur this is in game terms (and whether it is a baddie or a friendly that only charges) - the code shows chase AI plus a talk mode."
+  },
+  {
+    "tu": "overlays/ch/dino/familyfx.c",
+    "summary": "Shared animation-driven effects for the Styracosaurus family and baby dinos: for certain animations (0x3F7, 0x3F8, 0x14C, 0x14D, …) it plays footstep/stomp sounds on given frames and emits dust particles at skeleton bones (feet), with map-specific variants for the family cave (0x118) and the train station (0x114).",
+    "suggested_name": "styracosaurus_family_fx",
+    "world": "terrydactyland",
+    "targets": [
+      {"module": "bt_game::actors::npc::styracosaurus_family::fx", "functions": "all", "what": "anim-frame sound and dust cues shared by the family members"}
+    ],
+    "confidence": "high",
+    "evidence": "Only caller set: ch/babydino.c, ch/dino/familymissing.c, ch/dino/familysick.c, ch/dino/familysmall.c (_chdinofamilyfx_entrypoint_0). Switch over func_801022E4 (current anim) with func_80101E14 frame tests, func_800C4140 sounds, _subaddieskeleton_entrypoint_0 bone positions (0x2B, 0x10, …), func_80800A28 particle burst (1E93440); map checks MAP_118_TDL_STYRACOSAURUS_FAMILY_CAVE and MAP_114_TDL_TRAIN_STATION.",
+    "merge_with": ["overlays/ch/dino/familymissing.c", "overlays/ch/dino/familysick.c", "overlays/ch/dino/familysmall.c", "overlays/ch/babydino.c"],
+    "rust_notes": "A 'Dll'-style helper overlay: becomes a plain function/table in the family module. The big switch is data (anim id -> list of (frame, sound, bone, particle)); port it as a const table.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "ch/dino/familymother.c is not a caller; check whether the mother has her own copy of these cues."
+  },
+  {
+    "tu": "overlays/ch/dino/familymissing.c",
+    "summary": "The missing Styracosaurus kid. After cutscene 0x35 it appears at the TDL train station and, in the family cave, walks a path home (speed from an anim curve) with dialog 0x17CD; at the end it sets flag 0x8A (and clears 0x588) and stays as a talking family member (dialog 0x17CE). It plays the shared family effects, and its dialog end can start cutscene 0x38 depending on flags 0x15E/0x15F/0x189.",
+    "suggested_name": "styracosaurus_missing_kid",
+    "world": "terrydactyland",
+    "targets": [
+      {"module": "bt_game::actors::npc::styracosaurus_family::missing_kid", "functions": "all", "what": "missing kid: appearance gating, walk home along a path, dialog, cutscene triggers"}
+    ],
+    "confidence": "high",
+    "evidence": "Map checks 0x114 (TDL_TRAIN_STATION) and 0x118 (TDL_STYRACOSAURUS_FAMILY_CAVE); _glcutDll_entrypoint_19(0x35/0x38), _glcutDll_entrypoint_20, _glcutDll_entrypoint_24(0x118, -1, 0x35) and (0x114, -1, 0x38); path following func_80105834/func_80105A5C/func_80105A9C (core2/1EDED00); flags 0x8A set, 0x588 cleared, 0x15E/0x15F/0x189 tested; dialog 0x17CD/0x17CE; _sudeflect_entrypoint_1 body push; _chdinofamilyfx_entrypoint_0 every frame; _capod_entrypoint_13 camera.",
+    "merge_with": ["overlays/ch/dino/familyfx.c"],
+    "rust_notes": "States 1-5 (walk in station, walk home, arrive, idle, home idle) -> enum. Cutscene gating via glcut becomes queries on the cutscene module. Flag ids need names (0x8A, 0x588, 0x15E, 0x15F, 0x189 are still UNK in gameflags.h).",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Exact meaning of FLAG_08A_UNK / FLAG_588_UNK (kid returned home?) and how the kid gets to the train station (Chuffy delivery?)."
+  }
+]

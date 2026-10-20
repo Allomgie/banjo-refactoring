@@ -1,0 +1,342 @@
+{
+ "functions": [
+  {
+   "function": "func_80800018_chseaweedbaddy",
+   "tu": "overlays/ch/seaweedbaddy.c",
+   "what": "Per-frame update of the seaweed baddy, a 7-state machine: 1 hidden until the detect check (func_8080082C) fires, 2 emerge (anim + sound), 3 chase: turn toward the player, or follow the stick when actor flag 0x20000000 (player-controlled) is set, until func_80800910 ends the chase, 4/5 hit reaction and recovery, 6 return home along the route until within 80 units, 7 retract and go back to 1. After the switch it smooths the speed toward 700/300 and calls the step/turn helper func_80800CE0.",
+   "module": "bt_game::actors::enemies::seaweed_baddy",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl on state (+0x72>>10) with cases 1..7 that call the state setter func_80800710; _subaddierouteDll_entrypoint_4/7 (route), func_8010D254/func_80102D78 (yaw to target), _subaddiejoy_entrypoint_9 under +0x64 & 0x20000000 (stick control), _subaddieaudioquick_entrypoint_3 with D_80800F44/D_80800F50 (emerge/retract sounds), func_800EEB40(...) < 6400.0 (home reached), func_800F15F8 speed approach, func_8010B990 locomotion table 0x5307/0x205027.",
+   "porting_note": "experten partial is readable but drops the switch value and some locals; port the state enum from the asm. The stick-control branch reuses the actor-kit joy component."
+  },
+  {
+   "function": "func_808001BC_chskeletonexplode",
+   "tu": "overlays/ch/skeletonexplode.c",
+   "what": "Per-frame physics of the bone pieces. For each piece (count = +0x6C & 0x1FF) it integrates gravity and velocity and raycasts the step against map collision (mask 0x202). On a hit it reflects the velocity about the surface normal, damps it (x0.35, spin x0.9), plays the bounce sound (func_8080007C) and stops the piece after big impacts. Pieces that fall 1000 units below their start are killed. The whole actor fades out through su/baddie/fade after a timer of 5 s.",
+   "module": "bt_game::subsystems::effects::exploder::skeleton",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800BEF00(from, to, hit, 0x202) is the map line/ray hit (core2/1E97EF0); vec3 helpers func_800EFDE8 (reflect), func_800EF334/EF368 (scale); _subaddiefade_entrypoint_3; func_8080007C_chskeletonexplode is the per-material bounce sound; constants 1000.0, 0.35, 0.95, 100.0.",
+   "porting_note": "experten partial is a compile repair with wrong field types; port from the asm. This is the same bounce step that ch/exploder uses, so it is a candidate for one shared piece-physics function."
+  },
+  {
+   "function": "chskeletonexplode_entrypoint_0",
+   "tu": "overlays/ch/skeletonexplode.c",
+   "what": "The deferred-spawn callback that entrypoints 6/7/8 pass to _chbaddiesetup_entrypoint_6. It spawns actor 0x304 at the given position, copies the source actor's model, and builds the pieces either per bone (func_808005CC, when the source has a skeleton) or by the other path (func_80800894). If the source flag says so, it hides the source (message 0xF). Then it gives each piece a random velocity and spin from the configured ranges.",
+   "module": "bt_game::subsystems::effects::exploder::skeleton",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_801084B0(0x304, pos) spawn; func_808004DC (copy model/options), func_80104248 selects func_808005CC vs func_80800894; func_8010114C(src, 0xF, 0) and func_80101074; loop over pieces with func_800DC178 random ranges (velocity /1000) and func_800EF334. Referenced as &_chskeletonexplode_entrypoint_0 in chskeletonexplode_entrypoint_6/7/8.",
+   "porting_note": "experten partial has the right call sequence but a broken loop counter; this is the spawn routine (not an ActorInfo init). In Rust: Shatter::spawn(source, pos, opts)."
+  },
+  {
+   "function": "func_8080000C_chspotlight",
+   "tu": "overlays/ch/spotlight.c",
+   "what": "Spotlight init. If flag 0x9C is set or boss actor 0x13C cannot be found, it goes straight to the rest state 5. Otherwise, if the fight is on, it aims at the boss. For spawn params below 0x34 it creates a point light (colour D_80800990, range D_80800998) at zero intensity. It also randomises the two sway phases (0..360) and speeds (+-20..60) and sets the cone length to 525.",
+   "module": "bt_game::actors::bosses::mr_patch::spotlight",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800DA298(0x9C) (the flag that opens Mr. Patch's arena door in ch/inflatablebossdoor.c), func_808008EC (_subaddiefind_entrypoint_0 for 0x13C), func_808008A4 (flag 3 check); point light API func_800C8A98/C8D4C/C8E84/C8CB8/C8FE0 (core2/1EA1DA0); func_800DC178/func_800DC298 RNG; constant 525.0.",
+   "porting_note": "experten partial is close to the asm. The light handle at local+0 becomes Option<LightHandle>; spawn params >= 0x34 get no light."
+  },
+  {
+   "function": "func_8080000C_chstarspinnerstar",
+   "tu": "overlays/ch/starspinner/star.c",
+   "what": "Star update. It refreshes its light from the controller (_chstarspinnerctrl_entrypoint_4) and, while the ride is powered (flag 0xEA or cutscene override), runs three states. 1 at rest: when contact flag +0x64 bit 0x100000 is set (probably the player standing on it), go to 2 with a 1.5 s hold timer. 2 rising: yaw spins at 80 deg/s, or 30 after flag 0x679, and the star moves; the timer resets while contact lasts, otherwise it runs out and the star turns to 3. 3 sinking: back to 1 at the start height, or back to 2 on new contact. A looping ride sound plays while it moves.",
+   "module": "bt_game::world::environments::witchyworld::star_spinner::star",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800DA298(0xEA) || _glcutDll_entrypoint_20; func_80800660 + _chstarspinnerctrl_entrypoint_4; state compare 1/2/3 on +0x72>>10; sll 11 tests of +0x64 (bit 20); 0x50/0x1E speed by func_800DA298(0x679); func_800136E4 yaw wrap; func_80800454 vertical mover (start..+1900, 1000/400); timer 1.5 (0x3FC00000) at +0x58; _subaddieaudioloop_entrypoint_4/0 with D_808006F8.",
+   "porting_note": "experten partial has the case fall-through wrong; port from the asm. The star is a lift that rides while occupied, not a free ping-pong mover."
+  },
+  {
+   "function": "func_80800000_chstinger",
+   "tu": "overlays/ch/stinger.c",
+   "what": "Impact visual of the stinger. If the actor's visible bit (+0x7C) is set, it emits a burst from emitter slot 0x1B with random +-200 velocities, one particle 25 units behind the hit point, and a second emission from slot 8. No sound and no damage.",
+   "module": "bt_game::actors::transformations::bee::stinger",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800B5BE4(0x1B)/(8) emitter slots (core2/1E8F430), func_800BABB8/func_800BA930/func_800BA22C/func_800BBCB8 particle spawn (core2/1E93440) with scripts D_808007D0/D_808007FC/D_80800844; func_800EFA98(.., -25) offset; only particle calls.",
+   "porting_note": "experten partial has the right call order but garbled float args (0xC3480000 = -200.0). A pure particle-spawn helper."
+  },
+  {
+   "function": "func_80800360_chstoneballcontrol",
+   "tu": "overlays/ch/stoneballcontrol.c",
+   "what": "The match controller's message handler. 0xB sets a sub-state. 0xE opens the per-difficulty explanation dialog (0xF3E+difficulty) with a camera pod on the team's kicker. 0x2E handles dialog replies: 0xF1C starts the match timer and music, 0xF4D/0xF4E compare the record (func_800D2054) and 0xCEB ends the match, warping back to the stadium (map 0xBB) or leaving Replay mode through gcfrontend 10/11. 0x30 answers dialog queries. 0x3D spawns a ball of the given kind (func_80800210). 0x49 starts the intro camera unless in Replay mode or already seen (flag 0x41C+difficulty), or handles multiplayer through su/baddie/multi.",
+   "module": "bt_game::subsystems::minigame::kickball::mayan",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Two jump tables over message ids (0xB, 0xE, 0x2E, 0x30, 0x3D, 0x49) and dialog ids 0xF1C/0xF21/0xF22/0xF3E..0xF40/0xF4D/0xF4E/0xF51/0xF52/0xF57/0xCEB; _capod_entrypoint_17/13, _subaddiedialog_entrypoint_11, _sukickball_entrypoint_8, func_800D2054/func_800D211C (minigame records 0x8E+difficulty), func_800CE8D8/CE88C (timer slot 0), func_800FDC28(0xD) (music), _gcgoto_entrypoint_1(0xBB, ...), func_800D395C + _gcfrontend_entrypoint_10/11 (Replay), func_800DA9E4(0x41C+d), _subaddiemulti_entrypoint_4.",
+   "porting_note": "experten partial follows the switch shape but its fall-throughs are wrong. Same handler structure as ch/collballcontrol's controller, so it is a strong merge candidate for the generic kickball controller."
+  },
+  {
+   "function": "func_8080145C_chstoneballcontrol",
+   "tu": "overlays/ch/stoneballcontrol.c",
+   "what": "Ball replenisher. It counts the live balls per kind (func_80801638). In the stadium lobby variant (difficulty 3) it queues one ball whose kind depends on rounds won (flags 0x5F/0x9EA -> 3, 0x5E/0x9E9 -> 2, else 1). In a match it queues a special ball when a kind is under its per-difficulty quota (table D_80805038 via func_80800114), or spawns a normal ball at a random spot (func_80801884) when the total is under quota.",
+   "module": "bt_game::subsystems::minigame::kickball::mayan",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Copies D_808050BC (4 zero counters) and fills it via func_80801638; func_800DA298(0x5F/0x9EA/0x5E/0x9E9); func_80108B04(actor, kind) = deferred self-message 0x3D through _chbaddiesetup_entrypoint_3, which the handler above turns into func_80800210 (spawn ball); func_80800114 = D_80805038[difficulty][kind].",
+   "porting_note": "experten partial loses the kind loop and variables; port from the asm. In Rust it is a pure 'which ball next' function over (difficulty, counts, flags) plus a spawn request."
+  },
+  {
+   "function": "func_80800364_chstonedartgunhead",
+   "tu": "overlays/ch/stonedartgunhead.c",
+   "what": "Main update of the dart-gun head, an 8-state machine. 1 dormant until the player is within +-400 height. 2 rises (anim). 3 tracks the player, or the stick when player-controlled; after N aim cycles (rate from the base prop) and a facing check it goes to 4. 4 fires: three anim-timed sounds, the dart spawned as a deferred message at anim 0.052, back to 3 at the end. 5 retracts when the player leaves. 6-8 are the knocked-down sequence (tilt to 87 deg, recover). A turning sound plays while it rotates.",
+   "module": "bt_game::actors::enemies::stone_dart_gun",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80800DD0 on state; func_8010CB0C(pos, y, 400, -400) proximity; func_8010CD28/func_80102B2C turn to player; _subaddiejoy_entrypoint_6 + func_80016068 stick under +0x64 & 0x20000000; func_80102CF4/func_8010D248 facing checks; _subaddieaudioquick_entrypoint_3 x3 (D_80800E80/8C/9C); func_80101E14(anim, 0.052) -> func_80108B04(actor, 0) = message 0x3D (spawn dart); func_808001B4 + 7.444/87.0/1.74 tilt; _subaddieaudioloop_entrypoint_0/4 with D_80800EAC.",
+   "porting_note": "experten partial is close in structure (states, constants), but some locals are uninitialised (local_6 = +0x64). Anim-time triggers become events on the animation player."
+  },
+  {
+   "function": "func_808000E4_chtemplelobbydoor",
+   "tu": "overlays/ch/temple/lobbydoor.c",
+   "what": "Per-frame approach-dialog check. If ability 0x15 is learned, it rewrites both text ids of the door's talk-trigger table (D_808003E8) to 0xF39, then runs the data-driven approach dialog (_subaddiedialog_entrypoint_7) at the door's position.",
+   "module": "bt_game::interactables::targitzan_temple::statue_doors",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800C6E38(0x15) (core2/1EA0690 learned-ability flags); sh 0xF39 to D_808003EC/D_808003EE; _subaddiedialog_entrypoint_7(actor, actor+4, &D_808003E8).",
+   "porting_note": "Tiny function; the experten partial is wrong (stores garbage). In Rust it is the door's talk-trigger config with a text override when ability 0x15 is known."
+  },
+  {
+   "function": "func_80800248_chtemplelobbydoor",
+   "tu": "overlays/ch/temple/lobbydoor.c",
+   "what": "Door message handler. 0x49 runs the intro/first-person set-up (func_80800134) and sends message 7. 0x2E handles dialog replies: 0xF39 does nothing; 0xF50 sends the player interrupts 0x73 and 0x99 and ends the camera pod. 0x77 leaves the first-person camera if this door started it. Everything else goes to the generic door (_chdoor_entrypoint_1).",
+   "module": "bt_game::interactables::targitzan_temple::statue_doors",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Compares a1 with 0x2E/0x49/0x77; func_80800134 + func_8010108C(actor, 7, 0); dialog ids 0xF39/0xF50; func_800F54E4 + func_800F7B9C(player, 0x73/0x99) (player interrupt helpers), func_800F7F98, _capod_entrypoint_14; local byte 0 == 1 check for 0x77; tail call _chdoor_entrypoint_1.",
+   "porting_note": "experten partial is close; it misses the fall-through from case 0x2E default into 0x77. A thin override over the shared door kit's on_message."
+  },
+  {
+   "function": "func_808005C4_chterryegg",
+   "tu": "overlays/ch/terryegg.c",
+   "what": "Main update of an egg, a 12-state machine. Pick-up: when the egg is collected it records itself as the current egg (counter 0x361 = param-0x31) and plays dialog 0x17FE, or, in the other branch, sets its delivered flag 0x143+param, plays 0x17E1 and runs a camera/path. Then it rides along as a Taxi Pack passenger (su/baddie/taxi 1/5/9/11/12/14/15). On delivery it messages actor 0x36F (message 0x31) and changes animation. It also keeps the player-carry offset up to date.",
+   "module": "bt_game::world::environments::terrydactyland::terry_eggs",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl on +0x72 state (12 entries); func_800DA298(0xE5) Terry defeated; _subaddiedialog_entrypoint_11(0x17FE/0x17E1); func_800DA7A8(0x361, param-0x31, 3); func_800DA544(param+0x143); func_800CB698(param-0x2B, 6) (core2/1EA4CD0 taxi-pack passenger slot); func_80101180(0x36F, 0x31, ...) (actor message); _capod_entrypoint_13, func_801058C4 (path); func_800F4F34 player offset.",
+   "porting_note": "experten partial rewrites the param arithmetic wrongly (0x143-0x2B etc.); take the constants from the asm. Flag 0x143+param (param 0x32..0x35) is the same 4-bit field that func_800DA564(0x175, 4) reads, so it is not a doubloon artefact."
+  },
+  {
+   "function": "func_80800908_chtoothyfish",
+   "tu": "overlays/ch/toothyfish.c",
+   "what": "Maps the region tag of the collision surface the egg hit (bits 27-30 of the hit word from _sueggmove_entrypoint_2) to a tooth index: 5->0, 1->1, 2->2, 3->3, 4->4, anything else -> -1.",
+   "module": "bt_game::world::environments::jolly_rogers_lagoon::big_fish",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "a0 & 0x78000000 compared with 0x08/0x10/0x18/0x20/0x28 << 24; returns 1,2,3,4,0 resp., default -1 (delay slot of the last bne).",
+   "porting_note": "Pure leaf; the experten partial gets the mapping wrong (shifted, default 1 instead of -1). Use a match on (flags >> 27) & 0xF. It is not geometry: the teeth are tagged in the collision mesh."
+  },
+  {
+   "function": "func_80800000_chtransparentfish",
+   "tu": "overlays/ch/transparentfish.c",
+   "what": "Wander steering of the fish. It keeps the fish inside its territory volume (func_800CC63C) by turning back toward home when it leaves. Otherwise it picks new random yaw targets (105..150 deg turns) and pitch targets (-35..35) when the old ones are reached, and turns toward them over time.",
+   "module": "bt_game::actors::npc::transparent_fish",
+   "same_as_current": true,
+   "confidence": "medium",
+   "evidence": "func_800CC63C (zone bounds, core2/1EA5180), func_80102950/func_80102924/func_80102CCC (actor yaw/pitch target helpers, 1EDC070), func_80102D78 yaw to home, func_800DC178 random ranges 105/150 and -35/35, _subaddieDll_entrypoint_11, func_800D8FF8 dt.",
+   "porting_note": "experten partial is far off (wrong param type, missing branches); port from the asm. Candidate for a shared fish-wander helper."
+  },
+  {
+   "function": "func_8080078C_chtransparentfish",
+   "tu": "overlays/ch/transparentfish.c",
+   "what": "Fish message handler. 1 sets anim state 1; 2 hands the fish to the respawn system. 0x95: if no item is linked yet, it queues message 0x3D. 0x3D spawns the carried item from the fish's 12-byte item table D_80800FB4 (indexed by spawn param 1..12): actor 0x21F is spawned as registry Jiggy idx 0x26, 0x136 as category 4 idx 0xB and 0x220 as category 2 idx 0xA, each only if not yet collected. Any other id is spawned as a normal actor. The item is then linked, attached and scaled by its table percentage times the fish scale.",
+   "module": "bt_game::actors::npc::transparent_fish",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Branches on a1 = 1/2/0x3D/0x95; func_800D0B68/func_800D10D4 (collectible registry 1EA9160, 1-based jiggy index 0x26 = FLAG_275_JIGGY_JRL_SEEMEE; actor 0x21F is the jiggy actor that gc/collectDll spawns); func_80108474 generic spawn; _subaddielink_entrypoint_1/3; func_80800AC4 attach; D_80800FBC percent / 100.0 * scale; func_80107070(actor, 1) respawn; func_80108B04(actor, 0) deferred 0x3D.",
+   "porting_note": "experten partial confuses the table indexing (stride 12) and the case order; port from the asm. Item table -> static [CarriedItem; 12] with an enum Registry{cat,idx} | Actor(id)."
+  },
+  {
+   "function": "func_80800B60_chtransparentfish",
+   "tu": "overlays/ch/transparentfish.c",
+   "what": "One-time set-up of the fish/item table B_808010E0 (20 x 12 bytes). It clears the table, collects the parameters of up to 20 marker props 0x295 (cube search), sorts them, and on the first visit stores a random seed byte in flag group 0x6C1 (8 bits) and sets 0x6C0. It then seeds the RNG from the stored seed and shuffles the item assignment until func_80800E10 accepts it, and restores the RNG state, so the layout is random per save file but stable.",
+   "module": "bt_game::actors::npc::transparent_fish",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Clear loop over B_808010E0..+0xF0 with {0,-1,-1}; _gccubesearch_entrypoint_9(0x295, .., 0x14) + _gspropctrl_entrypoint_8; inline sort; func_800DA298(0x6C0), func_800DA564(0x6C1, 8), func_800DC128(0, 0x100), func_800DA7A8(0x6C1, seed, 8), func_800DA544(0x6C0); func_800DC090 (save RNG), func_800DC324 (seed/restore RNG), func_80800E10 validity loop.",
+   "porting_note": "experten partial is unusable (made-up loop shapes). Port from the asm; the seeded shuffle must reproduce the original LCG (bt_core::math rng) to give the same layout for an existing save."
+  },
+  {
+   "function": "func_80800180_chchuffyglow",
+   "tu": "overlays/ch/uffyglow.c",
+   "what": "Glow update. It copies Chuffy's position and rotation from the linked parent (_chchuffy_entrypoint_1) and runs the fade: 1 waits, then fades in by 3 per frame up to 0xFD; 2 holds while the parent flag is set; 3 fades out by 7 per frame and despawns. Its visibility follows the parent's, and it computes the five glow positions (offsets (i-1.75)*750 along Chuffy's axis, scaled by 1/150) used by the draw.",
+   "module": "bt_game::actors::npc::chuffy::glow",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "_chchuffy_entrypoint_1(parent +0x3C, pos, rot) twice; _subaddiefade_entrypoint_0/1 with +3 / -7 and 0xFD; func_800FFAB0 despawn; func_800EF4E4 rotate offset, (i-1.75)*750.0, func_800EF334(.., 0x3BDA740E = 1/150), func_800F18FC; loop count 5; tables D_80800568 (15 words) and D_808005A4.",
+   "porting_note": "experten partial is close; it has wrong offsets (+19/+114 instead of +0x72/+0x64). Glow positions could be computed in the draw instead of stored."
+  },
+  {
+   "function": "func_808014CC_chweldarboss",
+   "tu": "overlays/ch/weldarboss.c",
+   "what": "Weldar's ActorInfo message handler. 7: go to state 0x30. 0xB: query. 0x2E: dialog reply. 0x3D: deferred spawn. 0x3F: player touch, which hurts the player unless Weldar is in one of nine safe states; in state 0x20 it moves to 0x21. 0x40: egg hit, which bounces the egg back if func_80803DD8 says he is not vulnerable. 0x8D/0x90: exploder callbacks that place and configure his debris (model ids 0x86E/0x86F/0x870). 0x95: re-link the torch and restore music. 0x96: Replay-mode exit dialog 0xCEB. 0x9F: reset to state 0x32.",
+   "module": "bt_game::actors::bosses::weldar",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Two jtbls (8080436C, 808043B8) over message ids 7/0xB/0x2E/0x3D/0x3F/0x40/0x8D/0x90/0x95/0x96/0x9F; func_80801AA0 (state set), func_80802100/func_80801F30/func_8080227C; func_800F79DC(player, 7, marker) damage; _sueggmisc_entrypoint_0 + func_8010114C(egg, 0x2C); _chexploder_entrypoint_5/6/8/9/13/15 and model ids 0x86E/0x86F/0x870; _subaddielink_entrypoint_3 + func_800FDC28; func_800D395C + func_80802214(.., 0xCEB, 0x4E).",
+   "porting_note": "The non-experten partial is structurally complete (only jtbl-index hoisting differs, flagged as a compiler-flag issue), so it is a good reading aid. This confirms the old assumption that it is the message handler."
+  },
+  {
+   "function": "func_808026BC_chweldarboss",
+   "tu": "overlays/ch/weldarboss.c",
+   "what": "Animation-event effects, chosen by the current animation. 0x371 (stomp/land): sounds at set frames, dust bursts on alternating frames, camera shake and rumble. 0x372/0x375: shake helper at strength 0.5/0.75. 0x3E7: one sound. 0x373 (spit): at anim 0.6 it uses one stored part, takes the position of bone 7+n and throws a debris piece (exploder model 0x86E) forward.",
+   "module": "bt_game::actors::bosses::weldar",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_801022E4 (current anim id) switch on 0x371/0x372/0x373/0x375/0x3E7; func_80102320 anim windows + func_8001210C(1) frame parity; func_800BBCB8 particles D_80804928; func_800E1540/E1378/E13F0/E1410 (camera shake 1EBAA10); func_800187B4 (rumble core1); func_80802ABC(0.5/0.75); func_80101E14(0.6); _subaddieskeleton_entrypoint_2(bone 7+local[0x66]); _chexploder_entrypoint_5(actor, 0x86E, pos, yaw, scale, 2); local byte +0x6F decremented.",
+   "porting_note": "experten partial is close (cases and constants right, float args shown as hex). Not the suck-in pull as guessed before: it is the anim-event effects table; in Rust a per-animation event list."
+  },
+  {
+   "function": "func_80800040_chzubba",
+   "tu": "overlays/ch/zubba.c",
+   "what": "Zubba update. It runs the shared flying-baddie AI step (_sucoasterfly_entrypoint_3) and then switches the buzzing loop sound (D_808001C0) on in states 1..9 and off otherwise.",
+   "module": "bt_game::actors::enemies::zubba",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jal _sucoasterfly_entrypoint_3; jtbl_808000C0 maps all states 1..9 to the 'on' label; _subaddieaudioloop_entrypoint_5(actor, pos, on, -1, D_808001C0).",
+   "porting_note": "Trivial, 0x50 bytes. The experten partial is unnecessary; write it directly as FlyingBaddie config plus a buzz-loop sound."
+  },
+  {
+   "function": "cosectionstor_entrypoint_3",
+   "tu": "overlays/co/sectionstor.c",
+   "what": "Save a map's state on exit. Only for map ids >= 0xA0 (slot = map-0xA0+1): it lets the actor manager prepare (func_800FF44C), frees the old block, allocates a new one, and fills it with the game-flags word D_8011B990 (func_800DAA1C), the collectible state (_gccollectDll_entrypoint_6) and the actor snapshot (_subaddiestore_entrypoint_0), growing the block as needed.",
+   "module": "bt_game::world::manager::map_state_store",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "slti a0, 0xA0 guard; D_80127194+4 + (map-0xA0)*4; heap_free/heap_alloc(0x10); func_800DAA1C returns D_8011B990 (core2/1EB3750 game flags); _gccollectDll_entrypoint_6(block, &size); _subaddiestore_entrypoint_0(block, block + align16(size)) (su/baddie/store = actor array serialiser).",
+   "porting_note": "No partial needed (0x50 instr). Snapshot struct {flags_word: u32, collect: CollectState, actors: ActorSnapshot}; HashMap<MapId, MapSnapshot> keyed by map id, only for maps >= 0xA0."
+  },
+  {
+   "function": "cosectionstor_entrypoint_4",
+   "tu": "overlays/co/sectionstor.c",
+   "what": "Restore a map's state at map start, the counterpart of entrypoint 3. For map ids >= 0xA0 with a stored block it writes the flags word back (func_800DAA28), restores collectibles (_gccollectDll_entrypoint_7) and actors (_subaddiestore_entrypoint_1), then frees the block and clears the slot.",
+   "module": "bt_game::world::manager::map_state_store",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Same 0xA0 guard and slot address; func_800DAA28(block[0]) sets D_8011B990; _gccollectDll_entrypoint_7; _subaddiestore_entrypoint_1; heap_free + sw zero.",
+   "porting_note": "Restore is one-shot: the snapshot is consumed (Option::take)."
+  },
+  {
+   "function": "dblight_entrypoint_1",
+   "tu": "overlays/db/light.c",
+   "what": "Bakes the static point lights of the current light list (type 4) into the vertex colours listed in the model's light section. For each vertex it reads its normal (db/vtxnormal) and, for each light within range, scales the light colour by N.L (two-sided when vertex flag 0x8000 is set): full inside the inner radius, linear falloff beyond. It adds the result to the vertex RGB and clamps to 255.",
+   "module": "bt_render::lighting::vertex_prelight",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800B2190 vertex list; _dbvtxnormal_entrypoint_0(normals, index) with s8 * (1/127 = 0.007874015); light iteration func_800C8760(0, 4) / func_800C878C(l, 0, 4) and getters func_800C8800 (pos), func_800C8898 (radii), func_800C8900 (colour) in core2/1EA1DA0; sqrtf; flag 0x8000 test; clamp 0xFF; writes vtx +0xC..0xE.",
+   "porting_note": "experten partial follows the loops but loses the third channel and some locals; port from the asm, keeping the float->u8 truncation order. Unlike rt/light (per-frame dynamic cells without normals), this is a one-time static bake; the two can share only the falloff formula."
+  },
+  {
+   "function": "dbmorph_entrypoint_3",
+   "tu": "overlays/db/morph.c",
+   "what": "Applies weighted blend shapes of a morph record to an instance vertex list. If the instance's dirty bit (+0x16 bit 0) is set, it first restores the flagged (0x4000) vertices from the base list. Then, for each target with a non-zero weight, it adds weight*delta to the position and texture coordinates and moves the colour toward the target colour. Index lists end at -2 and use -1 as a separator to the next delta. Afterwards it sets the dirty bit if any weight was applied.",
+   "module": "bt_render::model::morph",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80800000_dbmorph(record list, id); two func_800B2190 calls (base and instance vertex lists); 0x4000 flag + aligned4_memcpy(0x10) reset; per-target f32 weights from a5, count record[3]; -1/-2 index markers, 4-byte realign; bitfield write at +0x16.",
+   "porting_note": "Non-experten partial is near complete and a good reading aid; check the colour lerp (base vs instance) against the asm. No C caller of _dbmorph_entrypoint_3 exists in the decomp (likely used by asm-only code or su/expressmorph); in Rust MorphTarget::apply(weights, base, inst)."
+  }
+ ],
+ "tu_updates": [
+  {
+   "tu": "overlays/ch/seaweedbaddy.c",
+   "summary": "An enemy (actor 0x35D, two descriptors) that hides, emerges when it detects the player, chases them (or follows a controller stick when the actor is player-controlled), recoils when hit, returns home along a route and retracts. At spawn it swaps places with another 0x35D within 3500 units (40% chance), and it shatters with the exploder on death.",
+   "confidence": "medium",
+   "open_questions": "The world is guessed from the name only (seaweed -> Jolly Roger's Lagoon); no map id is checked, so it could be in another world or several. What sets actor flag 0x20000000 (player control through su/baddie/joy) for this baddie is not known.",
+   "note": "func_80800018 read from the asm: it is the 7-state update (hidden/emerge/chase/hit/recover/return/retract). Role and module confirmed; only the world stays a guess."
+  },
+  {
+   "tu": "overlays/ch/skeletonexplode.c",
+   "open_questions": "",
+   "note": "Both asm-only functions are now explained: entrypoint_0 is the deferred-spawn routine (spawns actor 0x304, builds the pieces per bone or by the other path, random spin and velocity), and func_808001BC is the piece physics with map raycast bounce, damping and fade. Both fit the existing module; the bounce step duplicates ch/exploder's, which supports the merge."
+  },
+  {
+   "tu": "overlays/ch/spotlight.c",
+   "open_questions": "That 0x13C is Mr. Patch is inferred from the shared flags (2/3/4, and door flag 0x9C), not from an id table. Why spawn params >= 0x34 get no point light (probably the outer spotlights) is not confirmed.",
+   "note": "func_8080000C is the init (rest state if flag 0x9C or no boss found, point light creation, random sway phases, cone length 525). No change to module or confidence."
+  },
+  {
+   "tu": "overlays/ch/starspinner/star.c",
+   "summary": "The star platforms of the Witchyworld Star Spinner: while the ride is powered (FLAG_0EA or a cutscene override) a star at rest starts to rise and spin when it is touched (actor contact flag, probably the player standing on it), keeps rising while touched (1.5 s grace), and sinks back to its start height otherwise; it moves between start and +1900. Flag 0x679 (the egg target in ctrl.c) slows both the spin (80 -> 30 deg/s) and the vertical speed (1000 -> 400). Each star gets a light from the controller, links to the nearest actor 0x337 and lights model parts while powered.",
+   "open_questions": "Actor 0x337 is unidentified (maybe the ride's centre/axis). That actor flag 0x100000 (+0x64) means 'player standing on it' is inferred, not proven.",
+   "note": "The asm of func_8080000C shows a 3-state lift (rest/rise/sink) that is triggered by contact, not a free ping-pong mover; the summary was updated."
+  },
+  {
+   "tu": "overlays/ch/stinger.c",
+   "open_questions": "",
+   "note": "func_80800000 is only the impact particle effect (emitter slots 0x1B and 8); no sound or damage. The old open question is resolved; no other change."
+  },
+  {
+   "tu": "overlays/ch/stoneballcontrol.c",
+   "open_questions": "Which ActorInfo getter (entrypoints 2-5) belongs to which kind is inferred: 2-4 are three consecutive 0x48-byte descriptors (the three ball kinds), 5 is the kicker. The speed helpers func_80800040..808000F4 read the kicker's difficulty byte and are placed with the kicker, unlike the colosseum batch which kept them with the controller; func_80800114/130 (table lookups, used by the controller's replenisher and timer) stay with the controller.",
+   "note": "func_80800360 is the controller's on_message (explanation dialogs, record compare, match end and warp to 0xBB, Replay exit, ball spawn on 0x3D, intro camera); func_8080145C is the ball replenisher (per-kind quotas from D_80805038, rounds-won flags in the lobby variant). Both belong to the controller. This also places func_80800114/130 with the controller on evidence."
+  },
+  {
+   "tu": "overlays/ch/stonedartgunhead.c",
+   "open_questions": "The world is inferred from the name only (no map id in the TU); the trap may also be used outside Mayahem Temple. What sets the player-control flag 0x20000000 that lets a stick aim the head is unknown.",
+   "note": "func_80800364 is the head's 8-state update (dormant, rise, track/aim, fire with the dart as a deferred 0x3D spawn, retract, knocked-down tilt). Module confirmed."
+  },
+  {
+   "tu": "overlays/ch/temple/lobbydoor.c",
+   "open_questions": "The meaning of ability 0x15 (it switches the approach text to 0xF39 and allows the first-person hand-over) is not named; probably the first-person/egg-aim move. The jade_statues module of ch/jadestatue.c asked to merge these doors; see temple/bossdoor.",
+   "note": "func_808000E4 is the per-frame approach-dialog trigger (text override when ability 0x15 is learned); func_80800248 is the message handler (0x49 intro, 0xF50 dialog end, 0x77 leave first-person, the rest to chdoor). Both fit the existing module."
+  },
+  {
+   "tu": "overlays/ch/terryegg.c",
+   "open_questions": "Whether the eggs belong under bosses::terry (dino/boss.c) or the TDL environment is a judgement call. The receiver of message 0x31 (actor 0x36F) on delivery is unidentified (probably the nest or hatch helper).",
+   "note": "func_808005C4 is the egg's 12-state update (pick-up dialogs 0x17FE/0x17E1, Taxi Pack passenger states, delivery). The flag question is resolved: egg params are 0x32..0x35, so flag 0x143+param = 0x175..0x178, the same 4-bit field read by func_800DA564(0x175, 4). It is not a doubloon flag."
+  },
+  {
+   "tu": "overlays/ch/toothyfish.c",
+   "open_questions": "",
+   "note": "func_80800908 maps the egg's hit-surface region tag (collision flags bits 27-30: 5,1,2,3,4) to tooth 0..4, or -1. The teeth are tagged in the collision mesh, so no geometry is involved. The open question is resolved."
+  },
+  {
+   "tu": "overlays/ch/transparentfish.c",
+   "summary": "Seemee, the see-through fish of Jolly Roger's Lagoon. Each fish carries an item inside its body (a linked actor drawn at bone 4, scaled by a per-item percentage) chosen from a 12-entry item table. The items are a Jiggy (registry jiggy index 0x26 = FLAG_275_JIGGY_JRL_SEEMEE), two other registry collectibles (category 2 idx 0xA, category 4 idx 0xB) or plain actors. A one-time set-up sorts the up-to-20 fish marker props 0x295 and shuffles the item assignment with a per-save random seed stored in flags 0x6C0/0x6C1. The fish wanders inside its territory, pushes the player away unless hit with the Talon Torpedo, and respawns through the respawn system.",
+   "confidence": "medium",
+   "open_questions": "Role npc vs enemy is still open: the asm shows no attack, only push-away, item release and respawn. Categories 2 and 4 of the collectible registry (25 entries each) are not identified; their spawned actors are 0x220 and 0x136. The accept rule of the shuffle (func_80800E10) is not analysed in detail.",
+   "note": "From the three asm-only functions: func_80800000 is the wander steering, func_8080078C the message handler that spawns the carried item (Jiggy index 0x26 = JRL Seemee jiggy), and func_80800B60 the seeded per-save shuffle of the item table. This proves the world (JRL) and identifies the actor as Seemee; suggested_name could become 'seemee'. The module stays."
+  },
+  {
+   "tu": "overlays/ch/uffyglow.c",
+   "open_questions": "",
+   "note": "func_80800180 is the glow update (follow Chuffy, fade in by 3 / hold / fade out by 7 and despawn, five glow positions). The module is confirmed and the open question is resolved."
+  },
+  {
+   "tu": "overlays/ch/weldarboss.c",
+   "open_questions": "Which of the ~49 states are the 'suck' attack vs. 'spit' is inferred from the HUD/dialog flow and the anim-event table (anim 0x373 spits parts), not from a full state-by-state reading. The model ids 0x86E/0x86F/0x870 used for debris are not mapped to names.",
+   "note": "func_808014CC is confirmed as the ActorInfo message handler (touch damage, egg deflection, exploder debris callbacks, Replay exit, reset). func_808026BC is not a suck-in helper but the per-animation event effects (stomp sounds, dust, camera shake, rumble, spitting debris from bone 7+n). Both stay on the body module."
+  },
+  {
+   "tu": "overlays/ch/zubba.c",
+   "confidence": "medium",
+   "open_questions": "World inferred from the name and the CCL hive map only; no map id in code.",
+   "note": "func_80800040 is the update: _sucoasterfly_entrypoint_3 plus a buzzing loop sound in states 1..9. The TU is fully understood as FlyingBaddie config plus the buzz sound."
+  },
+  {
+   "tu": "overlays/co/sectionstor.c",
+   "summary": "Per-map 'section storage': a table of heap blocks for map ids 0xA0..0x1A9 (slot = map-0xA0+1 in D_80127194[1..0x10A]) that keeps the state of a map while the player is elsewhere. entrypoint_0 clears the table, 1 frees all blocks (both called by gc/level on level enter/leave), 2 defrags. entrypoint_3 runs on map exit and saves the game-flags word D_8011B990, the collectible state (gc/collectDll ep6) and an actor snapshot (su/baddie/store ep0) into the map's block. entrypoint_4 runs at map start and restores all three (gc/collectDll ep7, su/baddie/store ep1), then frees the block.",
+   "confidence": "high",
+   "open_questions": "What the game-flags word D_8011B990 holds (returned by func_800DAA1C) is not named. Maps below 0xA0 are never stored; whether any such id is a real map is not checked.",
+   "note": "The asm of ep3/ep4 settles the direction (save on exit, restore on start) and the snapshot contents. The block is mostly actor state (su/baddie/store), so the module stays an orchestrator in world::manager, with the serialisation in actors::framework::kit::store and collectibles::map_setup. ARCHITECTURE §4.19 can say the table covers maps 0xA0..0x1A9."
+  },
+  {
+   "tu": "overlays/db/light.c",
+   "summary": "Pre-lighting of map/model vertex colours at map load. entrypoint_0 multiplies the RGB of the vertices listed in a model light section by a per-map tint colour (skipped for white). entrypoint_1 then bakes the static point lights of the light list (type 4) into the same vertices: N.L with the vertex normals (two-sided for vertex flag 0x8000), full intensity inside the inner radius, linear falloff to the outer one, added and clamped to 255.",
+   "confidence": "high",
+   "open_questions": "",
+   "note": "The asm of entrypoint_1 confirms the static-light bake and shows that it differs from rt/light (dynamic per-frame, no normals). Only the falloff formula could be shared."
+  },
+  {
+   "tu": "overlays/db/morph.c",
+   "summary": "Model morph-target section: finds a morph record by id. entrypoint_4 transforms the flagged (0x4000) vertices with a bone matrix (func_80116568). entrypoint_3 applies weighted blend shapes: it resets the flagged vertices from the base list when dirty, then adds weight*delta for position and UV and moves the colour toward the target per target. Getters return record count/fields. Used by the Old King Coal boss, the lake monster and the su/expressmorph facial-expression helper.",
+   "open_questions": "No C caller of _dbmorph_entrypoint_3 was found in the decomp (the users of the weighted blend are probably asm-only or reach it through su/expressmorph). dbmorph_entrypoint_2 calls func_80800000 without arguments in the decomp (K&R artefact), so its real arguments must be read from the asm.",
+   "note": "dbmorph_entrypoint_3 is the weighted blend-shape variant, as guessed; the module is confirmed. Partial in the non-experten set is near complete."
+  }
+ ]
+}

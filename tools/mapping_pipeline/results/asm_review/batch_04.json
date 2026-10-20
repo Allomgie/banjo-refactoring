@@ -1,0 +1,277 @@
+{
+ "functions": [
+  {
+   "function": "func_80800D28_chhoopswoop",
+   "tu": "overlays/ch/hoopswoop.c",
+   "what": "Spawns one hoop (actor 0x356): it starts at a random marker slot, walks the slot list to the first free one (+0x1C == 0 and bit 1 of +0x14 clear), copies its position and marks it used. It then rolls the hoop tier (1/6 tier 0, 1/3 tier 1, 1/2 tier 2, or the tier given by the caller in MP) and sets the model (0x878/0x877/0x7A1, or the MP models 0x958/0x957/0x956 when func_800D3948 says multiplayer), the animation (4/3/2), the height (marker y replaced by 100/150/200 + 80), a 10 s lifetime timer at +0x58 and +0x40 = 2 - tier, so a pass scores 3/2/1 points (the rare tier 0 is worth 3). While temporary flag 0 is set (the rules demonstration that dialog 0x10C1 starts), it spawns the hoop at a fixed point (1400, 260, -1400) with a 60 s timer and sends message 0x4F (fade out) to the previous demo hoop, whose id is kept at controller+0x3C.",
+   "module": "bt_game::subsystems::minigame::hoop_hurry",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Handler of message 0x3D (param = tier, or -1 from the SP controller). Calls: func_80108474(0x356) actor_spawn, func_800DC128/func_800DC0C0 rng (start slot, tier roll with 0.1666/0.5), func_800EFA4C(1400,260,-1400), func_800EE88C copies the slot position, func_80103140 (model per tier), func_80102424 (actor_animation 1EDB4D0, anim 4/3/2), _subaddiefade_entrypoint_2, func_800D3948 (game mode 3 = MP), func_8010114C(prev, 0x4F, 1) actor_messages. func_800DA298(0) = temporary flag 0, set in func_80800910 when the player asks for the rules.",
+   "porting_note": "The experten partial is not reliable here: it drops the tier-0 model 0x878 and the 100/150/200 heights. Port from the asm. The slot table (stride 0xC, used bit at +0x15) becomes a Vec<HoopSlot> with a used flag. The tier roll becomes a small pure function over an RNG value."
+  },
+  {
+   "function": "func_8080000C_chinflatableboss",
+   "tu": "overlays/ch/inflatableboss.c",
+   "what": "Init callback. It clears the temporary flags 1-5. If FLAG_09C is set outside a cutscene, it only spawns the map's title card and removes itself. Otherwise it sets scale 1.4, the start patch speed and 0.35 at +0x28, copies the home position three times, puts the 12 patches into state 1 (func_80802AD8), reads the arena markers 0x154/0x320 and the attack marker lists 0x437 (0x32, 0x35) and 0x3DA, and picks the intro phase: 5 for a retry (FLAG_17F_RETRY_BOSS_MR_PATCH), 1 for a first visit, 0 if the current player check fails. In the credits or a cutscene it plays animation 0x12/0x13 (0x12 for credits sequence 0x36). On a retry it locks the player, points the camera at the boss and speaks dialog 0x1087. In replay mode it starts the fight directly. Otherwise it shows the map's intro text.",
+   "module": "bt_game::actors::bosses::mr_patch",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800DA524(1..5), func_800DA298(0x9C / 0x17F), _glcutDll_entrypoint_20 (cutscene active), _chcredits_entrypoint_1()==0x36, _chintrotext_entrypoint_2(1), func_800FFAB0 (delete), func_80102FDC(1.4), func_80802AD8(i,1) for 12 patches, _subaddieDll_entrypoint_10(0x154/0x320), _subaddiemarker_entrypoint_0/1 (0x437, 0x3DA), func_8080183C (pick next arena point), player API func_800F54E4/F608C/F8294/F8300/F497C/F49D4/F4A58 + _plcamera_entrypoint_8, _subaddiedialog_entrypoint_11(0x1087, speaker 0x3A), func_800D395C (replay) -> func_80802A00(0x2F,0x20).",
+   "porting_note": "The experten partial follows the control flow but loses the 0x12/0x13 animation argument and the marker-list loop indices. Port from the asm. The intro-phase byte at +0x498 becomes an enum (None, FirstVisit, Fighting, ..., Retry=5). The player lock and camera calls become a 'boss intro' helper that the other bosses share."
+  },
+  {
+   "function": "func_80800A98_chinflatableboss",
+   "tu": "overlays/ch/inflatableboss.c",
+   "what": "Message handler. 0x06 refreshes the hit-point markers. 0x0A starts the replay-mode fight. 0x0B is the dialog-step callback (choice 3/8/10/12/25/34/20/49). 0x1F draws. 0x2E/0x2F run the attack spawns. 0x32 starts the fight (dialog 0x10CC, message 0x46E/8 to the arena) or retargets the camera. 0x3D runs one of four spawn helpers (0..3). 0x3F/0x40 handle hits on a patch. 0x95/0x9F resume or stop the boss music. 0x96 is the replay-mode dialog 0xCEB. 0xA2 returns the positions of all intact patches (state 1) as targets in B_80803020.",
+   "module": "bt_game::actors::bosses::mr_patch",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Two jump tables (jtbl_80802B9C, jtbl_80802C88). Callees: func_80800F84 (set phase animation), func_80802A00 (camera/next state), func_80801958/80801AD8 (0x2E/0x2F), func_80801DE0/D38/EA0/F4C (0x3D), func_808010BC (0x3F), func_80801164 (0x40), func_80801418 (0x1F), func_80802590 (patch position) + func_80101074 (target list, actor_messages), func_800FDC28 (boss music on/off), func_80101180(0x46E, 7/8), func_80108B04, player API F497C/F49A8/F49D4/F4A58 with func_8010D5DC.",
+   "porting_note": "The non-experten partial is structurally complete. Its comment notes a jump-table index scheduling difference (compiler flags), not a logic difference. Use it with the asm. Each message becomes a variant of a typed BossMessage enum. The 0xA2 query returns a Vec of positions instead of filling a static buffer."
+  },
+  {
+   "function": "func_80801164_chinflatableboss",
+   "tu": "overlays/ch/inflatableboss.c",
+   "what": "Hit on one patch (message 0x40). The patch index comes from the hitting marker's section bits (3..14 -> patch 0..11) and is skipped if the patch is already burst (state 2). Otherwise it plays the puncture sound at the patch, spawns the puncture particles (func_808012EC) and starts a looping air-jet emitter stored at +0x43C + 4*i. It sets the patch to state 2, plays the hurt animation (phase 0xC, speed 0.8) and marks a hit at +0x493. If no patch is left, it sets temporary flag 0 and goes to the deflate death state 0x29. After the first patch (11 left) it sets flag 5 and plays dialog 0x1085.",
+   "module": "bt_game::actors::bosses::mr_patch",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Marker bitfield (+0x18 << 11 >> 28), state byte +0x487+i, func_80802590 (patch position), _subaddieaudioquick_entrypoint_2(D_80802F08), func_808012EC (burst particles), func_80801904 (patch direction) + func_80801FC0 (func_800BABB8 emitter, scale*0.75), func_80802AD8(i,2), func_80800F84(0xC), func_8008B1C8(anctrl, 0.8), func_80801CB4 (patches left), func_800DA544(0/5), _subaddiedialog_entrypoint_11(0x1085, 0x10E), func_80802A00(0x29,0x30 / 0x2D,0x20).",
+   "porting_note": "The experten partial is close. Note that +0x43C holds particle-emitter handles (freed with func_800BA2C4 in func_80800408), not sound handles: these are the air jets of the burst patches. Use Option<EmitterHandle> per patch."
+  },
+  {
+   "function": "func_80801554_chinflatableboss",
+   "tu": "overlays/ch/inflatableboss.c",
+   "what": "Draw callback. It draws the actor model through func_80101808. When the 'points valid' bit (+0x7C bit 12, set by func_80801418) is set, it reads model points 4/5/6 into +0x1C/+0x28/+0x34 (used by message 6). While the phase is below 0x10, it draws the extra model asset 0x637 three times: at bones 0xC and 0x1A and at the body (scale*1.4*9), with the boss's fade alpha. Last, it draws the 12 air-jet emitters and the emitter at +0x434.",
+   "module": "bt_game::actors::bosses::mr_patch",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80101808(actor, func_801017D0) actor_draw, func_80104130 + func_800DBEFC (model_point_buffer, points 4,5,6), func_800B27E0 (model_header), func_800D674C(0x637) asset cache, func_800AE630(bone 0xC / 0x1A, anim_mtx_list) + func_800EF5A0/EF334/EF04C, func_800DE448 (model_render) with _subaddiefade_entrypoint_0 alpha, func_800BC358 (particle draw) for +0x43C[12] and +0x434.",
+   "porting_note": "The experten partial misses the model-point update at the start and has the wrong bone-matrix arguments. What asset 0x637 shows (a highlight or shine ring?) is still unknown. In Rust, keep the model-point refresh in the draw step, because message 6 reads those points one frame later."
+  },
+  {
+   "function": "func_80803990_chintrochar",
+   "tu": "overlays/ch/intro/char.c",
+   "what": "Draws the on-screen caption lines of the two subtypes that carry text (table flag 0x1000). It sets up the bitmap-font text printer with the actor's fade alpha, font 0 and mode 1. For subtype 0x35 it prints three centred lines at y 0xB6/0xC2/0xCE, for subtype 0x3E two lines at y 0xB6/0xC2. The strings are the 64-byte buffers in actor local block 2 (+0, +0x40, +0x80), which func_80800398 filled from text bank 0x186C (strings 2,4,5 or 0,1).",
+   "module": "bt_game::subsystems::cutscene::intro::character",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800B8C50 (reset text state), func_800B8C8C(_subaddiefade_entrypoint_0) alpha, func_800B8C98(0) font, func_800B8CB0(1), func_800B7F14 (begin), func_800B8F88(gfx, y, str) centred print, func_800B811C (end), all in core2/1E91790 (bt_render::sprite text printer). Subtype = (unk76 >> 7) - 0x32 == 3 or 12, the same switch as func_80800398.",
+   "porting_note": "Both partials are wrong: they miss the third line (0xCE, +0x80) for subtype 0x35 and do not subtract 0x32 from the subtype. Port from the asm (62 lines). It is a pure UI draw: CaptionText { lines: [&str] } drawn through the text printer."
+  },
+  {
+   "function": "func_80800154_chintrotext",
+   "tu": "overlays/ch/intro/text.c",
+   "what": "Per-frame update of the title-card actor. It counts down the timer at +0x58 and steps through the states. State 1 lays out the lines: the line y positions come from the per-style table D_808007A0 (16 bytes per style: fade-in time +0, fade-out time +8, line spacing +0xC) and are centred in 228 (style 0 adds 2.5 x spacing, style 1 uses base 114). Then it goes to state 2. State 2 sets FLAG2_6AD and waits until no screen transition runs (func_800C954C), then goes to 3. State 3 fades in from 0 to 255. State 4 holds. State 5 fades out from 255 to 0 and deletes the actor. Each step happens when the timer expires.",
+   "module": "bt_game::subsystems::ui::intro_text",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80800780 (5 states), func_800D9078 (frame_delta_time countdown, returns 'expired'), func_800DA544(0x6AD) in states 2-4, func_800C954C (transition active, 1EA1DA0 -> gctransitionDll 3), func_800F12D4 (ml_scalar lerp) + _subaddiefade_entrypoint_1 (alpha), func_8080051C (set state + timer), func_800FFAB0 (delete).",
+   "porting_note": "Both partials are far off (wrong state index and loop). Port from the asm. The original tables are a [StyleTiming; N] with fade_in, hold?, fade_out, spacing. FLAG2_6AD is only set in states 2-4 (not in the fade-out), so the 'showing intro text' getter must report false during the fade-out."
+  },
+  {
+   "function": "func_80800834_chjiggygamenew",
+   "tu": "overlays/ch/jiggy/gamenew.c",
+   "what": "Shuffles a new puzzle. It resets the 20 slots (rotation 0, no piece, order 0, state code read from ROM offset 0x934) and the two 20-entry index maps at +0x1F4/+0x208. For the 20 - sujiggy_6(world) loose pieces it picks distinct random board cells and distinct random tray slots and links them, with the state code from ROM offset 0xA4 and timer 2.0. It gives sujiggy_7(world) random pieces a random rotation of +/-1..3 quarter turns and assigns a random draw/cursor order 1..20 to the slots. The held piece is reset to -1.",
+   "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_808007E4(slots, 0x934 / 0xA4, i) = rom_read_word(0xB0000000+off) state codes. _sujiggy_entrypoint_6/7(world at +0x2C) = pieces already in place and pieces to rotate. func_800DC214(0,20)/(1,3) and func_800DC1AC()<0.5 (rng 1EB5980). Slot stride 0x18; +1 board cell, +0 rotation, +2 order.",
+   "porting_note": "The experten partial has the right shape but broken locals (rejection-sampling loops). Port from the asm. ROM offsets 0x934 and 0xA4 belong in the §4.9 list of ROM-hidden constants. Rejection sampling with the game RNG must keep the same call order to reproduce layouts in differential tests."
+  },
+  {
+   "function": "func_808024F0_chjiggygamenew",
+   "tu": "overlays/ch/jiggy/gamenew.c",
+   "what": "Draw of the board actor. While the off-screen target exists and the special-sequence kind is 1, it sets up the puzzle projection and draws the frame models 0x866/0x865 and the pieces (func_80803928). It points segment 6 at the off-screen picture and draws the preview, the cursor and the board. If the message state +0x28 is 1 or 2, it draws up to three 30-character text lines (+0x21C) with the kerned font: centred around y 120, 25 px apart, at alpha 255 or fading over the timer at +0x18.",
+   "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800E81D0 (lowres_offscreen_target 1EC1990), func_800A9CD0()==1 (special_sequence_mode 1E831D0), func_80802464/808024C8 (projection push/pop), func_800D674C(0x866/0x865) + func_800DE498 (model_render), raw gDP/gSP words 0xE3001201/0xE3001801/0xDB060010 with osVirtualToPhysical, func_800E7C28/7CF4 (frame_setup), func_80803668, func_808019E0, _fxkern_entrypoint_1/2/3 (scale 1.1), func_800B8C8C/func_800B8CE0(0xC26), func_800E71B8 (strings).",
+   "porting_note": "The experten partial is garbled after the render-target part. Port from the asm. The raw display-list words (othermode, segment 6) become backend calls: render the picture to a texture, then sample it. Text layout: y0 = 120 - 25*(n/2), step 25."
+  },
+  {
+   "function": "func_80802858_chjiggygamenew",
+   "tu": "overlays/ch/jiggy/gamenew.c",
+   "what": "Message handler of the board actor for Jiggywiggy's dialogs. Message 0x2E (dialog finished, text id + choice) handles the texts 0x14F9..0x1564: retry or quit, start the puzzle (func_80800B88 places the first piece, sujiggy_9), hand the world over (sujiggy_25 with the actor id, sujiggy_19), and set the board state to 7 (accepted) or 8 (declined). It checks FLAG5_D74. Message 0x30 (dialog asks for a number) returns the jiggy cost or count (sujiggy_24), the puzzle number (+0x2C + 1) or the actor id.",
+   "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+   "same_as_current": true,
+   "confidence": "medium",
+   "evidence": "Two jump tables (jtbl_80803A1C, jtbl_80803A60) over text ids 0x14F9-0x14FD, 0x150B/0x150C, 0x1554-0x1564; func_80801E4C(actor, 0/1) result text, func_800DA298/func_800DA544(0xD74), _subaddiedialog_entrypoint_11(..., 0x4C7), _sujiggy_entrypoint_9/19/24/25, func_80800B88.",
+   "porting_note": "The experten partial has the case set but wrong fall-throughs, so it is only useful to list the ids. Port from the asm. The text-id cases become a match on a typed JiggywiggyLine enum. Message 0x30 becomes a 'dialog argument' callback that returns a number."
+  },
+  {
+   "function": "chjiggygamenew_entrypoint_2",
+   "tu": "overlays/ch/jiggy/gamenew.c",
+   "what": "Framebuffer touch-up hook. Every frame while the Jiggywiggy challenge runs (FLAG5_D4E or D4F), core2's z-buffer probe step calls it. It takes the current framebuffer (304 px wide, RGBA16) and overwrites a fixed list of pixels with their left neighbour: 7 pixels (table D_80803DF8) when _glglobalsettings_entrypoint_3 is set, otherwise 10 pixels (D_80803DE4). It is probably a fix-up of seam pixels in the shown puzzle picture.",
+   "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+   "same_as_current": true,
+   "confidence": "medium",
+   "evidence": "Caller: core2/1EC1AD0.c func_800E82EC: 'if (func_800DA298(0xD4E) || func_800DA298(0xD4F)) _chjiggygamenew_entrypoint_2();'. su/jiggy sets FLAG5_D4E at challenge start (entrypoint_3) and FLAG5_D4F in entrypoint_10, and clears both at the end. func_80014F00 (core1 video_frame_and_viewports: current framebuffer), stride 0x130, fb[y*304+x] = fb[y*304+x-1], (x,y) byte pairs in D_80803DE4..D_80803E03.",
+   "porting_note": "The partial is useless. The asm is a short, unrolled loop. In Rust this is a post-frame framebuffer hook. bt_render needs a 'patch pixels after the frame' callback that the challenge registers while it is active, instead of core code calling the overlay. The meaning of glglobalsettings_entrypoint_3 (widescreen or screen mode?) decides which list applies. Add this to ARCHITECTURE §4.8 (CPU writes into the finished framebuffer)."
+  },
+  {
+   "function": "func_80802F3C_chjiggygamenew",
+   "tu": "overlays/ch/jiggy/gamenew.c",
+   "what": "Cursor actor update (the hand Jiggywiggy players move). It reads controller 0: the stick moves the cursor with acceleration (x1+|v|/10 per frame while held in one direction) inside the box y -100..110, x -135..154. C-left/C-right (buttons 2/1, edge-triggered) rotate the held piece with a sound and animation 3/4. A (0x8000) on a tray piece (hover id 1..40) picks it up (music 0x2F or sfx 0x47F), B (0x4000) drops it (music 0x30), and A on a board cell (21..40) places it (result 1 -> jingle 0xE and animation 6, 0 -> 0xF and animation 1). Animation states 3-6 return to idle when finished.",
+   "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800169A8 (controller_manager pad 0), func_80015D60 (stick normalise 7/0x3B/0x3D), mlAbsF, func_800D9004 (dt), func_800EE780, func_808007BC (board ready, state 5), func_8080000C (hovered piece), func_80800030/8080020C/80800158/80800368/80800424 (pick, place, drop, rotate), func_800C3F14(0x487, 0.9/1.0), func_800C3E88(0x47F), func_800FC660(0x2F/0x30), func_800C9E20(0.25, func_800FC63C, 0xE/0xF, 0x6590) timed jingle, func_80102424/func_80101DDC (animation), _subaddieaudioquick_entrypoint_3(D_80803E98).",
+   "porting_note": "The non-experten partial is a near match (one instruction of scheduling off) and is good to port from. The direct pad read becomes an input-mapping query (bt_input), and the 'previous buttons' edge logic is already in bt_input::controller."
+  },
+  {
+   "function": "func_80800214_chjigsawbitcont",
+   "tu": "overlays/ch/jigsaw/bitcont.c",
+   "what": "Container update: the timeout of the music cue for a collected piece. While the 'cue running' bit (+0x64 bit 20) is set, it counts the timer at +0x28 down by the frame time. When the timer reaches 0, it clears the bit 0x10 at +0x65. If fewer pieces than the table's piece count (D_808009A8[subtype].+2) are collected and music track 5 still plays, it fades track 5 out (8000 ms) and stops it.",
+   "module": "bt_game::collectibles::jiggy::bits",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800D8FF8 (frame delta), table D_808009AA = D_808009A8+2 (piece count, indexed by unk76>>7), collected count at local+0x24, func_800FCCD4(5) (track playing), func_800FCAE0(5, 0, 0x1F40) + func_800FCA90(5) (music_track_manager).",
+   "porting_note": "The experten partial reads the timer correctly but returns a value: the asm returns nothing (void). Small. In Rust it is an Option<Timer> on the container plus a 'stop cue' call to bt_audio::music."
+  },
+  {
+   "function": "func_808000CC_chjigsawcollect",
+   "tu": "overlays/ch/jigsaw/collect.c",
+   "what": "Main update of the 'jiggy collected' sequence. The jiggy follows the player's position (+120 y) on an arc: angle +0 grows by 60 deg/s and spin +4 by 600 deg/s. Height and distance are lerped from the angle (-70..90 -> 10..40). On the way it plays rising pitch-shifted sounds (pitch 1.2..1.0) and twinkles at random model points. At 90 deg it switches to animation 2, restarts the jingle track 0x1C if the flag bit is set and plays the final sound. In state 2 the yaw speed +8 rises to 1600 deg/s (approach at 1000/s) with random twinkles (8 % x 4 per frame). At 1600 it bursts into 10 sparkles, fades the light out (chlightfader) and deletes itself. The collectible light (+0x10) follows the jiggy 100 units higher.",
+   "module": "bt_game::collectibles::jiggy::collect",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800F54E4/func_800F5A00 (player position), func_800D8FF8 (dt), func_80101FDC(2), func_800FCAE0(0x1C,0,500)/func_800FCA90(0x1C), func_80013728/func_800136E4 (angle wrap, core1 maths), func_800F10B4 lerps (-70..70 -> pitch, -70..90 -> 10..40), func_800C4B64 (sfx pitch), _subaddieaudioquick_entrypoint_2(D_808006B8/D_808006C4), func_800F1DF4 (yaw to point), func_80103DFC + func_800DC178(0,360) + func_800EF214 + func_808005B8/_fxtwinkle_entrypoint_0, func_800F15F8 (approach), func_800DC0C0()<0.08, func_8001210C(3) (frame parity), _fxsparkle_entrypoint_1(10), _chlightfader_entrypoint_1(2.2, 2), func_800FFAB0, func_800C8CB8 (move light).",
+   "porting_note": "Both partials are far off. Port from the asm (about 300 lines). It does NOT start the bs/jig player state itself: the jig animation is started by whoever spawned the sequence. Twinkles every other frame (func_8001210C(3)) depend on the frame counter and should use the game frame counter, not wall time."
+  },
+  {
+   "function": "func_80800C10_chjinjo",
+   "tu": "overlays/ch/jinjo.c",
+   "what": "Message handler of the Jinjo. 0x13 sets the Jinjo id from the parameter (and flags id 0x1E at +0x74). 0x14 sets bit 0x10. 0x29/0x2A switch the talk expression on/off. 0x3E (touched, while state < 5) is the collection: it checks the toucher, plays the collect sound and animation 6, turns off collision, shows dialog 0xCDA with chjinjo_entrypoint_4 as callback once (FLAG_035_FTT_JINJO), marks the Jinjo collected, updates the family HUD counter (0xE1 + family) and starts the dance (func_80801098). 0x7E spawns actor 0x4D6 when +0x48 is 0. 0x95 sets the colour texture (texture slot 0x643 = 0xC31 + family, or entrypoint_2(-1) for the house variant 0x48F).",
+   "module": "bt_game::collectibles::jinjo",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_808011FC (0x13..0x3E), func_8010A6B0 (hit by player, actor_damage_and_hits), func_800D0CC8 (family), func_800D0BD4(id,0) (collect), func_800D1338/func_800D129C (family size/collected) + func_800D24E8(0xE1+family) (hud_item_counters), func_800DA9E4(0x35,1) (test-and-set FLAG_035_FTT_JINJO), func_800C05B8(0xCDA, 0xC, 0, 0, _chjinjo_entrypoint_4, 0, speaker) (dialog with callback), func_80102424(6), _subaddieDll_entrypoint_4, func_8010A570, func_80108A30(0x4D6, pos, 0, 0x32), func_80103140(0x643, 0xC31+family), _suexpression_entrypoint_7/8/12/20.",
+   "porting_note": "The experten partial has all cases but wrong control flow around 0x13. Usable as a reading aid together with the asm. The colour texture is 0xC31 + family: put it in the family table. The first-Jinjo dialog callback (entrypoint_4 -> glcutDll 0x142/0x84) becomes a closure or event on dialog end."
+  },
+  {
+   "function": "func_80800194_chkingjinjo",
+   "tu": "overlays/ch/kingjinjo.c",
+   "what": "Main update of King Jingaling. States 3 and 9 run the dialog camera pods (func_80800AE4 with pod tables D_80801238/D_80801284). State 5 waits for a timer, then spawns the intro jiggy 0x5A (IoH_JV_KING_JINGALING_INTRO) 200 units above the player and switches the animation. State 6 is the zombie walk. It keeps an ambient loop sound and, when no dialog is open and the player is within 1000, says one of six random zombie lines (0x152F + rand(0..5), speaker 0xA5) every 8-12 s. It follows its route (subaddierouteDll 5/6/7), steps physics and turns to face the player within 200 (-> state 8). States 7/8 play turn and grunt sounds on animation cues and return to state 6. Afterwards, while the life-sapped flag is not set, it plays a blink expression on animation 0x3A9, then updates the talk expression.",
+   "module": "bt_game::actors::npc::king_jingaling",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80800FD0, func_800D1000(0x5A, 1, pos, 1, 0) (collectible_registry: deferred jiggy spawn), func_800D9078/func_800D90A4 timers, _subaddieaudioquick_entrypoint_1 + func_800C4350(D_80801254) loop, func_800C0638 (dialog open), func_8010CAC0(1000)/func_8010C9B0(200)/func_8010CD88/func_8010D248/func_8010C500/func_8010CD28 (actor_player_sensing), func_800DC128(0,6)+0x152F, _subaddiedialog_entrypoint_11(..., 0xA5), _subaddierouteDll_entrypoint_5/6/7, func_8010B990(0x1405), func_80102BF8, func_80101E14(0.3)/func_80101DDC, func_800C3D78/func_800C3CE8 (stop loop), func_800DA298(0x360), func_801022E4()==0x3A9, _suexpression_entrypoint_10/18/20.",
+   "porting_note": "The experten partial is usable for states 5-8 but drops the player-sensing arguments (sp34 is never set). Use the asm for those. The random line pick (0x152F + rand) and the 8-12 s cooldown become data. The jiggy hand-over uses the deferred-spawn queue (§4.12, max 22)."
+  },
+  {
+   "function": "func_80800058_chlaundry",
+   "tu": "overlays/ch/laundry.c",
+   "what": "Per-frame update of the laundry projectile. For the first 2.5 s it emits trail particles (emitter preset 0x19). It animates the sprite frames at 24 fps, wrapped to the sprite's frame count, into the prop's frame bits. It sweeps a 40-unit collision test from the last to the current position against props and actors and passes a hit to the hit table (glhittableDll_entrypoint_1). It moves with the generic actor locomotion (movement word 0x100004; result 0x20 = landed -> func_8010AA78). It marks itself finished (+1 = 1) on a hit, on landing, or after 4x the planned flight time.",
+   "module": "bt_game::actors::transformations::washing_machine::laundry",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800B5BE4(0x19) + func_800BABB8 (particle_emitter), func_800D8FF8 (dt)*24, func_800EC3E8 + func_800AF5A0 (sprite frame count) + func_800F13C4 (wrap), func_8010A590/func_8010A570, func_800CD820(prop, prev, pos, 40.0) (cube_prop_collision_queries), _glhittableDll_entrypoint_1 (subsystems::combat::hit_table), func_8010B990(0x100004) + func_8010AA78 (actor_locomotion), func_8080000C (flight time).",
+   "porting_note": "The experten partial is close in structure. The flight itself is NOT custom maths: it is the shared locomotion step (gravity plus velocity set at spawn), so the 'exact trajectory' comes from the spawn's launch velocity plus bt_game::subsystems::physics. Port as Projectile { timer, prev_pos } using the shared physics step."
+  },
+  {
+   "function": "func_80800044_chlavaarchgrill",
+   "tu": "overlays/ch/lava/archgrill.c",
+   "what": "Table-driven message handler. It scans 12 rows of 10 bytes (D_80800610: subtype, message id, required param, required state, new state, camera pod, action, required stage) for the row matching the grill's subtype, the message, the parameter, the current state and the stage counter FLAG3_A1A. It switches to the row's state, optionally starts a capod camera shot (_capod 13/14, flags 0x10 or 0x2010) and runs the action: 1 sets +0x18 to 0.75. 2 sets stage 1 and sends message 0x61 to all grills (actor 0x288). 3 sets 0.75 and stage 2. 4 sets stage 3 and sends 0x5D to all grills. 5 sets 0.75 and stage 4. It returns 1 (4 when a camera shot needs a parameter), or 0 if no row matches.",
+   "module": "bt_game::interactables::arch_grill",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800DA564(0xA1A, 3) / func_800DA7A8(0xA1A, n, 3) (3-bit stage counter), table D_80800610 stride 10 with 12 rows, func_80101FDC (set state), _capod_entrypoint_13/14 (scripted camera), func_80101180(0x288, 0x61/0x5D, 0) (broadcast to actor kind 0x288 = the arch grill, which archgrill3switches also targets), jtbl_808005D0 (actions 1..5).",
+   "porting_note": "The experten partial loses the table walk. Port from the asm. This is a clean data table: in Rust a const [GrillRule; 12] with a match on Action. The grill re-broadcasts switch messages (0x61, 0x5D) to the other grill instances, so several grill subtypes advance together. Keep that as an event to all grills."
+  },
+  {
+   "function": "func_808000FC_chlensflare",
+   "tu": "overlays/ch/lensflare.c",
+   "what": "Draw of the sun lens flare. It takes the sun position (sky layer 0, model point 4), moves the z-buffer probe there and reads the visibility. It eases an intensity at +0x34 by x1.35 per frame towards 'visible' (scaled by the distance of the sun's screen point from the centre 152/114) or towards 'hidden' (> 1.0 = off). While visible it draws an optional full-screen glare tint (colour + alpha*(1-intensity) from the per-map element list). Then, for each element of the map's list (16-byte rows: RGB, alpha, scale, offset along the sun-to-centre axis, kind 1/2/3), it draws sprite asset 0x9D2 along the line from the sun through the screen centre (clamped to distance 20000), with rotation 0 or 45 or the second frame. It clears the actor's draw bit.",
+   "module": "bt_game::world::scene::lens_flare",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800BFFB4(0, 4, &pos) (sky: model point of sky layer 0), func_800E8830/func_800E88AC (zbuffer probe 1EC1AD0: set position, read result), func_800E40DC/func_800E3980 (viewport: screen to world, camera position), table D_808008F4[map index] (+0x24 = map index set at init), func_800B99CC (screen_tint_rect), func_800D674C(0x9D2) + func_800E2588/24F8/2594/2530/2720/2A14 (sprite_render), constants 152/114/1.35/1.01/4e8/20000.",
+   "porting_note": "The experten partial follows the asm but has dead locals. Use it with the asm for the vector maths. Split it in Rust: the visibility and intensity (world::scene, one-frame-late probe, §4.8) and a pure FlareElement list drawn by bt_render::sprite. The elements per map become const data."
+  },
+  {
+   "function": "func_80800068_chlighthalo",
+   "tu": "overlays/ch/light/halo.c",
+   "what": "Draw of the halo glow. It reads the occlusion probe (func_800E8918) for the current viewport. If the probe has no result (-1) and the actor's 'edge fade' bit is set, it computes a fade from the screen position: linear fades over 30*scale px at each edge of the 304x228 screen, averaged and scaled to 255. Visible gives 255, hidden decays by 0.3. The alpha at +0x9B is smoothed as (old + target) / 2. When it should draw, it draws the actor's sprite (asset from the ActorInfo +0x14) as a 2.5D billboard with the colour at +0x98..+0x9A and that alpha, and sets the draw bit 0x10 at +0x65. Otherwise it clears the bit.",
+   "module": "bt_game::subsystems::effects::lights::halo",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800A89F8 (current viewport, 1E80A70), func_800E8918(probe, vp, 0, &screen_xy) (1EC1AD0 zbuffer probe), func_800F10B4 edge lerps with -30*scale and 304/228 + 30*scale, _subaddiedraw25d_entrypoint_0 (billboard), func_800E2588/func_800E24F8/func_800E257C/func_800E2AA4 (sprite_render), func_800D674C(ActorInfo +0x14) asset, R_80800650 = 0.3.",
+   "porting_note": "Both partials are wrong (inverted branches). Port from the asm. Shares 'probe -> eased alpha' with the lens flare. One OccludedGlow helper (probe id, alpha smoothing, edge fade) in Rust serves both."
+  }
+ ],
+ "tu_updates": [
+  {
+   "tu": "overlays/ch/hoopswoop.c",
+   "open_questions": "Should the multiplayer controller move to a shared multiplayer minigame module?",
+   "note": "func_80800D28 is the hoop spawner of message 0x3D: random free marker slot, tier roll 1/6 / 1/3 / 1/2 (or forced in MP), model, animation and height per tier, a 10 s lifetime, points 3/2/1 = hoop+0x40 + 1 (read in func_80801AB4). Temporary flag 0 marks the rules demonstration (fixed spawn point, demo hoops chained with message 0x4F). The guess in the old open question is confirmed. No module change."
+  },
+  {
+   "tu": "overlays/ch/inflatableboss.c",
+   "summary": "Mr. Patch, the inflatable boss in Witchyworld's Big Top. Init picks the intro phase (first visit, retry via FLAG_17F, replay, credits animation). The message handler covers dialog steps, attack spawns, music and target queries. 12 patches each burst on a hit (message 0x40), with puncture particles and a looping air-jet emitter; each burst shrinks him and speeds him up. He wanders between arena points, attacks with balls 0x13D and helpers 0x13E/0x36E/0x234 with appear effects, and deflates when all patches are gone (jiggy 0x17), with retry flags and replay-mode exit.",
+   "open_questions": "What model asset 0x637 is (drawn at bones 0xC/0x1A and the body in func_80801554). What FLAG_09C (named UNK) means: the boss removes itself when it is set outside a cutscene, so it is probably 'Mr. Patch beaten'. The meaning of the intro-phase value 0 (set when the func_800F64A4 player check fails).",
+   "note": "All four asm functions are read. func_8080000C is init and intro-phase selection (retry, replay, credits animation 0x12/0x13). func_80800A98 is the full message handler. func_80801164 is the hit on a patch (message 0x40) with death and first-hit dialog. func_80801554 is the draw callback. The guesses were right except that +0x43C holds air-jet particle emitters, not sound handles. No module change."
+  },
+  {
+   "tu": "overlays/ch/intro/char.c",
+   "open_questions": "Which cutscenes use the caption subtypes 0x35 (3 lines) and 0x3E (2 lines) from text bank 0x186C.",
+   "note": "func_80803990 is the caption draw for table flag 0x1000. It prints 2 or 3 centred lines (y 0xB6/0xC2/0xCE) through the core text printer with the fade alpha, as the old question suspected. No module change."
+  },
+  {
+   "tu": "overlays/ch/intro/text.c",
+   "open_questions": "The meaning of the field at +4 of the 16-byte style rows of D_808007A0 (probably the hold time, read in func_8080051C). Who clears FLAG2_6AD each frame (it is only set in states 2-4).",
+   "note": "func_80800154 is the per-frame state update (layout -> wait for transition -> fade in -> hold -> fade out -> delete), as guessed. The style table is 16 bytes per style (fade-in +0, fade-out +8, line spacing +0xC), not three loose floats. No module change."
+  },
+  {
+   "tu": "overlays/ch/jiggy/gamenew.c",
+   "open_questions": "The values of the ROM state codes: read the 16-bit words at the ROM offsets (now known: 0x78, 0xA4, 0x194, 0x2E4, 0x55C, 0x7F4, 0x844, 0x934, 0x9EC, 0xEB0, 0xF54, ...) from the US ROM. What _glglobalsettings_entrypoint_3 selects (it picks between the 7- and 10-pixel framebuffer patch lists and the two hit-box tables). Why the challenge patches framebuffer pixels (probably seam fix-up of the shown picture).",
+   "note": "All five asm functions are read. func_80800834 shuffles the puzzle (random cells, tray slots, rotations, order). func_808024F0 draws the board, the render-target picture and the message text. func_80802858 handles the dialog replies and the number queries (0x2E/0x30). func_80802F3C is the cursor input/update. chjiggygamenew_entrypoint_2 is a per-frame framebuffer patch: core2/1EC1AD0 calls it while FLAG5_D4E/D4F are set, and it overwrites 7 or 10 fixed pixels with their left neighbour. No module change, but ARCHITECTURE §4.8 should list this core-to-overlay framebuffer hook, and §4.9 gains ROM offsets 0x934 and 0xA4."
+  },
+  {
+   "tu": "overlays/ch/jigsaw/bitcont.c",
+   "open_questions": "Which jiggy and world use the single surviving table entry (puzzle 0).",
+   "note": "func_80800214 is the container's music-cue timeout: when the timer at +0x28 runs out before all pieces are collected, it fades out and stops music track 5. No module change."
+  },
+  {
+   "tu": "overlays/ch/jigsaw/collect.c",
+   "summary": "The 'jiggy collected' sequence actor 0x4EF, spawned by chjigsawcollect_entrypoint_1(spawner, jiggy index, flag). The jiggy circles above the player on an arc (60 deg/s, height from the angle), with rising pitch-shifted sounds and twinkles. Then it spins up to 1600 deg/s and vanishes in 10 sparkles while its collectible light fades out. It plays the jiggy jingle (track 0x1C), ducks track 5 and restores the music on free. It does not start the jig player state itself.",
+   "confidence": "high",
+   "open_questions": "Which spawner starts the player's jig animation (the sequence itself does not).",
+   "note": "func_808000CC is read. The jiggy orbits above the player on an arc with pitch-rising sounds and twinkles, then spins up to 1600 deg/s and vanishes with sparkles while its light fades. It does not start bs/jig. Summary and target description corrected, confidence raised."
+  },
+  {
+   "tu": "overlays/ch/jinjo.c",
+   "open_questions": "None for the asm. Only the meaning of id 0x1E (flag bit 0x20 at +0x74 in message 0x13) and of actor 0x4D6 (message 0x7E) are still unnamed.",
+   "note": "func_80800C10 is the message handler with the collect-on-touch logic, as guessed. It also answers the old question: chjinjo_entrypoint_4 is the callback of the first-Jinjo dialog 0xCDA (FLAG_035_FTT_JINJO). The colour texture is 0xC31 + family (slot 0x643). No module change."
+  },
+  {
+   "tu": "overlays/ch/kingjinjo.c",
+   "open_questions": "What the second actor (entrypoint_1, three ambient loops, deflect box, two model variants) is exactly: throne, band or decoration.",
+   "note": "func_80800194 is the main update: dialog camera pods, the hand-over of the intro jiggy 0x5A (IoH_JV_KING_JINGALING_INTRO) via the deferred spawn, the zombie route walk with random lines 0x152F-0x1534 (speaker 0xA5) and turning to the player. It belongs to the existing king_jingaling target. Confidence stays medium only because of the second actor."
+  },
+  {
+   "tu": "overlays/ch/laundry.c",
+   "open_questions": "Where the launch velocity is set (spawn entrypoint_1 or ba/washer), which decides the arc.",
+   "note": "func_80800058 is read. The flight is the generic actor locomotion step (movement word 0x100004), not custom maths. The function adds the trail particles, the 24 fps sprite animation, the swept collision with hit-table dispatch, and the end conditions (hit, landing, 4x flight time). The old open question is resolved. No module change."
+  },
+  {
+   "tu": "overlays/ch/lava/archgrill.c",
+   "confidence": "high",
+   "open_questions": "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance with HFP Lava Side objects. This TU checks no map id, so the world is inferred from the flag neighbourhood and folder name. How many grill subtypes the 12 table rows cover.",
+   "note": "func_80800044 is a table-driven message handler (12 rules of 10 bytes: subtype, message, param, state -> new state, camera shot, action, required stage). It advances FLAG3_A1A and re-broadcasts 0x61/0x5D to all grills (actor 0x288). Confidence raised to high: the role is now fully visible."
+  },
+  {
+   "tu": "overlays/ch/lensflare.c",
+   "confidence": "high",
+   "open_questions": "None for the logic. A design choice remains: keep the element drawing inside world::scene::lens_flare or move it to bt_render::effects (the visibility logic stays with the scene because of the probe).",
+   "note": "func_808000FC is the flare draw: sun point from the sky model, z-buffer probe, eased intensity (x1.35), glare tint and a per-map list of flare sprites (asset 0x9D2) along the sun-to-centre axis. The classification is confirmed, confidence raised."
+  },
+  {
+   "tu": "overlays/ch/light/halo.c",
+   "confidence": "high",
+   "open_questions": "None for the asm. Which maps place halo variants 50-57/60-67 is unknown.",
+   "note": "func_80800068 is the halo draw: z-buffer probe result plus screen-edge fade, alpha smoothing at +0x9B, billboard sprite with the variant colour. Confirmed as guessed, confidence raised."
+  }
+ ]
+}

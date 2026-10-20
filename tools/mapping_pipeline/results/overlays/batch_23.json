@@ -1,0 +1,656 @@
+[
+ {
+  "tu": "overlays/ch/statueboss.c",
+  "summary": "Targitzan, the Mayahem Temple boss: a spinning five-section totem. The fight runs 26 states: intro/retry, the sections rotate (per-section angle speeds), the player hits the weak spots with eggs (message 0x40, hit count per phase), each destroyed section explodes (chexploder 0x7C8..0x7CB) and lowers the top piece, between phases it fires darts (actor 0x448) and summons minion actors (0x112, 0x1C8); at the end it fires a ring of 10 darts, explodes, spawns the jiggy via chbaddiesetup and sets the defeated flag.",
+  "suggested_name": "targitzan",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::targitzan",
+    "functions": "all",
+    "what": "boss actor: phase/state machine, weak-spot hit detection, section rotation, attacks, cutscene camera and dialogs"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Checks FLAG_088_RETRY_BOSS_TARGITZAN (0x88) in init and in state 7; sets flag 0x36F on defeat (state 24) and the lobby door (temple/lobbydoor.c) reads 0x36F. ActorInfo D_80802748: actor 0x447, model 0x1BC. Weak-spot hits via model collision func_800B1F8C (core2/1E8A670) returning the hit sub-part id (+0x86), counted against per-phase tables D_808025C0/D_80802644, with 'easy' override flag 0x681 (cheat/retry) and dart speed override 0x682. Calls capod (boss camera), chintrotext (boss name text), gcfrontend entrypoints 9/10/11 (boss retry/replay menu), chexploder 5/6/12/15 (section explosions), subaddieskeleton (bone positions), sudeflect (push-out), subaddieaudioquick/audioloop, sucoaster_entrypoint_4 and chappearfx for the spawned minions (0x112, 0x1C8), func_80108528(0x448, ...) to spawn darts, func_801084B0(0x44F) for the top piece, func_80101180(0x449/0x450, msg) to the shield and door actors in ch/statuebossbits.c.",
+  "merge_with": [
+   "overlays/ch/statuebossbits.c"
+  ],
+  "rust_notes": "The 26 states (unk70_10) become an enum with explicit transitions (func_80800DA8 is the 'enter state' function). Per-phase tables (weak spots, hit thresholds, dart speeds, section angle speeds) become const arrays. The message handler (func_80800934) maps onto the actor-kind trait's on_message with an ActorMessage enum; replies (return 3/4 for message 0xB) must be preserved. The local struct layouts in the decomp disagree between functions (StatueResetData vs StatueState1436); define one TargitzanData struct from the union of offsets.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor kinds 0x112 (spawned in phases 2-4, with sucoaster path following) and 0x1C8 are not identified; 0x112 is probably Targitzan's minion (moggy/dart-thrower). Flags 0x681/0x682 (easier fight) are unnamed; they look like a cheat or a retry easing. chstatueboss_entrypoint_1 returns D_808027E8 (custom hit table for subaddiecustomhits), not an ActorInfo."
+ },
+ {
+  "tu": "overlays/ch/statuebossbits.c",
+  "summary": "Helper actors of the Targitzan fight: the spinning dart Targitzan shoots (flies, hits the player or a shield, effects), the shields that rise from the floor at the start of the fight and break after three dart hits, and the arena door built with chdoormake that stays shut until the boss is beaten or retried. Four ActorInfo getters (entrypoints 0-3).",
+  "suggested_name": "targitzan_parts",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::targitzan::parts",
+    "functions": [
+     "chstatuebossbits_entrypoint_0",
+     "chstatuebossbits_entrypoint_1",
+     "chstatuebossbits_entrypoint_2",
+     "chstatuebossbits_entrypoint_3"
+    ],
+    "what": "registration of the four part actor kinds (ActorInfo getters)"
+   },
+   {
+    "module": "bt_game::actors::bosses::targitzan::dart",
+    "functions": [
+     "func_80800038_chstatuebossbits",
+     "func_80800224_chstatuebossbits",
+     "func_80800270_chstatuebossbits"
+    ],
+    "what": "dart: flight with roll spin, collision, sends 0x40 to shield 0x449, impact particles/sound, fade-out"
+   },
+   {
+    "module": "bt_game::actors::bosses::targitzan::shield",
+    "functions": [
+     "func_808002CC_chstatuebossbits",
+     "func_80800360_chstatuebossbits",
+     "func_8080040C_chstatuebossbits",
+     "func_808004D8_chstatuebossbits",
+     "func_80800604_chstatuebossbits"
+    ],
+    "what": "shield/cover block: rises on message 7, damage model parts by hit count, breaks after 3 hits"
+   },
+   {
+    "module": "bt_game::actors::bosses::targitzan::arena_door",
+    "functions": [
+     "func_8080064C_chstatuebossbits",
+     "func_80800030_chstatuebossbits"
+    ],
+    "what": "arena door via chdoormake (open when flag 0x88 or in cutscene); empty update"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Reads FLAG_088_RETRY_BOSS_TARGITZAN (0x88) in two init functions; the dart update checks the hit actor's kind == 0x449 and sends it message 0x40, and the shield counts hits in unk54 up to 3 then calls chexploder_entrypoint_3. The boss (statueboss.c) spawns 0x448 darts, sends message 7 to 0x449 (rise) in state 5 and messages 7/8 to 0x450. Door: chdoormake entrypoints 3/5/8 and glcutDll_entrypoint_20. Model part toggles func_800DF744(1..5) by hit count before func_80101870 (draw).",
+  "merge_with": [
+   "overlays/ch/statueboss.c"
+  ],
+  "rust_notes": "Three small actor kinds plus a registration module. The shield's damage stage is just the hit counter (0..3) selecting visible model parts. Message 0x40 payload is a marker handle; in Rust pass an ActorId.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which ActorInfo (entrypoint 0..3) belongs to which kind is not visible without the data section; the assignment of functions to dart/shield/door is inferred from behaviour. The fourth kind may be the top piece 0x44F spawned by the boss (no dedicated functions found). func_80800030 (empty) is assigned to the door only by position."
+ },
+ {
+  "tu": "overlays/ch/stinger.c",
+  "summary": "The bee transformation's stinger projectile (actor 0x16F): spawned by ba/bee through chstinger_entrypoint_0, it flies as a homing missile (su/missilehome), spins, checks collision with the level and other players (multiplayer: nearest other player in a cone gets hit), and on impact plays an effect and is removed.",
+  "suggested_name": "bee_stinger",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::bee::stinger",
+    "functions": "all",
+    "what": "stinger projectile: spawn, homing flight, player/level hit, impact"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller: overlays/ba/bee.c (_chstinger_entrypoint_0). Spawns actor 0x16F (func_80108474), configures _sumissilehome_entrypoint_0/1/3/4/5 and updates with _sumissilehome_entrypoint_6. Player loop func_800F5898/func_800F6438/func_800F5A00 (player roster, core2/1ECE0B0) with a cone test func_800F0734 and damage func_800F7A7C. Level collision func_800CD820 (core2/1EA6B20), raycast func_800C6A7C (1EA0210). Message 0x95 -> func_80109EEC.",
+  "merge_with": [
+   "overlays/ba/bee.c"
+  ],
+  "rust_notes": "A projectile kind built on a shared HomingMissile component (su/missilehome). States: 2 flying, 3 impact -> despawn. The multiplayer hit test (nearest other player within 55..120 units in front) should be a separate function with the player roster as input.",
+  "asm_only_functions": [
+   "func_80800000_chstinger"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800000_chstinger (asm only) is called once when entering state 3 (impact) after the impact particles; it is probably the impact effect/sound or damage to the hit target."
+ },
+ {
+  "tu": "overlays/ch/stoneballcoa.c",
+  "summary": "The Mayan Kickball coach (a stony NPC at the kickball stadium): faces the player, and when the player is a Stony (transformation 0x80) talks about the next round (dialog set chosen by the won-round flags 0x5E/0x5F) or warns the player to transform first; dialog camera on message 0x52.",
+  "suggested_name": "kickball_coach",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::kickball_coach",
+    "functions": "all",
+    "what": "coach NPC: proximity dialogs, round-dependent text, dialog camera"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80090178(0x80) / func_8008FA60(0x80) (player API, transformation check = Stony), flags 0x5E/0x5F select dialog ranges 0xEF2/0xEF5/0xEF8 and 0xF12/0xF15/0xF18 (+variant unk74_7), first-meeting flag 0x428 and 0x3F3+variant via func_800DA9E4; _subaddiedialog_entrypoint_6 (proximity dialog), _gcdialogcamera_entrypoint_3. stoneballcontrol.c uses the same flags 0x5E/0x5F for the quarterfinal/semifinal rounds.",
+  "merge_with": [],
+  "rust_notes": "Plain dialog NPC; the dialog choice becomes a small function of (round flags, first-meeting flag, transformation).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flags 0x5E/0x5F are unnamed in gameflags.h; they are read as 'quarterfinal won' / 'semifinal won' from their use in stoneballcontrol.c."
+ },
+ {
+  "tu": "overlays/ch/stoneballcontrol.c",
+  "summary": "Mayan Kickball (Mayahem Temple kickball stadium, also the multiplayer kickball map): the match controller (round setup per tournament stage, spawning of the three ball kinds at random arena positions, intro text, freezing/releasing players, scoring via su/multiscore, end-of-match dialogs and warp back to the stadium), the ball actors (rise in, kicked/carried, special bursting balls that blast nearby kickers) and the stony kicker actors (AI or controller-driven per team slot) that chase and kick balls into goals. All built on su/kickball.",
+  "suggested_name": "mayan_kickball",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::kickball::mayan",
+    "functions": [
+     "func_80800000_chstoneballcontrol",
+     "func_80800114_chstoneballcontrol",
+     "func_80800130_chstoneballcontrol",
+     "func_80800144_chstoneballcontrol",
+     "func_80800210_chstoneballcontrol",
+     "func_80800360_chstoneballcontrol",
+     "func_8080079C_chstoneballcontrol",
+     "func_80800908_chstoneballcontrol",
+     "func_80800EBC_chstoneballcontrol",
+     "func_80800F24_chstoneballcontrol",
+     "func_80800F9C_chstoneballcontrol",
+     "func_8080120C_chstoneballcontrol",
+     "func_8080128C_chstoneballcontrol",
+     "func_80801330_chstoneballcontrol",
+     "func_8080145C_chstoneballcontrol",
+     "func_80801638_chstoneballcontrol",
+     "func_80801734_chstoneballcontrol",
+     "func_808017AC_chstoneballcontrol",
+     "func_80801808_chstoneballcontrol",
+     "func_80801884_chstoneballcontrol",
+     "chstoneballcontrol_entrypoint_0"
+    ],
+    "what": "match controller actor: round/difficulty tables, ball spawning, team setup, intro text, scoring, round end"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::kickball::mayan::ball",
+    "functions": [
+     "func_80800DB4_chstoneballcontrol",
+     "func_80801944_chstoneballcontrol",
+     "func_80801B00_chstoneballcontrol",
+     "func_80801B44_chstoneballcontrol",
+     "func_80801BE0_chstoneballcontrol",
+     "func_808023AC_chstoneballcontrol",
+     "func_80802418_chstoneballcontrol",
+     "func_808024F8_chstoneballcontrol",
+     "func_80802588_chstoneballcontrol",
+     "func_80802614_chstoneballcontrol",
+     "func_80802648_chstoneballcontrol",
+     "func_808026A0_chstoneballcontrol",
+     "func_8080282C_chstoneballcontrol",
+     "func_80802C30_chstoneballcontrol",
+     "func_80802D9C_chstoneballcontrol",
+     "func_80802E30_chstoneballcontrol",
+     "func_80802EA0_chstoneballcontrol",
+     "func_80802F14_chstoneballcontrol",
+     "func_80802FBC_chstoneballcontrol",
+     "chstoneballcontrol_entrypoint_1",
+     "func_80803148_chstoneballcontrol",
+     "func_80803538_chstoneballcontrol",
+     "func_8080367C_chstoneballcontrol",
+     "chstoneballcontrol_entrypoint_2",
+     "chstoneballcontrol_entrypoint_3",
+     "chstoneballcontrol_entrypoint_4"
+    ],
+    "what": "kickball actors (three kinds 0x155/0x1B8/0x29E): spawn, physics, kicked/scored, burst effects"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::kickball::mayan::kicker",
+    "functions": [
+     "func_80800040_chstoneballcontrol",
+     "func_80800070_chstoneballcontrol",
+     "func_8080009C_chstoneballcontrol",
+     "func_808000C8_chstoneballcontrol",
+     "func_808000F4_chstoneballcontrol",
+     "func_80800B4C_chstoneballcontrol",
+     "func_80800BCC_chstoneballcontrol",
+     "func_80800D20_chstoneballcontrol",
+     "func_808012E0_chstoneballcontrol",
+     "func_80801320_chstoneballcontrol",
+     "func_808036C0_chstoneballcontrol",
+     "func_80803724_chstoneballcontrol",
+     "func_80803FF4_chstoneballcontrol",
+     "func_808040B8_chstoneballcontrol",
+     "func_8080419C_chstoneballcontrol",
+     "func_80804218_chstoneballcontrol",
+     "func_80804304_chstoneballcontrol",
+     "func_808046C4_chstoneballcontrol",
+     "func_808047E8_chstoneballcontrol",
+     "func_80804810_chstoneballcontrol",
+     "func_80804B60_chstoneballcontrol",
+     "func_80804D40_chstoneballcontrol",
+     "func_80804DA0_chstoneballcontrol",
+     "chstoneballcontrol_entrypoint_5"
+    ],
+    "what": "stony team members: speed by difficulty, AI chase/kick, controller-driven mode, knock-back and spin states"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map ids: MAP_BB_MT_KICKBALL_STADIUM (0xBB) for the lobby/intro variant and the final warp (_gcgoto_entrypoint_1(0xBB, 4)), MAP_C6/C8/C9_MT_KICKBALL_* select difficulty 0..2, MAP_17F_MP_KICKBALL_1 selects mode 4 (multiplayer, player count from _gcstatusDll_entrypoint_11). Flags 0x5E/0x5F (rounds won), 0x667, 0x65A, 0x9CB. su/kickball entrypoints 2-19 throughout, _sumultiscore_entrypoint_2 (score table), _chintrotext_entrypoint_1(0x18AF), func_800FC6B0 (music jingles 0x10/0x16/0x17), _baattach_entrypoint_6. Ball kinds 0x155/0x1B8/0x29E spawned by func_80800210 and counted by func_80801638; kickers 0x1B6 spawned in func_80800F9C. Kicker init (func_808046C4) creates a controller reader func_800BD0DC(2) / func_800BD268 (core2/1E965B0) for human-controlled slots. Code comments in the decomp call ch/collballcontrol.c the 'Tooie twin' of this TU.",
+  "merge_with": [
+   "overlays/ch/collballcontrol.c",
+   "overlays/su/kickball.c"
+  ],
+  "rust_notes": "This TU and ch/collballcontrol.c are near copies (the decomp author ported functions between them). In Rust write one generic kickball implementation (controller, ball, kicker) parameterised by an arena config (Mayan vs Colosseum: positions, map ids, ball kinds, burst effects) and keep su/kickball as the shared rules module. Controller and ball states become enums; the per-round tables (D_80805010, D_80805038, D_80805088, D_8080509C) become const config. The kicker's human/AI switch is an enum Controller { Pad(index), Ai }.",
+  "asm_only_functions": [
+   "func_80800360_chstoneballcontrol",
+   "func_8080145C_chstoneballcontrol"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800360 (asm only) is in the message-handler slot of the controller's ActorInfo (D_808050D4), so it is the controller's on_message; func_8080145C (asm only) is called in controller states 4/7 and at init in map 0xBB, probably the per-frame match/score or camera update. Which ActorInfo getter (entrypoints 2-5) belongs to which kind is inferred: 2-4 are three consecutive 0x48-byte descriptors (the three ball kinds), 5 is the kicker. The speed helpers func_80800040..808000F4 read the kicker's difficulty byte and are placed with the kicker, unlike the colosseum batch which kept them with the controller; func_80800114/130 (table lookups) are placed with the controller without proof."
+ },
+ {
+  "tu": "overlays/ch/stonedartgunhead.c",
+  "summary": "A stone dart-gun head trap: a rotating stone head on a base prop that turns, aims at the player and fires stone darts (actor 0x123) with a fire sound; it can be destroyed by an egg/attack hit (message 0x40: crumble particles in four layers, rumble sound, despawn). The dart flies straight, expires after 150 units squared or on collision, and bursts.",
+  "suggested_name": "stone_dart_gun",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::stone_dart_gun",
+    "functions": [
+     "func_80800000_chstonedartgunhead",
+     "func_808000A8_chstonedartgunhead",
+     "func_808001B4_chstonedartgunhead",
+     "func_80800224_chstonedartgunhead",
+     "func_80800364_chstonedartgunhead",
+     "func_80800908_chstonedartgunhead",
+     "func_80800AA4_chstonedartgunhead",
+     "func_80800B6C_chstonedartgunhead",
+     "chstonedartgunhead_entrypoint_0"
+    ],
+    "what": "turret head: base lookup, rotation, state changes, firing, destruction, draw"
+   },
+   {
+    "module": "bt_game::actors::enemies::stone_dart_gun::dart",
+    "functions": [
+     "func_80800BE8_chstonedartgunhead",
+     "func_80800C28_chstonedartgunhead",
+     "func_80800D50_chstonedartgunhead",
+     "chstonedartgunhead_entrypoint_1"
+    ],
+    "what": "dart projectile: straight flight, timeout, collision, burst"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Init uses _gccubesearch_entrypoint_13/1(0x122) and _gspropctrl_entrypoint_12/13 to read the base prop's parameters (rotation speed, fire rate). func_801084B0(0x123) spawns the dart aimed at the player (func_8010D254 player position, pitch clamped to +-10). Message 0x40 -> func_80800908 (particles func_800BABB8/func_800BBCB8, sound 0x413, func_800FFAB0). subaddieDll_entrypoint_4 (collision on/off). Stone theme and 'stone' prefix shared with other MT actors (stonepillar, stoneball*); no map id is checked in the TU.",
+  "merge_with": [],
+  "rust_notes": "Turret state machine (states 3..10) as an enum; firing driven by an animation event (message 0x3D). The base prop parameters should be read once at spawn into the actor's config.",
+  "asm_only_functions": [
+   "func_80800364_chstonedartgunhead"
+  ],
+  "new_module_reason": "",
+  "open_questions": "World is inferred from the name only (no map id in the TU); the trap may also be used outside Mayahem Temple. func_80800364 (asm only, 0x5A4 bytes, between the state setter and the destruction function) is most likely the head's main update (turning, aiming, firing)."
+ },
+ {
+  "tu": "overlays/ch/stonepillar.c",
+  "summary": "A Mayahem Temple puzzle of numbered stone pillars: the pillars must be hit in order (message 0x3F); the current index is a 3-bit counter in flag 0x9CD, a hit pillar shakes and sinks by 200 units per step, a wrong order resets the puzzle, and a carried object (item slot 8/1) bounces along the pillars with sparkles. Completing the order sets per-pillar flags 0x65C+n and starts a cutscene into MAP_B9_MT_PRISON_COMPOUND.",
+  "suggested_name": "stone_pillar_puzzle",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::mayahem_temple::stone_pillars",
+    "functions": "all",
+    "what": "pillar puzzle actors (two ActorInfos): order counter, shake/sink, bouncing object, camera and cutscene"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map 0xB9 (MAP_B9_MT_PRISON_COMPOUND) in _glcutDll_entrypoint_6(0xB9, 0xB) and func_800EA05C() != 0xB9; flags 0x9CD (3-bit counter via func_800DA564/func_800DA7A8), 0x9D5..0x9D9, 0x65C+index; func_800D0B68/func_800D1218/func_800D1254(8, 1) (collectible registry: item 8/1 state and position); _capod_entrypoint_13 cameras; fxsparkle, fxgenlist, rumble func_80018820; model 0x19F variant gets a yaw offset per index (18 degrees), others 72-degree steps.",
+  "merge_with": [],
+  "rust_notes": "The puzzle state lives in game flags (counter 0x9CD plus done flags); keep it there through the progress module. Two actor kinds (pillar and the 0x19F variant) share the code; use one kind with a variant enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which item 'slot 8/1' is (a carried boulder/statue?) and in which map the pillars stand (the cutscene goes to the Prison Compound but may start there too) is not visible. Flags 0x9CD-0x9D9 and 0x65C are unnamed."
+ },
+ {
+  "tu": "overlays/ch/sunlightspell.c",
+  "summary": "Target of Mumbo's Oxygenate spell in Jolly Roger's Lagoon: when Mumbo casts on his pad (flag 0x9DE) a beam of sunlight is drawn from the sky's sun position down to this actor with su/mumbofx, grows, fades and finally sets FLAG_0E9_MAGIC_SUNLIGHT_OXYGENATED_WATER and the spell-done flag 0x9DF, plays a dialog and deletes itself.",
+  "suggested_name": "oxygenate_spell",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_pad::spells::oxygenate",
+    "functions": "all",
+    "what": "spell target actor: 9-state beam/grow/fade sequence, completion flags"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG_0E9_MAGIC_SUNLIGHT_OXYGENATED_WATER checked in init (delete if set) and set at the end; flags 0x9DE/0x9DF are the Mumbo cast/done flags also used by ch/gold/statue.c and bs/mum/cast.c; _chmumbopad_entrypoint_0(6) gives the pad id; su/mumbofx entrypoints 0-27 (spell ribbon), func_800BFFB4(0, 4, ..) reads the sun position from the sky (core2/1E995C0); dialog 0x1035; capod camera.",
+  "merge_with": [
+   "overlays/ch/mumbo/pad.c",
+   "overlays/su/mumbofx.c"
+  ],
+  "rust_notes": "Implements the shared MumboSpellTarget pattern (pad id, cast flag 0x9DE, done flag 0x9DF, mumbofx beam). The state numbers 1..9 map to a linear sequence enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The world comes from the flag name and the pad index 6 (between WW's 3 and TDL's 7/9); JRL's Mumbo spell is Oxygenate."
+ },
+ {
+  "tu": "overlays/ch/swampplatform.c",
+  "summary": "Target of a Mumbo Enlarge spell: small swamp platforms (props 0x28E) that Mumbo's spell (pad 8, flag 0x9DE) grows from scale 2 to 7 with a wobbling scale animation inside a mumbofx ribbon; at the end it spawns the spent Glowbo prop and sets flag 0x160 and the spell-done flag 0x9DF.",
+  "suggested_name": "enlarge_swamp_platform",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_pad::spells::enlarge_platform",
+    "functions": "all",
+    "what": "spell target: grow/wobble sequence for all matching platform props, completion flags"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags 0x9DE/0x9DF (Mumbo cast/done), 0x160 (platforms enlarged: init scale 7 when set); _chmumbopad_entrypoint_0(8); su/mumbofx entrypoints; _subaddiefind_entrypoint_4(0x28E, .., 5) and _gccubesearch_entrypoint_10(0x28E) for the platform props; _chglowbo_entrypoint_6 (spent glowbo, as in ch/gold/statue.c); message 0x4B with argument 8 starts the spell (same message as sunlightspell). Pad indices: 7 (dino/familysmall) and 9 (wumbawigwam) are TDL Enlarge targets, so pad 8 is very likely TDL too.",
+  "merge_with": [
+   "overlays/ch/mumbo/pad.c",
+   "overlays/su/mumbofx.c"
+  ],
+  "rust_notes": "Same MumboSpellTarget pattern as sunlightspell; the scale animation is a pure function of the mumbofx progress value.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World inferred from the Mumbo pad index ordering, not from a map id; flag 0x160 is unnamed."
+ },
+ {
+  "tu": "overlays/ch/swappy.c",
+  "summary": "'Swappy': an actor that exists only while Banjo and Kazooie are split up (party mode 2). It fades in, keeps solo Banjo out with a push-out field, and when a split-up character touches it (message 0x3E with the right ability bits) it asks the player for interaction 0x41 and waits until it is done; it emits a sparkle trail (chswappy_entrypoint_0, also used by ch/jamjarsdummy.c).",
+  "suggested_name": "swappy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::swappy",
+    "functions": "all",
+    "what": "split-up-only interaction point with fade, push-out, player interaction and sparkle trail"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_800F8B88() == 2 (party mode 'split up', core2/1ED2190) gates visibility and the sparkles; _plsu_entrypoint_1(10) finds solo Banjo (character 0xA) and _sudeflect_entrypoint_1 pushes him away; contact check func_800F64A4(player, 0x600) and func_800F55D0, then func_800F7CF4/func_800F7B9C(player, 0x41) (player interrupt helpers in 1ECE0B0); messages 0x16/0x17 show/hide with subaddiefade. chswappy_entrypoint_0 spawns particles with sprites 0x1D..0x20 and sound 0x9DE; caller ch/jamjarsdummy.c.",
+  "merge_with": [],
+  "rust_notes": "Small actor; the shared sparkle trail (entrypoint_0) should be a free function in the effects module so jamjarsdummy can call it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What the interaction 0x41 does (swap control to the other character? a Kazooie-only move?) is not visible here; the in-game identity of 'Swappy' is unconfirmed. The world is not checked in the TU."
+ },
+ {
+  "tu": "overlays/ch/swit.c",
+  "summary": "The generic switch library (chswitch): a family of reusable switch behaviours exposed as entrypoints - press/ground-pound switches, egg-hit switches, toggles with cooldown, timed switches that reset, flag-backed switches that open linked actors (message 7 to the target, set a game flag) - plus three collision-callback tables. Used by about 40 world-specific switch, door and machine overlays.",
+  "suggested_name": "switch",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::switch",
+    "functions": "all",
+    "what": "shared switch behaviours (init/update/message helpers) and collision callback tables"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from ~40 TUs across all worlds (ch/burgerstand, cablecar, factory/*, lava/*, mine/*, dino/switches, drawbridgeswites, perspexboxswit, witchy/shockpadswitch, ...), mostly entrypoints 7/8/9/10. Uses func_8008FCC8/func_8008FCF4 (player API: contact kind), func_800F7F98 (lock player), func_800DA298/func_800DA524/func_800DA544 (game flags), func_8010108C (send message 7 to the linked actor), gcaudiolist (switch sounds), _plsu_entrypoint_0/1 (split-up character checks).",
+  "merge_with": [],
+  "rust_notes": "Becomes a `Switch` component/trait with variants (Press, Toggle, Timed, Flagged, CharacterRestricted) instead of entrypoint tables; the per-world switch overlays become thin configs that pick a variant and a target. Entrypoints 0-2 return collision callback tables -> trait methods.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/talontorpedoboulder.c",
+  "summary": "A boulder that can only be smashed with the Talon Torpedo: on hit (message 0x40) it explodes (chexploder, debris particles, sound), sets its variant's game flag (0x3EF + variant, 5 variants) and optionally shows a camera shot; it is deleted on load once its flag is set.",
+  "suggested_name": "talon_torpedo_boulder",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::talon_torpedo_boulder",
+    "functions": "all",
+    "what": "breakable boulder: flag per variant, explosion, camera"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flag range 0x3EF..0x3F3 (func_808001CC: variant unk76>>7 minus 0x32), with FLAG_3F0_PHYSICAL_IoH_PineGrove_KazooieBoulderSmashed in that range; message 0x40 (projectile/attack hit) -> _chexploder_entrypoint_3, func_800BABB8 particles, subaddieaudioquick, _capod_entrypoint_13 for variants listed in D_80800314; message 0x90 -> chexploder debris. The name ties it to the Talon Torpedo move.",
+  "merge_with": [],
+  "rust_notes": "A BreakableProp config (flag base 0x3EF, variant count 5, required attack = talon torpedo) - the same generic breakable as ch/TalTorpWall.c and other boulders.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Only 0x3F0 (Pine Grove, Isle O' Hags) is named; the other variants may sit in other worlds, in which case world should be 'global'. The check that only a talon torpedo breaks it is not in this TU (probably in the ActorInfo hit mask)."
+ },
+ {
+  "tu": "overlays/ch/temple/bossdoor.c",
+  "summary": "Doors inside Targitzan's temple that open once enough jade statues have been broken (10 for variant 0, 20 for variant 1, collectible counter 5); while closed they explain the requirement in a dialog (0xF3A/0xF3B) when the jade-statue counter actor sends message 7, and are removed (with camera) on message 0x59.",
+  "suggested_name": "targitzan_temple_statue_door",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::interactables::targitzan_temple::statue_doors",
+    "functions": "all",
+    "what": "statue-count gated door built with chdoormake"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800D035C(5) (collectible registry counter 5 = jade statues, see ch/jadestatue.c which sends message 7 at 10 and 20) against 10/20; chdoormake entrypoints 3/5/8/9, chdoor_entrypoint_1 as default message handler, _subaddiedialog_entrypoint_11(0xF3A/0xF3B), capod.",
+  "merge_with": [
+   "overlays/ch/temple/lobbydoor.c"
+  ],
+  "rust_notes": "A Door config with an 'open when counter >= N' rule; N per variant becomes data.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The jade statue batch put ch/jadestatue.c in world::environments::mayahem_temple::jade_statues and asked to merge the temple doors there; here the doors are kept under interactables (role first). Decide one place."
+ },
+ {
+  "tu": "overlays/ch/temple/brokendoorpiece.c",
+  "summary": "A breakable piece of a door in the Mayahem Temple temple area: when hit (message 0x40) it explodes 400 units ahead and 100 lower, emits debris particles and a sound, and sets flag 0xC9.",
+  "suggested_name": "broken_door_piece",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::interactables::targitzan_temple::broken_door_piece",
+    "functions": "all",
+    "what": "breakable door piece: explosion, particles, sound, flag 0xC9"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Message 0x40 -> _chexploder_entrypoint_3, func_800BABB8 particles, _subaddieaudioquick_entrypoint_2, func_800DA544(0xC9). World from the overlay directory ch/temple (next to the Targitzan temple doors); flag 0xC9 is unnamed.",
+  "merge_with": [],
+  "rust_notes": "Another BreakableProp config (same generic as coderoomdoor/talontorpedoboulder).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag 0xC9 is unnamed and the exact location is not visible."
+ },
+ {
+  "tu": "overlays/ch/temple/internaldoor.c",
+  "summary": "The internal doors of Targitzan's temple: several variants (unk74_7 - 0x32) with an opening angle from a table, built with chdoormake; some variants start open unless the current map/entrance is 0x1B; on load (message 0x95) a linked prop/door id from a table is attached.",
+  "suggested_name": "targitzan_temple_internal_doors",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::interactables::targitzan_temple::internal_doors",
+    "functions": "all",
+    "what": "table-driven temple doors on top of chdoor/chdoormake"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "chdoormake entrypoints 3/5/7/8, chdoor entrypoints 0/1 as update/message base; tables D_8080020C (angles) and D_80800208 (link ids) indexed by variant; global D_8012762C == 0x1B (likely the entrance/exit id). World from the ch/temple directory.",
+  "merge_with": [],
+  "rust_notes": "Door configs as a const table per variant on the generic Door.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Meaning of D_8012762C (0x1B) is not resolved here."
+ },
+ {
+  "tu": "overlays/ch/temple/lobbydoor.c",
+  "summary": "The door from the Targitzan temple lobby to the boss: stays shut until 20 jade statues are broken and only opens for Banjo-Kazooie; in its second setup it shows a dialog (0xF50) and camera while Targitzan is not yet beaten (flag 0x36F), and in the first it can hand the player to first-person view with a camera when flag 0x6B8 is new.",
+  "suggested_name": "targitzan_temple_lobby_door",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::interactables::targitzan_temple::statue_doors",
+    "functions": "all",
+    "what": "statue-count and character gated boss door, intro dialog/camera"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800D035C(5) < 20 (jade statues), func_800F5410(0) != 1 (player 0 must be Banjo-Kazooie), flag 0x36F (set by statueboss.c on Targitzan's defeat), func_800EA090() selects setup 1/2, func_800C6E38(0x15), func_8009E958(), _bsfirstp_entrypoint_18 (first-person state), capod, func_800C9CD0 (delayed dialog 0xF50).",
+  "merge_with": [
+   "overlays/ch/temple/bossdoor.c"
+  ],
+  "rust_notes": "Same Door-with-requirements config as temple/bossdoor plus a character requirement.",
+  "asm_only_functions": [
+   "func_808000E4_chtemplelobbydoor",
+   "func_80800248_chtemplelobbydoor"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808000E4 (asm only) is called each frame before the chdoor update (probably the proximity/requirement check that triggers func_80800134's dialog); func_80800248 (asm only, last function) is probably the message handler. The jade_statues module of ch/jadestatue.c asked to merge these doors; see temple/bossdoor."
+ },
+ {
+  "tu": "overlays/ch/terryegg.c",
+  "summary": "Terry's eggs in Terrydactyland: four eggs (returned bits in flag 0x175, current egg in counter 0x361) that the player carries back to Terry's nest (MAP_113_TDL_TERRYS_NEST) with the Taxi Pack, their spline/nest drop-off points, Terry's dialog about them before he is beaten, and the hatching sequence with palette fade and explosion; four ActorInfos (egg and nest/hatch helpers).",
+  "suggested_name": "terry_eggs",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::terrydactyland::terry_eggs",
+    "functions": "all",
+    "what": "egg actors (taxi carry, drop-off, hatch), nest points, dialogs"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map 0x113 (MAP_113_TDL_TERRYS_NEST) in func_80800E0C; FLAG_0E5_PROGRESS_TDL_TERRY_DEFEATED gates dialog 0x180B/0x180C; su/baddie/taxi entrypoints 0/2/10/13/16 (Taxi Pack passengers); _plsu_entrypoint_3 + func_800F7BC8(player, 0x53) (split-up character interaction); flags 0x175 (4-bit returned mask), 0x361 (current egg), 0x16E+n, 0x143+variant; _glsplinefind_entrypoint_0(0x357) (spline start); subaddiepalette (fade 0x7BD->0x7BE), chexploder for the hatch; prop 0x3D7 drop-off points; gl/cutDll cutscene 0x33.",
+  "merge_with": [],
+  "rust_notes": "Egg progress lives in game flags; the egg kind uses the shared Taxi-passenger component (su/baddie/taxi). The four ActorInfos become four small kinds or one kind with a role enum.",
+  "asm_only_functions": [
+   "func_808005C4_chterryegg"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808005C4 (asm only, ~1 KB between the egg message handler and the hatch helper) is probably the egg's main update (taxi carry/hatch states). Whether the eggs belong under bosses::terry (dino/boss.c) or the TDL environment is a judgement call; the flag 0x143+variant reuse (named as a JRL doubloon) looks like an offset artefact and should be checked."
+ },
+ {
+  "tu": "overlays/ch/terryteeth.c",
+  "summary": "The rock 'teeth' barrier in front of the Terrydactyland entrance in Isle O' Hags: it is removed once world 4 (TDL) is opened by Jiggywiggy; when the world-opening sequence blows it up (message 0x90) it emits debris and sound and sets FLAG_396_PROGRESS_OPENED_WORLD_TDL.",
+  "suggested_name": "tdl_entrance_teeth",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entrances::terrydactyland",
+    "functions": "all",
+    "what": "world entrance barrier for TDL"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_396_PROGRESS_OPENED_WORLD_TDL set in init (if _sujiggy_entrypoint_20(4) says the world is open) and on destruction; func_800D3E40(0xB), _glcutDll_entrypoint_19(0x7E); message 7 -> chexploder; 0x90 -> chexploder debris, particles func_800BABB8, sound func_800C4AF0.",
+  "merge_with": [],
+  "rust_notes": "One WorldEntrance config (world = TDL, barrier explodes) next to the other world_entrances::* kinds.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/timetable.c",
+  "summary": "The train timetable board at Chuffy's stations: it tells the player where Chuffy is and, if this station is unlocked and Chuffy is available, offers to call the train; on 'yes' it sets the destination flag and starts the arrival cutscene. It also speaks when the player walks onto the tracks in front of it.",
+  "suggested_name": "train_timetable",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::transit::chuffy::timetable",
+    "functions": "all",
+    "what": "station board actor: station table, dialogs, call-train cutscene"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG_086_PROGRESS_DEFEATED_OLD_KING_COAL and FLAG_095_PROGRESS_MUMBO_MAGIC_LEVITATE_CHUFFY_RAISED gate the dialogs; MAP_12A_HP_ICE_TRAIN_STATION also needs FLAG_171_PHYSICAL_HFP_ChuffysEngineCooled; station table D_80800730 (map id, 'train here' flag, ..., unlock flag) with 11 entries; dialogs 0xCF3..0xD07; _glcutDll_entrypoint_0/7/10/16/22 (start cutscene to this map); _gccubesearch/_gspropctrl to place the track trigger boxes; gcdialogcamera.",
+  "merge_with": [],
+  "rust_notes": "The station table becomes a const array of Station { map, here_flag, unlock_flag }; Chuffy's location is derived from flags, so keep that query in the chuffy transit module (overlays/ch/uffycont.c).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Belongs under the same parent as ch/uffy.c / ch/uffycont.c (world::transit::chuffy) from earlier batches."
+ },
+ {
+  "tu": "overlays/ch/tiptup.c",
+  "summary": "Tiptup and his family in Jolly Roger's Lagoon: Tiptup (talks, dialog camera, sings/swims with bubbles), the egg that Kazooie has to hatch and the baby turtle that comes out, with the quest flags 0xBC/0xBD/0xBE, dialog lines 0xFF7..0x104F and the camera shots of the hatching; three ActorInfos (0x358, 0x359 and one more).",
+  "suggested_name": "tiptup",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::tiptup",
+    "functions": "all",
+    "what": "Tiptup NPC, egg and hatchling actors with the hatch quest"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG_26F_JIGGY_JRL_TIPTUP and jiggies.h JRL_TIPTUP name the quest in JRL; the TU uses flags 0xBC/0xBD/0xBE next to other JRL flags; _plsu_entrypoint_3 + func_800F7BC8(player, 0x53) (same split-up interaction as the Terry eggs - Kazooie's Hatch), _subaddiefind_entrypoint_2(0x358/0x359) to link the three actors, subaddiesect (sections), su/baddie/dialog, gcdialogcamera, capod 2/3/6/7/8/20, chbadshad (shadow).",
+  "merge_with": [],
+  "rust_notes": "Three cooperating actor kinds linked by actor search; replace the global search by explicit ActorId links set at spawn. Quest progress is in game flags.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which of the three ActorInfos is Tiptup, egg or baby is inferred (D_80801490 = actor 0x359, model 0x2BA). Flags 0xBC-0xBE are unnamed. func_80800D78 has an empty switch in the decomp (likely a decompilation gap)."
+ },
+ {
+  "tu": "overlays/ch/tnt/blockage.c",
+  "summary": "Rubble blockages in Glitter Gulch Mine that the Detonator transformation blows up: each variant links to a nearby TNT detonator actor; when the detonator fires (message 5) it explodes, on destruction (message 0x90) it emits debris, sets its flag (0x7E + variant, e.g. Canary Cave entrance cleared) and disappears.",
+  "suggested_name": "tnt_blockage",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::tnt::targets",
+    "functions": "all",
+    "what": "detonator target: rubble blockage with per-variant flag"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flag 0x4C + (unk76>>7) gives 0x7E for variant 0x32 = FLAG_07E_PHYSICAL_GGM_CanaryCaveEntranceCleared; _chtntdetonator_entrypoint_1 (link to detonator 0x149 or delete if flag set); chexploder 3/6/12/13/15, func_800BABB8 debris, func_800C4AF0 sound.",
+  "merge_with": [
+   "overlays/ch/tnt/hut.c",
+   "overlays/ch/tnt/minecelldoor.c"
+  ],
+  "rust_notes": "blockage, hut and minecelldoor are the same 'detonator target' behaviour with different flag/effect parameters -> one kind with a config table.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/tnt/box.c",
+  "summary": "A TNT box baddie: it pops open when the player comes within range (or when steered through su/baddie/joy), throws a lit TNT stick (actor 0x200) on a ballistic arc at the player, and explodes with light, particles, rumble and player damage when hit (message 0x40); the thrown stick spins, explodes on ground contact and damages the player nearby.",
+  "suggested_name": "tnt_box",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::tnt_box",
+    "functions": "all",
+    "what": "TNT box thrower and its thrown TNT stick (two ActorInfos)"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Spawns 0x200 with a ballistic launch (sqrt(range^2*3800/(range+height)), gravity -3800); explosion: func_800BBCB8 emitters, func_800C8A98/C8CB8/C8E54/C8E84 (point light, core2/1EA1DA0) faded by chlightfader, func_800E1610 screen shake, func_80018820 rumble, func_800F7A7C / func_80090494 player damage; func_8010C9B0 player-in-radius trigger; _subaddiejoy_entrypoint_6 alternative trigger. The tnt directory groups it with the GGM detonator targets.",
+  "merge_with": [],
+  "rust_notes": "Two kinds: thrower (states idle/pop) and projectile (spin, ground hit). The ballistic launch formula is a pure helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "No map id is checked, so the world is a guess from the tnt directory (GGM Ordnance Storage); it may also be used elsewhere. The meaning of the 'steering' bit (unk64 bit 29 -> subaddiejoy) is unclear."
+ },
+ {
+  "tu": "overlays/ch/tnt/detonator.c",
+  "summary": "The TNT charge/detonator that the Detonator transformation triggers in Glitter Gulch Mine: when the player is the Detonator (transformation 0xF) close to it, it signals the player (interaction 0x42); on message 5 it shows the linked target with a camera shot (per target kind/variant), counts down with a flashing glow, explodes with particles, shake and rumble, and sends message 5 to the linked target (blockage, hut, mine cell door). Entrypoint 1 is the link helper the targets call.",
+  "suggested_name": "tnt_detonator",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::tnt::detonator",
+    "functions": "all",
+    "what": "detonator charge actor and the target-link helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8010D278() == 15 (TRANSFORM_F_DETONATOR); func_800904F4(0x42, marker) player interaction; target kinds 0x145/0x14A/0x14B with camera table D_80800790 and _subaddiefind_entrypoint_2(0x2A3); func_8010108C(target, 5); chtntdetonator_entrypoint_1 is called by ch/tnt/blockage.c, ch/tnt/hut.c and ch/tnt/minecelldoor.c and links the nearest 0x149 within 800 units; glow sprite func_800D674C(0x9C6) drawn in func_80800148.",
+  "merge_with": [],
+  "rust_notes": "Detonator links to its target by ActorId set at spawn instead of a radius search each load. Countdown and explosion as states; the camera shot per target becomes data on the target.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The batch that classified overlays/bs/tnt.c and bs/tntswim.c gave the Detonator form the world grunty_industries; the Detonator is Humba's Glitter Gulch Mine transformation (this TU and tnt/blockage use GGM flags)."
+ },
+ {
+  "tu": "overlays/ch/tnt/hut.c",
+  "summary": "A hut in Glitter Gulch Mine that the Detonator blows up: linked to a TNT detonator, it explodes on message 5, emits debris on destruction (message 0x90), plays a big explosion sound and sets flag 0x84.",
+  "suggested_name": "tnt_hut",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::tnt::targets",
+    "functions": "all",
+    "what": "detonator target: explodable hut (flag 0x84)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chtntdetonator_entrypoint_1(actor, 0x84), func_800DA544(0x84), chexploder 3/10/12/13, func_800BABB8 debris, func_800C4104(0x43F) sound; same structure as tnt/blockage.c.",
+  "merge_with": [
+   "overlays/ch/tnt/blockage.c",
+   "overlays/ch/tnt/minecelldoor.c"
+  ],
+  "rust_notes": "Config row of the shared detonator-target kind.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag 0x84 is unnamed; which hut it is (e.g. the one hiding a jiggy) is not visible."
+ }
+]

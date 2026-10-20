@@ -1,0 +1,627 @@
+[
+ {
+  "tu": "overlays/ch/mole/hill.c",
+  "summary": "The molehill half of the move-teaching mole (the hill the mole pops out of). It spawns the mole actor 0x18F on top of itself, runs a hill state machine (idle, wait for the player to stand in front and face it, forced 'walk to' of the player, hand-over to the mole), plays dig/step sounds keyed to the hill's animations, raises/lowers its animated texture and forwards state changes to the mole (ch/mole/y). It also exposes the hill state and a shared int slot to su/mole, the per-world teaching logic.",
+  "suggested_name": "mole_hill",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::hill",
+    "functions": "all",
+    "what": "Molehill actor: spawn/link of mole 0x18F (entrypoint_0), mode setter (entrypoint_1) and anim-state setter (entrypoint_2) that forward to the mole, 'is teaching state' query (entrypoint_3), int slot get/set (entrypoints 4/5), player approach/facing test and forced walk-to, animation sound cues, animated-texture rise/fall, message handler, ActorInfo (entrypoint_6)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "chmolehill_entrypoint_0 spawns actor 0x18F with func_801084B0 (core2/1EE1510 actor_spawn) and links both actors through +0x3C, then calls _chmoley_entrypoint_1. Callers: overlays/su/mole.c uses _chmolehill_entrypoint_1/3/4 and ch/mole/y.c uses entrypoints 1/2/5; su/mole itself is called by every ch/mole/_<world>.c (_cuckoo, _factory, _hailfire, _lagoon, _maya, _mine, _overworld, _prehist, _witchy) and _training, so the pair is used in all worlds. func_80800000 tests func_8010CAC0(pos,0x87) and the player's yaw vs the hill yaw +-5 deg (core2/1EE5DF0 actor_player_sensing); func_8080058C drives the player with func_8008F8B0/8D8/904/938/990 (core2/1E691A0 player api, forced walk to a point 150 units in front). func_80800884 animates the hill with func_800DBE60 (core2/1EB52C0 model animated textures). Animation ids 0x229..0x22E with sound cues via su/baddie/audioquick. No map ids are checked.",
+  "merge_with": [
+   "overlays/ch/mole/y.c",
+   "overlays/su/mole.c"
+  ],
+  "rust_notes": "Hill and mole are two actor kinds of one NPC; the +0x3C cross links become ActorId fields. unk79_4 (teaching mode, set by su/mole) and unk70_10 (anim state 1..13) become two enums; entrypoints 1/2 become methods on the hill that also update the mole. The int slot behind entrypoints 4/5 (func_80100094 slot 0) is a typed field read by su/mole. The forced walk uses the player-api facade, which becomes Player::walk_to().",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which character this is (Jamjars in his silos vs. Bottles) is not proven from the code; su/mole spends a counter through func_800D035C (core2/1EA9160) and checks ability flags (core2/1EA0690), which fits Jamjars charging notes for moves. The meaning of the 0x87 argument of func_8010CAC0 is not checked."
+ },
+ {
+  "tu": "overlays/ch/mole/y.c",
+  "summary": "The mole that pops out of the molehill (actor 0x18F, spawned by ch/mole/hill). It plays the emerge, talk, idle and hide animations, sets eye/mouth expression via su/expression, plays the teaching music track 0x3A while in state 5, sound cues per animation, and hands state changes back to the hill. Dialog messages 0x2E-0x30 are forwarded to the hill's message target.",
+  "suggested_name": "mole",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::body",
+    "functions": "all",
+    "what": "Mole actor: message handler (dialog forward to hill, dialog camera 0x52), draw with model-part visibility (func_800DF744 parts 3..8), animation-finished tests, main update (teaching mode switch + anim state script, random idle choice, dialog 0xDBD), expression setup/teardown, mode setter (entrypoint_0), anim-state setter with music 0x3A on/off (entrypoint_1), ActorInfo (entrypoint_2)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller is ch/mole/hill.c (_chmoley_entrypoint_0/1). func_80800274 calls _chmolehill_entrypoint_1/2 on the hill linked through +0x3C, _subaddiedialog_entrypoint_11(..,0xDBD,..) and random state choice via func_800DC298 (core2/1EB5980 rng). chmoley_entrypoint_1 starts/stops music 0x3A through func_800FCAE0/func_800FCA90 (core2/1ED4E30 music track manager) on entering/leaving state 5. func_808000AC toggles model parts with func_800DF744 (core2/1EB5E70 model render). Animation ids 0x2BB..0x2C9.",
+  "merge_with": [
+   "overlays/ch/mole/hill.c",
+   "overlays/su/mole.c"
+  ],
+  "rust_notes": "Second actor kind of the mole NPC module; state machine bits unk79_4/unk70_10 -> enums shared with the hill. The animation-time sound cue tables (D_80800A90.. D_80800C00) become const arrays of (anim, time, sfx). The music on/off pair is a scoped 'teaching jingle' and can be an RAII-like guard in Rust. The as1 data-table hack D_exp_func_80800274_chmoley is a matching artefact.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Same identity question as ch/mole/hill (Jamjars or Bottles)."
+ },
+ {
+  "tu": "overlays/ch/monsterinterior.c",
+  "summary": "The 'Chompa's Belly' shooting minigame in Terrydactyland (map 0x123, jiggy 0x2E) and its multiplayer variant. A controller actor runs the 60-second game (intro dialogs, start, timer, scoring, best score record 0x85, jiggy at >= 75 points, replay/quit menu via gc/frontend) and spawns the targets: ulcers of three sizes (actors 0x452..0x454) that rise out of the stomach floor, move along routes or are steered by a player (shared-joy multiplayer), and give 1-3 points when shot.",
+  "suggested_name": "chompas_belly",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::chompas_belly",
+    "functions": [
+     "chmonsterinterior_entrypoint_0",
+     "chmonsterinterior_entrypoint_1",
+     "chmonsterinterior_entrypoint_2",
+     "chmonsterinterior_entrypoint_3",
+     "chmonsterinterior_entrypoint_4",
+     "func_8080003C_chmonsterinterior",
+     "func_808000BC_chmonsterinterior",
+     "func_808002D4_chmonsterinterior",
+     "func_8080060C_chmonsterinterior",
+     "func_8080068C_chmonsterinterior",
+     "func_8080078C_chmonsterinterior",
+     "func_808009C0_chmonsterinterior",
+     "func_80800A44_chmonsterinterior",
+     "func_80800C38_chmonsterinterior",
+     "func_80801050_chmonsterinterior"
+    ],
+    "what": "Controller: ActorInfo getters (entrypoints 0-4), init/free with su/bgame sub-game set-up, update (countdown, random ulcer size, results), game start for all players (timer 60 s, HUD item 0xF7), dialog callbacks (0x17F2/0x17F3/0xCEB/0xCEC/0x17FA...), result evaluation (record 0x85, threshold 75, jiggy 0x2E via func_800D1000), ulcer spawn on message 0x3D, message handler"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::chompas_belly::multiplayer",
+    "functions": [
+     "func_80800DA4_chmonsterinterior",
+     "func_80800E0C_chmonsterinterior",
+     "func_8080101C_chmonsterinterior",
+     "func_80801114_chmonsterinterior",
+     "func_80801180_chmonsterinterior",
+     "func_808011BC_chmonsterinterior"
+    ],
+    "what": "Multiplayer mode: su/multiscore set-up for up to 8 players, per-player score add, ranking with insertion sort and tie detection, winner/draw dialogs 0x17F8/0x17F9"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::chompas_belly::ulcer",
+    "functions": [
+     "func_80800BC8_chmonsterinterior",
+     "func_808013D0_chmonsterinterior",
+     "func_808014E8_chmonsterinterior",
+     "func_808017E8_chmonsterinterior",
+     "func_808017F0_chmonsterinterior",
+     "func_80801930_chmonsterinterior",
+     "func_80801ADC_chmonsterinterior",
+     "func_80801B7C_chmonsterinterior",
+     "func_80801C1C_chmonsterinterior",
+     "func_80801C78_chmonsterinterior"
+    ],
+    "what": "Ulcer target actor: model by size and mode, init (sink 250, random speed/lifetime per size), rise / move (route or player-steered) / sink states, hit handler (particles, points 1-3, score popup via ch/scorepoints), shared animation slot messages"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8080078C warps with _gcgoto_entrypoint_1(0x123,1) = MAP_123_TDL_INSIDE_CHOMPA_BELLY; func_800D1000(0x2E,1,..) and func_800D0A9C(0x2E,1) use jiggy TDL_CHOMPAS_BELLY (include/jiggies.h). Record id 0x85 through func_800D2054/func_800D211C (core2/1EAB8B0 minigame records), HUD item 0xF7 through func_800D2498 (core2/1EABAC0). func_800D3948/func_800D395C (core2/1EAD060 session game mode) switch to multiplayer (maps.h has MAP_183_MP_CHOMPAS_BELLY); multiplayer uses su/multiscore and su/baddie/multi and _gcstatusDll_entrypoint_11 (player count). Spawn: func_80108528(param+0x452, ..) in func_80800A44; the target's hit handler func_80801930 calls _chscorepoints_entrypoint_2 and adds D_80801E50[size] to the score. No callers from other TUs (all through ActorInfo).",
+  "merge_with": [],
+  "rust_notes": "Three actor kinds in one minigame module; the ActorInfo getters become trait impls. Controller state (unk70_10) and dialog ids become enums; the score/target/text fields in the func_80100094 slot become a ChompasBellyGame struct. Single- and multiplayer share the controller, so model the mode as an enum field rather than two kinds. Ulcer size tables (speeds 500-600/350-450/200-300, lifetimes 2.5-4.5 s, points D_80801E50) become const arrays.",
+  "asm_only_functions": [
+   "func_808002D4_chmonsterinterior",
+   "func_80800E0C_chmonsterinterior"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808002D4 and func_80800E0C are asm only. By position and callers, func_808002D4 (between the SP update and the free function) is probably the draw or a second update branch of the controller; func_80800E0C (right after the multiplayer init) is probably the multiplayer update loop (it must call the unresolved _sumultiscore_entrypoint_4 neighbours). Which of the five ActorInfos (entrypoints 0-4) belongs to which kind (controller SP/MP, three ulcer sizes) is not checked."
+ },
+ {
+  "tu": "overlays/ch/mricecube.c",
+  "summary": "George, the ice cube in Hailfire Peaks. He talks to the player and, when hit, is knocked away, slides, falls 8000 units and triggers the cutscene on the Lava Side (map 0x127, cut 0x49); on the Lava Side he drops into the lava, spawns steam particles, melts while fading out and sets flag 0x31B (HFP lava pool cooled).",
+  "suggested_name": "george_ice_cube",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::george_ice_cube",
+    "functions": "all",
+    "what": "George actor: init (first-time-talk flag 0x1C9, cutscene variant, despawn once 0x31B is set), state machine (idle talk, hit slide, fall, drop into lava, melt + steam), message handler (dialog, hit 0x40 with player reaction, cutscene 0x49 on map 0x127, dialog camera), draw, sound helpers, ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8080000C checks FLAG_1C9_FTT_CCL_GEORGE_ICE_CUBE (gameflags.h names it CCL, but the rest is HFP) and FLAG_31B_PROGRESS_HFP_WATER_COOLED; func_808000AC sets 0x31B with func_800DA544 and calls _glcutDll_entrypoint_6(0x127,0x49) / _glcutDll_entrypoint_17; func_8080050C tests func_800EA05C()==0x127 (MAP_127_HP_LAVA_SIDE). Dialog 0x13CC, steam particles through func_800BBCB8 (core2/1E93440), landing sound func_800C4AF0 (core2/1E9A960), message 0x439 broadcast via func_80101180.",
+  "merge_with": [],
+  "rust_notes": "State byte unk70_10 -> enum (Idle, Talk, Hit, Slide, Fall, Land, Melt). The fall/melt numbers (gravity 800/s, 8000 drop, landing height 600, 4 s melt) become constants. ch/mrsicecube is his wife Mildred; they share no code, so separate modules.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The FTT flag name says CCL; probably a naming slip in gameflags.h."
+ },
+ {
+  "tu": "overlays/ch/mrsboggy.c",
+  "summary": "Mrs. Boggy in Witchyworld, who wants her three children (Moggy, Soggy, Groggy) back/fed. She walks a spline path, talks to the player (dialog sets, camera pod), counts the returned children in a 3-bit counter (flag 0x8C), and when all three are done gives jiggy 0x1B WW_MRS_BOGGY, sets 0x1CD and clears the per-child flags 0xB8..0xBA.",
+  "suggested_name": "mrs_boggy",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mrs_boggy",
+    "functions": "all",
+    "what": "Mrs. Boggy actor: ActorInfo (D_80800AD8, entrypoint_0), init (counter 0x8C, done flag 0x1CD), path walking (spline 0x357), update/dialog script, expressions, deflect, message handler (dialog end, child arrival 0x31, camera pod 0x57, query 0xB8), reward (jiggy 0x1B), dialog-camera helpers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_808005D8 gives func_800D1000(0x1B,1,..) = jiggy WW_MRS_BOGGY (jiggies.h) and sets flag 0x1CD, clears 0xB8/0xB9/0xBA/0x8B; func_8080000C and the message handler read func_800DA980(0x8C,3) == 3 (3-bit counter, core2/1EB3750 game flags). The path comes from _glsplinefind_entrypoint_0(0x357,..) and core2/1EDED00 path follower. She finds actor 0x142 with _subaddiefind_entrypoint_2 (another Boggy family actor). Dialogs 0x109B..0x109E; camera pod through ca/pod and gc/dialog/camera.",
+  "merge_with": [
+   "overlays/ch/mrsboggyhome.c"
+  ],
+  "rust_notes": "The camera-pod helper triple (func_808007CC / func_80800878 / func_80800910, a small 0..3 state in actorData[4]) is the same pattern as in ch/nicecavemen and ch/newmumbo; it should become one shared DialogCameraPod helper in subsystems::dialog. The 3-bit flag counter becomes a typed progress counter.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor 0x142 is probably one of the Boggy children or Boggy himself; not checked. That the 3-bit counter 0x8C and flags 0xB8..0xBA stand for the three children is inferred from the count and the jiggy, not from flag names (all FLAG_*_UNK)."
+ },
+ {
+  "tu": "overlays/ch/mrsboggyhome.c",
+  "summary": "Mrs. Boggy at home: a small talking variant that only exists once the Witchyworld quest is done (flag 0x1CD). It stands, deflects the player, shows expressions and runs a proximity dialog set.",
+  "suggested_name": "mrs_boggy_home",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mrs_boggy::home",
+    "functions": "all",
+    "what": "Home variant: ActorInfo, init (despawn unless 0x1CD, cutscene state), update (deflect, expression, proximity dialog), expression setup/teardown, message handler"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080000C deletes the actor unless func_800DA298(0x1CD) is set (the flag ch/mrsboggy sets when giving jiggy 0x1B) and switches to state 3 inside a cutscene (_glcutDll_entrypoint_20). Uses su/deflect, su/expression and su/baddie/dialog only. No map id check.",
+  "merge_with": [
+   "overlays/ch/mrsboggy.c"
+  ],
+  "rust_notes": "A second, simpler actor kind of the Mrs. Boggy module; mostly data (dialog table D_80800238/D_808001B0).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The world is inferred: the Boggy family lives in his igloo in Hailfire Peaks, but the TU checks no map id. It could also be another location."
+ },
+ {
+  "tu": "overlays/ch/mrsicecube.c",
+  "summary": "Ice cubes in Hailfire Peaks that encase another actor or prop (found by kind or by cube search, table D_80800910 per variant). The cube holds the trapped actor in place (following its bone 3), absorbs hits and on destruction releases the actor with a bounce, ice-shatter particles and sound. Variant 0 is Mildred, the big talking ice cube; destroying her sets flag 0x378 (killed Mildred).",
+  "suggested_name": "ice_cube_container",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::ice_cube",
+    "functions": "all",
+    "what": "Ice cube actor (2 ActorInfos): init (variant from marker, Mildred FTT flag 0x1C5 / killed flag 0x378), update (talk, hit reaction, linked actor follow), message handler (dialog, hit 0x40 with health via su/baddie/Dll, dialog camera, load 0x95 = find and capture the contained actor), draw (also draws the contained actor), capture by kind or by cube search, release with ch/bounce, shatter effects"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800018 checks FLAG_1C5 (FTT) and FLAG_378_PHYSICAL_HFP_KilledMildred; func_808006C4 sets 0x378 for variant 0 and plays dialog 0x12D3. Capture: func_80800508 uses _subaddiefind_entrypoint_0 (kind 0x1F4) or _gccubesearch_entrypoint_6 + _subaddiefind_entrypoint_12, then disables the target (func_8010A570/A624, func_80103110) and links it via su/baddie/link; release re-enables it and calls _chbounce_entrypoint_5. Effects: func_800BBCB8 (core2/1E93440), func_801094E0 (core2/1EE27C0).",
+  "merge_with": [],
+  "rust_notes": "Container pattern: a Captured(ActorId) link plus a release() that restores the target's flags; the per-variant capture table becomes a const array of (kind_or_prop_id, bounce_type). Mildred is a named variant with dialog and a progress flag; keep her as data, not a separate type. ch/mricecube (George) is the matching husband but shares no code.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the non-zero variants are used outside Hailfire Peaks is not checked (no map id in the TU). The role could also be enemies::mildred if Mildred is treated as a mini-boss."
+ },
+ {
+  "tu": "overlays/ch/mrtannoy.c",
+  "summary": "The Grunty Industries tannoy (PA loudspeaker) jingle: one helper that plays sound 0x3E9 and schedules a second, lower-pitched copy 0.2 s later. Fourteen Grunty Industries TUs call it before their announcements.",
+  "suggested_name": "tannoy",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::tannoy",
+    "functions": "all",
+    "what": "play_tannoy_chime(): sfx 0x3E9 now (pitch 0.75) and again after 0.2 s (pitch 0.58) through the timed-function queue"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "chmrtannoy_entrypoint_0 calls func_800C3FC0(0x3E9,0.75,0x7FFF) (core2/1E9A960 sfx source) and func_800C9BB4(0.2,0x3E9,0.58,0x7FFF) (core2/1EA1DA0 timed functions). Callers: ch/clinker, ch/dumbwaiterlift, ch/factory/{btwmdoor,crusher,empspell,lobbydoor,magnet,robot,sparkroom,twinklies}, ch/toxicroombits, ch/toxicroomprops, ch/trashcompactor, gc/sectionskip, all Grunty Industries content.",
+  "merge_with": [],
+  "rust_notes": "A free function (or a const SoundCue sequence) in the GI environment module; the overlay call becomes a direct call. No state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mumbo/healspell.c",
+  "summary": "The visual and scripted part of Mumbo's 'heal' spell. When Mumbo casts on the pad (flag 0x9DE) it runs a sequence of sumumbofx sparkle/particle phases around itself, consumes the Glowbo effect (ch/glowbo) and, on a later cutscene (map 0x121, cut 0x71), aims the healing beam at actor 0x52D (the sick dinosaur of ch/dino/familysick), then sets 0x9DF and 0x15E and clears 0x9DE.",
+  "suggested_name": "heal_spell",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::mumbo::spells::heal",
+    "functions": "all",
+    "what": "Heal-spell effect actor: init (despawn when 0x15E is set on map 0x155 or 0x189 is unset), phase update (cast, glow, fade, beam to 0x52D), phase setter with sumumbofx calls and flag updates, particle colours, message handler (0x4B start, 0xB, cutscene 0x49/0x71), position query, ActorInfo"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000 checks flags 0x15E/0x189 and func_800EA05C()==0x155 (MAP_155_IOH_CLIFF_TOP). func_80800450 uses _chmumbopad_entrypoint_0(0x10) (pad index 16 = Cliff Top in ch/mumbo/pad), _sumumbofx_* (overlays/su/mumbofx.c), _chglowbo_entrypoint_6, _glcutDll_entrypoint_6(0x121,0x71) and sets 0x9DF/0x15E; bs/mum/cast.c sets 0x9DE and waits for 0x9DF, matching the cast handshake. Actor 0x52D is only referenced by ch/dino/familysick.c and ch/dino/familymother.c, and familysick checks map 0x121.",
+  "merge_with": [
+   "overlays/su/mumbofx.c"
+  ],
+  "rust_notes": "All Mumbo spell overlays (healspell, lifeforcespell, sunlightspell, factory/empspell, gold/statue...) talk to the pad through the same 0x9DE/0x9DF flag handshake and use su/mumbofx; model them as impls of a MumboSpell trait under transformations::mumbo::spells. The phase list (states 1..11) becomes an enum with a table of (effect call, duration).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The world is unclear: the pad index (16) and the map check point to Isle o' Hags Cliff Top (map 0x155), while the beam target 0x52D lives in the Terrydactyland dino family TUs and the cutscene map 0x121 is named INSIDE_CHUFFY_WAGON in maps.h. Probably one spell actor shared by two scripted uses; 'global' was chosen for that reason."
+ },
+ {
+  "tu": "overlays/ch/mumbo/pad.c",
+  "summary": "The Mumbo pad. One actor kind for all 17 pads: it works out its index from the map id (and marker variant), sets its model, hides when its job is done (per-pad flag table), shows the tutorial text, and when Mumbo stands on it and presses the cast button checks the per-pad preconditions (game flags) and lets bs/mum cast, then sends the 'spell cast' message to the pad's target actor (golden Goliath statue, power hut, sunlight, EMP, etc.). entrypoint_0 maps a pad index to the spell target id for the spell overlays.",
+  "suggested_name": "mumbo_pad",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_pad",
+    "functions": "all",
+    "what": "Pad actor: pad index -> spell-id table (entrypoint_0, used by 12 spell TUs), prop link, 'already used' tests (flag tables D_808010C8/D_808010EC, special cases 0x358/0x359 and 0x1CA), init per map, update/fade, message handler (0x91 stand on pad, 0x32 cast, 0xBB reset, tutorial 0x11DE), cast start via player api, target message per pad (func_80101180 to actors 0x337..0x4D8), precondition dialogs, ActorInfo D_80801110 (entrypoint_1)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800140 maps map ids 0xD7, 0xC7, 0xB8 (MT), 0xE6, 0xD6 (WW, two pads), 0x1A7 (JRL), 0x118, 0x112 (TDL, two pads), 0x107, 0x10B (GI), 0x136 (CCL), 0x128 (HFP icy side, three variants), 0x155 (IoH Cliff Top) to pad indices 0..16. func_808008CC requires func_800F5410(player)==0xD (Mumbo) and checks the flag 0x9DE handshake shared with bs/mum/cast.c and the spell TUs. Callers of _chmumbopad_entrypoint_0: ch/crusherboulder, ch/dino/familysmall, ch/factory/empspell, ch/factory/magnet, ch/gold/statue, ch/lifeforcespell, ch/mumbo/healspell, ch/powerhut, ch/sunlightspell, ch/swampplatform, ch/uffy, ch/wumbawigwam. Tutorial via _chintrotext_entrypoint_1(0x18BD,..).",
+  "merge_with": [],
+  "rust_notes": "The map-id switch and the three per-pad tables (spell id, done flag, target actor id + message) become one const PadDef array indexed by an enum MumboPad. The per-pad preconditions in func_808008CC are a match on that enum. entrypoint_0 becomes MumboPad::spell_id(). The as1 data-table workaround in the TU is a matching artefact; the real ActorInfo is D_80801110.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "maps.h names 0xD7 GGM_TRAIN_STATION and 0xE6 WW_STAR_SPINNER; pad indices 0 and 3 may therefore be named after the wrong maps. The meaning of each target actor id (0x337, 0x39C, 0x39D, 0x297, 0x292, 0x28E, 0x28D, 0x3EE, 0x3F5, 0x40E, 0x346, 0x45A, 0x457, 0x4D8) was not resolved."
+ },
+ {
+  "tu": "overlays/ch/mumbo/padstatue.c",
+  "summary": "A breakable statue next to a Mumbo pad: an otherwise static prop that, when hit (message 0x40), explodes into pieces through ch/exploder with a particle burst and a sound.",
+  "suggested_name": "mumbo_pad_statue",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_pad::statue",
+    "functions": "all",
+    "what": "Statue actor: empty update, hit handler (exploder pieces, particles, sound), ActorInfo"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_80800008 handles only message 0x40 (hit) with _chexploder_entrypoint_3(actor,pos,0xC), func_800BABB8 (core2/1E93440 particle emitter) and func_800C4AF0 (core2/1E9A960 sfx). The update func_80800000 is empty. No flags or map ids; the name is the only link to the Mumbo pad.",
+  "merge_with": [
+   "overlays/ch/mumbo/pad.c"
+  ],
+  "rust_notes": "Data-only breakable (exploder kind 0xC, particle set D_808000A0, sound D_8080010C); a generic Breakable actor with parameters would cover it and ch/mumbo/skullfakearchpanellava.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Where the statue stands and whether it sets any progress is not visible (no flag write). It may be a decoration at a specific pad rather than part of the pad itself."
+ },
+ {
+  "tu": "overlays/ch/mumbo/skullfakearchpanellava.c",
+  "summary": "The fake wall panel inside Mumbo's skull in Hailfire Peaks (map 0x134) and Jolly Roger's Lagoon (map 0xEF). When hit it explodes (ch/exploder, particles, sound) and sets the map's 'Mumbo's skull wall smashed' flag (0x39C HFP / 0x39D JRL); it does not spawn again once the flag is set. A second ActorInfo (entrypoint_1) is a helper prop that only snaps a vector.",
+  "suggested_name": "mumbo_skull_fake_wall",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_skull::fake_wall",
+    "functions": "all",
+    "what": "Map -> flag lookup, init (despawn if smashed), hit handler (explode, set flag), second prop kind update, two ActorInfos"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800000 returns 0x39C for map 0x134 (MAP_134_HP_MUMBO) and 0x39D for map 0xEF (MAP_EF_JRL_MUMBO); gameflags.h: FLAG_39C_PHYSICAL_HFP_MumbosSkullWallSmashed, FLAG_39D_PHYSICAL_JRL_MumbosSkullWallSmashed. Hit handler: _chexploder_entrypoint_3, func_800BABB8, func_800C4AF0, func_800DA544(flag).",
+  "merge_with": [
+   "overlays/ch/mumbo/skulls.c"
+  ],
+  "rust_notes": "A generic breakable with a per-map progress flag (const table map -> flag). func_8080012C only calls func_800EFD24 on actor+4 (likely a vector zero/snap) and may disappear.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The role of the second ActorInfo (entrypoint_1 with update func_8080012C) is not known; maybe the arch piece left after the panel is gone."
+ },
+ {
+  "tu": "overlays/ch/mumbo/skulls.c",
+  "summary": "Decorative skulls around Mumbo's skull hut: one actor kind that picks its model from a table by marker variant (0x32+n), marks itself with target class 1 and is otherwise inert.",
+  "suggested_name": "mumbo_skull_decor",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_skull::decor",
+    "functions": "all",
+    "what": "ActorInfo, init (target class 1), empty update, load message 0x95 (set model by variant, func_8010A63C)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080007C sets the model with func_80103140(actor, D_80800108[variant-0x32], 0) (core2/1EDCA30 model resources); func_8080000C calls func_8010A800(actor,1) (core2/1EE4020 marker target classes). No flags, no map ids.",
+  "merge_with": [
+   "overlays/ch/mumbo/skullfakearchpanellava.c"
+  ],
+  "rust_notes": "Pure data: a prop kind with a variant -> model table; in Rust a static prop definition, not a behaviour.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether these are the skulls on Mumbo's hut or skull props in other places is inferred from the name only."
+ },
+ {
+  "tu": "overlays/ch/musicmenu.c",
+  "summary": "The jukebox in Jolly's bar (Jolly Roger's Lagoon): available when the JUKEBOX cheat is active and flag 0xC0 is set. The player is walked to it and gets a two-level menu (12 music categories, then the tracks of a category) built with gc/newoption; unlocked tracks (flags 0x53E+) can be played, the level music is muted while a track plays, and the jukebox periodically tells listeners to dance (message 0x6E). A second actor kind reacts to that message by picking one of 14 dance animations at random without repeats.",
+  "suggested_name": "jukebox",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::jukebox",
+    "functions": [
+     "func_80800000_chmusicmenu",
+     "func_808000B4_chmusicmenu",
+     "func_808000D0_chmusicmenu",
+     "func_8080021C_chmusicmenu",
+     "func_80800400_chmusicmenu",
+     "func_80800560_chmusicmenu",
+     "func_80800610_chmusicmenu",
+     "func_80800714_chmusicmenu",
+     "func_8080079C_chmusicmenu",
+     "func_80800930_chmusicmenu",
+     "func_80800CBC_chmusicmenu",
+     "func_80800DA4_chmusicmenu",
+     "func_80800F50_chmusicmenu",
+     "func_80800F98_chmusicmenu",
+     "func_80801040_chmusicmenu",
+     "chmusicmenu_entrypoint_0",
+     "chmusicmenu_entrypoint_1"
+    ],
+    "what": "Jukebox actor: dance on/off pulse, menu title ids, menu building for categories/tracks (locked/unlocked styles), track playback with music manager and BPM/channel set-up, level-music mute/unmute, menu message handler, state machine (menu, track list, broken, intro dialog 0x1048, walk-to marker 0x299), draw (menu or model), ActorInfos (entrypoints 0/1)"
+   },
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::jukebox::dancer",
+    "functions": [
+     "func_808010C4_chmusicmenu",
+     "chmusicmenu_entrypoint_2"
+    ],
+    "what": "Listener actor: despawns without cheat/flag, on message 0x6E chooses a random unused dance (flags 1..14 as a no-repeat bag) and sets it as anim state; ActorInfo (entrypoint_2)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flag 0x344 FLAG_344_FTT_JRL_JUKEBOX_IS_BROKEN (first dialog 0x1048, func_80800DA4) and FLAG_53E_JUKEBOX_SONG_UNLOCKED_SM_MAIN (func_80800CBC: 0x53E + index) in gameflags.h. func_800D3E40(5) is the cheat-active query of core2/1EAD6C0 (cheat_codes). Track control via func_800FC660/func_800FCAE0/func_800FCA90/func_800FCF50/func_800FCDE0/func_800FCED0 (core2/1ED4E30 music track manager) and func_800FEC60/func_800FECB8/func_800FEF94 (core2/1ED68A0 level theme). Menu through _gcnewoption_entrypoint_* (overlays/gc/newoption.c); broadcast of message 0x6E with func_80101238 (core2/1EDA900).",
+  "merge_with": [],
+  "rust_notes": "The category/track table D_808014F4 ({tracks*, count, id}) becomes a const array; unlock flags are derived (0x53E + index). The menu should use the shared option-menu widget that gc/newoption becomes (subsystems::ui). The dancer's 'flags 1..14' are used as a temporary no-repeat bag; in Rust a small local bitset or a shuffled list, not game flags (check that those low flags are really scratch flags before changing this).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flags 1..14 used by the dancer are suspicious as progress flags; they are probably per-session scratch flags. Which actors use the dancer kind (marker 0x33 is excluded) is not checked."
+ },
+ {
+  "tu": "overlays/ch/nastycavemen.c",
+  "summary": "The Unga Bungas, the unfriendly caveman tribe in Terrydactyland (Unga Bungas' cave). One kind sleeps (snoring), wakes when the player comes close in a form without the required item, then throws the player out of the cave (warp back to where they came from: MT treasure chamber or TDL), or, during cutscene 0x34, walks off along a path; it despawns once the gold relic is returned (flag 0x5A). The second kind is a caveman at the entrance who warns the player and steps aside.",
+  "suggested_name": "unga_bungas",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::unga_bungas",
+    "functions": [
+     "chnastycavemen_entrypoint_0",
+     "func_8080000C_chnastycavemen",
+     "func_80800060_chnastycavemen",
+     "func_808000AC_chnastycavemen",
+     "func_8080010C_chnastycavemen",
+     "func_80800194_chnastycavemen",
+     "func_80800268_chnastycavemen",
+     "func_808003FC_chnastycavemen",
+     "func_808004C4_chnastycavemen",
+     "func_8080067C_chnastycavemen",
+     "func_80800968_chnastycavemen",
+     "func_808009BC_chnastycavemen",
+     "func_80800B10_chnastycavemen"
+    ],
+    "what": "Sleeping/throwing caveman: ActorInfo (entrypoint_0), wake conditions (player state, carried item 0x1D9), exit warp by last level (func_8080010C with gcgoto), state changes with dialogs 0x17DA/0x17DB/0x1805/0x17EE, path walk, bone posing for the throw, update, entry-level bookkeeping (D_80127194+0x436), message handler, draw"
+   },
+   {
+    "module": "bt_game::actors::npc::unga_bungas::door_guard",
+    "functions": [
+     "chnastycavemen_entrypoint_1",
+     "func_80800BE0_chnastycavemen",
+     "func_80800E68_chnastycavemen",
+     "func_80800E90_chnastycavemen",
+     "func_8080103C_chnastycavemen"
+    ],
+    "what": "Entrance caveman: ActorInfo (entrypoint_1), update (proximity dialogs 0x17EF/0x17F0/0x17F1/0x1804, walk aside on a path), draw, message handler (load, dialog end 0x2E with possible throw-out, bone parts 0x1F), expression teardown"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_808000AC maps the stored level byte to warp targets: 0xC5 (MAP_C5_MT_TREASURE_CHAMBER, entry 3) and 0x112 (MAP_112_TDL_TERRYDACTYLAND, entries 5 and 0xD); the TU is the 'nasty' counterpart of ch/nicecavemen (Oogle Boogles, TDL). Flag 0x5A FLAG_05A_PHYSICAL_MT_GoldRelicReturned despawns the caveman; flag 0x184 opens the entrance. The carried item/form 0x1D9 is tested with func_8008FE14 and func_800F640C (core2/1E691A0 / 1ECE0B0 player api). Throw: func_800E0AFC/func_800E0C20 (core2/1EBA250, bone overrides) and _chbadshad_entrypoint_1 (shadow). Cutscene id 0x34 via _glcutDll_entrypoint_19.",
+  "merge_with": [],
+  "rust_notes": "Two actor kinds; the 'throw the player out' is a warp request to world::transit with an entrance table (const array indexed by the source level). The raw game-state byte D_80127194+0x436 (last level entered from) should become a field of the transit/session state. Bone offsets in func_808004C4 are literal constants of the carry pose.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The cave's map (0x119 MAP_119_TDL_UNGA_BUNGAS_CAVE) is not checked in the code; the world comes from the warp targets and the sister TU. What 0x1D9 is (an item carried by the player, flag name FLAG_1D9_UNK) and why one exit leads to the Mayahem Temple treasure chamber is not resolved."
+ },
+ {
+  "tu": "overlays/ch/nests.c",
+  "summary": "Egg and feather nests (ammo pickups) in all worlds: 14 nest types in one table (model, sparkle, sound, item id and amount, optional ability requirement). A touched nest gives its items to the player, plays sparkle and sound, and either disappears or respawns after a random time; a cycling nest changes its type over time among the types the player has learned. Two variants are collectible-registry nests (category 6) that are remembered once collected. entrypoint_13 tells the collectible registry which category a nest type belongs to.",
+  "suggested_name": "nests",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::nests",
+    "functions": "all",
+    "what": "Nest actor (13 ActorInfos, entrypoints 0-12): type lookup, init for respawning/one-shot/registry nests, reward (inventory add via player api, sparkle, sound), respawn timer and fade-in, message handler (touch 0x3E, draw/anim messages, load), type cycling gated by abilities, draw with spinning/blended models, category query for core2/1EA9160 (entrypoint_13)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Caller: core2/1EA9160.c (collectible registry) calls _chnests_entrypoint_13. Reward: func_800F7664(player, item, amount) (core2/1ECE0B0 player api / inventory), sparkle via _fxsparkle_entrypoint_1, sound via func_800FC660. Registry nests: func_800D13E8/func_800D0B68/func_800D0BD4(.., 6) (core2/1EA9160 category 6). Ability gate: func_800C6E38 (core2/1EA0690 ability flags). Respawn via func_80101FDC/func_8010A570/A590 and the timer at actor+0x58; multiplayer check func_800D3948. Marker ids 0x1C8..0x1CF, 0x1D4, 0x1D9/0x1DA, 0x1E9, 0x2B8, 0x4A6 are the nest kinds.",
+  "merge_with": [],
+  "rust_notes": "NestKind enum with a const table (D_80801118: kind id, ability flag, sparkle, sound, item, amount, category). The 13 ActorInfos differ only in data and become one actor kind with a NestKind parameter. Note an anti-tamper check: rewards are only given when (_gleeprom_entrypoint_0() >> 24) == 16 (func_80800144, func_80800670); this belongs to the list in ARCHITECTURE section 4.9 and must become an unconditional reward in the port (record it in DEVIATIONS.md).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which of the 14 types are egg nests vs. feather nests, and the exact meaning of the eeprom check value 16, are not resolved here."
+ },
+ {
+  "tu": "overlays/ch/newfreezy.c",
+  "summary": "The skeleton-shaped ice block used when an enemy is frozen by an Ice Egg (actor 0x2FF). It is built from the frozen actor's skeleton: one ice chunk per bone, sized from the bone matrices, posed with the actor's current animation and grouped with a per-kind config table; it draws the chunks with three ice models and, when hit or melted, scatters the chunks as flying fragments and releases or destroys the enemy through su/freezy.",
+  "suggested_name": "freezy_bone_ice",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::combat::freeze",
+    "functions": "all",
+    "what": "Bone-ice actor: create from frozen actor (entrypoint_0, called by ch/freezy), per-bone chunk set-up from skeleton and anim matrices, chunk grouping by config, closest-bone search, head/neck pose tweak, bounding radius, shatter into fragments, draw, message handler (touch 0x3E, 0x3F, hit 0x40, load 0x95), ActorInfo (entrypoint_1)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller: overlays/ch/freezy.c (_chnewfreezy_entrypoint_0), which falls back to actor 0x363 when this returns NULL. chnewfreezy_entrypoint_0 asks the frozen actor for its freeze config with message 0x38 (func_8010108C), spawns actor 0x2FF (func_801084B0), allocates 0x60 bytes per bone (_dbskeleton_entrypoint_0 bone count) and uses core2/1E875C0 (anim matrix list), core2/1EB93C0 (bone pose) and mlMtxSet/Get. Shatter and release via _sufreezy_entrypoint_2..7 (overlays/su/freezy.c). Models 0x74C/0x74D/0x74E in func_808016B4.",
+  "merge_with": [
+   "overlays/ch/freezy.c",
+   "overlays/su/freezy.c"
+  ],
+  "rust_notes": "IceChunk {pos, vel, rot, radius, state, model} Vec instead of the 0x60-byte raw slots; the frozen actor's 'freeze config' (message 0x38) becomes a method on the actor kind returning &[BoneIceConfig]. Chunk state 3 = hidden, 4 = flying fragment, 1 = attached. Fits the 'Frozen component + IceBlock actor' design proposed for ch/freezy.",
+  "asm_only_functions": [
+   "func_808002C0_chnewfreezy",
+   "func_80800824_chnewfreezy",
+   "func_80800974_chnewfreezy"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808002C0 (asm only, right after the shatter set-up) is probably the per-frame update (fragment physics, melt timer); func_80800824 (asm only, called from the closest-bone search with the bone count and closest index) probably orders/propagates the chunk list from the closest bone; func_80800974 (asm only, called first in entrypoint_0 with the skeleton) probably initialises the per-bone records. Also unresolved: func_800D93A0 / func_800D9470 (quaternion helpers used by func_808011A8)."
+ },
+ {
+  "tu": "overlays/ch/newmumbo.c",
+  "summary": "Mumbo Jumbo in his skull in every world. He idles and greets the player, asks for a Glowbo the first time in each world, takes it (item 0x48) and sets the world's 'Mumbo paid' flag (0x37F..0x387), then offers the character swap: the player can become Mumbo, and when the player is Mumbo the NPC stands in for Banjo (sitting/sleeping, wake-up and swap-back sequence with the jujubag effect). Uses dialogs 0x11D6..0x11EB and a camera pod.",
+  "suggested_name": "mumbo",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mumbo",
+    "functions": "all",
+    "what": "Mumbo NPC: camera-pod helpers, dialog helper, per-map 'Glowbo paid' flag (0x9C5 gate, maps 0xB7, 0xD9, 0x176, 0xEF, 0x171, 0x172, 0x134, 0x13E/0x13F, 0x156), forced walk of the player to the swap spot, state setter (19 states), message handler (0x32 swap request, dialogs, camera pod, bone parts), Glowbo hand-over, swap-back sequence, update, dialog callbacks, jujubag position (entrypoint_0 for ch/jujubagfx), init, ActorInfo (entrypoint_1)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080011C maps map ids to flags 0x37F..0x387 (0xEF = MAP_EF_JRL_MUMBO, 0x134 = MAP_134_HP_MUMBO, the other ids are the other worlds' Mumbo skulls). Glowbo item 0x48 read with func_800D1A04 (core2/1EAAD80 inventory) and spent with func_800D175C/func_800D1824. Player form 0xD (Mumbo, same id ch/mumbo/pad checks) via func_8010D278; swap actions via _plsu_entrypoint_1, func_800F7B9C, func_80090658/func_80090768/func_80090818 (core2/1E691A0 player api). Caller: overlays/ch/jujubagfx.c uses _chnewmumbo_entrypoint_0.",
+  "merge_with": [],
+  "rust_notes": "A 19-state enum; the camera-pod helper (func_80800000/func_8080009C) is the same shared pattern as in ch/mrsboggy and ch/nicecavemen. The character swap itself belongs to actors::player::party (core2/1ECE0B0 roster); this actor only requests it. The per-map flag table becomes a const array keyed by world. The as1 table hack D_exp_func_8080092C_chnewmumbo is a matching artefact.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor kind 0x29F (carried/possessed by the player in state 8) and flags 0x7D, 0x429, 0x9C6, 0x9F3 are not resolved. ch/evilmumbo is a separate TU and was not compared."
+ },
+ {
+  "tu": "overlays/ch/newshovel.c",
+  "summary": "A hopping enemy ('shovel'): it waits at its home point, notices the player (chase test), turns and jumps towards the player in parabolic hops (two jump heights), lands with a dust burst and thud, and hops back home when the player escapes. It can also be steered by a second player (su/baddie/joy, multiplayer). Respawn home position comes from the actor respawn system.",
+  "suggested_name": "shovel",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::shovel",
+    "functions": "all",
+    "what": "Shovel enemy: ActorInfo, init (route), update state machine (idle, notice, chase hops, attack hop, return home), expression teardown, animation sound cues, chase test (su/chase), state setter, jump set-up (450 / 550 * scale, landing), jump update, steering (route or joystick), home tests, landing sound/particles, message handler"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Chase test func_80800610 uses _suchase_entrypoint_1 and func_8010C550 (core2/1EE5DF0 player sensing); home point via func_80107B70 (core2/1EE06E0 actor respawn); locomotion func_8010B990/func_8010C3A8 (core2/1EE4270) and _subaddierouteDll_entrypoint_3/7; joystick steering via _subaddiejoy_entrypoint_6/7/9 (shared-control multiplayer pattern also in ch/monsterinterior). Landing: func_800C4B7C(0x517 or 0x518) (core2/1E9A960) and particles func_800BABB8. No map ids or flags. In overlays.us.toml it sits between chlavafall/chspiralgrill and the Boggy children (Hailfire Peaks neighbours).",
+  "merge_with": [],
+  "rust_notes": "Small enemy: hop state enum (actorData slot 0xC: 0 idle, 1 short hop, 2 landed, 3 long hop) plus actor state enum. Jump timing constants (0.6 s / 0.765 s) and heights become named constants.",
+  "asm_only_functions": [
+   "func_80800330_chnewshovel"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Which creature this is and in which world it appears is not resolved; the overlay order hints at Hailfire Peaks. func_80800330 (asm only, between the expression teardown and the sound cues) is probably the message handler or the draw function of the ActorInfo."
+ },
+ {
+  "tu": "overlays/ch/nicecavemen.c",
+  "summary": "The Oogle Boogles, the friendly caveman tribe in Terrydactyland (jiggy 0x2D TDL_OOGLE_BOOGLE_TRIBE). Three cavemen (variants 0x32..0x34) are cold and hungry: each has a fire pit the player must light (fire hit on the pit actor, flags 0x324..0x326) and wants food items 0x3CA/0x3CB that the player carries (flags 0x16C..0x16E). The cavemen talk (dialog sets, camera pod), take the item, change palette when warm, and when all three are warm and fed one of them gives the jiggy.",
+  "suggested_name": "oogle_boogles",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::oogle_boogles",
+    "functions": [
+     "chnicecavemen_entrypoint_0",
+     "chnicecavemen_entrypoint_1",
+     "chnicecavemen_entrypoint_2",
+     "chnicecavemen_entrypoint_3",
+     "func_80800030_chnicecavemen",
+     "func_80800128_chnicecavemen",
+     "func_808003D8_chnicecavemen",
+     "func_80800624_chnicecavemen",
+     "func_8080077C_chnicecavemen",
+     "func_80800AB8_chnicecavemen",
+     "func_80800BF8_chnicecavemen",
+     "func_80800C6C_chnicecavemen",
+     "func_80800CC8_chnicecavemen",
+     "func_80801178_chnicecavemen",
+     "func_80801200_chnicecavemen",
+     "func_8080126C_chnicecavemen",
+     "func_8080134C_chnicecavemen",
+     "func_808013D0_chnicecavemen",
+     "func_80801428_chnicecavemen",
+     "func_80801464_chnicecavemen",
+     "func_80801508_chnicecavemen",
+     "func_80801580_chnicecavemen",
+     "func_808003B8_chnicecavemen"
+    ],
+    "what": "Caveman actor (ActorInfos entrypoints 0-2 for the three cavemen; entrypoint_3 is the fire pit): init by variant, update (proximity dialogs, item hand-over, warm-up palette), message handler, bone/palette draw, dialog callbacks (0x17D5/0x1803 give item, 0x17D7, 0x17D8 jiggy 0x2D), state setter, all-done tests, animation sound/dust cues, item take-over, food choice 0x3CA/0x3CB, camera-pod helpers"
+   },
+   {
+    "module": "bt_game::actors::npc::oogle_boogles::fire_pit",
+    "functions": [
+     "func_80801604_chnicecavemen",
+     "func_808016E8_chnicecavemen"
+    ],
+    "what": "Fire pit: init per variant (fire size via ch/firefx, flag 0x324+n), hit 0x40 lights it (flag set, sound), other messages forwarded to ch/firefx"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8080077C gives func_800D1000(0x2D,1,..) = TDL_OOGLE_BOOGLE_TRIBE (jiggies.h); func_80800BF8 checks the two 3-bit counters func_800DA980(0x16C,3)==3 and func_800DA980(0x324,3)==3 (core2/1EB3750). Items 0x3CA/0x3CB counted with func_800F640C on the player (core2/1ECE0B0). Fire pit: _chfirefx_entrypoint_2/5, flags 0x324..0x326. Palette swap 0x7E6/0x7E7 via su/baddie/palette; item hand-over via su/baddie/item. The 'nasty' counterpart is ch/nastycavemen (Unga Bungas, warps into TDL 0x112).",
+  "merge_with": [
+   "overlays/ch/nicecavemenguard.c"
+  ],
+  "rust_notes": "Caveman variants become data (flag ids 0x324+n / 0x16C+n, palette, dialogs); the fire pit is a separate small actor kind in the same module. The camera-pod helper triple (func_80801428/func_80801464/func_80801508) is the shared DialogCameraPod pattern (see ch/mrsboggy, ch/newmumbo). Item ids 0x3CA/0x3CB should get names once the item list is known.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What items 0x3CA/0x3CB are (probably two kinds of food) is not resolved; dialog 0x1811 depends on player flag 0x400."
+ },
+ {
+  "tu": "overlays/ch/nicecavemenguard.c",
+  "summary": "The Oogle Boogle guard at the entrance of their cave in Terrydactyland. He blocks the way and talks (dialog set; 0x17E7, 0x17E8), reacts to the player character touching him (characters 0x17 and 0x18), then walks away along a path and sets flag 0x186 so he is gone for good. He deflects the player while blocking and plays footstep sounds.",
+  "suggested_name": "oogle_boogle_guard",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::oogle_boogles::guard",
+    "functions": "all",
+    "what": "Guard actor: ActorInfo D_80800920, init (despawn after 0x186, path 400), update (block + deflect, dialogs, walk away and set 0x186), message handler (touch 0x1B/0x1D/0x1E by character, dialog end, bone parts, expression), footstep sound helpers, expression setup/teardown"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_8080000C despawns when flag 0x186 is set; func_808000D4 sets it (func_800DA544(0x186)) after the path end (func_80105A5C, core2/1EDED00). Touch messages compare func_800F52B8(player, marker) with 0x17/0x18 (core2/1ECE0B0). Deflect via _sudeflect_entrypoint_0/3/4. Dialog ids 0x17E7/0x17E8 sit in the same 0x17Dx-0x17Fx block as ch/nicecavemen (0x17D4..0x17D9) and ch/nastycavemen (0x17DA..0x17F1).",
+  "merge_with": [
+   "overlays/ch/nicecavemen.c"
+  ],
+  "rust_notes": "Small 6-state enum; the touch-by-character check becomes a match on the PlayerCharacter enum. The data-table workaround in the TU is a matching artefact; the real ActorInfo is D_80800920.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which characters 0x17/0x18 are (from func_800F52B8) and therefore what the player must be to pass is not resolved."
+ },
+ {
+  "tu": "overlays/ch/nutsnbolts.c",
+  "summary": "The 'nuts and bolts' enemies of Grunty Industries (three ActorInfos). They drop in with gravity and bounce, idle, patrol a route or chase the player, attack, can be steered by a player in multiplayer, and die with a fade and respawn through the actor respawn system.",
+  "suggested_name": "nuts_and_bolts",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::nuts_and_bolts",
+    "functions": "all",
+    "what": "Enemy actor (3 kinds): init (route), update state machine (fall/bounce, idle, alert, chase/patrol, give up, recover, attack 7, dead 8), state setter (speeds 700-800, attack timer 3-4 s, death fade/respawn), attack decision, sound helpers, effect cleanup"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Locomotion with func_8010B990/func_8010C3A8 (core2/1EE4270), route via _subaddierouteDll_entrypoint_3/4/5/7, joystick control _subaddiejoy_entrypoint_9, effect via _subaddiefx_entrypoint_0/1, death/respawn func_80107070 (core2/1EE06E0). Player range tests func_8010C9B0(pos,1500)/func_8010C500 (core2/1EE5DF0). func_800BFA1C (core2/1E97EF0 map model) despawns it when it falls out of the map. No map ids; overlays.us.toml places chnutsnbolts between chbottlesfamily and chfactorytwinklies (Grunty Industries content).",
+  "merge_with": [],
+  "rust_notes": "Standard baddie pattern (route, chase, attack, respawn) shared with many ch enemies; port it on top of a common BaddieBrain helper built from su/baddie/{routeDll,joy,fx,fade}. The three ActorInfos are data variants.",
+  "asm_only_functions": [
+   "func_808005D0_chnutsnbolts"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808005D0 (asm only, after the update) is probably the message handler (hit/death) of the ActorInfo. The world comes only from the name and the overlay order."
+ },
+ {
+  "tu": "overlays/ch/octopus.c",
+  "summary": "An octopus creature in Jolly Roger's Lagoon that camouflages itself: when hit (only variant 1, or by collision mode 5), it fades its colour tint to the background over 1.25 s, stays hidden for 8 s and fades back over 3.75 s. It has per-variant colours, an idle sound loop, expressions and a custom hit table.",
+  "suggested_name": "octopus",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::octopus",
+    "functions": "all",
+    "what": "Octopus actor: ActorInfo, init (scale, section), update (idle loop sound, fade out / hidden / fade in timers), draw with colour lerp per variant, message handler (hit 0x40, draw 0x1F, expressions, 0x1C query, load registers custom hits), hit reaction, custom hit table (entrypoint_1), expression setup/teardown"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_80800230 lerps between D_80800950[variant-50] and D_80800980 with func_800F3214 and tints the model with func_800DF5D8 (core2/1EB5E70). func_80800428 accepts hits only for variant 1 or when func_800CB854(0)==5 (core2/1EA5130 collision query context). Custom hits through _subaddiecustomhits_entrypoint_0(actor, _choctopus_entrypoint_1). In overlays.us.toml choctopus sits between chseaweedbaddy and chanemone, next to chtiptup and chjollyroger (JRL content). No map id or flag.",
+  "merge_with": [],
+  "rust_notes": "Fade timeline (1.25 s out, 8 s hidden, 3.75 s in) -> enum with durations; colours per variant -> const table. The collision-querier mode check (5) should become a typed 'hit source' value from subsystems::collision.",
+  "asm_only_functions": [
+   "func_80800540_choctopus"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Whether the octopus is a hazard (enemy) or harmless scenery is not clear: it never attacks in the visible code. func_80800540 (asm only, between the hit reaction and the custom-hit table) is probably the custom-hit callback that decides how hits are handled. World inferred from overlay order only."
+ }
+]

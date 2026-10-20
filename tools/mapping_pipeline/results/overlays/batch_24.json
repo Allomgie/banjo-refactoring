@@ -1,0 +1,495 @@
+[
+ {
+  "tu": "overlays/ch/tnt/minecelldoor.c",
+  "summary": "A breakable door/wall in Glitter Gulch Mine that is blown open by a linked TNT box (Detonator-form demolition). When the explosion reaches it, it spawns exploder debris, sets game flag 0x85 and stays destroyed afterwards.",
+  "suggested_name": "mine_cell_door",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::tnt_demolition::mine_cell_door",
+    "functions": "all",
+    "what": "ActorInfo, init (fade/collision), message handler: 5 = explode (exploder at 100 units in front, +25 height), 0x90 = destroyed (exploder anim, set flag 0x85), 0x95 = spawn check via the shared detonator helper"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Message 0x95 calls _chtntdetonator_entrypoint_1(actor, 0x85): that helper (ch/tnt/detonator.c) despawns the actor if flag 0x85 is already set, otherwise links the nearest actor 0x149 (TNT box) within 0x320 units. Siblings ch/tnt/hut.c (flag 0x84) and ch/tnt/blockage.c use the exact same pattern. func_808000F4 calls _chexploder_entrypoint_12/13 and func_800DA544(0x85) (flag set). 'tnt' overlays = Detonator, the GGM Humba transformation (TRANSFORM_F_DETONATOR).",
+  "merge_with": [
+   "overlays/ch/tnt/hut.c",
+   "overlays/ch/tnt/blockage.c",
+   "overlays/ch/tnt/detonator.c"
+  ],
+  "rust_notes": "Three ch/tnt targets (hut, blockage, cell door) share one 'demolition target' behaviour: a `DemolitionTarget { flag, exploder_cfg }` struct plus the detonator link helper; the cell door is only its data (flag 0x85, debris count 40, offset). Message ids 5/0x90/0x95 -> ActorMessage enum variants.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which mine cell/door this is in-game is inferred from the TU name only; FLAG_085 is unnamed in gameflags.h."
+ },
+ {
+  "tu": "overlays/ch/tnt/mineshoot.c",
+  "summary": "Glitter Gulch Mine 'Ordnance Storage' minigame: the walking TNT/mine actors (route following, warning flash, explode on contact or when shot), the minigame controller (counts remaining TNT, timer/HUD, record 0x95, dialogs, failure explosion that throws the player back to the Ordnance Storage entrance), the entrance trigger that puts the player into first-person mode, and the debris pieces thrown by an explosion.",
+  "suggested_name": "ordnance_storage",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::ordnance_storage",
+    "functions": "all",
+    "what": "4 ActorInfos: TNT walker (entrypoint_0), game controller (entrypoint_1), entry/first-person trigger (entrypoint_2), explosion debris (entrypoint_3) with their update/draw/message functions"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80801A54 on dialog 0xFA3 (failure) calls _gcgoto_entrypoint_1(0x163 = MAP_163_GGM_ORDNANCE_STORAGE_ENTRANCE, 3), dialog 0xFA2 plays cutscene _glcutDll_entrypoint_6(0x163, 0x18). Jiggy id 0xF = GGM_ORDNANCE_STORAGE (func_800D0A9C(0xF,1) / func_800D1000(0xF,...) spawns it). Record id 0x95 via func_800D2054/func_800D211C (core2/1EAB8B0 minigame records), HUD items 0x102 (remaining) and 0xCC (time) via func_800D2498/func_800D284C, timer func_800CE88C/CE8D8 (1EA78C0), _susubgame_entrypoint_11, _gcfrontend_entrypoint_9/10/11 (minigame front-end). func_80801658 counts actors 0x2BA by _gccubesearch_entrypoint_9 and sends them id 0x2BE. Entry trigger checks ability func_800C6E38(0x15) and sets player state _bsfirstp_entrypoint_18 (first person). Replay mode (func_800D395C, game mode 2) changes the result dialogs (0xFB3..0xFB6). Debris: 5 actors 0x2C3 with random ballistic params, collision via func_800FAB50.",
+  "merge_with": [],
+  "rust_notes": "Controller state numbers 2..12 (intro, countdown, playing, lost, won, replay result...) -> enum OrdnanceState; TNT walker states 1..5 (walk, turn, flee, explode-shot, explode-touch) -> enum. The shared per-actor byte blob (offsets 0x0/0x1/0x4/0x14) becomes a typed struct. Replay mode branches -> a `MinigameMode::{Normal, Replay}` parameter shared with other minigames (trash can, etc.).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of the camera/pod modes passed to _capod_entrypoint_13 and of func_800EA090 (entry id) cases 1..3 in the entry trigger."
+ },
+ {
+  "tu": "overlays/ch/toothyfish.c",
+  "summary": "The Big Fish of Jolly Roger's Lagoon (Big Fish Cavern): a huge fish whose five teeth can be knocked out with eggs (flags 0x4F6..0x4FA). With all teeth gone it opens its mouth and swallows the player into MAP_F8_JRL_INSIDE_BIG_FISH. The second actor is a knocked-out tooth that tumbles down and settles on the floor.",
+  "suggested_name": "big_fish",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::big_fish",
+    "functions": "all",
+    "what": "Big Fish actor (tooth damage per egg type, mouth open/close states, swallow -> map 0xF8, bubble particles) and falling-tooth actor (entrypoint_1)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "State 3 calls _gcgoto_entrypoint_5(0xF8 = MAP_F8_JRL_INSIDE_BIG_FISH, 1, yaw+180) when the player is in front of the mouth (func_8010CAC0) and not in party mode 3. Egg hits (message 0x3E) are scored by projectile id 0x26C/0x26D/0x26E/0x26F (10/20/20/30 points; grenade eggs splash to neighbour teeth) through _sueggmove_entrypoint_1/2; >= 30 points knocks a tooth out (func_80801588 spawns actor 0x310, sets flag 0x4F6+i). Tooth bone wobble via func_800E0AFC on bones 90-i; teeth hidden by func_800DF744(i+3). Message 0x49 places the player in the mouth (func_800F8294/F832C/F608C...) for the swallow cutscene.",
+  "merge_with": [],
+  "rust_notes": "Per-tooth arrays [u8;5]/[f32;5] -> [Tooth;5] struct. Egg kind -> damage table as a match on an EggKind enum. func_80800908 (hit position -> tooth index) is not decompiled; port from asm. Data table D_exp_func_808004A4 is a matching artefact.",
+  "asm_only_functions": [
+   "func_80800908_chtoothyfish"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800908_chtoothyfish is asm only: from its caller it maps the egg's impact position (_sueggmove_entrypoint_2) to a tooth index 0..4 or -1; needs the asm to confirm the geometry."
+ },
+ {
+  "tu": "overlays/ch/torpedo.c",
+  "summary": "The Submarine's torpedo projectile: a homing missile (su/missilehome) that leaves a bubble or smoke trail, explodes on contact/timeout (3 s) with a light flash, area damage and a callback to its owner. Spawned only by the submarine player component (ba/sub.c).",
+  "suggested_name": "submarine_torpedo",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::submarine::torpedo",
+    "functions": "all",
+    "what": "torpedo spawn (entrypoint_0), homing flight update, explosion, message handler (5 explode, 0x2C/0x78 owner callbacks), ActorInfo (entrypoint_1)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller: overlays/ba/sub.c -> _chtorpedo_entrypoint_0 (spawns actor 0x168, stores the owner callback and argument used on message 0x78/5). Uses _sumissilehome_entrypoint_0..6 (shared homing logic), special target id 0x1C7 when func_800EA05C() == 0x181 (MAP_181_JRL_SEA_BOTTOM_CAVERN). Explosion: light via func_800C8A98/_chlightfader_entrypoint_1, area hit func_80109BEC(150, ...), player knock via func_800F7A7C; trail via _fxairbub_entrypoint_1 underwater and _fxdlsmoke_entrypoint_0 above the water line (field 0x24).",
+  "merge_with": [
+   "overlays/ba/sub.c"
+  ],
+  "rust_notes": "The raw owner callback (function pointer + argument) becomes an owner ActorHandle plus a TorpedoEvent message (Exploded/Despawned). Homing parameters (turn rate 4000/1200, target id) become a HomingConfig struct shared with other su/missilehome users.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which other actor kinds the special homing target 0x1C7 in the Sea Bottom Cavern is (probably the cavern's breakable target)."
+ },
+ {
+  "tu": "overlays/ch/toxicroombits.c",
+  "summary": "Grunty Industries Quality Control room: a conveyor controller that spawns products (actor 0x3EA, models 0x884/0x885) moving along the belt, pushes the player on the belt and counts down a 3-bit counter (flag 0x6DF, 6 items). The product actor breaks when hit; destroying them all spawns the Quality Control Jiggy, the special 0x885 product sets flag 0x1BD.",
+  "suggested_name": "quality_control_conveyor",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::quality_control",
+    "functions": "all",
+    "what": "product actor (entrypoint_0: break on hit, belt height wave, highlight on 0x885) and belt controller (entrypoint_1: spawn timing, counter 0x6DF, player push, Mr. Tannoy dialog 0x133E, jiggy spawn)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D0A9C(0x38,1)/func_800D1000(0x38, 1, pos, 5, 0): jiggy 0x38 = GI_QUALITY_CONTROL (jiggies.h). Counter stored in flag bits func_800DA564/func_800DA7A8(0x6DF, ..., 3). _chmrtannoy_entrypoint_0 + dialog 0x133E (Mr. Tannoy = GI announcer). Product actors 0x3EA found by _subaddiefind_entrypoint_4 and moved along -Z, removed below -2000; player pushed by func_800F48BC when -600 <= x <= -200. Breaking product calls _chskeletonexplode_entrypoint_7 and messages 0x3A7/0x3EB. Cutscene 0x41 via _glcutDll_entrypoint_19. Spawns 0x178 (gas fog, see ch/fog.c) on message 0x3D.",
+  "merge_with": [
+   "overlays/ch/toxicroomprops.c"
+  ],
+  "rust_notes": "The bit-packed counter in the flag block becomes a typed field of the GI level state (still persisted through progress flags). The 16-slot belt is a ring of positions -> Vec<ProductHandle>. func_80800410/func_80800458 index a per-count speed/spawn table backwards (D_80801004 - 2*n) -> a normal array indexed by remaining count.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact roles of flags 0x1BD/0x1BE/0x6AB/0x6E2/0xA04 (all unnamed in gameflags.h)."
+ },
+ {
+  "tu": "overlays/ch/toxicroomprops.c",
+  "summary": "Props of the Grunty Industries Quality Control room: a large fan/rotor that spins up with sound and particles after a cutscene trigger (and clears the gas cloud), a second rotor that spins down and stops, and a stamping piston whose cycle depends on flags 0x1BD/0xA04.",
+  "suggested_name": "quality_control_props",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::quality_control",
+    "functions": "all",
+    "what": "3 ActorInfos: spinning fan (entrypoint_0), decelerating rotor (entrypoint_1), piston/stamper (entrypoint_2)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Same Mr. Tannoy/dialog pattern as toxicroombits (_chmrtannoy_entrypoint_0 + dialog 0x133D), fades the gas actor 0x178 found by _subaddiefind_entrypoint_2 with _subaddiefade_entrypoint_6. Shares flags 0x1BD and 0xA04 with toxicroombits (message 0xB clears them, cutscene id 0x41 starts the fan). Fan speed ramps to 450 deg/s with pitch/volume via _subaddieaudioloop_entrypoint_0/1/4 and func_800C4140 (packed sfx). Piston states 1..4 use func_800E1610/func_800E148C (camera shake).",
+  "merge_with": [
+   "overlays/ch/toxicroombits.c"
+  ],
+  "rust_notes": "Fan speed integrator (field 0x24) -> f32 field with a SpinUp/SpinDown enum. The packed sound word (pitch<<21 | volume<<11 | id) appears again (also in trashcangame); one SoundRequest builder in bt_audio::sfx replaces it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the 'toxic' theme means this is actually the Quality Control room or a neighbouring GI room: the jiggy/flag evidence comes from toxicroombits."
+ },
+ {
+  "tu": "overlays/ch/transparencypot.c",
+  "summary": "An invisibility pot: when a player touches or hits it, it sends that player the invisibility interrupt (player becomes transparent for a time taken from the pot's marker yaw), plays a sparkle and a sound, then vanishes and reappears after a random delay.",
+  "suggested_name": "invisibility_pot",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::collectibles::invisibility_pot",
+    "functions": "all",
+    "what": "ActorInfo, init, fade-in/vanish state switch, respawn timer update, message handler (0x3E -> grant invisibility)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800148 calls func_800F7C0C(player, 0x67, yaw); in core2/1E72EA0 interrupt 103 (0x67) calls _bainvisible_entrypoint_5(player, duration). The player index comes from the marker in the 0x3E message (u16 at +0x1A >> 5). _fxsparkle_entrypoint_1 + func_800C4AF0 sfx; respawn delay = config(+0x48) * func_800DC178(0.5, 1.0); func_8010A570/A590 toggle collision; fade via _subaddiefade_entrypoint_2. No map id checks.",
+  "merge_with": [],
+  "rust_notes": "Player interrupt 0x67 -> PlayerInterrupt::BecomeInvisible { duration }. Vanish/respawn is a 2-state enum with a timer.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Where the pot is placed (multiplayer arenas or single-player levels) is not visible from the code; the multi-player-aware index suggests multiplayer power-ups."
+ },
+ {
+  "tu": "overlays/ch/transparentfish.c",
+  "summary": "A see-through swimming fish that carries an item inside its body (a linked actor drawn at bone 4 with a per-item height offset). It wanders, reacts to the player, pushes the player away unless they hit it with the Talon Torpedo, and uses a 20-entry table mapping fish markers to the carried item.",
+  "suggested_name": "transparent_fish",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::transparent_fish",
+    "functions": "all",
+    "what": "fish ActorInfo (entrypoint_0), init (one-time table setup behind flag 0x9F4), swim update, draw with carried item, item table lookup"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Carried item: _subaddielink_entrypoint_4 returns the linked actor, positioned at model bone 4 + D_80800FB8[type] and shown/hidden (func_80800AC4, func_80800690). Player push _sudeflect_entrypoint_0 is skipped when func_800F52B8 (player attack code, core2/1E68670 func_8008EF3C) == 0x14, which is a Kazooie underwater attack (Talon Torpedo); ufoextdoor.c uses the same 0x14 test with the JRL flag 0x3AB. Table B_808010E0 (20 x 12 bytes) is searched by marker id (func_80800EE0) and checked for completeness (func_80800E10). Flag 0x9F4 guards a one-time init (func_80800B60, asm only); func_80800B30 clears it.",
+  "merge_with": [],
+  "rust_notes": "The marker->item table becomes static data (or level setup data); the link to the carried item is an ActorHandle. Swim steering (yaw/roll smoothing with func_800F1FF0) -> shared fish-steering helper if other fish use the same code.",
+  "asm_only_functions": [
+   "func_80800000_chtransparentfish",
+   "func_8080078C_chtransparentfish",
+   "func_80800B60_chtransparentfish"
+  ],
+  "new_module_reason": "",
+  "open_questions": "World not proven by a map id: JRL is inferred from water behaviour and the Talon Torpedo check. Three functions are asm only: func_80800000 (called in the idle state when the player is not near: probably the wander/swim movement), func_8080078C (between draw and the link helper: probably the message handler or hit reaction), func_80800B60 (called once when flag 0x9F4 is clear: probably fills/shuffles the item table B_808010E0). Role npc vs enemy is uncertain."
+ },
+ {
+  "tu": "overlays/ch/trashcangame.c",
+  "summary": "Cloud Cuckooland Trash Can minigame (and its multiplayer version): the talking trash-can host runs a 60 s game in which garbage creatures (actor 0x476, three kinds worth 1/2/3 points) pop up and must be hit; score >= 50 or beating the record 0x86 wins the CCL Trash Can Jiggy. Also has the multiplayer host (per-player scores, winner dialog), the garbage actor, a lid deflector and a door.",
+  "suggested_name": "trash_can_game",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::trash_can",
+    "functions": "all",
+    "what": "5 ActorInfos: single-player/replay host (entrypoint_0), multiplayer host (entrypoint_1), garbage creature (entrypoint_2), lid deflector (entrypoint_3), door (entrypoint_4)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x4E = CCL_TRASH_CAN (func_800D0A9C(0x4E,1), spawn func_800D1000(0x4E,...)); record 0x86 via func_800D2054/func_800D211C; HUD 0xF8 score and timer func_800CE8D8(0, 60.0, 60). Threshold 0x32 (50) in func_80800728. Multiplayer branch func_800D3948 (game mode 3) with _subaddiemulti_entrypoint_*, _gcstatusDll_entrypoint_11 (player count), per-player HUD ids 0xC3+i (map MAP_185_MP_TRASHCAN). Replay branch func_800D395C (dialog 0x1444..0x1448). Garbage spawn func_80108528(0x476) with models 0x804/0x805/0x806 (MP: 0x99D-0x99F); score popup _chscorepoints_entrypoint_2. Door via _chdoormake_entrypoint_3/5/8.",
+  "merge_with": [
+   "overlays/ch/fantasy/trashcanbits.c"
+  ],
+  "rust_notes": "Host state numbers 1..19 -> enum; dialog-id driven transitions (func_8080134C, func_80801558 returns text arguments) -> a table/match on DialogId. Single-, multi- and replay-mode variants share one MinigameMode parameter. The TRASH_IMPACT/RATTLE packed sound words -> SoundRequest builder. Score array in actorData -> [u32; 4].",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact id of the host's 'garbage' creature kinds and of camera modes 0x2A etc."
+ },
+ {
+  "tu": "overlays/ch/trashcompactor.c",
+  "summary": "Grunty Industries Trash Compactor room: the crushing press that slams down when the player stands under it (squashing the player with the player 'squash' API, Mr. Tannoy warning on first entry), plus a switch (flag 0x9F5) and a door that opens when that switch is pressed.",
+  "suggested_name": "trash_compactor",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::trash_compactor",
+    "functions": "all",
+    "what": "4 ActorInfos: two compactor press variants (0x32/0x33) with the 8-state crush cycle, switch (chswitch, flag 0x9F5), door (chdoormake, flag 0x9F5)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Mr. Tannoy (_chmrtannoy_entrypoint_0) + dialog 0x1334 on first approach, flag 0x1A0. Crush cycle uses player API func_80090248/func_8008FDC4/func_80090150 (player under press), func_800904C8(0x9A/0x5A), func_80090658/func_80090708 (control lock), camera shake func_800E15CC and rumble func_800187B4. Switch via _chswitch_entrypoint_7..10 with flag 0x9F5, door via _chdoormake_entrypoint_3/8/9 with the same flag. The compactor carries a linked actor 0x3B5. Map MAP_104_GI_TRASH_COMPACTOR / jiggy flag FLAG_289_JIGGY_GI_TRASH_COMPACTOR exist; the TU itself checks no map id.",
+  "merge_with": [],
+  "rust_notes": "Crush cycle states 1..8 -> enum with per-state timers. The player 'squash' calls through the player api (1E691A0) become Player methods.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What the linked actor 0x3B5 is (platform/top plate?) and the meaning of flag 0x1A0 and message 0x3A7."
+ },
+ {
+  "tu": "overlays/ch/uffy.c",
+  "summary": "Chuffy the train engine: the Mumbo levitation sequence that raises Chuffy in the GGM train station, the running engine (smoke puffs, whistle, wheel and steam sounds), arrival/departure cutscenes per station, player pushing out of the cab area, and Chuffy's cab door actor that section-skips the player into the cab. Also holds Chuffy's station table lookups.",
+  "suggested_name": "chuffy",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::chuffy",
+    "functions": [
+     "chchuffy_entrypoint_0",
+     "chchuffy_entrypoint_1",
+     "func_80800398_chchuffy",
+     "func_80800410_chchuffy",
+     "func_80800524_chchuffy",
+     "func_8080059C_chchuffy",
+     "func_80800818_chchuffy",
+     "func_80800864_chchuffy",
+     "func_808009CC_chchuffy",
+     "func_80800EF4_chchuffy",
+     "func_80800F54_chchuffy",
+     "func_80800FBC_chchuffy",
+     "func_8080115C_chchuffy",
+     "func_8080130C_chchuffy",
+     "func_808013E8_chchuffy",
+     "func_8080167C_chchuffy",
+     "func_808016D0_chchuffy",
+     "func_808017D4_chchuffy",
+     "func_808018F8_chchuffy",
+     "func_808019A4_chchuffy",
+     "func_80801B8C_chchuffy",
+     "func_80801C78_chchuffy",
+     "func_80801CF8_chchuffy",
+     "func_80801D3C_chchuffy",
+     "func_80801D94_chchuffy",
+     "func_80801DDC_chchuffy",
+     "func_80801EAC_chchuffy",
+     "func_80801F04_chchuffy",
+     "func_80801F84_chchuffy",
+     "func_80801FA4_chchuffy",
+     "func_80802060_chchuffy",
+     "func_80802164_chchuffy",
+     "chchuffy_entrypoint_2"
+    ],
+    "what": "Chuffy engine actor (states 1..8: waiting, levitation, raised, running, departing, arriving), smoke/sound effects, Mumbo levitation effect, cab door actor (entrypoint_2) and its message handler"
+   },
+   {
+    "module": "bt_game::world::transit::chuffy",
+    "functions": [
+     "func_8080000C_chchuffy",
+     "func_80800110_chchuffy",
+     "func_808001DC_chchuffy",
+     "func_80800264_chchuffy"
+    ],
+    "what": "station table: decode station map ids, find current/target station by flag or map, set 'Chuffy is here' flags"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map 0xD7 = MAP_D7_GGM_TRAIN_STATION; flag 0x95 = FLAG_095_PROGRESS_MUMBO_MAGIC_LEVITATE_CHUFFY_RAISED is set in state 3, which also swaps the model 0x879 -> 0x87A. Levitation uses _sumumbofx_entrypoint_* and _chmumbopad_entrypoint_0, glow via _chbaddiesetup_entrypoint_1(_chchuffyglow_entrypoint_0). Station table D_8080247C: 7 entries of (here-flag, target-flag, camera ids). Station-specific cutscenes: 0xEC (WW station) -> cutscene into 0xEA, 0x114 (TDL station) cutscenes 0x35/0x38. Cab door (actor 0x316 spawned on 0x3D) uses _gcsectionskip_entrypoint_1 on 0x3E hits. func_8080000C reads two halfwords from cartridge ROM (rom_read_word at 0xB0000000+off) and adds 0xA0 to get the station map id.",
+  "merge_with": [
+   "overlays/ch/uffyglow.c",
+   "overlays/ch/uffycont.c"
+  ],
+  "rust_notes": "ROM-read map ids (func_8080000C; same code as warppad func_80800E10) look like obfuscation: in Rust use plain MapId constants and list the change in DEVIATIONS.md. The 10 smoke puffs (pos/vel/rise/scale/timer arrays at fixed offsets in a 0x2AC blob) -> [SmokePuff;10]. Station table duplicated in uffy.c (D_8080247C) and uffycont.c (D_80800B20): one `ChuffyStation` table in world::transit::chuffy.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the ROM-read map ids are anti-tamper (like §4.9) or just compressed data; the asm of rom_read_word users should be checked against the CRC routines."
+ },
+ {
+  "tu": "overlays/ch/uffycont.c",
+  "summary": "Chuffy's cab controls and travel logic: the cab-control actor that talks to the player and opens the station selection menu (gc/newoption) listing reachable stations, and the hooks used by section skip and the pause menu to resolve which map the player arrives in when leaving the cab or the wagon.",
+  "suggested_name": "chuffy_travel",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::transit::chuffy",
+    "functions": "all",
+    "what": "station table D_80800B20 (map, here-flag, set-flag, prerequisite), destination menu, departure cutscene, map resolution for gc/sectionskip (entrypoint_0/1) and gc/newpause (entrypoint_3), cab-control actor (entrypoint_2)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: overlays/gc/sectionskip.c -> _chchuffycont_entrypoint_0/1, overlays/gc/newpause.c -> _chchuffycont_entrypoint_3. Map ids: 0xD0 = MAP_D0_CHUFFYS_CAB, 0x121 = MAP_121_INSIDE_CHUFFY_WAGON, 0xD7 = GGM train station, 0xEC = WW train station, 0x12A = MAP_12A_HP_ICE_TRAIN_STATION which requires flag 0x171 = FLAG_171_PHYSICAL_HFP_ChuffysEngineCooled. Menu built with _gcnewoption_entrypoint_4/8/9/10/12/14/31/32/40/42; travel through _glcutDll_entrypoint_0/7/10/16/22. Flag 0x86 gates using Chuffy (dialogs 0xFAC/0xF96/0xD80/0x12C5). Section changes func_800A8230 / func_800A7A5C (core2/1E80A70 map transition) and _gcsectionDll_entrypoint_4.",
+  "merge_with": [
+   "overlays/ch/uffy.c"
+  ],
+  "rust_notes": "The 10-byte station records -> `struct ChuffyStation { map: MapId, here_flag, visited_flag, prerequisite: Option<Flag> }` shared with uffy.c. The section-skip hooks return (map, entrance) by out-pointers -> Option<(MapId, EntranceId)>. D_80800B84 written as C here is the ActorInfo (matching artefact of the assembling).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Meaning of flag 0x86 (Chuffy usable: probably 'Old King Coal defeated') and 0x66B/0x6B7/0x6E4/0x6E7."
+ },
+ {
+  "tu": "overlays/ch/uffyglow.c",
+  "summary": "The magic glow shown on Chuffy while Mumbo levitates him: a glow actor linked to Chuffy that copies five of Chuffy's bone positions and draws a fading additive glow model over them.",
+  "suggested_name": "chuffy_glow",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::chuffy::glow",
+    "functions": "all",
+    "what": "glow draw (bones 0x2A..0x2E), fade update, spawn helper (entrypoint_0, actor 0x30E linked to Chuffy), ActorInfo (entrypoint_1)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "chchuffyglow_entrypoint_0 spawns actor 0x30E via func_801084B0 and links it to the caller; uffy.c passes it to _chbaddiesetup_entrypoint_1 at the start of the levitation (state 1, flag 0x9DE). Draw: func_8008B304/func_8008B4D4 (anctrl), func_800DFFA0/func_800DFF2C bone copy for 5 bones 0x2A+i, func_800DE448 model draw with alpha from _subaddiefade_entrypoint_0. Levitation only happens in the GGM train station (map 0xD7).",
+  "merge_with": [
+   "overlays/ch/uffy.c"
+  ],
+  "rust_notes": "Bone-copy draw -> a render-side 'attach glow to bones' helper; fade alpha from the shared fade component.",
+  "asm_only_functions": [
+   "func_80800180_chchuffyglow"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800180_chchuffyglow is asm only (0x300 bytes, between draw and an empty stub): probably the update that follows Chuffy's position and drives the fade; needs the asm."
+ },
+ {
+  "tu": "overlays/ch/ufoextdoor.c",
+  "summary": "The outer door of the UFO in Jolly Roger's Lagoon: it can only be smashed by Kazooie's Talon Torpedo; when hit it spawns debris and particles, plays a sound and sets FLAG_3AB_PHYSICAL_JRL_UfoDoorSmashed.",
+  "suggested_name": "ufo_exterior_door",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::interactables::ufo_exterior_door",
+    "functions": "all",
+    "what": "message handler (0x3E hit: attack code 0x14 check, exploder debris, particles, flag 0x3AB) and ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DA544(0x3AB) = FLAG_3AB_PHYSICAL_JRL_UfoDoorSmashed (gameflags.h). The hit is accepted only if func_800F52B8(player, actor) == 0x14 (attack code from core2/1E68670 func_8008EF3C, Kazooie branch: Talon Torpedo; FLAG_10B_ABILITY_TALON_TORPEDO). _chexploder_entrypoint_3(actor, pos-100, 0xE), func_800BBCB8 particles, _subaddieaudioquick_entrypoint_2 sound. MAP_F1_JRL_UFO exists.",
+  "merge_with": [],
+  "rust_notes": "'Breakable by attack X' is a common pattern (talon_torpedo_wall in batch 06 too): a `Breakable { required_attack: AttackKind, flag, debris }` component would cover both.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/usefeather.c",
+  "summary": "Feather-use effect: when the player spends a red or gold feather (flying, Wonderwing/whirl), this spawns a small falling, fading feather actor with sparkles beside the player (not in multiplayer mode).",
+  "suggested_name": "feather_use_fx",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::effects::feather_use",
+    "functions": "all",
+    "what": "spawn helper called by flight states (entrypoint_1), spawn callback (entrypoint_0), falling/fading feather update, two ActorInfos (entrypoint_2/3: red 0x26A, gold 0x26B)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: overlays/bs/bfly.c, overlays/bs/bwhirl.c, overlays/bs/kaz/fly.c -> _chusefeather_entrypoint_1(player, kind) with kind 0 = 0x26A (red), else 0x26B (gold), via _chbaddiesetup_entrypoint_2. Skipped when func_800D3948() (game mode 3 = multiplayer). Update: drifts forward (func_800EF1B8), falls to -100, sparkle particles 0x9E4/0x9E2 (func_800BA3FC), fade out with _subaddiefade_entrypoint_1 over 0.3 s, lifetime 1.2 s. Feathers: FLAG_02C/02D_FTT_ITEM_FEATHER_RED/GOLD.",
+  "merge_with": [],
+  "rust_notes": "Pure cosmetic: can be a particle/effect spawn on the PlayerState trait's flight states (e.g. Effects::feather_used(kind)). Two ActorInfos -> one FeatherFx actor with a kind enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/vandoor.c",
+  "summary": "Witchyworld van door: a door (index from the marker, flag 0xA08+index) that slides open when the player in Van form honks near it and closes again when the van drives away; the nearest door of a group handles the closing.",
+  "suggested_name": "van_door",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::van_door",
+    "functions": "all",
+    "what": "ActorInfo, init (flag 0xA08+n, open/closed position), open/close movement with sound loop, message handler (0x19 honk -> broadcast 7, 7 open, 8 close), nearest-door test"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_200_JINJO_WW_VAN_DOOR exists in gameflags.h; the door flag is cleared on init unless the player is in the Van form (func_800F64A4(player, 0x8000) transformation mask). Message 0x19 (van horn, sent by the player) within 500 units broadcasts message 7 to actor kind 0x3CC with the same index (func_80101180); doors sort themselves by distance to the van (func_8010D290(0x10000) finds the van player) and close with message 8 when the van is >1500 units away. Map check 0xE7 = MAP_E7_WW_INFERNO calls _subaddieDll_entrypoint_0.",
+  "merge_with": [],
+  "rust_notes": "Group broadcast by marker index -> a door group id in the level data; the static sort buffer B_80800690 -> local Vec. States 1..4 (closed, opening, open, closing) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which Van-form mask bit 0x8000/0x10000 is exactly (AllowedTransformation encoding in core2/1ECE0B0.h shifts past 32 bits)."
+ },
+ {
+  "tu": "overlays/ch/volcanobits.c",
+  "summary": "Hailfire Peaks volcano pieces: an eruption controller that throws lava rocks from splash points (and in the fire-side train station during cutscene 0x70), the flying lava rock that lights up and explodes on impact, the volcano switches (flags 0x31C..0x321, one spawns the 'Inside the Volcano' Jiggy), and the rising platforms they raise, which move map-mesh vertices with them.",
+  "suggested_name": "volcano",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::volcano",
+    "functions": "all",
+    "what": "4 ActorInfos (eruption controller, lava rock, volcano switch, rising platform) and the map-mesh vertex kernel (entrypoint_4)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map ids 0x129 = MAP_129_HP_FIRE_TRAIN_STATION and 0x133 = MAP_133_HP_INSIDE_VOLCANO. Switch type 0x37 spawns jiggy 0x3E = HFP_INSIDE_THE_VOLCANO (func_800D1000(0x3E,...)); switches use _chswitch_entrypoint_7/9/10 with per-type flag from table D_8080110C (FLAG_31C..321_PHYSICAL_HFP_VolcanoSwitch_*). Lava rocks 0x425 spawned at cube props 0x154 (_gccubesearch_entrypoint_9) with point light (func_800C8A98/_chlightfader_entrypoint_1), explode via _chexploder_entrypoint_3. Platform moves map vertices via _glid_entrypoint_0(model, mesh id, _chvolcanobits_entrypoint_4, ...) with func_800BEA88 (map model).",
+  "merge_with": [],
+  "rust_notes": "entrypoint_4 is a per-vertex kernel for the map mesh: belongs with the world::mesh_fx question (Q-5); in Rust a closure passed to a mesh-vertex visitor. Switch/platform pairs linked by marker index -> level data. Splash-point array [8] -> ArrayVec.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Map-mesh vertex editing at runtime affects collision too? (if glid also updates collision, the Rust world must support movable mesh pieces)."
+ },
+ {
+  "tu": "overlays/ch/wallsnakebaddy.c",
+  "summary": "A wall-dwelling snake-like baddie that lunges out of its hole (up or down variant, depending on the player's height) when the player comes close, and dies with a burst of particles and an item drop when hit.",
+  "suggested_name": "wall_snake",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::wall_snake",
+    "functions": "all",
+    "what": "update (idle/attack up/attack down/die states), draw with particle bursts, death handling with drop (_chbaddiesetup_entrypoint_5), message handler (0x40 hit, 0x97), ActorInfo"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "States 1 (wait, reacts via _subaddiejoy_entrypoint_6 or func_8010CA74 proximity), 2/3 attack depending on player height (func_800F5F7C), 4/5 death (func_80107070). Message 0x40 kills it, spawns a drop through _chbaddiesetup_entrypoint_5(_chbaddiesetup_entrypoint_10, 3, pos, yaw) and sounds. Particles via func_800B53A4/func_800BABB8 at bone 4. No map ids in the TU.",
+  "merge_with": [],
+  "rust_notes": "Small state machine -> enum; drop spawn through the shared baddie-setup helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which world(s) place it is unknown (no map checks; name only)."
+ },
+ {
+  "tu": "overlays/ch/wandglow.c",
+  "summary": "The glow actor at the tip of Mumbo's wand: spawned by the Mumbo player component when he casts, it follows bone 6 of the player model, grows/pulses while the spell charges and fades out when told to stop.",
+  "suggested_name": "mumbo_wand_glow_actor",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::mumbo::wand_glow",
+    "functions": "all",
+    "what": "glow actor: draw at wand bone, state switch (2 grow, 3 pulse, 4 fade, 5 remove), update, spawn/remove/fade entrypoints 0..2, ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller: overlays/ba/wandglow.c -> _chwandglow_entrypoint_0/1/2 (spawn, delete, start fade). Spawns actor 0x164 at func_800F5A2C(player, 6, pos) (player bone 6) and keeps the player index in unk6C_0 and a callback in actorData[6] (called by func_808000E8). Draw func_800DE448 with alpha from field 0x2C.",
+  "merge_with": [
+   "overlays/ba/wandglow.c"
+  ],
+  "rust_notes": "Callback pointer in actorData[6] -> message to the owning Mumbo component. Merge with ba/wandglow (already mapped to the same module in batch 01).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/warppad.c",
+  "summary": "Warp pads: activating a pad enables it (flag 0x379 + level*5 + index), standing on an active pad with B opens a menu of the other unlocked pads of the same world, choosing one warps the player there (with transformation-specific messages and restrictions).",
+  "suggested_name": "warp_pad",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::warp_pad",
+    "functions": "all",
+    "what": "ActorInfo, pad table/level lookup, activation, destination menu (gc/newoption), warp via gcgoto, arrival placement, transformation messages, camera pod set-up"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_3AC_WARP_MT_WORLD_ENTRY_AND_EXIT.. (0x3AB + level*5 + i), FLAG_3EE_FTT_FIRST_WARP_AVAILABLE, FLAG3_9FE_WARPING_VIA_WARPPAD; D_8012762C = current level index. Menu via _gcnewoption_entrypoint_4/6/8/9/10/11/12/13/14/19/23/31/32/34/40/42; warp via _gcgoto_entrypoint_1(map from func_80800E10, ...). Transformation checks func_8008FD48 / func_800F64A4 (ALLOW_TREXLARGE | ALLOW_GOLDENGOLIATH). Header include/ch/warppad.h documents WarppadActorData. func_80800E10 decodes map ids from cartridge ROM words + 0xA0 (identical to ch/uffy.c func_8080000C).",
+  "merge_with": [],
+  "rust_notes": "Pad table D_808010B0 (per level, -1 separators, -2 end) -> static `[[WarpPad; N]]` per world. Option-menu glue -> ui::menu. Map id decode from ROM (func_80800E10) -> plain MapId constants (deviation, same as Chuffy). States 1..4 (idle, activating, menu, warping) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Purpose of the ROM-word map id indirection (anti-tamper or data packing)."
+ },
+ {
+  "tu": "overlays/ch/warriorbaddy.c",
+  "summary": "A 'warrior' baddie that is only data plus a tiny init: it hands the actor to the shared walking-baddie AI (su/coaster), scales it by 1.5 and sets a speed factor of 0.4.",
+  "suggested_name": "warrior",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::warrior",
+    "functions": "all",
+    "what": "ActorInfo and init on the shared su/coaster AI (scale 1.5, speed 0.4, variant 2 unless a marker bit is set)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sucoaster_entrypoint_0(actor, 0) initialises the shared coaster AI, then func_80102FDC(scale*1.5), func_8010A3E8(0.4), _sucoaster_entrypoint_10(actor, 2) unless bit at +0x78 is set. Same pattern as ch/bigfoot.c and ch/factory/goblin.c (su/coaster users).",
+  "merge_with": [],
+  "rust_notes": "Pure configuration of the shared CoasterBaddie behaviour: in Rust an entry in a data table of coaster baddie kinds, not its own file if the table is used.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which world the warrior belongs to is not visible (no map ids); the name suggests an MT or TDL tribal warrior."
+ }
+]

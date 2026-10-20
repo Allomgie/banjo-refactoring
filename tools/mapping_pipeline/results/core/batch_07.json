@@ -1,0 +1,179 @@
+[
+  {
+    "tu": "core2/1E91790.c",
+    "summary": "Two unrelated parts. (1) A bitmap-font text printer: global text state D_801282C0 (RGBA color, shakiness, font id, proportional/centering flags, color-gradient texture index, scale f32), per-glyph texture upload for RGBA32/IA16/IA8/I8/I4 glyph formats plus a TEXRECT, string width measurement and centered printing on a 304 px wide screen. (2) A falling-weather particle system in the union D_80127128: up to 100 particles (0x960 bytes = 100 x 24) spawned around a camera-relative point, integrated with velocity and random wind jitter, culled beyond 1300 units, and drawn as per-particle matrix + model display list (asset 0x9F4).",
+    "suggested_name": "text_printer_and_weather_particles",
+    "targets": [
+      {
+        "module": "bt_render::sprite",
+        "functions": ["func_800B7EA0", "func_800B7F14", "func_800B80D0", "func_800B811C", "func_800B8148", "func_800B81CC", "func_800B8C50", "func_800B8C8C", "func_800B8C98", "func_800B8CA4", "func_800B8CB0", "func_800B8CBC", "func_800B8CE0", "func_800B8CF0", "func_800B8CFC", "func_800B8DEC", "func_800B8E28", "func_800B8F88"],
+        "what": "bitmap font text drawing: text style state (color, alpha, font, shake, size, gradient color texture), glyph upload + texrect, string width, print / print-centered"
+      },
+      {
+        "module": "bt_render::effects",
+        "functions": ["func_800B8FE0", "func_800B8FEC", "func_800B9038", "func_800B90C8", "func_800B90E8", "func_800B9108", "func_800B9170", "func_800B956C", "func_800B97A4"],
+        "what": "falling weather particles: alloc/free emitter (0x20 header + 100x24-byte particles), start/stop state, swap-remove, per-frame simulation, per-particle model draw with frustum test"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Text: func_800B8C50 reset comments (Color/Shakiness/Font/Size) and setters func_800B8C8C..func_800B8CF0; func_800B8148/func_800B8CFC/func_800B8E28 call font glyph lookup/width functions in core2/1EAC810.c (func_800D35D0, func_800D36C4, func_800D3574, func_800D35BC; 1EAC810 contains the string table '0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ...'); func_800B81CC selects G_IM_FMT/SIZ by glyph format and emits G_TEXRECT with clipping; func_800B8F88 centers with (0x130 - width)/2 (304 px screen). overlays/gc/newpause.c calls func_800B8CE0(0xC28) (set text color). Weather: all weather entry points are called only from core2/1E8F430.c, interleaved with _fxrain_entrypoint_* calls (weather manager); func_800B9038 allocs 0x20 + 0x960; func_800B9170 caps count at 100, spawns 100..1300 units away around D_80127138 (camera position via func_8008FE68), velocity y in [-150,-50], removes particles > 1300 away; func_800B97A4 uses mlMtx translate/yaw/pitch + gSPMatrix/gSPDisplayList and func_800E3E8C visibility test.",
+    "merge_with": ["core2/1EAC810.c", "core2/1E8F430.c"],
+    "rust_notes": "Two singletons of global mutable state (D_801282C0 text style, D_80127128 union reused under 4 different struct views) -> TextStyle struct passed to a TextRenderer and a WeatherParticles struct owned by the weather manager. Fixed pool of 100 particles -> Vec with capacity/ArrayVec, swap_remove replaces func_800B9108's aligned4_memcpy. Raw GBI word construction (texture tile upload, texrect, 1024/scale dsdx) becomes backend-agnostic quad draw commands with texture format enum. K0/physical address arithmetic (-0x80000000, osVirtualToPhysical) disappears.",
+    "new_module_reason": "",
+    "open_questions": "Which weather the D_80127128 system is (snow vs. leaves vs. debris) is not identifiable without the asset 0x9F4; fx/leaves.c and fx/rain.c overlays exist separately. Text gradient-texture index base 0xC24 is an asset id whose content is unknown. Merge target 1EAC810.c is itself mixed (font tables + cube/prop drawing func_800D3104), so only its font part should merge with the text printer."
+  },
+  {
+    "tu": "core2/1E93280.c",
+    "summary": "Draws a screen-space translucent colored rectangle: pushes setup display list D_8011A6E0, sets prim/blend color (r,g,b from an array, alpha param) and emits a TEXRECT covering x,y,w,h, then restores fog/render state via func_800D2CC4. func_800B99CC fills the current active scissor (viewport) rectangle.",
+    "suggested_name": "screen_tint_rect",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "full-screen / rectangle color tint overlay used for fades, cutscene bars and underwater-style tints"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800B9A24 emits G_DL (0xDE) to D_8011A6E0, G_SETPRIMCOLOR-like 0xF8 word with rgb + alpha, G_TEXRECT (0xE4) + 0xE1/0xF1; func_800B99CC gets the active scissor from func_800E7FCC (1EC1380.c, commented get_active_scissor). Callers: overlays/su/fade.c (screen fade), core2/1EEE770.c (per-index color/alpha table D_80124A50 -> tint), core2/1E9E480.c (two horizontal bars top/bottom scaled by current/maximum -> letterbox bars).",
+    "merge_with": ["core2/1E95650.c"],
+    "rust_notes": "Pure draw helper; becomes a `fill_rect_rgba(rect, color)` call on the render command builder. func_800D2CC4 (fog state restore) indicates hidden render-state coupling that should become explicit state push/pop.",
+    "new_module_reason": "",
+    "open_questions": "func_800B9990 (setup DL only + fog restore) has no listed caller in decompiled code."
+  },
+  {
+    "tu": "core2/1E93440.c",
+    "summary": "Particle emitter core (Banjo-Kazooie particle.c equivalent): emitter object of 0xD4 bytes followed by N 60-byte particles, with spawn-parameter ranges (position, velocity, acceleration, size start/end, rotation, lifetime, color/alpha, sprite/model asset id). Provides emitter alloc/free, particle spawning with randomized parameters in three spawn shapes (box, sphere, cylinder), ~45 parameter setters, and a bytecode interpreter (func_800BABB8, opcodes 0x01..0x34) that configures an emitter from a script.",
+    "suggested_name": "particle_emitter",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "particle emitter: alloc, spawn (func_800B9B50/func_800BA22C), setters, emitter script interpreter, convenience spawn-from-script wrappers"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800BA2E8 allocs param*60 + 0xD4, sets default color 0xFF x4, scale 1.0, and particle range pointers (0x8C begin/0x90 end/0x94 cap); func_800BA22C spawns N particles by advancing the 0x90 cursor by 0x3C and calling func_800B9B50 which randomizes position (switch on shape 0/1/2 with sphere/cylinder math), velocity, size, lifetime from min/max pairs; func_800BA3FC sets asset id (func_800D738C/func_800AF5A0 = asset type/frame count). func_800BBCB8 creates an emitter via func_800B53A4 (emitter list in core2/1E8DFA0.c), runs the script and spawns. Called from 30+ users: overlays/fx/{sparkle,twinkle,spgold,dlsmoke,mumbo}.c, bs/kaz/{fly,shock,torpedo,wingwhack}.c, ch/{heggy,glowbo,icekey,secreteggs,...}.c. func_800BA4D0 clamps the minimum Y to a plane height obtained from func_800B5698 (set by the reflection system 1E95F80.c).",
+    "merge_with": ["core2/1E8DFA0.c", "core2/1E95650.c"],
+    "rust_notes": "Emitter header + inline flexible particle array -> struct Emitter { params: EmitterParams, particles: Vec<Particle> }. Fixed-point s16 ranges (value*256) -> f32 in Rust. Script interpreter func_800BABB8 -> parse bytecode into an enum EmitterCmd once, apply to EmitterParams; keep a decoder for ROM-provided scripts. Many tiny setters (raw offset writes) collapse into builder methods. func_800BA2C4 heap_free wrapper and func_800BABB0 empty stub disappear.",
+    "new_module_reason": "",
+    "open_questions": "Opcode semantics of the script interpreter are only partially commented; the source of scripts (ROM data vs. code-side tables in overlays) should be checked when porting."
+  },
+  {
+    "tu": "core2/1E95650.c",
+    "summary": "Particle emitter drawing (model particles via model renderer, sprite particles via billboard sprite renderer with color/alpha and optional pulsing scale) and the emitter defrag wrapper, followed by a separate group of screen fill-rectangle helpers (fill color 5551, black fill, and 0xFFFC fill used to clear the depth buffer).",
+    "suggested_name": "particle_draw_and_fill_rect",
+    "targets": [
+      {"module": "bt_render::effects", "functions": ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800BC3B8", "func_800BC3F0"], "what": "particle rendering: model particles, sprite particles, pulse scale modulation, pass-filtered draw dispatch by asset type (0 = model, 7 = sprite), emitter defrag"},
+      {"module": "bt_render::gfx", "functions": ["func_800BC410", "func_800BC474", "func_800BC580", "func_800BC5B0"], "what": "G_FILLRECT helpers: fill rect with RGBA5551, clear to black, clear depth buffer (0xFFFC)"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800BBD60/func_800BBFDC iterate the particle range [0x8C,0x90) of the emitter (same layout as 1E93440.c) adding emitter origin, calling func_800DE448 (model draw, 1EB5E70.c) or func_800E28A4/func_800E2720 (sprite draw, 1EBB4F0.c) with alpha = color[3] * particle alpha. func_800BC358 is called from core2/1E8DFA0.c draw loops with pass flag 4/0; func_800BC3F0 called from 1E7BFA0.c to defrag an emitter pointer. Fill helpers: gDPSetFillColor + gDPFillRectangle; callers in core2/1EC1380.c: func_800E7C28/func_800E7DE4 set color image to the depth buffer then call func_800BC5B0 (z clear), func_800E7D4C calls func_800BC580 (clear to black).",
+    "merge_with": ["core2/1E93440.c", "core2/1E8DFA0.c", "core2/1EC1380.c"],
+    "rust_notes": "Particle draw: render pass flag (bit 0x4 of emitter flags) -> enum RenderPass. Fill-rect helpers: depth-buffer clear via a framebuffer-as-color-image trick is N64-specific and becomes an explicit clear_depth() on the backend; clear-to-black -> clear_color(). Address arithmetic with 0x80000000 disappears.",
+    "new_module_reason": "",
+    "open_questions": "func_800BBED8 pulse: exact meaning of period/phase/amplitude fields at offsets 0x5C.. (likely 'scale wobble') is inferred from math only."
+  },
+  {
+    "tu": "core2/1E95F80.c",
+    "summary": "Planar mirror reflection for up to 3 specific maps: a per-map table D_8011A760 (map id, mirror model asset id, mode, origin, normal) builds a Householder reflection matrix I - 2nn^T plus translation, allocates two 0x5DC0-byte double-buffered display lists, redirects scene rendering into them and redraws the scene mirrored followed by the mirror-surface model. Also exposes a point-reflect helper and 'reflection active' queries used by visibility tests.",
+    "suggested_name": "planar_reflection",
+    "targets": [
+      {"module": "bt_render::effects", "functions": "all", "what": "planar (floor/water) mirror reflection: setup from per-map table, DL redirection, mirrored scene pass, point reflection, active query"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800BC690 looks up func_800EA05C() (current map id, 1EC3810.c 'Get World Section') in a 3-entry table, computes matrix[i][j] = delta_ij - 2*n_i*n_j and translation 2*(origin.n)*n, converts with guMtxF2L into D_80128338, heap_allocs 2x0x5DC0 buffers. func_800BC8F8 swaps the gfx pointer into the buffer (called from 1EC3810.c func_800E9F20 world render early), func_800BC948 closes it (G_ENDDL 0xDF), writes back dcache, then emits the mirror matrix (func_800BCC90, G_MTX 0xDA38...) + the buffered DL and draws the mirror model with func_800DE498 (called late in func_800E9F20). func_800BCC28 reflects a point with the matrix; func_800E3E8C/func_800E3F8C in 1EBCFC0.c retry visibility on the reflected point when func_800BCC58() (reflection active) is true. func_800BC690 also passes origin[1] to func_800B5680 (particle min-height, 1E8DFA0.c).",
+    "merge_with": [],
+    "rust_notes": "Global singleton state D_801282E0 with double buffering of display lists and osWritebackDCache; in Rust the scene is simply submitted twice with a reflection transform (no DL capture, no cache writeback). The per-map table is game data and should live as a const table keyed by MapId (could be moved to bt_game::world::environments). func_800BC690 has no decompiled caller (likely called from map-load code in an overlay or via table).",
+    "new_module_reason": "",
+    "open_questions": "Which three maps use the table (D_8011A760 data not extracted in this checkout); the role of D_80128390/D_8012839C passed to func_800CAA24/func_800B21CC (probably mirror model bounds for culling)."
+  },
+  {
+    "tu": "core2/1E965B0.c",
+    "summary": "Per-controller button history buffer: a heap object with a frame counter, controller index, mode (live / replay-countdown), per-button ring index and a ring of N ButtonData snapshots storing (31-bit timestamp, pressed bit) per button, plus analog stick values. Provides 'pressed now', 'time since pressed/released', 'just pressed/released this frame' and history queries, and the per-frame update that polls core1 controller functions.",
+    "suggested_name": "button_history",
+    "targets": [
+      {"module": "bt_input::mapping", "functions": "all", "what": "button press/release timestamp history and stick snapshot with edge/duration queries"}
+    ],
+    "confidence": "high",
+    "evidence": "Header core2/1E965B0.h + comments in source (time since released/pressed, get joystick values, update). func_800BD2D0 calls core1/1E2D890.c func_80015F84/func_80015F28/func_80015FFC/func_80015E80/func_80016068 (pfsManager copy start/shoulder/dpad/face buttons and stick). All queries are called from core2/bakey.c (player button wrapper). Ring-buffer index modulo arg0->unk4.",
+    "merge_with": ["core2/bakey.c"],
+    "rust_notes": "Flexible trailing arrays (ButtonData[N] then 2 floats after the struct) -> struct with Vec<[ButtonState; BUTTON_COUNT]> ring and [f32;2] stick. Bitfield timestamp:31/pressed:1 -> plain struct. defrag wrapper func_800BD0BC and heap_free wrapper disappear. Mode 1 (countdown toggling in unk16) looks like scripted/forced input and should become an enum.",
+    "new_module_reason": "",
+    "open_questions": "Mode 1 (per-button countdown that flips the pressed state) semantics: probably autofire/scripted input for cutscenes; not confirmed."
+  },
+  {
+    "tu": "core2/1E96E60.c",
+    "summary": "Cube grid (Banjo-Kazooie 'cube' spatial partition) accessors: a global grid descriptor D_80128410 (cube array base, min/max cube coordinates, strides, inverse cube size, cube count) with world-position-to-cube conversion, cube index/pointer lookup with an 'outside' sentinel cube, 3x3x3 neighbourhood gathering of non-empty cubes, iteration over all cubes, bounds getters and thin wrappers into the gccube overlay (init/free/load/draw).",
+    "suggested_name": "cube_grid",
+    "targets": [
+      {"module": "bt_game::world::spatial", "functions": "all", "what": "cube grid: position->cube coordinate/index/pointer, neighbour cube lists, cube iteration, grid bounds, gccube overlay wrappers and cube draw entry"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800BD64C/func_800BD97C scale position by D_80128450 (1/cube size) and clamp to min/max (arr[1..3], arr[4..6]); func_800BDAD4/func_800BDB9C compute base + 8*(x + y*stride + z*stride2) with sentinel D_80128444 for out-of-range; func_800BDD24/func_800BE09C collect 3x3x3 neighbour cubes filtered by func_800E9DC4/func_800E9DCC (cube has props, 1EC2FD0.c); wrappers call _gccubeDll_entrypoint_0..6 (overlays/gc/cubeDll.c). func_800BD594 draws cubes via func_800D3104 (1EAC810.c) or func_8010A874 depending on func_800EA068(0x200). Callers: 1EA6B20.c, 1EA78C0.c, 1EC4CC0.c (prop lookup), 1EDA900.c, 1EE27C0.c, 1EED8E0.c.",
+    "merge_with": ["core2/1EC2FD0.c", "overlays/gc/cubeDll.c", "overlays/gc/cubesearch.c"],
+    "rust_notes": "Global grid singleton (union of 4 views over D_80128410) -> CubeGrid struct owned by the world. Static result buffers D_80128458/D_801284C8/D_80128538 (null-terminated pointer lists) -> return SmallVec/iterator. Raw pointer arithmetic (cube pointer <-> index, >>3) -> indices into Vec<Cube>. Sentinel 'outside' cube -> Option or a dedicated field. defrag of cube array disappears.",
+    "new_module_reason": "",
+    "open_questions": "func_800BD594 (cube draw dispatch) could arguably belong to world::scene; kept here because it is a thin call into the cube system."
+  },
+  {
+    "tu": "core2/1E97EF0.c",
+    "summary": "Map model manager (Banjo-Kazooie mapModel equivalent): global D_801285B0 holds two map model records (opaque and translucent layer; each with collision data, double-buffered vertex sets, model asset, animated-texture and env/light hooks) plus map-sections state. Draws the two layers, exposes per-layer getters/flags, bounds and env color, defrags its pointers, and implements the global map collision queries (line/ray hit, sphere/capsule tests, floor probe) that combine both layers with the map-sections overlay and registers them as a collision provider.",
+    "suggested_name": "map_model",
+    "targets": [
+      {
+        "module": "bt_game::world::spatial",
+        "functions": ["func_800BE600", "func_800BEA64", "func_800BED50", "func_800BED70", "func_800BEE40", "func_800BEF00", "func_800BF0E0", "func_800BF228", "func_800BF340", "func_800BF444", "func_800BEB4C", "func_800BEB58", "func_800BFA1C"],
+        "what": "map geometry collision queries: floor probe, ray/line hit across both layers + map sections, sphere/volume tests, collision provider registration, last-hit getter/setter, point-in-map-bounds test"
+      },
+      {
+        "module": "bt_game::world::scene",
+        "functions": ["func_800BE7F8", "func_800BE9B0", "func_800BE9E4", "func_800BEA24", "func_800BEA88", "func_800BEAAC", "func_800BEAF4", "func_800BEB28", "func_800BEB64", "func_800BEB98", "func_800BEBD4", "func_800BEC10", "func_800BEC1C", "func_800BEC28", "func_800BEC4C", "func_800BECCC", "func_800BECE0", "func_800BED18", "func_800BF3E4", "func_800BF420", "func_800BF48C", "func_800BF4A4", "func_800BF4DC", "func_800BF544", "func_800BF58C", "func_800BF68C", "func_800BF6B8", "func_800BF704", "func_800BF710", "func_800BF744", "func_800BF774", "func_800BF7E0", "func_800BF8B0", "func_800BF8BC", "func_800BF8E4", "func_800BF99C", "func_800BFAA4"],
+        "what": "map model state and rendering: draw opaque/xlu layers, map-sections hooks, layer getters/flags, bounds, env color, light/texture-anim hooks, defrag, init/free wrappers"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "MapRecord stride 0x2C x2 (record[0] drawn with func_800BE9E4 early in func_800E9F20 of 1EC3810.c, record[1] with func_800BEA24 later = opaque then translucent); func_800BE7F8 sets render state (func_800DF738/DF83C/DF830/DF5D8 env color 0x85..0x87/DF818 vertex set) and draws model with func_800DE448, then flips the double-buffered vertex set (field_29 ^= 1) and calls _glid_entrypoint_5/6. func_800BEF00 tries _gcmapsects_entrypoint_22 then func_800AB0BC (triangle line-hit in 1E83B90.c) on each layer, storing the hit layer model in field_1B0; func_800BF444 registers func_800BEF00/func_800BF0E0/func_800BF228/func_800BEB4C via func_800C6A28 (collision provider list in 1EA0210.c). func_800BE600 probes downward up to 51000 units with jitter. 10+ external callers of func_800BEF00 (overlays ch/clockworkmouse, ch/handcart, su/baddie/3d, 1E8DFA0, 1EE4270...). Wrappers into overlays gcmapDll, gcmapsects, vpmodule, rtlight, idworldmake, glid, dbvpl.",
+    "merge_with": ["core2/1E83B90.c", "core2/1EA0210.c", "overlays/gc/mapDll.c", "overlays/gc/mapsects.c"],
+    "rust_notes": "Global singleton accessed through a 6-view union -> MapModel struct with two Layer structs. Collision provider registration with 4 function pointers -> a CollisionProvider trait implemented by MapModel. Double-buffered vertex arrays (field_10[2], field_29 toggle) exist because the RSP reads last frame's vertices; in Rust a single mutable vertex buffer suffices. defrag (func_800BF58C) disappears. Many tiny overlay entrypoint wrappers -> direct method calls once overlays are statically linked.",
+    "new_module_reason": "",
+    "open_questions": "Exact semantics of func_800BF0E0 vs func_800BF228 (sphere vs. capsule/volume test) and of the map-sections flag at 0x77; func_800BEC4C (bounds incl. func_800E37E8) might be camera-related."
+  },
+  {
+    "tu": "core2/1E993C0.c",
+    "summary": "Small helpers for drawing static cube props by asset id: draw a model prop (fog distance from cube system, depth mode, alpha) and draw a sprite prop (scale, RGB tint 0xFF - n*16, blend mode from sprite format), plus asset acquire/release wrappers and three empty stubs.",
+    "suggested_name": "prop_draw_helpers",
+    "targets": [
+      {"module": "bt_game::world::scene", "functions": ["func_800BFAD0", "func_800BFB58"], "what": "draw model prop / sprite prop by asset id"},
+      {"module": "bt_assets::cache", "functions": ["func_800BFC34", "func_800BFC54", "func_800BFC74", "func_800BFC94"], "what": "asset get / touch / release wrappers used by prop rendering"},
+      {"module": "none::matching_artifact", "functions": ["func_800BFCB4", "func_800BFCBC", "func_800BFCC4"], "what": "empty stubs (func_800BFCC4 still has call sites in 1EC3810.c and 1E83680.c)"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800BFAD0 sets func_800DF428(func_800D2F20()) (draw distance from func_800BDC5C of the cube grid), depth/alpha state, func_800D731C(asset) and draws with func_800DE448; func_800BFB58 uses sprite renderer 1EBB4F0.c (func_800E24F8 color 0xFF - x*0x10, func_800E2588 mode chosen by func_800AF5A8 format & 0xB00, func_800E2AA4 draw). func_800BFC34/func_800BFC94 = func_800D674C (asset get, 1EAF950.c); func_800BFC54/func_800BFC74 wrap func_800D6B0C/func_800D62E4 and are used in 1EC3810.c prop loops around _gsproplookup_entrypoint_0 (acquire before draw, release after).",
+    "merge_with": ["core2/1EC3810.c"],
+    "rust_notes": "Pure glue; in Rust the prop renderer calls the asset cache and model/sprite renderer directly. The 4-bit color fields of sprite props (0xFF - n*16) should become a decoded tint at load time. Stubs vanish.",
+    "new_module_reason": "",
+    "open_questions": "func_800BFAD0/func_800BFB58 have no decompiled caller (probably called from the gc/cubeDll overlay or via pointer); prop classification is inferred from the cube draw-distance and the sprite tint encoding."
+  },
+  {
+    "tu": "core2/1E995C0.c",
+    "summary": "Sky manager: global D_80128770 holds up to two sky layer models (model asset, texture-animation, env/vertex sets double-buffered, per-layer height scale/rotation) drawn around the camera with a temporarily widened far plane; plus a sky rotation timer, light/texture hooks, defrag, and wrappers into the gcsky overlay.",
+    "suggested_name": "sky",
+    "targets": [
+      {"module": "bt_game::world::scene", "functions": "all", "what": "skybox layers: draw at camera position, sky timer, sky env colors, defrag, gcsky overlay wrappers"}
+    ],
+    "confidence": "high",
+    "evidence": "Wrappers _gcskyDll_entrypoint_0/1/2 (overlays/gc/skyDll.c). func_800BFD6C (called from world render func_800E9F20 in 1EC3810.c first) saves near/far via func_800E3CB8, sets func_800E3C8C(5.0, far), gets camera position func_800E3980 and draws each layer with func_800DE448 at the camera position (offset Y = height*scale), then flips double-buffered vertex set with _glid_entrypoint_5/6 like the map model. func_800BFF70 accumulates func_800D8FF8() (frame delta) into a timer; func_800BFFF4 defrags (called from 1E80A70.c). Mirrors the structure of 1E97EF0.c map layers (func_800BFCD0/func_800BFD00 equal func_800BF744/func_800BF774).",
+    "merge_with": ["overlays/gc/skyDll.c"],
+    "rust_notes": "Global singleton -> Sky struct with [Option<SkyLayer>;2]. Double-buffered vertices and defrag disappear. Shares a 'light/env slot table' pattern (func_800BFCD0/func_800BFD00 vs func_800BF744/func_800BF774) with map_model; factor into a shared helper.",
+    "new_module_reason": "",
+    "open_questions": "Exact role of func_800DF744 slot table (likely per-model env/light colors) and func_800DBEFC in func_800BFFB4."
+  },
+  {
+    "tu": "core2/1E99980.c",
+    "summary": "Three concerns: (1) thin front-end over the dialog system (gcdialog exec/camera overlays and two gczoombox portrait boxes): start conversation, query active/current text id, box slide-in/out animation, advance/rewind, defrag; (2) pause menu glue (gcnewpause): create/free/update/draw the pause menu and decide whether Start opens it (single and multiplayer, with flag checks); (3) framebuffer copy via 32x32 texture tiles used to freeze the last game frame as the pause background.",
+    "suggested_name": "dialog_pause_frontend",
+    "targets": [
+      {"module": "bt_game::subsystems::dialog", "functions": ["func_800C0090", "func_800C00BC", "func_800C00E0", "func_800C0130", "func_800C01A8", "func_800C01D8", "func_800C0208", "func_800C0258", "func_800C0284", "func_800C0308", "func_800C0438", "func_800C04C8", "func_800C0534", "func_800C05B8", "func_800C0638", "func_800C064C", "func_800C0658", "func_800C067C", "func_800C06C4", "func_800C0710", "func_800C075C", "func_800C07F4", "func_800C0808", "func_800C082C", "func_800C0850", "func_800C0890"], "what": "dialog manager front-end: start/stop conversations, zoombox slide animation (D_8011A7C0 step table, 12 steps), current text id, page up/down, defrag"},
+      {"module": "bt_game::subsystems::ui", "functions": ["func_800C08C0", "func_800C08F8", "func_800C0920", "func_800C0948", "func_800C0984", "func_800C0A2C", "func_800C0A34", "func_800C0BB4", "func_800C0F8C", "func_800C0FD8", "func_800C1044"], "what": "pause menu glue: open/close/update/draw newpause, pause-allowed check per controller, frozen-frame background handling"},
+      {"module": "bt_render::gfx", "functions": ["func_800C0BC0"], "what": "copy a 304x224 RGBA16 framebuffer to another buffer via 32x32 texture tiles"}
+    ],
+    "confidence": "high",
+    "evidence": "Dialog: wrappers _gcdialogexec_entrypoint_0..10, _gcdialogcamera_entrypoint_10, _gczoombox_entrypoint_2/4/38 on D_801288B0; func_800C0534 called from overlays/ba/dialog.c and su/baddie/dialog.c; func_800C0638 ('dialog active', D_80128A12 != -0x7FFF) called from handcart, heggy, bykaz, clockworkmouse; func_800C06C4/func_800C0710 (next/prev page) called from overlays/gc/newpause.c. Pause: _gcnewpause_entrypoint_0..3 on D_80128AF0, all called from core2/1E80A70.c (game loop); func_800C0A34 checks func_80015FA0(ctrl)==1 (start pressed) across _gcstatusDll_entrypoint_11() players and game flags func_800DA298(0x6B6/0x6E3). Framebuffer: func_800C0BC0 with gDPSetColorImage + gDPLoadTextureTile + gSPScisTextureRectangle over SCREEN_WIDTH 304 x SCREEN_HEIGHT 224; source comment 'Probably a file split here based on bk decomp and bss (D_80128AF4)'.",
+    "merge_with": ["overlays/gc/dialog/exec.c", "overlays/gc/dialog/Dll.c", "overlays/gc/dialog/camera.c", "overlays/gc/zoombox.c", "overlays/gc/newpause.c"],
+    "rust_notes": "Global singletons D_801288B0 (dialog state, 0x180+ bytes) and D_80128AF0 (pause menu pointer) -> DialogManager / PauseMenu owned by the session. Overlay entrypoint wrappers become direct method calls. Framebuffer copy via tiled texrects is an N64 TMEM workaround; on a modern backend it is a single texture copy / render-to-texture, so func_800C0BC0 shrinks to a backend call. Float-cast comparison (-0x7FFF as float) is a matching trick.",
+    "new_module_reason": "",
+    "open_questions": "func_800C0F8C/func_800C0FD8 interplay with func_800EA34C (world render enable) and the 2-frame countdown D_80128B00 should be verified when porting the pause transition; func_800C0A2C is an empty stub."
+  }
+]

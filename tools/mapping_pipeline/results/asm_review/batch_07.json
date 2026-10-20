@@ -1,0 +1,337 @@
+{
+ "functions": [
+  {
+   "function": "fxfontstring_entrypoint_2",
+   "tu": "overlays/fx/fontstring.c",
+   "what": "Appends the colour control code 0xFD 'c' (0x63) followed by three bytes r, g, b to the end of a NUL-terminated string. Each byte is clamped to 1..255 (0 would end the string). Returns a pointer to the new terminating NUL.",
+   "module": "bt_render::sprite::text_codes",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Calls func_80800000_fxfontstring (seek to the end of the string), then stores 0xFD, 0x63 and three bytes clamped by bgtz/slti 0x100 ('<=0 -> 1, >255 -> 255'), then a 0 byte. Its sibling ep3 ('i' icon code) is called by gc/zoombox func_80800E44, which also computes r,g,b*alpha/255 from the box colour (+0x1AC/+0x1B4..0x1B6) but never uses the result, a leftover of a removed call to this colour code.",
+   "porting_note": "The first partial (nonmatchings) has the right behaviour, including the return value. The experten partial is broken. Port it as TextCode::Color{r,g,b} with the clamp kept."
+  },
+  {
+   "function": "func_80800F6C_gcboundDll",
+   "tu": "overlays/gc/boundDll.c",
+   "what": "Merge-and-compact pass over one zone-group list (called by ep7 for each of the three lists). Two groups with the same key (+0x14) whose volumes touch (func_800F0064 distance test with radius sum r_a+r_b) are merged: all 0x18-byte volumes of the second group are pushed into the first group's run, and the second group's run is freed and its counts cleared. The list is then compacted by moving non-empty groups (+0x1A count != 0) down. Finally the count is rewritten and the array is shrunk with heap_realloc(n*0x1C).",
+   "module": "bt_game::world::spatial::zone_bounds",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called only by gcboundDll_entrypoint_7 (three times: lists 0/4, 8/C, 10/14). Callees: func_80800630/func_80800654 (run begin/end), func_800F0064 (1EC9740 ml_geometry, sphere/cylinder overlap), func_800B3CDC push and func_800B422C free run, func_800B4290 handle reset (1E8D2C0 run pool), rare_memcpy 0x18/0x1C, heap_realloc. Record stride 7*4 = 0x1C, volume stride 0x18. After a merge the merged group's 9-bit field of word +0 and byte +3 are cleared.",
+   "porting_note": "No partial matches (both are close but contain uninitialised-variable artefacts). Port from the asm. With Vec<ZoneGroup> this becomes 'merge overlapping groups with equal key, then retain(|g| !g.volumes.is_empty())'. After a merge the inner scan restarts from the outer group (s5 = sp6C), and the port must keep that iteration order because merges are order-dependent."
+  },
+  {
+   "function": "func_808003E0_gccollectDll",
+   "tu": "overlays/gc/collectDll.c",
+   "what": "Serialiser behind gccollectDll_entrypoint_6. For the current world's 10 jiggies it finds those that are not collected, have a spawn-condition flag (func_800D0908) that is set (func_800DA298), belong to the current map (func_800D0684 == func_800EA05C) and are not in the 'virtual' list. It appends a block {s16 count, pad, then per jiggy s16 local index + s16[3] position from func_800D07CC} to a growable word buffer (heap_realloc) and advances the word length in *arg1. gccollectDll_entrypoint_7/func_80800660 reads the block back and respawns those jiggies.",
+   "module": "bt_game::collectibles::map_setup",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800CF87C (jiggy base index of the world), func_800D0B68 collected, func_800D0908 flag, func_800D0684 map, func_800D07CC stored position (all 1EA9160 collectible registry, which tracks up to 10 movable jiggies), func_800DA298 game flag (1EB3750), func_800EA05C current map (1EC3810), func_800EE940 vec3f->vec3s (1EC8070), func_808002C4 virtual-list test. The layout matches the reader func_80800660 (count, +4, then 2+6 bytes per entry).",
+   "porting_note": "The first partial (nonmatchings) is a faithful reading aid. Original bug: the realloc size is *len + n*8 + 2 (word count used as bytes), but the data is written at buf + *len*4 and needs 4 + 8n bytes after it. The buffer is undersized whenever *len > 0, so heap memory can be corrupted. In Rust use Vec<u32>/a typed struct and record the fix in DEVIATIONS.md."
+  },
+  {
+   "function": "gcdialogDll_entrypoint_0",
+   "tu": "overlays/gc/dialog/Dll.c",
+   "what": "Initialises (resets) the whole global dialog state block D_801288B0. It clears the string pointer, then for both speaker slots the line lists, counts, zoombox pointers and 'current line' (-1) fields, plus their 2-bit flags. It resets the 4-entry pending-dialog ring buffer at +0x184 (0x2C each: id -1, vec3 zeroed with func_800EFD24, actor/callbacks 0), the bitfields at +0x15C..0x161 (read/write nibbles of the queue, phase bits), +0x162/+0x164 = -1, the callback words +0x168..0x178, +0x166 = 0xC, +0x158 = -1, and sets +0x180 = 1.",
+   "module": "bt_game::subsystems::dialog::state",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "The only call is core2/1E99980 func_800C00BC(&D_801288B0), which itself has no C caller. The offsets written are the same fields gcdialogexec ep0/ep1/func_80801268 use: queue entries 0x2C at +0x184 (ep0 'local_6[4]'), queue nibbles at +0x161, speaker data at +0x104/+0x114/+0x118/+0x120/+0x128. The only callee is func_800EFD24 (1EC8070, vec3 zero).",
+   "porting_note": "Pure field reset with no logic. The partial is a usable reading aid. In Rust this is DialogState::default() (with queue: ArrayVec<PendingDialog,4>). It could just as well be folded into dialog::exec."
+  },
+  {
+   "function": "gcdialogcamera_entrypoint_7",
+   "tu": "overlays/gc/dialog/camera.c",
+   "what": "Returns the conversation framing vector (4 floats) for a player. It switches on the player's transformation bitmask (func_800F543C = 1 << transformation id) and on a few sub-conditions: func_800F7058 for form 1, func_800F5D18 split-up character 0/1/2 with func_800F6720, and func_800F67EC for form 0x400. This picks one of 21 entries of the table D_808007C0 (4 floats each). Form 2 additionally scales the entry by func_800F5C44 (player scale). The result is written to out[0..3].",
+   "module": "bt_game::subsystems::dialog::camera",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Callees are all core2/1ECE0B0 player_roster_api getters: func_800F543C (returns 1 << (func_800A3274 transformation + 0x1F)), func_800F7058, func_800F5D18, func_800F6720, func_800F67EC, func_800F5C44. The table D_808007C0 is indexed by idx*16. Masks handled: 1,2,0x20,0x40,0x80,0x100,0x200,0x400,0x800,0x1000,0x2000,0x4000,0x8000,0x10000,0x20000,0x40000. Unknown masks give index 0.",
+   "porting_note": "The first partial (nonmatchings) is semantically right. Original quirk: if func_800F5D18 returns a value other than 0/1/2, the index is an uninitialised stack slot (sp24). In Rust define it (e.g. use entry 1 or 0) and note it in DEVIATIONS.md. Model it as match on Transformation -> DialogFraming const table."
+  },
+  {
+   "function": "func_80801268_gcdialogexec",
+   "tu": "overlays/gc/dialog/exec.c",
+   "what": "Dialog start ('open conversation'). It loads and splits the dialog text into the two speaker line lists (func_80801038). It stores the talking actor (+0x168) and its id (+0x16C, -1 if none), the three callbacks (+0x170..0x178) and the colour/voice byte (+0x167). For each of the two speakers it skips leading commands < -5, picks the first line, creates a zoombox portrait box (_gczoombox_entrypoint_5 with y 0xC8/0x1C and portrait = cmd+0xC; left/right is inverted for portraits 0x29/0x84) or reuses/closes an existing one (_gczoombox_entrypoint_10/35), and applies flags 0x100/0x400 (zoombox ep24/25). It then sets the start phase (func_80800A50 with 1, or 6 in special-sequence mode with flag bit) and the open animation (func_808011A4: zoombox ep20 for both boxes).",
+   "module": "bt_game::subsystems::dialog::exec",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called by gcdialogexec_entrypoint_0 (start now) and entrypoint_1 (start next queued entry). Callees: func_80801038 (_gldialog_entrypoint_4 parse), func_80801008/func_80801020 (y position / side per speaker), _gczoombox_entrypoint_5/10/24/25/35, func_80800000 (talking-actor check), func_800A9C98 (1E831D0 special-sequence mode), func_80800A50 (phase setter), func_808011A4. Writes +0x15A (flags), +0x15D (open box count), +0x15E/+0x15F bitfields, +0x162 (dialog id).",
+   "porting_note": "The partial (nonmatchings) reads close to the asm (the author notes a scheduling/flag difference, not a semantic one) and is a good reading aid. The arguments are (state, dialog_id, flags, actor, cb0, cb1, cb2, s16 voice) with the 8th taken as the low half of a stacked word. In Rust: DialogExec::begin(id, flags, speaker, listener)."
+  },
+  {
+   "function": "func_808005D0_gcmapsects",
+   "tu": "overlays/gc/mapsects.c",
+   "what": "Per-frame vertex-instance upkeep for one section, called for every active section with the result of func_800D6B0C (section model if resident, else NULL). If the model is not resident it frees both layer vertex instances (_idworldmake_entrypoint_2 unregister, _glidmake_entrypoint_4 free). Otherwise, for each of the two layers (opaque model id +0x40, translucent +0x42) enabled in the layer mask byte +0x81, it creates a missing instance (_glidmake_entrypoint_5, only if func_800B274C says the model has vertex groups) and registers it with the mesh-effect registry (_idworldmake_entrypoint_0(inst, 2)). Every frame it rebinds each instance to the model's current vertex list (_glid_entrypoint_5(inst, func_800B2840(model))).",
+   "module": "bt_game::world::scene::map_sections",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called from the per-frame update (mapsects.c line ~747: func_808005D0(state, i, func_800D6B0C(sect->model_id))). The counterpart func_808003F4 runs for inactive sections and does the same freeing. Layer-1 models are fetched with func_800D674C (1EAF950 cache). func_800B274C/func_800B2840 are 1E8BFE0 model_header accessors (vertex list = model + *(model+0x10)). Instance slots are at section +0x50/+0x54.",
+   "porting_note": "Both partials are wrong (wrong offsets, inverted tests). Port from the asm. In Rust this is 'sync mesh-fx instances with residency', and the per-frame rebinding disappears when vertex buffers do not move (no defrag). The layer mask +0x81 is set by gcmapsects_entrypoint_14 (lagoonmid/bot pass 2)."
+  },
+  {
+   "function": "gcmapsects_entrypoint_6",
+   "tu": "overlays/gc/mapsects.c",
+   "what": "Section water-level query: for a point it takes the cached current section (+0x74, AABB test), or else scans all sections whose bounding sphere (+0x24/+0x30) and AABB (+0x0C/+0x18) contain the point, and takes the highest per-section height at +0x34 (-1 = none). It returns 1 and writes that height only when the point is more than 2000 units above or below it. Inside that band, or with no height, it returns 0. Callers use it as a fallback water surface where the real water mesh is too far away to be found.",
+   "module": "bt_game::world::spatial::map_sections",
+   "same_as_current": false,
+   "confidence": "high",
+   "evidence": "Reached only through core2/1E97EF0 func_800BEAAC(point, &height), and only when sections are active (D_80128627). That is used by 1E6F080 func_80095C94 (player floor tracker: func_800C68E8(floor, 1, h)) and 1EEE770 func_801151C4 (camera: if 0, ray-cast up for material 0x20000; else compare y with h for 'under water'). Callees func_800EFED0 (point in AABB) and func_800EFFB4 (point in sphere) are from 1EC9740. +0x34 is the 6th argument of gcmapsects_entrypoint_0 (the s16 per-section value in the lagoon tables), and 2000.0 = 0x44FA0000.",
+   "porting_note": "The first partial (nonmatchings) matches the semantics, including the inverted +-2000 band. This is a geometry query, not drawing, so it moves from the scene half to the spatial half next to entrypoints 4/5/7. It belongs on the same CollisionProvider-like trait as 1E97EF0's queries."
+  },
+  {
+   "function": "gcmapsects_lagoontop_entrypoint_1",
+   "tu": "overlays/gc/mapsects/_lagoontop.c",
+   "what": "Per-frame visibility callback for map 0x1A7. It reads the camera position and rotation (func_800E39A8, angles normalised with core1 func_80013728/func_800136E4) and clears the 'active'/'in view' bits (bit31/bit30 of +0x4C) of sections 0, 1, 2 and 4 by fixed height/position/angle rules and sphere-in-frustum tests at fixed points (D_80800720/2C/38/44 with radii 1250/1000/450/982). It also clears or recomputes the base-map-layer visibility byte +0x7E. Finally it forces section 1 visible when section 0 is.",
+   "module": "bt_game::world::environments::jolly_rogers_lagoon::map_sections",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Registered by ep0 through _gcmapsects_entrypoint_12 and called from the gcmapsects per-frame update (param_0->local_2(param_0)). Field +0x7E is passed by gcmapsects_entrypoint_17 to 1E97EF0 func_800BF4DC(1, flag) (map layer 1 visible). Its tail is identical to _lagoonmid/_lagoonbot ep1 (the 8000/-20, 6000/0 and 4000 + frustum(982) rules). Section flag words are at 0x58*i + 0x4C (0x4C, 0xA4, 0xFC, 0x1AC). Callees: 1EBCFC0 func_800E39A8/func_800E3E8C.",
+   "porting_note": "The partial (nonmatchings) follows the asm structure and is a usable reading aid. Check the order of the 0x1AC rules against the asm (the second 0x1AC block tests bit30 of the value loaded before the first block). Port it as a fn(&mut MapSections, &Camera) in the JRL table module. The constants are level data."
+  },
+  {
+   "function": "gcnewoption_entrypoint_0",
+   "tu": "overlays/gc/newoption.c",
+   "what": "Per-frame update of the option menu: a state machine on state +0x0 (jump table jtbl_80802F70, states 0-13). States: 1 create the boxes (func_80800D28), opening, idle/input (5: A/B via func_80015E80 with 0.6 s debounce, stick up/down scrolling with 0.2 s repeat via func_80016068 and |y| > 0.8, left/right events in mode 2), selection/close animations (6-10), 11-13 teardown and the final callback. It forwards to the owner's callback (fn ptr +0x244 called as fn(ctx +0x24C, menu, index, event)) with event codes 0-10 and updates all item boxes and the title box (_gczoombox_entrypoint_4).",
+   "module": "bt_game::subsystems::ui::option_menu",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called per frame by ch/quiz, ch/silo, ch/uffycont, ch/musicmenu, ch/eatomenu. 14 indirect calls (jalr) to the stored callback, TU-local helpers func_80800D28/8080103C/80801114/80801190/808019D0/80801B5C/80801E68/808020C4/808022E0/8080241C/80802534/80802674/808027DC/80802998/80802A9C/80802B24, input from core1 func_80015E80 (button edges) / func_80016068 (stick), frame time func_800D8FF8, mlAbsF.",
+   "porting_note": "The partial (nonmatchings) is a good reading aid for the control flow. Check the callback event numbers and the 0.2/0.6/0.8 constants (R_80802FA8..FC4) against the asm. In Rust: OptionMenu::update(&mut self, input, dt) -> Option<MenuEvent>, returning events instead of calling a fn pointer with (ctx, menu, index, code)."
+  },
+  {
+   "function": "func_808000F0_gcsectionDll",
+   "tu": "overlays/gc/sectionDll.c",
+   "what": "Linear lookup of a map id in the 6-byte map table that starts at D_80800216 (terminated by map id 0). It returns a pointer to the matching record or NULL. The second argument has no effect: the 'not found' path returns NULL either way, apparently a stripped debug/assert branch.",
+   "module": "bt_game::world::manager::map_table",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "lh D_80800216 / step 6 / bnez loop; both exits after the loop return 0 (beqz a1 -> v0 = 0, else v0 = 0). Callers in the TU: ep2 (index = (rec - D_80800210)/6, so the first real record has index 1), ep4 (byte 4 = level id), ep5 (arg 1: 'map known' test).",
+   "porting_note": "The first partial (nonmatchings) is the right reading. The author notes a codegen (-O level) suspicion that is not a semantic issue. Original hazard: ep2 and ep4 do not check for NULL. An unknown map gives a garbage index (ep2) or reads address 4 (ep4). In Rust MapInfo::get(map) -> Option<&MapInfo>, and the callers decide."
+  },
+  {
+   "function": "gctransitionDll_entrypoint_0",
+   "tu": "overlays/gc/transitionDll.c",
+   "what": "Draw function of a screen transition (per view). Unless the transition is idle (+0x1C == 1) it pushes a viewport, sets up a fixed camera (0,0,300 or 350 when an animation controller exists, near/far from D_808010E4/E8), and applies an anim controller (+0x2C) to the model with othermode tweaks (0xE3001201/0xE3001801). It then draws by kind: 2/7 the transition model (asset +0x20) at scale 1; 5/6 the model zooming in/out (z offset +0x24 - 90*t, scale +0x18*t or (1-t), split-screen scale func_80800098, easing func_800F1480 for kinds 0x17/0x19, func_800DE318 for late frames); 3/4 full-screen fade out/in with colour D_808010D8; 8/9 fades with colour D_808010CC (8 = hold, then fade from half-time). It finishes by restoring othermode and popping the viewport.",
+   "module": "bt_render::effects::transition",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "t = +0x28/+0xC. Callees: 1EBCFC0 viewport (func_800E41CC push, func_800E3C8C near/far, func_800E3BAC position, func_800E3C30 rotation, func_800E3CE8 update, func_800E44FC apply, func_800E4208 pop), 1EB5E70 model renderer (func_800DE448 draw, func_800DE318, func_800DF41C/func_800DF830), anctrl func_8008B304/func_8008B4D4, func_800B99CC (1E93280 screen tint rect, alpha = t*255+0.5), func_800D674C asset get, func_800F1480 (1ECA640). Kind byte +0x8 (0x10/0x16/0x18, 0xA/0x11/0x17/0x19) picks the zoom curve.",
+   "porting_note": "Both partials are far off (wrong offsets and fall-throughs). Port from the asm. Pure drawing with no gameplay side effects, which supports keeping the draw in bt_render::effects even if the start/advance logic moves to bt_game::world::transit."
+  },
+  {
+   "function": "func_808009E4_gczoombox",
+   "tu": "overlays/gc/zoombox.c",
+   "what": "Plays one voice blip of the zoombox portrait. If the voice is a jingle (pts[0] == -1) it starts the music track (func_800FC6B0) unless it is already playing. Otherwise it stops all playing voice sources and picks a random source different from the last one (+0x1D3). It sets a random pitch (a semitone from a filtered random range via func_80027170 cents->ratio, or a random float range around pts), places the sound at the speaker actor (marker position func_800EC370 + head height _suexpression_entrypoint_0) when the speaker is present, sets a random volume (vol-6000..vol) and plays it. It records the portrait/voice in the globals D_8012B432/D_8012B430 (func_800D52CC/func_800D527C).",
+   "module": "bt_game::subsystems::dialog::zoombox",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called four times from the typing code (zoombox.c lines 638-667). Callees: 1ED4E30 func_800FCCD4/func_800FC6B0 (music), 1E9A960 func_800C3D78/C3CE8 (is playing / stop), func_800C31DC (pitch), func_800C3058 (volume), func_800C3BDC (play), 1EB5980 RNG func_800DC214/func_800DC264, core1 func_80027170, 1EC4CC0 func_800EC370, su/expression ep0, 1EAEB40 func_800D52CC/D527C. Voice source table +0x144 (u8 ids), pitch params +0x14C (f32), volumes +0x160 (s16), count +0x178. The second argument is spilled but never read.",
+   "porting_note": "The partial (nonmatchings) is close. Check the pitch branch constants (0.1/0.2/1.99) and the rejection set {-11,-9,-7,-6,-4,-2,-1} against the asm. RNG call order matters for replay/determinism (two LCG streams), so keep the retry loops. The write to the 1EAEB40 globals is hidden state that something else reads; give it a name."
+  },
+  {
+   "function": "func_80800E44_gczoombox",
+   "tu": "overlays/gc/zoombox.c",
+   "what": "Converts a raw text line into the display buffer. It copies bytes and replaces every icon character 0x7F..0x87 (func_80800E24) by an inline icon code via _fxfontstring_entrypoint_3 (0xFD 'i' with the icon id from the table D_80803E80+0xBE-2*c and the size from +0x1E8). It also computes the box colour scaled by alpha (+0x1B4..0x1B6 * +0x1AC/255) and then never uses it.",
+   "module": "bt_game::subsystems::dialog::zoombox",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called twice from the line setup (zoombox.c lines 524/529: buf60 <- str0, buf90 <- str30). jal func_80800E24, _fxfontstring_entrypoint_3. Stack slots sp34..sp3C hold the unused colour. This is the only known caller of the fx/fontstring overlay.",
+   "porting_note": "The first partial (nonmatchings) is a faithful reading (minus the dead colour code). The dead colour computation can be dropped. In Rust: fn expand_icons(src:&[u8]) -> Vec<TextToken> using the text_codes builder."
+  },
+  {
+   "function": "func_80801C0C_gczoombox",
+   "tu": "overlays/gc/zoombox.c",
+   "what": "Line-break finder. It sums glyph widths (func_800D36C4(font, c), icons count 24, 0xFD codes skip one byte) against a width limit of (216-24)*scale (+0x1DC). It returns the index at which the line should break: the whole length if it fits, the overflowing space position if the overshoot is under 6*scale, else the last space before it. If there is no space at all it returns gczoombox_entrypoint_1(str) (string length).",
+   "module": "bt_game::subsystems::dialog::zoombox",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called by gczoombox_entrypoint_4 (update): unk19C = func_80801C0C(box, str), and the remainder flag is set if str[idx] != 0. Font index: 2 if bit 19 of +0x1E4, 1 if +0x1E6 is negative, else 0. Callees: func_80800E24 (icon test), func_800D36C4 (1EAC810 glyph width), gczoombox_entrypoint_1.",
+   "porting_note": "The partial (nonmatchings) drops the return value and has the wrong 'local_8' bit test. The real return is $s1 (the break index). Port from the asm. Pure function, a good candidate for unit tests."
+  },
+  {
+   "function": "gczoombox_entrypoint_5",
+   "tu": "overlays/gc/zoombox.c",
+   "what": "Zoombox constructor: heap_alloc(0x1F8) and initialise all fields. Arguments are (y, portrait_id, voice_mode, side_flag, callback). It sets state +0x171 = 0xB, the 8 string slots, colours 0xFF, scale 1.0, and the side flag (bit 0 of +0x1E4: x positions 0x104/0x190 or 0x2C/-0x60). It loads the portrait asset (func_80802B94; 0x44 = none), the portrait voice data (_gczoomboxdata_entrypoint_2, func_80802C80 voice sources unless voice_mode == 2), the default animation (ep20 15.0/5/2/0.4) and sfx (ep30 0x4650), and clears the three text buffers.",
+   "module": "bt_game::subsystems::dialog::zoombox",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Callers: gc/dialog/exec func_80801268 (y 0xC8/0x1C, portrait = cmd+0xC, 0, side, func_800C01D8), gc/newoption func_80800D28, ch/gameselect. Callees heap_alloc, func_800E6A00 (1EBE020 global flag D_801275E0 -> bit of +0x1E7), func_80802B94, _gczoomboxdata_entrypoint_2, func_80802C80, gczoombox_entrypoint_20/30, func_808001D4 (clear 0x30/0x30/0x40 bytes).",
+   "porting_note": "The experten partial is badly wrong (offsets and arguments). Port from the asm. This corrects the previous guess: the second argument is the portrait id, not a font. In Rust: Zoombox::new(y, portrait, voice_mode, side, callback)."
+  },
+  {
+   "function": "gldbDll_entrypoint_0",
+   "tu": "overlays/gl/dbDll.c",
+   "what": "Loader for asset type 10 (encrypted and compressed). It reads the asset's ROM size (func_800D5DB8, rounded up to even) and offset (func_800D5A6C), DMAs it into a temporary buffer, and XOR-decrypts it in place with the 14-byte CIC-derived key (func_808000E8, seed = asset index - 0x955). It allocates (header_word >> 16) * 16 bytes, inflates with rarezip (func_8001C2AC), frees the temporary buffer, and returns the result with the output size in *arg1.",
+   "module": "bt_rom::crypt",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called only by core2/1EAED30 func_800D5B34 when the asset-table entry's 4-bit type == 10 (_gldbDll_entrypoint_0(id, &D_8012B7E8)). Callees: func_800D5DB8/func_800D5A6C (1EAED30 asset table), heap_alloc/heap_free, rom_dma_read (core1/1E2A0E0), func_808000E8_gldbDll (key = func_80800000 CIC challenge/response, p[i] ^= k[i % 14]), func_8001C2AC (core1/1E33CF0 rarezip). Seed constant: addiu a1, a1, -0x955.",
+   "porting_note": "The first partial (nonmatchings) appears exact. Because the key repeats every 14 bytes and depends only on (id - 0x955), the port can decrypt every type-10 asset once at ROM import. It needs the CIC-6105 algorithm, or the 14-byte keys per seed, and the compression path is the normal rarezip. This confirms Q-9/§4.9: type-10 assets are really encrypted."
+  },
+  {
+   "function": "gldbstring_entrypoint_1",
+   "tu": "overlays/gl/dbstring.c",
+   "what": "Looks up string N in a string-table asset. It takes the language block offset (u16 little-endian at table + lang*2, lang from _gldialog_entrypoint_0, hard-wired 0). The byte before the block is the entry count, and entries are {tag = N + 0x80, len, data[len]}. It returns a pointer to the data of the entry whose tag is N+0x80, or NULL.",
+   "module": "bt_assets::text::strings",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Single callee _gldialog_entrypoint_0 (returns 0). Loop unrolled by 4 (count & 3 prologue), compare addiu a2, 0x80. Caller: gc/newpause line 729 (_gldbstring_entrypoint_1(pauseMenu->textPointer, SubPage) for the page title).",
+   "porting_note": "The first partial (nonmatchings) is semantically exact. Pure data access: StringTable::get(lang, id) -> Option<&[u8]>. The length byte bounds the slice, so no NUL scan is needed."
+  },
+  {
+   "function": "func_80800098_glgamedata",
+   "tu": "overlays/gl/gamedata.c",
+   "what": "Writes one tagged section of the save image. It looks up the provider entry D_808004F0[id] {length, read, write} (12 bytes), gets the length (0 if no length fn) and writes {id, len} at buf + *off. If a write fn exists it calls write(buf + *off + 2, len, id, off), then advances *off by len + 2.",
+   "module": "bt_game::subsystems::progress::save_data",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called by glgamedata_entrypoint_1 for ids 1..6, then 0 (terminator). Two jalr through the table (+0 length, +8 write). The length is stored in one byte (sections are at most 255 bytes). Only slot 1 (func_80800000 length 2 / func_80800008 version 0x1E) is relocated inside the overlay. The other slots point into core and need the ROM data.",
+   "porting_note": "The first partial (nonmatchings) is right (struct with length/read/write). In Rust it is part of SaveImage::build: for kind in [1..=6, 0] { write_section(kind) }, with the byte layout kept exact."
+  },
+  {
+   "function": "func_808004D8_glhittableDll",
+   "tu": "overlays/gl/hittableDll.c",
+   "what": "Attacker classifier used by the hit rules. It returns 6 for no marker and 0 for a non-player marker (hit id at marker+0x24 >> 22 != 0). For a player marker it returns the player's current attack kind: func_800F52B8(marker+0x1A >> 5) -> func_8008EF3C, which returns e.g. 1/2 for attack states, 9/0xE/0xF/0x10 for transformations, 6 for states 0x1A-0x1E/0xA4/0xA5, 0 = no attack.",
+   "module": "bt_game::subsystems::combat::hit_table",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "No direct caller. ovl_reloc_addrs lists 20 MIPS_32 relocations of func_808004D8 inside the rule table D_80802DD4 (rom 0x02120C94..0x02120D7C, 8-byte entries {fn, value}). The other 12 entries point to func_80800444 (marker hit id). glhittableDll_entrypoint_4 calls rule.fn(attacker, target) == rule.value per column. Callee func_800F52B8 (1ECE0B0, K&R wrapper whose return was dropped in the C) -> 1E68670 func_8008EF3C (player attack kind by transformation/state/baflags).",
+   "porting_note": "The first partial (nonmatchings) is exact. The 32 hit-table columns are therefore 20 'player attack kind == k' rules plus 12 'attacker hit id == id' rules. Port as enum AttackRule { PlayerAttack(u8), MarkerKind(u16) } read from the table data. func_800F52B8 returns a value although the C declares void."
+  },
+  {
+   "function": "func_80800474_glrtc",
+   "tu": "overlays/gl/rtc.c",
+   "what": "Decoder for one 4x4 tile of block format 2 (32-bit RGBA output). A 5-byte header packs two 20-bit endpoints (4 channels x 5 bits each, expanded with <<3). For each of the 4 channels a 32-bit 2-bit-index plane follows only if the two endpoints differ. Each channel is written through func_808005B0.",
+   "module": "bt_assets::texture::block_codec",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called by glrtc_entrypoint_0 for format 2. Bytes [0],[1],[2]&0xF -> endpoint A, [2..4] >> 4 -> endpoint B, per channel (v<<3)&0xFF and v>>=5; bcopy of 4 index bytes when A != B, else 0; then jal func_808005B0(dst, ch, stride, {a,?,?,b}, idx).",
+   "porting_note": "The first partial (nonmatchings) is a good reading (union of 2 words). Pure function and a differential-fuzzing target. Format 2 has an independent alpha plane, while format 1 (func_8080031C) uses RGBA5551 endpoints with alpha fixed to 255."
+  },
+  {
+   "function": "func_808005B0_glrtc",
+   "tu": "overlays/gl/rtc.c",
+   "what": "Writes one channel of a 4x4 block into a 32-bit-per-pixel image. If the index word is non-zero it fills the two middle palette entries c1 = c0 + (c3-c0)/3 and c2 = c3 - (c3-c0)/3 (signed integer division). It then writes palette[idx & 3] for 16 pixels at byte offset ch, +4, +8, +12 per row, with row stride = width*4 bytes.",
+   "module": "bt_assets::texture::block_codec",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Called by func_8080031C (format 1, channels 0-2 and alpha with idx 0) and func_80800474 (format 2, channels 0-3). Integer div by 3 (div/mflo), 4 rows x 4 bytes, s0 >>= 2 per pixel.",
+   "porting_note": "The first partial (nonmatchings) is exact. When idx == 0 the middle entries stay uninitialised but are never read. Rust: fn write_channel(dst:&mut [u8], ch, stride, ends:[u8;2], idx:u32)."
+  },
+  {
+   "function": "glsavegame_entrypoint_0",
+   "tu": "overlays/gl/savegame.c",
+   "what": "Save-slot cache initialiser. It allocates three 0x1C0 slot images (cleared with _glgamedata_entrypoint_6) and sets the slot map and spare index to -1. It reads and validates the 4 physical EEPROM slots (func_80800020). Each valid slot is mapped to the logical file number stored in its image (func_808000CC) and copied into the cache, unless that file is already mapped. Invalid or duplicate slots become the spare (the last one wins). Remaining unmapped files get the remaining free physical slots. It sets the flags D_80127614+0x14/+0x15 = 1 and returns 1.",
+   "module": "bt_game::subsystems::progress::save_slots",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Caller: ch/gameselect.c line 173 (_glsavegame_entrypoint_0() when the file-select screen opens). Callees: func_80800000 (alloc 0x1C0), _glgamedata_entrypoint_6 (clear), func_80800020 (load+validate physical slot, 0 = ok), func_808000CC (file index of an image), aligned4_memcpy 0x1C0, heap_free. D_80127614: +4..+0xC three image pointers, +0x10..0x12 map, +0x13 spare, +0x14/+0x15 flags, +0x16 current = -1.",
+   "porting_note": "The first partial (nonmatchings) matches the asm semantics. Keep the rule 'a duplicate file number becomes the spare' and the 'last invalid slot wins' order, so that EEPROMs with damaged slots map exactly as in the original. In Rust: SaveSlots::scan(&mut Eeprom) -> SaveSlots."
+  }
+ ],
+ "tu_updates": [
+  {
+   "tu": "overlays/fx/fontstring.c",
+   "summary": "Helpers that append Rare's inline text control codes to a string and return the new end: 0xFD 'h'/'l' (ep0, a two-state switch), 0xFD 'a' n (ep1, n clamped 1..255), 0xFD 'c' r g b (ep2, colour, each byte clamped 1..255) and 0xFD 'i' id_lo id_hi size+1 (ep3, inline icon). The zoombox uses ep3 to expand icon characters in dialog text.",
+   "confidence": "high",
+   "open_questions": "Exact meaning of the codes 'h'/'l' (ep0) and 'a' n (ep1) still has to be confirmed in the text printer (core2/1E8F430 / 1E91790). Callers of ep0-ep2 are unknown: no C caller, and the zoombox computes but never uses the colour, so ep2 may be dead in retail.",
+   "note": "ep2 is the 'c' r,g,b colour code. The overlay's only known caller is gc/zoombox func_80800E44, which uses ep3 to expand icon characters 0x7F-0x87 into 0xFD 'i' codes. Confidence raised."
+  },
+  {
+   "tu": "overlays/gc/boundDll.c",
+   "open_questions": "The meaning of the three group lists (by volume kind or by user?) and of the 11-bit type / 3-bit kind bitfields is not confirmed.",
+   "note": "func_80800F6C is the merge-and-compact pass behind ep7: it merges touching groups with the same key and removes empty groups. It is correctly placed, and the open question about it is resolved."
+  },
+  {
+   "tu": "overlays/gc/collectDll.c",
+   "summary": "Map-level glue of the collectible registry: finds the jiggy index range of the current world (special case SM -> 0x5B), resets 'collected'/'spawned' flags of a category, at map start registers the world's 10 jiggies and runs the save-fix hook, clears 'spawned' flags of virtual (non-placed) collectibles, spawns not-yet-collected jiggies at stored positions (actor 0x21F) when the map setup is read, serialises/restores the positions of flag-triggered jiggies that are spawned but not collected into a growable word buffer (ep6/ep7), and provides cube-setup callbacks for collectible props.",
+   "open_questions": "Who calls gccollectDll_entrypoint_6/7? There is no C caller or relocation in the decomp, so they are probably reached through a function-pointer table of map-state serialisers (buf, &word_len) that has not been identified yet. The _glreflight_entrypoint_0() != 0xFE check before func_8010A570 (anti-tamper, §4.9) still needs review. The heap_realloc size bug in func_808003E0 (word count used as bytes) needs a DEVIATIONS.md entry.",
+   "note": "func_808003E0 is the serialiser of ep6. Together with ep7/func_80800660 it saves and restores the positions of spawned-but-uncollected, flag-triggered jiggies of the current map. Also found an undersized-realloc bug in the original."
+  },
+  {
+   "tu": "overlays/gc/dialog/Dll.c",
+   "summary": "Single entrypoint that resets the global dialog state block D_801288B0 (called via core2/1E99980 func_800C00BC): clears both speaker slots (line lists, counts, zoombox pointers, current line -1), the 4-entry pending-dialog ring buffer at +0x184 (0x2C per entry) and its read/count nibbles, the phase bitfields at +0x15C..0x161, the callback words +0x168..0x178 and sets defaults (+0x166 = 0xC, +0x180 = 1).",
+   "confidence": "high",
+   "open_questions": "func_800C00BC (the only wrapper that calls it) has no C caller, so when the reset runs (boot, map load, dialog end) is still unknown. It is probably reached from a data table or an asm function.",
+   "note": "The asm confirms a pure reset of the whole dialog state block, including the 4-entry pending-dialog queue at +0x184. Confidence raised from low to high."
+  },
+  {
+   "tu": "overlays/gc/dialog/camera.c",
+   "open_questions": "Names and meaning of the 21 framing entries in D_808007C0 (one per transformation or split-up character). Behaviour for an unexpected func_800F5D18 result (the original uses an uninitialised index) must be chosen in the port.",
+   "note": "gcdialogcamera_entrypoint_7 picks the player's framing vector from a 21-entry table by transformation bitmask and sub-conditions, and is correctly placed."
+  },
+  {
+   "tu": "overlays/gc/dialog/exec.c",
+   "open_questions": "Meaning of the negative command codes besides -10/-11 (codes < -5 are skipped at start, -5/-4 close a box). Meaning of the start flag bits (0x2, 0x4, 0x8, 0x20, 0x80, 0x100, 0x400) passed to ep0 and of the special-sequence branch (func_800A9C98, phase 6).",
+   "note": "func_80801268 is the dialog start routine shared by ep0 (start now) and ep1 (start next queued). It sets up both speaker zoomboxes, the actor and callbacks, and the start phase. Correctly placed."
+  },
+  {
+   "tu": "overlays/gc/mapsects.c",
+   "open_questions": "The split between scene and spatial follows the 1E97EF0 split; if the port keeps MapModel as one type, both halves can live in one file. Exact meaning of the state bytes 0x79-0x82 is not fully known (0x7E = base map layer 1 visible, 0x81 = layer mask for vertex instances). Why the water-level fallback of ep6 applies only outside a +-2000 band around the stored height is inferred from its callers.",
+   "note": "func_808005D0 is the per-frame create/free/rebind of the per-section vertex instances (mesh fx) and stays in scene. gcmapsects_entrypoint_6 is not a section/layer query but a water-level fallback query (per-section height +0x34, used by player floor tracking and the camera underwater test), so it moves to world::spatial::map_sections."
+  },
+  {
+   "tu": "overlays/gc/mapsects/_lagoontop.c",
+   "summary": "Section data for the Jolly Roger's Lagoon map 0x1A7 (MAP_1A7_JRL_JOLLY_ROGERS_LAGOON (the lagoon/town surface)): registers 5 map sections (model ids, three vectors giving position and AABB, and a per-section water-surface height), their neighbour pairs and initial flags with the gcmapsects manager, and installs a per-frame callback that hides sections 0/1/2/4 and the base map layer from the camera position, angles and frustum tests.",
+   "open_questions": "The camera rules and the frustum test points D_80800720..D_80800744 are level data whose visual meaning (which building/area each section is) is not identified.",
+   "note": "ep1 is the per-frame visibility culling of sections 0/1/2/4 plus the base-layer flag +0x7E, as in the mid/bot callbacks. The table value the summary called 'radius' is the per-section water-surface height (+0x34) used by gcmapsects_entrypoint_6. The section radius is computed from the AABB."
+  },
+  {
+   "tu": "overlays/gc/newoption.c",
+   "open_questions": "Names of the callback event codes 0-10 sent to the owner (open, select, cancel, left/right, scrolled, ...) and of the state values 0-13. Several entrypoints (17-24, 45-49) are one-line accessors whose field meanings are not confirmed.",
+   "note": "gcnewoption_entrypoint_0 is the per-frame menu state machine (input, scrolling, open/close, callbacks) and is correctly placed."
+  },
+  {
+   "tu": "overlays/gc/sectionDll.c",
+   "open_questions": "Meaning of most flag bits besides 0x20/0x1000/8. Whether the gfx-buffer part of entrypoint_0/1 belongs to bt_render::gfx instead. Callers of ep2/ep4 with an unknown map id get a garbage index or a NULL+4 read in the original, so the port must decide how to handle that.",
+   "note": "func_808000F0 is a plain linear lookup in the 6-byte table starting at D_80800216. Its second argument has no effect (NULL is returned either way)."
+  },
+  {
+   "tu": "overlays/gc/transitionDll.c",
+   "open_questions": "Because of the gameplay side effects of the start function, a split (logic in bt_game::world::transit, drawing in bt_render::effects) may be cleaner; this follows the existing open question on core2/1EA1DA0. Meaning of the descriptor kind byte +0x8 values (0xA, 0x10, 0x11, 0x16-0x19) that select the zoom curves.",
+   "note": "gctransitionDll_entrypoint_0 is the draw: a model-based zoom transition or full-screen colour fades with its own viewport. It has no gameplay side effects, which supports keeping the draw in bt_render::effects."
+  },
+  {
+   "tu": "overlays/gc/zoombox.c",
+   "open_questions": "Exact names of the many one-line entrypoints 6-45 are not confirmed. The voice blip writes globals in core2/1EAEB40 (D_8012B430/D_8012B432 via func_800D52CC/func_800D527C) whose reader is unknown. The meaning of the voice_mode byte +0x176 besides 2 (no voice sources) is unknown.",
+   "note": "All four asm-only functions are confirmed in place: constructor (args y, portrait_id, voice_mode, side, callback; the earlier 'font' guess was wrong), voice blip, icon expansion (the only user of fx/fontstring) and line-break finder."
+  },
+  {
+   "tu": "overlays/gl/dbDll.c",
+   "confidence": "high",
+   "open_questions": "Which assets have type 10 (the seed offset suggests asset indices from 0x955 on) and whether the port ships 14-byte keys per asset or implements the CIC-6105 response. The clean values of D_80079D70+0x1EC and of the gleeprom term must be established to know which flags 0x648..0x6A7 end up set in a legitimate game. gldbDll_entrypoint_1 is unreachable according to the comment in 1EB3750.",
+   "note": "entrypoint_0 confirmed: type-10 asset loader = ROM read, XOR with the 14-byte CIC key (seed = asset id - 0x955), then rarezip inflate. The inference in §4.9/Q-9 is now confirmed by the assembly."
+  },
+  {
+   "tu": "overlays/gl/dbstring.c",
+   "summary": "String-asset helper: entrypoint_0 fetches a text asset through the level-2 asset cache (func_800D674C), pins it and returns a pointer past its first byte; entrypoint_1 finds string N in it (per-language offset table, then entries {N+0x80, len, data}); entrypoint_2 unpins and releases it. Used by every menu/credits/quiz/intro overlay that shows text.",
+   "confidence": "high",
+   "open_questions": "None for the code. Note that the language index is hard-wired to 0 (gldialog ep0), so only the first language block is ever used in this build.",
+   "note": "gldbstring_entrypoint_1 is the string lookup (language block, then entry with tag id+0x80). It is correctly placed."
+  },
+  {
+   "tu": "overlays/gl/gamedata.c",
+   "open_questions": "Which core functions fill section slots 0 and 2-6 of the provider table D_808004F0 (they are absolute core addresses, not overlay relocations, so they need the ROM data).",
+   "note": "func_80800098 is the per-section writer {id, len (1 byte), data} driven by the provider table. Correctly placed. Section length is limited to 255 bytes."
+  },
+  {
+   "tu": "overlays/gl/hittableDll.c",
+   "open_questions": "Names of the 20 attack kinds (values of 1E68670 func_8008EF3C) and of the 12 hit ids used as rule values in D_80802DD4. func_80800444 also rejects attack kind 6 / player flags 0x42000; the meaning of kind 6 (states 0x1A-0x1E/0xA4/0xA5) is unconfirmed.",
+   "note": "func_808004D8 is the 'attacker attack kind' classifier. The rule table D_80802DD4 is 32 {fn, value} pairs: 20 use func_808004D8 and 12 use func_80800444 (attacker hit id), per ovl_reloc_addrs. This answers where the 32 rule predicates live."
+  },
+  {
+   "tu": "overlays/gl/rtc.c",
+   "summary": "Block texture decompressor ('Rare texture compression'): decodes images stored as 4x4 tiles with two endpoints plus 2-bit indices (S3TC/DXT1-like) with 1/3-2/3 interpolated middle values. Format 0 outputs 16-bit RGBA5551 pixels with one index plane; format 1 outputs 32-bit pixels from RGBA5551 endpoints with one index plane per colour channel (alpha 255); format 2 outputs 32-bit pixels from 4x5-bit endpoints with one index plane per channel including alpha. Index planes are omitted when both endpoints are equal.",
+   "confidence": "high",
+   "open_questions": "Who calls _glrtc_entrypoint_0? There is no C caller and no reference outside the syscall table, so it is either called from asm/data or dead in retail.",
+   "note": "func_80800474 (format 2: 4 channels with 5-bit endpoints and independent index planes) and func_808005B0 (per-channel 1/3-2/3 interpolation and 4x4 write into RGBA8888) are confirmed in place."
+  },
+  {
+   "tu": "overlays/gl/savegame.c",
+   "open_questions": "Exact meaning of the flags D_80127614+0x14/+0x15 (both set to 1 after the scan) and of +0x16 ('current slot', reset to -1).",
+   "note": "glsavegame_entrypoint_0 is the cache initialiser called by ch/gameselect when the file-select screen opens: scan the 4 physical slots, build the logical->physical map, choose the spare."
+  }
+ ]
+}

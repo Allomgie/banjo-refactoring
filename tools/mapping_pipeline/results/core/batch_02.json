@@ -1,0 +1,607 @@
+[
+  {
+    "tu": "core1/1E41100.c",
+    "summary": "Single synth-driver pull stage that emits two RSP audio commands after the aux/main bus pull: A_INTERLEAVE (0x0D) of the L/R mix buffers and A_SAVEBUFF (0x06, DMEM 0x2E..) to the output buffer address held in the global synth driver (D_800411F4->+0x48). Equivalent of libultra n_audio's n_alSavePull.",
+    "suggested_name": "synth_save_pull",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": "all",
+        "what": "final interleave+save stage of the per-frame audio command list"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Writes Acmd words 0x0D000000 (aInterleave) and 0x062E0000|outBuf (aSaveBuffer); calls func_8002C230 (bus/FX mixing, 1E43D60) first; only caller is core1/1E38AA0.c (frame command-list builder, sets D_800411F4->unk48 = DMEM/output pos right before the call). D_800411F4 is the global synth driver struct used by all neighbouring audio TUs.",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c",
+      "core1/1E43D60.c",
+      "core1/1E440D0.c",
+      "core1/1E440F0.c",
+      "core1/1E44B60.c",
+      "core1/1E44F80.c"
+    ],
+    "rust_notes": "Pure RSP-ABI command emission; disappears if the Rust backend mixes in software (interleave+write to the output Vec<i16>). Global synth pointer D_800411F4 -> owned Synth struct passed by &mut.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E411A0.c",
+    "summary": "Grab-bag of libultra n_audio sequence-player internals plus a few synth-driver API setters. Sequencer part: voice list map/unmap with free list (unk64/68/6C), voice release with event-queue cleanup, note-kill check, voice lookup by channel/key, keymap binary search for the sample matching key+velocity, voice volume/pan/fx-mix and delta computation, channel-state reset and instrument-to-channel init, oscillator event removal. Synth part: posting custom param events 0x12/0x13 to a voice, aux-effect buffer accessors and FX parameter setters (types 8/9 + filter recompute).",
+    "suggested_name": "seqp_voice_helpers",
+    "targets": [
+      {
+        "module": "bt_audio::sequencer",
+        "functions": [
+          "func_80029670",
+          "func_8002976C",
+          "func_800298E4",
+          "func_80029A04",
+          "func_80029B18",
+          "func_80029BA0",
+          "func_80029D54",
+          "func_80029E64",
+          "func_80029F5C",
+          "func_80029FA0",
+          "func_8002A024",
+          "func_8002A0CC",
+          "func_8002A150",
+          "func_8002A318",
+          "func_8002A6A4"
+        ],
+        "what": "sequence-player voice management (__n_mapVoice/__n_unmapVoice/__n_lookupVoice/__n_lookupSoundQuick equivalents), voice vol/pan/fxmix math, channel state init/reset, oscillator-event cleanup"
+      },
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": [
+          "func_8002A7E0",
+          "func_8002A890",
+          "func_8002A940",
+          "func_8002A9B8",
+          "func_8002AA30",
+          "func_8002AA74"
+        ],
+        "what": "synth driver API: post voice param-update events (types 0x12/0x13, custom low-pass filter params) and aux FX/delay parameter access"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Struct shapes match libultra N_ALSeqPlayer (chanState at +0x60, vAllocHead/Tail/FreeList at +0x64/+0x68/+0x6C, evtq at +0x48, maxChannels/voice counters +0x88/+0x89, stopOsc callback +0x78). func_80029BA0 binary-searches keymap velMin/velMax/keyMin/keyMax at sound+0x10. func_8002A150 sets classic chan defaults (pan 0x40, vol 0x7F, priority 5, pitchBend 1.0f, 0xC8). All sequencer functions are called only from core1/1E39CE0.c (the seqplayer event handler: struct SeqPlayer_8002241C with chanState/vAllocHead). func_8002A7E0/A890 allocate a param event (func_80021794), stamp time D_800411F4->unk1C + voice offset, and enqueue via func_8002B684 (voice param handler in 1E42810); func_8002A940/A9B8 compare the synth's main-bus pull fn to func_800272B0 before returning FX delay buffers.",
+    "merge_with": [
+      "core1/1E39CE0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c"
+    ],
+    "rust_notes": "Intrusive singly-linked voice lists with a free list -> Vec<Voice> + indices/slab. Event queue items manually spliced with delta-time fixups (next->unk8 += cur->unk8) -> BinaryHeap or sorted VecDeque keyed by absolute time. Function-pointer comparison (s->unk4 == func_800272B0) identifies the FX type -> enum. K&R-style definitions (s16 params) are only for matching.",
+    "new_module_reason": "Taxonomy has no home for the libaudio sequence player (MIDI/compact-MIDI interpretation, voice allocation, channel/instrument state). It is neither output synthesis (bt_platform::audio_backend) nor game-side music control (bt_audio::music) nor a data format (bt_assets::sound); proposed bt_audio::sequencer as a portable, game-agnostic component that drives the synth backend.",
+    "open_questions": "func_80029E64 (fx-mix from chan +6 and seqp unk7C/unk80) and func_80029FA0 (pan = chan pan + sound pan - 0x40) exact libultra counterparts not confirmed; func_8002A024..func_8002A6A4 have no decompiled callers in this checkout (likely called from asm or from 1E39CE0 via undeclared calls)."
+  },
+  {
+    "tu": "core1/1E42660.c",
+    "summary": "Two small n_audio helpers: func_8002AB30 posts a custom synth param event (type 0x11, a per-voice byte used as reverb/filter delay amount) to a voice's update queue; func_8002ABE0 is __n_alCSeqNextDelta, scanning the compact-MIDI sequence's valid tracks for the smallest pending delta tick.",
+    "suggested_name": "synth_param_and_cseq_delta",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": [
+          "func_8002AB30"
+        ],
+        "what": "synth API: post param event 0x11 to voice"
+      },
+      {
+        "module": "bt_audio::sequencer",
+        "functions": [
+          "func_8002ABE0"
+        ],
+        "what": "compact MIDI sequence: next delta across tracks"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "TTCSeq struct is exactly ALCSeq (base, validTracks, qnpt, lastTicks, lastDeltaTicks, deltaFlag, curLoc[16..32], evtDeltaTicks). Event type 0x11 is handled in func_8002D328 (1E44B60) as v->unk8C = val, which func_8002BD40 uses (>=0x40) to route voices. Both called only from core1/1E39CE0.c.",
+    "merge_with": [
+      "core1/1E411A0.c",
+      "core1/1E42810.c",
+      "core1/1E39CE0.c"
+    ],
+    "rust_notes": "CSeq parser state with fixed [u8*;32] track cursors -> struct with slices/offsets into the sequence Vec<u8>.",
+    "new_module_reason": "Taxonomy has no home for the libaudio sequence player (MIDI/compact-MIDI interpretation, voice allocation, channel/instrument state). It is neither output synthesis (bt_platform::audio_backend) nor game-side music control (bt_audio::music) nor a data format (bt_assets::sound); proposed bt_audio::sequencer as a portable, game-agnostic component that drives the synth backend.",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E42810.c",
+    "summary": "Core of Rare's modified n_audio envelope mixer: func_8002AD60 drains a voice's timestamped parameter-update queue (start voice, set pitch/vol/pan/fxmix, stop, free) while emitting RSP commands per 184-sample sub-frame; func_8002B7C8 emits the A_SETVOL/A_ENVMIXER commands with equal-power pan tables (D_80041290/D_8004138E) and phase-invert bits for surround; func_8002BAAC/func_8002BCBC compute volume ramp rate and interpolated volume; func_8002B684 is the voice param handler; func_8002BD40 pulls all voices of one bus in two groups (with/without delay >=0x40) and emits filter commands. func_8002ACE0 posts a raw MIDI event into a sequence player's queue.",
+    "suggested_name": "synth_envmixer",
+    "targets": [
+      {
+        "module": "bt_audio::sequencer",
+        "functions": [
+          "func_8002ACE0"
+        ],
+        "what": "seqplayer send-MIDI (queue MIDI event with delta)"
+      },
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": [
+          "func_8002AD60",
+          "func_8002B684",
+          "func_8002B7C8",
+          "func_8002BAAC",
+          "func_8002BCBC",
+          "func_8002BD40"
+        ],
+        "what": "envelope mixer / voice pull, voice param handler, volume ramp math, bus pull over voices"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Acmd opcodes 0x09 (A_SETVOL x3), 0x03 (A_ENVMIXER) with osVirtualToPhysical(state), 0x02 (A_CLEARBUFF); sample frame constant 0xB8 (184) and DMEM 0x170; event types 0xD/0xE (start voice), 0xB (set vol), 0xC (set pan), 0x10 (set fxmix), 0x7 (pitch), 0x8 (unity pitch), 0xF (stop), 0x0 (free) match AL_FILTER_* enum. Sound-mode globals D_8007EA30/31/32 (set by func_80021A00 in 1E38AA0: mono/headphone/surround) alter pan. func_8002BD40 called from core1/1E3EDE0.c (aux/FX bus pull); func_8002B684 called from 1E3DEF0/1E3E710/1E3E7E0/1E3E910/1E411A0/1E42660 (synth API setters).",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E41100.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E43D60.c",
+      "core1/1E440D0.c",
+      "core1/1E440F0.c",
+      "core1/1E44B60.c",
+      "core1/1E44F80.c"
+    ],
+    "rust_notes": "Emits N64 audio microcode; a software-mixer port would replace Acmd emission with direct DSP on sample buffers while keeping the event/ramp semantics (ramp math in func_8002BAAC is fixed-point specific). Globals D_8007EA30..32 (sound mode) -> field of a Synth config. Linked event list per voice -> VecDeque.",
+    "new_module_reason": "Taxonomy has no home for the libaudio sequence player (MIDI/compact-MIDI interpretation, voice allocation, channel/instrument state). It is neither output synthesis (bt_platform::audio_backend) nor game-side music control (bt_audio::music) nor a data format (bt_assets::sound); proposed bt_audio::sequencer as a portable, game-agnostic component that drives the synth backend.",
+    "open_questions": "Exact meaning of voice byte +0x8C (>=0x40 groups voices before the FX filter; <0x40 used as low-pass/delay coefficient in func_8002D030) is not fully clear."
+  },
+  {
+    "tu": "core1/1E43D60.c",
+    "summary": "Per-frame bus mixer stage: for each FX bus (D_800411F4->unk3C) calls the bus pull function, then mixes the wet buffers into the L/R output with A_MIXER (0x0C) using gain +-0x7FFF/0x8000 depending on per-bus routing flags D_8007EA33/34 (phase invert / mono routing), and optionally applies a per-bus low-pass/pole filter (A_LOADADPCM-style 0x0B coefficient load + 0x0E A_POLEF on both channels) after recomputing coefficients.",
+    "suggested_name": "synth_bus_mix",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": "all",
+        "what": "FX bus mix-down and per-bus pole filter command emission"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Acmd words 0x020004E0 (clear), 0x0C00xxxx (mixer), 0x0B000020 + osVirtualToPhysical(&chan->unk8) (load 32-byte coefficient table), 0x0E0004E0/0x0E000650 (polef L/R). Calls func_80028C04 (filter coefficient calc, also used by 1E411A0 func_8002AA74 and 1E44B60). Flags D_8007EA33/34 set by func_80021AD0 in 1E38AA0 (per-bus output mode). Only caller: core1/1E41100.c.",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E41100.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c",
+      "core1/1E440D0.c",
+      "core1/1E440F0.c",
+      "core1/1E44B60.c",
+      "core1/1E44F80.c"
+    ],
+    "rust_notes": "Indirect call through synth->unk30->unk4 (bus pull fn ptr) -> trait object / enum dispatch. Byte flag arrays D_8007EA33/34 -> per-bus config struct.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E440D0.c",
+    "summary": "One-line setter writing a 16-bit priority into a synth voice handle (+0x16); equivalent of libultra n_alSynSetPriority.",
+    "suggested_name": "synth_set_priority",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": "all",
+        "what": "voice priority setter"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "N_ALVoice layout has priority at +0x16; caller is func_8002976C (voice release in 1E411A0) which calls func_8002C5A0(h, 0) next to func_80026BE0 (set vol).",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E41100.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c",
+      "core1/1E43D60.c",
+      "core1/1E440F0.c",
+      "core1/1E44B60.c",
+      "core1/1E44F80.c"
+    ],
+    "rust_notes": "Trivial field setter; becomes a pub field or method.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E440F0.c",
+    "summary": "ADPCM loader stage of the synth driver (n_alAdpcmPull equivalent): tracks sample position, loop start/end/count, 9-byte ADPCM frame alignment and the ROM read cursor, calls the voice's DMA callback to fetch compressed data, and emits A_LOADBUFF/A_SETLOOP/A_ADPCM/A_DMEMMOVE/A_CLEARBUFF commands, handling loops that wrap inside one pull. func_8002CC9C is the loader param handler (set wavetable / reset).",
+    "suggested_name": "synth_adpcm_loader",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": "all",
+        "what": "ADPCM decode command emission, loop handling, DMA callback, wavetable param handler"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Opcodes 0x0B (A_LOADADPCM book), 0x04 (A_LOADBUFF), 0x0F (A_SETLOOP), 0x01 (A_ADPCM with flags A_INIT/A_LOOP), 0x0A (A_DMEMMOVE), 0x02 (A_CLEARBUFF); frame size 9 bytes / 16 samples (>>4, *9); wavetable fields base/len/loop{start,end,count,state[0x20]} copied with bcopy(…, 0x20); DMA callback unk28(addr,len,state). Called from 1E42810/1E44B60/1E44F80.",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E41100.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c",
+      "core1/1E43D60.c",
+      "core1/1E440D0.c",
+      "core1/1E44B60.c",
+      "core1/1E44F80.c"
+    ],
+    "rust_notes": "DMA callback pointer (v->unk28) -> trait/closure that reads sample bytes from a ROM slice; N64 ADPCM decode would be done directly in Rust (vadpcm decoder) instead of emitting Acmds. M2C_* macro boilerplate is decompiler residue.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E44B60.c",
+    "summary": "Resampler/filter stage: func_8002D030 calls the resample pull, then (Rare extension) emits a per-voice low-pass/delay filter command whose coefficient depends on voice byte +0x8C, and a per-voice pole filter (coefficient load + A_POLEF) when filter gain +0x92 > 0, recomputing coefficients at 22050 Hz when dirty. func_8002D328 is the param handler for event types 4 (reset), 0x11, 0x12 (filter gain), 0x13 (filter cutoff), forwarding others to the ADPCM loader.",
+    "suggested_name": "synth_voice_filter",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": "all",
+        "what": "per-voice filter stage and its param handler"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Opcodes 0x0B000020 (coef load) and 0x0E (polef), sqrtf-based coefficient (D_80041DA0/sqrt(n+1)), func_80028C04(&state[0x90], 22050.0f). Param types 0x11/0x12/0x13 match the setters func_8002AB30, func_8002A890, func_8002A7E0. Called only from core1/1E42810.c.",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E41100.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c",
+      "core1/1E43D60.c",
+      "core1/1E440D0.c",
+      "core1/1E440F0.c",
+      "core1/1E44F80.c"
+    ],
+    "rust_notes": "Type-punned f32 via &val (event payload union) -> enum ParamEvent { Pitch(f32), Gain(i16), ... }.",
+    "new_module_reason": "",
+    "open_questions": "The command emitted with w0 = param->unk0 (opcode 0) after the delay computation is unusual (opcode taken from DMEM offset) - may be a Rare-custom microcode command."
+  },
+  {
+    "tu": "core1/1E44F80.c",
+    "summary": "Resampler stage (n_alResamplePull equivalent): quantises pitch to 1/32768, accumulates fractional sample position over the 184-sample frame, pulls the needed number of samples from the ADPCM loader and emits A_RESAMPLE (0x05); with unity pitch it just pulls 184 samples and A_DMEMMOVEs them. func_8002D694 forwards params to the ADPCM loader handler.",
+    "suggested_name": "synth_resampler",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": "all",
+        "what": "pitch resampler command emission"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Opcode 0x05000000 with osVirtualToPhysical(state), pitch*32768, 184.0f frame constant, fraction accumulator at +0x4C, start-mode flags at +0x50; calls func_8002C5F8 (ADPCM pull in 1E440F0). Called only from core1/1E44B60.c.",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c",
+      "core1/1E3DC30.c",
+      "core1/1E3DEF0.c",
+      "core1/1E3E710.c",
+      "core1/1E3E7E0.c",
+      "core1/1E3E910.c",
+      "core1/1E3EDE0.c",
+      "core1/1E41100.c",
+      "core1/1E411A0.c",
+      "core1/1E42660.c",
+      "core1/1E42810.c",
+      "core1/1E43D60.c",
+      "core1/1E440D0.c",
+      "core1/1E440F0.c",
+      "core1/1E44B60.c"
+    ],
+    "rust_notes": "Software resampler replaces RSP command; keep pitch quantisation if bit-exact output is desired.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/core1bss2.c",
+    "summary": "No code: a bss-only file that hosts variables moved here for linker-matching convenience. They belong to other TUs: D_8007EA24 (per-channel volume table of core1/1E36640), D_8007EA30..35 (sound output mode and per-bus routing flags of core1/1E38AA0, read by 1E42810/1E43D60), D_8007EA40/44 (free lists of core1/1E39740), D_8007EA50 (per-channel state of the seqplayer core1/1E39CE0); D_8007E9C0[0x64] has no C reference.",
+    "suggested_name": "core1_audio_bss",
+    "targets": [
+      {
+        "module": "none::matching_artifact",
+        "functions": "all",
+        "what": "bss placement file; variables are owned by the audio modules listed in merge_with"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "File comment states the variables were migrated for bss matching and belong to other C files; grep shows uses only in core1/1E36640, 1E38AA0, 1E39740, 1E39CE0, 1E42810, 1E43D60. Explicit pad bytes (pad1, pad2_6..F, pad3).",
+    "merge_with": [
+      "core1/1E36640.c",
+      "core1/1E38AA0.c",
+      "core1/1E39740.c",
+      "core1/1E39CE0.c"
+    ],
+    "rust_notes": "Variables become fields of the owning audio structs (Synth config: sound mode, bus routing; seqplayer state); padding disappears.",
+    "new_module_reason": "",
+    "open_questions": "D_8007E9C0[0x64] is unreferenced from C; owner unknown (maybe referenced from asm)."
+  },
+  {
+    "tu": "core2/overlays.c",
+    "summary": "Runtime overlay manager: reads the overlay table address from ROM, loads overlay N (read start/end offsets, header bss size/flags, optionally rarezip-decompress and undo XOR obfuscation of header words with decompressor CRCs, clear bss), keeps a list of loaded overlays with age counters, unloads (resetting syscall stubs) by age/flags or all at once, finds the overlay owning an address (syscall-stub decoding or heap ranges), and defragments overlays in the heap with relocation (ovl_shift).",
+    "suggested_name": "overlay_manager",
+    "targets": [
+      {
+        "module": "bt_platform::overlay",
+        "functions": "all",
+        "what": "overlay load/unload/age-out/defrag and syscall-stub address resolution"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named functions ovl_load/ovl_unload/defragment_overlays; uses rom_read_word(table_addr_ROM_START), rom_dma_read, func_8001C2AC (decompress) + func_8001C26C/func_8001C28C (CRCs) in core1/1E33CF0, heap_alloc_sided/heap_free/defrag/is_prev_free; overlay_syscalls..overlay_syscalls_end with J-opcode decoding (& 0xFC00003F == 0xC). Called from core1/1E29B60 (init/age), core2/1E80A70 (defrag, unload-all), core2/1ED8C80/1EDA900/1EE1510 (unload by address, syscall index/state).",
+    "merge_with": [],
+    "rust_notes": "Whole TU disappears with static linking: overlays become always-present modules registered in a table; only the 'is loaded/age' bookkeeping may survive if game logic depends on it (func_80081D80 state 0..3 used by 1EDA900). XOR-with-CRC deobfuscation is an anti-tamper detail tied to bt_rom::verify/compression. Raw pointer arithmetic on MIPS jump encodings is N64-only.",
+    "new_module_reason": "",
+    "open_questions": "Whether any gameplay logic observes overlay load state (func_80081D80, func_80081D28 'defrag in progress' read by core1/1E2C940) such that it must be emulated."
+  },
+  {
+    "tu": "core2/anctrl.c",
+    "summary": "AnimCtrl: the animation playback controller (same API as Banjo-Kazooie's anctrl). Holds normalized timer, subrange start/end, duration, transition duration, playback type (once/loop/stopped/loop-subrange), direction, smooth-transition flag and an embedded Animation (at +0x1C); advances the timer per frame using the frame delta (func_8008A990 picks normal/fixed 1/30/intro-sync timing), handles transition blend progress, start/reset/setters and isAt/isStopped queries.",
+    "suggested_name": "anim_ctrl",
+    "targets": [
+      {
+        "module": "bt_render::animation",
+        "functions": "all",
+        "what": "animation playback controller (timeline, playback modes, blend-in)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Exported anctrl_* names (setIndex, reset, setPlaybackType, setDuration, setSubrange, setStart, start, isAt, isStopped, getAnimTimer) in include/core2/anctrl.h; delegates to Animation functions func_8008C0C8 (get timer), func_8008C1C0 (set timer), func_8008C1E4 (blend factor) in core2/1E64F00.c. Callers: baanim.c and ~40 player-state overlays (overlays/bs/*, overlays/ba/bounce, ckpack) plus actor code (1EDB4D0, 1EE73D0, 1E78BF0).",
+    "merge_with": [
+      "core2/1E64F00.c",
+      "core2/1EB93C0.c",
+      "core2/1EB9940.c"
+    ],
+    "rust_notes": "Bitfield-packed flags at +0x18..+0x1B -> plain bools/enum PlaybackType {None, Once, Loop, Stopped, LoopSubrange}. Allocation heap_alloc(0x20+0x1C) + defrag relocation (func_8008AEB4) -> Box/owned struct, defrag disappears. Animation embedded at fixed offset -> struct field.",
+    "new_module_reason": "Taxonomy lacks a home for runtime skeletal animation (playback controllers, per-object animation state, bone-transform evaluation/blending). bt_assets::anim is the file format, bt_render::model is drawing; proposed bt_render::animation between them (engine-generic, no game knowledge).",
+    "open_questions": "Playback-type value 4 (func_8008AB84: loop within [start,end]) vs 2 naming; meaning of the 2-bit field set from func_800E6A00() (likely frame-rate/timing mode)."
+  },
+  {
+    "tu": "core2/1E64F00.c",
+    "summary": "Two parts. (1) A small growable pool (D_80126CC0, 6-byte entries {handle, ttl, used}) of bone-transform buffers allocated through core2/1EB93C0 (0x6D bones x 0x28 bytes), with frame-based time-to-live expiry, flush on map change, compaction and defrag (BK's animcache). (2) The Animation object embedded in AnimCtrl: anim id, timer, blend factor, double-buffered pose slots, optional third slot; per frame it evaluates the anim file (func_800E0170 via asset func_800D674C) into a pose buffer and blends the previous pose (func_800DFD64), then calls an optional post-process callback (used for player bone scaling).",
+    "suggested_name": "anim_pose_cache",
+    "targets": [
+      {
+        "module": "bt_render::animation",
+        "functions": [
+          "func_8008B610",
+          "func_8008B64C",
+          "func_8008B6E0",
+          "func_8008B768",
+          "func_8008B850",
+          "func_8008B8E0",
+          "func_8008B90C",
+          "func_8008B954",
+          "func_8008B9C4",
+          "func_8008BA5C",
+          "func_8008BAC0",
+          "func_8008BBC0"
+        ],
+        "what": "pose (bone-transform) buffer cache with TTL, init/free/flush/defrag"
+      },
+      {
+        "module": "bt_render::animation",
+        "functions": [
+          "func_8008BBF0",
+          "func_8008BC2C",
+          "func_8008BC4C",
+          "func_8008BC6C",
+          "func_8008BC94",
+          "func_8008BCB4",
+          "func_8008BCEC",
+          "func_8008BD1C",
+          "func_8008BD3C",
+          "func_8008BD74",
+          "func_8008BD94",
+          "func_8008BEB4",
+          "func_8008C038",
+          "func_8008C0AC",
+          "func_8008C0B8",
+          "func_8008C0C0",
+          "func_8008C0C8",
+          "func_8008C0D0",
+          "func_8008C0D8",
+          "func_8008C124",
+          "func_8008C1B8",
+          "func_8008C1C0",
+          "func_8008C1CC",
+          "func_8008C1D4",
+          "func_8008C1DC",
+          "func_8008C1E4",
+          "func_8008C1F0",
+          "func_8008C200",
+          "func_8008C238",
+          "func_8008C270",
+          "func_8008C27C"
+        ],
+        "what": "Animation object: evaluate anim at timer, cross-fade previous pose, post-process callback, accessors"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800DFD10 (1EB93C0) allocates 0x1110-byte buffer = 8 + 0x6D*0x28 bone transforms initialised to identity (func_800DFAD0); func_8008B9C4 sets TTL 0x3C and allocates on miss; func_8008B850 decrements TTL each frame (called from core2/1EC3810), func_8008B610/B64C/B768/BA5C called from core2/1E80A70 (game/map init, free, defrag). func_8008BD94/BEB4 call func_800E0170(animAsset, timer, flag, pose) and func_800DFD64(dst, a, b, blend). func_8008C038 invokes callback at +0 with arg +4 (set via anctrl func_8008AEE4/AF04; baanim installs __baanim_applyBottlesBonus). func_8008C200/C238 pass the current pose to core2/1E875C0 (model drawing).",
+    "merge_with": [
+      "core2/anctrl.c",
+      "core2/1EB93C0.c",
+      "core2/1EB9940.c"
+    ],
+    "rust_notes": "Pool with 1-based s16 handles + heap_realloc growth -> slab/Vec<Option<Pose>> with generational handles; TTL expiry and defrag are memory-pressure tricks that can become a simple LRU or disappear. Function-pointer callback at +0 -> Box<dyn FnMut(&mut Pose)> or trait. Heavy raw-offset access (param_0 + 0x1B) is decompiler residue of a struct.",
+    "new_module_reason": "See core2/anctrl.c: runtime skeletal animation has no taxonomy slot; proposed bt_render::animation.",
+    "open_questions": "Exact roles of byte fields +0x1A/+0x1D/+0x1E (done/first-frame/flags) and the 3-slot mode (+0x1C==1)."
+  },
+  {
+    "tu": "core2/baanim.c",
+    "summary": "Player animation subsystem (BaAnim, BK's baanim): owns the player's AnimCtrl (plus an optional secondary one), update modes (normal, duration scaled to horizontal or vertical speed, dual), playForDuration_* helpers used by player states, duration ranges, and a pose post-process hook that applies cheat bone scaling ('bottles bonus' big head/small head/long body/big wings/wishy-washy) and per-transformation bone tweaks.",
+    "suggested_name": "player_anim",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player animation state, play helpers, speed-scaled duration, bone post-process (bottles bonus scaling)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named baanim_* functions operating on PlayerState->anim; BAANIM_BIGHEAD/SMALLHEAD/LONGBODY/BIGKAZOOIEHEAD/BIGWINGS/WISHYWASHY flags and D_80117C7C bottles-bonus table; scales bones by index via func_800DFF64/func_800DFFA0 (1EB93C0 pose ops); uses anctrl_* API exclusively for playback; velocity from func_8009BB24/baphysics_get_vertical_velocity.",
+    "merge_with": [
+      "core2/anctrl.c"
+    ],
+    "rust_notes": "Function pointer self->anim->unk4 (per-state extra bone callback) -> Option<Box<dyn Fn>> or enum. Static D_80126CD0 cheat mask is never written in this TU (set elsewhere, probably cheat menu) -> part of progress/cheat state. NONMATCHING duplicate implementation exists only for matching.",
+    "new_module_reason": "",
+    "open_questions": "Where D_80126CD0 (bottles-bonus mask) is set; mapping of D_80117C7C entries to cheat codes."
+  },
+  {
+    "tu": "core2/1E66990.c",
+    "summary": "Player move-precondition predicates (BK's ability/condition helpers): ~60 small boolean checks combining 'ability learned' (func_800C6E38 = game flag ABILITY_*), player flags (baflag), current bs state, ground/water status, transformation, shoes, held pack (split-up), yaw differences, height above ground, plus player_isStable / player_inWater.",
+    "suggested_name": "player_move_conditions",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "can-perform-move / player status predicates used by input handling and player states"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800C6E38 is 'Has Ability' (flag FLAG_0ED_ABILITY_BK_BEAK_BARGE + id) in core2/1EA0690.c; many functions are func_800C6E38(n) && func_800A3304(player). Called heavily from core2/bainput.c (func_8008D0A0..D8E4), core2/1E78BF0, 1E72EA0, 1ECE0B0 and dozens of overlays/bs/* states (player_isStable, player_inWater, func_8008DF8C, func_8008E260). Uses _bashoes_entrypoint_1, _baduo_entrypoint_*, _bapackctrl_entrypoint_1, map check func_800EA05C()==0x117.",
+    "merge_with": [],
+    "rust_notes": "Pure query functions over player state + global flags; port as methods on Player taking &World. Several functions have missing returns (UB in C, matching artefacts) - check asm for real return values (e.g. func_8008DAC8, func_8008DDEC, func_8008E0C8, func_8008DD04 fallthrough).",
+    "new_module_reason": "",
+    "open_questions": "Ability ids for each predicate are numeric only; a mapping to move names (from gameflags.h) is needed for readable Rust names."
+  },
+  {
+    "tu": "core2/1E67DA0.c",
+    "summary": "Player marker / hit detection (BK's bamarker): creates and frees the player's ActorMarker, per-frame collects overlapping markers using the player's 3 hit spheres and dispatches hittable interactions (glhittable DLL), exposes marker flags/ids, and contains the player-was-hit handler that applies damage to health, chooses a knockback/ow reaction, triggers rumble (_bamotor) and notifies the hitting actor.",
+    "suggested_name": "player_marker_collision",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player marker lifecycle, per-frame marker collision dispatch, damage/knockback response"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_8008E618 calls func_800EBFD4(pos,1,0) (marker spawn) and installs func_8008ED70 as marker callback, sets marker id to player id (+0x184); func_8008E6F0 gathers sphere centers via func_8009E138/func_8009E154 and calls func_800CDBA8/func_800CDFA8 then func_8008E530 -> _glhittableDll_entrypoint_2/3/4/8; func_8008E9E4 uses health decrement func_800A17A8(player, -dmg), func_800F76B0/func_800F79DC (player hurt states) and _bamotor_entrypoint_1 (rumble). Called from core2/1E72180 (player init/update), 1E68670, 1ECD170, 1ECE0B0 and many overlays/bs states (func_8008E944/func_8008E95C toggle marker collision bit).",
+    "merge_with": [
+      "core2/1E68670.c"
+    ],
+    "rust_notes": "Marker raw-pointer chains (**(param_0+0xC)) -> typed handle into the actor framework. Static scratch arrays D_80126CE0/D_80126D08 for sphere positions/radii -> locals. Callback function pointer on marker -> trait method.",
+    "new_module_reason": "",
+    "open_questions": "func_8008E9E4 could alternatively live in a player 'health/damage' submodule; damage category ranges (1-5, 7-11) come from the glhittable DLL whose semantics are undecompiled."
+  },
+  {
+    "tu": "core2/1E68670.c",
+    "summary": "Player offensive/interaction helpers: computes the current attack type of the player from transformation + bs state + 'attack enabled' flags (func_8008EF3C, used when hitting actors), area-damage around the player (func_8008EEC4 -> func_80109C4C with a per-state filter), held/carried object handling via bahold (pick up, spawn held actor), item counter changes via the item store (func_800D1B34 mapping + func_800D175C), and a few marker-position helpers.",
+    "suggested_name": "player_attack_and_hold",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "player attack classification, area attack, carry/hold item interactions"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_8008EF3C switches on func_800A3274 (transformation) and bs_getCurrentState ids returning attack codes 1..0x19 gated by baflag_isTrue(…0x1C..0x3E); uses _bstrexsmall/_bstrexlarge_entrypoint_7 for T-Rex. func_8008F568/F62C/F6B8 use _bahold_entrypoint_4/5/6 and _chbaddiesetup_entrypoint_2. func_8008F788/F7B4/F828/F854 call func_800D1844/1804/1A04/1824 (core2/1EAAD80: XOR-obfuscated item counters, +1/-1/0). Callers: core2/1ECE0B0, 1E7BFA0, 1ECD170, 1E72EA0, overlays/bs/bbarge+bbuster (func_8008EE88), overlays/ba/wandglow.",
+    "merge_with": [
+      "core2/1E67DA0.c"
+    ],
+    "rust_notes": "Attack type should become an enum (AttackKind) returned by a match over (Transformation, PlayerState). Item counter calls depend on the anti-cheat XOR item store in 1EAAD80 (which in Rust is a plain counter array).",
+    "new_module_reason": "",
+    "open_questions": "func_8008ED88 configures something on the player via func_800F497C/49A8/49D4/4A58 with callback func_8010D5DC and 500.0f (looks like a 'grab/lock-on to actor' setup) - purpose unclear; held-item functions might belong in collectibles if func_800D1B34 maps to consumable item ids."
+  },
+  {
+    "tu": "core2/1E691A0.c",
+    "summary": "Facade of ~80 one-line wrappers that forward to the player-manager API in core2/1ECE0B0 (func_800F4xxx..func_800F8xxx) using the currently active player id (func_800F54E4 returns D_801354DC). Lets actors/overlays query or command 'the player' (transformation, position, yaw, hurt/ow, state changes, ...) without knowing which player is active.",
+    "suggested_name": "active_player_api",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "active-player convenience wrappers over the player manager"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Every function body is func_800F____(func_800F54E4(), args...); func_800F54E4 in core2/1ECE0B0.c returns D_801354DC (active player index) and its neighbour func_800F54F0 indexes the PlayerState* array D_80135490. Callers are actors and systems: overlays/ch/clockworkmouse, handcart, heggy, pickups, warppad, glowbo, su/mole, gl/cutDll, gc/newpause, core2/1EE5DF0 etc. func_8008FD48 returns TransformationId; func_80090178 takes AllowedTransformation.",
+    "merge_with": [
+      "core2/1ECE0B0.c"
+    ],
+    "rust_notes": "Disappears as a module: becomes `world.players.active()` returning &mut Player, with methods. Several wrappers lack return statements (matching artefacts) - real return values must be taken from the callee.",
+    "new_module_reason": "",
+    "open_questions": "Semantics of most forwarded func_800F4xxx..F8xxx functions are defined in core2/1ECE0B0 and are not resolved here."
+  },
+  {
+    "tu": "core2/1E6A190.c",
+    "summary": "Small player sub-module (BaUnknown20) that plays timed keyframe sequences on a player model-modifier slot: three static tables (D_80117D80/CFC/CC0: first duration + up to 4 entries of {duration, slot, value}, slot 4 = end/loop) are stepped by frame time and applied via func_800950FC; mode 1 = idle/auto, mode 2 = run sequence. Matches the shape of BK's baeyes (eye blink/expression sequences).",
+    "suggested_name": "player_face_sequence",
+    "targets": [
+      {
+        "module": "bt_game::actors::player",
+        "functions": "all",
+        "what": "timed player model/expression keyframe sequences (likely eye blinking)"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800908A0 returns sizeof(BaUnknown20) (player sub-struct at PlayerState+0x20); func_80090A4C decrements +4 by func_800D8FF8() (frame delta) and advances index +8 through table entries, calling func_800950FC(player, slot, value) (core2/1E6E870: writes value into player+0x78 slot array with mode 1); func_800908F0 sets func_8009ADF0(self, 4, 0/1) (player byte flag 4). Callers: core2/1E72180 (player init/update) and many 'still/idle' player states (overlays/bs/kaz/still, mum/still, taxi, van, tnt, washer, sub, snowball...) calling func_80090A2C (back to auto) or func_800909CC (sequence 1).",
+    "merge_with": [],
+    "rust_notes": "Static sequence tables -> const arrays of a Keyframe struct; slot index 4 as terminator -> Option/enum. Tiny global state lives in PlayerState sub-struct.",
+    "new_module_reason": "",
+    "open_questions": "Confirm that the modifier slots written by func_800950FC (player+0x78) drive eye textures (BK baeyes) rather than another model morph; table contents not inspected (data not in C)."
+  }
+]

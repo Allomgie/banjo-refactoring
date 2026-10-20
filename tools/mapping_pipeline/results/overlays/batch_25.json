@@ -1,0 +1,487 @@
+[
+ {
+  "tu": "overlays/ch/waspnestgame.c",
+  "summary": "The Zubbas' Nest minigame in Cloud Cuckooland (Bee Banjo shoots Zubbas inside the hive). It has two actor kinds: the game controller (intro/outro dialogs, 60 s timer, score HUD, spawning Zubbas at three nest markers or from above, minigame record, awarding the jiggy (50 hits) or the cheato page (40 hits), replay/exit warps) and the spawned Zubba (actor 0x1E4) with its fly / dive / hit-fall / ground / despawn state machine. Each Zubba reports kills back to the controller.",
+  "suggested_name": "zubbas_nest_game",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::zubbas_nest",
+    "functions": [
+     "chwaspnestgame_entrypoint_0",
+     "func_80800018_chwaspnestgame",
+     "func_808002EC_chwaspnestgame",
+     "func_80800400_chwaspnestgame",
+     "func_8080047C_chwaspnestgame",
+     "func_80800724_chwaspnestgame",
+     "func_80800AF8_chwaspnestgame",
+     "func_80800B80_chwaspnestgame",
+     "func_80800C00_chwaspnestgame",
+     "func_80800C7C_chwaspnestgame",
+     "func_80800D7C_chwaspnestgame",
+     "func_80800DE4_chwaspnestgame",
+     "func_80800EB8_chwaspnestgame",
+     "func_80800F98_chwaspnestgame",
+     "func_80801260_chwaspnestgame",
+     "func_8080129C_chwaspnestgame"
+    ],
+    "what": "minigame controller: state changes, init/free, update (timer, buzz sfx for 2 nearest Zubbas, spawn waves), message handler, Zubba spawn helpers, dialog callbacks and number substitution, kill/score callbacks"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::zubbas_nest::zubba",
+    "functions": [
+     "chwaspnestgame_entrypoint_1",
+     "func_808012C8_chwaspnestgame",
+     "func_808012D0_chwaspnestgame",
+     "func_80801324_chwaspnestgame",
+     "func_80801364_chwaspnestgame",
+     "func_808014BC_chwaspnestgame",
+     "func_80801590_chwaspnestgame",
+     "func_808017DC_chwaspnestgame",
+     "func_80801880_chwaspnestgame",
+     "func_80801954_chwaspnestgame",
+     "func_808019D4_chwaspnestgame",
+     "func_80801A10_chwaspnestgame",
+     "func_80801B9C_chwaspnestgame",
+     "func_80801CE4_chwaspnestgame",
+     "func_80801D28_chwaspnestgame"
+    ],
+    "what": "spawned Zubba actor: state machine (orbit/fly to target, dive, hit -> fall, land, fade), ballistic integration with delta time, ground ray probe with landing particles, hit/score message handler, nearest-to-player tracking in the controller"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Warps via _gcgoto_entrypoint_1 to 0x136 (MAP_136_CCL_CLOUD_CUCKOOLAND) or 0x139 (MAP_139_CCL_ZUBBA_NEST, replay). Rewards via func_800D1000(0x4B,1) = jiggies.h CCL_ZUBBAS_NEST and func_800D1000(0x18,4) (cheato page, cf. FLAG_2F2_CHEATO_PAGE_CCL_ZUBBAS_NEST); thresholds 50 / 40 and a 60 s timer (func_800CE8D8(0,60.0f,60), dialog substitution 0x1409->60). Uses su/bgame (_susubgame_*) for minigame start/end, gc/frontend replay entrypoints (func_800D395C replay mode), minigame record func_800D2054(0,0x87,score) in core2/1EAB8B0, HUD counter 0xF5 (1EABAC0), flag 0x6E6 (intro seen). Spawns actor 0x1E4 via func_80108528 and assigns ActorInfo D_80801FC8 (entrypoint_1); Zubba kills call _chscorepoints_entrypoint_2 and func_80801260 (controller score += n, alive--).",
+  "merge_with": [
+   "overlays/su/bgame.c",
+   "overlays/ch/scorepoints.c",
+   "core2/1EAB8B0.c"
+  ],
+  "rust_notes": "Two actor kinds -> two ActorKind impls in one module (controller + Zubba). Controller state 1..5 and Zubba states 1..7 -> enums. The dialog-id ladders (0x1405..0x1450, 0xCEB/0xCEC) become a small table keyed by (replay, jiggy_owned, cheato_owned, score). Score/alive counters live in the controller's actor data at +0x24/+0x34 and are written by the Zubba through the parent uid -> pass a handle / message instead. Floats passed as raw hex (0x42480000 etc.) in func_80801A10 are K&R artefacts: 50.0, 240.0, 190.0, 100.0, 500.0, 200.0, 2000.0, 1000.0.",
+  "asm_only_functions": [],
+  "new_module_reason": "Minigame not yet listed under subsystems::minigame; follows the existing per-minigame leaf pattern.",
+  "open_questions": "Meaning of the two collectible categories checked via func_800D0A9C(0x4B,1)/(0x18,4) is inferred from jiggies.h/gameflags.h names (jiggy id 0x4B, cheato page category 4?). func_80108B04(actor, n) is used as 'spawn n Zubbas' through message 0x3D (positive = random from above, negative = at nest marker, 0 = near player) - inferred from the 0x3D handler."
+ },
+ {
+  "tu": "overlays/ch/waspstatue.c",
+  "summary": "A Zubba/wasp statue puzzle in Cloud Cuckooland with a timed sub-task: hitting the statue starts a 10 s countdown and dialogs, hitting it the required number of times in time completes it (sets flag 0x35A, sends a message to actor 0x411, plays a jingle); a second actor kind is a doormake-based door that opens once flag 0x35A is set and the player is Bee Banjo. A third ActorInfo is exported but its callbacks live in the same functions.",
+  "suggested_name": "wasp_statue",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::wasp_statue",
+    "functions": "all",
+    "what": "statue state machine (idle/armed/hit-count/timed-out/done), countdown expiry callback (entrypoint_0), statue door built with chdoormake"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags 0x35A (FLAG_35A_UNK), 0x6D8/0x6D9/0x6DA (FLAG2_*_UNK, first-time dialogs 0x1416..0x1419), 0x9FD door flag. Timer slot 0 with 10 s and expiry callback chwaspstatue_entrypoint_0 (func_800CE8D8/func_800CE928 in 1EA78C0), HUD counter 0xFF (1EABAC0), camera pods _capod_entrypoint_13 (0x15/0x1B), _chdoormake_entrypoint_3/5/6/8/9/10 with model 0x83/flag 0x9FD and func_800F64A4(player,0x20): 0x20 = ALLOW_BEE (core2/1ECE0B0.h AllowedTransformation, 1<<(TRANSFORM_6_BEE-1)); the Bee transformation comes from Humba in CCL. func_80101180(0x411,7,0) sends 'open' to another actor kind. No map id is checked in the code.",
+  "merge_with": [
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "State byte (actor+0x72>>10) -> enum StatueState. The door part is pure data for the shared Door builder; express as a DoorSpec. Countdown expiry callback -> closure/enum event on the timer slot.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World inferred from the Bee check and the name (no map id in code). Whether this door is the entrance of the Zubbas' hive is unconfirmed. Which actor id 0x411 is and what ActorInfo entrypoint_1 vs entrypoint_2 describe is not visible."
+ },
+ {
+  "tu": "overlays/ch/waterfall/fx.c",
+  "summary": "Generic waterfall effect actor: from its marker it builds a line segment along its yaw, then continuously spawns falling-water particles along that segment (rate proportional to length) while near the camera and visible, and runs a looping water sound.",
+  "suggested_name": "waterfall_fx",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::waterfall",
+    "functions": "all",
+    "what": "waterfall particle spawner + ambient loop sound"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800B5BE4(0x23) shared emitter slot (1E8F430), func_800BABB8 particle spawn (1E93440), camera distance check func_800E3980 + visibility func_800E3E8C (1EBCFC0), delta time func_800D8FF8, _subaddieaudioloop_entrypoint_5 + func_800C3058 (sound). No map id, flag or world-specific call.",
+  "merge_with": [
+   "overlays/ch/drips.c"
+  ],
+  "rust_notes": "Emission accumulator (unk58 += rate*dt, emit floor) -> keep exactly for parity. Uses the 'emitter script' data D_80800478 -> static ParticleSpec.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which maps place it is not visible in code (probably GGM/TDL/JRL/HFP). merge_with drips.c is only a suggestion for a shared 'water ambient effects' file."
+ },
+ {
+  "tu": "overlays/ch/waterfall/grill.c",
+  "summary": "The timed grille in Glitter Gulch Mine's waterfall area: a chdoormake door (two parts) that opens when its switch is shot, starts a 35 s timer and closes again when the timer expires, unless the player reached the area behind it (flag 0x503), after which it stays open.",
+  "suggested_name": "waterfall_grill",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::waterfall_grill",
+    "functions": "all",
+    "what": "timed grille door: init (flags 0x503/0x9F2), update (player-in-box check -> success), message handler (open 7 / 0x9D / close 0x9E), timer-expiry callback"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Timer expiry callback chwaterfallgrill_entrypoint_0 checks func_800EA05C()==0xC7 (MAP_C7_GGM_GLITTER_GULCH_MINE) and then sends message 8 (close) to actor kind 0x11B; otherwise clears flag 0x9F2. Timer slot 0 with 35 s via func_800CE8D8/func_800CE928 (1EA78C0). Player box test func_8010CB0C -> flag 0x503 + jingle func_800FC660(0x10). Door built with _chdoormake_entrypoint_3/5/8/9/10/11 (sub-parts flags 0x501/0x502) and _chdoor_entrypoint_0/1. Partner switch is overlays/ch/waterfall/grillswitch.c (sends message 7 to 0x11B).",
+  "merge_with": [
+   "overlays/ch/waterfall/grillswitch.c"
+  ],
+  "rust_notes": "Door spec + small state; timer expiry callback that compares the map id -> event handler on the timer. Actor kind 0x11B = this grill (target of switch messages 7/8).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "That the area behind it is the GGM 'Waterfall Cavern' jiggy (jiggies.h GGM_WATERFALL_CAVERN) is inferred, not confirmed by a flag mapping of 0x503."
+ },
+ {
+  "tu": "overlays/ch/waterfall/grillswitch.c",
+  "summary": "The switch for the GGM waterfall grille: a generic chswitch that, when pressed (message 7), sends 'open' (7) to the grille actor kind 0x11B.",
+  "suggested_name": "waterfall_grill_switch",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::waterfall_grill",
+    "functions": "all",
+    "what": "switch variant: forwards press to grille"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80101180(0x11B,7,0) on message 7, then _chswitch_entrypoint_10; init via _chswitch_entrypoint_7(this,0)/_chswitch_entrypoint_8(this,0x201). Same actor kind 0x11B is messaged by waterfall/grill.c's timer callback.",
+  "merge_with": [
+   "overlays/ch/waterfall/grill.c"
+  ],
+  "rust_notes": "Pure configuration of the shared Switch type (on_press: send(0x11B, Open)).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/weather.c",
+  "summary": "Weather zone controller actors (8 ActorInfos, actor ids 0x204+): each variant has a table entry {weather type, condition fn}; when the player enters/leaves the zone (z < -1700, z > 1700, x > 1700 or always) it switches the global weather between none (2), falling leaves (3, fx/leaves), rain (4, fx/rain, optional extra parameters) and the in-core falling particles (5, 1E91790).",
+  "suggested_name": "weather_zone",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::weather",
+    "functions": "all",
+    "what": "weather-zone actor: condition table, start/stop weather effect through the core weather dispatcher, reset on message 0x95"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Calls the weather dispatcher in core2/1E8F430 (func_800B7C10 leaves handle, func_800B7C54 rain handle, func_800B7CA4, func_800B7D28/func_800B7DC8) and the particle weather in core2/1E91790 (func_800B90C8 start, func_800B90E8 stop), plus _fxleaves_entrypoint_5/6 and _fxrain_entrypoint_6/7/8. Table D_80800410 indexed by (actor id - 0x204). Player position via func_8010D254 (1EE5DF0). No map id checks; the thresholds are per variant.",
+  "merge_with": [
+   "core2/1E8F430.c",
+   "overlays/fx/rain.c",
+   "overlays/fx/leaves.c"
+  ],
+  "rust_notes": "Eight ActorInfos with one shared implementation -> one ActorKind parameterised by a const table [(WeatherKind, fn(&PlayerView)->bool); 8]. Weather states 2..5 -> enum Weather { None, Leaves, Rain, Particles }. The core dispatcher (1E8F430, mapped to bt_render::particles) owns the effect instances; this actor only selects them.",
+  "asm_only_functions": [],
+  "new_module_reason": "Gameplay-side owner of the weather selection; the core dispatcher it drives is in bt_render::particles, so a small bt_game::subsystems::effects::weather leaf is proposed (or fold into bt_render::particles if the team prefers).",
+  "open_questions": "Which maps place the weather actors (HFP/TDL/CCL?) is not visible. Whether state 5 (1E91790 particles) is snow, ash or debris is still open (same question as in core.toml for 1E91790)."
+ },
+ {
+  "tu": "overlays/ch/weldarboss.c",
+  "summary": "Weldar, the Grunty Industries boss in the Repair Depot: a ~49-state boss state machine (intro/retry handling, approach, suck-in attack with the player pulled into his mouth, spit/fire projectiles, electrified floor grid, damage phases with hit counter shown on the HUD, map mesh flash/fade, death explosion, post-fight warp), plus a second actor kind: Weldar's linked welding-torch light (a point light that fades in/out and scales).",
+  "suggested_name": "weldar",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::weldar",
+    "functions": [
+     "chweldarboss_entrypoint_0",
+     "func_80800018_chweldarboss",
+     "func_808002BC_chweldarboss",
+     "func_8080030C_chweldarboss",
+     "func_80801944_chweldarboss",
+     "func_80801AA0_chweldarboss",
+     "func_80801F30_chweldarboss",
+     "func_80802100_chweldarboss",
+     "func_80802214_chweldarboss",
+     "func_8080227C_chweldarboss",
+     "func_808023BC_chweldarboss",
+     "func_808023F8_chweldarboss",
+     "func_8080247C_chweldarboss",
+     "func_808029D8_chweldarboss",
+     "func_80802ABC_chweldarboss",
+     "func_80802B1C_chweldarboss",
+     "func_80802C9C_chweldarboss",
+     "func_80802D2C_chweldarboss",
+     "func_80802E80_chweldarboss",
+     "func_80802F14_chweldarboss",
+     "func_80802FE4_chweldarboss",
+     "func_80803080_chweldarboss",
+     "func_80803184_chweldarboss",
+     "func_808032A8_chweldarboss",
+     "func_80803378_chweldarboss",
+     "func_808033D8_chweldarboss",
+     "func_8080340C_chweldarboss",
+     "func_80803460_chweldarboss",
+     "func_808034A0_chweldarboss",
+     "func_80803528_chweldarboss",
+     "func_808035D0_chweldarboss",
+     "func_80803624_chweldarboss",
+     "func_8080367C_chweldarboss",
+     "func_808036C8_chweldarboss",
+     "func_8080373C_chweldarboss",
+     "func_80803770_chweldarboss",
+     "func_808038F8_chweldarboss",
+     "func_80803B48_chweldarboss",
+     "chweldarboss_entrypoint_2",
+     "func_80803C18_chweldarboss",
+     "func_80803CF0_chweldarboss",
+     "func_80803D64_chweldarboss",
+     "func_80803D98_chweldarboss",
+     "func_80803DD8_chweldarboss",
+     "func_808014CC_chweldarboss",
+     "func_808026BC_chweldarboss"
+    ],
+    "what": "Weldar body: init (flags 0x174 retry, 0x18C defeated), free, main update with ~49 states, draw (bone-attached torch/light), state enter, dialog callbacks, spawning of light/projectiles/drops, shadow, electrified-floor shock check, map-mesh vertex alpha callback (entrypoint_2), camera pod helpers, player sensing helpers"
+   },
+   {
+    "module": "bt_game::actors::bosses::weldar::torch_light",
+    "functions": [
+     "chweldarboss_entrypoint_1",
+     "func_80803E50_chweldarboss",
+     "func_80803EA4_chweldarboss",
+     "func_808040F4_chweldarboss",
+     "func_8080412C_chweldarboss",
+     "func_808041C4_chweldarboss",
+     "func_80804230_chweldarboss"
+    ],
+    "what": "linked torch light actor (actor 0x468): point light from 1EA1DA0 with intensity ramp, scaled draw, init on message 0x95"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "gameflags.h FLAG_174_RETRY_BOSS_WELDAR; flag 0x18C set when Weldar dies (state 47) and checked by weldarboss/doors.c, fusebox.c and weldarhead.c. Post-fight _glcutDll_entrypoint_6(0x10F,...) = MAP_10F_GI_BASEMENT (the Repair Depot 0x110 is in the basement). Dialog ids 0x1355..0x135F, intro text _chintrotext_entrypoint_1/2 (0x18B9), retry only when func_800F64A4(player,1) = ALLOW_BK, boss replay via func_800D395C/_gcfrontend_entrypoint_9/10/11, HUD counter 0xFD with hit count (func_8080367C), _capod_entrypoint_13/14 camera pods, map layers func_800BF744(1/3,...) and map-mesh effect _glid_entrypoint_0 with vertex alpha callback chweldarboss_entrypoint_2, _mlwave_* fades, electric fence spark _chelectricfence_entrypoint_1 on players outside 800-unit cell centres (func_808038F8), point lights func_800C8A98/8CB8/8E54/8E84/8FE0 (1EA1DA0) in the light actor. Spawns actor 0x468 (light, linked through _subaddielink), 0x124 (projectile, probably weldarboss/fireball.c) and random drops 0x43E+rand(0..3).",
+  "merge_with": [
+   "overlays/ch/weldarboss/doors.c",
+   "overlays/ch/weldarboss/fireball.c",
+   "overlays/ch/weldarboss/fusebox.c",
+   "overlays/ch/weldarhead.c"
+  ],
+  "rust_notes": "State machine -> enum WeldarState with ~49 variants (many groups repeat per phase: 11/22/38, 12/23/39, 14/25/41, 16/26/42, 17/27/43) - consider a Phase enum x SubState. Local data is a 0xB8-byte block with flags/one-shot dialog bytes -> typed struct. The torch light is a separate ActorKind linked via _subaddielink (parent uid at +0x3C) -> child handle. Vertex alpha callback for the map mesh -> a MeshEffect trait impl. Raw float hex in K&R calls must be decoded.",
+  "asm_only_functions": [
+   "func_808014CC_chweldarboss",
+   "func_808026BC_chweldarboss"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808014CC_chweldarboss (asm only, 0x478 bytes between the main update and the draw function, no visible caller) is assumed to be the ActorInfo message handler (egg hits / suction / damage) and is put on the body. func_808026BC_chweldarboss (asm only, called every frame from the main update between the torch-sound and mesh-fade helpers) is assumed to be a body helper (probably the suck-in pull of the player or projectile spawning). Which of the states are the 'suck' attack vs. 'spit' is inferred from the HUD/dialog flow, not from assembly."
+ },
+ {
+  "tu": "overlays/ch/weldarboss/doors.c",
+  "summary": "The two door kinds of Weldar's arena in the Repair Depot: a large sliding door (variant 0x32 mirrored) and an entry door that closes behind the player when a retry/boss fight is active; both built from the shared chdoormake/chdoor code.",
+  "suggested_name": "weldar_arena_doors",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::weldar::doors",
+    "functions": "all",
+    "what": "arena door specs (two ActorInfos), message 0x95 sound, draw with model layer toggle"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DA298(0x174) (FLAG_174_RETRY_BOSS_WELDAR) and !0x18C (Weldar defeated) plus func_800F64A4(player,1) or _glcutDll_entrypoint_20() decide whether the entry door starts closed; _chdoormake_entrypoint_3/5/6/8, _chdoor_entrypoint_1, func_80103140 sound 0x837+n, _subaddiefade_entrypoint_14.",
+  "merge_with": [
+   "overlays/ch/weldarboss.c",
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "Two DoorSpec constants plus a 'start closed if boss active' predicate.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/weldarboss/fireball.c",
+  "summary": "A projectile used in the Weldar fight: flies in a straight line at 1800 u/s from its spawn point to a target, carries a point light, explodes into particles with a light fade-out on hitting geometry (or on message 0x40), and draws a spinning sprite/model.",
+  "suggested_name": "weldar_fireball",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::weldar::fireball",
+    "functions": "all",
+    "what": "projectile actor: init/update/free/draw/message/explode"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Point light func_800C8A98/8B84/8CB8/8E54/8E84 (1EA1DA0), collision test func_8010B990(actor,0x400007)&0x20, explosion particles func_800BBCB8, _chlightfader_entrypoint_1 for the light fade, delete via func_8010A570/func_800FFAB0. Weldar spawns actor 0x124 from his mouth bone position (weldarboss.c func_8080227C case 1) which is presumably this projectile.",
+  "merge_with": [
+   "overlays/ch/weldarboss.c"
+  ],
+  "rust_notes": "Small projectile ActorKind; light handle -> Option<LightHandle> dropped in free(). func_80800404 is an empty stub (K&R artefact).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor id of this projectile is not visible in this TU; the link to Weldar's spawn 0x124 is inferred from the TU path."
+ },
+ {
+  "tu": "overlays/ch/weldarboss/fusebox.c",
+  "summary": "Three actor kinds in Weldar's Repair Depot arena: two fuse boxes at fixed positions that explode when hit by Weldar's attacks (message 5; the second one needs two hits) and notify other actors, and a falling fuse/spark actor with a point light that falls along a path and on landing sends a message to actor 0x3AE. All are removed once Weldar is beaten (flag 0x18C).",
+  "suggested_name": "weldar_fuse_boxes",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::weldar::fuse_box",
+    "functions": "all",
+    "what": "fuse box A, fuse box B and the falling spark (point light, particles, landing message)"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "All three init functions delete the actor if func_800DA298(0x18C) (Weldar defeated, set in weldarboss.c state 47). Fixed positions (-1800,1200,-2200) and (0,4900,-2300); map layers func_800BF744(2/4,...) toggled on explode; _chexploder_entrypoint_3/6/7/15 explosions; messages func_80101180(0x33D,10), (0x465,7), (0x3B3,0x4F), (0x3AE,5); point light API of 1EA1DA0 and path fall func_80105834/func_80105A5C (1EDED00).",
+  "merge_with": [
+   "overlays/ch/weldarboss.c"
+  ],
+  "rust_notes": "Three small ActorKinds; message targets are actor-kind ids -> typed events.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What the fuse boxes do for the fight (cutting arena power / triggering a phase change) is not visible; actor ids 0x33D, 0x465, 0x3B3, 0x3AE are unidentified."
+ },
+ {
+  "tu": "overlays/ch/weldarhead.c",
+  "summary": "Weldar's head after the boss fight: exists only when Weldar is defeated (flag 0x18C); talks to the player (dialog 0x1360 / 0x1384 with random idle lines 0x1361+), uses the su/bgame reward flow, and spawns a shock-jump pad (actor 0x210) with an appear effect on message 0x3D; on first visit after the fight (flag 0x9C9) it positions the player and starts the talk.",
+  "suggested_name": "weldar_head",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::weldar::head",
+    "functions": "all",
+    "what": "post-fight Weldar head NPC: init, update (idle talk + deflect), message/dialog handlers, shock-pad spawn"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DA298(0x18C) gate, func_800DA9E4(0x9C9,0) (flag set by weldarboss.c after the fight), markers 0x320/0x32..0x34, player placement func_800F8294/func_800F497C/func_800F49D4/func_800F4A58, dialog via _subaddiedialog_entrypoint_7/11 with id 0xB5 speaker, _gcdialogcamera_entrypoint_3, func_80108528(0x210, ...) + _chappearfx_entrypoint_1 (0x210 is the shock-jump pad also spawned by castleshockpadswit.c / witchy/shockpadswitch.c).",
+  "merge_with": [
+   "overlays/ch/weldarboss.c",
+   "overlays/su/bgame.c"
+  ],
+  "rust_notes": "Talkative actor with a 2-state flow; su/bgame 'reward sequence' calls become a shared Minigame/Reward helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the head gives a reward beyond the shock pad (jiggy is from the fight itself) is not visible here."
+ },
+ {
+  "tu": "overlays/ch/witchy/entrygates.c",
+  "summary": "The two gates of the Witchyworld entrance on Isle o' Hags: doormake-based gates (left/right by variant 0x33) that open when the world is unlocked (flag 0x394), play creak sounds while opening, and start open with a cheat flag unless the opening cutscene is running.",
+  "suggested_name": "witchyworld_entrance_gates",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entrances::witchyworld",
+    "functions": "all",
+    "what": "world entrance gate pair: init, update (sound), message 0x95"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_394_PROGRESS_OPENED_WORLD_WW set when _sujiggy_entrypoint_20(2) reports the world as paid; cheat check func_800D3E40(0xB) (1EAD6C0) with _glcutDll_entrypoint_19(0x7C); _chdoormake_entrypoint_0/5, _chdoor_entrypoint_0/1; sounds func_800C3F48(0x66509D6D/0x66509CA1) and func_80103140(0x96C/0x96D). Header ch/witchyentrygates.h.",
+  "merge_with": [
+   "overlays/ch/factory/entrydoors.c"
+  ],
+  "rust_notes": "Data-only DoorSpec per world entrance (flag, swing angle, sounds) -> table in world_entrances; factory/entrydoors.c is the same pattern for GI.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "merge_with factory/entrydoors.c assumes a shared world_entrances module with one leaf per world; the batch that mapped it used world_entrances::grunty_industries."
+ },
+ {
+  "tu": "overlays/ch/witchy/shockpadswitch.c",
+  "summary": "A Witchyworld switch that, when pressed, plays a camera pod and spawns a shock-jump pad (actor 0x210) with an appear effect at a marker position. Code-identical to castleshockpadswit.c except for its flag (0x365) and camera pod id (0x8B).",
+  "suggested_name": "witchyworld_shock_pad_switch",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::shock_pad_switch",
+    "functions": "all",
+    "what": "switch revealing a shock-jump pad (data variant)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "diff against overlays/ch/castleshockpadswit.c: only _chswitch_entrypoint_7 flag (0x365 vs 0xA2) and _capod_entrypoint_13 id (0x8B vs 6) differ. Marker 0x4E8, spawn func_80108528(0x210), _chappearfx_entrypoint_1, _subaddiefade_entrypoint_2.",
+  "merge_with": [
+   "overlays/ch/castleshockpadswit.c"
+  ],
+  "rust_notes": "One ShockPadSwitch type with {flag, pod_id} data; both overlays become two constants.",
+  "asm_only_functions": [],
+  "new_module_reason": "Shared leaf for the two identical shock-pad switches; castleshockpadswit.c was put in a separate crazy_castle_shock_pad_switch leaf by another batch and should move here.",
+  "open_questions": "World from the TU name only; flag 0x365 location in WW not identified."
+ },
+ {
+  "tu": "overlays/ch/witchy/tents.c",
+  "summary": "Witchyworld tent scenery props (two ActorInfos): on the Saucer of Peril map their marker's collision bit is cleared, otherwise they are static.",
+  "suggested_name": "witchyworld_tents",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::witchyworld::tents",
+    "functions": "all",
+    "what": "tent props, collision disabled on the Saucer of Peril map"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800EA05C()==0x124 (MAP_124_WW_SAUCER_OF_PERIL) -> func_8010A624 (1EE27C0: clears bit 8 of the marker byte 0xB, the collidable bit).",
+  "merge_with": [],
+  "rust_notes": "Pure data props; init hook 'if map == SaucerOfPeril { marker.collidable = false }'.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/worlddoors.c",
+  "summary": "The world-unlock cutscene actor: spawned with message 0x49 and a world index (0x7A..0x83), it finds the world-entrance cube props, flies a giant jiggy from one point to the entrance with camera pod, rumble and sound, shrinks it into the door with a model/sprite flash, sends 'open' (7) to that world's entrance actor and ends the cutscene.",
+  "suggested_name": "world_door_opening",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entrances::opening",
+    "functions": "all",
+    "what": "world-unlock flight/opening sequence actor (6 states)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sujiggy_entrypoint_22/23 (su/jiggy: world index -> prop id / entrance actor kind), _gccubesearch_entrypoint_9(0x4DC/0x4DD) and _gspropctrl_entrypoint_8/11/12/13 for the start/end props, _capod_entrypoint_13/18 camera, func_800E15CC/func_800E13F0/func_800E1720 (1EBAA10, screen/rumble effect), func_80018820 rumble (core1), func_80101180(entrance,7,...), _glcutDll_entrypoint_17() at the end.",
+  "merge_with": [
+   "overlays/su/jiggy.c"
+  ],
+  "rust_notes": "Cutscene actor with 6 timed states -> enum + timer; world index 0..9 -> World enum. The entrance actor ids come from a su/jiggy table.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact visual (giant jiggy vs. light beam) is inferred; 1EBAA10 functions (func_800E15CC/E13F0/E1720) were not checked in detail. su/jiggy.c was merged with the Jiggywiggy challenge by another batch, so this could instead live under the jiggywiggy_temple environment."
+ },
+ {
+  "tu": "overlays/ch/wumbawigwam.c",
+  "summary": "Humba Wumba's wigwam in Terrydactyland: entering it warps to the small or big Wumba interior (0x11E / 0x122) depending on flag 0x18A; Mumbo's spell from the Mumbo pad (spell 9, message 0x4B) grows or shrinks the wigwam with a mumbofx animation, toggling flag 0x18A.",
+  "suggested_name": "tdl_wumba_wigwam",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::terrydactyland::wumba_wigwam",
+    "functions": "all",
+    "what": "wigwam actor: entry warp, enlarge/shrink spell sequence, scaled draw, messages"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map checks func_800EA05C()==0x112 (MAP_112_TDL_TERRYDACTYLAND); FLAG_18A_TDL_WIGWAM_ENLARGED; _gcgoto_entrypoint_5 to 0x122 (MAP_122_TDL_BIG_WUMBA) / 0x11E (MAP_11E_TDL_SMALL_WUMBA); spell id 9 via _chmumbopad_entrypoint_0(9) and message 0x4B; _sumumbofx_* spell effects, _chglowbo_entrypoint_6, flags 0x57D, 0x9DE, 0x9DF.",
+  "merge_with": [
+   "overlays/su/mumbofx.c",
+   "overlays/ch/mumbo/pad.c"
+  ],
+  "rust_notes": "State machine 1..10 -> enum; the spell visual is the shared MumboFx helper. Warp entry radius depends on func_800F64A4(player,0x40000) = ALLOW_TREXLARGE (big T-rex) -> Transformation check.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/zubba.c",
+  "summary": "The free-flying Zubba enemy in Cloud Cuckooland: a thin wrapper around the shared flying-baddie AI (su/coaster/fly) with a 0.65 collision scale.",
+  "suggested_name": "zubba",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::zubba",
+    "functions": "all",
+    "what": "Zubba enemy using the shared flying-baddie AI"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "init calls _sucoasterfly_entrypoint_1(actor,0) (the route/chase flying AI also used by fire imps, lil' Terry and Hag 1 fly minions) and func_8010A3E8(actor,0.65) (collision size scale, 1EE27C0). Zubbas only exist in CCL (MAP_139_CCL_ZUBBA_NEST, Zubba hive).",
+  "merge_with": [
+   "overlays/su/coaster/fly.c"
+  ],
+  "rust_notes": "Configuration of the FlyingBaddie AI (data D_80800178 ActorInfo).",
+  "asm_only_functions": [
+   "func_80800040_chzubba"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800040_chzubba is asm only (no assembly available); by position it is the remaining ActorInfo callback (probably update or message forwarding to _sucoasterfly_entrypoint_3/4). World inferred from the name only; no map id in code."
+ }
+]

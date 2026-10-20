@@ -1,0 +1,492 @@
+[
+ {
+  "tu": "core2/1E9A960.c",
+  "summary": "The SFX source system. It keeps a pool of 59 usable 0x80-byte sound-source slots (D_80128B90, slot 0 reserved) and 16 voice handles (D_80128B10), all driven from core2/1EB5C70.c. Each slot stores the sfx id, volume (with attack/hold/decay envelope and random drift), pitch modes (constant, sweep, random wobble, two kinds of curve), reverb, a position with inner/outer radius and distance falloff, pan computed from the camera or nearest player, a stop callback and a release policy. The TU also has packed-sfx-id helpers (id&0x7FF, volume, pitch/1024) and a small bytecode interpreter for sound scripts (func_800C4350, 36 opcodes).",
+  "suggested_name": "sfx_source",
+  "targets": [
+   {
+    "module": "bt_audio::sfx",
+    "functions": "all",
+    "what": "sfx source pool, per-frame update (envelope/pitch/pan/distance), voice handle mapping, play helpers, sound-script interpreter, global reverb/volume defaults"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C16F8 starts a voice through func_800DC3D4, which forwards to core1 func_80020790. func_800C1950, func_800C1984, func_800C191C and func_800C18C8 set channel params through func_800DC42C/454/4B0/48C (func_80020C08 with masks 0x10/8/4/0x100). func_800C1860 stops a voice through func_800DC4D4. The volume clamp is 0x7FFF and the default volume is 0x55F0. Squared radii default to 250^2 (6.25e4) and 1200^2 (1.44e6). func_800C1AA4 computes pan as 64 +/- angle*0.7 relative to the camera (func_800E3980/func_800E3A58). The players' bs/ba overlays (shock, stilt, alarm, buzz, van) and many ch overlays call the setter API (func_800C2E04 alloc, func_800C301C id, func_800C3058 volume, func_800C31DC pitch, func_800C3BDC play). core2/1ED68A0.c (music/audio state) also drives sources through the same API. The packed ids in func_800C3F48/func_800C4140 match BK's SFX encoding.",
+  "merge_with": [],
+  "rust_notes": "Turn the global slot array plus the handle table into a SfxSourcePool (Vec or arena with generational ids instead of u8 indices, where 0 means none). The bitfield word at +0x78 (policy/state/mode/flags) becomes enums plus a bitflags type. The u16 dirty-flag word at +0x7C becomes a bitflags type. The stop callback (fn(u8,s32)) becomes a Box<dyn FnMut> or an enum. The func_800C4350 bytecode becomes an enum SoundOp parsed from the s16 stream. osSetThreadPri(0,0x33/0x14) around voice start is a libultra audio-thread priority hack and goes away. The globals D_8011A870/874 (reverb offset/scale), D_8011A878 (ducking factor, ramped between 0.5 and 1.0) and D_8012A990/994/996 (defaults) become fields on the pool. func_800C11F8, func_800C1210 and func_800C13A0..func_800C13D0 are bitfield accessors that become methods.",
+  "new_module_reason": "",
+  "open_questions": "_plsu_entrypoint_0, func_800F5310 and func_800F5EF8 pick the listener in multiplayer/split mode (nearest player?), but it is unclear what the overlay returns. Some sfx functions (e.g. func_800C2B80, a countdown in field 0x5F) have no known callers."
+ },
+ {
+  "tu": "core2/1E9E480.c",
+  "summary": "Per-view camera lens helpers for up to 5 views (D_8012A9A0). They handle world-to-screen projection and screen-to-world unprojection against the view object from 1EA3AA0, field of view with aspect/zoom correction, per-frame FOV/aspect offsets accumulated by camera shake (func_800C4B90), and the cinematic letterbox: a state machine that animates black bars of 9/16 height and draws them as fill rectangles.",
+  "suggested_name": "view_lens_letterbox",
+  "targets": [
+   {
+    "module": "bt_render::camera",
+    "functions": [
+     "func_800C4B90",
+     "func_800C4C34",
+     "func_800C4E58",
+     "func_800C5008",
+     "func_800C5094",
+     "func_800C5148",
+     "func_800C517C",
+     "func_800C5190",
+     "func_800C51A4",
+     "func_800C5464",
+     "func_800C54CC",
+     "func_800C54F0"
+    ],
+    "what": "project/unproject, FOV/zoom per view, per-frame lens update that pushes aspect/FOV into the view object"
+   },
+   {
+    "module": "bt_render::effects",
+    "functions": [
+     "func_800C524C",
+     "func_800C52F4",
+     "func_800C53EC",
+     "func_800C5668"
+    ],
+    "what": "cinematic letterbox bars: start/stop state machine, viewport inset, bar drawing"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "It uses the view object accessors in 1EA3AA0: func_800CA7E4 (position), func_800CA7AC/func_800CA7A4 (rotation matrices +0xA4/+0x64), func_800CA79C (cot of half-FOV), func_800CA6FC (aspect), func_800CA558 (set FOV), func_800CA510 (set aspect) and func_800CAF34 (rebuild frustum). It also uses view slots in 1E80A70 (func_800A8984 view object, func_800A89A0 viewport, func_800A8A04 rect). Screen size 304x228 appears in func_800C5008. Letterbox bars are local_2*0.5625 high (9:16); func_800C5668 draws two rects with func_800B9A24 (G_SETPRIMCOLOR fill rect). Default FOV is 40 and default zoom 1.0 (func_800C5464). func_800C4B90 is called from 1EEE770, which probably adds camera shake/zoom.",
+  "merge_with": [
+   "core2/1EA3AA0.c"
+  ],
+  "rust_notes": "D_8012A9A0 holds 5 per-view entries plus FOV and zoom arrays, laid out as parallel arrays inside one struct. Make it a Vec<ViewLens> owned by the view manager (1E80A70 views). Screen size 304x228 is hardcoded and should come from the backend resolution. The f78/f7C accumulators reset every frame and can become a per-frame input.",
+  "new_module_reason": "",
+  "open_questions": "The letterbox code may belong with the cutscene/camera-behaviour code that drives it. Its callers (func_800C52F4/53EC) are not in decompiled C."
+ },
+ {
+  "tu": "core2/1E9F060.c",
+  "summary": "This TU mixes two concerns. (1) A small global RGB fade (D_8012AA20) that lerps the map model tint over time and writes it to MapState+0x85..0x87 through func_800BF48C; 1E97EF0 then passes it to func_800DF5D8 when drawing the map. (2) A 0xA0-byte ground/water tracker that the player physics allocates at self+0x94. It casts segmented vertical rays (500-unit steps) through the collision dispatcher to find the floor height (-18000 means none), the water surface height (-19000 means none, flag 0x20020 marks water) and the floor triangle/normal, and runs a mode machine: 1 searching, 2 airborne, 3 grounded/wading, 4 swimming.",
+  "suggested_name": "ground_tracker_and_map_tint",
+  "targets": [
+   {
+    "module": "bt_game::world::scene",
+    "functions": [
+     "func_800C5770",
+     "func_800C5778",
+     "func_800C57C0",
+     "func_800C57F0",
+     "func_800C5968",
+     "func_800C59F0"
+    ],
+    "what": "map model tint colour with timed fade (ticked from the main loop in 1EC3810)"
+   },
+   {
+    "module": "bt_game::subsystems::collision",
+    "functions": [
+     "func_800C5BE4",
+     "func_800C5CC0"
+    ],
+    "what": "vertical ray probe (map-only or all providers) split into 500-unit segments"
+   },
+   {
+    "module": "bt_game::actors::player",
+    "functions": [
+     "func_800C5A10",
+     "func_800C5A38",
+     "func_800C5B84",
+     "func_800C5BA4",
+     "func_800C5BC4",
+     "func_800C5E14",
+     "func_800C5EB8",
+     "func_800C5F40",
+     "func_800C5F8C",
+     "func_800C5FCC",
+     "func_800C6038",
+     "func_800C6060",
+     "func_800C6320",
+     "func_800C6420",
+     "func_800C65E0",
+     "func_800C6704",
+     "func_800C670C",
+     "func_800C673C",
+     "func_800C6744",
+     "func_800C674C",
+     "func_800C6754",
+     "func_800C675C",
+     "func_800C6784",
+     "func_800C67C8",
+     "func_800C67D0",
+     "func_800C67D8",
+     "func_800C67E0",
+     "func_800C67E8",
+     "func_800C67F0",
+     "func_800C67F8",
+     "func_800C6840",
+     "func_800C68A0",
+     "func_800C68AC",
+     "func_800C68CC",
+     "func_800C68D4",
+     "func_800C68DC",
+     "func_800C68E8"
+    ],
+    "what": "player ground/water tracker: alloc/free, update state machine (airborne/grounded/swimming), getters/setters"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800C57C0 calls func_800BF48C, which writes MapState fields 0x85-0x87. Those fields are read in 1E97EF0 and passed to func_800DF5D8(r,g,b,0xFF), the model env colour. func_800C57F0 is ticked from the 1EC3810 main update. func_800C5A38 is called from 1E6F080 func_80095AD0 (player physics init, self+0x94). Both 1E6F080 (PlayerState) and 1EADCF0 use the getters (func_800C6784 floor height, func_800C670C, func_800C6744 floor flags). The magic heights -1.8e4 and -1.9e4 and collision filter 0x20020 (water) appear here. func_800C6060 checks ability/flag 0x6B5 through func_800DA298. The probes go through func_800BEF00 (map collision, 1E97EF0) or func_800C6A7C (provider dispatcher, 1EA0210).",
+  "merge_with": [
+   "core2/1E6F080.c",
+   "core2/1EADCF0.c",
+   "core2/1EA0210.c"
+  ],
+  "rust_notes": "The ground tracker is a plain struct owned by the player physics component (Box/inline, no heap_alloc/defrag). func_800C5BA4/5BC4 are free and defrag wrappers and disappear. The -18000/-19000 sentinels become Option<f32>. The mode bytes (0x94, 0x8E..0x93) become an enum. The tint fade is a global singleton that becomes a field of the map render state.",
+  "new_module_reason": "",
+  "open_questions": "The tracker may be shared by non-player actors through 1EADCF0, which has a generic collision-state struct. If so, it belongs in subsystems::physics. Flag 0x6B5 (func_800DA298) gates the 'low ceiling/head' probe and its meaning is unknown."
+ },
+ {
+  "tu": "core2/1EA0210.c",
+  "summary": "A collision provider registry with up to 8 entries in D_8012AA40. Each entry holds four function pointers: line/segment test, sphere-sweep test, vertical/radius test, and a getter for the hit owner. Queries call every provider and return the last hit triangle, and the hit owner is kept in D_8012AAC4. There is also a convenience vertical floor-height probe that defaults to 100.0.",
+  "suggested_name": "collision_dispatch",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::collision",
+    "functions": "all",
+    "what": "collision provider registry plus line, sweep and vertical query dispatch, and floor-height helper"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "EntryC6 holds four fn ptrs, D_8012AA40.local_1 is the end pointer at +0x80 and local_2 (the hit owner) is at +0x84 (= D_8012AAC4, read by func_800C69FC). func_800C6A28 appends a 16-byte entry; its parameter names 'map/exit/direction' in func_800C6A08 are misleading because they are function pointers. It is registered from 1E97EF0 (map collision) and reset by func_800C6A68. The query functions are called from the player physics (1E6F080/1E700B0), the ground tracker (1E9F060), 1ED4440, 1EE27C0, 1EEC780 and 1EADCF0.",
+  "merge_with": [
+   "core2/1EA5130.c"
+  ],
+  "rust_notes": "Replace the fn-pointer table with a trait CollisionProvider { fn line(..); fn sweep(..); fn vertical(..); fn owner(..) } and a Vec<Box<dyn CollisionProvider>>, or an enum of map and object providers. The 'last hit owner' global becomes part of the query result.",
+  "new_module_reason": "",
+  "open_questions": "Which providers besides map geometry register (e.g. object/prop collision in 1EC3810)? Those registrations may sit in undecompiled overlays."
+ },
+ {
+  "tu": "core2/1EA0690.c",
+  "summary": "Ability (learned move) flags on top of game flags. 'Has ability' is flag 0xED+id, 'has used/seen' is flag 0xEE+id, and there are set, give-all and debug-unlock helpers. func_800C6DA0 marks the first use of a move and plays music track 0xE. The TU also has a 4-channel frame-counter throttle (D_8012AAD0/D_8012AAE0, at most once every 5 frames) and a stray defrag passthrough.",
+  "suggested_name": "ability_flags",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress",
+    "functions": [
+     "func_800C6DA0",
+     "func_800C6E18",
+     "func_800C6E38",
+     "func_800C6E58",
+     "func_800C6E60",
+     "func_800C7010",
+     "func_800C7074",
+     "func_800C70B0",
+     "func_800C70D0"
+    ],
+    "what": "learned/used ability flags (FLAG_0ED_ABILITY_BK_BEAK_BARGE base), first-use jingle"
+   },
+   {
+    "module": "bt_core::time",
+    "functions": [
+     "func_800C70F0",
+     "func_800C710C",
+     "func_800C7170",
+     "func_800C718C"
+    ],
+    "what": "4-slot frame-count throttle (global frame counter ticked from 1EC3810, reset from gc/game.c)"
+   },
+   {
+    "module": "none::replaced_by_std",
+    "functions": [
+     "func_800C7150"
+    ],
+    "what": "defrag() passthrough used by 1E99980"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C6E38 and func_800C70B0 use FLAG_0ED_ABILITY_BK_BEAK_BARGE, and func_800C70D0 uses FLAG_0EE_ABILITY_BK_BEAK_BOMB (gameflags.h), through func_800DA298/func_800DA3B8 (flag get/set, 1EB3750). Many bs overlays (bflip, bbarge, beggass, fly, jump, shock, twirl, ...) call func_800C6DA0 or func_800C6E38. func_800C7074 also calls func_80101238(0x1A, id). func_800C6DA0 calls func_800FC6B0(0xE) in the music track manager 1ED4E30. func_800C718C (frame counter++) is called from 1EC3810, and func_800C7170 from overlays/gc/game.c.",
+  "merge_with": [],
+  "rust_notes": "Make the abilities an enum Ability with is_learned/has_used/set backed by the GameFlags bitset. The flag offsets 0xED/0xEE are save-format details and should be constants. The throttle is tiny global state that can become a struct inside the frame clock. func_800C6DA0 has a dead debug_call that is only there for matching.",
+  "new_module_reason": "",
+  "open_questions": "Nothing decompiled calls func_800C70F0 or func_800C710C, so the purpose of the throttle channels is unknown. The 'used' flags at 0xEE+id with id >= 0x3C overlap the learned flags of higher ids; the layout should be checked against gameflags.h."
+ },
+ {
+  "tu": "core2/1EA0AA0.c",
+  "summary": "This TU mixes two concerns. (1) Map-marker-driven environment settings. A 5-entry table (D_8011A8A0: marker id, found cube, init/update/exit callbacks) is checked with gccubesearch when a map loads. The callbacks set the music volume scale, the global sfx reverb offset and the music track volume from a 0..100 marker parameter, and markers 0x7B..0x7F set the frame-rate divisor (VI retraces per frame, default 2). (2) A zone music layer state machine (D_8012760C: state 1 = main theme, 2..8 = alternative tracks from D_8011A910). It cross-fades tracks, ducks the main theme through audio counter 10, and can be suspended by warp pads and cutscenes.",
+  "suggested_name": "map_audio_env_and_zone_music",
+  "targets": [
+   {
+    "module": "bt_game::world::manager",
+    "functions": [
+     "func_800C71B0",
+     "func_800C7230",
+     "func_800C725C",
+     "func_800C7290",
+     "func_800C72C0",
+     "func_800C72E4",
+     "func_800C72EC",
+     "func_800C7310",
+     "func_800C7338",
+     "func_800C7364",
+     "func_800C73A4",
+     "func_800C7494",
+     "func_800C7500",
+     "func_800C7574"
+    ],
+    "what": "per-map environment settings found from cube markers (frame-rate divisor, music volume, sfx reverb, goto hook)"
+   },
+   {
+    "module": "bt_audio::music",
+    "functions": [
+     "func_800C75A0",
+     "func_800C75B4",
+     "func_800C75C0",
+     "func_800C75E8",
+     "func_800C7618",
+     "func_800C76E8",
+     "func_800C775C",
+     "func_800C77DC",
+     "func_800C78CC",
+     "func_800C7900"
+    ],
+    "what": "zone music layer selection, track cross-fade, suspend/resume (warp pad, cutscene)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800C73A4 calls func_80015178(val), which sets core1 D_8007913C. That variable is used as the retrace count in the frame-pacing loop (core1/1E2C940.c line 191) and is read by bubbleelevator. func_800C725C calls func_800C4308 (sfx reverb offset/scale used by func_800C122C in 1E9A960). func_800C7230 calls func_800FF01C (music volume in the D_801359C0 audio state, 1ED68A0). func_800C7290 calls func_800FC9B4 (track volume in the 1ED4E30 music manager). func_800C7618 uses the music track API in 1ED4E30: func_800FCCD4 is-playing, func_800FCDE0 volume ramp 1.5f, func_800FCAE0 fade 1000, func_800FC660/FC788 start. func_800FEC60/func_800FECB8(10) are counted duck requests in 1ED68A0. Callers are overlays/gc/level.c (func_800C75C0/75E8), ch/warppad.c and gl/cutDll.c (func_800C78CC), 1E80A70 (func_800C7900) and 1EC3810 (func_800C7494 per frame).",
+  "merge_with": [
+   "core2/1ED4E30.c",
+   "core2/1ED68A0.c"
+  ],
+  "rust_notes": "The D_8011A8A0 table of {marker id, cube, init, update, exit} fn ptrs becomes a static slice of trait objects or an enum EnvMarker. The frame-rate divisor is an N64 VI concept; in Rust it becomes a target frame time handed to bt_platform::os. The zone-music state is a small struct with an enum state and a suspend counter. D_8012AAF0 (update enabled) is a bool field.",
+  "new_module_reason": "",
+  "open_questions": "The contents of the D_8011A8A0 table (which marker ids, and which callbacks go with which slot) are in .data and cannot be seen in C. func_800C7310 (_gcgoto_entrypoint_8) suggests one marker triggers a warp. Group (1) could instead go to world::environments, or be split so the audio parts move to bt_audio."
+ },
+ {
+  "tu": "core2/1EA1270.c",
+  "summary": "An API over path/spline objects (header: s16, u8 point count at +2, u8 subtype at +3, flag at +4, cached loop parameter, points at +0x14). It picks the evaluator by point count (linear for 2, quadratic for 3, cubic or closed cubic for more) from the mlspline overlay. It evaluates position and direction (yaw/pitch) at t, steps by arc length, finds the parameter of a given point (exact match, then coarse-to-fine nearest search) and finds the loop point. It also advances t by speed*dt using game time or intro-sync time.",
+  "suggested_name": "spline_path",
+  "targets": [
+   {
+    "module": "bt_core::math",
+    "functions": [
+     "func_800C7980",
+     "func_800C79EC",
+     "func_800C7A58",
+     "func_800C7A60",
+     "func_800C7A68",
+     "func_800C7AE4",
+     "func_800C7B28",
+     "func_800C7B7C",
+     "func_800C7BCC",
+     "func_800C7E28",
+     "func_800C810C",
+     "func_800C8198",
+     "func_800C82CC",
+     "func_800C84A4"
+    ],
+    "what": "spline evaluation and dispatch, direction angles, arc-length stepping, nearest-parameter search, loop detection"
+   },
+   {
+    "module": "bt_game::subsystems::cutscene",
+    "functions": [
+     "func_800C7FD4",
+     "func_800C8070"
+    ],
+    "what": "advance along a path with game time or intro-sync time (used by path followers/spline cameras in 1EAF950)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800C7980 and func_800C79EC return _mlspline_entrypoint_* function pointers according to point count and subtype. The 0.01 search followed by five refinement passes (step/10*2) is in func_800C82CC. func_800C810C converts a tangent to angles with func_800F1A88 and func_800136E4 (angle normalisation). func_800C7FD4 selects _glintrosyncDll_entrypoint_5 or func_800D8FF8 (frame delta). Callers are 1EAF950 (path assets and spline follower: func_800D7520 path lookup, LocalSpline_800D7948 with yaw/pitch/focus), 1ED4440, 1EDED00, 1EE1510, and ch/clockworkmouse and ch/heggy.",
+  "merge_with": [],
+  "rust_notes": "Pick the evaluator with a match on a SplineKind enum instead of returning overlay function pointers. The mlspline overlay itself is pure math and belongs in bt_core::math. The path struct is ROM data and can be parsed into Vec<[f32;3]> by bt_assets::level. The repeated nearest-search passes become a loop.",
+  "new_module_reason": "",
+  "open_questions": "The exact spline kinds (Catmull-Rom vs B-spline, open vs closed for subtype==1) depend on the undecompiled mlspline overlay."
+ },
+ {
+  "tu": "core2/1EA1DA0.c",
+  "summary": "This TU holds four unrelated subsystems. (a) func_800C84B0 maps collision flag bits (0x1F00 material, bit 17) to a surface type through a table. (b) The light list: a vector D_8012AB00 of 0x1C-byte point lights (s16 position, inner/outer radius plus inverse range, RGB, enabled/dirty/visible flags) with ambient colour and light direction globals, iterated with predicate tables and managed by the gclightsDll overlay. (c) Screen transition objects (D_8012AB40, up to 5 heap objects run by gctransitionDll; id 4 is the main fade/transition) with per-view drawing. (d) The timed-function queue (D_8012AB60): a time-sorted vector of deferred calls with 0-5 word args or a 0x50-byte blob, run by elapsed game time, plus game-side wrappers for delayed sfx, music, dialog and other actions (the equivalent of BK's timedFunc_set_N and timed_* helpers).",
+  "suggested_name": "lights_transitions_timedfunc",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::collision",
+    "functions": [
+     "func_800C84B0"
+    ],
+    "what": "collision flags to surface type lookup (used by player physics 1E6F080 and 1EDDC40)"
+   },
+   {
+    "module": "bt_render::effects",
+    "functions": [
+     "func_800C8560",
+     "func_800C8588",
+     "func_800C8594",
+     "func_800C85A0",
+     "func_800C8678",
+     "func_800C8760",
+     "func_800C878C",
+     "func_800C87B8",
+     "func_800C87DC",
+     "func_800C8800",
+     "func_800C883C",
+     "func_800C8898",
+     "func_800C8900",
+     "func_800C8960",
+     "func_800C89A8",
+     "func_800C89D8",
+     "func_800C8A08",
+     "func_800C8A98",
+     "func_800C8B84",
+     "func_800C8BF4",
+     "func_800C8C18",
+     "func_800C8C90",
+     "func_800C8CB8",
+     "func_800C8D4C",
+     "func_800C8E54",
+     "func_800C8E84",
+     "func_800C8F08",
+     "func_800C8F64",
+     "func_800C8FB0",
+     "func_800C8FE0",
+     "func_800C9044",
+     "func_800C9074",
+     "func_800C90AC",
+     "func_800C90D0",
+     "func_800C90F4",
+     "func_800C911C",
+     "func_800C9128"
+    ],
+    "what": "dynamic point lights plus ambient/direction light state (gclightsDll front end)"
+   },
+   {
+    "module": "bt_render::effects",
+    "functions": [
+     "func_800C9150",
+     "func_800C91C8",
+     "func_800C9214",
+     "func_800C929C",
+     "func_800C92A8",
+     "func_800C9310",
+     "func_800C9358",
+     "func_800C940C",
+     "func_800C9484",
+     "func_800C9510",
+     "func_800C954C",
+     "func_800C9588",
+     "func_800C9598",
+     "func_800C95D4",
+     "func_800C9610",
+     "func_800C964C",
+     "func_800C968C",
+     "func_800C96CC",
+     "func_800C9714"
+    ],
+    "what": "screen transition objects (gctransitionDll front end): create/find/free, per-view draw, start in/out, query state"
+   },
+   {
+    "module": "bt_core::time",
+    "functions": [
+     "func_800C9750",
+     "func_800C986C",
+     "func_800C9B84",
+     "func_800C9DAC",
+     "func_800C9DE4",
+     "func_800C9E20",
+     "func_800C9E64",
+     "func_800C9EAC",
+     "func_800C9EF8",
+     "func_800C9F94",
+     "func_800C9FD0",
+     "func_800CA060",
+     "func_800CA098",
+     "func_800CA0A8",
+     "func_800CA174"
+    ],
+    "what": "timed function queue: sorted insert, arity dispatch, per-frame run, flush, clear, defrag"
+   },
+   {
+    "module": "bt_game::subsystems::cutscene",
+    "functions": [
+     "func_800C9974",
+     "func_800C9994",
+     "func_800C99B4",
+     "func_800C99F0",
+     "func_800C9A38",
+     "func_800C9AB0",
+     "func_800C9B30",
+     "func_800C9BB4",
+     "func_800C9C04",
+     "func_800C9C34",
+     "func_800C9C70",
+     "func_800C9CD0",
+     "func_800C9D38",
+     "func_800C9D60",
+     "func_800C9D88",
+     "func_800C9F48"
+    ],
+    "what": "game-side delayed actions: play music/fade track, play (positional) sfx, start dialog, actor message, player/camera mode changes"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Lights: the vector holds 0x1C-byte entries whose fields (s16 pos at 0, s16 radii at 6/8, RGB at 0xA-0xC, 1/(r2-r1) at 0x10, flags at 0x14-0x19) are set in func_800C8A98, func_800C8CB8, func_800C8D4C and func_800C8E84. func_800C90AC..func_800C9128 call _gclightsDll_entrypoint_0..3. Callers are model/lighting code (1E8CC00, func_800B3494 iterating lights, 1E7F6A0, 1EE8100, 1EE8B70) and light-emitting overlays (ch/glowbo, ch/honeycarrier, bs/mum/attack). Transitions: heap_alloc(0x34) objects go to _gctransitionDll_entrypoint_8; func_800C9358 calls func_800A8BD4/A8CCC (view setup in 1E80A70). 1E99980 and 1ED2190 query func_800C9510/95D4. Timed queue: vector_new(0x70, 8), sorted by time, func_800C986C switches on arity 0-6, and func_800CA0A8 advances by func_800D8FF8 (frame delta). The wrappers call func_800FC63C (music play), func_800C3FF0/func_800C4244 (sfx), _subaddiedialog_entrypoint_11 (dialog) and func_8010114C (actor message); this matches BK timedfunc.c. func_800C84B0 is called from 1E6F080 (compares result to 0x18) and 1EDDC40.",
+  "merge_with": [
+   "core2/1E8CC00.c"
+  ],
+  "rust_notes": "Split into three or four Rust modules. The timed queue becomes a BinaryHeap/Vec of (time, Box<dyn FnOnce(&mut Game)>). The arity dispatch (func_800C986C) and the 0x50-byte arg memcpy disappear with closures. Lights: Vec<PointLight> with dirty flags, and 1-based handle indices become typed ids. Transition objects: a small Vec<Transition> keyed by kind, with a trait for gctransitionDll behaviour. The vector_defrag/defrag calls (func_800C9074, func_800C9484, func_800CA174) only exist for the N64 heap and become no-ops.",
+  "new_module_reason": "",
+  "open_questions": "func_800C84B0's table D_8011A930..D_8011A9B8 (what surface types mean, e.g. 0x18) is in .data. Wrapper semantics for func_800C9AB0 (func_80090708 modes 0-3, func_800A51C0) and func_800C9D60/9D88 (func_800A54F8, func_800A5524) are unknown and may be camera or exit related rather than cutscene. Transitions could instead go to bt_game::world::transit if their logic (not just drawing) drives map changes."
+ },
+ {
+  "tu": "core2/1EA3AA0.c",
+  "summary": "The 0x168-byte view (camera lens) object. It stores position, rotation (pitch/yaw/roll), FOV, aspect, near/far, the cotangent of half-FOV, rotation and view matrices, and the four frustum planes in camera and world space. It provides setters and getters, recomputes the frustum (func_800CAF34), runs frustum culling tests for points, AABBs (float and s16) and spheres, quantises positions to 1/500, and builds the perspective matrix with the GBI perspNorm (func_800CB124, a guPerspective equivalent).",
+  "suggested_name": "view_frustum",
+  "targets": [
+   {
+    "module": "bt_render::camera",
+    "functions": "all",
+    "what": "view object, view/projection matrices, frustum planes and culling tests"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800CA334 calls heap_alloc(0x168) and func_800CA440 sets the defaults: FOV 40, aspect 1.3333334, near 1, far 10000, cot = 1/tan(FOV/2). func_800CB124 is the guPerspectiveF formula with the near clamp to 32767 and perspNorm 2*65536/(near+far). func_800CAA24 and func_800CAB70 are AABB-vs-4-planes tests, func_800CACEC is a sphere test and func_800CAD9C a point test. func_800CAF34 builds the matrices with mlMtxSet, func_80019224 and func_80019480 (mlmtx.c). Callers: 1E9E480 (lens), 1E80A70/1E82660/1E7D460 (alloc/free per view), 1EBCFC0 (camera behaviour), 1EE92B0, 1EED8E0 (culling), core1 1E2C940 (func_800CA510 set aspect), bastick (func_800CAF00, camera yaw for stick-relative input), bs/kaz/fly.",
+  "merge_with": [
+   "core2/1E9E480.c"
+  ],
+  "rust_notes": "Make it a plain struct View { pos, rot, fov, aspect, near, far, view: Mat4, proj: Mat4, planes: [Plane; 4] }. The perspNorm and the 0.5 scaling of the matrix in func_800CB124 are N64 fixed-point GBI details and belong in bt_platform::gfx_backend. The float-index accessors (param_0[57..61]) map to named fields. The heap_alloc/defrag/aligned4_memcpy wrappers disappear (Clone).",
+  "new_module_reason": "",
+  "open_questions": "Rounding positions to 1/500 (func_800CA810/CA934) is probably there to avoid jitter in s16 conversion and may not be needed in f32."
+ },
+ {
+  "tu": "core2/1EA4CD0.c",
+  "summary": "A 16-slot registry (D_8012AB70, 0x30 bytes per slot): index, state byte, s16 type, and a getter that returns a handler table of function pointers. Each slot has a 'current' pose (vec3 at 8, f32 at 0x14, two s16 at 0x18/0x1A) and a 'committed' copy (0x1C..0x2E). Overlays claim slots with func_800CB4D0. Setting state 3 or 4 calls handler[1], and func_800CB7C4 calls handler[0], playing music track 0xE when it returns 2. The table is reset by overlays/gc/game.c.",
+  "suggested_name": "handler_slot_registry",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework",
+    "functions": "all",
+    "what": "16 handler slots with pose and committed pose, state transitions, handler dispatch"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "The only decompiled caller is overlays/gc/game.c (func_800CB618 reset at game init, func_800CB610 no-op at shutdown). D_8012AB74 holds per-slot fn-ptr getters (offset 4) that return tables of handlers. Track 0xE is played with func_800FC63C(0xE, 0x7FFF) in the 1ED4E30 music manager; the same track id is used by the first-use-of-ability path in 1EA0690. func_800CB70C copies the current pose into the committed pose.",
+  "merge_with": [],
+  "rust_notes": "Make it a fixed array of 16 Option<Slot> with a trait SlotHandler instead of the fn-ptr-returning getter. Global mutable state can move into the game context.",
+  "new_module_reason": "",
+  "open_questions": "The purpose is unclear because all users are probably in undecompiled overlays. Candidates are challenge/minigame slots (track 0xE as a success jingle), respawn or checkpoint points (pose plus committed copy), or camera/warp targets. Once overlay callers are decompiled this may move to subsystems::minigame or world::transit."
+ },
+ {
+  "tu": "core2/1EA5130.c",
+  "summary": "A single global 'current collision querier' token (D_8012AE70: s16 mode plus pointer). The player physics sets mode 1 and its actor pointer before running collision sweeps and clears it afterwards. Prop/actor collision code reads it to decide whether to fire touch callbacks on the colliding owner.",
+  "suggested_name": "collision_query_context",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::collision",
+    "functions": "all",
+    "what": "set/get/clear of the current collision query context"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "1E67DA0 calls func_800CB840(1, self+0x184) right after _bsfirstp_entrypoint_14 (player) and func_800CB870 after the collision loop. 1E68670 and 1E6F080 (player physics) also set and clear it. 1EC3810 checks func_800CB854(..)==1 before func_80103508 and func_800EA400(owner, marker, ...), the actor-collision callbacks. 1EA6B20 and 1EE27C0 also read it.",
+  "merge_with": [
+   "core2/1EA0210.c"
+  ],
+  "rust_notes": "This is a global used to pass a parameter implicitly. In Rust pass a QueryContext { querier: Option<ActorId>, kind } through the collision query API (see 1EA0210 dispatcher) instead of a global.",
+  "new_module_reason": "",
+  "open_questions": "Modes other than 1 are unknown (only 1 and 0 are observed)."
+ }
+]

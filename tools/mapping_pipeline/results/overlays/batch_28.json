@@ -1,0 +1,899 @@
+[
+ {
+  "tu": "overlays/ge/markersDll.c",
+  "summary": "Actor-kind registry DLL: entrypoint_0 maps a placed marker/prop id (0xB6..0x545) to the ActorInfo getter of that actor kind, which the generic spawner then calls; entrypoint_1 maps an entrance number to the id of its entrance marker (1..8 -> 0x80..0x87 while a special sequence runs, else 1..0x28).",
+  "suggested_name": "actor_kind_registry",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::registry",
+    "functions": [
+     "gemarkersDll_entrypoint_0"
+    ],
+    "what": "marker/prop id -> ActorInfo getter table (D_80800090, base id 0xB6)"
+   },
+   {
+    "module": "bt_game::world::transit::entrances",
+    "functions": [
+     "gemarkersDll_entrypoint_1"
+    ],
+    "what": "entrance number -> entrance marker id (special-sequence offset 0x7F)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "core2/1EE1510.c func_80108C90 calls _gemarkersDll_entrypoint_0(id), calls the returned function and then the ActorInfo callback at +0x38 (spawn). entrypoint_1 calls func_800A9C98 (core2/1E831D0 special-sequence active flag D_80127760); its only user overlays/ba/setup.c func_808006F0 passes the result to _gccubesearch_entrypoint_14 (find the player start marker).",
+  "merge_with": [
+   "core2/1EE1510.c"
+  ],
+  "rust_notes": "The table becomes a static `match`/array from ActorKindId to a `&'static ActorInfo` (or an ActorKind trait object registry) built at compile time; no function-pointer indirection needed. Range check (0xB6 <= id < 0x546) becomes Option. entrypoint_1 is a tiny pure function next to the entrance lookup.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The extern is declared as 490 entries, but the range check allows 0x490 (1168) ids; the real table length must be read from the overlay data. The meaning of the 'special sequence' offset (entrance ids 0x80..0x87 for Jiggywiggy challenge / attract demo maps) should be confirmed against the map setup data."
+ },
+ {
+  "tu": "overlays/gl/crc.c",
+  "summary": "Save-data checksum: a two-accumulator hash over a byte range (forward pass then backward pass, each byte shifted into a 64-bit state that is stepped by func_801168AC). entrypoint_0 writes the 8-byte checksum into the last 8 bytes of a save block, entrypoint_1 verifies it (returns 0x6E382 on mismatch).",
+  "suggested_name": "save_checksum",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::save_checksum",
+    "functions": "all",
+    "what": "checksum compute/store/verify for the 0x1C0 game slots and 0x80 global-settings blocks"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: gl/gamedata.c (_glcrc_entrypoint_0(buf, 0x1C0)), gl/obaldata.c (_glcrc_entrypoint_0(buf, 0x80)) and gl/gamestore.c (entrypoint_1 after every EEPROM read). Seed 0x8F809F473108B3C1. The step function func_801168AC is not in any C TU; its address lies just before func_801168F0 (core2/1EF01E0.c), i.e. inside the unidentified core2 hand-asm unit 1EF0140.",
+  "merge_with": [
+   "overlays/gl/gamedata.c",
+   "overlays/gl/gamestore.c",
+   "overlays/gl/savegame.c",
+   "overlays/gl/obaldata.c",
+   "overlays/gl/obalsettings.c",
+   "core2/1EB3750.c"
+  ],
+  "rust_notes": "Not anti-tamper: this checksum guards the EEPROM save format and must be bit-exact if original saves are to be read/written (R-0.3). Port func_801168AC (64-bit state step, hand-asm because of 64-bit ops) from the assembly as a pure fn with a fuzz test. Return the pair [u32;2] instead of writing through a pointer.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_801168AC is in core2 hand-asm 1EF0140, which core.toml lists as '(unidentified)' with no C callers: this overlay is its caller, so 1EF0140 (or that part of it) should map to the same save_checksum module."
+ },
+ {
+  "tu": "overlays/gl/cutDll.c",
+  "summary": "Cutscene director: holds the global cutscene record D_801275E8 (cutscene map, return map, cutscene id, flags) and a 6-state machine (idle, start, playing, end in place, return to previous map, cleanup) that warps to the cutscene map, sets FLAG2_641_CUTSCENE_STORAGE_ACTIVE, suspends/resumes zone music, puts players under cutscene control and warps back. ~150 actor overlays start cutscenes (entrypoint_6/24) and query 'is cutscene N running' (19/20).",
+  "suggested_name": "cutscene_director",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::director",
+    "functions": "all",
+    "what": "cutscene start/return state machine, cutscene id/map/return-map state, queries"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls func_800A7990 (core2/1E80A70 warp request), _gcsectionDll_entrypoint_4 + func_800A8230 (section change), func_800D9290/92F4/9330/92EC (core2/1EB2B30 cutscene_player_control), func_800C78CC (1EA0AA0 zone-music suspend), func_800FE734/FE844 (1ED68A0 theme music), FLAG2_641/FLAG3_A52. entrypoint_20 checks cutscene ids 0x8A/0x8C via func_800DB9B0. Called by core2 1E80A70 (2/3 = reset), 1EB2B30 (10/12), gs/worldDll (4/5 on world load/unload) and ~150 ch/su/nc overlays.",
+  "merge_with": [
+   "core2/1EB2B30.c"
+  ],
+  "rust_notes": "Turn the u8 state field into `enum CutsceneState {Idle, Start, Playing, EndInPlace, Return, Cleanup}` and func_80800018 into a `transition(to)` method. The record becomes a `CutsceneDirector` struct owned by the session; the 25 getters/setters become fields/methods. entrypoint_24 (restart with optional -1 'keep' values) maps naturally to Option<…> parameters. glcutDll_entrypoint_19 has a missing return path in the matching C (K&R, see §4.10); read the asm for the false case.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of unk7/unk9/unkA/unkB/unkE flags (letterbox? player control? skip allowed?) and of FLAG3_A52 (force restart even when cutscene map == return map)."
+ },
+ {
+  "tu": "overlays/gl/dbDll.c",
+  "summary": "Two hidden mechanisms of the 'gldb' overlay. (1) A key stream derived from the CIC chip: func_80800000 sends a 14-byte challenge built from a 16-bit seed to the CIC and reads the 16-byte response; func_808000E8 XORs a buffer with that stream, and the asm-only entrypoint_0 is the loader the asset cache uses for asset type 10 (encrypted assets). (2) entrypoints 1/2 copy bits of the anti-tamper values (gleeprom/glreflight results and a core1 word) into game flags 0x648..0x6A7 and 0x9C4+byte, called every 1024 frames by core2/1EB3750.",
+  "suggested_name": "gldb_crypt_and_tamper_flags",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_rom::crypt",
+    "functions": [
+     "func_80800000_gldbDll",
+     "func_808000E8_gldbDll",
+     "gldbDll_entrypoint_0"
+    ],
+    "what": "CIC challenge/response key stream and XOR decryption of type-10 assets"
+   },
+   {
+    "module": "bt_rom::verify",
+    "functions": [
+     "gldbDll_entrypoint_1",
+     "gldbDll_entrypoint_2"
+    ],
+    "what": "write anti-tamper result bits into game flags (periodic)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80800000 calls cic_send_challenge/cic_read_response (core1 hasm 1E358F0) under the SI lock func_80016928/func_80016934(5), then func_8001E170. core2/1EAED30 func_800D5B34: asset type==10 -> _gldbDll_entrypoint_0. core2/1EB3750 func_800DA130 calls entrypoint_2 when (frame & 0x3FF)==0x3FF. entrypoint_2 ORs *(D_80079D70+0x1EC), _glreflight_entrypoint_0() and _gleeprom_entrypoint_0() and writes the 32 bits to flags 0x648..0x64F, 0x660..0x667, 0x688..0x68F, 0x6A0..0x6A7. Several of those flags are read by gameplay code (0x64F ch/footwear, 0x65A bs/stonehead, 0x678 ch/fire/gen, 0x679 ch/starspinner, 0x674 co/themedll), so the clean-ROM values matter.",
+  "merge_with": [
+   "core1/crc.c",
+   "overlays/gl/eeprom.c",
+   "overlays/gl/reflight.c"
+  ],
+  "rust_notes": "Do NOT treat the CIC handshake as a no-op here: if type-10 assets exist in the ROM, the port needs the CIC-6105 challenge/response algorithm (it is documented publicly) or a table of precomputed key streams, or the assets must be decrypted once at ROM import (bt_rom). For the tamper flags: compute the clean-ROM value of the OR once (the reflight term is 0x01C003FE for a clean ROM) and write the same bits, or prove the flags are fully overwritten elsewhere; list it in DEVIATIONS.md either way (§4.9).",
+  "asm_only_functions": [
+   "gldbDll_entrypoint_0"
+  ],
+  "new_module_reason": "bt_rom has verify/read/compression/tables but nothing for encrypted ROM data; decryption of type-10 assets is needed to read data, not to verify it.",
+  "open_questions": "entrypoint_0 is asm only: its role (decrypt a type-10 asset in place with func_808000E8, seed taken from the asset header?) is inferred from the asset-cache call site and from func_808000E8 having no other user. Which assets have type 10? The clean values of D_80079D70+0x1EC and of the gleeprom term must be established to know which flags 0x648..0x6A7 end up set in a legitimate game. gldbDll_entrypoint_1 is unreachable according to the comment in 1EB3750."
+ },
+ {
+  "tu": "overlays/gl/dbstring.c",
+  "summary": "String-asset helper: entrypoint_0 fetches a text asset through the level-2 asset cache (func_800D674C), pins it and returns a pointer past its first byte; entrypoint_2 unpins and releases it. Used by every menu/credits/quiz/intro overlay that shows text.",
+  "suggested_name": "string_asset",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::text::strings",
+    "functions": "all",
+    "what": "acquire/release text (string table) assets"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callees func_800D674C/func_800D70D0/func_800D71F4 and func_800D721C/func_800D70F8/func_800D6CEC are the get/lock/release API of core2/1EAF950 (bt_assets::cache). Callers: ch/credits, ch/gameselect, ch/intro/char+text, ch/jiggy/gamenew, ch/quiz, gc/dialog/exec, gc/newoption, gc/newpause.",
+  "merge_with": [
+   "overlays/gl/dialog.c"
+  ],
+  "rust_notes": "In Rust a `TextAsset` handle with Drop replaces the explicit acquire/release pair; the '+1' skips a one-byte header and becomes a slice. entrypoint_2 is K&R (no return).",
+  "asm_only_functions": [
+   "gldbstring_entrypoint_1"
+  ],
+  "new_module_reason": "",
+  "open_questions": "gldbstring_entrypoint_1 is asm only; by its position between acquire and release it is probably 'get string N from the asset' (index into an offset table), but that is unconfirmed."
+ },
+ {
+  "tu": "overlays/gl/dialog.c",
+  "summary": "Dialog-asset front end: loads a dialog text asset through the asset cache and returns the language-specific string block (entrypoint_4, language index from entrypoint_0 which is hard-wired to 0 in this build), releases it (5), checks for the 0xFD 0x6A text-format marker (1), and resets the per-world dialog state D_80127600 on world load (2; 3 is an empty hook).",
+  "suggested_name": "dialog_asset",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::text::dialog",
+    "functions": "all",
+    "what": "dialog asset load/release, language block offset, format-marker test, per-world reset"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "entrypoint_4: func_800D674C(asset) then skips 1 + language*2 bytes and reads a little-endian u16 offset. Callers: gc/dialog/exec (1/4/5), gc/newoption (0 = language), gc/zoombox and core2/1EC0300 func_800E71B8 (entrypoint_1), gs/worldDll (2 on world init, 3 on world free).",
+  "merge_with": [
+   "overlays/gl/dbstring.c"
+  ],
+  "rust_notes": "Language becomes a parameter (or a setting) instead of a function that returns 0; the asset becomes a typed `DialogAsset` with a `block(lang)` accessor. Note the little-endian u16 read in a big-endian game: keep it explicit in the parser.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is the 0xFD 0x6A marker the escape code for an inline control sequence rather than a file magic? (func_800E71B8 in 1EC0300 adds 2 to an index when it is true, which suggests a 2-byte control code.)"
+ },
+ {
+  "tu": "overlays/gl/eeprom.c",
+  "summary": "EEPROM access: entrypoint_1/2 write/read whole 8-byte EEPROM blocks (osEepromLongWrite/LongRead, address = byte offset/8) under the SI bus lock. entrypoint_0 returns an anti-tamper value (word at D_8007DA60+0xF0 XOR 0xBD1F0416) that ch/nests and gldb use.",
+  "suggested_name": "eeprom",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_platform::storage::eeprom",
+    "functions": [
+     "gleeprom_entrypoint_1",
+     "gleeprom_entrypoint_2"
+    ],
+    "what": "16 Kbit EEPROM block read/write"
+   },
+   {
+    "module": "bt_rom::verify",
+    "functions": [
+     "gleeprom_entrypoint_0"
+    ],
+    "what": "obfuscated anti-tamper value (clean value must become a constant)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "osEepromLongRead/LongWrite with func_80016928/func_80016934(3) (core1/1E2D890 SI mutex, bt_platform::os). Callers: gl/gamestore (1/2), gl/dbDll and ch/nests (0). ch/nests tests (_gleeprom_entrypoint_0() >> 24) == 0x10 before giving a nest reward, so the clean value's top byte is 0x10.",
+  "merge_with": [
+   "overlays/gl/reflight.c",
+   "overlays/gl/dbDll.c"
+  ],
+  "rust_notes": "Storage backend: a 2048-byte file (16 Kbit) with block-granular read/write; the SI lock disappears. entrypoint_0 becomes a constant (the clean-ROM result) so ch/nests and the gldb flag copy behave as on real hardware; record it in DEVIATIONS.md.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The full clean value of entrypoint_0 (only the top byte 0x10 is pinned down by ch/nests); D_8007DA60 is presumably filled from boot/CIC data in core1."
+ },
+ {
+  "tu": "overlays/gl/gamedata.c",
+  "summary": "Game-slot serializer: a 0x1C0-byte save image starting with magic 'KHJC' (0x4B484A43) followed by tagged sections {id, length, data} for 7 section kinds from a provider table (D_808004F0: length/read/write callbacks, e.g. 1 = version byte 0x1E, 6 = game-flag block). Provides build image + CRC (1), apply image (2), find section (3, used by core to read flags/playtime/inventory straight from a slot), version check (4), structure validation (5), clear (6) and total-size computation (0).",
+  "suggested_name": "save_data_format",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::save_data",
+    "functions": "all",
+    "what": "tagged-section save image: build, apply, find section, validate, clear"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Magic 0x4B484A43, buffer size 0x1C0 throughout, _glcrc_entrypoint_0(buf, 0x1C0) after building. Callers: core2/1EAD060 (1/2: snapshot/restore around special modes), 1EB3750 (3 with section 6 = flag block), 1EAAD80 and 1EB45C0 (3: inventory / play time from a slot image), 1E80A70 (0), gl/savegame (1..6).",
+  "merge_with": [
+   "overlays/gl/crc.c",
+   "overlays/gl/gamestore.c",
+   "overlays/gl/savegame.c",
+   "overlays/gl/obaldata.c",
+   "overlays/gl/obalsettings.c",
+   "core2/1EB3750.c",
+   "core2/1EAD060.c",
+   "core2/1EB45C0.c",
+   "core2/1EAAD80.c"
+  ],
+  "rust_notes": "Model as `SaveImage([u8; 0x1C0])` with a `sections()` iterator and a `SaveSection` trait (len/write/read) implemented by flags, play time, inventory etc.; the provider table becomes a fixed array of trait objects in the original order (order defines the byte layout). Keep the byte layout exact for save compatibility. Several functions are K&R without returns (entrypoint_0/2/6).",
+  "asm_only_functions": [
+   "func_80800098_glgamedata"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800098 (asm only) is the per-section writer called by entrypoint_1 for sections 1..6 then 0 (terminator): presumably writes {id, len} then calls the provider's write callback. Which core function fills each of the 7 section slots in D_808004F0 needs the overlay data."
+ },
+ {
+  "tu": "overlays/gl/gamestore.c",
+  "summary": "EEPROM layout for saves: two 0x80-byte global-settings copies at offsets 0/0x80, then four 0x1C0-byte game slots from 0x100 (2*128 + n*448 = 2048 bytes = 16 Kbit). Reads a block and verifies its checksum (status 2 = read error, 3 = bad CRC), writes blocks (only if the EEPROM type flag D_80079D70[0x7B]==2), and erases a block by writing 8 zero bytes.",
+  "suggested_name": "save_store",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::save_store",
+    "functions": "all",
+    "what": "EEPROM offsets of slots/settings, read+verify, write, erase"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800038: n*448 + (2<<7); func_80800030: n<<7; sizes 0x1C0 and 0x80; _gleeprom_entrypoint_1/2 and _glcrc_entrypoint_1; erase writes 8 bytes of B_80800270. Callers: gl/savegame (0/2/4) and gl/obalsettings (1/3/5).",
+  "merge_with": [
+   "overlays/gl/crc.c",
+   "overlays/gl/gamedata.c",
+   "overlays/gl/savegame.c",
+   "overlays/gl/obaldata.c",
+   "overlays/gl/obalsettings.c",
+   "core2/1EB3750.c",
+   "overlays/gl/eeprom.c"
+  ],
+  "rust_notes": "Status codes become `enum StoreError {Io, BadChecksum}`. The physical layout (4 slots for 3 visible files, 2 settings copies) must stay so original EEPROM dumps work. Several wrappers drop return values in the matching C (entrypoint_0/2/3/5): the real results come from the asm/callers (§4.10).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "D_80079D70[0x7B]==2 gate on writes: is that the EEPROM type (16K) probe result from core1 (anti-tamper path in §4.9) or a 'saving allowed' flag?"
+ },
+ {
+  "tu": "overlays/gl/hittableDll.c",
+  "summary": "Hit/interaction table: 153 rows of 0x44 bytes, one per hittable actor kind, each with 32 columns, one per attack/contact rule (rule predicates in D_80802DD4). entrypoint_0 builds the id->row index (0x398 marker ids) on world load; entrypoint_4 finds the first rule that matches an (attacker, target) pair and returns row<<16|column (or -1 no row / -2 no match); entrypoints 5-10 extract packed fields (damage, reaction kind, etc.) from the matched cell; 1/3 dispatch the hit to both markers.",
+  "suggested_name": "hit_table",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::combat::hit_table",
+    "functions": "all",
+    "what": "per-actor-kind x attack-type hit rules, rule matching, packed result fields, hit dispatch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800D8F40 (core2/1EB2130) supplies the 920-entry s16 index; marker hit id read from marker+0x24 >> 22; func_800EB2DC (core2/1EC3810 marker collision-callback dispatch) called in both directions. Callers: core2/1E67DA0 (player marker collision), core2/1EE27C0 (actor damage), su/egg, su/freezy, gs/worldDll (0). Bitfield variants in entrypoints 6..10 (2/3-bit fields at bit 4, 6, 9, 11, 14) OR the row default with the cell value.",
+  "merge_with": [
+   "core2/1EE27C0.c"
+  ],
+  "rust_notes": "Load the table as data (`struct HitRow { kind: u16, default: HitCell, cells: [HitCell; 32] }` with HitCell as a decoded struct instead of five bitfield getters). Rules become an `enum AttackRule` with a `matches(attacker, target)` fn; the packed (row,col) i32 becomes `Option<HitMatch>` and the -2 'no rule' case its own variant.",
+  "asm_only_functions": [
+   "func_808004D8_glhittableDll"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808004D8 is asm only (probably one of the rule predicates, or the routine behind func_800D8F40's buffer). func_80800444 reads a marker's hit id and rejects player form 6 / player flags 0x42000 (func_800F52B8/func_800F64A4); which form is 6? Where do the 32 rule predicates live (most are probably core2 player-api functions referenced by the data table)?"
+ },
+ {
+  "tu": "overlays/gl/id.c",
+  "summary": "Vertex-group iteration for model meshes ('id' groups): given a mesh-group instance built by glidmake (header with model vertex list at +0x14, chunk list at +0x1C), it calls a per-vertex callback for every vertex of group N (entrypoint_0/1/2, variants with the original-vertex copy or a second list), with per-vertex normals from db/vtxnormal (3) or for all groups (4); 5/6 are setters on the instance header.",
+  "suggested_name": "mesh_vertex_groups",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::mesh_groups",
+    "functions": "all",
+    "what": "iterate vertices of a mesh group and apply a vertex kernel"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800B2190 (core2/1E8A670 vertex list base), _dbvtxnormal_entrypoint_0, func_800D674C/func_800B27A0 (model asset). Callers: core2/1EC6180 (mesh_group_animator), 1EDED00 (per-actor glid effects), 1E97EF0/1E995C0 (map model, sky: 5/6), all id/* effect overlays (bounce, flame, glow, scroll, twinkle, water, wave, wibble...) and ~25 ch actors.",
+  "merge_with": [
+   "overlays/gl/idmake.c",
+   "core2/1EDED00.c",
+   "core2/1EC6180.c"
+  ],
+  "rust_notes": "Replace callback-pointer iteration with iterator adaptors (`group(n).vertices_mut()`), and the kernels with closures. glid_entrypoint_6 is an obfuscated setter of field 6 (offset 0x18) produced by the permuter; it is just `inst.field_18 = v`. Vertex size is 16 bytes (N64 Vtx).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Q-5: whether map-mesh effects go to world::mesh_fx. This TU is generic (used by actors, sky and map model), so it is placed in bt_render::model; the id/* effect kernels can still live in world::mesh_fx and call it."
+ },
+ {
+  "tu": "overlays/gl/idmake.c",
+  "summary": "Builder for mesh-group instances: entrypoint_5 creates the per-model structure glid iterates (group id, vertex runs, copies of the original vertices, optional transform) from the model's 'id' section via db/id; entrypoint_2 computes a group's bounding box (optionally transformed), entrypoint_0 its centre, entrypoint_3 its vertex count, 1 resolves the model, 4 frees.",
+  "suggested_name": "mesh_group_builder",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::mesh_groups",
+    "functions": "all",
+    "what": "build/free mesh-group instances; group bbox, centre, vertex count"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_dbid_entrypoint_0/1/2 (db/id parser), func_800B274C/func_800B2840 (model header sections, core2/1E8BFE0), func_800EE7F8/func_800EFD24/func_800EF0B4/func_800EFD4C (core2/1EC8070 vec/matrix), heap_alloc. Callers: core2/1EC6180, 1EDED00, gc/mapDll, gc/skyDll, gc/mapsects, id/* overlays, ch/bouncycastle, ch/poolkids, ch/idgoldhorde.",
+  "merge_with": [
+   "overlays/gl/id.c",
+   "core2/1EDED00.c",
+   "core2/1EC6180.c"
+  ],
+  "rust_notes": "Build an owned `MeshGroups { groups: Vec<Group { id, runs: Vec<Range>, original: Vec<Vtx> }> }` instead of one heap blob with self-relative offsets. Bounding box with optional transform becomes a method returning (min,max).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Same Q-5 note as gl/id. func_80800000 returns a pointer to the transform only if it is not identity (func_800EEEA8); the K&R version returns the pointer as int."
+ },
+ {
+  "tu": "overlays/gl/introsyncDll.c",
+  "summary": "Intro/attract timing sync: records the CPU counter when a timed sequence starts (keyed by a table of sequence ids), busy-waits until real time catches up with the scripted time of the current step (entrypoint_1, so the intro stays in sync with its music), keeps an intro clock (speed factor 0.86 from 364.5 s on) and returns the scaled delta time (entrypoint_5) used by anim controllers, spline paths, transitions and the pod camera while map section 0xD (intro) is active; per-map speed factors via entrypoint_6.",
+  "suggested_name": "intro_sync",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::intro_sync",
+    "functions": "all",
+    "what": "real-time sync and scaled clock for the intro sequence"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "osGetCount converted with 0.02133 (1/46.875 MHz -> microseconds); state at D_80127194+0x43C..0x448. entrypoint_6: _gcsectionDll_entrypoint_4() == 0xD enables it, then looks up the map in 27 (key, factor) pairs. entrypoint_5 = factor * func_800D8FF8/func_800D9004 (core2/1EB2840 frame delta) depending on func_800C954C. Callers: core2/1E80A70 (0 on start, 1 per frame), core2/1EA1270, 1EAF950, anctrl, gc/transitionDll, gc/zoombox, nc/pod/ucam, ch/intro/ticker (2/4), gs/worldDll (6).",
+  "merge_with": [],
+  "rust_notes": "The busy-wait on osGetCount must become a hook into the frame pacer (§4.8, R-4.6): wait until the wall clock reaches the scripted time instead of spinning. Model the clock as a `IntroClock { start: Instant, step: usize, time: f32, speed: f32 }`. The magic time 364.5 s and the 0.86 factor are tuning data and stay.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What section 0xD covers (intro and probably other pre-rendered sequences); what func_800C954C selects (fixed 1/30 vs variable delta). Which overlay owns the intro proper (ch/intro/*) - this could also merge into cutscene::intro if that leaf exists."
+ },
+ {
+  "tu": "overlays/gl/obaldata.c",
+  "summary": "Global-settings block serializer: a 0x80-byte image starting with a version byte 8, followed by the data of two providers (D_80800230, each returning size and pointer; one is the global flag block 0xBB8..0xC16); build + CRC (3), apply (2), version check (1), clear (4), size (0).",
+  "suggested_name": "global_settings_data",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::global_settings",
+    "functions": "all",
+    "what": "serialize/deserialize the 0x80-byte global settings block"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Byte 0 == 8 check, rare_memcpy of provider data, _glcrc_entrypoint_0(buf, 0x80). Callers: gl/gamestore (1, as an extra validity test after reading), gl/obalsettings (2/3/4), core2/1E80A70 (0).",
+  "merge_with": [
+   "overlays/gl/crc.c",
+   "overlays/gl/gamedata.c",
+   "overlays/gl/gamestore.c",
+   "overlays/gl/savegame.c",
+   "overlays/gl/obalsettings.c",
+   "core2/1EB3750.c"
+  ],
+  "rust_notes": "One struct `GlobalSettingsImage` with `to_bytes`/`from_bytes`; the two providers become two fields written in order. entrypoint_4 is K&R without return.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which subsystem owns the second provider (global flags 0xBB8.. is one; the other may be the 6-byte block or the language/sound record)."
+ },
+ {
+  "tu": "overlays/gl/obalsettings.c",
+  "summary": "Global (cross-save) options: widescreen on/off (flag 0xBB9 + set_widescreen), screen position x/y (6-bit flags 0xBBA/0xBC0, VI offset), sound mode 0..3 (flag 0xBC6, audio output params from a table), with defaults, and load/save of the settings block to the two redundant EEPROM copies (pick the valid one, write to the other, erase stale copies). Saving only happens when FLAG5_D54 ('global flags changed') is set.",
+  "suggested_name": "global_settings",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::global_settings",
+    "functions": "all",
+    "what": "options state (widescreen, screen offset, sound mode), defaults, redundant load/save"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DA298(0xD54)/func_800DA524(0xD54), flags 0xBB9/0xBBA/0xBC0/0xBC6 (core2/1EB3750), set_widescreen + func_80015670 (core1/1E2C940 VI position), func_80012F0C/func_80012F34 (core1/1E2A0E0 audio output params), _glgamestore_entrypoint_1/3/5, _glglobaldata_entrypoint_2/3/4. Callers: core2/1E80A70 (1 = load at boot), ch/gameselect, ch/screenadjust, gc/sectionDll (2 = save), ch/credits/quiz/jiggy/gamenew (3 = widescreen query).",
+  "merge_with": [
+   "overlays/gl/crc.c",
+   "overlays/gl/gamedata.c",
+   "overlays/gl/gamestore.c",
+   "overlays/gl/savegame.c",
+   "overlays/gl/obaldata.c",
+   "core2/1EB3750.c"
+  ],
+  "rust_notes": "Settings as a typed struct `GlobalSettings { widescreen: bool, screen_offset: (i8,i8), sound_mode: SoundMode }` stored in the flag block for save compatibility; audio mode values from D_80800560 go to bt_audio / audio_backend; the screen offset becomes a window offset or no-op (core1/1E2C940 notes). Retry loops (3 tries) stay for storage errors.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact meaning of the two values per sound mode in D_80800560 (master volume vs stereo/mono/headphone/surround), see core.toml open question on func_80012F0C/F34."
+ },
+ {
+  "tu": "overlays/gl/packvtx.c",
+  "summary": "Builds a packed per-vertex colour buffer for a model vertex list (8-byte entries, colour = vertex colour optionally remapped through a db/palette and multiplied by an RGB tint) and frees it; used by the per-actor model instance cache for tinted models.",
+  "suggested_name": "packed_vertex_colours",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::vertex_instances",
+    "functions": "all",
+    "what": "create/free tinted packed vertex colour buffers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800B2344/func_800B2190 (vertex count / base, core2/1E8A670), _dbpalette_entrypoint_0 with palette index (vtx+6)&0x1FF, heap_alloc(n*8). Only caller core2/1ED9D70 (refcounted cache of tinted packed-vertex buffers).",
+  "merge_with": [
+   "core2/1ED9D70.c"
+  ],
+  "rust_notes": "Return a `Vec<PackedVertexColour>`; drop replaces entrypoint_1. Tint (255,255,255) is the identity and skipped.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gl/record.c",
+  "summary": "Demo input playback for the attract mode: loads a recorded input stream asset (id = section of the map + demo index*13 + 0xC57) and feeds the controller one 6-byte record per frame (buttons, stick, held mask, state byte), with a fallback record after the end; also start/position/free.",
+  "suggested_name": "demo_playback",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_input::playback",
+    "functions": "all",
+    "what": "recorded-input playback for attract demos"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only callers: core1/1E2D890 (controller update, entrypoint_0 per frame) and core2/1E831D0 (special sequence: 3 = start demo, 4 = stop). Uses func_800D5B34/func_800D56C4 (core2/1EAED30 asset get/release), _gcsectionDll_entrypoint_4. Count = asset size/6.",
+  "merge_with": [
+   "core1/1E2D890.c"
+  ],
+  "rust_notes": "A `DemoPlayback { records: Vec<InputRecord>, cursor }` implementing an `InputSource` trait that the controller layer reads instead of the pad; record format stays byte-exact (demo assets come from the ROM).",
+  "asm_only_functions": [],
+  "new_module_reason": "bt_input has controller and mapping; a separate leaf for recorded-input playback keeps demo data parsing out of the pad code (bt_input::mapping could host it instead).",
+  "open_questions": "Nothing records demos in the retail build (only playback); is the 'state' byte (*param_1) a camera/game-state cue?"
+ },
+ {
+  "tu": "overlays/gl/reflight.c",
+  "summary": "Single function returning an anti-tamper value: D_8007DB54 XOR 0xACC903EE (0x01C003FE on a clean ROM, since the stick-scale check expects D_8007DB54 == 0xAD090010). gc/collectDll and su/jiggy use it as data, gldb copies its bits into game flags.",
+  "suggested_name": "tamper_value_b",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_rom::verify",
+    "functions": "all",
+    "what": "clean-ROM constant replacing the obfuscated D_8007DB54 read"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "core.toml (core1/1E2D890 evidence): stick scale is 1/80 only if D_8007DB54 == 0xAD090010. Callers: gc/collectDll ((v & 0xFF) != 0xFE -> penalty path), su/jiggy (v & mask & 0x7F used as a value), gl/dbDll.",
+  "merge_with": [
+   "overlays/gl/eeprom.c",
+   "overlays/gl/dbDll.c",
+   "core1/crc.c"
+  ],
+  "rust_notes": "Becomes `const TAMPER_B: u32 = 0x01C003FE;` (document in DEVIATIONS.md). Callers must keep their arithmetic on it, because su/jiggy derives a gameplay value from it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Confirm 0xAD090010 is the clean value of D_8007DB54 on hardware (it is derived from the check in core1/1E2D890)."
+ },
+ {
+  "tu": "overlays/gl/rtc.c",
+  "summary": "Block texture decompressor ('Rare texture compression'): decodes images stored as 4x4 tiles with two RGBA5551 endpoint colours plus 2-bit indices (S3TC/DXT1-like), with interpolated middle colours; format 0 outputs 16-bit pixels, formats 1/2 output 32-bit pixels with per-channel endpoint decoding.",
+  "suggested_name": "texture_block_decoder",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::texture::block_codec",
+    "functions": "all",
+    "what": "4x4 block texture decoding (formats 0..2)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "glrtc_entrypoint_0 reads a 3-byte header (format, tiles across, tiles down) and dispatches per tile; func_808002C8 interpolates channels with masks 0xF800/0x7C0/0x3E (RGBA5551) at 1/3 and 2/3; func_80800170 expands 2-bit indices into a 4x4 block. No caller in the decompiled C; the syscall trampoline _glrtc_entrypoint_0 exists (0x80088870 in syscall_symbol_addrs.us.txt).",
+  "merge_with": [],
+  "rust_notes": "Pure function `decode(header, data) -> Image`; a good candidate for differential fuzzing (R-7.2). Could alternatively run once at asset import time.",
+  "asm_only_functions": [
+   "func_80800474_glrtc",
+   "func_808005B0_glrtc"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Who calls _glrtc_entrypoint_0? No C caller was found, so either an asm-only function calls it or it is dead in retail. func_80800474 (format 2 tile decoder) and func_808005B0 (per-channel writer used by format 1) are asm only."
+ },
+ {
+  "tu": "overlays/gl/savegame.c",
+  "summary": "Save-slot manager: keeps the three visible save files in D_80127614 (cached slot images for the file-select screen, logical->physical slot map over the four EEPROM slots plus a spare slot) and implements load (retry, validate, apply), save (write to the spare slot, erase the old one, swap the mapping: crash-safe), copy and erase of files, 'file is non-empty' queries and freeing the cache.",
+  "suggested_name": "save_slots",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::save_slots",
+    "functions": "all",
+    "what": "file-select slot cache, load/save/copy/erase with spare-slot swap"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "heap_alloc(0x1C0) work buffers, _glgamestore_entrypoint_0/2/4 (read/write/erase), _glgamedata_entrypoint_1..6, aligned4_memcpy(.., 0x1C0) for copy. Callers: core2/1EAD060 (7 = save current game, 8 = load), ch/gameselect (1 free cache, 2/3 slot used / any used, 4 slot image, 9 erase, 10 copy).",
+  "merge_with": [
+   "overlays/gl/crc.c",
+   "overlays/gl/gamedata.c",
+   "overlays/gl/gamestore.c",
+   "overlays/gl/obaldata.c",
+   "overlays/gl/obalsettings.c",
+   "core2/1EB3750.c",
+   "core2/1EAD060.c"
+  ],
+  "rust_notes": "`SaveSlots { files: [Option<SaveImage>; 3], map: [u8; 3], spare: u8 }`. Keep the spare-slot swap order exactly (write spare, then erase old, then update the map) so a power-cut during save behaves the same. Retry counts (3) stay.",
+  "asm_only_functions": [
+   "glsavegame_entrypoint_0"
+  ],
+  "new_module_reason": "",
+  "open_questions": "glsavegame_entrypoint_0 is asm only and has no listed caller; by its position it is the cache initialiser (read the 4 physical slots, build the logical map, fill buffers[3]); confirm from the asm. Exact layout of D_80127614 (offsets 0x10..0x16 hold the slot map, spare index and 'current slot')."
+ },
+ {
+  "tu": "overlays/gl/spline/Dll.c",
+  "summary": "Spline-set loader for the current map: entrypoint_0 (asm) builds the map's spline paths from spline-node props, func_80800000 decodes a spline-node prop (prop control type 0xB) into path id/flags/neighbours, func_80800C70 looks up a per-map parameter, entrypoint_1 frees all path/node handles and buffers, entrypoint_2 (asm) is the second lifecycle hook.",
+  "suggested_name": "spline_set_loader",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::loader",
+    "functions": "all",
+    "what": "build/free the map's spline path set from node props"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "core2/1EAF950 calls _glsplineDll_entrypoint_0(&D_8012BE70), entrypoint_1 and entrypoint_2(&D_8012BE70) (spline registry at D_8012BE70: path list handle +0x184, node list +0x186, count +0x188). func_80800000 uses _gspropctrl_entrypoint_6 and tests the prop type bits == 0xB. Handles via func_8001B798/func_8001B754 (core1/1E32FE0).",
+  "merge_with": [
+   "overlays/gl/spline/cs.c",
+   "overlays/gl/spline/find.c",
+   "overlays/gl/spline/funcs.c",
+   "overlays/gl/spline/node.c",
+   "core2/1EAF950.c"
+  ],
+  "rust_notes": "Handles from the movable handle table become Vec<SplinePath> owned by a `SplineSet`; free is Drop. Spline-node prop bitfields become a decoded struct.",
+  "asm_only_functions": [
+   "glsplineDll_entrypoint_0",
+   "glsplineDll_entrypoint_2"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Both main entrypoints are asm only (0 is ~3 KB judging by the 0xC70 offset of the next function). Is entrypoint_2 a per-map post-pass (e.g. link paths) or the defrag hook? What value does the per-map table D_80800FC8 give?"
+ },
+ {
+  "tu": "overlays/gl/spline/cs.c",
+  "summary": "Spline 'cutscene script' interpreter: each actor following a spline runs a timed command list (time in frames 0x10005 or in 1/4000000 units 0x10006); about 40 opcodes set animation/playback/speed, move to a node, spawn baddies, set flags, play sequences/sound, fade, change camera or actor bits, wait on counters, link to other actors' splines, etc.",
+  "suggested_name": "spline_script",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::script",
+    "functions": "all",
+    "what": "timed spline command interpreter and its helpers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller core2/1EAF950 (_glsplinecs_entrypoint_1(D_8012BE70, actor)). Uses func_80105494 (core2/1EDED00 per-actor path-follow record), anctrl_* (core2/anctrl), _seqdat/_seqdefine (seq overlays), _subaddiefind/_subaddiefade, _chbaddiesetup_entrypoint_3, _chintrotext_entrypoint_1, _gccubesearch_entrypoint_17, _gspropctrl_entrypoint_10, func_800DA3B8/func_800DA544 (flags). entrypoint_0 is a callback returning the jiggy count (func_800D035C(1)) passed to func_800C04C8.",
+  "merge_with": [
+   "overlays/gl/spline/Dll.c",
+   "overlays/gl/spline/find.c",
+   "overlays/gl/spline/funcs.c",
+   "overlays/gl/spline/node.c",
+   "core2/1EAF950.c"
+  ],
+  "rust_notes": "Opcode switch -> `enum SplineCmd` decoded once from the script asset (see §4.6 'small interpreters'); the per-actor state bitfields become a struct. Timing in two units (frames vs. scaled microseconds) must keep its conversion constants (4000000.0, 0.25).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Full opcode semantics (the switch has ~40 cases); 'cs' is read as 'cutscene' but scripts are also used by ordinary spline followers. glsplinecs_entrypoint_0 and glsplinenode_entrypoint_0 are identical callbacks."
+ },
+ {
+  "tu": "overlays/gl/spline/find.c",
+  "summary": "Spline lookups: find the spline path that passes through a point (exact node match, 3), through two consecutive points (4), through the nearest spline-node prop of a position or actor (0/1/2 via gccubesearch).",
+  "suggested_name": "spline_find",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::find",
+    "functions": "all",
+    "what": "point/actor -> spline path index queries"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D7400 (spline registry, core2/1EAF950), func_8001B798 handles, func_800EECE0 (vec3 equality, core2/1EC8070), _gccubesearch_entrypoint_2. Callers: core2/1EE1510 (spline-attached spawn), ba/shoessuck, nc/ba/spline, ~13 ch actors (boggy kids, handcart, klungo, heggy, terry egg, ...).",
+  "merge_with": [
+   "overlays/gl/spline/Dll.c",
+   "overlays/gl/spline/cs.c",
+   "overlays/gl/spline/funcs.c",
+   "overlays/gl/spline/node.c",
+   "core2/1EAF950.c"
+  ],
+  "rust_notes": "Methods on SplineSet returning Option<PathId> instead of -1.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gl/spline/funcs.c",
+  "summary": "Helpers of the spline script: entrypoint_0 finds the node with a given event id on the current path (or any other path), returns path index, parameter t and position, plus optional extra values from the node; entrypoint_1 (asm) is a callback handed to chbaddiesetup when the script spawns a baddie on a spline.",
+  "suggested_name": "spline_script_helpers",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::script",
+    "functions": "all",
+    "what": "node-by-event-id search and spawn callback used by the spline script"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller overlays/gl/spline/cs.c (opcode 21 -> entrypoint_0, opcode 36 passes _glsplinefuncs_entrypoint_1 to _chbaddiesetup_entrypoint_3). Uses func_800C7A68 (core2/1EA1270 spline evaluate) and func_800D7520 (path by index).",
+  "merge_with": [
+   "overlays/gl/spline/Dll.c",
+   "overlays/gl/spline/cs.c",
+   "overlays/gl/spline/find.c",
+   "overlays/gl/spline/node.c",
+   "core2/1EAF950.c"
+  ],
+  "rust_notes": "Fold into the script module as private fns; -9999.0 sentinels become Option<f32>.",
+  "asm_only_functions": [
+   "glsplinefuncs_entrypoint_1"
+  ],
+  "new_module_reason": "",
+  "open_questions": "glsplinefuncs_entrypoint_1 is asm only; its role (spawn callback) is inferred from the call in cs.c."
+ },
+ {
+  "tu": "overlays/gl/spline/node.c",
+  "summary": "Spline node events: entrypoint_1 (asm) is called by the path follower (core2/1EAF950 func_800D7E38) for every node an actor passes and handles that node's event; entrypoint_0 is the same jiggy-count callback as in spline/cs.",
+  "suggested_name": "spline_node_events",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::node_events",
+    "functions": "all",
+    "what": "per-node event handling while following a spline"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "core2/1EAF950 func_800D7E38: local_1 = _glsplinenode_entrypoint_1(D_8012BE70, actor, node, list) inside the node walk, stops when it returns 1. entrypoint_0 = func_800D035C(1) (core2/1EA9160 jiggy count).",
+  "merge_with": [
+   "overlays/gl/spline/Dll.c",
+   "overlays/gl/spline/cs.c",
+   "overlays/gl/spline/find.c",
+   "overlays/gl/spline/funcs.c",
+   "core2/1EAF950.c"
+  ],
+  "rust_notes": "Likely another small interpreter over node flags; decode into an enum when the asm is read.",
+  "asm_only_functions": [
+   "glsplinenode_entrypoint_1"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Everything substantial here is asm only; the classification rests on the single call site."
+ },
+ {
+  "tu": "overlays/gl/zone.c",
+  "summary": "Model zone visibility sets: a heap byte array [count, flag per zone] that the model renderer clears and fills with the zones (sub-areas of a map model) that are active this frame (2/3), a test whether any zone of a list is active (6, used by the player model), create/free per map (0/1), and a hysteresis lookup of the zone that contains a position (5, keeps the previous zone while still inside, else asks db/zone).",
+  "suggested_name": "model_zones",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::model::zones",
+    "functions": "all",
+    "what": "per-model zone flag set, zone membership queries"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers: core2/1EB5E70 (model renderer: 2 clear, 3 set), core2/1E6B900 (player model: 6), gc/mapDll (0 create from the map model's zone count, 1 free), su/baddie/zone (4 get, 5 locate via _dbzone_entrypoint_2/3).",
+  "merge_with": [
+   "core2/1EB5E70.c"
+  ],
+  "rust_notes": "A `ZoneSet(BitVec)` or `Vec<bool>` sized from the model; locate-with-hysteresis becomes a method taking the previous zone as Option<ZoneId>. The 1-based zone index (0 = none) of entrypoint_5 should become Option.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether zones are render-visibility rooms or gameplay areas: su/baddie/zone uses them to keep enemies inside their area, so world::spatial would also fit; placed next to the model renderer that fills them."
+ },
+ {
+  "tu": "overlays/gs/attract.c",
+  "summary": "Attract-mode demo sequencer: a table of demo playlists (per mode; widescreen forces mode 1), each entry a map/exit plus demo index; starts the next demo through the special-sequence mode (or a plain warp for negative types), and runs a timer that fires ch/attract overlay events at 0.5/1.0/6.0 s; a button press ends the demo.",
+  "suggested_name": "attract_mode",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::session::attract",
+    "functions": "all",
+    "what": "attract-mode demo playlist, next-demo, timed title events, exit on input"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls func_800A9BA0(2, map, type)/func_800A9B84/func_800A9B8C/func_800A9C50 (core2/1E831D0 special sequence kind 2 = attract demo), func_800A791C (warp), func_800D3A14 (1EAD060), _chattract_entrypoint_1, func_80015FA0(0) (button press), widescreen_enabled. Callers: core2/1E831D0 (0..3), core2/1E80A70 (4), ch/intro/ticker (5 = start attract).",
+  "merge_with": [
+   "core2/1E831D0.c",
+   "overlays/gl/record.c"
+  ],
+  "rust_notes": "Playlist table as static data; the 'fire once when the timer crosses t' checks become a small list of (time, event) cues. Demo input comes from bt_input::playback (gl/record).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Meaning of the playlist entry 'count' (passed to func_800D3A14, probably the demo recording index) and of the two modes."
+ },
+ {
+  "tu": "overlays/gs/maker.c",
+  "summary": "Binary stream reader/writer used to parse level setup files ('maker'): a stream object over an asset (mode 2, asset id map+0x955), over memory (3) or a growable write buffer (4); read/write u8/u16/u32 and arrays, tag matching (16: 'is next tag X', with one-tag lookahead) and 'expect tag then read value/array' helpers (17..25).",
+  "suggested_name": "level_setup_stream",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_assets::level::stream",
+    "functions": "all",
+    "what": "tagged byte stream over level setup data (read/write)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "gsworldDll_entrypoint_0 opens the stream with _gsmaker_entrypoint_2(map) and dispatches on tags 1 (cubes, func_800BDC68), 4 (lights, func_800C90F4), 6 (camera db, _cadbio_entrypoint_0), 7 (func_800BDC90). Other callers: gc/cubeDll, gc/lightsDll, ca/dbio. Asset access via func_800D674C/func_800D6CEC (bt_assets::cache).",
+  "merge_with": [],
+  "rust_notes": "A `Reader<'a>` over `&[u8]` with `u8()/u16()/u32()/expect_tag()` and a `Writer(Vec<u8>)` replace the three-mode object; the growable buffer realloc logic disappears. Keep big-endian reads.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The write mode (4) suggests the setup format was also written by a dev tool path in the game (map editor/debug); check whether any retail code writes."
+ },
+ {
+  "tu": "overlays/gs/propctrl.c",
+  "summary": "Accessors for placed prop records (the 0x14-byte node props in the cube grid): position as s16/s32/f32, radius (>>7), control type (6-bit), selector/ids, the per-prop parameter word at +0xC (split 9/23 bits) and a small type table.",
+  "suggested_name": "prop_accessors",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::props",
+    "functions": "all",
+    "what": "node-prop field accessors"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/1EAEB40 (trigger dispatch: 2/3/4/5), 1EA78C0 (0/1), 1EE1510 (9), 1E68670/1E71B00 (11) and ~40 overlays (ch, nc, su, ba, gl/spline, gc/goto, pl/camera) mostly for entrypoint_11 (position as f32) and 12/13 (parameter fields).",
+  "merge_with": [
+   "overlays/gs/proplookup.c",
+   "overlays/gs/propsDll.c",
+   "overlays/gs/propmarker.c",
+   "core2/1EC2FD0.c"
+  ],
+  "rust_notes": "Decode the prop once into `struct NodeProp { pos: [i16;3], radius: u16, ctrl: u8, param_hi: u16, param_lo: u32, .. }`; the 14 accessors become fields. entrypoint_13 is K&R without return (value = word & 0x7FFFFF).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Q-1 (cube props in framework vs world::spatial) applies; this follows the current core mapping of core2/1EC2FD0."
+ },
+ {
+  "tu": "overlays/gs/proplookup.c",
+  "summary": "Two lookup tables mapping a static prop's type index (u16 >> 4) to its model asset id (entrypoint_0) or sprite asset id (entrypoint_1).",
+  "suggested_name": "prop_asset_lookup",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::props",
+    "functions": "all",
+    "what": "prop type -> model/sprite asset id tables"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/1EC3810, gs/propprop, ch/floater, ch/mine/proplight, ch/proplighter.",
+  "merge_with": [
+   "overlays/gs/propctrl.c",
+   "overlays/gs/propsDll.c",
+   "overlays/gs/propmarker.c",
+   "core2/1EC2FD0.c"
+  ],
+  "rust_notes": "Static arrays indexed by prop kind; return typed AssetId.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gs/propmarker.c",
+  "summary": "Searches over the node props of one cube: first/all/positions of props of kind 6 with a given id or id list (only enabled props), plus the scale of a prop from its 23-bit parameter (x0.01, 0 = 1.0).",
+  "suggested_name": "prop_search",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::spatial::prop_search",
+    "functions": [
+     "gspropmarker_entrypoint_0",
+     "gspropmarker_entrypoint_1",
+     "gspropmarker_entrypoint_2"
+    ],
+    "what": "find kind-6 node props by id inside a cube"
+   },
+   {
+    "module": "bt_game::actors::framework::props",
+    "functions": [
+     "gspropmarker_entrypoint_3"
+    ],
+    "what": "prop scale from parameter word"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800E9D68/func_800E9D90/func_800E9DC4 (core2/1EC2FD0 cube prop range). Callers: gc/cubesearch (0/1/2), core2/1EE06E0, gs/propsDll and su/baddie/marker (3).",
+  "merge_with": [
+   "overlays/gs/propctrl.c",
+   "overlays/gs/proplookup.c",
+   "overlays/gs/propsDll.c",
+   "core2/1EC2FD0.c"
+  ],
+  "rust_notes": "Iterator filters over a cube's props (`cube.node_props().filter(kind==6 && enabled)`); the scale accessor joins the NodeProp struct.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Q-1: the search half goes with gc/cubesearch (nearest-prop search, world::spatial); if cube props move entirely into world::spatial this TU stays together."
+ },
+ {
+  "tu": "overlays/gs/propprop.c",
+  "summary": "Static prop rendering helpers: animate sprite props (frame index from the global timer, ping-pong/once/loop modes, mirroring), compute a prop's radius from its model/sprite size and scale, and draw a static prop as model or sprite with tint, scale and flags.",
+  "suggested_name": "prop_draw",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::scene::props",
+    "functions": "all",
+    "what": "static prop sprite animation, radius, model/sprite draw"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1EC4CC0 (per-frame prop draw ordering, 2 and 3). Calls func_800BFAD0/func_800BFB58 (core2/1E993C0 draw model/sprite prop), func_800BFC34/func_800BFC94 (asset get), func_800B0CFC/func_800B2354 (model/sprite extents), func_8001211C (global frame timer). Code comment: ported from BK func_8032CD60 (code_A5BC0.c, sprite frame animation).",
+  "merge_with": [
+   "core2/1E993C0.c"
+  ],
+  "rust_notes": "Sprite animation becomes a pure fn (timer, sprite header, prop flags) -> (frame, mirrored); the drawing part goes through the renderer's prop batch.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/gs/propsDll.c",
+  "summary": "Cube prop loading DLL: collects the actor-spawn props (kind 6) of a cube, sorts them by actor id and spawns their actors (setting scale, flags), inserts loaded node props and actor/model props into the cube storage, and keeps the node props of each cube sorted (kinds 6..12 last) with a count of the others.",
+  "suggested_name": "cube_prop_loader",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::props",
+    "functions": "all",
+    "what": "insert props into cubes, sort, spawn actors from spawn props"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_80108DC0 (core2/1EE1510 spawn from prop), func_80102FDC (scale), _gspropmarker_entrypoint_3, func_800E9A24/func_800E98C0/func_800E9BF4/func_800E9D68/func_800E9D90 (core2/1EC2FD0), func_800BDBC4/func_800BE5C4 (core2/1E96E60 cube of a position). Only caller gc/cubeDll (0, 1, 3, 4).",
+  "merge_with": [
+   "overlays/gs/propctrl.c",
+   "overlays/gs/proplookup.c",
+   "overlays/gs/propmarker.c",
+   "core2/1EC2FD0.c",
+   "core2/1EE1510.c"
+  ],
+  "rust_notes": "Insertion + stable reordering becomes Vec operations (partition by kind); the bubble sort by id before spawning must keep the same order because it decides actor spawn order.",
+  "asm_only_functions": [
+   "gspropsDll_entrypoint_2"
+  ],
+  "new_module_reason": "",
+  "open_questions": "gspropsDll_entrypoint_2 is asm only and gc/cubeDll does not call it according to the fact sheet; probably the removal/clear counterpart or a cube defrag hook."
+ },
+ {
+  "tu": "overlays/gs/worldDll.c",
+  "summary": "World lifecycle DLL: entrypoint_2 initialises a map (about 60 subsystems in a fixed order: flags, models, particles, cutscene, dialog, lights, water, hit table, intro sync, ...) and parses the map's setup file (entrypoint_0: cubes, lights, camera nodes, ...), entrypoint_1 frees them in order, entrypoint_3 handles a map change for the music/sfx/env subsystems; entrypoint_4/func_8080054C are a stripped debug assert ('world.gs').",
+  "suggested_name": "world_lifecycle",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::manager::lifecycle",
+    "functions": [
+     "gsworldDll_entrypoint_0",
+     "gsworldDll_entrypoint_1",
+     "gsworldDll_entrypoint_2",
+     "gsworldDll_entrypoint_3"
+    ],
+    "what": "map init/free order, setup-file parse, map-change notification"
+   },
+   {
+    "module": "none::matching_artifact",
+    "functions": [
+     "func_8080054C_gsworldDll",
+     "gsworldDll_entrypoint_4"
+    ],
+    "what": "empty debug print stub with the 'world.gs' file name"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller core2/1EC3810 (gsworld DLL lifecycle wrappers, world::manager). Init list calls into gl/cutDll (4), gl/dialog (2), gl/hittableDll (0), gl/introsyncDll (6), gc/water, gc/goto, id/worldmake, ch/bounce, gc/statusDll, and dozens of core2 init functions; entrypoint_0 uses gs/maker tags 0/1/2/4/5/6/7 and ca/dbio.",
+  "merge_with": [
+   "core2/1EC3810.c"
+  ],
+  "rust_notes": "The init/free call lists are the authoritative subsystem order for a map load: port them as one explicit `World::load(map)` / `Drop` with the same order (like the player update order in §4.1). The setup parser becomes a match on tags over a bt_assets::level::stream reader.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Map-change entrypoint_3 has a 'long' parameter (exit/section?), verify against the core2/1EC3810 caller."
+ }
+]

@@ -1,0 +1,251 @@
+{
+  "functions": [
+    {
+      "function": "glsplineDll_entrypoint_0",
+      "tu": "overlays/gl/spline/Dll.c",
+      "what": "Builds every spline path of the map. It collects all spline-node props from the cube grid into a temporary 16-byte-per-node table, links them into chains, drops orphan nodes, and then walks each chain from its start node. For each chain it creates three handles: control points as f32 xyz plus a header, the node index array, and a node-event list of 0x14-byte prop copies sorted by t. It registers each path, then calls entrypoint_2 to load the map's spline script. Paths whose script program header matches D_80800FC0 are switched to B-spline evaluation. Last, it allocates a 0x54-byte block at set+0x1A4.",
+      "module": "bt_game::subsystems::paths::loader",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800E6A00 -> set+0x1A8 (copied into each path +4); func_8001B668 x5 (new handles 0x184/0x186 + per-path handles); _gccubeDll_entrypoint_7 (node count) and _gccubesearch_entrypoint_18 (iterate node props: pos s16[3], next, flags) plus func_80800000_glsplineDll (decode spline-node prop type 0xB into bitfields); predecessor pass sets 0x80; func_800E9EE8 removes isolated node props from cube storage; _gccubesearch_entrypoint_17 + rare_memcpy 0x14 copies event nodes, stamps prop+0xB = path index (set+0x188); bubble sort by f32 t; func_800D7488(points handle, nodes handle) registers the path; heap_free temp; clears 0x190..0x1A0 and calls func_800D87B0 (= _glsplineDll_entrypoint_2); func_800D674C(set+0x198) + func_800D7570/func_800D7520 + func_800C84A4(path, 1) (path byte 3 = 1 selects mlspline ep5/ep10 in core2/1EA1270); heap_alloc(0x54) -> set+0x1A4 with the top bit cleared in 7 twelve-byte slots.",
+      "porting_note": "Port from the asm; the nonmatchings partial (284 lines) is only a reading aid. The temporary node table, the movable handles and the bubble sort become Vec<Node> -> Vec<SplinePath> (sort_by on t, stable is fine because the bubble sort is stable). Keep the orphan-node removal (it deletes props from the cube storage) and the per-path B-spline switch."
+    },
+    {
+      "function": "glsplineDll_entrypoint_2",
+      "tu": "overlays/gl/spline/Dll.c",
+      "what": "Loads the map's spline-script asset. The asset id comes from the per-map table via func_80800C70 and is stored at set+0x198. It counts the programs (words 0x10005/0x10006 before the 0,2,3 terminator), allocates their byte-offset table (set+0x19C, count at set+0x1A0), and fills both 128-byte script variable tables (set+0x00 and set+0x80) from the trailing (id<<16 | value) words up to the terminator 4.",
+      "module": "bt_game::subsystems::paths::loader",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80800C70_glsplineDll (map -> asset id, 0 = none), func_800D674C (asset cache), heap_alloc(count*4); constants 0x10005/0x10006 are the two time-unit headers that glsplinecs_entrypoint_1 tests on program[0]; cs.c's SplineScriptContext has u8[0x80] x2 at 0x00/0x80, asset id at 0x198 and the offset table at 0x19C, and glsplinecs_entrypoint_1 indexes param_0->local_5[record->local_0 - 1]. The only caller is core2/1EAF950 func_800D87B0, which glsplineDll_entrypoint_0 calls.",
+      "porting_note": "This is not a defrag or post-pass. It is the script loader. Decode the asset once into Vec<SplineProgram> and two [u8; 128] variable tables (current and initial); both start from the same values. The asset pointer itself is not kept, and cs.c fetches it again by id. The experten partial is wrong and should be ignored."
+    },
+    {
+      "function": "glsplinefuncs_entrypoint_1",
+      "tu": "overlays/gl/spline/funcs.c",
+      "what": "Deferred-spawn callback. It looks up the node with event id (arg1 & 0xFFF), preferring path arg2, then spawns actor id arg0 at that node's position with the node's first extra value as yaw. It attaches the actor to that path at that t (path index and t written into its path-follow record), sets actor+0x44/+0x50 from the second extra value, and sets flag 0x10 in actor+0x77. When the slot ((arg1>>12) & 0x3F) is non-zero, it stores the actor in script actor slot `slot`.",
+      "module": "bt_game::subsystems::paths::script",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "glsplinefuncs_entrypoint_0 (node by event id); func_80108474 (core2/1EE1510 actor spawn: id, pos, yaw); func_80105494 (core2/1EDED00 path-follow record: +0x2 path index bits 1..10, +0xC t); func_800D87D4 (core2/1EAF950: D_8012BF70[slot] = *actor); passed by glsplinecs opcode 36 to _chbaddiesetup_entrypoint_3.",
+      "porting_note": "The experten partial is close, but it passes the slot instead of arg0 as the actor id to func_80108474; use the asm. If the node has no extra values, the yaw is (int)-9999.0, which is a quirk of the original; in Rust use Option and keep the same result."
+    },
+    {
+      "function": "glsplinenode_entrypoint_1",
+      "tu": "overlays/gl/spline/node.c",
+      "what": "Handles the node an actor passes while it follows a spline. Event nodes (word 0xC bit 0) dispatch on a 3-bit type: 0 starts script program N at the current script time, 6 sets a game flag, and 7 sets two actor bits and a quarter-unit value at actor+0x18, optionally opening a dialog with the jiggy-count callback. An optional jump target makes the actor teleport to the node with that event id and returns 2. Control nodes set the follower's speed (or a camera/anim byte), animation (seqdat id, duration, animctrl restart), follow mode (func_800D7754), direction/loop flags (+0x28) and the play direction of the actor animation. They can also start a timed segment to a target node, setting +0x30/+0x34 so that the actor arrives in the given time.",
+      "module": "bt_game::subsystems::paths::node_events",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80105494 (follower record), jump tables jtbl_80800970 (8 event types) and jtbl_80800994 (5 direction modes), _glsplinefuncs_entrypoint_0 + func_800EE7F8 (teleport), func_800DA3B8(flag, 1) (core2/1EB3750 game flags), func_800C04C8(..., _glsplinenode_entrypoint_0) (dialog with jiggy-count callback), _seqdat_entrypoint_0/anctrl_* /func_80104248/func_801042B8 (animctrl pool), func_80101D4C/func_80101D7C (core2/1EDB4D0 actor animation forward/back), func_800D7708 (speed from duration), func_800D7520 + func_800C7AE4 (arc length to target node), D_808009B0 (2-bit -> 3-bit table), -9999 sentinel for optional extra values.",
+      "porting_note": "Returns only 0 or 2, while the caller func_800D7E38 stops its node walk on 1. So a jump does not stop the walk; keep that. In the jump branch, path index, t and actor position are written before the found check, so an unknown event id writes uninitialised stack values. Guard that in Rust and record it in DEVIATIONS.md. Decode the node bitfields into an enum NodeEvent once at load time."
+    },
+    {
+      "function": "gspropsDll_entrypoint_2",
+      "tu": "overlays/gs/propsDll.c",
+      "what": "Registers zone-bound volumes from one cube's node props. It walks the cube's 0x14-byte node props. Pass arg1 registers kind-7 props whose flag bit (+0x10 bit 6) equals arg1 into list 0 (radius = (+6>>7), x5 when bit 0x20 is set; height = (+0xC>>23)*5, default 300; plus the other flag bits). Only in pass 0 does it also register kind-9 props into list 1 and kind-12 props into list 2.",
+      "module": "bt_game::world::spatial::zone_bounds",
+      "same_as_current": false,
+      "confidence": "high",
+      "evidence": "func_800E9D68/func_800E9D90 (core2/1EC2FD0 node-prop range of a cube), prop kind = (w4<<25)>>26; func_800CBA68/func_800CBAC8/func_800CBB18 (core2/1EA5180) = _gcboundDll_entrypoint_3/4/5 on D_8012AE80. The caller is gccubeDll_entrypoint_6: pass 0 over all cubes, func_800CBA20 (gcboundDll ep7), pass 1, then func_800CB9FC/func_800CBA44 (ep6/ep8). The fact-sheet claim that gc/cubeDll does not call it is wrong.",
+      "porting_note": "The experten partial has uninitialised temporaries and the kind-10 branch is empty; port from the asm. In Rust this is a method on the zone-bound builder taking an iterator over cube node props. The two-pass order (unflagged kind 7 + 9 + 12, finalise, flagged kind 7) has to be kept, because group merging depends on insertion order."
+    },
+    {
+      "function": "idbounce_entrypoint_0",
+      "tu": "overlays/id/bounce.c",
+      "what": "Bounce kernel for mode 0, a plain map mesh on maps other than 0xE2/0xE4/0xE5/0xF8/0x138. It runs the same per-vertex damped spring as entrypoint_2, but in place on one vertex buffer (the rest Y comes from arg1, the vertex is updated in arg2). On the first vertex that is under the player inside the inner radius, it launches the player with the raw spring velocity clamped to 2000. There is no floor clamp and no transformation or scale correction.",
+      "module": "bt_game::world::mesh_fx::bounce",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Selected by idbounce_entrypoint_5 for state[0] == 0 through _glid_entrypoint_0; reads the same state fields as ep2 (+0x4/+0xC player xz, +0x1C dt, +0x20 sag, +0x28 velocity cursor, +0x34/+0x38/+0x3C radii, +0x40/+0x44 spring/damping); sqrtf; D_8013546C+0x14 = D_80135480[1]/[2]; func_800F83E4(func_800F54E4(), v) and the clamp 2000.0 (0x44FA0000); s16 vertices are truncated (trunc.w.s).",
+      "porting_note": "Arg0 is unused. Make one generic kernel with a mode parameter: ep0 (in place, raw launch), ep1 (in place, launch x actor scale, floor clamp), ep2 (separate src/dst, launch by transformation factor). The two partials are similar reading aids; keep the integer truncation of Y."
+    },
+    {
+      "function": "idbounce_entrypoint_1",
+      "tu": "overlays/id/bounce.c",
+      "what": "Bounce kernel for mode 1, the default actor-model mesh: the same in-place damped vertex spring as entrypoint_0. The player launch speed is velocity / state[0x50] (that is velocity x actor scale), clamped to 2000, and vertex Y is clamped to >= 0 (floor).",
+      "module": "bt_game::world::mesh_fx::bounce",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Same code as ep0 except div.s by state+0x50 (local_13 = 1/actor scale from idbounce_entrypoint_4) and the `if (v.ob[1] < 0) v.ob[1] = 0` tail; selected by idbounce_entrypoint_5 for state[0] == 1.",
+      "porting_note": "Use the same generic kernel as entrypoint_0 (see there)."
+    },
+    {
+      "function": "idflame_entrypoint_3",
+      "tu": "overlays/id/flame.c",
+      "what": "Init of the flame effect. It sets the scroll speed to the mesh parameter (mesh id % 100), collects the sorted distinct vertex X values with entrypoint_1 and splits them into up to 8 bands wherever two neighbouring X values are more than 11% of the mesh width apart. For each of the count+1 bands it sets phase = 0, frequency = 2*pi / rand[h/2, h], phase speed = rand[s/2, s] with s = speed*h/32, and amplitude = rand[2.5%, 6.25%] of the width.",
+      "module": "bt_game::world::mesh_fx::flame",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_glidmake_entrypoint_3 (vertex count) -> heap_alloc(n*2) as B_80800560 {begin,end,cap}; _glidmake_entrypoint_2 (bbox min/max); _glid_entrypoint_2(model, mesh, _idflame_entrypoint_1, state); R_80800550 = 0.11, R_80800554 = 0.0125, R_80800558 = 2*pi, 0.03125, 0.5, 5.0; func_800DC264 (core2/1EB5980 rand range) three times per band; band bounds s16 at +0xC, count u8 at +0xA, arrays at +0x1C/+0x3C/+0x5C/+0x7C match idflame_entrypoint_0/4.",
+      "porting_note": "The experten partial is far off (wrong types and loop), so port from the asm. B_80800560 becomes a local Vec<i16> (sorted dedup). The loop runs count+1 times (<=), so up to 9 bands are written into 8-slot arrays when count == 8; check for overflow into the next field and record it in DEVIATIONS.md. The draws must use the same RNG stream for parity."
+    },
+    {
+      "function": "func_80800000_indrv_fx",
+      "tu": "overlays/in/drv_fx.c",
+      "what": "Spawns a cutscene particle effect: count particles from an emitter script at a cutscene actor. The position is the actor's prop position when bone == -1, otherwise the bone point from the model point buffer. A bone position is used only when the actor's bone positions are valid (actor+0x7C bit 0x1000); otherwise nothing is spawned.",
+      "module": "bt_game::subsystems::cutscene::intro::cue_drivers",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80106790 (core2/1EDFED0 marker -> actor) then the unk7C_12 test; func_800DBEFC(marker+4 point buffer, bone, pos) (core2/1EB57A0); func_800EE88C(pos, s16 prop pos at *marker+4) (1EC8070 vec3s->vec3f); func_800BBCB8(pos, pos, scale, count, script) (core2/1E93440: new emitter of `count`, set script/pos, emit).",
+      "porting_note": "There is no return value. The experten partial inverts the condition and returns junk; port from the asm (about 15 lines). Arg0 is a marker handle, not an Actor*."
+    },
+    {
+      "function": "mlspline_entrypoint_4",
+      "tu": "overlays/ml/spline.c",
+      "what": "Multi-point Catmull-Rom position evaluator (3D). It clamps t to [0,1], picks segment floor(t*(n-1)) and evaluates the cubic with tension 0.5. The first and last segments use special three-point end formulas, and t == 1 returns the last point.",
+      "module": "bt_core::math::spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800F0D50 (clamp), weights 0.5/1.5/2.5, stride 0xC; returned by core2/1EA1270 func_800C79EC for n >= 4 when path byte 3 != 1; used by nc/pod/dialog for its 10-point path.",
+      "porting_note": "Pure; good for differential fuzzing. The experten partial (132 lines) is a usable reading aid."
+    },
+    {
+      "function": "mlspline_entrypoint_5",
+      "tu": "overlays/ml/spline.c",
+      "what": "Multi-point uniform cubic B-spline position evaluator (3D, approximating) with clamped ends. Inner segments use weights 1/6 and 2/3, and the end segments act as if the end point were repeated (e.g. (5*p0+p1)/6 at t=0).",
+      "module": "bt_core::math::spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": ".late_rodata 0.16666667/0.6666667, 5.0, 0.5, stride 0xC, func_800F0D50; returned by core2/1EA1270 func_800C79EC when path byte 3 == 1, which glsplineDll_entrypoint_0 sets through func_800C84A4(path, 1).",
+      "porting_note": "Put it in the same SplineKind enum as Catmull-Rom (Linear, Quadratic, CatmullRom, BSpline). Its derivative is ep10."
+    },
+    {
+      "function": "mlspline_entrypoint_7",
+      "tu": "overlays/ml/spline.c",
+      "what": "Derivative of the 3-point quadratic evaluator ep2 (3D): out = (a - 2b + c)*4t + (4b - 3a - c).",
+      "module": "bt_core::math::spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Constants 4.0 and 3.0, strides 0/0xC/0x18; returned by core2/1EA1270 (derivative selector) for n == 3.",
+      "porting_note": "A one-liner, and the experten partial (12 lines) is fine."
+    },
+    {
+      "function": "mlspline_entrypoint_8",
+      "tu": "overlays/ml/spline.c",
+      "what": "Analytic derivative of the Catmull-Rom position ep4 (3D) with the same segment selection and end-segment cases (3A*u^2 + 2B*u + C).",
+      "module": "bt_core::math::spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Constants 4.5 (=3*1.5), 1.5, 3, 4, 5, 0.5, stride 0xC, func_800F0D50; for the first segment I checked the coefficients against ep4. Returned by core2/1EA1270 for n >= 4 when path byte 3 != 1; nc/pod/dialog passes it to ep13.",
+      "porting_note": "Pure. ep10, not ep8, is the derivative of the B-spline (ep5)."
+    },
+    {
+      "function": "mlspline_entrypoint_9",
+      "tu": "overlays/ml/spline.c",
+      "what": "Scalar (1D) version of the Catmull-Rom position evaluator ep4, the same formula with stride 4.",
+      "module": "bt_core::math::spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Same instruction pattern and constants (0.5/1.5/2.5) as ep4, but loads at +0/+4/+8/+0xC; func_800F0D50. Not returned by core2/1EA1270, so it is reached from overlays only.",
+      "porting_note": "Covered by a generic implementation over the point type (f32/Vec3)."
+    },
+    {
+      "function": "mlspline_entrypoint_13",
+      "tu": "overlays/ml/spline.c",
+      "what": "Arc-length stepping: it returns the parameter t reached after travelling distance d from t0 along the curve. The first guess is t0 + d/(|deriv(t0)|*(n-1)), refined with up to 10 Newton steps. Each step measures the arc length with the Simpson integrator (max 0x400, tol 0.01), wrapping around to the loop-start parameter `wrap` (1.0 = open path), and stops at |dt| < 1e-6, at |len change| < 0.01 or at the path end. When |d| < 0.01 it returns t0.",
+      "module": "bt_core::math::spline",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Args (count, points, t0, distance, wrap, deriv fn); jalr to the derivative fn + func_800EEF94 (vec length); func_80801488_mlspline (Simpson) up to twice per step for the wrap split; mlAbsF; R_80801C70 = 0.01, R_80801C74 = 1e-6; loop counter < 10. Callers are core2/1EA1270 func_800C7FD4 (with wrap = func_800C7E28) and nc/pod/dialog.",
+      "porting_note": "Keep the 10-iteration cap, the 0.01 tolerances and the wrap handling exactly, because path speed depends on them. The fn pointer becomes a closure or SplineKind::derivative."
+    },
+    {
+      "function": "mlwave_entrypoint_8",
+      "tu": "overlays/ml/wave.c",
+      "what": "\"Did the wave pass value x since the last update?\" It compares x against the normalised phase stored by the last update (+0x18) and the current one (ep6), respects the direction of the speed (+0xC) and handles the wrap from 1 back to 0.",
+      "module": "bt_core::math::wave",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Reads wave[6] (+0x18, written by ep1/ep2 before advancing) and calls mlwave_entrypoint_6. For speed > 0: prev < cur ? (prev <= x && x < cur) : (prev <= x || x < cur); mirrored for speed <= 0. ep9 calls it for each value of a -1.0-terminated list.",
+      "porting_note": "The experten partial drops the `= 1` in the speed <= 0, cur < prev branch; port from the asm. In Rust: Wave::crossed(x) -> bool."
+    },
+    {
+      "function": "ncba1p_entrypoint_5",
+      "tu": "overlays/nc/ba/1p.c",
+      "what": "Sets the first-person camera sub-state. Leaving state 1 sends player message 0x62 and leaving state 3 sends 0x63 (once, latched by +0x51). Entering 1 sets the camera's first-person flag (+0x71) and takes the start position/rotation either from the current blend (if it was in 3) or from the camera, then resets timer +0x48 = 1 and the latch. Entering 3 resets the timer and the latch. Entering 4 resets the camera sway scale to 1.0 and clears +0x71. Last, it stores the new state at +0x4C.",
+      "module": "bt_game::subsystems::camera::modes::first_person",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_8080004C_ncba1p (func_800F7B9C player message with latch at +0x51), func_80110728 (core2/1EE9AB0 cam[0x71] = v), func_801107F0/func_80110818 (camera position 0x74 / rotation 0x80), func_800EE7F8, func_801163A0(cam, 1.0) (core2/1EEF790 sway scale), state fields +0x0/+0xC current, +0x30/+0x3C start, +0x48 timer, +0x4C sub-state.",
+      "porting_note": "The experten partial misses the 0x62 call and the timer in case 1, so port from the asm. In Rust: FirstPersonCam::set_phase(Phase) with the 0x62/0x63 notifications as player events."
+    },
+    {
+      "function": "ncpod_entrypoint_5",
+      "tu": "overlays/nc/pod.c",
+      "what": "Sends an event from a sub-camera to the pod's owner. If the owner actor (pod+8) is still the same actor (uid check) and has a message handler (+0x18 bit 0), it sets the reply argument and sends the message. Reply 4 or 5 is returned directly; any other reply falls back to the pod's default handler (ucam skip/release, dialog camera). If the owner has no handler it returns -1. If the owner is gone, the default handler is used directly.",
+      "module": "bt_game::subsystems::camera::pod",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_808002E8_ncpod (owner uid check), func_80101074 + func_8010114C (core2/1EDA900 actor message mailbox/send), func_80800314_ncpod (default: _ncpoducam_entrypoint_5/_glcutDll_entrypoint_17/ncpod_entrypoint_17/_gcdialogcamera_entrypoint_1); same shape as ep6, which has no fallback.",
+      "porting_note": "The experten partial is logically equivalent to the asm and can be used. In Rust: owner.as_ref().and_then(|o| o.send(ev)) followed by the default handling, with return codes as an enum."
+    }
+  ],
+  "tu_updates": [
+    {
+      "tu": "overlays/gl/spline/Dll.c",
+      "summary": "Spline-set loader for the current map. entrypoint_0 builds all spline paths from the spline-node props in the cube grid: it links node chains, removes orphan node props, creates the per-path control-point, index and event-node handles, and sorts events by t. It then calls entrypoint_2 and switches script-marked paths to B-spline evaluation. entrypoint_2 loads the map's spline-script asset (id from the per-map table, func_80800C70), indexes its programs and initialises the two 128-byte script variable tables. func_80800000 decodes a spline-node prop (type 0xB), and entrypoint_1 frees everything.",
+      "confidence": "high",
+      "open_questions": "What are D_801275E0 (via func_800E6A00; a byte copied into every path +4) and the two header words in D_80800FC0 that switch a path to B-spline? What are the 7 twelve-byte slots allocated at set+0x1A4? Which per-map script asset ids are in D_80800FC8?",
+      "note": "Both asm-only entrypoints are now read. entrypoint_2 is the spline-script loader, not a defrag hook. entrypoint_0 links to cube storage (it removes orphan node props through func_800E9EE8) and to bt_core::math::spline (path byte 3 = B-spline)."
+    },
+    {
+      "tu": "overlays/gl/spline/funcs.c",
+      "confidence": "high",
+      "open_questions": "What do actor+0x44/+0x50 (set from the node's second extra value) and actor+0x77 bit 0x10 mean? They are probably speed fields and an 'on spline' flag.",
+      "note": "entrypoint_1 is confirmed as the deferred-spawn callback: it spawns the actor at an event node, attaches it to the path and optionally registers it in a script actor slot."
+    },
+    {
+      "tu": "overlays/gl/spline/node.c",
+      "summary": "Spline node events. entrypoint_1 is called by the path follower (core2/1EAF950 func_800D7E38) for every node an actor passes. Event nodes start a script program, set a game flag, set actor bits or open a dialog, and can teleport the actor to another event node (return 2). Control nodes change speed, animation, follow mode, direction/loop flags, or start a timed segment to a target node. entrypoint_0 is the jiggy-count dialog callback (same as in spline/cs).",
+      "confidence": "high",
+      "open_questions": "The caller stops its node walk on return value 1, but entrypoint_1 returns only 0 or 2. Is that dead code in the original or a decompilation slip in func_800D7E38? The meanings of several node bitfields (actor+0x18 quarter value, the +0x26 camera/anim byte, the D_808009B0 table) are still unnamed.",
+      "note": "The single asm function is read. Placement in paths::node_events is confirmed, so confidence goes from low to high. Two quirks are recorded: the return value never stops the walk, and the jump branch writes before its found check."
+    },
+    {
+      "tu": "overlays/gs/propsDll.c",
+      "summary": "Cube prop DLL. It collects a cube's actor-spawn props (kind 6), sorts them by actor id and spawns their actors (scale, flags); it inserts loaded node props and actor/model props into the cube storage and keeps each cube's node props sorted (kinds 6..12 last). entrypoint_2 registers a cube's zone-bound node props (kinds 7, 9, 12) with the gc/boundDll lists; gc/cubeDll ep6 calls it in two passes.",
+      "open_questions": "What do zone kinds 7 (the two flag passes), 9 and 12 mean (territory, sound or ambient zones)? Kind 10 is skipped on purpose.",
+      "note": "gspropsDll_entrypoint_2 is the zone-bound registration pass and moves to bt_game::world::spatial::zone_bounds; the other functions stay in actors::framework::props. The TU now has two targets. The old note that gc/cubeDll does not call it was wrong: gccubeDll_entrypoint_6 calls it for every cube with mode 0 and then with mode 1."
+    },
+    {
+      "tu": "overlays/id/bounce.c",
+      "confidence": "high",
+      "open_questions": "The actor ids 0x34C, 0x47E, 0x4C4-0x4C7, 0x50B, 0x50C and 0x531 are not named in any header. The two idbounce per-frame hooks in core2/1EC7E20.c (func_800EE718/func_800EE748, mapped to world::scene) should move into this module.",
+      "note": "The kernels are read. entrypoint_0 handles mode 0 (map meshes outside the five bounce maps: in place, raw launch velocity, no floor clamp), and entrypoint_1 handles mode 1 (actor meshes: launch scaled by actor scale, Y clamped at 0). Both share entrypoint_2's spring; one generic kernel with a mode parameter covers all three."
+    },
+    {
+      "tu": "overlays/id/flame.c",
+      "confidence": "high",
+      "open_questions": "The init loop writes count+1 bands into 8-slot arrays, so a mesh with 8 band breaks overflows by one slot. Does any mesh in the ROM trigger it?",
+      "note": "idflame_entrypoint_3 is confirmed as the init. It splits the sorted distinct X values at gaps over 11% of the width (up to 8 breaks) and randomises frequency, phase speed and amplitude per band from the mesh height/width and the scroll speed (mesh id % 100)."
+    },
+    {
+      "tu": "overlays/in/drv_fx.c",
+      "confidence": "high",
+      "open_questions": "What does actor+0x7C bit 0x1000 mean? It gates bone-anchored effects and is probably 'bone positions valid this frame'.",
+      "note": "func_80800000_indrv_fx is confirmed: it spawns `count` particles from the emitter script at the marker's prop position or bone point, through func_800BBCB8 (core2/1E93440)."
+    },
+    {
+      "tu": "overlays/ml/spline.c",
+      "summary": "Pure spline maths library (mlspline): linear (ep0/ep1) and quadratic (ep2/ep3) evaluators with their derivatives (ep6, ep7); a multi-point Catmull-Rom position (ep4 3D, ep9 1D) with its derivative ep8; a clamped uniform cubic B-spline position (ep5) with its derivative ep10; Simpson arc-length integration (ep11/ep12); and Newton arc-length stepping (ep13). core2/1EA1270 picks the evaluator by point count and by path byte 3 (1 = B-spline).",
+      "open_questions": "Who calls the 1D Catmull-Rom ep9? It is not core2/1EA1270, so it is presumably an overlay; the fact sheets list su/spline for ep1/3 only.",
+      "note": "All six asm-only functions are identified. ep4/ep8 are Catmull-Rom position/derivative, ep5 is B-spline position (ep10 is its derivative), ep7 is the quadratic derivative, ep9 is 1D Catmull-Rom, and ep13 is Newton arc-length stepping with loop wrap."
+    },
+    {
+      "tu": "overlays/ml/wave.c",
+      "open_questions": "",
+      "note": "mlwave_entrypoint_8 is confirmed as 'phase crossed value x since the last update', aware of direction and wrap."
+    },
+    {
+      "tu": "overlays/nc/ba/1p.c",
+      "open_questions": "Player messages 0x62/0x63 are sent when the blend-in (state 1) and the blend-out (state 3) end; their handlers on the player side are not identified. What does camera header +0x71 (first-person flag) gate? No C reader of func_80110888 is known.",
+      "note": "ncba1p_entrypoint_5 is confirmed as the sub-state setter with its side effects (notifications, start pose, timer, sway reset, camera flag)."
+    },
+    {
+      "tu": "overlays/nc/pod.c",
+      "open_questions": "The meaning of the flag bits at +0x10 is still inferred. The event codes (0x58/0xAC/11/12/14) and the reply codes 4/5 should be named from the sub-cameras and the owner actors.",
+      "note": "ncpod_entrypoint_5 is confirmed as the owner-event dispatcher: it sends to the owner actor's message handler and falls back to the default pod handler unless the reply is 4 or 5."
+    }
+  ]
+}

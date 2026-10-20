@@ -1,0 +1,1032 @@
+[
+ {
+  "tu": "overlays/an/seq.c",
+  "summary": "Animation-synchronised event sequence ('anseq'): a vector of timed entries {anim time, argc 0-5, fn ptr, 4 args, frame delay}; every frame entrypoint_8 walks the vector and calls each entry's function once the owner's AnimCtrl reaches its time (or every frame for time -1). The sequence lives in a movable handle (heap handle table + Vector).",
+  "suggested_name": "anim_seq",
+  "world": "cutscenes",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::cutscene::anim_seq",
+    "functions": "all",
+    "what": "timed callback list fired from AnimCtrl progress"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Uses vector.c (vector_clear/begin/end, func_800B2A58 push, func_800B2DC0 new) and core1/1E32FE0 movable handles (func_8001B668/798/754); anctrl_isAt in entrypoint_8. Only callers: overlays/ch/anim.c, overlays/ch/intro/char.c and overlays/in/antab.c, i.e. the intro/cutscene character animation tables, nothing in gameplay.",
+  "merge_with": [],
+  "rust_notes": "Entries become `struct AnimEvent { at: f32 (or Always), delay: u8, action: Box<dyn FnMut()> }` in a Vec; the argc switch and fn-pointer casts disappear into closures. The global B_80800490 (pending delay + last pushed entry for entrypoint_1/7) becomes a builder API. Handle table/defrag plumbing is dropped.",
+  "asm_only_functions": [],
+  "new_module_reason": "No existing leaf for animation-driven callback scripts; placed under cutscene because all users are intro/cutscene actor overlays.",
+  "open_questions": "Could also live in bt_render::animation as a generic AnimCtrl event hook; decide when ch/anim.c and in/antab.c are mapped (they likely belong to the same module)."
+ },
+ {
+  "tu": "overlays/ba/airr.c",
+  "summary": "Player air-meter trigger ('baairbar'): when a swimming state starts/stops it shows (arg 1) or starts draining (arg 2) the shared air meter, unless the water is oxygenated (FLAG_0E9_MAGIC_SUNLIGHT_OXYGENATED_WATER together with a level check), the player cannot drown, or the party mode is 3.",
+  "suggested_name": "air_meter_trigger",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::vitals",
+    "functions": "all",
+    "what": "air meter start/show from swim states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls func_800CF494/func_800CF2D4 of core2/1EA78C0.c (its air part maps to player::vitals), func_800DA298(FLAG_0E9_MAGIC_SUNLIGHT_OXYGENATED_WATER), _gclevel_entrypoint_4(0x10), func_8008DAA8 (1E66990), func_800F8B88 (party mode). Callers: bs/ban/swim.c and bs/wim.c.",
+  "merge_with": [
+   "core2/1EA78C0.c"
+  ],
+  "rust_notes": "One small method on the air/vitals component (`Vitals::on_swim_event(kind)`); the arg 1/2 becomes an enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which level _gclevel_entrypoint_4(0x10) tests (probably Jolly Roger's Lagoon, where the magic sunlight oxygenates the water)."
+ },
+ {
+  "tu": "overlays/ba/alarm.c",
+  "summary": "Player 'alarm' subsystem (PlayerState+0x00): owns one positional sfx source and plays the countdown beeps (sfx 0x41C/0x438 alternating, faster as the timer approaches 0, plus 0x414 in the last second) while a timed footwear item (turbo trainers / wading boots / stilts) runs out.",
+  "suggested_name": "timer_alarm",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::effects::timer_alarm",
+    "functions": "all",
+    "what": "countdown beep sfx for timed items"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "get_size/new/free pattern of a player sub-block; sfx source API of core2/1E9A960 (func_800C2E04 alloc, 0x301C set sfx, 0x35E8 position, 0x3BDC play); func_800F10B4 maps remaining time 0..5 s to beep interval. Callers of entrypoint_3(prev,cur timer): ba/shoes.c, bs/blongleg.c, bs/kaz/stilt.c.",
+  "merge_with": [],
+  "rust_notes": "Becomes a small struct with an owned sfx handle (Drop frees it) and `tick(prev, cur)`. The beep schedule loop is pure and easy to unit-test.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/attach.c",
+  "summary": "Player 'attach' link (PlayerState+0x08): one slot holding an external controller id plus a callback; while set, player states forward events to it (entrypoint_6 calls callback(id, event, a, b)), and the lifecycle sends event 3 on reset. Used by the Stony kickball / stone-ball controllers to receive kicks from the Stony state.",
+  "suggested_name": "controller_link",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::lifecycle::attach",
+    "functions": "all",
+    "what": "external controller callback slot"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "7 tiny functions, no core callees. Set/cleared through core2/1ECE0B0 (_baattach_entrypoint_2/5), reset by core2/1E72180 (entrypoint_3/4); events sent from bs/stonehead.c and from ch/collballcontrol.c / ch/stoneballcontrol.c (ball minigame controllers).",
+  "merge_with": [],
+  "rust_notes": "Replace the fn pointer with `Option<Box<dyn PlayerEventSink>>` (or a weak actor handle plus message enum).",
+  "asm_only_functions": [],
+  "new_module_reason": "A leaf under the existing lifecycle submodule; no dedicated place for externally attached controllers exists.",
+  "open_questions": "Event codes (3 = detach/reset; others from stonehead) are not named."
+ },
+ {
+  "tu": "overlays/ba/bee.c",
+  "summary": "Bee transformation stinger weapon (PlayerState+0x1C): keeps a small stack of stinger parameter sets (speed, cooldown, range), a cooldown timer, and fires stingers: aims either at a lock-on target (model bone + yaw/pitch) or along the egg-aim direction, spawns a muzzle particle and the ch/stinger projectile through chbaddiesetup.",
+  "suggested_name": "bee_stinger",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::bee",
+    "functions": "all",
+    "what": "bee form: stinger firing and cooldown"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls _chstinger_entrypoint_0, _chbaddiesetup_entrypoint_1, _baeggfire_entrypoint_3 (aim vector), _baeggcursor_entrypoint_8, func_8010D930 (1EE7080 sfx channel), particle func_800BBCB8 (1E93440), yaw/pitch getters. Callers only bs/bee.c, bs/beefly.c, bs/beemain.c (TRANSFORM_6_BEE).",
+  "merge_with": [
+   "overlays/ba/buzz.c"
+  ],
+  "rust_notes": "Parameter stack (index ++/--) -> Vec<StingerParams> push/pop; cooldown uses dt from bt_core::time.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Bee is Humba's Cloud Cuckooland form but the code checks no map id; the bee-hive multiplayer map also uses it, hence 'global'."
+ },
+ {
+  "tu": "overlays/ba/boost.c",
+  "summary": "Flight boost queue (PlayerState+0x24): up to 5 running boost countdowns plus one pending boost request; while enabled it ticks them, and a new boost is accepted only if no running boost is still within 0.25 s of its start. Shared by Banjo-Kazooie flight, Kazooie solo flight and bee flight.",
+  "suggested_name": "flight_boost",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::flight",
+    "functions": "all",
+    "what": "boost (flap) timers for flying states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Five f32 slots ticked with func_800D9078 (1EB2840 countdown). Callers: bs/bfly.c, bs/kaz/fly.c, bs/beefly.c (entrypoints 1-5 each).",
+  "merge_with": [
+   "overlays/ba/fly.c"
+  ],
+  "rust_notes": "`[f32; 5]` + `pending: Option<f32>`; size getter disappears.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/bounce.c",
+  "summary": "Player knock-back / bounce component (PlayerState+0x28): on a hit it saves gravity/terminal velocity, reads the reaction descriptor (bareact), and either launches the player on a computed ballistic arc toward a point (reaction kinds 0xE/0x10) or knocks it back away from the attacker with reaction speeds; then waits for landing/timer and restores physics. Used by every 'ow'/rebound/drone-fired state of all forms.",
+  "suggested_name": "knockback",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::collision::knockback",
+    "functions": "all",
+    "what": "hit bounce / knock-back physics and its anim timing"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls baphysics setters (gravity, terminal velocity, velocity, target yaw, set_type BA_PHYSICS_6_AIRBORN), anctrl_* on baanim's AnimCtrl, _bareact_entrypoint_1..5, func_8009F3BC (ballistic time), _batimer 6, func_8010114C message 0xA1 to the hitting actor. Called from bs/ow.c, rebound.c, kaz/ow.c, mum.c, sub.c, van.c, washer.c, snowball.c, stonehead.c, trex*, tnt.c, wim.c, ban/sack.c, drone/fired.c, beemain.c and core2/1E72EA0 (entrypoint_7).",
+  "merge_with": [
+   "overlays/ba/react.c",
+   "overlays/ba/spin.c"
+  ],
+  "rust_notes": "Mode byte (1 done / 2 knock-back / 3 arc) -> enum KnockbackMode with data; saved gravity/terminal velocity -> a guard struct restored in exit(). The anim helpers (entrypoints 5/6/9) belong next to it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/buzz.c",
+  "summary": "Bee wing buzz loop (PlayerState+0x34): one looping sfx source (sfx 0x49B) whose pitch and volume glide toward targets, with a small triangle-wave pitch wobble.",
+  "suggested_name": "bee_buzz",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::bee",
+    "functions": "all",
+    "what": "bee form: looping wing-buzz sound"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "sfx source API of core2/1E9A960 (func_800C2E04/301C/31DC pitch/3058 volume/3BDC), dt from func_800D8FF8. Only caller bs/beefly.c.",
+  "merge_with": [
+   "overlays/ba/bee.c"
+  ],
+  "rust_notes": "An owned looping sound handle plus two `approach(value, target, rate)` floats; Drop stops the sound.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/bykaz.c",
+  "summary": "Clockwork Kazooie egg fuse ('babykaz', PlayerState+0x10): when the player turns into the clockwork egg it starts a 20 s countdown (state timer 0xC) shown in HUD item 0xC9, switches music/zone (special music 0x68 or zone 4) and flags 'explode' when the timer runs out or when it is too deep under water; it also locks input/stick while the egg is launched and reports the owner player.",
+  "suggested_name": "clockwork_kazooie",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::clockwork_kazooie",
+    "functions": "all",
+    "what": "clockwork egg fuse timer, HUD and explode trigger"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800A3274 == TRANSFORM_11_CLOCKWORK; _batimer 0xC with 20.0 s; func_800D2498(0xC9, n) HUD counter (1EABAC0); func_800FC660(0x68)/func_800C77DC (music, zone music 1EA0AA0); water depth test func_800964DC - func_8009C150 > 40; baflag 0x34 + bastick/bakey locks. Callers: bs/babykaz.c, bs/firstp.c, ba/duo.c, ba/egg/setup.c, core2/1E72180, 1E72EA0.",
+  "merge_with": [],
+  "rust_notes": "Countdown -> f32 timer field on the form state; HUD and music side effects through the ui/music facades. Stored remaining time across form switches lives in player globals (1E78170 func_8009EA14/EA94).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/ckpack.c",
+  "summary": "Player backpack model ('babackpack', PlayerState+0x14): attaches a secondary model (backpack/pack variants 0x621, 0x625, 0x60A, 0x61B, 0x831, or the form model from bapreload) with its own model-point buffer and vertex instance, optional own AnimCtrl (state 7), and draws it with scale at the player's bone; also exposes the model asset id for the shadow renderer.",
+  "suggested_name": "backpack_model",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::appearance::backpack",
+    "functions": "all",
+    "what": "backpack/secondary model attach, animate and draw"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "anctrl_* and func_8008AD80 (new AnimCtrl), model renderer 1EB5E70 (func_800DE448 draw, func_800DF41C/720/738/818 render settings), 1EB57A0 model point buffer, 1ED9D70 vertex instances, func_800D674C asset cache, _bapreload_entrypoint_0. Callers: core2/1E6B900 (player model draw), core2/1E7F6A0 (shadow), bs/ban/packwhack.c, bs/breegullbash.c, bs/taxi.c.",
+  "merge_with": [
+   "overlays/ba/packctrl.c"
+  ],
+  "rust_notes": "State 0-7 -> enum BackpackModel; asset/vertex handles become owned resources with Drop instead of manual free in set_state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/cough.c",
+  "summary": "Player cough effect (PlayerState+0x44): when enabled by an interrupt it plays random cough sounds per form (Banjo 0x571-0x573, Kazooie 0x45B/0x59F, Mumbo 0x50F/0x510) at random pitch, with random gaps of 0.3-4.5 s, only while the player can act; toggles player subsystem flag 9.",
+  "suggested_name": "cough",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::effects::cough",
+    "functions": "all",
+    "what": "random cough sounds while in toxic gas"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DC0C0/func_800DC178/func_800DC298 (RNG 1EB5980), func_8009DB04 (player sfx 1E76CC0), func_800A3274 transformation switch, func_8009ADF0(self, 9, on) (+0xC4 enable flags in baphysics). Started via core2/1E72EA0 (entrypoint_4), ticked by core2/1E72180 when flag 9 is set.",
+  "merge_with": [],
+  "rust_notes": "Mode -> enum; the per-form sound table becomes a match on Transformation.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which hazard sends the cough interrupt (toxic gas areas in Grunty Industries / Terrydactyland are likely) is not checked here."
+ },
+ {
+  "tu": "overlays/ba/data.c",
+  "summary": "Per-form data tables for the shared ('drone') player states: classifies the current form/situation into one of 0x24 profiles (Banjo-Kazooie on land/in water, Banjo solo, Kazooie solo with shoes/longleg, Mumbo, every transformation, first person) and returns from ~20 static tables the animation asset + duration, sound ids and bs state ids to use for goto/bitten/bubbled/fall-die/xform/rest/look/slide states.",
+  "suggested_name": "form_profiles",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::state_machine::form_data",
+    "functions": "all",
+    "what": "form profile classification + per-profile anim/sfx/state tables"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800000/func_80800388 switch on func_800A3274 (all TRANSFORM_* ids) plus bs state class (func_8009CA70/CBDC of 1E76360), bastatetimer LONGLEG/TURBO_TALON, player_inWater, party mode; returned values feed bs_setState in ba/drone.c and ba/setup.c, and anim calls in bs/drone/*.c, bs/rest.c; sound tables used by core2/1E76CC0. entrypoint_33 maps the map in which the player is a Mumbo (e.g. MAP_171_GGM_MUMBO) to a state id.",
+  "merge_with": [],
+  "rust_notes": "Profiles -> `enum FormProfile`; the D_808010C8..D_80802648 tables become const arrays indexed by it (or match arms). Many out-pointer getters become functions returning tuples/structs.",
+  "asm_only_functions": [],
+  "new_module_reason": "Static per-form tables for the shared states; a leaf under state_machine because most outputs are state ids and state animations.",
+  "open_questions": "Tables are data-only in the assembled source (contents not inspected); names of the 0x24 profile values are inferred from the branches."
+ },
+ {
+  "tu": "overlays/ba/deathmatch.c",
+  "summary": "Multiplayer first-person shoot-out egg ammo (PlayerState+0x158, allocated only when the map has flag 0x40): ammo and max per egg type (8), current egg with cycling to the next type that has ammo, timed 'unlimited' mode (timer 0xD), pickup messages, HUD egg via gcegg/music track, plus setters used by the fpsgame controller and multiscore HUD.",
+  "suggested_name": "deathmatch_ammo",
+  "world": "multiplayer",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::deathmatch_ammo",
+    "functions": "all",
+    "what": "per-player egg ammo/selection in multiplayer FPS"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Allocated in entrypoint_1 if func_800EA068(0x40) (map flag also used by basetup for MP maps 0x182/0x188); func_800FC6B0(_gcegg_entrypoint_2(egg)); messages func_80101238(0x72)/func_80101180(0x1CD,0x76). Callers: core2/1E72180 (init/free/update), 1E72EA0, bs/firstp.c, ch/fpsgame.c, su/multiscore.c.",
+  "merge_with": [],
+  "rust_notes": "Optional component `Option<DeathmatchAmmo>` with `[i16; 8]` ammo and max arrays; the cycling table D_80800550 becomes a const next-egg array.",
+  "asm_only_functions": [],
+  "new_module_reason": "Player-side multiplayer ammo; kept with abilities (egg ammo) instead of the minigame module because it is a PlayerState block.",
+  "open_questions": "Should it move to subsystems::minigame::fps together with ch/fpsgame.c and su/multiscore.c? Depends on how those are mapped."
+ },
+ {
+  "tu": "overlays/ba/dialog.c",
+  "summary": "Player-started dialog helper: starts a dialog at the player's position with callbacks that, on close, deliver interrupt 0x81 to the player, and a 'once per game flag' variant that sets the flag when the dialog actually started. Used by the statue state.",
+  "suggested_name": "player_dialog",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog",
+    "functions": "all",
+    "what": "start dialog from a player state, interrupt on close"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C0534 (dialog front-end in core2/1E99980) with _badialog_entrypoint_0/1/2 as callbacks; func_8009AD20/AD2C/func_8009E7C8(…,0x81) interrupt send (1E72EA0/1E77A20); func_800DA298/func_800DA3B8 game flags. Only caller bs/statue.c.",
+  "merge_with": [
+   "core2/1E99980.c"
+  ],
+  "rust_notes": "Callbacks become a closure or a `DialogListener` impl that queues `Interrupt::DialogClosed`.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/drone.c",
+  "summary": "Player 'drone' controller (PlayerState+0x54, BK's badrone): requests to put the player into externally driven shared states (goto a point/along a path, bitten, bubbled, fall-die, xform, vanish, look, wait-for-clockwork, etc.), stores their parameters (target position, duration/speed, callback) and picks the form-specific bs state through badata; also queries such as 'is in drone mode X'.",
+  "suggested_name": "drone",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::state_machine::drone",
+    "functions": "all",
+    "what": "external state requests (goto/bitten/xform/...) and their parameters"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "bs_setState(_badata_entrypoint_21/22/23(self)), _bamovegoto_entrypoint_12, baphysics type check 0xC; called from core2/1ECE0B0 (api: goto requests), 1E72EA0 (interrupt handlers), 1E78BF0, 1E66990, ba/duo.c, ba/setup.c, ba/fpctrl.c and ~35 bs overlays (idle states call entrypoint_24/25 for 'return to idle').",
+  "merge_with": [
+   "overlays/ba/dronemem.c"
+  ],
+  "rust_notes": "The mode byte + parameter fields become `enum DroneRequest { Goto{target, duration, speed}, Bitten(..), ... }`; the callback slot (+0x1C/+0x20) becomes a boxed closure.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/dronemem.c",
+  "summary": "Per-state heap scratch slot at PlayerState+0x18C for the drone transformation ('xform') state: alloc/free on demand, reset by the lifecycle.",
+  "suggested_name": "drone_state_memory",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::state_machine::drone",
+    "functions": "all",
+    "what": "scratch memory for drone xform state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "heap_alloc/heap_free only; alloc/free from bs/drone/xform.c, reset (entrypoints 2/3) from core2/1E72180.",
+  "merge_with": [
+   "overlays/ba/drone.c"
+  ],
+  "rust_notes": "Disappears: the xform state's data becomes a field of its state enum variant.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/duo.c",
+  "summary": "Banjo/Kazooie 'duo' (split-up and partner) controller (PlayerState+0x58): split-up pad state machine (1 normal, 2 split, 3 can-rejoin, 4 rejoining), rejoin handling with camera handover and partner despawn, and the helpers that spawn/hand over a second controlled player when changing to Mumbo, Clockwork Kazooie, statue/Stony, Kazooie-torpedo or other partner situations (sets transformation, state, position, yaw, camera, health, restart point).",
+  "suggested_name": "duo",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::party::duo",
+    "functions": "all",
+    "what": "split-up/rejoin and partner-player spawning"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Uses the party/roster API of core2/1ECE0B0 and 1ED2190 (func_800F6224 partner index, func_800F8128/8EE4/911C/9098/90EC), func_801100E4 camera handover (1EE92B0), func_800A3410 set transformation, bs_setState(0x69/0x6A/0x139/0x136/0xE5/0xF9/0x153/0xBA), _bababykaz/_bakaztorpedo/_bsfirstp/_bsstatue entrypoints, _sudialog_entrypoint_0, _surestart_entrypoint_0. Callers: core2/1E66990, 1E72180, 1E72EA0, 1ECE0B0, bs/splitup.c, bs/wim.c, bs/kaz/*.c.",
+  "merge_with": [],
+  "rust_notes": "Mode -> enum DuoMode; each 'spawn partner as X' helper becomes a method on Party taking a Transformation. Keep the exact order of roster calls; they decide camera and control ownership.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/dust.c",
+  "summary": "Player dust/smoke puff effects (PlayerState+0x5C): spawns fx dl-smoke particles behind the feet while running/skidding (alternating left/right, timer 8), landing rings (8 or 2x6 puffs), slide dust and generic puffs with configurable velocity/scale/alpha.",
+  "suggested_name": "dust",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::effects::dust",
+    "functions": "all",
+    "what": "footstep/landing/slide dust particles"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_fxdlsmoke_entrypoint_0 to get an emitter, emitter setters of core2/1E93440 (func_800BA930/BA450/BA7C4/BA7FC/BA8F8/BA5BC/BA22C), RNG, yaw_get. Called from core2/1E72180 and ~25 bs overlays (walk, turn, crouch, die, splat, fly, bbuster, bbilldrill, drone/slide, ...).",
+  "merge_with": [],
+  "rust_notes": "Thin wrappers over the particle API; the mode/side counters are a small struct.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/egg/aim.c",
+  "summary": "First-person egg aiming: moves the screen cursor toward the stick position with frame-rate independent smoothing, turns the first-person camera when the cursor hits the screen edge zone, and fires the selected egg on B press (hold for golden/auto eggs) through bafire.",
+  "suggested_name": "egg_aim",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::aim",
+    "functions": "all",
+    "what": "first-person cursor aim and fire trigger"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "bastick_getX/Y, _baeggcursor_entrypoint_3/7/10, _baeggfire_entrypoint_4..7, _ncba1p_entrypoint_7/8 (first-person camera mode), _bafpctrl_entrypoint_1..3, _bsdronelook_entrypoint_2 (pitch clamp), func_80094510 current egg (1E6B900), bakey_pressed/held(1). Only caller ba/fpctrl.c.",
+  "merge_with": [],
+  "rust_notes": "Smoothing loop runs `frames*5` fixed substeps; keep that for equivalence. Screen constants (152x114 centre, 78..226 / 61..167 edge zone) are in N64 320x240 space.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/egg/cursor.c",
+  "summary": "Egg aiming cursor (PlayerState+0x68): cursor position, mode (0 off ... 5), blink/alpha and scale state; per frame it draws the crosshair sprite (asset 0x64E) for the local viewport through the sprite renderer and handles mode changes when firing/leaving aim.",
+  "suggested_name": "egg_cursor",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::cursor",
+    "functions": "all",
+    "what": "crosshair state and drawing"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Sprite renderer 1EBB4F0 (func_800E2434/24CC/253C/257C/30E0), func_800D674C asset 0x64E, viewport checks func_800A89F8/func_800A4C68/func_800A9C98. Callers: core2/1E72180 (init and per-frame entrypoint_11 when +0xC4 flag 8 is set), ba/egg/aim.c, ba/egg/fire.c, ba/fpctrl.c, ba/bee.c, ba/sub.c, ba/washer.c, bs/firstp.c.",
+  "merge_with": [],
+  "rust_notes": "The draw part should call bt_render::sprite through the HUD layer; mode -> enum CursorMode.",
+  "asm_only_functions": [
+   "baeggcursor_entrypoint_11"
+  ],
+  "new_module_reason": "",
+  "open_questions": "baeggcursor_entrypoint_11 (asm only) is the per-frame update called from core2/1E72180 when player flag 8 is on; probably the blink/scale animation of the cursor. Confirm when decompiled. Whether the drawing (entrypoint_1) should go to subsystems::ui instead."
+ },
+ {
+  "tu": "overlays/ba/egg/fire.c",
+  "summary": "Egg firing logic (PlayerState+0x6C): fire-rate state machine per egg type (cooldowns 0.15-0.5 s, burst counts), shot queue with delayed follow-up shots via timed callbacks, computes the shot ray from the cursor through the camera (screen-to-world), spawns the egg via baeggsetup, plays the shot sound and counts usage.",
+  "suggested_name": "egg_fire",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::fire",
+    "functions": "all",
+    "what": "egg shot cadence and aim ray"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C5008/func_800C4E58 (screen<->world, 1E9E480), func_800C9DE4 timed callback (1EA1DA0), func_800944E0/F8/94510 egg ammo/selection (1E6B900), _baeggsetup_entrypoint_6/8/10, func_800C6DA0(0x43) ability-used flag, func_8009E0AC. Callers: ba/egg/aim.c, ba/bee.c, ba/fly.c, ba/sub.c, ba/washer.c, core2/1E6B900.",
+  "merge_with": [],
+  "rust_notes": "Mode 1-4 -> enum; the timed-callback queue (func_800C9DE4 with player index) becomes scheduled closures or explicit timers in the struct.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/egg/setup.c",
+  "summary": "Egg projectile spawning (PlayerState+0x70): stores spawn position/velocity and egg type, then (deferred through chbaddiesetup) spawns the right egg actor (normal, fire, ice, grenade, clockwork, proximity, golden); variants for eggs shot from the beak (egghead), laid from the rear (eggass) and first person; plus the shot/lay sounds per egg type.",
+  "suggested_name": "egg_spawn",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::spawn",
+    "functions": "all",
+    "what": "egg actor spawn and shot sounds"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_cheggnormal/_cheggfire/_cheggice/_chegggrenade/_cheggclockwork/_cheggproximity/_chegggolden entrypoints, _chbaddiesetup_entrypoint_1 (deferred spawn), _bababykaz_entrypoint_13 for clockwork, func_8010D930 + func_800C4B64/70/7C sfx. Callers: ba/egg/fire.c, bs/beggass.c, bs/begghead.c, bs/kaz/eggass.c, bs/kaz/egghead.c, bs/firstp.c.",
+  "merge_with": [],
+  "rust_notes": "Egg type byte -> enum EggKind with a match to the spawn fn; the deferred spawn via chbaddiesetup becomes a spawn command queue.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/flameline.c",
+  "summary": "Flame-thrower beam (PlayerState+0x84): origin/direction/length of the flame, particle emitters along the line (flame sprites, end burst), a dynamic point light that follows the flame, a looping sfx whose volume follows length, and area damage (attack 0x26D) at three points along the beam.",
+  "suggested_name": "flame_beam",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::flamethrower",
+    "functions": "all",
+    "what": "flame beam particles, light, sound and damage"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Particle manager/emitters (1E8DFA0 func_800B53A4/5450/5534, 1E93440), point lights in core2/1EA1DA0 (func_800C8A98/8B84/8CB8/8E54/8E84/8F64/8FE0), sfx 1E9A960, func_8008EEC4 area attack (1E68670), func_800BF8E4 (map model, light budget). Only caller ba/flamethrower.c.",
+  "merge_with": [
+   "overlays/ba/flamethrower.c"
+  ],
+  "rust_notes": "Owned emitter/light/sfx handles with Drop; the 7- and 2x2-point sampling along the line is pure geometry.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/flamethrower.c",
+  "summary": "Flame-thrower controller (PlayerState+0x88): state machine off / start / firing / stopping, flame length ramps toward a target (0, 150, 300) and is fed each frame with origin and direction from a caller-supplied callback, driving baflameline. Used by the Banjo-Kazooie and Kazooie-solo flamethrower states (Dragon Kazooie).",
+  "suggested_name": "flamethrower",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::flamethrower",
+    "functions": "all",
+    "what": "flame-thrower state and length ramp"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only calls _baflameline_entrypoint_1..7 and func_800F15F8 (approach). Callers bs/bkflamethrower.c and bs/kaz/flamethrower.c.",
+  "merge_with": [
+   "overlays/ba/flameline.c"
+  ],
+  "rust_notes": "Callback for origin/direction (+0x0) -> closure or trait method of the calling state; states -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/fly.c",
+  "summary": "Shared flight helpers (PlayerState+0x8C) for Banjo-Kazooie flight, Kazooie flight, bee flight and Kazooie glide: aim vector for shooting while flying, height-dependent gravity/terminal-velocity/speed curves near the flight ceiling, stick to roll/yaw/pitch mapping, take-off and crash/bounce launches with camera shake, rumble and fly-camera setup, landing/state exits, red-feather check (unlimited in the Balloon Burst maps WW 0xE4 and MP 0x17B) and the first-person look toggle.",
+  "suggested_name": "flight",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::flight",
+    "functions": "all",
+    "what": "flight physics curves, controls and transitions"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map checks func_800EA05C() == MAP_E4_WW_BALLOON_BURST / MAP_17B_MP_BALLOONS; _suinv_entrypoint_0(..., 0x46) inventory (red feathers); baphysics setters, yaw/baroll/pitch, func_800E1610 camera shake, _bamotor_entrypoint_1, _ncbafly_entrypoint_4 (fly camera mode), _bafpctrl_entrypoint_*; looping sfx handle at +9. Callers bs/bfly.c, bs/kaz/fly.c, bs/beefly.c, bs/kaz/glide.c.",
+  "merge_with": [
+   "overlays/ba/boost.c"
+  ],
+  "rust_notes": "Many free functions taking PlayerState become methods of a FlightController shared by the flying states (trait default methods also fit).",
+  "asm_only_functions": [
+   "bafly_entrypoint_11"
+  ],
+  "new_module_reason": "",
+  "open_questions": "bafly_entrypoint_11 (asm only) is called every frame by bs/bfly.c, bs/kaz/fly.c, bs/kaz/glide.c and bs/beefly.c right after the yaw/roll (entrypoint_9) and pitch (entrypoint_10) updates; most likely it applies pitch/yaw to the flight velocity or updates the flight sfx. Classified with the TU by position and callers."
+ },
+ {
+  "tu": "overlays/ba/fpctrl.c",
+  "summary": "First-person view controller (PlayerState+0x90): off / available / active modes, C-up toggle into first-person look with camera mode 1p, stick look with pitch clamp, zoom (field of view 5.2-40 deg via buttons, gated by an ability), switching into the egg-aim sub-mode (cursor + fire) and back, and exit conditions (water, buttons, flags).",
+  "suggested_name": "first_person",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::first_person",
+    "functions": "all",
+    "what": "first-person look/zoom/egg-aim mode controller"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_ncba1p_entrypoint_6..12 (camera mode overlays/nc/ba/1p.c), func_800C51A4 FOV (1E9E480), _baeggaim_entrypoint_1..3, _baeggcursor_entrypoint_2/6, func_800C6E38 ability checks (0x16, 0x1B, 0x1F, 0x2B), func_80110BF0/0C2C camera controller, _badrone_entrypoint_33, _plcamera_entrypoint_0. Callers: core2/1E66990, 1E6B900, 1E72180, 1E72EA0, 1ECE0B0, ba/egg/aim.c, ba/fly.c, ba/spin.c, ba/swim.c and many bs overlays (bfly, kaz/fly, kaz/torpedo, sub, ride, drone/look...).",
+  "merge_with": [],
+  "rust_notes": "Mode and sub-mode -> enums; the hard link to camera mode ncba1p becomes a call into subsystems::camera::modes::first_person.",
+  "asm_only_functions": [],
+  "new_module_reason": "No existing leaf for the first-person mode; abilities fits because it is gated by learned abilities and drives egg aiming.",
+  "open_questions": "Ability ids 0x16/0x1B/0x1F/0x2B are not named (0x2B looks like the zoom ability)."
+ },
+ {
+  "tu": "overlays/ba/hitspline.c",
+  "summary": "Collision mode 10 ('hit spline') provider for the player collision component: sweeps a sphere from the player's centre, and if it hits geometry pushes the player position out along the hit normal.",
+  "suggested_name": "hit_spline_collision",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::collision",
+    "functions": "all",
+    "what": "collision mode 10 sphere push-out"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only called from core2/1E6F080.c (player collision, which lists mode 10 'hit-spline'); uses func_80095870/9588C (radius/height and collision flags of 1E6F080), func_800C6C94 and func_800FAB50 (collision dispatch 1EA0210 / sphere test), position set func_8009C0F8/C21C.",
+  "merge_with": [
+   "core2/1E6F080.c"
+  ],
+  "rust_notes": "One arm of the CollisionMode match in the player collision module; entrypoints 1/2 are empty enter/exit hooks.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/hold.c",
+  "summary": "Carried-object component ('bahold', PlayerState+0x9C): holds the actor the player carries plus a vertical/forward offset; each frame it moves the held actor to the player's carry bone with the player's yaw, and sets/clears player flag 0xE (carrying).",
+  "suggested_name": "carry",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::carry",
+    "functions": "all",
+    "what": "position the carried actor each frame"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80106790 (actor array lookup 1EDFED0) writes the actor's position/yaw; func_80092D44 bone position (1E6B900), func_8009ADF0(self, 0xE, on). Callers: core2/1E68670 (pick-up/spawn held actor), 1E72180, 1E72EA0, 1ECE0B0, bs/carry.c, bs/throw.c.",
+  "merge_with": [],
+  "rust_notes": "Held actor as an actor handle (Option<ActorId>) instead of a raw pointer; the bitfield write into the actor struct becomes a method on the actor.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "May be merged into the abilities leaf that receives the hold part of core2/1E68670.c."
+ },
+ {
+  "tu": "overlays/ba/invisible.c",
+  "summary": "Player invisibility/cloak effect (PlayerState+0xA8): two fade channels (player and second part) with states visible / fading in / invisible / fading out / forced alpha; while invisible the alpha rises with movement speed and turn rate, ends with timer 9 and plays the on/off sounds (0x65E/0x65D). Also a helper that sorts player pointers by distance to a point.",
+  "suggested_name": "invisibility",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::appearance::invisibility",
+    "functions": "all",
+    "what": "alpha fade cloak driven by speed/turning"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "bastatetimer 9, func_8009DBF0 sfx 0x65E/0x65D, func_8009BC08 velocity, yaw_get; alpha read by core2/1E6B900 (entrypoint_2), started by core2/1E72EA0 (entrypoint_5 = interrupt with duration), updated by core2/1E72180 when +0xC4 flag 0xC is set; also used by bs/firstp.c and ch/fpsgame.c (multiplayer shooter).",
+  "merge_with": [],
+  "rust_notes": "Two-element array of fade channels -> [FadeChannel; 2]; the player sort (entrypoint_9) is a generic sort_by_key and belongs to the roster API rather than here.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which game feature grants invisibility in single player (interrupt source) is not confirmed; entrypoint_9 (sort players by distance) looks misplaced in this TU."
+ },
+ {
+  "tu": "overlays/ba/kaztorpedo.c",
+  "summary": "Talon Torpedo state data (PlayerState+0xB0): velocity, speed (default 20), flags, a sfx handle and timers for Kazooie launched as an underwater torpedo; setters/getters for the torpedo state and the speed saved into player globals on exit.",
+  "suggested_name": "talon_torpedo",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::talon_torpedo",
+    "functions": "all",
+    "what": "torpedo speed/velocity/sfx state"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_8009EA08/func_8009EA88 (player globals 1E78170, saved speed), func_8009D454 sfx (1E76CC0), func_800C2FDC sfx free. Callers bs/kaz/torpedo.c (entrypoints 1-8) and ba/duo.c (entrypoint_3 when Kazooie is spawned as torpedo).",
+  "merge_with": [],
+  "rust_notes": "Plain struct owned by the torpedo state.",
+  "asm_only_functions": [
+   "bakaztorpedo_entrypoint_8"
+  ],
+  "new_module_reason": "",
+  "open_questions": "bakaztorpedo_entrypoint_8 (asm only) is called every frame by bs/kaz/torpedo.c (func_8080076C_bskaztorpedo); probably the per-frame steering/speed update of the torpedo. Classified by caller."
+ },
+ {
+  "tu": "overlays/ba/motor.c",
+  "summary": "Rumble ('motor') per player: maps a player to its controller index and forwards rumble start/pulse/stop requests to the controller pak rumble code.",
+  "suggested_name": "rumble",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::input::rumble",
+    "functions": "all",
+    "what": "player-indexed rumble requests"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "bakey_getControllerIndex + func_80018820/187B4/187E8/18854 of core1/1E2F380 (its rumble part maps to bt_input::controller). Callers: core2/1E67DA0, 1ECE0B0, ba/fly.c, ba/shake.c and many bs overlays (die, bbuster, crashout, trex*, firstp, ...).",
+  "merge_with": [],
+  "rust_notes": "One-line wrappers: `player.controller().rumble(..)`. Can disappear into bt_input::controller if player input owns the controller handle.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/move/goto.c",
+  "summary": "Physics type 0xC 'goto' mover for baphysics: moves the player from a start to a target position either by timed interpolation (optional easing and per-frame callbacks) or at constant speed with optional gravity, and reports arrival. Used by drone goto/bitten/jump, split-up, torpedo and TNT states.",
+  "suggested_name": "move_goto",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::modes::goto",
+    "functions": "all",
+    "what": "scripted move-to-point physics mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Fields at baphysics block +0x54..+0x80; baphysics_set_type(0xC), baphysics_set_target_horizontal_velocity, func_800F1214 lerp, func_800F10B4. Called from core2/baphysics.c (enter/update/exit), ba/drone.c, bs/drone/bitten.c, goto.c, jump.c, bs/kaz/torpedo.c, bs/splitup.c, bs/tnt.c.",
+  "merge_with": [],
+  "rust_notes": "One variant of `enum PhysicsMode`; the easing (+0x80) and per-step (+0x7C) callbacks become closures.",
+  "asm_only_functions": [],
+  "new_module_reason": "movement::modes::* is a new leaf group for the overlay-provided physics types of baphysics (goto, ledge, thrust, spline, hover).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/move/hover.c",
+  "summary": "Physics hover mover for baphysics: springs the player toward a hover anchor with clamped acceleration per axis and integrates position; plus setters for the anchor used by the taxi state.",
+  "suggested_name": "move_hover",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::modes::hover",
+    "functions": "all",
+    "what": "hover-at-point physics mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Fields +0xAC/+0xB8 of the baphysics block; func_800F10B4 / func_800F15F8 approach, func_800EF174 integrate. Called from core2/baphysics.c (enter/update) and bs/taxi.c (anchor set).",
+  "merge_with": [],
+  "rust_notes": "Variant of PhysicsMode.",
+  "asm_only_functions": [],
+  "new_module_reason": "See overlays/ba/move/goto.c (movement::modes group).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/move/ledge.c",
+  "summary": "Physics ledge mover for baphysics: integrates position from velocity while hanging on a ledge.",
+  "suggested_name": "move_ledge",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::modes::ledge",
+    "functions": "all",
+    "what": "ledge-hang physics integration"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "4 functions; func_8009BC08/BB24/B98C (baphysics position/velocity), func_800D8FF8 dt. Only caller core2/baphysics.c.",
+  "merge_with": [],
+  "rust_notes": "Trivial PhysicsMode variant; could be folded into movement.",
+  "asm_only_functions": [],
+  "new_module_reason": "See overlays/ba/move/goto.c (movement::modes group).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/move/spline.c",
+  "summary": "Physics type 0x12 spline mover for baphysics: snaps the player to a spline path (claw-clamber walls), moves along it with the stick (forward/backward, end flags), or approaches its start point first, and exposes progress/end queries.",
+  "suggested_name": "move_spline",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::modes::spline",
+    "functions": "all",
+    "what": "spline-following physics mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Spline path API of core2/1EA1270 (func_800C7A68 point at t, func_800C7FD4 advance, func_800C82CC nearest t, func_800C810C tangent), func_800D7520 path lookup (1EAF950), bastick angles. Callers core2/baphysics.c, ba/shoessuck.c, bs/btrot.c, bs/kaz/shoessuckspline.c.",
+  "merge_with": [],
+  "rust_notes": "Variant of PhysicsMode holding a path handle and t; the end flags become methods.",
+  "asm_only_functions": [],
+  "new_module_reason": "See overlays/ba/move/goto.c (movement::modes group).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/move/thrust.c",
+  "summary": "Physics thrust mover for baphysics: velocity steered by yaw/pitch with drag factor and gravity floor, integrated each frame; used by the submarine and Talon Torpedo states (and read by their camera modes).",
+  "suggested_name": "move_thrust",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::movement::modes::thrust",
+    "functions": "all",
+    "what": "underwater thrust physics mode"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800EF4E4 (direction from pitch+yaw), func_8009BFCC pitch, yaw_get; fields +0x84..+0x94 of baphysics. Callers core2/baphysics.c, bs/sub.c, bs/kaz/torpedo.c, nc/ba/sub.c, nc/ba/kaztorp.c.",
+  "merge_with": [],
+  "rust_notes": "Variant of PhysicsMode.",
+  "asm_only_functions": [],
+  "new_module_reason": "See overlays/ba/move/goto.c (movement::modes group).",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/mum.c",
+  "summary": "Mumbo wand effect (PlayerState+0xD0): while its intensity is non-zero it emits a sparkle particle stream between two model bones of Mumbo's wand, with emission count from the intensity; toggled by the Mumbo state and set by the Mumbo attack.",
+  "suggested_name": "mumbo_wand",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::mumbo",
+    "functions": "all",
+    "what": "wand sparkle particles"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800B5BE4(0xD) emitter slot (1E8F430), func_80092C48/2C6C bone positions (1E6B900), func_800BA994/BABB8/BA22C emitter API, func_8009ADF0(self, 5, on). Callers: core2/1E72180 (update when flag 5), bs/mum.c, bs/mum/attack.c.",
+  "merge_with": [],
+  "rust_notes": "Small particle helper on the Mumbo form.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact visual (wand glow vs. spell sparkle) not checked against the game; ba/wandglow.c may be related."
+ },
+ {
+  "tu": "overlays/ba/packctrl.c",
+  "summary": "Backpack pose control (PlayerState+0xD8): sets the backpack bone override mode (none / various swing settings with spring constants and offset) for walking, swimming, climbing, ledge, split-up and taxi states, and scales the backpack up (1.7, 1.7, 2.6) while something rides in it (Taxi Pack).",
+  "suggested_name": "backpack_pose",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::appearance::backpack",
+    "functions": "all",
+    "what": "backpack bone spring/scale settings"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80098480/8494/84CC/84F0 (bone overrides in core2/1E71B00), func_8009EA58/EADC (player globals: taxi-pack occupied). Callers: core2/1E66990, 1E72180, 1ECE0B0, ba/duo.c, bs/taxi.c, bs/walk.c, swim.c, ban/swim.c, climb.c, ledge.c, splitup.c, crouch.c.",
+  "merge_with": [
+   "overlays/ba/ckpack.c"
+  ],
+  "rust_notes": "Mode 0-5 -> enum with const spring parameters.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/preload.c",
+  "summary": "Player model selection tables: returns the model asset id (and variant flag) for a form/model slot, with per-player-index variants in multiplayer and special cases (e.g. Banjo solo model 0x83A vs 0x61C depending on a global, first-person models 0x60E, default 0x607).",
+  "suggested_name": "model_select",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::appearance",
+    "functions": "all",
+    "what": "model asset id selection per form"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Tables D_808002A0..D_80800320; func_800D3948 (session game mode), func_800EA068(0x20) map flag, func_800A940C (player view slot), func_8009EA2C (player global). Callers: core2/1E6B900 (player model component), core2/1E7F6A0 (shadow), ba/ckpack.c, bs/firstp.c.",
+  "merge_with": [
+   "core2/1E6B900.c"
+  ],
+  "rust_notes": "Const tables + a match; part of the model selection of the player model component.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The name 'preload' suggests it was also used to preload assets; only the selection logic is in this TU."
+ },
+ {
+  "tu": "overlays/ba/pulse.c",
+  "summary": "Oscillating pulse timer (PlayerState+0xE8): a value that ramps up and down between 0 and a period, plus a normalised 0..1 getter; used only by the Detonator (TNT) state, probably for its blinking fuse.",
+  "suggested_name": "detonator_pulse",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::detonator",
+    "functions": "all",
+    "what": "blinking pulse timer of the Detonator form"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Pure maths (func_800F10B4, func_800F13C4 fmod, dt). Only caller bs/tnt.c (the Detonator, Humba's Glitter Gulch Mine transformation, TRANSFORM_F_DETONATOR).",
+  "merge_with": [],
+  "rust_notes": "A tiny ping-pong timer; could be a generic helper in bt_core::time.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "world set from the Detonator being the GGM transformation; the code checks no map id."
+ },
+ {
+  "tu": "overlays/ba/react.c",
+  "summary": "Hit-reaction descriptor lookup (PlayerState+0xEC): finds the reaction entry for a hit kind in a static table and exposes its fields (reaction class, vertical speed, horizontal speed, gravity) to the knock-back/spin code and to the trot, torpedo and Wumba-washer states.",
+  "suggested_name": "hit_reaction",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::collision::knockback",
+    "functions": "all",
+    "what": "reaction table for hit kinds"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Static table D_808000B0 of 16-byte entries {id, class, f32 x3}; callers ba/bounce.c, ba/spin.c, bs/btrot.c, bs/kaz/torpedo.c, bs/wim.c.",
+  "merge_with": [
+   "overlays/ba/bounce.c",
+   "overlays/ba/spin.c"
+  ],
+  "rust_notes": "Const array of `Reaction { kind, class, v_speed, h_speed, gravity }` and a lookup by kind.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/setup.c",
+  "summary": "Player spawn on map entry: chooses the transformation for the map (forced forms on multiplayer maps 0x182/0x188 and others), finds the entrance marker (cube search for prop 0x52+n or a deathmatch spawn point), places the player, sets yaw, restores shoe/state timers and the initial bs state, handles split-up/partner cases and a few map-specific fixes (CCL 0x136/0x13A with flag 0x327, TDL 0x112/0x116 small T-rex height probe).",
+  "suggested_name": "player_spawn",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::lifecycle::spawn",
+    "functions": "all",
+    "what": "place player and pick initial form/state on map load"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800EA05C/func_800EA090 map and entrance ids, _gccubesearch_entrypoint_14, _gemarkersDll_entrypoint_1, _gspropctrl_entrypoint_11..13, _sudeathmatch_entrypoint_0, _glcutDll_entrypoint_1, _plcamera_entrypoint_13, party API of 1ED2190, player globals 1E78170 (saved state timers/form), bs_setState(_badata_entrypoint_33/35). Callers: core2/1ECE0B0 (entrypoint_2) and core2/1E72180 (empty hooks 3/4).",
+  "merge_with": [],
+  "rust_notes": "Becomes `Player::spawn(map, entrance)`; the map-specific cases should be data (table keyed by map id) rather than inline ifs. Keep the order: transformation, model, position, yaw, state.",
+  "asm_only_functions": [],
+  "new_module_reason": "Leaf under lifecycle; spawn placement is player-side, the entrance data stays in world::transit.",
+  "open_questions": "Could also be split: entrance lookup to bt_game::world::transit, player placement to lifecycle. Meaning of flag 0x327 and of the CCL/TDL special cases is unknown."
+ },
+ {
+  "tu": "overlays/ba/shake.c",
+  "summary": "Impact shake presets: starts a camera shake at the player's position with a strength/duration preset and optionally the matching rumble.",
+  "suggested_name": "impact_shake",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::effects::impact_shake",
+    "functions": "all",
+    "what": "camera shake + rumble presets"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800E1610 (camera shake pool, core2/1EBAA10), _bamotor_entrypoint_1, preset tables D_80800100/D_8080013C. Callers: core2/1E7BFA0, ba/sudie.c, bs/splat.c, bs/tnt.c, bs/bbuster.c, bs/bbilldrill.c, bs/breegullbash.c, bs/drone/bitten.c.",
+  "merge_with": [],
+  "rust_notes": "Two const tables and two thin functions.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/shoes.c",
+  "summary": "Special shoes (PlayerState+0x10C): turbo trainers, springy step shoes and claw clamber boots (flags 0x10/0x37/0x38) with mode none/available/active, duration timer 3 with alarm beeps and the end sound, model swap of the feet, music change while active (special track 0x2B or zone music 3/5/6), callbacks on mode change and particle puffs for spring jumps and running.",
+  "suggested_name": "shoes",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::shoes",
+    "functions": "all",
+    "what": "shoe power-ups: timer, music, feet model, effects"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "baflag 0x10/0x37/0x38, bastatetimer 3, _baalarm_new/_free/_entrypoint_3, func_800A0DB8 (feet model, 1E79FD0), func_800C77DC zone music / func_800FC660 special track, func_8009DE38 sfx 0x3EB/0x459D, particles 1E93440. Callers: core2/1E66990, 1E72180, 1E72EA0, 1E7BFA0, 1ECD170, 1ECE0B0, ba/duo.c, ba/setup.c, ba/shoessuck.c, bs/btrot.c, bs/kaz.c, bs/kaz/*.c.",
+  "merge_with": [
+   "overlays/ba/shoessuck.c"
+  ],
+  "rust_notes": "Mode -> enum Shoes { None, Available, Turbo, Springy, ClawClamber }; the mode-change callback (+0x8) becomes an observer.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/shoessuck.c",
+  "summary": "Claw clamber boots wall attach: probes 8 directions for steep walls, finds claw-clamber markers (props 0x16B-0x16D) and their spline, snaps the player onto it (physics type 0x12 via bamovespline) and orients pitch/roll/yaw to the wall normal.",
+  "suggested_name": "claw_clamber",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::shoes",
+    "functions": "all",
+    "what": "claw clamber boots wall detection and orientation"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800C6A7C ray tests (collision dispatch 1EA0210), _gccubesearch_entrypoint_1/5, _gspropctrl_entrypoint_11, _glsplinefind_entrypoint_3, func_800C7A68/82CC spline API, _bamovespline_entrypoint_0/4/7/8/9, _bashoes_entrypoint_9/10/11. Callers bs/btrot.c and bs/kaz/shoessuckspline.c.",
+  "merge_with": [
+   "overlays/ba/shoes.c"
+  ],
+  "rust_notes": "Keep the 8-direction probe table as const data; orientation maths is pure.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/snowll.c",
+  "summary": "Snowball transformation (PlayerState+0x110): size grows/shrinks with the form's health level (table per level for collision radius/height and camera distance), roll sound and wobble when size changes, music track 0x1C while rolling fast, snow particle puffs and splat effect, plus getters for size used by the model and HUD.",
+  "suggested_name": "snowball",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::snowball",
+    "functions": "all",
+    "what": "snowball form size, roll state and effects"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800A1718 (health/size level, 1E7AB30), func_800959C8/5990C (collision size, 1E6F080), func_800A4D6C camera, _bawobble_entrypoint_1..7, func_800FC660/FC74C(0x1C) special music, particles 1E8F430/1E93440, func_8009DB04 sfx 0x65A/0x65B. Callers bs/snowball.c, core2/1E7BFA0, core2/1ECE0B0 (TRANSFORM_2_SNOWBALL is Humba's Hailfire Peaks form).",
+  "merge_with": [],
+  "rust_notes": "Size table -> const array indexed by size level; roll state -> enum.",
+  "asm_only_functions": [
+   "func_808007CC_basnowball",
+   "basnowball_entrypoint_12"
+  ],
+  "new_module_reason": "",
+  "open_questions": "basnowball_entrypoint_12 (asm only) is called every frame at the end of the bs/snowball.c update; likely the size/roll update that calls func_808001B8 and the particle helpers. func_808007CC_basnowball (asm only) sits between the two particle helpers and is probably another snow particle/trail spawner (no direct caller known)."
+ },
+ {
+  "tu": "overlays/ba/spin.c",
+  "summary": "Spin-out reaction: when a vehicle-like form is hit it reads the reaction, turns toward the attacker, sets knock-back velocity and spins the model N full turns over 1.5 s (timer 0xB), with first-person camera handling; used by sub, washer, snowball, Stony, torpedo and Wumba (wim) states.",
+  "suggested_name": "spin_out",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::collision::knockback",
+    "functions": "all",
+    "what": "spin-out hit reaction"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_bareact_entrypoint_1/4, baanim_playForDuration_once, yaw/baroll/pitch setters, baphysics velocity setters, _batimer 0xB, func_8009328C model yaw, _bafpctrl_entrypoint_4 + _ncba1p_entrypoint_4. Callers bs/sub.c, washer.c, snowball.c, stonehead.c, kaz/torpedo.c, wim.c.",
+  "merge_with": [
+   "overlays/ba/bounce.c",
+   "overlays/ba/react.c"
+  ],
+  "rust_notes": "Enter/update returning 1/2 maps to a state-like `SpinOut::update() -> Running|Done`.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/squash.c",
+  "summary": "Player squash-and-stretch (PlayerState+0x11C): when crushed (interrupt) the model is flattened for 5 s via per-bone scale overrides that depend on the current model (Banjo-Kazooie, Banjo, Kazooie variants), then springs back with a wobbling scale and sounds.",
+  "suggested_name": "squash",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::appearance::squash",
+    "functions": "all",
+    "what": "crushed/flattened bone scaling"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800E0AF0/func_800E0B8C bone transform list (core2/1EBA250), model ids 0x607/0x608/0x61F/0x61C/0x83A/0x60C via func_80092B80, func_8009D454 sfx, func_8009ADF0(self, 10, on). Callers core2/1E72180 (init/update) and 1E72EA0 (start by interrupt).",
+  "merge_with": [],
+  "rust_notes": "Mode -> enum; the per-model bone index lists become const data keyed by model.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ba/statemem.c",
+  "summary": "Per-state heap scratch slot at PlayerState+0x188 (the 'kazfly' pointer): alloc/free for states that need extra memory (Banjo fly, Kazooie fly, first person, van, drone vanish), reset by the lifecycle.",
+  "suggested_name": "state_memory",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::state_machine::state_memory",
+    "functions": "all",
+    "what": "scratch memory slot for states"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "heap_alloc/heap_free only. Alloc/free from bs/bfly.c, bs/kaz/fly.c, bs/firstp.c, bs/van.c, bs/drone/vanish.c; reset from core2/1E72180.",
+  "merge_with": [],
+  "rust_notes": "Disappears: each state's data becomes a field of its state enum variant / trait object.",
+  "asm_only_functions": [],
+  "new_module_reason": "Placeholder leaf under state_machine for the generic per-state scratch slot; expected to be empty in Rust because state data moves into the state types.",
+  "open_questions": ""
+ }
+]

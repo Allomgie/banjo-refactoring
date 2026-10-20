@@ -1,0 +1,626 @@
+[
+  {
+    "tu": "core2/1E83B90.c",
+    "summary": "Collision queries against a model's collision list (BK BKCollisionList: grid header with min/max cell, cell size at +0x12, geo cells {start,count} at +0x18, triangles {u16 vtx[3], u32 flags} after them, s16 vertices from the model vertex list). Provides segment raycast (func_800AB0BC), sphere-sweep (func_800ABCE0/func_800AC100/func_800AC638 with bisection), sphere overlap (func_800AC978), up-facing-triangle gathering (func_800AD2C8, used for shadows/ground probes), a clear-path test (func_800AD894), and wrappers that transform the query into a rotated/scaled model's local space (func_800AB868/func_800AC848/func_800AD1AC). The last hit triangle's vertex positions and colors are cached in D_80127938 for callers.",
+    "suggested_name": "model_collision_query",
+    "targets": [
+      {
+        "module": "bt_game::world::spatial",
+        "functions": [
+          "func_800AA2A0",
+          "func_800AA3B4",
+          "func_800AA4D4",
+          "func_800AA7FC",
+          "func_800AAAE0",
+          "func_800AAD28",
+          "func_800AAD80",
+          "func_800AADE4",
+          "func_800AAFEC",
+          "func_800AB0BC",
+          "func_800AB868",
+          "func_800ABC58",
+          "func_800ABCE0",
+          "func_800AC100",
+          "func_800AC638",
+          "func_800AC848",
+          "func_800AC978",
+          "func_800AD1AC",
+          "func_800AD2C8",
+          "func_800AD894"
+        ],
+        "what": "collision-list grid lookup (point/AABB to cell index list), triangle raycast/sphere/sweep/ground-gather queries, local-space wrappers for transformed models, last-hit triangle vertex/color cache, collision list accessors"
+      },
+      {
+        "module": "bt_game::world::spatial",
+        "functions": [
+          "func_800AB980",
+          "func_800AB9D0",
+          "func_800ABB34",
+          "func_800ABC0C"
+        ],
+        "what": "chunked candidate-triangle scratch list at D_8012798C (0x484/0xEE8-byte blocks of 0x4C-byte entries, linked) used by the sweep query; becomes a Vec in Rust"
+      },
+      {
+        "module": "bt_core::math",
+        "functions": [
+          "func_800AADEC",
+          "func_800AAEF4"
+        ],
+        "what": "pure geometry: point-to-line distance-squared test and sphere-vs-segment test"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800ABA20",
+          "func_800ABA9C"
+        ],
+        "what": "heap defrag of the scratch chunk list, and freeing chunks not used for 40 frames (frame counter func_8001211C - 0x28)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Layout matches BK's collision list exactly: cell size at header+0x12 (param_0[9]), triangle stream at +0x18 + geoCount*4, triangle flags tested against a caller mask; flag 0x10000 = two-sided face (normal flipped toward the query); flags 0x20020 counted by func_800AAD80 (called from overlays/gc/water.c) and skipped by func_800AD2C8. Vertex positions come from vertex list +0x18 (func_800B2190 in 1E8A670.c). Callers: core2/1E97EF0.c (map model manager, iterates both map model records) calls func_800AB0BC/AC638/AC978/AD2C8/AD894; core2/1EC3810.c calls the transformed wrappers (mlmtx func_8001980C/func_80019750 build model space). Math via core2/1EC8070.c (vec3 sub/cross/dot/normalize) and mlAbsF/sqrtf. The scratch list uses heap_alloc/heap_free/defrag and the frame counter D_800459C8 (func_8001211C).",
+    "merge_with": [
+      "core2/1E97EF0.c"
+    ],
+    "rust_notes": "Global mutable state: D_801277A0 (cell index list, 100 entries), D_80127938/D_8012795C (last-hit triangle verts+colors), D_80127990 (64-entry dedup cache), D_8012798C (chunk list) -> put into a CollisionQuery context struct returned by value instead of globals. The chunk list becomes a Vec<Candidate>. Parse the collision list from ROM bytes into typed structs (big-endian) instead of pointer arithmetic. The local-space wrappers depend on the mlmtx matrix stack; replace with explicit Mat4 parameters. Keep float operation order to reproduce edge cases (0.00001 rescale of large normals, -0.5/+0.5 epsilons).",
+    "new_module_reason": "",
+    "open_questions": "world::spatial vs subsystems::collision is a judgement call: the same code serves map geometry (1E97EF0) and transformed object/prop models (1EC3810). func_800AD894's exact use (line-of-sight vs. ground continuity) is unclear; it returns 0 when a segment endpoint pair straddles triangle vertices via func_800EED58."
+  },
+  {
+    "tu": "core2/1E875C0.c",
+    "summary": "Bone matrix list for skinned models (BK animMtxList): a heap block with {s32 count, s32 capacity, bone-transform-list ptr/handle at +8/+0xC, base matrix at +0x10, then 0x40-byte f32 4x4 matrices per bone at +0x50}. Builds the per-bone matrices from the skeleton (parent index per bone) and animation pose (func_800DFB7C: quaternion, scale, translation), with raw-pointer and handle-table (core1/1E32FE0.c) variants, lookup of a bone matrix by bone id, conversion to the GPU matrix format, and free/defrag.",
+    "suggested_name": "anim_mtx_list",
+    "targets": [
+      {
+        "module": "bt_render::model",
+        "functions": [
+          "func_800ADCD0",
+          "func_800ADD80",
+          "func_800ADE2C",
+          "func_800ADE50",
+          "func_800ADEC4",
+          "func_800ADF5C",
+          "func_800ADF98",
+          "func_800ADFE0",
+          "func_800AE020",
+          "func_800AE080",
+          "func_800AE0B8",
+          "func_800AE0D0",
+          "func_800AE0E8",
+          "func_800AE124",
+          "func_800AE160",
+          "func_800AE1E8",
+          "func_800AE290",
+          "func_800AE40C",
+          "func_800AE598",
+          "func_800AE630",
+          "func_800AE6BC",
+          "func_800AE6FC",
+          "func_800AE708"
+        ],
+        "what": "alloc/free (pointer and handle variants), resize to bone count, compute bone matrices from skeleton + pose (with/without scale), get matrix by bone index (-1 = base), find by bone id, copy-out for display list"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800AE5F0"
+        ],
+        "what": "heap defrag of the list and its bone-transform list"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800ADE2C returns base+0x10 for bone -1 and base+0x50+bone*0x40 otherwise, the BK animMtxList_get layout. Realloc size is count*64+0x50. func_800AE290/AE40C walk 0x10-byte skeleton bone entries (s16 id at +0xC, s16 parent at +0xE), call func_800DFB7C (pose for bone), func_800D9C4C/func_800D9CE8 (quaternion identity test / quat-to-3x3), and mlMtxSet(parent)/mlMtxGet. The +8 field is freed by func_800E0A50 and defragged by func_800E0A98 (core2/1EBA250.c), like BK's boneTransformList. Handle variants go through func_8001B668/B710/B754/B798 (core1/1E32FE0.c handle table, 250 slots). Callers include the model renderer 1E6B900.c and 1EB5E70.c; 1E8A670.c uses func_800ADE2C for bone-attached hitboxes.",
+    "merge_with": [
+      "core2/1EBA250.c"
+    ],
+    "rust_notes": "Replace with struct AnimMtxList { base: Mat4, bones: Vec<Mat4>, bone_xforms: Option<BoneTransformList> }. The handle-table variants (s16 ids into core1 table) become plain ownership. The global mlmtx matrix stack is used implicitly (func_80019CD4 = identity, mlMtxGet/mlMtxSet); pass matrices explicitly. func_800AE598 calls undecompiled func_80116684 (probably float->fixed Mtx conversion); that step belongs to the gfx backend.",
+    "new_module_reason": "",
+    "open_questions": "Exact semantics of func_800ADEC4/func_800AE630 (apply a per-bone override via func_800F293C/func_800F23D0) and of the field at +0xC (handle of the bone-transform list vs. flags) are not confirmed."
+  },
+  {
+    "tu": "core2/1E88E90.c",
+    "summary": "Sprite asset accessors (frame count, format flags, sizes, offsets to data/palette bases, 12-byte frame directory at +0x1C) and func_800AF614, which emits the RDP commands to load one sprite frame as a texture (TLUT for CI4/CI8, then SetTextureImage/SetTile/LoadBlock/SetTileSize per format RGBA32/RGBA16/IA16/CI8/IA8/I8/CI4/IA4/I4). func_800B0CFC returns the larger of two header dimensions (used as a billboard radius).",
+    "suggested_name": "sprite_asset",
+    "targets": [
+      {
+        "module": "bt_assets::texture",
+        "functions": [
+          "func_800AF5A0",
+          "func_800AF5A8",
+          "func_800AF5B0",
+          "func_800AF5C4",
+          "func_800AF5D8",
+          "func_800AF5E4",
+          "func_800AF5F0",
+          "func_800AF5FC",
+          "func_800B0CFC"
+        ],
+        "what": "sprite header/frame directory accessors"
+      },
+      {
+        "module": "bt_render::sprite",
+        "functions": [
+          "func_800AF614"
+        ],
+        "what": "build texture-load display list for one sprite frame (hand-expanded gDPLoadMultiBlock / gDPLoadTLUT)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Format flag constants 0x800 RGBA32, 0x400 RGBA16, 0x200 IA16, 4 CI8, 0x100 IA8, 0x40 I8, 1 CI4, 0x80 IA4, 0x20 I4 tested on sprite+2 (same as BK sprite formats); raw G_SETTIMG (0xFD), G_SETTILE (0xF5), G_LOADBLOCK (0xF3), G_SETTILESIZE (0xF2), G_LOADTLUT (0xF0) words. func_800AF5A0 (frame count) feeds the particle emitter's sprite frame count in 1E93440.c; func_800AF5A8 format flags & 0xB00 test in 1E993C0.c; func_800AF5B0 gives width/height for inline icons in the text printer (1E8F430.c); func_800AF614 is called from 1E91790.c; func_800B0CFC radius in 1EC4CC0.c.",
+    "merge_with": [
+      "core2/1E8A640.c"
+    ],
+    "rust_notes": "Accessors become a parsed Sprite { format, frames: Vec<Frame> } with big-endian decoding. func_800AF614 emits N64 GBI words; in the port either keep emitting GBI for the gfx backend or replace with a 'bind texture(frame)' command and decode the texel formats on the CPU once. Mask/shift log2 computation and the CI4-uses-RGBA-format quirk only matter for GBI emulation.",
+    "new_module_reason": "",
+    "open_questions": "func_800AF5B0 (reads +4/+6) and func_800AF5C4 (reads +8/+0xA) both return a width/height pair; which is frame vs. sprite size is unconfirmed."
+  },
+  {
+    "tu": "core2/1E8A640.c",
+    "summary": "Accessors for a font/glyph-sheet texture asset: two header s16s (the second is the format flags), the palette/data base at offset stored at +8, and 8-byte glyph entries at +0xC (u8 w,h,x,y plus s32 image offset).",
+    "suggested_name": "font_asset",
+    "targets": [
+      {
+        "module": "bt_assets::texture",
+        "functions": "all",
+        "what": "font texture header and glyph table accessors"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Used by the text printers in 1E8F430.c (func_800B5C10: font from func_800D3524, glyph = func_800B0D6C(font, index), image address = glyph+4 offset + func_800B0D60(font); func_800B71F4: format = func_800B0D58, palette = func_800B0D60, TLUT pal16/pal256 when format & 5) and 1E91790.c; 1EAC810.c is the font manager.",
+    "merge_with": [
+      "core2/1E88E90.c",
+      "core2/1EAC810.c"
+    ],
+    "rust_notes": "Pure byte-offset accessors; replace with a parsed Font { format, palette, glyphs: Vec<Glyph> } read from ROM data.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of the first header s16 (func_800B0D50, likely glyph count) is unconfirmed; no decompiled caller."
+  },
+  {
+    "tu": "core2/1E8A670.c",
+    "summary": "Two unrelated model-data units. (1) Model hitbox volumes (BK model unk14-style list: 8-byte header of three counts, then 24-byte boxes, 16-byte cylinders, 12-byte spheres, each with a hit id and optional bone index): sphere/box/cylinder overlap tests in model space or bone space (using the anim matrix list), plus func_800B0D80 that returns a sphere's world position by id. (2) Vertex list accessors (BK vtxList: s16 bounds min/max, center, radius at +0x12, count at +0x16, 0x10-byte vertices at +0x18), clone/free, and vertex color tint/recolor (with dcache writeback and a palette lookup from the db overlay).",
+    "suggested_name": "model_hitboxes_and_vtx_list",
+    "targets": [
+      {
+        "module": "bt_game::subsystems::collision",
+        "functions": [
+          "func_800B0D80",
+          "func_800B0ECC",
+          "func_800B1110",
+          "func_800B1328",
+          "func_800B1508",
+          "func_800B196C",
+          "func_800B1D3C",
+          "func_800B1F8C"
+        ],
+        "what": "model hitbox volumes: sphere-vs-box/cylinder/sphere tests (unboned and per-bone), dispatcher func_800B1F8C, sphere world position by id"
+      },
+      {
+        "module": "bt_assets::model",
+        "functions": [
+          "func_800B2190",
+          "func_800B2198",
+          "func_800B21CC",
+          "func_800B2248",
+          "func_800B2324",
+          "func_800B2344",
+          "func_800B2354",
+          "func_800B237C",
+          "func_800B23E0",
+          "func_800B2400"
+        ],
+        "what": "vertex list accessors (vertices, bounds s32/f32, max extent, count, center+radius), clone (heap_alloc_sided + memcpy) and free"
+      },
+      {
+        "module": "bt_render::model",
+        "functions": [
+          "func_800B2464",
+          "func_800B2540",
+          "func_800B25D8"
+        ],
+        "what": "vertex color tint by RGB factor, set vertex colors, recolor via palette (_dbpalette_entrypoint_0)"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800B26C8"
+        ],
+        "what": "defrag wrapper"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Hitbox tests: per-entry hit id (u8, minus one) masked by a caller bitmask, bone index used via func_800ADE2C (anim matrix list) and func_80019AA0 into D_80127EA0; result normal forced to (0,1,0); last sphere index stored in D_80127EE0. Vertex list: func_800B2190 returns +0x18 (used by 1E83B90.c collision as the vertex array), count = u16 at +0x16 >> 1, clone size = count*16+0x18, colors at vertex+0xC modified then osWritebackDCache. Callers: model renderer 1E6B900.c, 1EDCA30.c, overlays/db/vtxnormal.c (func_800B2344).",
+    "merge_with": [
+      "core2/1E8BFE0.c"
+    ],
+    "rust_notes": "Hitbox volumes: parse into enum Hitbox { Box, Cylinder, Sphere } with optional bone; tests take an explicit Mat4 instead of using the mlmtx stack (func_80019CD4/mlMtxPop) and the D_80127EA0/D_80127EE0 globals. Vertex lists: Vec<Vertex>; osWritebackDCache disappears; the in-place tint mutates GPU vertex data, which in the port should be a per-instance color buffer. func_800B2354 is a mis-decompiled u16->f32 accessor.",
+    "new_module_reason": "",
+    "open_questions": "No decompiled caller of the hitbox functions in this checkout (likely undecompiled actor overlays); which model header offset (+0x14 via func_800B2824 or +0x20 via func_800B284C) points to this list is not confirmed."
+  },
+  {
+    "tu": "core2/1E8BFE0.c",
+    "summary": "Accessors for the model binary header: each returns model base + section offset (0 if absent) for the sections at +0x0C, +0x10 (vertex list), +0x14, +0x18, +0x1C (collision list), +0x20, +0x24, +0x28, +0x2C, +0x30, +0x34, +0x38, +0x3C, +0x40, plus +0x8 (s16 offset), a s16 field at +0xA and an f32 at +0x48.",
+    "suggested_name": "model_header",
+    "targets": [
+      {
+        "module": "bt_assets::model",
+        "functions": "all",
+        "what": "model file section offset accessors"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Pattern 'return off ? base+off : 0' over header offsets; func_800B2840 (+0x10) result is passed to vertex-list functions (func_800B237C in 1EC4CC0.c, overlays/db/vtxnormal.c); func_800B2720 (+0x1C) used by overlays/gc/water.c and 1EC3810.c next to collision calls; func_800B27A0 (+0x38) copied by db/vtxnormal.c and used by the map model code 1E97EF0.c. Called from many renderers and overlays (ba/ckpack, ba/translate).",
+    "merge_with": [
+      "core2/1E8A670.c"
+    ],
+    "rust_notes": "Replace with a parsed ModelFile struct with Option<Section> fields decoded once from big-endian ROM bytes; no raw pointer arithmetic.",
+    "new_module_reason": "",
+    "open_questions": "Section names for most offsets (+0x14, +0x18, +0x24..+0x40) are not confirmed in this code."
+  },
+  {
+    "tu": "core2/vector.c",
+    "summary": "Rare's generic growable array (Vector {begin, end, mem_end, element_size, data[]}) in one heap block: new/free, push_back (grows by 5), insert, erase, erase_unordered, pop_back_n, assign, accessors, plus variants that store the vector in the core1 handle table by s16 id.",
+    "suggested_name": "vector",
+    "targets": [
+      {
+        "module": "bt_core::collections",
+        "functions": [
+          "func_800B2890",
+          "vector_clear",
+          "vector_begin",
+          "vector_at",
+          "vector_index_of",
+          "vector_size",
+          "vector_end",
+          "vector_push_back",
+          "func_800B2A58",
+          "vector_insert",
+          "func_800B2C1C",
+          "vector_free",
+          "func_800B2D48",
+          "vector_new",
+          "func_800B2DC0",
+          "vector_erase",
+          "vector_erase_unordered",
+          "vector_pop_back_n",
+          "vector_assign"
+        ],
+        "what": "generic vector API, pointer and handle-id variants"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "vector_defrag",
+          "vector_update_pointers"
+        ],
+        "what": "re-base internal pointers after heap defrag"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named functions and vector.h; heap_realloc/aligned4_memcpy; handle variants use func_8001B668/B710/B754/B798 (core1/1E32FE0.c). Used across core2 and overlays (an/seq, su/fade, text printer 1E8F430.c, lights 1EA1DA0.c).",
+    "merge_with": [
+      "core2/freelist.c",
+      "core2/1E8D2C0.c"
+    ],
+    "rust_notes": "Fully replaced by Vec<T>; the type-erased element_size API becomes generic. func_800B2C1C has a documented use-after-realloc bug (unused); do not port. Handle-id variants exist only because of the defragmenting heap.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/freelist.c",
+    "summary": "Rare's free-list pool (FreeList {element_size, capacity, data[]} where element 0 is the free-list head and each element starts with a next_free index): new/free, allocate next slot (grows by 10), erase, is-alive check, used count, accessors.",
+    "suggested_name": "freelist",
+    "targets": [
+      {
+        "module": "bt_core::collections",
+        "functions": [
+          "freelist_clear",
+          "freelist_at",
+          "freelist_capacity",
+          "freelist_data",
+          "freelist_next",
+          "freelist_is_element_alive",
+          "freelist_used_count",
+          "freelist_free",
+          "freelist_new",
+          "freelist_erase"
+        ],
+        "what": "index-stable slot pool"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "freelist_defrag"
+        ],
+        "what": "heap defrag wrapper"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named functions and freelist.h; heap_alloc/heap_realloc. Used by ten core2 TUs (1EB2130, 1EB52C0, 1EC1AD0, 1EC2350, 1ED4E30, 1ED9D70, 1EDDA60, 1EDDC40, 1EDED00, 1EE06E0).",
+    "merge_with": [
+      "core2/vector.c",
+      "core2/1E8D2C0.c"
+    ],
+    "rust_notes": "Replace with a slab/generational arena (Vec<Option<T>> + free list). Index 0 is reserved as head, so valid indices start at 1; callers store these indices, so keep 1-based ids if indices are persisted.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core2/1E8CC00.c",
+    "summary": "Per-object light set: a heap block {ambient color at +0, cursor at +0x10, end at +0x14, entries at +0x18} of 0x1C-byte entries {f32 dir[3], s32 color[3], f32 distance} kept sorted by distance. func_800B3494 gathers scene lights (from the lighting system in 1EA1DA0.c) within range of a position, normalizes the direction and attenuates the color between inner and outer radius; func_800B3748 adds the global directional light; others copy, count, and set ambient.",
+    "suggested_name": "light_set",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": [
+          "func_800B3310",
+          "func_800B3370",
+          "func_800B3390",
+          "func_800B3494",
+          "func_800B36C0",
+          "func_800B3748",
+          "func_800B3784",
+          "func_800B37A4",
+          "func_800B37B8",
+          "func_800B37E4",
+          "func_800B388C",
+          "func_800B38A8",
+          "func_800B38C8"
+        ],
+        "what": "light set alloc/free, sorted insert, gather nearby point lights with falloff, add global light, copy, count, set ambient"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800B38E8"
+        ],
+        "what": "defrag with pointer re-basing"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800C8760/func_800C878C iterate the light vector D_8012AB00 in 1EA1DA0.c; func_800C8800 position, func_800C8898 (inner radius, outer radius, falloff factor), func_800C8900 color; func_800C87B8 copies ambient D_8012AB04; func_800C8960 returns the global light direction/color (D_8012AB1C/D_8012AB28), added with distance 500.0. Attenuation 1 - (d - inner)*falloff. Callers 1E7BAB0.c, 1EE0310.c, 1EE7960.c (model rendering paths).",
+    "merge_with": [
+      "core2/1EA1DA0.c"
+    ],
+    "rust_notes": "LightSet { ambient: Rgb, lights: ArrayVec<Light, N> } sorted by distance (capacity fixed at creation). Pure CPU math; no N64 specifics. Uses s32 colors and f32 math; keep truncation behavior for exact color matching.",
+    "new_module_reason": "",
+    "open_questions": "The taxonomy has no explicit lighting module; bt_render::effects lists lighting, but a bt_render::lighting submodule would be cleaner. Whether the colors feed G_LIGHT commands or are baked into vertex colors is not visible here."
+  },
+  {
+    "tu": "core2/1E8D2C0.c",
+    "summary": "A pooled storage for many small variable-length arrays: one heap block {s16 element_size, s16 capacity, s16 free_head} holding elements, with free runs linked as {s16 next, s16 size}; user handles are {s16 start, s16 count}. Supports push-element-to-handle (moves the run if it cannot grow in place), remove-at-index, compaction, shrinking the pool's tail, and handle reset/get.",
+    "suggested_name": "run_pool",
+    "targets": [
+      {
+        "module": "bt_core::collections",
+        "functions": "all",
+        "what": "shared pool of variable-length element runs addressed by {start,count} handles"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800B39D0 = base + 4 + index*element_size; free-run coalescing in func_800B3A40/func_800B3B08; growth by heap_realloc in func_800B3C40 (+10 or needed+5 elements); element moves with aligned4_memcpy. Only users: core2/1EC2FD0.c (create/free pool, push, remove, reset, get) and core2/1EA5180.c (func_800B42A0 get pointer).",
+    "merge_with": [
+      "core2/vector.c",
+      "core2/freelist.c"
+    ],
+    "rust_notes": "Replace with Vec<Vec<T>> or SmallVec per owner; the pool exists to avoid heap fragmentation on N64. Handles become owned Vecs; index 0 is reserved as 'empty'. func_800B3A40 is typed with OSMesgQueue/OSIoMesgHdr by a decompiler mistake; it is plain run bookkeeping.",
+    "new_module_reason": "",
+    "open_questions": "What 1EC2FD0.c stores in it (looks like per-object lists in a core2 subsystem) was not checked in depth."
+  },
+  {
+    "tu": "core2/1E8DC70.c",
+    "summary": "Single heap-defrag hook that re-bases three vectors held in D_80127EF0[3]; those vectors belong to the su/lights overlay (1EC3810.c calls _sulights_entrypoint_9 only when D_80127EF0 is set).",
+    "suggested_name": "lights_defrag_hook",
+    "targets": [
+      {
+        "module": "none::replaced_by_std",
+        "functions": "all",
+        "what": "vector_defrag on the three su/lights vectors"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Only calls vector_defrag; called from core2/1E80A70.c (the global defrag pass that also calls func_800ABA20, func_800B562C, func_800B5A6C, func_800B5E3C). D_80127EF0 is tested in 1EC3810.c before _sulights_entrypoint_9.",
+    "merge_with": [
+      "overlays/su/lights.c"
+    ],
+    "rust_notes": "Disappears: no compacting heap in Rust. The data it touches belongs with the su/lights port.",
+    "new_module_reason": "",
+    "open_questions": "That the three vectors are owned by su/lights is inferred from the gate in 1EC3810.c; su/lights is not decompiled here."
+  },
+  {
+    "tu": "core2/1E8DCD0.c",
+    "summary": "Three shared particle-emitter slots (D_80127F00[3], sprite id 0x20 placeholder) reserved/released through the emitter cache, and func_800B4470, a preset that configures one of these emitters for a burst of debris/shards (sprite from D_8011A5B0, position, velocity, gravity, scale, fade timing, size range).",
+    "suggested_name": "debris_particle_preset",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": [
+          "func_800B43E0",
+          "func_800B4428"
+        ],
+        "what": "reserve/release the three shared emitter slots"
+      },
+      {
+        "module": "bt_game::subsystems::effects",
+        "functions": [
+          "func_800B4470"
+        ],
+        "what": "spawn a debris burst with given position/velocity/size/lifetime"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_800B43E0/func_800B4428 call func_800B5758/func_800B58D4 (slot alloc/free in 1E8EFC0.c) and are called from its group init/free func_800B5AD4/func_800B5B04. func_800B4470 gets the emitter via func_800B56D0 and calls particle emitter setters in 1E93440.c (sprite, fade 0.075/0.4, position, velocity range, flags 0x228/0x238, scale, lifetime /175). Caller core2/1EE27C0.c func_80109748 spawns N of them with random velocity (-8..8, 4..10) - a common baddie/break helper.",
+    "merge_with": [
+      "core2/1E8EFC0.c",
+      "core2/1E8DFA0.c",
+      "core2/1E93440.c"
+    ],
+    "rust_notes": "Fixed-size u8 slot array -> fields of an EffectsCache struct. The preset is plain configuration; express it as a data-driven EmitterConfig.",
+    "new_module_reason": "",
+    "open_questions": "What exactly the preset depicts (shards, leaves, smoke) depends on D_8011A5B0 sprite ids, not resolved."
+  },
+  {
+    "tu": "core2/1E8DFA0.c",
+    "summary": "Particle emitter manager and particle simulation (BK partEmitMgr counterpart): a heap array of emitter pointers (D_80127F10, count D_80127F18) with new/free/update-all/draw-all/defrag; func_800B4790 updates one emitter's particles (age, fade in/out, size, sprite frame animation, velocity/rotation integration with damping, water-height snapping, floor bounce with restitution, bounce sound with a shared 0.25s cooldown, last-bounce callback) and spawns new particles on an interval or as a finite batch.",
+    "suggested_name": "particle_manager",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": [
+          "func_800B46B0",
+          "func_800B4790",
+          "func_800B5028",
+          "func_800B5054",
+          "func_800B50F0",
+          "func_800B525C",
+          "func_800B52EC",
+          "func_800B537C",
+          "func_800B53A4",
+          "func_800B5450",
+          "func_800B5534",
+          "func_800B553C",
+          "func_800B5654",
+          "func_800B5680",
+          "func_800B5698"
+        ],
+        "what": "emitter list lifecycle, per-frame update/auto-free of finished emitters, draw passes, particle physics, floor collision/bounce"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800B5548",
+          "func_800B562C"
+        ],
+        "what": "defrag of emitters (re-base particle range pointers at +0x8C/+0x90/+0x94) and of the emitter array"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Particle struct 0x3C bytes (packed s16 position/velocity/acceleration, 8.8 fixed-point size/lifetime/frame); emitter fields at +0x8C/+0x90/+0x94 = live start/end/limit. Calls func_800BA2E8/func_800BA2C4 (emitter new/free) and func_800B9B50 (spawn particle) in 1E93440.c, func_800BC358 (draw) in 1E95650.c, func_800BEF00 (map raycast via 1E83B90) for bounces, func_800C3FC0 (sfx), _idwater_entrypoint_1 (water height), func_800D8FF8 (frame delta), func_800DC178 (random range). func_800B53A4 called from overlays ch/heggy, ch/secreteggs, fx/twinkle; update/draw from the game loop 1EC3810.c.",
+    "merge_with": [
+      "core2/1E93440.c",
+      "core2/1E95650.c",
+      "core2/1E8EFC0.c",
+      "core2/1E8DCD0.c"
+    ],
+    "rust_notes": "Emitter list -> Vec<Box<Emitter>> or arena; particles -> Vec<Particle> with swap_remove (the C uses copy-last-into-hole). Last-bounce callback is a function pointer -> closure/trait. Fixed-point 8.8 fields and s16 positions must be kept for behavioral fidelity. D_80127F1C (update enabled) and D_80127F14 (bounce sound cooldown) are globals -> manager fields. Floor collision reaches into world::spatial and sfx into bt_audio: inject via traits to keep render free of game deps, or move the simulation to bt_game::subsystems::effects.",
+    "new_module_reason": "",
+    "open_questions": "func_800B5654 (sets update flag when param_1 == 2, signature looks like a game-mode callback) and func_800B5680/func_800B5698 (latched map id, read from 1E93440.c) are not fully understood. Particle simulation needs collision and sound, which argues for bt_game::subsystems::effects rather than bt_render."
+  },
+  {
+    "tu": "core2/1E8EFC0.c",
+    "summary": "Cache of 44 shared particle emitters (D_80127F28: {f32 keepalive timer, emitter ptr, in_use:1, sprite_id:10}): reserve a slot with a sprite id, lazily create the emitter on first use (keepalive reset to 1.0s), free emitters that have been empty for that long each frame, release one/all slots, and group init/teardown that also covers fxsparkle, the 1E8DCD0 slots and the 1E8F430 slots.",
+    "suggested_name": "shared_emitter_cache",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": [
+          "func_800B56D0",
+          "func_800B5758",
+          "func_800B5824",
+          "func_800B5884",
+          "func_800B58D4",
+          "func_800B592C",
+          "func_800B59E0",
+          "func_800B5AD4",
+          "func_800B5B04"
+        ],
+        "what": "shared emitter slot reserve/get/release, per-frame timeout, group init/free"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800B5A6C"
+        ],
+        "what": "defrag of cached emitters"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800B56D0 creates the emitter with func_800B53A4(sprite id) (1E8DFA0.c) and marks it via func_800B5534; func_800B592C uses func_800BA28C (emitter empty?) and func_800D8FF8 (delta) then func_800B5450 (free). Users: overlays/fx/spgold.c, 1E8DCD0.c, 1E8F430.c; update from 1EC3810.c; group init/free call _fxsparkle_entrypoint_2/3.",
+    "merge_with": [
+      "core2/1E8DFA0.c",
+      "core2/1E8DCD0.c",
+      "core2/1E8F430.c"
+    ],
+    "rust_notes": "Fixed array of 45 (index 0 unused) -> Vec<Option<SharedEmitter>> or a small arena; slot ids are u8 and are stored by callers. The 10-bit sprite id bitfield becomes a u16 field.",
+    "new_module_reason": "",
+    "open_questions": "func_800B5824 and func_800B5884 index D_80127F34 (one entry past D_80127F28) and iterate 11x4; it looks like the same table viewed with an offset, which is not certain."
+  },
+  {
+    "tu": "core2/1E8F430.c",
+    "summary": "Three units. (1) 40 shared particle-emitter slots with sprite ids from table D_8011A5C2, fetched by index (func_800B5BE4) by player move states and fx overlays. (2) The queued screen-text printer: strings with position/font/scale/color/gradient/jitter/background are pushed into a vector (func_800B798C) with style setters, then drawn per glyph as textured rectangles (func_800B62CC) with an optional vertical gradient texture, control codes (0xFD + 'l','h','j','a','c','i','p', 0xFE/0xFF) and inline sprite icons (func_800B60C0). (3) A weather/ambient-effect dispatcher that owns the fxleaves and fxrain overlay instances and a third in-core effect (1E91790.c) and forwards update/draw/reset/teardown calls.",
+    "suggested_name": "text_printer_and_weather",
+    "targets": [
+      {
+        "module": "bt_render::effects",
+        "functions": [
+          "func_800B5B40",
+          "func_800B5B88",
+          "func_800B5BE4"
+        ],
+        "what": "shared emitter slot group used by move/fx overlays"
+      },
+      {
+        "module": "bt_render::sprite",
+        "functions": [
+          "func_800B5C10",
+          "func_800B5C7C",
+          "func_800B5DD4",
+          "func_800B5DF4",
+          "func_800B5DFC",
+          "func_800B5E04",
+          "func_800B5E74",
+          "func_800B5FE4",
+          "func_800B60C0",
+          "func_800B62CC",
+          "func_800B7174",
+          "func_800B71F4",
+          "func_800B7448",
+          "func_800B798C",
+          "func_800B7A98",
+          "func_800B7ADC",
+          "func_800B7AE8",
+          "func_800B7B2C",
+          "func_800B7B38",
+          "func_800B7B44",
+          "func_800B7B68",
+          "func_800B7B8C",
+          "func_800B7BA4"
+        ],
+        "what": "text print queue, default-style setters, control-code parser, glyph and icon drawing, gradient texture setup, free"
+      },
+      {
+        "module": "none::replaced_by_std",
+        "functions": [
+          "func_800B5E3C"
+        ],
+        "what": "defrag of the print queue vector"
+      },
+      {
+        "module": "bt_render::effects",
+        "functions": [
+          "func_800B7BB0",
+          "func_800B7C10",
+          "func_800B7C54",
+          "func_800B7C98",
+          "func_800B7CA4",
+          "func_800B7CC4",
+          "func_800B7D14",
+          "func_800B7D28",
+          "func_800B7D78",
+          "func_800B7DC8",
+          "func_800B7E38"
+        ],
+        "what": "weather/ambient effects dispatcher (fxleaves, fxrain, 1E91790 effect): create on demand, update, draw, reset, free"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Text: print state D_80128180 (entries vector of 0x14-byte entries, default rgba/font/spacing/jitter/gradientY/scale at +0xC..+0x18, setters write D_8012818F..D_80128198), glyph lookup via font accessors 1E8A640.c and font manager 1EAC810.c (func_800D3524 texture, func_800D35BC fixed width, func_800D3724 font loaded), gDPSetTextureImage/gDPSetTile/G_TEXRECT with RDPHALF words, gDPScisFillRectangle background, gDPLoadTLUT_pal16/pal256, gradient rows written to D_801281B0 + osWritebackDCache. Weather: _fxleaves_entrypoint_* and _fxrain_entrypoint_* with handles D_801282B0/D_801282B4, update/draw called from the game loop 1EC3810.c (func_800B7BB0, func_800B7E38). Emitter slots: func_800B5758/func_800B58D4/func_800B56D0 (1E8EFC0.c); func_800B5BE4 called from bs/ban/packwhack, bs/kaz/torpedo, bs/kaz/wingwhack, fx/dlsmoke, fx/mumbo.",
+    "merge_with": [
+      "core2/1E91790.c",
+      "core2/1EAC810.c",
+      "core2/1E8EFC0.c"
+    ],
+    "rust_notes": "Print queue -> Vec<PrintEntry> owned by a TextRenderer; the global D_80128180 union (one struct viewed through many typedefs) -> one struct. Glyph drawing hand-assembles GBI words (texrect with clipped S/T, 1024/scale DsDx); the port should emit a 'textured quad' command and leave GBI to the backend. The control-code state machine (0xFD prefix, multi-byte args for icon id and color) should become an explicit tokenizer. Weather handles are overlay instance pointers -> Option<Box<dyn AmbientEffect>> (trait with update/draw/reset).",
+    "new_module_reason": "",
+    "open_questions": "func_800B5DF4/func_800B5DFC are empty lifecycle hooks (called from 1E80A70.c). The third weather effect in 1E91790.c (gated by D_80127128) is unidentified. Whether weather belongs in bt_render::effects or a gameplay-side subsystems module depends on whether fxrain/fxleaves affect gameplay, which cannot be seen here."
+  }
+]

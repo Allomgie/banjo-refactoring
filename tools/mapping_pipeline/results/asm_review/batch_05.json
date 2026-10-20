@@ -1,0 +1,292 @@
+{
+  "functions": [
+    {
+      "function": "func_808007F0_chmasterjiggy",
+      "tu": "overlays/ch/masterjiggy.c",
+      "what": "Master Jiggywiggy's actor message handler. 0x95 (first activation) returns 1 and 0xB returns 3. 0x2E (dialog finished) goes to func_80800744 and 0x2F to func_80800704. 0x30 (dialog value query) returns _sujiggy_entrypoint_0()+1. 0x31 sets the sub-state with func_80800220(8), then picks state 7/4/5 via _sujiggy_entrypoint_21/17. 0x32 goes to state 4 if the actor is in state 3, else to state 0.",
+      "module": "bt_game::actors::npc::master_jiggywiggy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Jump table on messages 0x2E-0x32 plus explicit 0x95 and 0xB. Calls func_80800744/func_80800704 (dialog callbacks), func_80800220/func_808001D0 (state setters), _sujiggy_entrypoint_0/17/21 (world-open state). The (s16,s16) payload is split as a dialog id and an answer.",
+      "porting_note": "The non-experten partial is structurally right. The experten one drops the func_80800744 call and gets 0x32 wrong. In the asm, the 0x30 test for dialogs 0x14F7/0x14F8 does nothing: both branches return _sujiggy_entrypoint_0()+1. Jump-table hoisting quirk ('frueher jtbl-Index' family)."
+    },
+    {
+      "function": "func_808000D0_chminelobbydoor",
+      "tu": "overlays/ch/mine/lobbydoor.c",
+      "what": "Called every frame before the door update. It picks the door's approach dialog from two learned moves: Breegull Blaster (ability 0x15 -> flag 0x102) and Beak Bayonet (ability 0x1A -> flag 0x107). With only the Blaster it uses dialogs 0xF9F/0xFA0, with both it uses 0xFA1 (which opens the door, see func_8080018C), otherwise it keeps the defaults. It then runs the proximity talk through _subaddiedialog_entrypoint_7.",
+      "module": "bt_game::interactables::ggm_lobby_door",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800C6E38(0x15) and func_800C6E38(0x1A). func_800C6E38 = has-ability: flag 0xED+id gives FLAG_102_ABILITY_BREEGULL_BLASTER and FLAG_107_ABILITY_BEAK_BAYONET. Bitmask 1|2 is switched to the dialog pairs stored in D_8080023C/E inside the talk descriptor D_80800238. The call is _subaddiedialog_entrypoint_7(actor, actor->position, &D_80800238). Init checks func_800D0A9C(0xF,1), and jiggy 0xF = GGM_ORDNANCE_STORAGE (jiggies.h).",
+      "porting_note": "Small and pure. In Rust: a dialog-selection function (has_blaster, has_bayonet) -> Option<(DialogId, DialogId)> feeding the shared talk-on-approach helper. It writes the static descriptor in place; make it a local value instead."
+    },
+    {
+      "function": "func_80801058_chminisubgame",
+      "tu": "overlays/ch/minisubgame.c",
+      "what": "Message handler of the floating target/mine actor. On hit (0x40) it adds (variant+1) points to the host's score, shows a score popup (ch/scorepoints) and acknowledges the projectile with message 0x98. On hit or on 0x3E (lifetime over / reached the player) it does four things: it explodes and damages every player within its radius (player interrupt 7), spawns explosion particles and sound (func_80801248), frees its slot in the host's target table (func_80800A64) and despawns. 0x29/0x2A return 1.",
+      "module": "bt_game::subsystems::minigame::mini_sub_challenge",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_subaddiemulti_entrypoint_5 (shooter -> player index), func_80106790(actor->unk3C) = host actor, score at host+0x28, _chscorepoints_entrypoint_2. func_8010114C(proj,0x98). func_8010CC10/func_8010CCE0/func_8010CCEC (players in radius, 1EE5DF0) with func_800F7A2C(player,7,pos) (1ECE0B0). func_80801248, func_80800A64, func_800FFAB0 (despawn). Caller func_80800EC8 sends 0x3E when its timer runs out or the player gets within actor+0x24.",
+      "porting_note": "The non-experten partial is close: 0x40 falls through into 0x3E. Skips the area damage when game flag 0 is set. The targets home in on the player and hurt the sub, so they are mines rather than passive targets."
+    },
+    {
+      "function": "func_808002D4_chmonsterinterior",
+      "tu": "overlays/ch/monsterinterior.c",
+      "what": "Message handler of the single-player Chompa's Belly controller:\n- 0x2E and 0x30 are dialog done/query (func_8080078C/func_808009C0).\n- 0x3D spawns an ulcer (func_80800A44).\n- 0xB with arg 6 ends the sub-game (player interrupts 0x62, state 7).\n- 0x49 starts the game (or despawns during a cutscene): flag 0x370 decides between the first-time intro (forces the first-person state _bsfirstp_entrypoint_18, intro text) and the retry path (dialog 0xCEC).\n- 0x57 and 0x59 handle sub-game menu replies (0xCEB/0xCEC).\n- 0x77 says dialog 0x17F2, or 0x181A in the minigame-only mode.",
+      "module": "bt_game::subsystems::minigame::chompas_belly",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Jump table over messages 0x2E-0x59 plus a compare with 0x77. Calls func_8080078C/func_808009C0/func_80800A44/func_8080068C. su/subgame entrypoints 3/4/5/6. _subaddiedialog_entrypoint_11 (0x17F2/0x181A/0xCEC, speaker 0xB3). func_800D395C (game mode). func_800DA9E4(0x370,1). func_800F49D4(player,&_bsfirstp_entrypoint_18). func_800F7B9C/func_800F7C58/func_800F82D4 (player roster interrupts/control). _glcutDll_entrypoint_20. _chintrotext_entrypoint_2.",
+      "porting_note": "Both partials read the 0x77 case as -46 (wrong). Otherwise they are close. 'frueher jtbl-Index' family. Not a draw or update function, as the old open question guessed."
+    },
+    {
+      "function": "func_80800E0C_chmonsterinterior",
+      "tu": "overlays/ch/monsterinterior.c",
+      "what": "Multiplayer update of the Chompa's Belly controller. It ticks su/multiscore every frame. State 1 waits for the intro and then says 0xCEC (unless flag 0x6AD is set or a cutscene is running). State 3 hands over to the results (func_808011BC) once the timer slot runs out. Until then it keeps fewer than 5 ulcers (0x452-0x454) alive by spawning one of three random sizes (25/35/40 %) at random 0.5-1.0 s intervals divided by the player count. State 4 waits for the sub-game, then shows the result dialog and goes to state 5.",
+      "module": "bt_game::subsystems::minigame::chompas_belly::multiplayer",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_sumultiscore_entrypoint_6 on game data+0x28, func_800C954C, func_800DA298(0x6AD), func_800CEAD0(timer slot), _subaddiefind_entrypoint_9(0x452/0x453/0x454) count < 5, func_800DC178(0.5,1.0)/_gcstatusDll_entrypoint_11 (player count), func_800DC0C0 thresholds 0.25/0.6, func_80108B04 (spawn request), _susubgame_entrypoint_9/5, _subaddiedialog_entrypoint_11 with ids stored in game data +8/+0xC, func_80101FDC states 2/5.",
+      "porting_note": "The non-experten partial is close (missing case 3 fallthrough/size selection details only). The experten one loses the size selection. The spawn interval scales with the number of players."
+    },
+    {
+      "function": "func_808002C0_chnewfreezy",
+      "tu": "overlays/ch/newfreezy.c",
+      "what": "Per-frame update of the bone-ice actor. It starts fading out 5 s after the release flag is set. While the frozen actor is still linked it runs the deflect volume and the release timer, then thaws it (func_80800068/func_808000D4/func_808000AC). It updates every ice chunk by state:\n- 2 (attached): random twinkle sparkles (fx/twinkle 0x9E5).\n- 1 (following): moves with the bone pose.\n- 4 (flying fragment): gravity and drag, ray-cast bounce on the map, settles at speed < 250.\n- 3/5: finished.\nWhen no chunk is left it fades the actor out.",
+      "module": "bt_game::subsystems::combat::freeze",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_subaddielink_entrypoint_4, _sudeflect_entrypoint_0, _subaddiefade_entrypoint_3. func_800D9078 (timer). func_800DC128 (random chunk index), _fxtwinkle_entrypoint_1(..,0x9E5). func_800BEF00(..,0x20020) (map ray cast, 1E97EF0) for the bounce. Vec helpers func_800EF04C/func_800EF334/func_800EFDE8/func_800EF368/func_800EEF94 (bt_core::math). Constants 450, 0.95, -50 gravity, 0.35 restitution, 250.",
+      "porting_note": "Use the non-experten partial (mostly right). The experten one is unusable. Chunk records are 0x18 bytes in this loop (not 0x60), so check the stride in the asm. Chunk state enum gains 2 = attached/sparkling and 5 = settled."
+    },
+    {
+      "function": "func_80800824_chnewfreezy",
+      "tu": "overlays/ch/newfreezy.c",
+      "what": "A recursive flood over the skeleton's bone list (0x10-byte bone entries, parent at +0xE), starting from the bone closest to the hit. Each chunk not yet reached (distance == -1) that is a parent or child of the current bone gets the accumulated distance from the hit bone and a copy of its direction vector. It then recurses, so the shatter spreads outward along the skeleton.",
+      "module": "bt_game::subsystems::combat::freeze",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Self-recursive. Compares the s16 parent index at bone+0xE both ways, sets chunk+0x58 = prev+0x58 + func_800EEAD4(dist) and copies the direction with func_800EE7F8. Called from the closest-bone search with (skeleton, bones, count, closest).",
+      "porting_note": "Experten partial has the right shape but garbled indices. In Rust write it as a BFS over a parent array (no recursion needed)."
+    },
+    {
+      "function": "func_80800974_chnewfreezy",
+      "tu": "overlays/ch/newfreezy.c",
+      "what": "Sets up the per-bone chunk records from the frozen actor's current pose. It evaluates the anim matrix list of the actor's model (func_800AE290/func_800AE080). For each bone (count in actor+0x6C) it loads the bone matrix (via _dbskeleton_entrypoint_4 bone mapping), rotates it by the actor's pitch/yaw/roll and extracts the chunk's angles into the 0x60-byte record (pitch-90, negated yaw).",
+      "module": "bt_game::subsystems::combat::freeze",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800AE290/func_800AE080/func_800ADE50 (core2/1E875C0 anim_mtx_list, bt_render::model). _dbskeleton_entrypoint_4. mlMtxSet/mlMtxRotatePYR/mlMtxGet. func_800F2C1C (matrix to angles, 1ECBCC0). Record stride 0x60.",
+      "porting_note": "Experten partial is close. Depends on bt_render::model's pose matrices; in Rust ask the animation system for world-space bone transforms directly."
+    },
+    {
+      "function": "func_80800330_chnewshovel",
+      "tu": "overlays/ch/newshovel.c",
+      "what": "Message handler of the shovel enemy:\n- 0x1F (draw): set draw mode 3.\n- 0x95 (activate): set up the expression (eyes), start the route.\n- 0x40 (hit): break the skeleton apart (ch/skeletonexplode), apply damage, hit sound, joystick rumble.\n- 0xF: skeleton explode on the attacker, respawn or despawn.\n- 0x8F and 2: state/respawn handling.\n- 0x38: freeze config for the ice egg (func_80800DC8).\n- 0x94: expression look-at.",
+      "module": "bt_game::actors::enemies::shovel",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_801015D0 + func_800DF744(3,1). _suexpression_entrypoint_7/12/13/14/20. _subaddierouteDll_entrypoint_1. _chskeletonexplode_entrypoint_3/8. func_8010A570 (damage). _subaddieaudioquick_entrypoint_2(D_80800FFC). _subaddiejoy_entrypoint_10. func_80107070 (respawn) / func_800FFAB0. _subaddieDll_entrypoint_3. func_808006B0 (state setter). func_80800DC8 = func_80101074(&D_808010B0); return 2 (bone-ice config reply).",
+      "porting_note": "The non-experten partial is close. The experten one is garbage. Its use of ch/skeletonexplode means it is a bony creature that falls apart."
+    },
+    {
+      "function": "func_808005D0_chnutsnbolts",
+      "tu": "overlays/ch/nutsnbolts.c",
+      "what": "Message handler of the nuts-and-bolts enemies:\n- 0x3E (touch): attack state 5 when idle-chasing.\n- 0x3F: state 7.\n- 0x40 (killed): queues a deferred drop at its position (chbaddiesetup entrypoint_10 with arg 3), then dies (state 8). A dispensed one drops only when it is the last living actor of ids 0x43E-0x440.\n- 2: respawn or fade.\n- 0x8E: launched from a point at 1800-2000 units/s, marked as dispensed.\n- 0x95: start route.\n- 0x38: ice-egg freeze config, different for kind 0x440.",
+      "module": "bt_game::actors::enemies::nuts_and_bolts",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_8080092C (state setter) with 5/7/8/10/1. func_8010A430, _chbaddiesetup_entrypoint_5(_chbaddiesetup_entrypoint_10, 3, x, y, z, yaw) (deferred spawn queue). _subaddiefind_entrypoint_2/3 over 0x43E..0x440. _subaddieDll_entrypoint_3/4, func_80107070. func_80101038 + func_800EFB24 + func_800DC178(1800,2000). func_80101074(D_80800E04/D_80800E10) on 0x38 (kind id bits (+0x6C<<11)>>20 == 0x440).",
+      "porting_note": "The non-experten partial is close. Actor ids 0x43E-0x440 are the three kinds. Message 0x8E shows they can be fired out of a dispenser: look for the actor that sends 0x8E to them."
+    },
+    {
+      "function": "func_80800540_choctopus",
+      "tu": "overlays/ch/octopus.c",
+      "what": "The custom hit-test callback that _choctopus_entrypoint_1 registers with su/baddie/customhits. Under the collision query modes it does:\n- mode 2: sphere test against the actor's radius*0.8.\n- mode 5: the same test, and the result is stored.\n- other modes: a model hit test (func_800B1F8C) with direction flags from the hit point's angle to the octopus's facing (front/back/left/right within 35/90 degrees) and a far flag beyond 800*scale.\nA hit's part id is stored in actor+0x6C.",
+      "module": "bt_game::actors::enemies::octopus",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_subaddiecustomhits_entrypoint_3 pre-check, func_800CB854 (collision query context, 1EA5130), func_80103F38 (actor radius), func_800EFFB4 (sphere test), func_80103D98/func_801040A8 (model resources), func_800F1DF4/func_800F1DCC/mlAbsF, func_800EFC7C (dist^2), func_800B1F8C (model hitboxes, 1E8A670).",
+      "porting_note": "The non-experten partial is close. Port it as an impl of a CustomHitTest trait. The mode values should become a typed query kind from subsystems::collision."
+    },
+    {
+      "function": "func_80800188_chpotogoldbits",
+      "tu": "overlays/ch/potogoldbits.c",
+      "what": "Update of the moving piece 0x408. States:\n- 1 and 4: rest at the two ends.\n- 2/5 and 7: a shake with a start sound.\n- 3/6 and 8: slide between two stored points over actor+0x54 seconds with a motor sound loop and an end sound.\n- 9 then 10: fade the alpha (actor+0x9B) over 0.5 s and despawn.\nEvery frame it interpolates the position between the two points and adds a short sine jolt during the shake.",
+      "module": "bt_game::subsystems::minigame::pot_o_gold::entrance",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Jump table on unk70_10, func_80101FDC to states 3/4/6/1/9/0xA/0xB. Timers func_800D90A4/func_800D91EC. _subaddieaudioquick_entrypoint_2(D_80800978), _subaddieaudioloop_entrypoint_4/2(D_80800968). func_800F12D4 (t in [0,duration] -> 0..1) and func_800EFE50 (lerp of +0x28 -> +0x18). Shake func_80013970(sin)*20 on y. Fade func_800F10B4(...,255,0) -> +0x9B and func_800FFA88 (despawn).",
+      "porting_note": "The non-experten partial is near-complete. The lid/platform is a plain two-point slider with optional fade-out: a data-driven 'mover' kind could be shared with other doors."
+    },
+    {
+      "function": "func_80800A94_chpotogoldgame",
+      "tu": "overlays/ch/potogoldgame.c",
+      "what": "Message handler of the Pot O' Gold controller:\n- 0x3D: spawns actor 0x1CD at the controller (with ch/appearfx when arg 0).\n- 0x30 (dialog value query): returns the numbers put into dialogs 0x13CD-0x1441: times 45/75/90, records 0x84/0x89, the current score (func_8080206C) or actor+0x20.\n- 0x2E (dialog done): moves the state machine (func_80800434 to 4/5/6/7/9/10/11/12), restarts, or leaves to the frontend.\n- 0xB: sub-game end.\n- 0x95: in state 4 requests a spawn.",
+      "module": "bt_game::subsystems::minigame::pot_o_gold",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Four jump tables (jtbl_80802334/808023C4/808023F8/80802490). func_80108528(0x1CD,..), _chappearfx_entrypoint_1. func_800D211C(0x84/0x89) (minigame records, 1EAB8B0). func_8080206C/func_808010A0/func_8080219C(0x1442,0x4E)/func_8080227C/func_8080111C. func_800F7B9C(player,0x93). func_800C0850 + _gcfrontend_entrypoint_10 (quit to frontend). func_80108B04.",
+      "porting_note": "The non-experten partial is structurally complete. 'frueher jtbl-Index' family. Two dialog tables (query and done) become a match keyed by a DialogId enum. What actor 0x1CD is (probably the host or a prize) is still open."
+    },
+    {
+      "function": "func_808016E8_chpotogoldgame",
+      "tu": "overlays/ch/potogoldgame.c",
+      "what": "Maps an egg's position to a pot cell, a pure function. The height picks one of 4 layers from a 4x(max,min) table (D_80802558). The angle around the pot centre (minus 7 degrees) gives a 72-degree sector, 0-4. The remainder (<= 58 degrees) gives a 12-degree slot, 0-4. It rejects the 2-degree gaps (remainder of 12 > 10).",
+      "module": "bt_game::subsystems::minigame::pot_o_gold",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "D_80802558 copied to the stack (4 pairs of floats). func_800F1EA4 (yaw of vector), func_800136E4 (angle normalise), func_800F13C4 (fmod), divisors 72 and 12, limits 58 and 10, out-params layer/sector/slot.",
+      "porting_note": "The non-experten partial is close. The experten one is wrong. The grid is polar (5 sectors x 4 layers x 5 slots = 100 cells), not Cartesian. Write a small pure fn returning Option<(u8,u8,u8)>."
+    },
+    {
+      "function": "func_80800AB0_chpufferfish",
+      "tu": "overlays/ch/pufferfish.c",
+      "what": "Swim steering, called with (mode flags, min speed, max speed):\n- Vertical: keeps the fish inside its zone volume (gcbound cylinder from actor+0x70) by forcing pitch 355/5 degrees at the top or bottom.\n- Modes 2/4 (chase/flee): turns towards or away from the player, pitch clamped to +-25 degrees.\n- Every 2-4 s: picks a new random speed, a random pitch (+-8.3) unless clamped, and a random yaw offset (+-35) for modes 1/4.\n- Leash: turns back home when outside its home radius (_subaddieDll_entrypoint_11).\n- Banks up to +-15 degrees roll into turns, then smooths rotation and speed.",
+      "module": "bt_game::actors::enemies::pufferfish",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800CC63C(zone-1, sub-1) returns a 0x18-byte cylinder (centre y +4, half-height s16 +0xE) from core2/1EA5180 zone_bounds (world::spatial). func_80102950/func_80102924/func_80102BAC/func_80102C58 (actor_rotation targets/approach, 1EDC070). func_8010CE28 (yaw/pitch to player, 1EE5DF0). func_800D90A4 timer at +0x20, func_800DC178 random ranges (2-4 s, +-8.333, +-35). _subaddieDll_entrypoint_11 (home radius, scale*3*). func_80102D78 (yaw to home). func_800F1DCC/func_800F10B4 (roll from yaw delta, +-15). func_800F1FF0 (eased angle).",
+      "porting_note": "Both partials are poor, so port from the asm (about 0x370 bytes, straight-line). The swim area is a world::spatial zone volume, not a radius; this dependency should be noted in the enemy AI."
+    },
+    {
+      "function": "func_80800140_chquicksandbaddy",
+      "tu": "overlays/ch/quicksandbaddy.c",
+      "what": "Main update/state machine of the quicksand creature. States:\n- 1 (lurking): tracks the player, may surface; when the attack test passes it grabs the player (player interrupt 0x34) and moves to the player's floor.\n- 2 (bite): after the delay it spits the player out with interrupt 0x52, towards its own point (MT maps) or the nearest stored landing point (func_80801154), or knocks them back with 0x6A.\n- 3: relocates to a free spot inside its zone volume by ray-casting in 60-degree steps.\n- 4: re-emerges with a push-out sphere and sounds.\n- 5 (player at 1 health): a timed swallow sequence that kills the player (interrupt 0x26) and plays jingle 0xB.\n- 6/7: other animation states.\nAt animation frames on anim 0x1E4 it throws up sand/sludge particles.",
+      "module": "bt_game::actors::enemies::quicksand_baddy",
+      "same_as_current": true,
+      "confidence": "medium",
+      "evidence": "func_800F7B9C(player,0x34) (grab), func_800F7D90(player,0x52,target,..) (throw to point), func_800F7C58(player,0x6A,..), func_800F7B9C(player,0x26), func_800FC660(0xB) (music). func_8008FC00()==1 = active player's health getter (1E691A0 -> func_800F5578). func_800EA05C()==0xB9/0xC4 (MT maps). func_800CC63C/func_800CC338 (1EA5180 zone volumes). func_800C6A7C (ray probe). func_800F4F34 (player push-out). func_80101E14 frame tests, func_800C4140 sfx with pitch-packed ids, D_80801320 time/sound table, _subaddieskeleton_entrypoint_0(0x4D) particle bone, chquicksandbaddy_entrypoint_0.",
+      "porting_note": "Large (0xB80 bytes). The non-experten partial is a useful outline but unverified. The sound-event table (time, pitch or -1 kill / -2 jingle) becomes a const timeline. Player interrupt ids 0x34/0x52/0x6A/0x26 should become named PlayerInterrupt variants."
+    },
+    {
+      "function": "func_80801154_chquicksandbaddy",
+      "tu": "overlays/ch/quicksandbaddy.c",
+      "what": "From the up to three landing points stored at init (positions of marker props 0x510 in data slot 1), returns the index of the valid point nearest to the actor and copies it to the out vector, or -1. The bite state uses it to decide where to throw the player.",
+      "module": "bt_game::actors::enemies::quicksand_baddy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_80100094(actor,1) = the 0x24-byte slot filled in init from _gccubesearch_entrypoint_9(0x510,..,3)/_gspropctrl_entrypoint_11 (unused entries zeroed by func_800EFD24). func_800EEF24 (non-zero vec test) ends the loop, func_800EEB40 (distance^2), func_800EE7F8 (copy).",
+      "porting_note": "The non-experten partial matches the asm logic exactly. The experten one is wrong. In Rust: iter().filter(non_zero).min_by_key(dist2)."
+    },
+    {
+      "function": "func_80800C8C_chquiz",
+      "tu": "overlays/ch/quiz.c",
+      "what": "A tiny parser: reads a decimal integer from a byte string at *index up to ',' or NUL, advances *index and returns it as s16. Used to read numeric fields from question/answer data strings.",
+      "module": "bt_game::subsystems::minigame::tower_of_tragedy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Loop multu by 10, subtracts 0x30, stops at 0x2C (',') or 0, result sign-extended to 16 bits. No calls.",
+      "porting_note": "The non-experten partial is near-exact. In Rust use str::split(',') + parse::<i16>; not a shared util worth its own module."
+    },
+    {
+      "function": "func_80800E44_chquiz",
+      "tu": "overlays/ch/quiz.c",
+      "what": "Finds the displayed option slot of the correct answer. It walks the current question's string-db record (gldbstring, id at actor+0xCC) over its [tag,len,data] entries to the 0x8D terminator and reads the correct-answer digit ('1'..). It calls _gldbstring_entrypoint_2 for that question/answer, then searches the 3-byte shuffle table at actor+0x60 for that answer and returns its slot (3 if not found).",
+      "module": "bt_game::subsystems::minigame::tower_of_tragedy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "_gldbstring_entrypoint_0(0, actor+0xCC), tag 0x8D terminator, len at +1, answer byte at +2 minus 0x31, _gldbstring_entrypoint_2, loop over s8 actor+0x60..0x62.",
+      "porting_note": "The non-experten partial matches the asm. It is not a camera helper, as the old open question guessed. Answer shuffling is stored in actor+0x60 (option order)."
+    },
+    {
+      "function": "func_80803BFC_chquiz",
+      "tu": "overlays/ch/quiz.c",
+      "what": "Per-frame animation effects of the quiz-master controller (Grunty model 0x936), called from its update func_80805404. It switches on the current animation from table D_80807528. Anims 0x4C4 and 0x4C5 return to idle (state 1) or go to state 5 when the animation ends, with sounds. Anim 0x4C7 (a spell or cast) plays sounds at set frames, sends three effect cues (func_800C3F48 0x7FFFFE87-89) and emits random particle bursts from bone 0x44. It also emits smoke in several frame windows and flashes a point light (func_80803B88) on an anim event. At the end it advances the round state machine to 0x21, or 0x2C in multiplayer.",
+      "module": "bt_game::subsystems::minigame::tower_of_tragedy",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "Jump table on D_80807528[state].anim - 0x4C2. func_80101DDC (anim done), func_80102424. _subaddieaudioquick_entrypoint_3/4 (D_808075B0, D_80807624/40/5C). func_80101E14/func_80101F24/func_80101E4C (anim frame tests). _subaddieskeleton_entrypoint_0(0x44). func_800BBCB8 (particles, D_808075C0/D_808075EC). func_80803B88 (point light + chlightfader). func_800D395C. func_80804170(0x21/0x2C). Called once per frame at the end of func_80805404, the update in ActorInfo D_80807684.",
+      "porting_note": "The non-experten partial is an outline with wrong float args (raw hex constants) and a missing sp48 branch. Port the frame windows as a const effect timeline per animation."
+    },
+    {
+      "function": "func_80800838_chrainbow",
+      "tu": "overlays/ch/rainbow.c",
+      "what": "Animates the rainbow's six coloured sparkle emitters. In states 3-5 the six segment points circle the linked actor (unk3C) at radius 100 with a 0-200 rise and an accelerating spin over 0-10.5 s. In state 6 they spiral out and up (radius 100->1100, height 200->1200) during 10.5-13.5 s. Each point emits a sparkle of colour sprite 0x9DF+i. In state 8 it scatters 4 sparkles along the arc each frame (func_8080063C).",
+      "module": "bt_game::world::environments::cloud_cuckooland::rainbow",
+      "same_as_current": true,
+      "confidence": "high",
+      "evidence": "func_800F10B4 time remaps (0-10.5, 0-5, 10.5-13.5, 360-720 degrees), func_80106790(actor->unk3C)->position, func_800EEB9C (polar offset at i*60 degrees), func_800EF04C, func_808005E0 (func_800B53A4 emitter + func_800BA3FC(0x9DF+i) + func_800BABB8), func_8080063C(actor,0,4). Segment stride 0x20 (6 x 0x20 = 0xC0, matches the RainbowSeg array).",
+      "porting_note": "The non-experten partial is close. Check that the states 3-5 loop advances the 0x20 stride (the partial forgets local_8 += 0x20 there). Pure visual: good candidate for a timeline-driven effect."
+    }
+  ],
+  "tu_updates": [
+    {
+      "tu": "overlays/ch/masterjiggy.c",
+      "open_questions": "Exact meaning of the 0x30 dialog-value query (_sujiggy_entrypoint_0()+1, probably jiggies still needed for the next world) and of messages 0x31/0x32 (world-opening and cutscene callbacks) needs checking against su/jiggy.",
+      "note": "func_808007F0 is Jiggywiggy's message handler (0x2E-0x32, 0x95, 0xB), as guessed. No placement change."
+    },
+    {
+      "tu": "overlays/ch/mine/lobbydoor.c",
+      "summary": "The entrance door of Glitter Gulch Mine's Ordnance Storage, built with chdoormake. On entry via exit 1 it starts open unless the Ordnance Storage jiggy (0xF) is missing or a player-global value differs. Each frame its talk-on-approach dialog is chosen from the learned first-person moves: Breegull Blaster only gives dialogs 0xF9F/0xFA0, Breegull Blaster plus Beak Bayonet gives 0xFA1, and finishing dialog 0xFA1 makes it send message 7 to itself (open).",
+      "confidence": "high",
+      "open_questions": "Meaning of the func_8009E958()!=1 open condition (player-global value) and the default dialog ids in D_80800238 are not checked. Module name ggm_lobby_door could be renamed to ordnance_storage_door.",
+      "note": "The asm of func_808000D0 shows ability checks for Breegull Blaster (0x102) and Beak Bayonet (0x107). Together with jiggy 0xF = GGM_ORDNANCE_STORAGE, this identifies the door. Confidence raised from low."
+    },
+    {
+      "tu": "overlays/ch/minisubgame.c",
+      "summary": "Mini-sub challenge in JRL's Sea Bottom Cavern. A host (dialogs 0x102C-0x104C, 0xCEB/0xCEC) explains and starts a 60-second timed game with a HUD score (item 0x88/0xFC). It spawns up to 60 floating mines at random far-away points, judges the score (60 = jiggy via collectible 0x1F/1), keeps the high score and offers a retry; in the minigame-only game mode it returns to the frontend. The second actor kind is the mine: it bobs, homes in on the sub and explodes, damaging nearby players, when its timer runs out or it reaches the player. Shooting it gives (variant+1) points.",
+      "open_questions": "Two ActorInfos (host, mine) share one module; split into a separate targets file if the minigame module wants it. Game flag 0 (which disables the mine's area damage) is not identified.",
+      "note": "func_80801058 is the mine's message handler: hit scoring plus explosion with area damage to players. The targets are homing mines rather than passive targets; summary adjusted."
+    },
+    {
+      "tu": "overlays/ch/monsterinterior.c",
+      "open_questions": "Which of the five ActorInfos (entrypoints 0-4) belongs to which kind (controller SP/MP, three ulcer sizes) is not checked. Flag 0x370 (FLAG_370_UNK) works as the 'intro already seen' flag of this minigame and could be named.",
+      "note": "func_808002D4 is the single-player controller's message handler (0x2E/0x30/0x3D/0xB/0x49/0x57/0x59/0x77). Starting the game forces the player into the first-person state (bs/firstp). func_80800E0C is the multiplayer update (keeps fewer than 5 ulcers, spawn interval scaled by player count). Both stay in their current modules."
+    },
+    {
+      "tu": "overlays/ch/newfreezy.c",
+      "open_questions": "Unresolved: func_800D93A0 / func_800D9470 (quaternion helpers used by func_808011A8). Chunk record layout: the update walks 0x18-byte steps while the set-up uses 0x60-byte records; check in the asm whether they are two different arrays.",
+      "note": "All three asm-only functions confirmed: func_808002C0 = per-frame update (fragment physics with map ray-cast bounces, twinkles, fade), func_80800824 = recursive spread of the shatter distance along the bone parent links, func_80800974 = per-bone record set-up from the anim matrix list. No placement change. Enemies answer message 0x38 with their freeze config (see ch/nutsnbolts, ch/newshovel)."
+    },
+    {
+      "tu": "overlays/ch/newshovel.c",
+      "open_questions": "Which creature this is and in which world it appears is not resolved; the overlay order hints at Hailfire Peaks. Its hit reaction uses ch/skeletonexplode, so it is a bony creature that falls apart.",
+      "note": "func_80800330 is the message handler (draw, activate, hit -> skeleton explode, respawn, freeze config 0x38, expression look-at). No placement change."
+    },
+    {
+      "tu": "overlays/ch/nutsnbolts.c",
+      "summary": "The 'nuts and bolts' enemies of Grunty Industries (three ActorInfos, actor ids 0x43E-0x440). They drop in with gravity and bounce, idle, patrol a route or chase the player, attack, can be steered by a player in multiplayer, and die with a fade and respawn through the actor respawn system. They can also be fired out from a point (message 0x8E); on death they queue an item drop, and a fired-out one drops only when it is the last of its group alive.",
+      "open_questions": "Which actor fires them (sender of message 0x8E) and what the deferred drop spawns (chbaddiesetup entrypoint_10 with argument 3) are not identified. The world comes only from the name and the overlay order.",
+      "note": "func_808005D0 is the message handler (touch/attack, death drop, dispense launch 0x8E, freeze config 0x38 with a separate table for kind 0x440). No placement change."
+    },
+    {
+      "tu": "overlays/ch/octopus.c",
+      "open_questions": "Whether the octopus is a hazard (enemy) or harmless scenery is not clear: it never attacks in the visible code. World inferred from overlay order only.",
+      "note": "func_80800540 is the custom hit-test callback (sphere test for query modes 2/5, otherwise a directional model hit test), as guessed. No placement change."
+    },
+    {
+      "tu": "overlays/ch/potogoldbits.c",
+      "open_questions": "What 0x408 physically is (pot lid, rainbow bridge, platform) is not visible. Behaviour is now known: a two-point slider with shake, motor sound and optional fade-out despawn.",
+      "note": "func_80800188 is the update of actor 0x408 (states 1-10: rest, shake, slide between two points, fade and despawn). No placement change."
+    },
+    {
+      "tu": "overlays/ch/potogoldgame.c",
+      "summary": "The Pot O' Gold minigame of Cloud Cuckooland (map 0x13D). Four triggers activate the controller (flags 0x9F6-0x9F9 set by actors 0x15A-0x15D). It then runs a 45-second game in which eggs (actor 0x15F) shot into the pot light up its 100 cells (polar grid: 5 72-degree sectors x 4 height layers x 5 12-degree slots, lit through map vertex colours via glid callbacks). It keeps the score and best-time records (0x84/0x89), awards the CCL Pot O' Gold jiggy (0x49) and a Cheato page (category 4 index 0x17), plays win/lose jingles and dialogs, and supports the replay mode.",
+      "open_questions": "Speaker 0x22 (the host) and actor 0x1CD (spawned at the controller on message 0x3D with an appear effect) are not identified.",
+      "note": "func_80800A94 is the message handler (dialog value queries and dialog-done transitions, spawn of 0x1CD). func_808016E8 maps an egg position to a cell. The grid is polar, not Cartesian, so the summary was corrected."
+    },
+    {
+      "tu": "overlays/ch/pufferfish.c",
+      "open_questions": "Which worlds use it (probably JRL) is not visible; func_8008FCC8()==0x14 is not decoded.",
+      "note": "func_80800AB0 is the swim steering. It keeps the fish inside a world::spatial zone volume (gcbound cylinder from actor+0x70), chases or flees the player, picks random wander headings and speeds every 2-4 s, stays leashed to home and banks into turns. No placement change; it adds a dependency on bt_game::world::spatial zone volumes."
+    },
+    {
+      "tu": "overlays/ch/quicksandbaddy.c",
+      "summary": "A creature that lives in quicksand or sludge and grabs the player. It lurks submerged and only the nearest of its group (actor 0x1EF) attacks, when the player is in reach and in a suitable state. It grabs the player, then spits them out towards the nearest of up to three landing points (marker props 0x510) or its own point on MT maps. If the player has 1 health left it swallows them instead (a kill sequence with sounds and a jingle). Afterwards it relocates to a free spot inside its zone volume. Its sand or sludge particles change colour by map (MT sand, GI/IoH Quagmire grey sludge, GI floor 2 green).",
+      "open_questions": "Its link to the MT prison compound quicksand jiggy (MT_PRISON_COMPOUND_QUICKSAND) is not visible in the C. Player interrupt ids 0x34 (grabbed), 0x52 (thrown to a point), 0x6A and 0x26 (killed) are inferred from use, not checked in the player state tables.",
+      "note": "The two asm-only functions are now known. func_80800140 = main state machine (grab, spit out or swallow, relocate in zone). func_80801154 = nearest landing point. The 0x510 props are the spit-out landing points, not spawn points as the old summary said. No placement change."
+    },
+    {
+      "tu": "overlays/ch/quiz.c",
+      "open_questions": "Which characters indices 0 and 1 are (probably Mingella and Blobbelda) and what the 0x52C prop looks like are not confirmed. The quiz-master animation ids 0x4C2-0x4C7 are not named. World: used both in Cauldron Keep and multiplayer, so 'global'.",
+      "note": "All three asm-only functions belong to the controller. func_80800C8C parses a comma-separated decimal. func_80800E44 returns the displayed slot of the correct answer, using the gldbstring question record and the shuffle table at actor+0x60; it is not a camera helper. func_80803BFC holds the quiz-master's per-animation effects (sounds, particles, light flash) and advances the round state when an animation ends. No placement change."
+    },
+    {
+      "tu": "overlays/ch/rainbow.c",
+      "open_questions": "Identity of actors 0x2B0 and 0x480 (probably Mumbo and the spell target/pad) is not confirmed from this TU.",
+      "note": "func_80800838 animates the six coloured sparkle emitters (circling the linked actor, then spiralling out) and the state-8 arc sparkles, as guessed. No placement change."
+    }
+  ]
+}

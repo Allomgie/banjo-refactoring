@@ -1,0 +1,574 @@
+[
+ {
+  "tu": "overlays/ch/factory/empspell.c",
+  "summary": "Grunty Industries wall-crusher corridor controller: a long conveyor belt (x -5950..5950 at z~4000, drawn as 15 belt segments) that carries the player towards the two wall crushers (actor 0x3BA), plus the scripted Mumbo EMP spell cast from Mumbo pad 0xB that powers the crushers down for a 45 s timer with lightning point-lights, sparks and Mr. Tannoy dialog. One actor with an 11-state machine, driven by the su/mumbofx spell effect.",
+  "suggested_name": "emp_wall_crushers",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::wall_crushers",
+    "functions": "all",
+    "what": "conveyor belt + Mumbo EMP sequence that disables the wall crushers"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Sets FLAG_57F_MAGIC_EMP_WALL_CRUSHERS (0x57F) and 0xA05/0x9DE/0x9DF; tests FLAG_329_PHYSICAL_GI_WallCrusherTurnedOff; drives actor 0x3BA found via su/baddie/find, and 0x3BA is the crusher id used in overlays/ch/factory/crusher.c; _chmumbopad_entrypoint_0(0xB) + 13 _sumumbofx entrypoints (spell visuals); gameplay timer 1EA78C0 func_800CE8D8(45 s) with chfactoryempspell_entrypoint_0 as expiry callback (clears 0x9DE unless map == MAP_10B_GI_FLOOR_4); belt pushes the player via func_800F48BC (player api) when z in 3700..4300; point lights 1EA1DA0; dialogs 0x1339/0x133A via chmrtannoy + su/baddie/dialog; ActorInfo table D_80802414 in the TU.",
+  "merge_with": [
+   "overlays/ch/factory/crusher.c"
+  ],
+  "rust_notes": "State machine unk70_10 (1..11) -> enum; the per-actor block from func_80100094(…,1) holds 3 lightning records + 4 player light handles + 15 vertex-instance handles -> typed struct. The belt logic (speed ±2.0, phase wrap at 2.6667, sine wobble, push player) duplicates ch/factory/trashbelt.c: extract one ConveyorBelt helper. su/mumbofx calls become a MumboSpellFx component. Point-light handles need RAII release (func_80801AB4/func_80801E48 free them).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which map hosts the corridor: the expiry callback compares with MAP_10B_GI_FLOOR_4, not verified against the map setup. Merge with crusher.c assumes that TU is classified as level scenery too; if crushers become an enemy/hazard leaf, keep this as its own leaf next to it."
+ },
+ {
+  "tu": "overlays/ch/factory/entrydoors.c",
+  "summary": "Grunty Industries world-entrance doors on Isle o' Hags (two mirrored door halves, variant 0x33 swings -75 deg, the other +75 deg) built on ch/doormake/ch/door, plus a small lock/barrier actor that disappears once the world is open and plays particles + a sound when it receives message 7.",
+  "suggested_name": "gi_entrance_doors",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entrances::grunty_industries",
+    "functions": "all",
+    "what": "GI world-entrance doors and their lock actor"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sujiggy_entrypoint_20(5) (world 5 openable: cutscene 0x7F unseen, enough worlds unlocked, flag 0x397 clear) -> sets FLAG_397_PROGRESS_OPENED_WORLD_GI; func_800D3E40(11) = cheat-active check (core2/1EAD6C0 cheats); _glcutDll_entrypoint_19(0x7F) world-open cutscene; door helpers _chdoormake_entrypoint_0/5/8 and _chdoor_entrypoint_1; message 7 sent to actor 0x48B via func_80101180; two ActorInfos (D_808002B0, D_808003A0). No map id is checked in the TU.",
+  "merge_with": [],
+  "rust_notes": "Door behaviour is data on top of a shared Door component (ch/doormake); this TU only supplies open angle, open flag and a sound override (func_80103140 0x971/0x972). Lock actor: tiny enum {Waiting, Opening(timer)}.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World assignment is inferred from the world-opening logic (sujiggy world 5 / flag 0x397); the 'ch/factory' prefix would suggest GI itself. Whether the generic world-entrance doors of the other worlds share a module depends on how their TUs are classified."
+ },
+ {
+  "tu": "overlays/ch/factory/flypad.c",
+  "summary": "GI flight-pad unlock: a floor switch (flag 0x16B) that plays cutscene 0x42, and the flight pad actor (spawns 0x234 with appear effect) that stays hidden until the switch was used or the cutscene runs, and hands the camera to the cutscene pod on message 0x49.",
+  "suggested_name": "gi_flight_pad_switch",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::flight_pad_switch",
+    "functions": "all",
+    "what": "switch 0x16B + GI flight pad appearance"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chswitch_entrypoint_7(FLAG_16B_UNK)/9/10; _glcutDll_entrypoint_6(0x100, 0x42) on message 7 (0x100 = MAP_100_GI_OUTSIDE); _glcutDll_entrypoint_19(0x42); func_801084B0(0x234) + _chappearfx_entrypoint_1; _capod_entrypoint_13 cutscene camera pod; finds 0x42F via su/baddie/find. Two ActorInfos.",
+  "merge_with": [],
+  "rust_notes": "Switch = generic Switch component configured with a flag; flight pad = visibility rule (flag || cutscene). Both are data-driven once ch/swit is ported.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Actor 0x234 is assumed to be the flight pad (name of the TU); not checked against the actor table."
+ },
+ {
+  "tu": "overlays/ch/factory/goblin.c",
+  "summary": "Grunty Industries 'goblin' baddie built on the shared su/coaster walking/chasing enemy AI; the TU only sets it up (speed 0.75) and, on message 0xB6 (attack/stomp), emits a ring of 6-8 particles in front of it.",
+  "suggested_name": "gi_goblin",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::grunty_industries::goblin",
+    "functions": "all",
+    "what": "coaster-AI baddie variant with a particle ring on attack"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sucoaster_entrypoint_0/21 (su/coaster is the shared route-walking enemy AI also used by bigfoot, hillbilly, lagoon/pirate, warriorbaddy, fair/groundworker); func_8010A3E8 (1EE27C0 actor interaction); particles 1E93440/1E8DFA0 (func_800B53A4, func_800BABB8); same pattern as overlays/ch/fair/groundworker.c.",
+  "merge_with": [],
+  "rust_notes": "Implement as a CoasterEnemy config (speed, attack effect) instead of code; the 0xB6 hook becomes an on_attack callback.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which GI enemy 'goblin' is in-game is not confirmed; no map id is checked."
+ },
+ {
+  "tu": "overlays/ch/factory/liftdoor.c",
+  "summary": "GI elevator-shaft doors: a door (ch/doormake) whose open flag is variant+0xC and a call switch that sets that flag and sends message 7 to actor 0x3B8 (the lift).",
+  "suggested_name": "gi_lift_door",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::lift_doors",
+    "functions": "all",
+    "what": "lift door + its call switch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chdoormake_entrypoint_3/5/8 with flag (unk74_7 + 0xC); _chswitch_entrypoint_14; func_800DA298 flag test; func_80101180(0x3B8, 7) message to the lift actor; func_80105010 floor info; two ActorInfos (D_80800140, D_80800188).",
+  "merge_with": [],
+  "rust_notes": "Pure configuration of the shared Door/Switch components; the variant-to-flag mapping (variant + 0xC) should become a table.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Flag range variant+0xC (0x3E..) is not named in gameflags.h; actor 0x3B8 assumed to be the elevator."
+ },
+ {
+  "tu": "overlays/ch/factory/light.c",
+  "summary": "Coloured factory lamp: 8 colour variants (variant 0x32..0x39), two point lights placed around the lamp, snaps to the wall via a raycast, fades its vertex alpha with intensity, toggled on/off by message 0xA (switch); in Quality Control (MAP_10D) it starts on only when flag 0x1BD is set and flickers.",
+  "suggested_name": "gi_lamp",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::lamps",
+    "functions": "all",
+    "what": "switchable coloured lamp with point lights"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Point lights core2/1EA1DA0 (func_800C8A98/8CB8/8E54/8E84/8FE0/8B84); func_800EA05C()==0x10D (MAP_10D_GI_FLOOR_4_QUALITY_CONTROL) and flag 0x1BD; raycast func_800BEF00 (world::spatial); vertex callback chfactorylight_entrypoint_1 sets vertex alpha = alpha * unk54; colour table in func_80800778.",
+  "merge_with": [],
+  "rust_notes": "Colour switch -> const table; light handles owned by the actor (Drop releases them). The asm-only func_80800038 is probably the per-frame update (states 1-3, flicker), which must be ported from assembly.",
+  "asm_only_functions": [
+   "func_80800038_chfactorylight"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800038_chfactorylight (asm only, 0x3D0 bytes between init and free) is assumed to be the update/flicker state machine. Related to sparkroom.c (same room, same flag 0x1BD)."
+ },
+ {
+  "tu": "overlays/ch/factory/linkgrill.c",
+  "summary": "Three GI actors: a breakable grille (indexed via gc/cubesearch, flag 0x1C0+index, explodes on message 0x40 with skeleton-explode debris), a floor switch for flag 0x1D9 that sends message 7 to actor 0x3FA, and a grate/door that opens with flag 0x1D9.",
+  "suggested_name": "gi_link_grills",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::link_grills",
+    "functions": "all",
+    "what": "breakable grille + switch-operated grate"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gccubesearch_entrypoint_10(1000, …) index; func_800DA544(0x1C0+idx) (FLAG_1C0_UNK block); _chskeletonexplode_entrypoint_7 + particles on 0x40; _chswitch_entrypoint_7(FLAG_1D9_UNK)/9/10; func_80101180(0x3FA, 7); _chdoormake_entrypoint_0(-90 deg, flag 0x1D9). Three ActorInfos.",
+  "merge_with": [],
+  "rust_notes": "Breakable = generic Breakable component (flag per instance); door/switch = configured shared components.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What 'link' refers to is unclear; map not checked."
+ },
+ {
+  "tu": "overlays/ch/factory/lobbydoor.c",
+  "summary": "GI lobby door (ch/door/doormake) that stays shut on entry unless conditions hold, and triggers a Mr. Tannoy announcement (dialog table D_808001A8) when the player approaches; reacts to dialog 0x1370 by opening (message 7).",
+  "suggested_name": "gi_lobby_door",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::lobby_door",
+    "functions": "all",
+    "what": "announcer-guarded lobby door"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chdoormake_entrypoint_3/5/8, _chdoor_entrypoint_0/1; _subaddiedialog_entrypoint_7 + _chmrtannoy_entrypoint_0; func_800EA090()==1 (scene/entrance query, 1EC3810), func_800D0A9C(0x35,1) (collectible registry 1EA9160) and func_8009E958 (global player state 1E78170); dialog id 0x1370 on message 0x2E.",
+  "merge_with": [],
+  "rust_notes": "Door config + a proximity dialog trigger; the entry condition becomes a small predicate function.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact entry condition (entrance id 1, collectible 0x35, player-state value 1) not decoded."
+ },
+ {
+  "tu": "overlays/ch/factory/magnet.c",
+  "summary": "Electromagnetic Chamber (MAP_107) electromagnet hazard: the magnet pulls the player towards it when they come close (func_800F8418), cycles charge/discharge with sparks, a pulsing magnetic field actor, a hanging plate (0x3F6) that swings with the charge, and wire sparks travelling along prop paths (0x511); contains the scripted Mumbo EMP spell from Mumbo pad 0xA that disables it for 90 s (FLAG_57E) and the final 'off' state (flag 0x1B8).",
+  "suggested_name": "electromagnet",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::electromagnet",
+    "functions": "all",
+    "what": "electromagnet, field, plate and wire-spark actors + EMP sequence"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "chfactorymagnet_entrypoint_0 is the timer-expiry callback: clears 0xA06 and, unless map == 0x107 (MAP_107_GI_FLOOR_2_ELECTROMAGNETIC_CHAMBER), 0x9DE; sets FLAG_57E_MAGIC_EMP_ELECTROMAGNET; _chmumbopad_entrypoint_0(0xA); 17-state update func_80800224; func_800CE8D8(90 s) gameplay timer (1EA78C0); rumble func_800187B4/func_80018820 (core1/1E2F380 controller); gs/propctrl + gc/cubesearch for 0x299/0x3FC/0x511 props; dialogs 0x1337/0x1338 via chmrtannoy; five ActorInfo getters (entrypoint_0 is the callback, 1-4 are descriptors).",
+  "merge_with": [],
+  "rust_notes": "Five cooperating actor kinds in one module; state machine -> enum with explicit transitions (func_80800898 is the transition function: move to Rust 'enter_state'). The pull on the player is a force request on Player, not a direct velocity write. Shares the EMP-spell pattern (su/mumbofx + Mumbo pad + gameplay timer) with empspell.c: a shared MumboSpellTarget trait would cover both.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Role of flag 0x19E (first-encounter camera) and 0x1B8 (magnet permanently off / jiggy taken?) not confirmed."
+ },
+ {
+  "tu": "overlays/ch/factory/maindoor.c",
+  "summary": "GI main entrance: the big door that rises once both entrance switches (flags 0xA00/0xA01, variants 0x32 and other) are pressed, with cutscene camera, sounds and FLAG_1AB_PHYSICAL_GI_MainEntranceOpen; the two switches; and a third switch (flag 0x188) that triggers cutscene 0x86 on MAP_100.",
+  "suggested_name": "gi_main_door",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::main_entrance",
+    "functions": "all",
+    "what": "main door + its two switches + cutscene switch 0x188"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flag FLAG_1AB_PHYSICAL_GI_MainEntranceOpen; FLAG3_A00/A01 via _chswitch_entrypoint_7/8; func_8009EC88(0x102, 2, 0x100, 9) (return point, 1E78170); func_800EA05C()==0x101 (MAP_101_GI_INSIDE); _glcutDll_entrypoint_6(0x100, 0x43/0x86); _capod_entrypoint_13 camera pods; FLAG_188 switch; three ActorInfos.",
+  "merge_with": [],
+  "rust_notes": "Door: enum {Closed, Rising(timer 8 s), Open}; the height curve uses func_800F10B4 (lerp-remap) * model height. Switches are configured shared components.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/factory/poster.c",
+  "summary": "Tearable GI wall poster: when the player passes it from the right in a particular state, it plays a sound, switches the map model layer variant (func_800BF744(2,2)), sets flag 0x3D and despawns; despawns immediately if the flag is already set.",
+  "suggested_name": "gi_poster",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::poster",
+    "functions": "all",
+    "what": "one-shot tearable poster"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DA298/func_800DA544(0x3D); func_800BF744 (core2/1E97EF0, map model layer selection); player api func_800F6438 (state test) + func_800F5A00 (position); _subaddieaudioquick_entrypoint_2.",
+  "merge_with": [],
+  "rust_notes": "Trivial: one-shot trigger that sets a flag and swaps a map-mesh variant (needs a map-layer API in world::scene/spatial).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which player state func_800F6438 tests (e.g. a charge/attack move) is unknown; flag 0x3D is unnamed."
+ },
+ {
+  "tu": "overlays/ch/factory/prop.c",
+  "summary": "Big industrial propeller fans in the GI basement (MAP_10F) and repair depot (MAP_110): the rotor spins up/down (yaw speed with 40 deg/s^2 decay), variant 0x3B2 blows the player along +x (wind force with distance falloff), engine and whoosh sound loops scaled by distance; a door opened by flag 0x18C (cutscene 0x45) and a vertex-alpha callback.",
+  "suggested_name": "gi_fans",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::fans",
+    "functions": "all",
+    "what": "propeller fans with wind push, sounds and linked door"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Map ids 0x10F (MAP_10F_GI_BASEMENT) and 0x110 (MAP_110_GI_BASEMENT_REPAIR_DEPOT) in func_80800988; marker id 0x3B2 test; player facade 1E691A0 (func_8008FE68 position, func_80090794/func_800907C0 velocity get/set); sfx sources 1E9A960 (func_800C4350/3058/31DC/4B64/4B70); flag 0x18C + cutscene 0x45 (gl/cutDll); _chdoormake_entrypoint_3/6/8/12; _glid_entrypoint_0 vertex callback chfactoryprop_entrypoint_3; three ActorInfos.",
+  "merge_with": [],
+  "rust_notes": "Wind push = per-frame force on the player's velocity (Player::add_velocity). Sound-volume curves are lerp remaps -> keep as data. ChFactoryProp struct in the C is a hand-made Actor overlay; use the real Actor fields.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/factory/robot.c",
+  "summary": "Grunty Industries robot enemies: (1) a scanning head/turret that sweeps its yaw left/right and turns its bone-driven head towards the player when it sees them; (2) a route-walking robot that zaps the player with an electric arc (ch/electricfence) at close range and explodes when hit; (3) a robot group controller that tracks up to four linked robots, respawns them, counts six kills on GI_INSIDE, then plays Mr. Tannoy dialog and spawns a reward (flag 0x1BB).",
+  "suggested_name": "gi_robots",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::grunty_industries::robot",
+    "functions": "all",
+    "what": "robot head, walking robot and robot group controller"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Perception helpers core2/1EE5DF0 (func_8010C500, func_8010D248, func_8010D254) and route/AI su/baddie/{Dll,routeDll,joy,find,fade}; _chelectricfence_entrypoint_1 (shock); _chexploder_entrypoint_3/9/13 on death; func_800D1254(0x39,…) collectible registry (1EA9160) reward, flag 0x1BB, flag 0x6A3 intro camera; func_800EA05C()==0x101 (MAP_101_GI_INSIDE); dialogs 0x133B, 0x137B, sudialog 0x364; respawn component 1EE06E0; head bones 0x12/0x6C via 1E875C0/1EB93C0; three ActorInfos (entrypoint_0..2).",
+  "merge_with": [],
+  "rust_notes": "Three actor kinds -> three structs in one module; parent/child links via marker handles (unk3C) -> typed ActorId. Kill counter and child list live in the controller (fixed array of 4 -> ArrayVec). func_80801278 (asm only, 0x5C4 bytes) is the movement step every robot state calls; it must be ported from assembly.",
+  "asm_only_functions": [
+   "func_80801278_chfactoryrobot"
+  ],
+  "new_module_reason": "",
+  "open_questions": "In-game name of these robots not confirmed; func_80801278_chfactoryrobot is asm only (assumed: route movement step returning 'arrived'). The reward kind 0x39 is not decoded."
+ },
+ {
+  "tu": "overlays/ch/factory/roofbits.c",
+  "summary": "Grab-bag of GI outside/roof actors: a breakable roof piece and five breakable panels (markers 0x4B-0x4E, 0xE, flags 0x196-0x19B, placed at hard-coded positions and scales); a double door (flags 0x19C/0x19D/0xA08); a switch for 0xA08 that spawns actor 0x3F3; the train-station switch (FLAG_163_STATION_UNLOCKED_GI, cutscene 0x44 on MAP_102); and a door (flag 0x355) opened by cutscene 0x86.",
+  "suggested_name": "gi_roof_bits",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::roof_breakables",
+    "functions": [
+     "func_80800000_chfactoryroofbits",
+     "func_8080003C_chfactoryroofbits",
+     "func_808000D4_chfactoryroofbits",
+     "chfactoryroofbits_entrypoint_0",
+     "func_8080015C_chfactoryroofbits",
+     "func_808001C0_chfactoryroofbits",
+     "func_808003C4_chfactoryroofbits",
+     "func_80800414_chfactoryroofbits",
+     "func_808005DC_chfactoryroofbits",
+     "chfactoryroofbits_entrypoint_1"
+    ],
+    "what": "breakable roof piece and panels with per-marker position/flag tables"
+   },
+   {
+    "module": "bt_game::interactables::grunty_industries::roof_doors",
+    "functions": [
+     "func_80800624_chfactoryroofbits",
+     "chfactoryroofbits_entrypoint_2",
+     "func_808006E8_chfactoryroofbits",
+     "func_80800708_chfactoryroofbits",
+     "chfactoryroofbits_entrypoint_3",
+     "func_808007B8_chfactoryroofbits",
+     "func_808007E4_chfactoryroofbits",
+     "chfactoryroofbits_entrypoint_4",
+     "func_80800840_chfactoryroofbits",
+     "func_80800890_chfactoryroofbits",
+     "chfactoryroofbits_entrypoint_5"
+    ],
+    "what": "roof doors and switches (0xA08 double door, station switch 0x163, door 0x355)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags FLAG_196..19B (breakables), FLAG_19C/19D + FLAG3_A08 (double door via _chdoormake_entrypoint_9/10), FLAG_163_STATION_UNLOCKED_GI with _glcutDll_entrypoint_6(0x102 = MAP_102_GI_TRAIN_STATION, 0x44), FLAG_355 door reacting to cutscene message 0x49/0x86 (pairs with the 0x188 switch in maindoor.c); _chexploder_entrypoint_3/6; marker id 0x15D check in the hit handler; six ActorInfos. func_80800414 was missing from the fact sheet but is present in the source.",
+  "merge_with": [],
+  "rust_notes": "Breakables: position/scale/flag table per marker -> const array instead of switch. Door/switch actors are pure configuration of the shared Door/Switch components.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Split into two leaves because the TU mixes six unrelated actors; they could equally live in one 'gi_outside' module."
+ },
+ {
+  "tu": "overlays/ch/factory/smoke.c",
+  "summary": "GI smoke emitter: every 0.55-0.65 s it spawns a puff from a particle emitter script at its position.",
+  "suggested_name": "gi_smoke",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::smoke",
+    "functions": "all",
+    "what": "periodic smoke-puff emitter"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800D9078 countdown (1EB2840 delta time), func_800DC178 RNG, func_800BBCB8 particle spawn (1E93440) with emitter data D_80800148; one ActorInfo.",
+  "merge_with": [],
+  "rust_notes": "Tiny: a timer + particle spawn; could be a generic 'ParticleEmitterActor' configured by data.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Could be generic (bt_render::particles driven actor) if other worlds have the same pattern."
+ },
+ {
+  "tu": "overlays/ch/factory/sparkroom.c",
+  "summary": "Quality Control (MAP_10D) electricity: an actor that finds up to 16 wire props (0x299), attaches each to a spline, and sends sparks along them with four flickering point lights and a buzz loop; plus the room's light switch (0xA2F) that turns the lights on (flag 0x1BD), plays cutscene 0x41 or Mr. Tannoy dialog 0x1365/0x133C, and spawns actor 0x47C.",
+  "suggested_name": "gi_spark_room",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::quality_control_sparks",
+    "functions": "all",
+    "what": "wire sparks with lights + light switch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gccubesearch_entrypoint_9(0x299), _gspropctrl_entrypoint_8/11, _glsplinefind_entrypoint_3 (spline per wire); point lights 1EA1DA0; flags 0x1BD/0x1BC/0xA04/0xA2F; _glcutDll_entrypoint_6(0x10D, 0x41) (MAP_10D_GI_FLOOR_4_QUALITY_CONTROL); _chswitch_entrypoint_7/10; dialogs via chmrtannoy + su/baddie/dialog; two ActorInfos.",
+  "merge_with": [],
+  "rust_notes": "Spark pool of 16 fixed slots -> [Spark; 16]; light handles freed on despawn. Three functions are asm only, including probably the main update and draw, so this TU cannot be ported from C yet.",
+  "asm_only_functions": [
+   "func_8080013C_chfactorysparkroom",
+   "func_80800838_chfactorysparkroom",
+   "func_80800BE0_chfactorysparkroom"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_8080013C (update?), func_80800838 (draw/light update?) and func_80800BE0 (spark spawn?) are asm only; roles inferred from position only. Shares flag 0x1BD with light.c."
+ },
+ {
+  "tu": "overlays/ch/factory/stationdoors.c",
+  "summary": "GI train-station doors: shut until FLAG_163_STATION_UNLOCKED_GI, then slide up over 9 s with sound loop when cutscene 0x44 sends message 0x49 (camera pod for the 90-deg variant); despawn if already unlocked.",
+  "suggested_name": "gi_station_doors",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grunty_industries::station_doors",
+    "functions": "all",
+    "what": "train-station doors opened by the station switch cutscene"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flag 0x163 (FLAG_163_STATION_UNLOCKED_GI), cutscene 0x44 via _glcutDll_entrypoint_19; the switch is in roofbits.c (cutscene 0x44 on MAP_102); _capod_entrypoint_13; audio loop/quick su/baddie; one ActorInfo.",
+  "merge_with": [],
+  "rust_notes": "Door enum {Closed, Opening(timer), Open}; height via remap * 1.65 model height; scale override in draw.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/factory/toxiccloud.c",
+  "summary": "Toxic gas cloud baddie (actor 0x3FF) of the GI waste areas: it fades in, drifts inside its zone volume, and when the player enters the zone the nearest cloud chases them (speed up to 600), follows the floor height, starts a choking/air timer and is destroyed by attacks (message 0x40); drawn as nine animated billboard puffs.",
+  "suggested_name": "toxic_cloud",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::grunty_industries::toxic_cloud",
+    "functions": "all",
+    "what": "chasing toxic gas cloud with zone volume and puff rendering"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Zone volumes core2/1EA5180 (func_800CC338, func_800CC63C); su/baddie/{fade,Dll,joy,find,skeleton}; func_800CF2D4/func_800CF494 (gameplay timer slots 1EA78C0) while touching; player api func_800F64A4(…,0x1601); sprite renderer 1EBB4F0 (func_800E2AA4 etc.) for the nine puffs, sprite asset 0x9D0; locomotion 1EE4270 (func_8010BA80); _subaddiefind_entrypoint_4(0x3FF) to pick the nearest cloud; one ActorInfo.",
+  "merge_with": [],
+  "rust_notes": "State machine (states 1-5) -> enum; puff particles = [Puff; 9]. func_80800AD8 (asm only, 0x120 bytes) computes the chase target point each frame and must be ported from assembly.",
+  "asm_only_functions": [
+   "func_80800AD8_chfactorytoxiccloud"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800AD8_chfactorytoxiccloud is asm only (assumed: target/player position clamped to the zone). Exact meaning of the timer started by func_800CF2D4(4) (air/poison) not confirmed."
+ },
+ {
+  "tu": "overlays/ch/factory/toxicpools.c",
+  "summary": "GI Waste Disposal (and water-supply pipe) toxic water: a switch (flag 0x18E) that lowers the toxic water mesh over 8 s via id/wibble mesh effects, a second switch/valve (flag 0x166) that drops the water by 300 units through a vertex callback and plays the JRL clean-water cutscene (map 0x1A7, scene 0x2A), and a hazard controller that tracks safe positions per zone (markers 0x154) and knocks the player back to the last safe spot when they touch the toxic water.",
+  "suggested_name": "gi_toxic_pools",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::toxic_pools",
+    "functions": "all",
+    "what": "toxic water level switches and toxic-water hazard controller"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags FLAG_18E and FLAG_166; _idworldmake_entrypoint_1, _idworld_entrypoint_4, _idwibble_entrypoint_5, _glid_entrypoint_0 and func_800BEA88 (1E97EF0) = map mesh effects (Q-5); _glcutDll_entrypoint_6(0x1A7 = MAP_1A7_JRL_JOLLY_ROGERS_LAGOON, 0x2A); zone queries 1EA5180 (func_800CBC3C, func_800CC338); player api func_800F7D90(player, 0x52, pos) (hurt/teleport), func_800F5C94/5D18/6A38/5628; _chswitch_entrypoint_6/7/10/13/14; three ActorInfos plus vertex callback entrypoint_3.",
+  "merge_with": [],
+  "rust_notes": "Water level is a mesh effect parameter (world::mesh_fx once Q-5 is decided) rather than actor state. Safe-position table [SafeSpot; 8] per zone. Cross-world effect: the flag 0x166 is read by JRL as well (cutscene shows JRL).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which map(s) host it (MAP_111 waste disposal vs MAP_125 water supply pipe) is not checked in code. Depends on the Q-5 decision for the id/* mesh-effect overlays."
+ },
+ {
+  "tu": "overlays/ch/factory/trashbelt.c",
+  "summary": "Conveyor belt (trash compactor style): carries the player along x inside a 1000x1200 area with a sine wobble, speed set by the actor variant (variant/70), and draws 7 moving belt segments with a running sound loop.",
+  "suggested_name": "gi_trash_belt",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::grunty_industries::conveyor_belt",
+    "functions": "all",
+    "what": "conveyor belt that moves the player and draws scrolling segments"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Player api func_800F5A00/func_800F6C5C/func_800F48BC (position, grounded test, set position); model draw with vertex-instance callback func_801017D0 (1EDAEA0) and func_800DE498 (1EB5E70 model renderer); _subaddieaudioloop_entrypoint_4; one ActorInfo. Same code shape as the belt part of overlays/ch/factory/empspell.c (func_80800A08/func_80800C7C).",
+  "merge_with": [],
+  "rust_notes": "Share one ConveyorBelt type with empspell.c (length, segment count, speed). func_8080041C (asm only) is probably its message handler or vertex callback and must be ported from assembly.",
+  "asm_only_functions": [
+   "func_8080041C_chfactorytrashbelt"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_8080041C_chfactorytrashbelt is asm only; role guessed. Map not checked (probably MAP_104_GI_TRASH_COMPACTOR)."
+ },
+ {
+  "tu": "overlays/ch/factory/twinklies.c",
+  "summary": "The Twinkly Packing minigame (GI packing room MAP_10A, also the multiplayer map MAP_17D_MP_PACKING_GAME): single-player controller with intro/retry dialogs, timer, HUD counters and high-score records; multiplayer controller with per-player scores and tournament results; twinkly spawner tubes; the twinklies (three colours, route-following, bob in/out); and the packing box that counts caught twinklies per player and colour.",
+  "suggested_name": "twinkly_packing",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::twinkly_packing",
+    "functions": "all",
+    "what": "Twinkly Packing minigame controllers, spawner, twinklies and box"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "su/bgame (_susubgame_entrypoint_0..11, shared minigame state machine) and su/baddie/multi (multiplayer); _gcstatusDll_entrypoint_11 (player count); _gcgoto_entrypoint_1(0x10A, 1) restart; func_800EA05C()==0x17D for the MP map; HUD counters 1EABAC0 (items 0xEF-0xF2); minigame records 1EAB8B0 (func_800D2054); MP tournament 1E837B0 (func_800AA20C); gameplay timer 1EA78C0; dialogs 0x1344-0x1349, 0x1374-0x1376, 0x1385, 0xCEB/0xCEC; spawns actors 0x443+colour; six ActorInfos.",
+  "merge_with": [],
+  "rust_notes": "Six actor kinds in one minigame module; scores [[u32; 3]; players] arrays; dialog-id switch tables -> enum DialogLine. Three asm-only functions (MP controller update, spawner update, twinkly update) block a full C-based port.",
+  "asm_only_functions": [
+   "func_80800E9C_chfactorytwinklies",
+   "func_808014B0_chfactorytwinklies",
+   "func_808018A0_chfactorytwinklies"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800E9C (MP controller update?), func_808014B0 (spawner update?) and func_808018A0 (twinkly update?) are asm only; roles inferred from their position between known init/message functions. World is grunty_industries although the MP map reuses it."
+ },
+ {
+  "tu": "overlays/ch/factory/workerdirty.c",
+  "summary": "GI Skivvies (the six dirty factory workers, flags 0x42D-0x432, all washed = 0x433): friendly NPCs that walk/animate, talk (dialogs 0x134C-0x1350), have facial expressions, own a piece of clothing (spawned actor 0x239, see workerwear.c), and are cleaned by Washer Banjo; when all are washed one of them hands out the reward via the collectible registry (item 0x36).",
+  "suggested_name": "skivvy",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::grunty_industries::skivvy",
+    "functions": "all",
+    "what": "dirty worker NPC + washing interaction"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_42D_PROGRESS_GI_SKIVVY_WASHED_OUTSIDE..+5 and FLAG_433 via func_800DA564/func_800DA7A8 (6-bit field); called from overlays/bs/washer.c (_chfactoryworkerdirty_entrypoint_1/2/3); func_800D1000/func_800D0B68(0x36, …) collectible registry (1EA9160); su/expression (face), su/deflect, su/baddie/{dialog,link,audioquick}; gc/dialog/camera; message 0x21/0x2C to the linked clothing actor; ActorInfo D_80800EF8 in the TU.",
+  "merge_with": [
+   "overlays/ch/factory/workerwear.c"
+  ],
+  "rust_notes": "Washer interaction entrypoints become methods called by the washer state (trait WasherTarget). The 6 'washed' flags are one bitfield in progress. State byte local_0[0x10] -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Reward item 0x36 assumed to be the GI 'Skivvies' jiggy."
+ },
+ {
+  "tu": "overlays/ch/factory/workerwear.c",
+  "summary": "The Skivvy's clothing item (spawned and linked by workerdirty.c): on messages from its owner it flies along a lerp path while scaling, spins in the washer, then shrinks back and changes model when clean; despawns on message 0x2C.",
+  "suggested_name": "skivvy_clothes",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::grunty_industries::skivvy",
+    "functions": "all",
+    "what": "clothing sub-actor of the Skivvy NPC"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only driven by overlays/ch/factory/workerdirty.c (func_8010114C messages 0x21 with sub-commands 1-3 and 0x2C); func_801032B0(0x83C) model change; func_80101038/func_80101068 read message payloads (1EDA900); one ActorInfo.",
+  "merge_with": [
+   "overlays/ch/factory/workerdirty.c"
+  ],
+  "rust_notes": "Becomes a child entity of the Skivvy (or a plain component of it); the message protocol 0x21/{1,2,3} becomes direct method calls.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/fair/coin.c",
+  "summary": "Witchyworld van coin: spawned by the Van transformation (bs/van.c) as actor 0x166, it flies in an arc (sin * 200) from the van to a target over a given time (sound on spawn), plays a jingle (func_800FC660(0xE)) on arrival and despawns.",
+  "suggested_name": "van_coin",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::van::coin",
+    "functions": "all",
+    "what": "coin projectile thrown by the van"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller overlays/bs/van.c (_chfaircoin_entrypoint_0); func_80108474(0x166) spawn; func_800EFE50 lerp + func_8001395C (sin) arc; func_800FC660 (core2/1ED4E30, music/jingle); one ActorInfo.",
+  "merge_with": [],
+  "rust_notes": "Pure projectile: start, end, duration -> struct with update(); no actor framework callbacks needed beyond spawn/despawn.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the coin belongs with the van player code or with coinbox.c (its target) is a judgement call."
+ },
+ {
+  "tu": "overlays/ch/fair/coinbox.c",
+  "summary": "Witchyworld coin box: a talking money slot that the Van pays with coins; it shows dialogs 0x10B4-0x10B8 with a dialog camera, and once paid sets its per-variant flag (table D_80800470) and powers its attraction by sending message 10 to actor 0x340 or 0x307.",
+  "suggested_name": "van_coin_box",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::interactables::witchyworld::coin_box",
+    "functions": "all",
+    "what": "van-operated coin slot that unlocks an attraction"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Called from overlays/bs/van.c (_chfaircoinbox_entrypoint_0 = box position, _chfaircoinbox_entrypoint_1 = dialog 0x10B8); player facade 1E691A0 (func_8008FB10, func_800904F4, func_80090708); func_800C01A8 (1E99980 dialog front-end); func_80101180(0x340/0x307, 10); _gcdialogcamera_entrypoint_3; func_800FC660(0x10) jingle; one ActorInfo.",
+  "merge_with": [],
+  "rust_notes": "Flag table per variant -> const array; state enum {Idle, Talking, Paid, AlreadyPaid}. func_808002CC (asm only) is the 'van in range' check/prompt and must be ported from assembly.",
+  "asm_only_functions": [
+   "func_808002CC_chfaircoinbox"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808002CC_chfaircoinbox is asm only (assumed: proximity/payment prompt). Which rides actors 0x340/0x307 are is not checked."
+ },
+ {
+  "tu": "overlays/ch/fair/groundworker.c",
+  "summary": "Witchyworld fairground worker baddie on the shared su/coaster walking/chasing AI, in four variants; draws a blob shadow (ch/bad/shad) and emits a ring of five particles in front of it on message 0xB6.",
+  "suggested_name": "fairground_worker",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::witchyworld::fairground_worker",
+    "functions": "all",
+    "what": "coaster-AI baddie variants with shadow and attack particles"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sucoaster_entrypoint_0/2/21 (shared enemy AI, also used by ch/factory/goblin.c, bigfoot, hillbilly, lagoon/pirate); _chbadshad_entrypoint_3 shadow; particles 1E93440/1E8DFA0; four ActorInfo getters; no map id checked, world taken from the 'fair' directory.",
+  "merge_with": [],
+  "rust_notes": "Same as goblin.c: data config of a CoasterEnemy (scale 0.85, speed 0.7, attack effect).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "In-game identity of the 'groundworker' not confirmed."
+ }
+]

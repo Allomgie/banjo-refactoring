@@ -1,0 +1,399 @@
+[
+ {
+  "summary": "Map-sections manager: maps that are split into streamed sections (each a 0x58-byte record with AABB + bounding sphere, up to 4 neighbour links, opaque/translucent section model asset ids, textures and vertex-instance handles). Per frame it activates sections from the player position and the camera frustum (plus their neighbours), loads/unloads the section model assets and textures, draws the active sections in the opaque and translucent passes, and answers map collision queries (ray, sphere-sweep, sphere, floor) and 'which section contains point' against the active section models. Only the Jolly Roger's Lagoon maps (0x1A7-0x1A9) set up sections.",
+  "suggested_name": "map_sections",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::scene::map_sections",
+    "functions": [
+     "gcmapsects_entrypoint_0",
+     "func_80800250_gcmapsects",
+     "func_8080035C_gcmapsects",
+     "func_808003F4_gcmapsects",
+     "gcmapsects_entrypoint_1",
+     "gcmapsects_entrypoint_2",
+     "gcmapsects_entrypoint_3",
+     "func_80800A08_gcmapsects",
+     "func_80800B58_gcmapsects",
+     "func_80800C54_gcmapsects",
+     "func_80800DC8_gcmapsects",
+     "func_80801174_gcmapsects",
+     "func_80801320_gcmapsects",
+     "func_808013C0_gcmapsects",
+     "gcmapsects_entrypoint_8",
+     "func_80801554_gcmapsects",
+     "func_80801640_gcmapsects",
+     "func_80801724_gcmapsects",
+     "gcmapsects_entrypoint_9",
+     "gcmapsects_entrypoint_10",
+     "gcmapsects_entrypoint_11",
+     "gcmapsects_entrypoint_12",
+     "gcmapsects_entrypoint_13",
+     "gcmapsects_entrypoint_14",
+     "gcmapsects_entrypoint_15",
+     "gcmapsects_entrypoint_16",
+     "gcmapsects_entrypoint_17",
+     "gcmapsects_entrypoint_18",
+     "gcmapsects_entrypoint_19",
+     "gcmapsects_entrypoint_24",
+     "gcmapsects_entrypoint_27",
+     "func_808005D0_gcmapsects",
+     "gcmapsects_entrypoint_6"
+    ],
+    "what": "section table setup (add section, neighbour links, flags, callback), streaming load/unload of section models/textures/vertex instances, per-frame activation from player position and camera frustum, opaque/translucent draw passes, init/free, small state setters/getters"
+   },
+   {
+    "module": "bt_game::world::spatial::map_sections",
+    "functions": [
+     "gcmapsects_entrypoint_4",
+     "gcmapsects_entrypoint_5",
+     "gcmapsects_entrypoint_7",
+     "gcmapsects_entrypoint_20",
+     "gcmapsects_entrypoint_21",
+     "gcmapsects_entrypoint_22",
+     "gcmapsects_entrypoint_23",
+     "gcmapsects_entrypoint_25",
+     "gcmapsects_entrypoint_26"
+    ],
+    "what": "geometry queries against the active section models: point-in-section lookup (cached current section), section-active test, ray/line hit, swept-sphere, sphere overlap and volume tests via the model collision lists (1E83B90)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Every entrypoint reaches the shared state through func_800BF704 (= &D_801285B0, the map-model singleton of core2/1E97EF0); section array at +0x68, count at +0x77, records of 0x58 bytes. gcmapsects_entrypoint_15 (init, called by gc/mapDll) switches on func_800EA05C(): 0x1A7 MAP_1A7_JRL_JOLLY_ROGERS_LAGOON -> _lagoontop, 0x1A8 MAP_1A8_JRL_ATLANTIS -> _lagoonmid, 0x1A9 MAP_1A9_JRL_SEA_BOTTOM -> _lagoonbot. Asset streaming via 1EAF950 (func_800D674C get / func_800D70F8 lock / func_800D73CC is-loaded / func_800D6CEC release), 1EBE020 streaming inflate (func_800E488C/4AF0/4BB8), textures via _dbtex, vertex instances via _glidmake/_idworldmake. Activation: func_80801554 uses player position (1E691A0 func_8008FE68) with AABB+sphere tests (1EC9740 func_800EFED0/func_800EFFB4); func_80801174 uses viewport frustum tests (1EBCFC0 func_800E3E8C sphere, func_800E3D0C AABB). Draw: entrypoints 18/19 call the model renderer 1EB5E70 (func_800DE448, far 29999.0) for layer 1/2. Collision: entrypoints 20-26 call 1E83B90 (func_800AD2C8, func_800AD894, func_800AB868, func_800AC848, func_800AD1AC) and are called from 1E97EF0's collision functions; 1F00 mask = material bits. Point lookups (4/5/7) are used by ch/poolkids, su/baddie/sect and 1ED68A0 (level music zones).",
+  "merge_with": [
+   "core2/1E97EF0.c",
+   "overlays/gc/mapDll.c",
+   "overlays/gc/mapsects/_lagoontop.c",
+   "overlays/gc/mapsects/_lagoonmid.c",
+   "overlays/gc/mapsects/_lagoonbot.c"
+  ],
+  "rust_notes": "Make MapSections a field of the MapModel struct (it lives inside D_801285B0) with a Vec<MapSection> (bitfield word at +0x4C -> named bools: active, active_last_frame, in_view, loaded, ...). The per-map setup callback (+0x6C, set by the lagoon TUs) becomes a trait object or enum. Neighbour lists use 0xFF as terminator -> [Option<u8>;4] / ArrayVec. The streaming load (func_800E488C async inflate) can become synchronous or a background load as long as the 'not loaded yet -> skip draw/collision' behaviour stays. The collision half implements the same CollisionProvider-style queries as 1E97EF0 and should share its trait. Defrag and texture/vertex-instance handle juggling disappear.",
+  "new_module_reason": "",
+  "open_questions": "Asm-only func_808005D0 (called per active section with the loaded model asset) is probably the post-load setup of textures/vertex instances (the counterpart of func_808003F4); asm-only gcmapsects_entrypoint_6 is called from 1E97EF0 func_800BEAAC with two u32 arguments and is guessed to be a section/layer query, placed in scene with low certainty. The split between scene and spatial follows the 1E97EF0 split; if the port keeps MapModel as one type, both halves can live in one file. Exact meaning of the state bytes 0x79-0x82 is not fully known.",
+  "tu": "overlays/gc/mapsects.c",
+  "asm_only_functions": [
+   "func_808005D0_gcmapsects",
+   "gcmapsects_entrypoint_6"
+  ]
+ },
+ {
+  "summary": "Section data for the Jolly Roger's Lagoon map 0x1A7 (MAP_1A7_JRL_JOLLY_ROGERS_LAGOON (the lagoon/town surface)): registers 5 map sections (model ids, AABB, sphere centre/radius), their neighbour pairs and initial flags with the gcmapsects manager, and installs a per-frame section callback that is not decompiled yet.",
+  "suggested_name": "jrl_lagoon_top_sections",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::map_sections",
+    "functions": "all",
+    "what": "section table + neighbour links + per-frame visibility callback for map 0x1A7"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is gcmapsects_entrypoint_15, which calls this TU's entrypoint_0 when func_800EA05C() == 0x1A7 (MAP_1A7_JRL_JOLLY_ROGERS_LAGOON (the lagoon/town surface) in include/maps.h). entrypoint_0 calls _gcmapsects_entrypoint_10(5) (allocate 5*0x58 bytes), _gcmapsects_entrypoint_0 per section (from a 0x2C-byte table of 3 vec3 + model ids + radius), _gcmapsects_entrypoint_3 for neighbour pairs, _gcmapsects_entrypoint_1/2 for flags and _gcmapsects_entrypoint_12 to register the callback; the callback uses the viewport (1EBCFC0 func_800E39A8 position/rotation, func_800E3E8C sphere-in-frustum).",
+  "merge_with": [
+   "overlays/gc/mapsects.c",
+   "overlays/gc/mapsects/_lagoonmid.c",
+   "overlays/gc/mapsects/_lagoonbot.c"
+  ],
+  "rust_notes": "Pure data plus one small closure: turn the three TUs into const tables (sections, neighbour pairs, flags) in one jolly_rogers_lagoon::map_sections module, keyed by MapId, plus a per-map visibility fn implementing the MapSections callback trait. No state of its own.",
+  "new_module_reason": "",
+  "open_questions": "gcmapsects_lagoontop_entrypoint_1 (per-frame callback registered via gcmapsects_entrypoint_12) is asm-only; by analogy with the mid/bottom variants it probably toggles a map-layer draw flag from the camera position. Unlike mid/bot it does not call gcmapsects_entrypoint_14.",
+  "tu": "overlays/gc/mapsects/_lagoontop.c",
+  "asm_only_functions": [
+   "gcmapsects_lagoontop_entrypoint_1"
+  ]
+ },
+ {
+  "summary": "Section data for the Jolly Roger's Lagoon map 0x1A8 (MAP_1A8_JRL_ATLANTIS): registers 4 map sections (model ids, AABB, sphere centre/radius), their neighbour pairs and initial flags with the gcmapsects manager, and installs a per-frame callback that clears/sets the map's byte +0x7E (the layer-1 draw flag passed to 1E97EF0 func_800BF4DC) from the camera height and pitch (y < 8000/6000/4000 and pitch thresholds) and a frustum test of a fixed sphere (radius 982), i.e. it hides/shows a map layer (probably the water surface) when the camera is deep enough.",
+  "suggested_name": "jrl_lagoon_mid_sections",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::map_sections",
+    "functions": "all",
+    "what": "section table + neighbour links + per-frame visibility callback for map 0x1A8"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is gcmapsects_entrypoint_15, which calls this TU's entrypoint_0 when func_800EA05C() == 0x1A8 (MAP_1A8_JRL_ATLANTIS in include/maps.h). entrypoint_0 calls _gcmapsects_entrypoint_10(4) (allocate 4*0x58 bytes), _gcmapsects_entrypoint_0 per section (from a 0x2C-byte table of 3 vec3 + model ids + radius), _gcmapsects_entrypoint_3 for neighbour pairs, _gcmapsects_entrypoint_1/2 for flags and _gcmapsects_entrypoint_12 to register the callback; the callback uses the viewport (1EBCFC0 func_800E39A8 position/rotation, func_800E3E8C sphere-in-frustum).",
+  "merge_with": [
+   "overlays/gc/mapsects.c",
+   "overlays/gc/mapsects/_lagoontop.c",
+   "overlays/gc/mapsects/_lagoonbot.c"
+  ],
+  "rust_notes": "Pure data plus one small closure: turn the three TUs into const tables (sections, neighbour pairs, flags) in one jolly_rogers_lagoon::map_sections module, keyed by MapId, plus a per-map visibility fn implementing the MapSections callback trait. No state of its own.",
+  "new_module_reason": "",
+  "open_questions": "Which layer +0x7E really controls (water surface vs. translucent layer) should be confirmed in the debugger; func_800136E4/func_80013728 (core1, angle normalisation?) are unresolved in the facts.",
+  "tu": "overlays/gc/mapsects/_lagoonmid.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "Section data for the Jolly Roger's Lagoon map 0x1A9 (MAP_1A9_JRL_SEA_BOTTOM): registers 4 map sections (model ids, AABB, sphere centre/radius), their neighbour pairs and initial flags with the gcmapsects manager, and installs a per-frame callback that clears/sets the map's byte +0x7E (the layer-1 draw flag passed to 1E97EF0 func_800BF4DC) from the camera height and pitch (y < 8000/6000/4000 and pitch thresholds) and a frustum test of a fixed sphere (radius 982), i.e. it hides/shows a map layer (probably the water surface) when the camera is deep enough.",
+  "suggested_name": "jrl_lagoon_bottom_sections",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::map_sections",
+    "functions": "all",
+    "what": "section table + neighbour links + per-frame visibility callback for map 0x1A9"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is gcmapsects_entrypoint_15, which calls this TU's entrypoint_0 when func_800EA05C() == 0x1A9 (MAP_1A9_JRL_SEA_BOTTOM in include/maps.h). entrypoint_0 calls _gcmapsects_entrypoint_10(4) (allocate 4*0x58 bytes), _gcmapsects_entrypoint_0 per section (from a 0x2C-byte table of 3 vec3 + model ids + radius), _gcmapsects_entrypoint_3 for neighbour pairs, _gcmapsects_entrypoint_1/2 for flags and _gcmapsects_entrypoint_12 to register the callback; the callback uses the viewport (1EBCFC0 func_800E39A8 position/rotation, func_800E3E8C sphere-in-frustum).",
+  "merge_with": [
+   "overlays/gc/mapsects.c",
+   "overlays/gc/mapsects/_lagoontop.c",
+   "overlays/gc/mapsects/_lagoonmid.c"
+  ],
+  "rust_notes": "Pure data plus one small closure: turn the three TUs into const tables (sections, neighbour pairs, flags) in one jolly_rogers_lagoon::map_sections module, keyed by MapId, plus a per-map visibility fn implementing the MapSections callback trait. No state of its own.",
+  "new_module_reason": "",
+  "open_questions": "Which layer +0x7E really controls (water surface vs. translucent layer) should be confirmed in the debugger; func_800136E4/func_80013728 (core1, angle normalisation?) are unresolved in the facts.",
+  "tu": "overlays/gc/mapsects/_lagoonbot.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "Generic option/choice menu built from zoomboxes: an OptionState (0x260 bytes, embeddable in an actor's local storage) holding a title box, up to 5 visible item boxes over a list of up to 30 entries (text ids, colours, enable state), scrolling/wrap-around selection with stick and buttons, open/close animations, voice blips and selection callbacks. Used by the pause menu and by many in-world menus (warp pads, Jukebox/music menu, Chuffy, silo move teaching, quiz, Eato menu, dumbwaiter, Digger boss, game select).",
+  "suggested_name": "option_menu",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::option_menu",
+    "functions": "all",
+    "what": "zoombox-based option list menu: create/init/free, item text and colour setters, selection/scroll state machine, draw, open/close, callbacks"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "gcnewoption_entrypoint_2 returns the state size 0x260; entrypoint_4/6 allocate/free it in actor local storage via 1ED8C80 func_80100074/func_80100094; entrypoint_5 initialises 30 entries (text id, -1, RGB 0xFF, font 0xC) and the title string via _gldbstring/_gldialog. func_80800D28 creates up to 5 item zoomboxes plus a title box with _gczoombox_entrypoint_5; almost every other function drives gczoombox entrypoints (2/3/8/10/11/20-23/26-29/32-34/36-44); func_808010E0 plays the portrait voice via _gczoomboxdata_entrypoint_0. Callers: gc/newpause, ch/warppad, ch/musicmenu, ch/uffycont, ch/silo, ch/quiz, ch/eato, ch/eatomenu, ch/dumbwaiterlift, ch/digger/boss, ch/mole/_training, ch/gameselect.",
+  "merge_with": [],
+  "rust_notes": "OptionMenu struct with Vec<OptionItem> (cap 30) and a fixed window of 5 Zoombox handles; the state byte (+0) becomes an enum (closed, opening, idle, scrolling, selected, closing...). Bitfield flags at +0x1C -> named bools. Actor-embedded allocation (func_80100074) -> an Option<OptionMenu> field in the owning actor. Many entrypoints are trivial setters/getters -> plain methods. Input via bt_input::controller; uses the dialog zoombox API from subsystems::dialog::zoombox.",
+  "new_module_reason": "subsystems::ui has no menu-framework leaf yet; this is a shared widget used by >10 overlays, so it deserves its own file.",
+  "open_questions": "gcnewoption_entrypoint_0 is asm-only; it is called by ch/quiz, ch/silo, ch/uffycont, ch/musicmenu and ch/eatomenu with the option state each frame, so it is most likely the per-frame update/input handler of the menu (the largest piece of logic). Several entrypoints (17-24, 45-49) are one-line accessors whose field meanings are not confirmed.",
+  "tu": "overlays/gc/newoption.c",
+  "asm_only_functions": [
+   "gcnewoption_entrypoint_0"
+  ]
+ },
+ {
+  "summary": "The in-game pause menu: allocates a PauseState around an embedded newoption menu, runs its pages (main page, totals pages per level with jiggies/notes/honeycombs/cheato pages/glowbos/play time, item counters and learned-move overview, 'are you sure' popups, game over page), handles Return / Exit to file select / Restart, music ducking and menu sounds, and draws the frozen background, B-button/stick prompt sprites and counters.",
+  "suggested_name": "pause_menu",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::ui::pause_menu",
+    "functions": "all",
+    "what": "pause menu state machine, pages, totals/collectible display, option execution (return, quit, restart), draw"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is core2/1E99980 (entrypoints 0-3 = create/free/update/draw; mapped as 'pause menu glue' to bt_game::subsystems::ui). The source comments name the pages ('Main Page', 'Totals Pages', 'Draw Gameover', 'Back to File Select', 'Restart Game', 'Handle any Are You Sure Popups'). Totals use collectibles registry 1EA9160 (func_800D035C/func_800D129C), item inventory 1EAAD80 (func_800D1A04), HUD counters 1EABAC0/1ED3900, play time 1EB45C0 (func_800DAD10/func_800DADEC), ability flags 1EA0690 (func_800C6E38), Chuffy location via _chchuffycont_entrypoint_3; music via 1ED4E30 (func_800FC348/func_800FCAE0) and _gcaudiolist; sprites 0xB57/0xB59 (button prompts) via 1EB5E70/1EC2350.",
+  "merge_with": [
+   "core2/1E99980.c"
+  ],
+  "rust_notes": "PauseMenu struct owned by the session/UI, PageIndex -> enum Page {Startup, Main, Totals(level), Options, GameOver}, sub-states -> enum. The TU has a matching (#ifndef NON_MATCHING) and a readable NON_MATCHING version of gcnewpause_entrypoint_2; port from the readable one but verify against the matching code (ARCHITECTURE 4.10). Static tables (D_80802070 options, D_808020A8 totals flags, D_80802130 item counters, D_8080215C abilities) become const arrays. Reuses ui::option_menu.",
+  "new_module_reason": "",
+  "open_questions": "func_80800DE0 (1E9A960 func_800C4AF0/func_800C4B64) probably ducks/pauses positional sfx; the exact contents of each totals sub-page table should be verified against the in-game menu.",
+  "tu": "overlays/gc/newpause.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "Map ('section') property table: a 6-byte record per map (map id, flag word, level id) with lookups for record index, flag test (e.g. 0x20 = split-screen/multiplayer map, 0x1000 = health HUD auto-show, 8 = used by player update) and level id of a map, plus the per-map enter/leave hooks that size the per-player gfx buffers, re-init party and health-HUD state on entry and free buffers, stop music and restore session state on leave.",
+  "suggested_name": "map_table",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::manager::map_table",
+    "functions": [
+     "func_808000F0_gcsectionDll",
+     "gcsectionDll_entrypoint_2",
+     "gcsectionDll_entrypoint_3",
+     "gcsectionDll_entrypoint_4",
+     "gcsectionDll_entrypoint_5"
+    ],
+    "what": "per-map record lookup, map flag test, map -> level id, 'map known' test"
+   },
+   {
+    "module": "bt_game::world::manager::map_load",
+    "functions": [
+     "gcsectionDll_entrypoint_0",
+     "gcsectionDll_entrypoint_1"
+    ],
+    "what": "map enter/leave hooks: per-player gfx buffer sizing, party re-init, health HUD entry state; on leave free buffers, stop music, restore game snapshot"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "entrypoint_2 returns (record - D_80800210)/6, entrypoint_3 tests D_80800212[i].flags & mask, entrypoint_4 returns byte 4 of the record found by func_808000F0. Users: core2/1EC3810 func_800EA068 (current map flag query), 1E82660 (flag 0x20 -> viewport count = _gcstatusDll_entrypoint_11 players), 1E7AB30 func_800A13B0 (flag 0x1000 -> health HUD bytes), 1E72180 (func_800EA068(8)); entrypoint_4 (level of map) is used by gc/sectionskip to compare with the current level D_8012762C, and by gc/level, ch/uffycont, gl/cutDll, gl/introsyncDll, gl/record, su/autobaddies. entrypoint_0/1 are called from 1E80A70 (game core map load/unload): level 0xF..0x1F check, core1 1E31B40 func_8001A578 (buffer size per player count, 0x189 = MAP_189_MP_QUIZ special case) / func_8001A63C (free), 1ED2190 func_800F9178, 1EAD060 func_800D389C, core1 1E2F380 func_80018634.",
+  "merge_with": [
+   "core2/1EC3810.c",
+   "core2/1E80A70.c"
+  ],
+  "rust_notes": "The table is static data -> a const [MapInfo] (or a match on MapId) with bitflags MapFlags {SPLIT_SCREEN = 0x20, SHOW_HEALTH = 0x1000, ...} and a LevelId. Lookups become MapInfo::get(map). The enter/leave hooks become methods called from the world manager's load sequence; the gfx buffer sizing is a backend concern.",
+  "new_module_reason": "",
+  "open_questions": "func_808000F0 (record lookup, second arg 1 = return NULL when not found, used by entrypoint_5) is asm-only; behaviour inferred from its three callers. Meaning of most flag bits besides 0x20/0x1000 is unknown. Whether the gfx-buffer part of entrypoint_0/1 belongs to bt_render::gfx instead.",
+  "tu": "overlays/gc/sectionDll.c",
+  "asm_only_functions": [
+   "func_808000F0_gcsectionDll"
+  ]
+ },
+ {
+  "summary": "Map-exit ('section skip') warp handler: when the player enters a warp trigger prop, it checks the exit's condition type (0-32: required character/transformation, learned moves, progress flags such as defeated Klungo, Chuffy state, special game modes from core2/1EAD060, same-level rules) and either performs the warp through gcgoto or blocks it by pushing the player back out of the trigger volume, optionally with a dialog line (e.g. Mr. Tannoy / 'you need move X'). It also redirects some exits by progress (Spiral Mountain/Jinjo Village, Wasteland/Pine Grove, Cauldron Keep, Cloud Cuckooland Mumbo/Mingy Jongo).",
+  "suggested_name": "map_exits",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::transit::map_exits",
+    "functions": "all",
+    "what": "exit condition checks, push-back of the player out of the trigger, conditional exit redirects, warp start via gcgoto"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from core2/1EAEB40 func_800D5318 control type 5 (_gcsectionskip_entrypoint_1(prop, 0xA0+id, exit, type, actor)) and from ch/uffy. Uses player api 1ECE0B0 (func_800F54E4 current player, func_800F5410 character/transformation id with values 1, 8, 0xA/0xB split-up, 0xC, 0xD, 0x11), ability flags func_800C6E38 (0x15, 0x1B, 0x1F, 0x2D, 0x2E, 0x2F), game flags (0x318/0x319/0x31A FLAG_*_DEFEATED_KLUNGO_1..3, 0x360 JINGALING_LIFE_SAPPED, 0x40A RANDOMISER_CCL_SKULL_1), map ids 0xAF SM, 0x142 JV, 0x15A/0x154 IOH Wasteland/Pine Grove, 0x15D/0x15F CK, 0x136/0x13E/0x13F CCL, 0x19A/0x19B; level of target map via _gcsectionDll_entrypoint_4 vs D_8012762C; game modes 1EAD060 func_800D3948/D395C; dialog via 1E99980 func_800C05B8; warp via _gcgoto_entrypoint_0/3/15. Push-back (func_8080019C/func_808002A0) uses the trigger prop's radius and shape bit and the player velocity.",
+  "merge_with": [
+   "core2/1EAEB40.c",
+   "overlays/gc/goto.c"
+  ],
+  "rust_notes": "The exit types 0-32 become an enum ExitCondition with a match; each arm returns Allow(target, entrance) or Deny{text, push_back}. The push-back geometry is pure maths (bt_core::math helpers). Map ids and flags should use the generated MapId/GameFlag enums. gcsectionskip_entrypoint_0 (set FLAG2_6C9 when text 0xDAA closes) is a dialog callback kept beside the conditions that show those texts.",
+  "new_module_reason": "",
+  "open_questions": "gcsectionskip_entrypoint_0 has no caller in the fact sheet (probably passed as a dialog-end callback). Several exit types (10, 14, 15, 24-28) are not yet tied to concrete in-game exits; table D_80801040 (exit index by flag value 0x3A4) is in .data.",
+  "tu": "overlays/gc/sectionskip.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "Sky data and setup for the sky manager: a per-map table (36-byte records: map id, two sky layer model ids with height scale/rotation speed, flags) plus functions to load the two sky layer models (textures, vertex instances, model bounds -> far-plane radius), free them, reload their textures, and report whether the current map has a sky (used by the lens flare).",
+  "suggested_name": "sky_table",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::scene::sky",
+    "functions": "all",
+    "what": "per-map sky table lookup, sky layer model load/free, texture reload, has-sky query"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800000_gcskyDll scans D_80800510 (stride 0x24, s16 map id, 0 terminator) and is keyed by func_800EA05C (current map). entrypoints 0/1/2 are called only by core2/1E995C0 (the sky manager, mapped to bt_game::world::scene, merge_with gc/skyDll); entrypoint_1 loads up to 2 layer models (1EAF950 func_800D674C), textures (_dbtex), vertex instances (_glidmake/_idworldmake when the model has them), computes the extent from model bounds (1E8A670 func_800B2198) and stores per-layer scale/rotation; entrypoint_3 is called by ch/lensflare.",
+  "merge_with": [
+   "core2/1E995C0.c"
+  ],
+  "rust_notes": "The table becomes a const [SkyDef] keyed by MapId (or part of level data in bt_assets::level). Load/free become Sky::load(map)/drop; the 60-word dirty flag reset and texture reload for double buffering go away. Note entrypoint_3 compares the returned record pointer with 0, so it is always true unless the lookup returns the terminator pointer (it returns local_1, never NULL) - check before porting the 'has sky' semantics.",
+  "new_module_reason": "",
+  "open_questions": "func_80800000 never returns NULL (it returns the terminator record), so gcskyDll_entrypoint_3 always returns 1 in the matching code; verify whether that is intended. Meaning of the record fields at +8/+0xC (height scale vs rotation) follows the core sky summary.",
+  "tu": "overlays/gc/skyDll.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "Multiplayer/game-setup status block D_8012B3FC: number of players, per-player character and team/handicap bytes (4 players), game type and option bytes, a map id word (default 0x173 = MAP_173_SM_BANJOS_HOUSE), with getters/setters and a default initialiser; the player-count getter returns 1 outside the multiplayer level (D_8012762C != 0x1B), and entrypoint_20 tells whether the current mode/game type needs special first-person handling.",
+  "suggested_name": "multiplayer_setup",
+  "world": "multiplayer",
+  "targets": [
+   {
+    "module": "bt_game::session::multiplayer",
+    "functions": "all",
+    "what": "multiplayer setup state: player count, per-player character/team, game type and options, defaults"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "All functions read/write fixed offsets of D_8012B3FC (+4 s32, +8 player count, +9..+0xC per-player, +0xD, +0xE..+0x11 per-player, +0x12..+0x15 option bytes); D_8012B3FC lies directly after the session block D_8012B3F0 of core2/1EAD060. Writers: ch/gameselect (multiplayer game select menu: entrypoints 2,3,10,13-19). Readers: 1E82660 (viewport count, entrypoint_11), sectionDll (gfx buffers per player), ch/fpsgame, bs/firstp, ch/quiz/su/quiz, su/multiscore, minigame controllers (balloonburst, hoopswoop, trashcangame, dodgemcontrol, collballcontrol, stoneballcontrol, twinklies) all ask entrypoint_11 for the number of players. entrypoint_0 is called from core1/1E29B60 at boot; entrypoint_20 uses 1EAD060 func_800D3948 (game mode 3).",
+  "merge_with": [
+   "core2/1EAD060.c"
+  ],
+  "rust_notes": "One MultiplayerSetup struct with named fields (players: u8, characters: [u8;4], teams: [u8;4], game_type, options...) owned by the session; the 21 entrypoints become field accessors. 'player count is 1 unless level == 0x1B' should be an explicit method (players_in_current_level). Default values from D_80800230 become a const.",
+  "new_module_reason": "bt_game::session has no leaf for the multiplayer/game-setup settings yet; these are session-level settings read by many minigames and the viewport code.",
+  "open_questions": "Level id 0x1B is assumed to be the multiplayer 'level' (playtime stats cover 0xF..0x1B); the exact meaning of the bytes at +0xD, +0x12..+0x15 (game type, time/score limits?) needs checking against ch/gameselect; the role of the map id at +4 (default MAP_173_SM_BANJOS_HOUSE, set via entrypoint_1, read via entrypoint_12) is unclear - possibly the return/start map.",
+  "tu": "overlays/gc/statusDll.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "Screen transition behaviour for the transition objects of core2/1EA1DA0: per-map table choosing the entry/exit transition, a table of 0x14-byte transition descriptors (kind, duration, animation id, sfx 0xB45/0xB46), the start function that sets up an animation controller, black-screen (osViBlack), music fades and world update/draw disabling, the per-frame timer/animation update that advances to the next state, state queries, and the draw (asm-only).",
+  "suggested_name": "screen_transition",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::effects::transition",
+    "functions": "all",
+    "what": "transition descriptor tables, start/advance state machine, state queries, draw"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "All 10 entrypoints are called only from core2/1EA1DA0, whose transition-object part is mapped to bt_render::effects ('screen transition objects (gctransitionDll front end)'); entrypoint_8 is the init called on heap_alloc(0x34) objects, entrypoint_0 is called per view from the draw loop (func_800C9358/func_800C940C), entrypoint_9 from the update. func_8080004C looks up D_8080105C by func_800EA05C (current map); func_808000D8 uses anctrl (animation controller), music manager 1ED4E30 (func_800FC6B0/FCB54/FCA90/FC8EC on tracks 0x1D/0x1E), _gcaudiolist, osViBlack, 1EC3810 func_800EA334/func_800EA34C (world update/draw enable) and 1E691A0 func_80090684; timing from 1EB2840 or the intro-sync clock.",
+  "merge_with": [
+   "core2/1EA1DA0.c"
+  ],
+  "rust_notes": "Transition kind (+0x1C: 1 idle, 2, 4, 5, 6, 7, 9...) -> enum; descriptor tables -> const arrays keyed by MapId. The start function has gameplay side effects (pause world update/draw, music fades, player control), so the Rust type should live in bt_render::effects but get those through a callback/trait or return events to bt_game. osViBlack -> backend 'blank screen' call.",
+  "new_module_reason": "",
+  "open_questions": "gctransitionDll_entrypoint_0 (draw) is asm-only. Because of the gameplay side effects, a split (logic in bt_game::world::transit, drawing in bt_render::effects) may be cleaner; this follows the existing open question on core2/1EA1DA0.",
+  "tu": "overlays/gc/transitionDll.c",
+  "asm_only_functions": [
+   "gctransitionDll_entrypoint_0"
+  ]
+ },
+ {
+  "summary": "Map-load hook that checks whether the map model (translucent layer first, then opaque layer) contains water triangles (collision flags 0x20020) and stores the result in game flag 0x6B5, which the player update, the ground/water tracker and the camera controller read to enable their water handling.",
+  "suggested_name": "map_water_check",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::spatial::water",
+    "functions": "all",
+    "what": "'map has water' detection from the map collision lists, stored as flag 0x6B5"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "gcwater_entrypoint_0 calls 1E97EF0 func_800BEB28(layer) -> 1E8BFE0 func_800B2720 (collision list) -> 1E83B90 func_800AAD80 (counts triangles with flags & 0x20020), then 1EB3750 func_800DA3B8(0x6B5, found). Only caller is gs/worldDll during map setup (next to func_800BF444 map collision registration). Readers of flag 0x6B5 (FLAG2_6B5_UNK in gameflags.h): 1E72180 func_800991B0 (player update), 1E9F060 ground/water tracker (only probes for water when set), 1EE92B0 camera controller (creates the underwater camera helper when set).",
+  "merge_with": [],
+  "rust_notes": "A single function: World::has_water() computed once at map load and stored as a plain bool on the map state; keep writing flag 0x6B5 only if save/flag semantics need it (it is a FLAG2 runtime flag). Could also become a method on the map model type.",
+  "new_module_reason": "world::spatial has no water leaf yet; water queries (surface height, has-water) are spatial queries on the map mesh.",
+  "open_questions": "Exact meaning of the two bits 0x20 and 0x20000 in the triangle flags (water surface vs. underwater volume).",
+  "tu": "overlays/gc/water.c",
+  "asm_only_functions": []
+ },
+ {
+  "summary": "The zoombox: the dialog text box with a character portrait (Tooie version of BK's zoombox.c). It holds up to 8 strings, types them out character by character with portrait mouth animation and voice blips, handles button input to advance/skip, slide-in/out and fade animations, line layout/wrapping and special characters, and draws the box, portrait (via fxdialog) and two text lines. Also used as the building block for option menus and the game select screen.",
+  "suggested_name": "zoombox",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog::zoombox",
+    "functions": "all",
+    "what": "zoombox create/free, string queue, typing + mouth animation + voice blips, input, open/close animation, draw"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Source comment on func_808006E0 names it the twin of BK zoombox.c func_8031594C (random mouth animation). gczoombox_entrypoint_5 (asm-only) is the constructor called by gc/dialog/exec (portrait box), gc/newoption (item/title boxes) and ch/gameselect; entrypoint_0 frees; entrypoint_4 is the per-frame update called from core2/1E99980, entrypoint_2 the draw. Voices/portraits from gc/zoomboxdata (portrait asset via _gczoomboxdata_entrypoint_1, voice points via _3/_4), sfx sources 1E9A960 (func_800C429C, func_800C3418...), music 1ED4E30 for jingle-type voices (pts c == -1), portrait drawing through fx/dialog entrypoints 0-4, text via 1E8F430 printer (func_800B798C), input core1 1E2D890, RNG 1EB5980, punctuation tests ('.', '!', ',', '-', '?').",
+  "merge_with": [
+   "core2/1E99980.c",
+   "overlays/gc/zoomboxdata.c",
+   "overlays/gc/dialog/exec.c"
+  ],
+  "rust_notes": "Zoombox struct (about 0x1F8 bytes of fields) with named fields: strings: ArrayVec<&str, 8>, typing cursor, portrait id, voice sources [Option<SfxHandle>;5], state enum (state byte +0x171; e.g. 1 = load next string, 5 = opening/active, 6 = closed/reset, values inferred), and the bitfield word +0x1E4 as named bools. Frame time from intro-sync or frame delta (flag) -> pass dt explicitly. Text buffers (0x30-byte lines) become Strings; custom byte codes (0x7F..0x87 icons, '\\1','4','@','B' control codes) need an enum.",
+  "new_module_reason": "",
+  "open_questions": "Asm-only: gczoombox_entrypoint_5 (constructor; its 5 args are y, font, mode, flag, callback), func_808009E4 (play voice blip for the next character, called from the input/typing code), func_80800E44 (converts a raw string line into the display buffer, called before printing), func_80801C0C (measures/wraps how many characters fit on a line). Exact names of the many one-line entrypoints 6-45 are not confirmed.",
+  "tu": "overlays/gc/zoombox.c",
+  "asm_only_functions": [
+   "func_808009E4_gczoombox",
+   "func_80800E44_gczoombox",
+   "func_80801C0C_gczoombox",
+   "gczoombox_entrypoint_5"
+  ]
+ },
+ {
+  "summary": "Portrait and voice table for zoomboxes: per character/portrait id a portrait sprite asset id, two layout bytes and a list of voice points {sfx id or music track, volume/range, pitch}, with getters and a function that plays a random voice blip (or a jingle when pitch == -1) for a portrait, plus a 'has portrait' check used by option menus.",
+  "suggested_name": "zoombox_portraits",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog::zoombox_data",
+    "functions": "all",
+    "what": "portrait/voice table, portrait asset lookup, random voice blip playback"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "All functions index D_80800AA8 (12-byte ZoomEntry {u16 asset, s8, s8, ZoomPt *pts, u8 count}). entrypoint_0 picks a random point (1EB5980 func_800DC214/func_800DC264) and plays it through an sfx source (1E9A960 func_800C2E04 alloc, func_800C301C id, func_800C31DC pitch, func_800C3BDC play) or a music track (1ED4E30 func_800FCCD4/func_800FC6B0) when c == -1. Callers: gc/zoombox (entrypoints 1-4), gc/newoption (0, 5, 6), ch/gameselect (0). entrypoint_5 returns 0 for portrait 0x44 (no portrait, also special-cased in zoombox) and for assets whose type is 4 (1EAED30 func_800D58FC); entrypoint_6 also rejects asset 0xBAE.",
+  "merge_with": [
+   "overlays/gc/zoombox.c"
+  ],
+  "rust_notes": "Pure data + 3 small functions: a const [Portrait] table with &'static [VoicePoint] slices; voice playback becomes Zoombox::play_voice(portrait, rng). Keep the RNG call order for determinism.",
+  "new_module_reason": "",
+  "open_questions": "Meaning of the two s8 values per entry (portrait offset/side?) and of ZoomPt.b (used as volume range in the random-volume call).",
+  "tu": "overlays/gc/zoomboxdata.c",
+  "asm_only_functions": []
+ }
+]

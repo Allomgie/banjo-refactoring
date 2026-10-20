@@ -1,0 +1,316 @@
+[
+  {
+    "tu": "overlays/bs/sub.c",
+    "summary": "Player states of the Humba Wumba Submarine transformation (Jolly Roger's Lagoon, Atlantis): sub idle (0x12C) and cruise (0x131) with stick-driven yaw/pitch/roll and buoyancy, sub death (explosion debris + air bubbles, or a spin-death in map areas with property 0x40), knockback spins (baspin), bounce, rest and first-person drone wrappers. B/Z/C buttons fire torpedo / sonar ping / eggs through the basub subsystem.",
+    "suggested_name": "sub_states",
+    "world": "jolly_rogers_lagoon",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::sub::states",
+        "functions": "all",
+        "what": "all submarine player states (idle, move, die, knockback x2, bounce, rest, drone) plus the shared sub enter/exit setup and steering helpers"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "8 BsScript tables (bssub_entrypoint_0..7). Form enter/exit guarded by func_8009E77C/func_8009E74C(param, 0xF) (setup/teardown skipped when the previous/next state has the same state class 0xF; class read by func_8009CBDC in core2/1E76360). Calls _basub_entrypoint_1/3/5/8/9/10/11/13/14/15 (ba/sub.c: torpedo via chtorpedo, sonar via chping, eggs via baegg*), _basudie_entrypoint_8..11 (sub death), _baspin_entrypoint_1..3, _babounce_entrypoint_3/4/5/9, _bsrest_entrypoint_14/16/20, _bsdrone_entrypoint_0/1/2, _bafpctrl_entrypoint_3/18/19 (first-person control). Anims 0x12E/0x12F/0x130; gravity 0 / terminal -400 under water; func_800EA068(0x40) map-property check selects the spin death; death spawns 10 debris emitters + _fxairbub_entrypoint_1 bubbles; func_800FC660(0x19) music on spin death. Interrupts 0x85 (forwarded to _basub_entrypoint_15), 0x2D (-> state 0x46), 0x83 (-> 0x131 with knockback).",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The shared form setup (func_808009B0 enter, func_808008D8 exit) becomes `SubForm::on_enter/on_exit`, called by every sub state; the drone/rest/bounce/spin wrappers are the generic sub-state templates (bsdrone, bsrest, babounce, baspin) parameterised with sub hooks. Sub weapons/sonar live in the ba/sub.c module (transformations::sub), not here. Map-property 0x40 check -> named query on world::manager.",
+    "asm_only_functions": [
+      "func_80800254_bssub"
+    ],
+    "new_module_reason": "",
+    "open_questions": "func_80800254_bssub (0x3E0 bytes, NOT YET DECOMPILED) is called every frame by the idle/move/drone updates between the pitch handler (func_80800768) and the button handler (func_80800834); by position it is most likely the sub's 3D thrust/velocity integration or depth-limit handling, but this is unverified. Meaning of map property 0x40 (whirlpool / hazard area?) and of interrupts 0x83/0x85 unknown."
+  },
+  {
+    "tu": "overlays/bs/swim.c",
+    "summary": "Surface-swimming states shared by Banjo-Kazooie (and forms that reuse them): tread water (0x2D, random breath bubbles, dive / first-person / jump-out checks), paddle swim (0x2E, stroke sfx 0x40C), rest-in-water and first-person-drone-in-water wrappers. Enter/exit set water gravity, terminal velocity and stick zones and tell the backpack controller about the water mode.",
+    "suggested_name": "swim",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::swim",
+        "functions": "all",
+        "what": "surface swim: tread-water and swim-move states, water rest and drone wrappers, shared water enter/exit setup"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "4 BsScript tables (bsswim_entrypoint_0..3). Anims 0x57 (tread) and 0x39 (paddle); func_808001DC/func_80800270 set/reset gravity 100, terminal velocity, stick zone max 0.03/1.0 and collision mode 3 and call _bapackctrl_entrypoint_5(4/3) when a backpack passenger exists (func_8008E0E8). Dive check bainput_should_dive -> state 0x6D or 0x30 (func_8008E23C); leaves water -> state 1; baflag 6/0x14 -> 0x0D; first person via _badrone_entrypoint_24; wraps _bsrest_entrypoint_13/14/16/20 and _bsdrone_entrypoint_0/1/2. Bubbles through func_8009FBB0 + particle emitter (1E93440). No map ids.",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The water enter/exit pair (func_808001DC/func_80800270) is the same block copied into tntswim.c and vanswim.c (and likely other *swim overlays): one `WaterPhysics::enter/exit` helper in player::movement, called by all swim variants. The animation-cycle table D_80800B90 (10 s16 anim ids) is read-only data -> const array.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which forms besides Banjo-Kazooie reuse these state ids (bs/ban/swim.c and bs/mum/swim.c are separate overlays). Exact semantics of func_8008E23C (deep-dive allowed?)."
+  },
+  {
+    "tu": "overlays/bs/talk.c",
+    "summary": "Player 'talk' state: on enter the player stops, turns to face the conversation partner (position from func_800A33A0) and plays the form's idle animation; it stays until the dialog-end interrupt 8 arrives, then returns to the default state.",
+    "suggested_name": "talk",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::talk",
+        "functions": "all",
+        "what": "talk/conversation state (face speaker, freeze movement, exit on dialog-end interrupt)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "One BsScript table D_80800170 (bstalk_entrypoint_3) over enter=entrypoint_0, update=entrypoint_1, exit=entrypoint_2 (empty), interrupt=entrypoint_4. Enter: func_800A0110 (form idle anim, 1E78BF0), func_800F1E6C yaw from player to target position (func_800A33A0 in 1E7BFA0), physics type 2, h-velocity 0. Interrupt: func_8009E6EC()==8 sets the done flag at +0x15C and acknowledges with func_8009E830(2); otherwise default dispatcher func_80099B94.",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The 'done' word at PlayerState+0x15C is per-state scratch -> a field of the state's own struct (or enum payload). Interrupt 8 -> `Interrupt::DialogFinished` (name to confirm against 1E72EA0).",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Confirm that interrupt 8 is the dialog-end message (sent from subsystems::dialog / ba/dialog.c)."
+  },
+  {
+    "tu": "overlays/bs/taxi.c",
+    "summary": "Banjo-solo Taxi Pack states (move learned in Jolly Roger's Lagoon): open the backpack and take a passenger actor in (interrupt 0x48, passenger driven by su/baddie/taxi), walk / idle / jump / landing while carrying, drop the passenger, the open-pack and pack-attack sequences, plus a timed hover (interrupt 0x6E sets the time, HUD countdown via func_800D2498) that unloads the passenger when it ends.",
+    "suggested_name": "taxi_pack",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::taxi_pack",
+        "functions": "all",
+        "what": "taxi-pack state family: pack open/close, passenger pick-up and drop, carry walk/idle/jump, timed hover, shared stick zone push/pop"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Form hooks bstaxi_entrypoint_0/1 guarded by state class 0xE (func_8009E74C/func_8009E77C). 9 BsScript tables (bstaxi_entrypoint_5/6/10/14/18/22/26/31/35); state ids 0x123..0x127 (move, pack-attack 0x124 on B, jump 0x126 on A, idle 0x125, release 0x127 on Z up), landing 0x20, water 0x4C. Pick-up: interrupt 0x48 stores func_80099A4C actor at +0x160 and func_80099A58 slot at +0x164, then _subaddietaxi_entrypoint_7/8 (overlays/su/baddie/taxi.c) move the passenger into the pack; drop via func_800CB598/func_800CB5D4/func_800CB698 (core2/1EA4CD0 handler-slot registry) and func_800FFA88. Backpack anim/state through _babackpack_set_state, _babackpack_entrypoint_6 (ba/ckpack.c) and _bapackctrl_entrypoint_1/4/5 (ba/packctrl.c). Hover uses _bamovehover_entrypoint_3/4 and anim 0x24A. func_800C6C94 ray probe blocks dropping inside walls (error sound func_800FC660(0xF)). Sibling Banjo-solo pack states live in bs/ban/{packwhack,sack,shack,snooze}.c.",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Sub-phases stored in PlayerState+0x15C/0x15D bytes (func_80800A18, func_80801600 'set phase' switches) -> per-state enums with entry actions. The passenger handle (+0x160) and slot (+0x164) become an Option<ActorHandle> in the taxi-pack component instead of raw scratch words. Interrupt-code switch lists (0x1F..0x5C, 0x15..0x43) -> named Interrupt groups (damage kinds) shared with other states.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Exact meaning of interrupt 0x6E (sets a hover time; after unloading, state 0x6F follows when it is non-zero) and of the timed-hover state (func_808005F0/func_808006F4); the state ids of each of the nine tables are inferred from bs_setState targets only. Whether the taxi pack should be grouped with the bs/ban/* pack states under one `states::banjo_pack` module."
+  },
+  {
+    "tu": "overlays/bs/throw.c",
+    "summary": "Player 'throw' state: plays the throw animation (0x11B), keeps facing the throw target, and at 35% of the animation releases the held actor from the ba/hold carry slot (sets its thrown flag); on exit it arms two state timers when returning to idle.",
+    "suggested_name": "throw",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::throw",
+        "functions": "all",
+        "what": "throw-held-object state"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "One table D_808002F0 (bsthrow_entrypoint_3). Update: _bahold_entrypoint_5 returns the held marker, _bahold_entrypoint_6 keeps it attached until release, func_800A33CC target position + func_800F1E6C -> yaw_setIdeal, anctrl_isAt(0.35) sets func_80106790(marker)->unk64_22 (actor 'thrown' bit, actor array 1EDFED0). Exit: bastatetimer_set(0/1) when next state is 1. Interrupt 18: if not yet released, func_8008F6B8(func_8008E9AC()) (player attack/hold helpers 1E68670/1E67DA0) drops it; interrupts 21/28/29/30/37 acknowledged.",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Hold slot access -> `player.abilities.held: Option<ActorHandle>`; the bit-field write unk64_22 -> a named actor flag.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which objects use this throw (carryable items like Glowbo/boulders via ba/hold) and what interrupt 18 is (hit while throwing?)."
+  },
+  {
+    "tu": "overlays/bs/timeout.c",
+    "summary": "Player 'time's up' states for a failed timed challenge: the player stops, turns away from the camera, the die-camera (nc/ba/die) zooms in, the time-out jingle (music 0x17) plays and the eyes close; at the end of the animation (or after 2.9 s in the form-agnostic variant) the player is warped back to the stored return map/entrance.",
+    "suggested_name": "timeout",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::timeout",
+        "functions": "all",
+        "what": "challenge-timeout states (Banjo-Kazooie animation variant and generic per-form variant)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Two tables: D_80800330 (bstimeout_entrypoint_3: enter 0, update 1, exit 2) and D_80800340 (bstimeout_entrypoint_7: enter 4, update 5, exit 6). Enter: anim 0x77 for 3.2 s (variant 2: form idle anim via func_800A0110 plus _batimer_set(0, 2.9)), _ncbadie_entrypoint_3 camera, func_800A4DA4(10) camera mode (1E7D460), func_800FC6B0(0x17) music (1ED4E30), func_8008E944 (player marker, 1E67DA0). Update: func_8009514C / func_8009518C eye blink (1E6E870), sfx 0x3EB, then func_800A05DC which core.toml maps to bt_game::world::transit ('warp the player to the stored return map/entrance'). Exit: func_800FC7C4 stops the jingle, func_800A4E30 restores the camera.",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The end action is a transit request -> emit `TransitRequest::ReturnToEntrance` instead of calling the warp directly. Music track 0x17 -> named jingle constant.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which challenges trigger it (subsystems::timers countdown expiry is the likely sender) and which forms use the second variant."
+  },
+  {
+    "tu": "overlays/bs/tnt.c",
+    "summary": "Player states of the Humba Wumba Detonator (TNT) transformation in Grunty Industries: idle (0x10C), hopping walk (0x108), jump (0x107), fall/land, the self-detonation (B, needs at least 2 of a counter checked by func_800A1718; spin, flash pulse, shockwave and spark emitters, screen shake), the targeted detonation at an actor handed over by interrupt 0x42 (walk there with bamovegoto, explode, send it message 5), death (sudie), bounce x2, rest and drone wrappers. Exports the form enter/exit/tick hooks and the 'B pressed and can explode' check used by tntswim.",
+    "suggested_name": "detonator_states",
+    "world": "grunty_industries",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::detonator::states",
+        "functions": "all",
+        "what": "detonator land states, explosion effects and the shared detonator form hooks (enter, exit, per-frame flash pulse)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "16 BsScript tables (bstnt_entrypoint_0/1/5/6/7/9/11..15); form hooks bstnt_entrypoint_2 (exit) / _3 (enter) guarded by state class 0xC (func_8009E74C/func_8009E77C) and _4 (per-frame flash: _bapulse_entrypoint_1/2/4, func_80092750 colour tint), _8 (B + func_800A1718()>=2, else error sound func_800FC660(0xF)) - all four called from overlays/bs/tntswim.c. Explosion: _bashake_entrypoint_0(3,2), sfx 0x413/0x504/0x693, emitters via func_800B5BE4(8) + func_800BABB8/func_800BBCB8 (bt_render::particles), func_800CA3F4 + func_800A4C48 camera-relative position. Targeted detonation: interrupt 0x42 stores func_80099A4C() actor at +0x164, then func_8010114C(actor, 6/5, ...) actor messages (1EDA900) and _bamovegoto_entrypoint_0/4/7/12/13. Water -> 0x111 (tntswim). Detonator is the Grunty Industries Humba form (TRANSFORM_F_DETONATOR in transformations.h).",
+    "merge_with": [
+      "overlays/bs/tntswim.c"
+    ],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. bstnt_entrypoint_2/3/4/8 are not states but form hooks -> `impl TransformationForm for Detonator { on_enter, on_exit, tick, can_detonate }` shared by tnt and tntswim states. The explosion-effect functions (func_808002AC/030C/04F8/0554/05F4) are data-driven emitter set-ups -> one `spawn_detonation_fx(pos)` using const emitter descriptors. Sub-phase in +0x15C -> enum.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "What func_800A1718 counts (detonations allowed / health?) and whether the explosion damages actors through message 5/6 only or also through an area attack in core2/1E68670."
+  },
+  {
+    "tu": "overlays/bs/tntswim.c",
+    "summary": "Water states of the Detonator transformation: sink into water (vertical velocity from the entry speed, bubbles), tread water (0x10F), swim (0x110), rest and drone wrappers; all reuse the detonator form hooks from bstnt and allow the detonation (0x10E) and jump-out (0x107) in water.",
+    "suggested_name": "detonator_swim",
+    "world": "grunty_industries",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::detonator::states",
+        "functions": "all",
+        "what": "detonator water states (sink, tread, swim, rest, drone)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "5 tables (bstntswim_entrypoint_0..4). Every enter/exit calls _bstnt_entrypoint_3/_2, every update _bstnt_entrypoint_4, detonation check _bstnt_entrypoint_8 (overlays/bs/tnt.c). Leaves water -> 0x10C (detonator idle in tnt.c). Body is a near-verbatim copy of overlays/bs/vanswim.c (same anims 0xE7/0xE8, same constants, same bubble code) with the van hooks swapped for detonator hooks.",
+    "merge_with": [
+      "overlays/bs/tnt.c"
+    ],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Do not port this and vanswim.c twice: implement one generic `FormWaterStates<F: TransformationForm>` (sink/tread/swim/rest/drone) parameterised by the form hooks and the state ids to return to; tntswim and vanswim become two instantiations.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/bs/trexlarge.c",
+    "summary": "Player states of the large (Daddy-size) T-Rex transformation in Terrydactyland: idle (0x151), walk (0x152), run (0x150), jump (0x14B), fall (0x14A), landing (0x147), roar (0x14F, B: shockwave sfx 0x56C, rumble, roar message 0x1B to nearby actors), bounce, rest and drone wrappers, plus the roar-range test (entrypoint_7) the core attack classifier uses for this form.",
+    "suggested_name": "trex_large_states",
+    "world": "terrydactyland",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::trex::states",
+        "functions": "all",
+        "what": "large T-Rex movement/roar states and large-size form hooks (enter, exit, tick)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "16 tables (bstrexlarge_entrypoint_0/4/5/6/8..15); form hooks entrypoint_1 (exit) / _2 (enter, stick zones 0.12/0.6/1.0, collision 400x270, gravity -3000) guarded by state class 0x11 (func_8009E74C/func_8009E77C), _3 tick. core2/1E68670.c calls _bstrexlarge_entrypoint_7 for transformation 0x13 (TRANSFORM_13_TREXLARGE) and returns attack kind 0x17 when the target is within 400 units or within 1500 units and a 90-degree cone. Roar: func_800E1610 + func_800E144C (sfx), func_801013A8(pos, 0x1B, ...) area message, _bamotor_entrypoint_1/2 rumble, func_80092AD8 + func_800E0AF0/0AFC bone-transform overrides (1EBA250) for the head. Anims 0x1CE..0x1D2, speeds up to 1000.",
+    "merge_with": [
+      "overlays/bs/trexsmall.c"
+    ],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. trexlarge.c and trexsmall.c share the same state set and code shape with different constants (speeds 400/1000 vs 300/600, collision radii, roar message 0x1B vs 0x1D/0x1E, ability check, sfx) -> one `trex::states` module with a `TrexSize { Small, Large }` config struct; keep the two state-id ranges (0x13B.. small, 0x147.. large). The many 'no-op' tables (entrypoint_4, _9) that only call the hooks are placeholder states -> list them explicitly in the StateId enum.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "What states the hook-only tables (bstrexlarge_entrypoint_4 and _9) are; how func_80800044 (counts frames of fast falling onto water/soft ground into +0x164) affects the landing; whether the large form really lacks a death state (none present, unlike trexsmall)."
+  },
+  {
+    "tu": "overlays/bs/trexsmall.c",
+    "summary": "Player states of the small (baby) T-Rex transformation in Terrydactyland: idle (0x145), walk (0x146), run (0x144), jump (0x13F), fall (0x13E), landing (0x13B), roar (0x143, needs the T-Rex Roar ability; short or long roar depending on B hold, messages 0x1D/0x1E to nearby actors, fading roar sfx loop), death/knock-over, bounce x2, rest and drone wrappers, plus the roar-range test used by the core attack classifier.",
+    "suggested_name": "trex_small_states",
+    "world": "terrydactyland",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::trex::states",
+        "functions": "all",
+        "what": "small T-Rex movement/roar/death states and small-size form hooks"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "16 tables (bstrexsmall_entrypoint_0/4/5/6/8..15); hooks entrypoint_1/_2 guarded by state class 0x10 (func_8009E74C/func_8009E77C), _3 ticks a looping roar sfx (func_800C3920/func_800C3058 on the sfx source pool 1E9A960). Roar requires func_800C6E38(0x20): ability base flag 0xED + 0x20 = FLAG_10D_ABILITY_TREX_ROAR (gameflags.h). core2/1E68670.c calls _bstrexsmall_entrypoint_7 for transformation 0x12 (TRANSFORM_12_TREXSMALL) -> attack kind 0x18. Death uses _basudie_entrypoint_3/5/6 and dust ring _badust_entrypoint_5/9; rumble _bamotor_entrypoint_1.",
+    "merge_with": [
+      "overlays/bs/trexlarge.c"
+    ],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. See trexlarge.c: one parameterised trex module. The sfx-loop sub-state (func_808000C8 phases 0..3 in +0x15E/+0x160) -> a small `RoarSound` struct owning an Option<SfxHandle>.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Exact roles of the two near-identical bounce tables (entrypoint_8/_9, babounce mode 1 vs 2) and of the rest table returning _bsrest_entrypoint_13."
+  },
+  {
+    "tu": "overlays/bs/turn.c",
+    "summary": "Banjo-Kazooie skid-turn state (0x0E animation): the player brakes from its previous speed, kicks up dust (badust) on alternating frames and on exit snaps yaw by 180 degrees; jump, crouch and attack inputs can cancel it.",
+    "suggested_name": "turn",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::turn",
+        "functions": "all",
+        "what": "skid / about-turn state"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "One table D_80800360 (bsturn_entrypoint_3). Enter: anim 0xE, duration 0.3, initial speed |vxz| stored at +0x16C, sfx 0x411. Update: target speed func_800F10B4(animTimer, 0.18, 1.0, speed, 0), _badust_entrypoint_3 dust at three offsets, exits to 4 (anim end), 7 (Z held), func_800A055C (B), bs_getTypeOfJump (A). Exit: yaw_set(yaw - 180). Comment in the source: hand-matched after the Banjo-Kazooie twin bsturn_update (core2/bs/turn.c in BK).",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. func_800136E4 is an angle-wrap helper (unresolved call) -> bt_core::math::wrap_degrees.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/bs/twirl.c",
+    "summary": "Banjo-Kazooie twirl state (ASSET_4F_ANIM_BSTWIRL, 1.3 s): a spinning forward dash at 600 units/s with a random voice clip, dust puffs and a whoosh sfx, ending in landing (0x20), fall (0x2F), water landing (0x4C) or a jump; on exit it marks the move as used (func_800C6DA0(0x48)).",
+    "suggested_name": "twirl",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::twirl",
+        "functions": "all",
+        "what": "twirl spin-dash state"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "One table D_808002C0_bstwirl = {func_80800000 (exit), bstwirl_init, bstwirl_update, func_8009AB78 (default interrupt)} returned by bstwirl_entrypoint_0 (declared in include/bs.h). Enter: baflag_set(0x29), yaw velocity 300/6.5, h-velocity 600, sfx 0x57C/0x57E chosen by RNG func_800DC0C0, func_800A0CF4(1). Update: sfx 0x5A7, _badust_entrypoint_12, BS_STATE_20_LANDING / BS_STATE_2F_FALL / BS_STATE_4C_LANDING_IN_WATER from overlays/bs/state.h. Exit: func_800C6DA0(0x48) = ability first-use flag (core2/1EA0690 -> subsystems::progress).",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Already uses named BsScript/BanjoStateId types in the decomp -> direct model for the Rust StateId enum. Ability 0x48 first-use -> progress API call.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Which in-game move the twirl is (no Tooie move named 'twirl' is obvious; ability index 0x48 does not line up with the 0xED-based ability flags in gameflags.h, so the first-use id space must be checked in core2/1EA0690)."
+  },
+  {
+    "tu": "overlays/bs/van.c",
+    "summary": "Player states of the Humba Wumba Van transformation in Witchyworld: idle (0x11A), drive (0x116, exhaust particles, engine via bavan), jump (0x115), fall/landing, crash/death (sudie), bounce x2, rest and drone wrappers, and the coin-box state (0x121): on interrupt 0x46 from a fairground coin box the van turns around and spits coins into it one by one (chfaircoin). Exports the van form hooks and the landing puff called from core2/1E7BFA0.",
+    "suggested_name": "van_states",
+    "world": "witchyworld",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::van::states",
+        "functions": "all",
+        "what": "van land states, coin-box payment state, van form hooks (enter/exit/tick engine sound + wheel spin)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Tables bsvan_entrypoint_4..7 and 10..14,16; form hooks bsvan_entrypoint_0 (exit) / _1 (enter) guarded by state class 0xD (func_8009E74C/func_8009E77C), _3 per-frame engine/wheel update via _bavan_entrypoint_4/5/6/8 (overlays/ba/van.c), _bastatemem_entrypoint_0/1 state memory. bsvan_entrypoint_2 (landing dust puff) is called by core2/1E7BFA0.c for transformation 16 (TRANSFORM_10_VAN); entrypoints 0/1/3 are called by overlays/bs/vanswim.c. Coin box: interrupt 0x46 -> _chfaircoinbox_entrypoint_0/1 (overlays/ch/faircoinbox), coins via _chbaddiesetup_entrypoint_1(&_bsvan_entrypoint_15) spawning _chfaircoin_entrypoint_0; anims 0xF1/0xF2, sfx 0x56D. Water -> 0x11B/0x11D (vanswim). B press -> _bavan_entrypoint_1 (sfx + func_801013A8 area message, probably the horn); _bavan_entrypoint_3/_8 drive the engine sound loop and wheel bone overrides (1EBA250).",
+    "merge_with": [
+      "overlays/bs/vanswim.c"
+    ],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. bsvan_entrypoint_0/1/2/3/8/9/15 are hooks, interrupt handlers and a spawn callback, not states -> `impl TransformationForm for Van`; the coin-box sequence keeps its state in a block behind PlayerState->kazfly (handle, position, remaining coin count) -> typed `VanCoinPayment` struct. The landing puff call from core2/1E7BFA0 becomes `TransformationForm::on_land`.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Exact role of state 0x119 (chosen after paying when func_8008E124 is true) and of the two bounce tables (babounce mode 1 vs 2)."
+  },
+  {
+    "tu": "overlays/bs/vanswim.c",
+    "summary": "Water states of the Van transformation: sink, float (0x11B), paddle (0x11C), rest and drone wrappers, built on the van form hooks from bsvan; leaving the water returns to van idle (0x11A).",
+    "suggested_name": "van_swim",
+    "world": "witchyworld",
+    "targets": [
+      {
+        "module": "bt_game::actors::transformations::van::states",
+        "functions": "all",
+        "what": "van water states (sink, float, paddle, rest, drone)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "5 tables (bsvanswim_entrypoint_0..4); every enter/exit/update calls _bsvan_entrypoint_1/_0/_3 (overlays/bs/van.c). Code is a copy of overlays/bs/tntswim.c (same anims 0xE7/0xE8, constants, bubble emitter) with van hooks and state ids 0x115/0x11A/0x11B/0x11C.",
+    "merge_with": [
+      "overlays/bs/van.c"
+    ],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Instantiate the shared generic form-water-states template (see tntswim.c) with Van hooks instead of porting this file separately.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "overlays/bs/walk.c",
+    "summary": "Banjo-Kazooie ground locomotion states: creep (slow walk, state 2, anim 2), walk (3), fast walk / run (4 and 0x0C, anim 0x0C, with roll lean), and walking through sticky/slow ground (0x7A, anim 0x0B), each mapping stick zone to target speed and checking jump, crouch, attack, first-person, slide and water exits. Also exports the max walk speed (500) to the player API and the stick-to-speed helper reused by many other bs overlays.",
+    "suggested_name": "walk",
+    "world": "global",
+    "targets": [
+      {
+        "module": "bt_game::actors::player::states::walk",
+        "functions": "all",
+        "what": "walk/run family states, stick zone -> ground speed helper, max-speed query"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Tables bswalk_entrypoint_5/9/13/17/21. bswalk_entrypoint_0 (returns 500.0) is called by core2/1ECE0B0.c func_800F58A0 (player API); bswalk_entrypoint_1 (stick zone -> speed, 30/80/150/225/500) is called by bs/bbilldrill, bbuster, bflap, bpeck, hock, jump, ow, rebound. Exits: 7 (Z held), 0x2F (func_8008DD04 slide/fall), 0x7A (func_8008DE24 sticky ground), 0xB8 / _baduo_entrypoint_12 (A while standing still: special jumps / split-up pad), _badrone_entrypoint_24/25 (first person / drone), 0x2D (water), func_800A02DC common transitions (1E78BF0). Backpack passenger anim sync via _bapackctrl_entrypoint_5(2/3). bswalk_entrypoint_22 chooses walk vs run anim (3 / 0x0C) by speed.",
+    "merge_with": [],
+    "rust_notes": "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Expose `walk::ground_speed_from_stick(player)` (func_80800000 / entrypoint_1) and `walk::MAX_SPEED = 500.0` as plain pub items, since other states call them. The repeated exit-condition chain in the five updates -> one shared `ground_exit_checks()` helper.",
+    "asm_only_functions": [],
+    "new_module_reason": "",
+    "open_questions": "Exact meaning of func_8008DE24 (mud/sticky floor?) and func_8008D714/func_8008D790 (A at standstill: special jump pad vs split-up pad)."
+  }
+]

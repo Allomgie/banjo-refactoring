@@ -1,0 +1,420 @@
+[
+ {
+  "tu": "overlays/ch/fantasy/athlete.c",
+  "summary": "Mr. Fit, the Cloud Cuckooland sports coach, and the logic of his two events (high jump and sack race). It sets up the lanes from prop pairs, checks finish lines and the 150-unit fall-out, plays the win and lose jingles, warps to the event entrances (0x17 or 0x18) and finally spawns the Mr. Fit jiggy.",
+  "suggested_name": "mr_fit",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::mr_fit",
+    "functions": "all",
+    "what": "Mr. Fit NPC state machine (35 states), dialog hand-offs, lane set-up and finish-line test, race judging, footstep sounds, dialog camera, ActorInfo descriptor"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Spawns jiggy 0x48 = CCL_MR_FIT (jiggies.h) via func_800D1000 and checks it with func_800D0A9C(0x48,1). Dialog ids 0x13E0-0x1456 are in the CCL text range (same range as ch/waspnestgame.c and ch/trashcangame.c). func_800EA090 (current entrance, core2/1EC3810) is compared with 0x17/0x18 and _gcgoto_entrypoint_1(map, 0x17/0x18) warps to those entrances. Jingles go through func_800FC6B0(0x16/0x17), the music track manager in core2/1ED4E30. Lanes come from _gccubesearch_entrypoint_9(0x478/0x47A/0x47B) + _gspropctrl_entrypoint_11. The spline per prop comes from _glsplinefind_entrypoint_3. Dialog goes through _subaddiedialog_entrypoint_11 and the dialog camera through _gcdialogcamera_entrypoint_* / _capod_*. Zone music is toggled with func_800C78CC (core2/1EA0AA0), gated by flag 0xA51. The ActorInfo table D_808031B4 is defined in the TU and points to func_80800060 (init), func_80800314 (update) and func_808011E4 (messages 0x2E dialog done, 0x52, 0x57, 0x1F draw).",
+  "merge_with": [],
+  "rust_notes": "The state machine becomes an enum MrFitState, with enter() = func_8080094C and update() = func_80800314. Name the progress flags 0x3D9-0x3DD, 0x6D6/0x6D7 and 0x341. The 'talk once / repeat' helper func_80802730 is a pattern that many NPCs share (su/baddie/dialog), so consider a shared DialogGate type. Footstep sound ids are packed with pitch: (rand*1023)<<21 + id. Decode that into a struct.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "It is not settled whether Mr. Fit belongs under actors::npc (he is a talking character) or subsystems::minigame (he owns the event rules). The two parts share one state machine, so keep them together in either case. The meanings of flags 0xA51, 0x341 and 0x448 are unknown."
+ },
+ {
+  "tu": "overlays/ch/fantasy/bounce.c",
+  "summary": "A tiny Cloud Cuckooland actor that only provides two ActorInfo descriptors and one callback, which puts the actor at a fixed world position (-11042.55, 8498.5, -9508.55). It is probably a bouncy object whose behaviour lives in generic core callbacks.",
+  "suggested_name": "bounce",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::bounce",
+    "functions": "all",
+    "what": "descriptor + fixed-position placement callback"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Only callee is func_800EFA4C (vec3 set, core2/1EC8070) with float constants 0xC62C8A36/0x4604CA00/0xC6149236. Two entrypoints return D_80800060/D_808000A8 (ActorInfo data). It sits in the fantasy (= CCL) group. No callers in decomp C.",
+  "merge_with": [],
+  "rust_notes": "Nearly all behaviour is in the data descriptors, so port it as two ActorInfo entries plus one placement fn. Check the descriptor data to see which generic callbacks it uses.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "It is unclear what this actor is (Jelly Castle bounce? a trampoline?). To find out, read the descriptor data D_80800060/D_808000A8 and the spawn table."
+ },
+ {
+  "tu": "overlays/ch/fantasy/cannon.c",
+  "summary": "A Cloud Cuckooland cannon that launches the player. When the player stands in it in the right state, it aims at a target prop (cube prop 0x47E with a matching id), plays the fire animation and sounds, and launches the player on a ballistic arc with func_800F78EC. While the player flies, a cinematic camera (_capod) follows. A second descriptor is a small companion actor that plays a sound when the player steps off it.",
+  "suggested_name": "cannon",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::cannon",
+    "functions": "all",
+    "what": "cannon state machine (idle/load/fire/flight/cooldown), aim search with collision rays, launch trajectory, flight camera, companion step-sound actor"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Checks flag 0x1E1 = FLAG_1E1_PHYSICAL_CCL_RainbowSpawned and then messages actor 0x40E (_subaddiefind_entrypoint_2), which ties it to CCL. It has a per-instance first-use flag 0x55D+id (func_80800000/28). Player API calls: func_800F5A00 (position), func_800F8294 (set position), func_800F78EC (launch with velocity), func_800F7F98, func_800F4CC0/F4CEC (state changes), all in core2/1ECE0B0. Collision rays use func_800BEF00 (core2/1E97EF0). The camera goes through _capod_entrypoint_1/2/3/8, and frame pacing is changed with func_80015178(4)/func_80015184 (core1/1E2C940, VI retraces, see §4.8). _plsu_entrypoint_3 (player-standing-on query) is used in the second actor.",
+  "merge_with": [],
+  "rust_notes": "Launch maths: speed v = sqrt(1700^2 - 2*g*dy) with g = -800, or a fixed 1250 when the cannon was used before. Keep the VI-retrace override (func_80015178(4) during the shot) as a frame-pacer hook (R-4.6).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "It is unclear what the second descriptor (func_80800BA4/func_80800BDC, id 0x38 check) is. It could be the cannon's base or a hatch. Flag base 0x55D overlaps the JUKEBOX_SONG flag names in gameflags.h, so the index range or the naming is suspect."
+ },
+ {
+  "tu": "overlays/ch/fantasy/drillfield.c",
+  "summary": "The eight Cloud Cuckooland dirt piles that the player breaks with Bill Drill. Once per save file, a seed stored in flags 0x1DD-0x1E0 shuffles which pile hides which item. A broken pile spawns its item (a collectible, or actor 0x3DB/0x40D), sets FLAG_335+n and explodes into debris.",
+  "suggested_name": "dirt_pile",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::dirt_pile",
+    "functions": "all",
+    "what": "pile placement from table, seeded shuffle (randomiser flags), hit handling, item spawn, debris"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "gameflags.h names the flags it uses: FLAG_1DC_RANDOMISER_DIRT_PILES_SET, FLAG_1DD..1E0_RANDOMISER_DIRT_PILES_n, FLAG_335.._33C_PHYSICAL_CCL_DirtPileBroken_n and FLAG3_A0F_CCL_DIRT_PILE_PATTERN_APPLIED. The RNG is reseeded with func_800DC324/func_800DC090 (core2/1EB5980). Piles are found via _gccubesearch_entrypoint_9(0x40A) and _subaddiefind_entrypoint_4(0x40A). Collectible spawn: func_800D10D4(0x16,2,…) (core2/1EA9160). Debris: _chskeletonexplode_entrypoint_7. Message 0x40 = attack hit, checked with _subaddieDll_entrypoint_5. Item table: D_808008B0.",
+  "merge_with": [],
+  "rust_notes": "The shuffle must reproduce the original RNG stream (seed = 4 bits from flags, then func_800DC128 draws), otherwise saves would map differently. Port the B_80800A10 global table as level state owned by the environment, not as a static. func_808003C8 loops over 9 entries of an 8-entry array (<= 8). That is an out-of-bounds read in the original; keep the behaviour or document it as a deviation.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/fantasy/eyeball.c",
+  "summary": "The Eyeballus Jiggium plants of Cloud Cuckooland. These are eyeball plants that track the player with their eye bone, take control of the camera, and spit seeds (actor 0x483) at the player. When hit, they wilt and fade, and the last plant releases jiggy 0x4C, which is linked to it. The second descriptor is the spat seed projectile, which flies on an arc and bursts on impact.",
+  "suggested_name": "eyeball_plant",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::eyeball_plant",
+    "functions": "all",
+    "what": "plant state machine (watch/aim/spit/hit/wilt/fade), eye-bone look-at, linked-jiggy handling, seed projectile actor"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x4C = CCL_EYEBALLUS_JIGGIUM_PLANTS (func_800D0B68/func_800D0A9C/func_800D10D4 with 0x4C). Dialog ids 0x141A-0x141C are in the CCL range, and first-time flags 0x6D4/0x6D5/0x6BD. Plants are found with _subaddiefind_entrypoint_4(0x482). The projectile is spawned with func_80108528(0x483) and aimed with func_8010D12C. Bone transforms go through func_8010262C + func_800E0AFC/E0B8C (core2/1EBA250). The camera is driven by func_800E39D8 / func_800A516C (camera facade 1E7E9A0). Linking uses _subaddielink_*, fading _subaddiefade_entrypoint_1, debris _chskeletonexplode_*. Player control is locked with func_800F82D4/func_800F7B9C.",
+  "merge_with": [],
+  "rust_notes": "There are two actor kinds in one module: EyeballPlant and SpitSeed. The eye tracking is a damped angle follow (func_800F1FF0), which belongs in the shared AngleRotator (§4.4). The linked jiggy should be a typed handle, not su/baddie/link slots.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/fantasy/lakebits.c",
+  "summary": "Cloud Cuckooland lake parts. One is a vertex callback that tints the lake's liquid mesh yellow and offsets it in height. Another is a controller actor that lowers the lake surface by up to 3200 units through the map-mesh effect overlays (idworld/idwibble), with a cutscene and sound loops. The third is a stopper object that, when hit by the right attack, explodes, releases bubbles and starts the draining. Flag 0x327 marks the lake as drained.",
+  "suggested_name": "lake",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::cloud_cuckooland::lake",
+    "functions": "all",
+    "what": "liquid-mesh vertex callback, lake drain controller, stopper/plug actor"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Checks map 0x13A = MAP_13A_CCL_CENTRAL_CAVERN (func_800EA05C) and then sets up a second mesh (_idworldmake_entrypoint_1(…,0x59B,…)). The mesh is edited with func_800BEA88/func_800BF744 (map model, core2/1E97EF0), _idworldmake_entrypoint_1(0x654), _glid_entrypoint_0 (installs chfantasylakebits_entrypoint_0 as vertex callback) and _idwibble_entrypoint_5 (height). It uses flags 0x327 and 0x9FC. The cutscene is _glcutDll_entrypoint_6(0x112,0x36), and air bubbles come from _fxairbub_entrypoint_1. The stopper reacts only when func_8008FCC8(marker) == 20.",
+  "merge_with": [],
+  "rust_notes": "This is a direct user of the Q-5 map-mesh-effect API (id/*, gl/id), so port it after world::mesh_fx exists. The vertex callback writes Vtx colours and positions each frame, so in Rust it becomes a mesh-deform closure or trait.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What is this lake in game terms? It is probably the CCL central pool. It is unknown what func_8008FCC8(marker)==20 tests (attacker kind or transformation); 20 is not in transformations.h."
+ },
+ {
+  "tu": "overlays/ch/fantasy/onion.c",
+  "summary": "The floating onion platforms of Cloud Cuckooland. They move back and forth along a spline, carry the player (position and yaw delta are applied to the player), bob when landed on, change the VI pacing while they are ridden, and draw a ground shadow whose visibility uses a z-buffer probe. A player who is not in the allowed state gets knocked off.",
+  "suggested_name": "onion_platform",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::onion_platform",
+    "functions": "all",
+    "what": "spline ping-pong mover, player carry, landing bob, projected shadow via z-buffer probe"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Spline lookup is done with _glsplinefind_entrypoint_3, func_800D7520/func_800C7A68 (spline path, core2/1EA1270 + 1EAF950) and func_800D8648. Player carry uses _plsu_entrypoint_3 (who stands on me), func_800F5A00/func_800F8418 (get/set position) and func_800F5B38/func_800F832C (yaw). func_800F79DC(player,4,marker) knocks the player off unless func_800F5C94(player)==0xC. The z-buffer probe uses func_800E8714/E8830/E8870/E88E4/E87E0 (core2/1EC1AD0, §4.8), and the shadow is drawn with func_800DE498 + asset 0x637. VI pacing goes through func_80015178(4)/func_80015184 (core1/1E2C940). The CCL attribution comes from the fantasy group only; the code checks no map id.",
+  "merge_with": [],
+  "rust_notes": "Platform carry is a common pattern, so reuse subsystems::physics moving-platform carry. The z-buffer probe makes the shadow depend on depth readback, which is another consumer of §4.8 besides the camera. The VI-retrace override needs the frame-pacer hook.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "It is unknown which player state 0xC (func_800F5C94) is allowed to ride."
+ },
+ {
+  "tu": "overlays/ch/fantasy/safe.c",
+  "summary": "The Superstash safe in Cloud Cuckooland. It is placed at a fixed position and its dial or door angle is set from how many of the four numbered switches (flags 0x389-0x38C) have been hit. It is shown open if FLAG_38D is set, and has a cutscene variant. The safe's update and message logic is not decompiled yet.",
+  "suggested_name": "superstash",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::superstash",
+    "functions": "all",
+    "what": "safe init (position, angle from switch count, cutscene/open variants), asm-only update and message handler, two descriptors"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Flags: FLAG_389/38A/38B/38C_PHYSICAL_CCL_SUPERSTASH_HIT_1/9/8/4_SWITCH, FLAG_38D_PHYSICAL_CCL_SUPERSTASH_OPENED, and jiggy CCL_SUPERSTASH = 0x4F in jiggies.h. _glcutDll_entrypoint_20 selects the cutscene variant. Angles come from table D_80800998 indexed by the switch count. Two entrypoints return descriptors D_80800AA0/D_80800AE8.",
+  "merge_with": [
+   "overlays/ch/fantasy/safeswitch.c"
+  ],
+  "rust_notes": "Port it together with safeswitch.c as one Superstash module (safe + 4 switches). The two asm-only functions are large (0x490 and ~0x70+ bytes) and must be ported from the assembly.",
+  "asm_only_functions": [
+   "func_808001A0_chfantasysafe",
+   "func_80800630_chfantasysafe"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Asm-only: func_808001A0 (probably the update: dial rotation and opening sequence) and func_80800630 (probably the message handler, e.g. switch-hit messages from actor 0x417 or the jiggy spawn). Both are guesses based on their position after init and before the descriptors."
+ },
+ {
+  "tu": "overlays/ch/fantasy/safeswitch.c",
+  "summary": "The numbered Superstash switches in Cloud Cuckooland. A switch reacts to an attack (0x40) only if it has line of sight to the safe (actor 0x2B2, collision ray). When pressed, it messages the safe directly (actor 0x417, when in Central Cavern) or plays the reveal cutscene in map 0x13A. It stays pressed if flag 0x357+id is set.",
+  "suggested_name": "superstash_switch",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::superstash",
+    "functions": "all",
+    "what": "switch actor: hit test with line-of-sight ray, notify safe / cutscene, persisted pressed state, model part selection"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map check func_800EA05C()==0x13A (MAP_13A_CCL_CENTRAL_CAVERN). Messages go through func_80101180(0x417,0x49,id+0x1F) and _glcutDll_entrypoint_6(0x13A,id+0x1F). The line-of-sight ray is func_800C6A7C (core2/1EA0210 collision dispatch) to _subaddiefind_entrypoint_2(0x2B2). Flags 0x357+id. func_800DF744(1, id-0x31) selects the digit model part.",
+  "merge_with": [
+   "overlays/ch/fantasy/safe.c"
+  ],
+  "rust_notes": "Each switch has a small enum state (Up, Pressed, Done). The safe/switch link becomes a typed message, not the 0x49 message id plus a packed argument.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is flag 0x357+id the same information as FLAG_389..38C (the safe's switch flags), or a separate cutscene-seen flag?"
+ },
+ {
+  "tu": "overlays/ch/fantasy/trashcanbits.c",
+  "summary": "Parts of the Cloud Cuckooland trash can. One is the lid, built on the generic door framework (chdoormake/chdoor), which opens at entrance 0x11 and closes when the player is far away. The other is the switch that opens it, built on the generic switch overlay (chswitch), which sets flag 0x9FF / player flag 0x400 and notifies actor 0x40C.",
+  "suggested_name": "trash_can_lid",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::interactables::trash_can_lid",
+    "functions": "all",
+    "what": "trash-can lid door configuration + update, lid switch configuration + message hook"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Calls _chdoormake_entrypoint_3/5/8/9 and _chdoor_entrypoint_0 (door framework), and _chswitch_entrypoint_7/8/10 (switch framework, overlays/ch/swit.c). Checks func_800EA090()==0x11 (entrance). Player flag test func_800F64A4(player,0x400). Distance test > 2000 units (4,000,000 squared). Message to actor 0x40C via func_80101180. In the fantasy (= CCL) group, CCL has the Trash Can jiggy (0x4E), and ch/trashcangame.c uses CCL dialog ids.",
+  "merge_with": [],
+  "rust_notes": "These are pure configurations of the generic Door and Switch types. In Rust they become data (DoorConfig, SwitchConfig) plus two small hooks, so no new behaviour is needed.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is this the lid of the trash can used by ch/trashcangame.c? If so, both could share a cloud_cuckooland::trash_can module. What does player flag 0x400 mean?"
+ },
+ {
+  "tu": "overlays/ch/fire/fx.c",
+  "summary": "A generic fire effect actor. It keeps a pool of flame sprite particles (sprite asset 0x9CE) that are drawn when in view, a dynamic point light that flickers, and a looping fire sound. A second descriptor is a fire-sound limiter: it collects the linked fires (up to 16), sorts them by distance to the camera and lets only the nearest N play their sound. Other actors use it as a library through entrypoints 2-6.",
+  "suggested_name": "fire",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::fire",
+    "functions": "all",
+    "what": "Fire (init with scale/height/count/flags, asm-only update, sprite draw, message 0x95, sound radius), point light, fire sound limiter (nearest-N sort)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from overlays/ch/bonfirecavern.c (TDL Bonfire Caverns: _chfirefx_entrypoint_2 init, _chfirefx_entrypoint_3 update, _chfirefx_entrypoint_6 sound radius) and overlays/ch/nicecavemen.c (TDL: entrypoints 2 and 5). It checks map 0xED = MAP_ED_JRL_JOLLYS. Lights use func_800C8A98/C8CB8/C8E54/C8E84/C8F64 (core2/1EA1DA0, bt_render::lighting) and _chlightfader_entrypoint_1. Sprites use func_800E2588/E2594/E2720/E2A14 (core2/1EBB4F0), with view culling by func_800E3E8C. Sound uses func_800C4350/C3584/C3BDC (core2/1E9A960). The sorter uses func_8010D254 (camera position) + func_800EEB40.",
+  "merge_with": [
+   "overlays/ch/flamer.c"
+  ],
+  "rust_notes": "Fire and Flamer (flamer.c) share the same particle record layout (f32 t, s16 life, s16 frame, s16 dir[3], f32 scale) and the same sprite and light code. Make one FireSprites component used by both. The sound limiter is a world-level 'nearest N emitters' policy and could become a generic audio voice-budget helper in bt_audio::sfx.",
+  "asm_only_functions": [
+   "chfirefx_entrypoint_3"
+  ],
+  "new_module_reason": "",
+  "open_questions": "chfirefx_entrypoint_3 is asm only. bonfirecavern.c calls it once per frame as the fire's update (particle ageing and respawn via func_80800884, light via func_80800C18, probably damage). Its exact contents are unknown."
+ },
+ {
+  "tu": "overlays/ch/fire/gen.c",
+  "summary": "Fire torches or braziers that are lit by a specific attacker (actor class 0x26D, probably a fire-egg projectile) and burn for a limited time ((id-50) s, 1.5x when relit quickly). While burning they have random flare-ups, smoke particles and a fire sound, and each sets a per-torch flag 0..5. Paired light actors and mesh-glow actors (6 variants each) fade a dynamic light or a map-mesh colour group in and out from that flag. The first lighting plays a camera cutscene (flag 0x678).",
+  "suggested_name": "fire_torch",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::fire_torch",
+    "functions": "all",
+    "what": "torch actor (lit/burning/flare states, timers, sounds, smoke), light-follower actor, mesh-glow follower actor, 18 descriptors"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Message 0x40 (hit) is accepted only if the attacker's class field (>>22) == 0x26D. Torch, light and mesh variants are actor ids 0x1AA-0x1B5 and 0x2A7-0x2AC (func_80800824/func_80800890/func_80800EB8/func_80801300). Flags func_800DA3B8(0..5) are the scratch-flag range, also used as temporary state in ch/fishshootgame.c. Lights use func_800C9128/C8800/C8900/C8E84 (core2/1EA1DA0). Mesh glow uses func_800EDDDC (core2/1EC6180, mesh group animator) on _idworld_entrypoint_3 groups 0x1AD-0x1B1. Music cue func_800FC63C(14,0x7FBC). Animated texture func_800DBE60. Morph via _dbmorph_entrypoint_3. There is no map-id check and no caller in decomp C.",
+  "merge_with": [],
+  "rust_notes": "Three actor kinds share a 'flag-driven brightness fade' (lights and mesh groups). Write that once as a FlagFader component. The flags 0..5 are level-scratch flags; model them as level-local state, not save data. Six descriptor triplets become one table.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which world is it in? No map id is checked, and the 'fire' directory is not a world prefix (fire/fx.c is used in TDL and JRL). TDL Bonfire Caverns or GI are candidates. What is attacker class 0x26D (fire egg)?"
+ },
+ {
+  "tu": "overlays/ch/fire/icestorm.c",
+  "summary": "The fire/ice barrage of the Hailfire Peaks dragon brothers. While Chilli Billi (fire side) or Chilly Willy (ice side) is undefeated, a controller near the boss shows the dragon's intro taunt and then rains fireballs or ice rocks (actor 0x4FD) on the player from 2500 units above. The rocks fall, explode with camera shake and rumble, and leave burst particles. The controller removes itself in some entrances, and in replay mode its timers are shortened.",
+  "suggested_name": "dragon_storm",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::bosses::dragon_brothers::storm",
+    "functions": "all",
+    "what": "storm controller (taunt dialog, timers, spawn above player, mesh swap per entrance) and falling fire/ice rock projectile (flight, ground hit, explosion, shake, rumble)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags: FLAG_1D5_PROGRESS_CHILLY_WILLY_DEFEATED / FLAG_1D6_PROGRESS_CHILLI_BILLI_DEFEATED, FLAG_43E/43F_FTT_HFP_INTRO_TEXT_CHILLY_WILLY/CHILLI_BILLI (gameflags.h), plus 0x49, 0x6CD, 0x9FB and 0xA24. Dialog ids 0x12CF/0x12D0. func_800A9C98 (core2/1E831D0 special_sequence_mode) shortens the timers (5 s instead of 30 s) and resets the defeated flag. Rocks are spawned with func_80108528(0x4FD) above func_800F5BF0 (player position). The ray test uses func_800C6A7C. Shake: func_800E1610 (core2/1EBAA10). Rumble: func_80018820 (core1/1E2F380). Sounds go through func_8010D930 (core2/1EE7080). Mesh swap per entrance (func_800EA090 == 6/10) uses _idworldmake_entrypoint_1(0x596/0x65E). Hits notify actor 0x4A4.",
+  "merge_with": [],
+  "rust_notes": "Fire and ice are one type with a `side: Fire | Ice` parameter (unk64_20) that selects flags, dialog, sounds and particles. The rock is a simple ballistic projectile, so reuse a shared Projectile component. The special-mode branch (func_800A9C98) is evidence for the meaning of Q-8: this mode reopens boss fights, which looks like a boss replay mode.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Should it merge into the module of overlays/ch/dragonbrothers.c (the boss itself)? It is placed as a sub-part here. It is unknown what flags 0x49, 0x6CD and 0xA24 and actor 0x4A4 mean."
+ },
+ {
+  "tu": "overlays/ch/fire/imp.c",
+  "summary": "A small flying creature (a 'fire imp') that follows a flight path through the shared coaster-fly path follower. It plays a random chatter sound every 2.4-3.4 s when it is within 1800 units of the camera or player, except in states 10-16.",
+  "suggested_name": "fire_imp",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::fire_imp",
+    "functions": "all",
+    "what": "imp init (path follower set-up, scale 0.65) and update (path step, proximity chatter)"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Calls _sucoasterfly_entrypoint_1/3/5 (overlays/su/coaster/fly.c path flight), func_8010A3E8 (scale/hitbox, core2/1EE27C0), func_8010D640 (reference position) + func_800EFFB4 (within radius) and _subaddieaudioquick_entrypoint_2. No map id, no flags, no callers in decomp C.",
+  "merge_with": [],
+  "rust_notes": "This is a thin client of su/coaster/fly, so in Rust it is a FlightPath component plus a sound timer. Its states 10-16 are owned by the path follower.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Is it an enemy or ambient fauna, and in which world? The fire/ directory is not a world prefix. Hailfire Peaks (lava side) is a guess."
+ },
+ {
+  "tu": "overlays/ch/fishshootgame.c",
+  "summary": "Chris P. Bacon's fish-shooting minigame in Jolly-Roger's Lagoon. Chris P. Bacon (the controller and NPC) bobs out of the water, talks, and spawns fish targets (actor 0x1BF) at random spawn points under a minigame timer and music. The fish swim towards him and are shot by the player (hit message 0x40). The jiggy is awarded on success. Built on the shared minigame framework su/bgame.",
+  "suggested_name": "chris_p_bacon_fish_game",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::chris_p_bacon",
+    "functions": "all",
+    "what": "game controller/NPC state machine (13 states), dialog, timer and music, fish spawner, bobbing, splash effects, helper actor 0x1D0, fish target actor (swim, hit, fade), asm-only dialog-reply and idle handlers"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Jiggy 0x21 = JRL_CHRIS_P_BACON (jiggies.h) via func_800D0A9C/func_800D1000/func_800D0634(0x21,…). Uses the minigame framework _susubgame_entrypoint_0/2/3/4/5/6/11/12 (overlays/su/bgame.c) and the timer func_800CE88C/CE8D8/CEA60/CEAD0 (core2/1EA78C0 timers). Music 0x53 goes through func_800FCAE0/FCA90/FC6B0 (core2/1ED4E30). Spawn points come from _gccubesearch_entrypoint_9(0x1C0) and the water level from func_800BED50. Dialog ids 0xFEE-0x1024 go through _subaddiedialog_entrypoint_11. Air bubbles: _fxairbub_entrypoint_1. Splash: _fxsplash_entrypoint_0. The scratch flag 0 marks game success.",
+  "merge_with": [],
+  "rust_notes": "The controller enum has 13 states and its enter function is func_808003B0. Fish targets are a second actor kind. The minigame shell (score, timer, start/finish dialog) should come from the shared minigame framework (su/bgame → subsystems::minigame). Replace the scratch flag 0 with a field.",
+  "asm_only_functions": [
+   "func_8080076C_chfishshootgame",
+   "func_808009C0_chfishshootgame"
+  ],
+  "new_module_reason": "",
+  "open_questions": "Asm-only: func_8080076C (called for message 0x2E, dialog finished, with text id and choice, so it handles the dialog replies and starts or retries the game) and func_808009C0 (the update for state 1, probably idle and waiting for the player to approach or talk). Is actor 0x1D0 (spawned on message 0x3D arg 1) Chris P. Bacon's visible model or another helper?"
+ },
+ {
+  "tu": "overlays/ch/flamer.c",
+  "summary": "The 'on fire' effect that the engine attaches to actors hit by fire. The combat and locomotion core calls chflamer_entrypoint_1 on an actor. That spawns a flamer actor (0x3A2) linked to the victim, which fills the victim's volume with flame sprite particles, adds a flickering point light, plays a burning sound loop, and is removed again when the link ends.",
+  "suggested_name": "flamer",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::fire",
+    "functions": "all",
+    "what": "attach-burning entry (from core), flamer spawn + link, volume particle sampling, sprite draw, light, sound, asm-only update"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called from core2/1EE27C0.c (actor damage and hits) and core2/1EE4270.c (actor locomotion) via _chflamer_entrypoint_1. It uses _chbaddiesetup_entrypoint_2 (deferred spawn callback), func_801084B0(0x3A2) and _subaddielink_entrypoint_1/3/4. Particles come from _subaddievolume_entrypoint_0 (points inside the victim's volume). Sprite asset 0x9CE and the sprite calls func_800E2588/2594/2720/2A14 are the same as in fire/fx.c. Light: func_800C8A98/C8CB8/C8E54/C8E84. Sound: _subaddieaudioloop_entrypoint_5. Message 0x2B on/off is sent to the victim (func_8010108C).",
+  "merge_with": [
+   "overlays/ch/fire/fx.c"
+  ],
+  "rust_notes": "In Rust: an `OnFire` component or a child-actor handle on the victim, with the spawn triggered by the combat rules (subsystems::combat). Share FireSprites and the light code with fire/fx.c. The deferred spawn via chbaddiesetup becomes a spawn command queue.",
+  "asm_only_functions": [
+   "func_80800050_chflamer"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800050_chflamer is asm only. It is large (~0x3E4 bytes) and sits between init and draw, so it is probably the per-frame update: particle ageing, follow the victim, refill via func_808007A8, light via func_808009C0, end when the victim is gone."
+ },
+ {
+  "tu": "overlays/ch/floater.c",
+  "summary": "A generic floating prop. It snaps to the nearest cube node prop (within 500 units), takes its model, yaw, pitch and scale from the prop, and then bobs and rocks with three wave oscillators (roll ±7.5°, pitch ±3°, height ±20) as if it floats on water.",
+  "suggested_name": "floater",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::props::floater",
+    "functions": "all",
+    "what": "node-prop placement (model/rotation/scale) and 3-wave bobbing update"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Uses _gccubesearch_entrypoint_16 (nearest node prop) and _gsproplookup_entrypoint_0 (model id from the prop). Waves: _mlwave_entrypoint_0/1/2/5 (overlays/ml/wave.c → bt_core::math). Calls func_80103140 (model), func_80102FDC (scale), func_8010A800 (marker class) and func_80104E78 (floor tint). No map id or flags.",
+  "merge_with": [],
+  "rust_notes": "This is pure decoration: three `Wave` oscillators (ml/wave → bt_core::math) driving rotation[0], rotation[2] and position.y. Placement from a node prop becomes a spawn-from-prop helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "No existing leaf fits generic, world-independent decorative props: world::environments is per level, interactables implies interaction, and world::scene is drawing order. A small world::props module (floater, other ambient props) is proposed.",
+  "open_questions": "Which maps place it? Probably JRL or other water levels."
+ },
+ {
+  "tu": "overlays/ch/floaty.c",
+  "summary": "A floating Cloud Cuckooland creature that the player carries through the shared 'taxi' passenger helper (su/baddie/taxi). It comments on first contact (dialogs 0x1431-0x1433), swells and wobbles (bone scaling) when it appears, gives a reward or moves the player on delivery (flag 0x320+id), hops away in steps, and plays a proximity music layer (track 0x1C).",
+  "suggested_name": "floaty",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::floaty",
+    "functions": "all",
+    "what": "floaty state machine (idle/pop/appear-wobble/wait/hop), taxi pickup and delivery, dialogs, proximity music, sparkle particles, spawn of follow-up actor 0x486"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Dialog ids 0x1431/0x1432/0x1433 are in the CCL text range (shared with fantasy/athlete.c, ch/waspnestgame.c and ch/trashcangame.c). First-time flags 0x340, 0x6DD, 0x6DE. The taxi helper calls _subaddietaxi_entrypoint_2/5/13/16 with slot unk74_7-0x25, and _chbaddiesetup_entrypoint_6. The pickup goes through func_800F7BC8(player,0x53,marker) and the delivery through func_800F77E8(player, table D_80800E84). Proximity music: func_800FC618/FCAE0/FCA90 on track 0x1C (core2/1ED4E30). Bone scaling: func_800E0B8C on bones 0x2A-0x3F. Handler-slot call func_800CB3E0/func_800CB698 (core2/1EA4CD0, one of the low-confidence core TUs).",
+  "merge_with": [],
+  "rust_notes": "The taxi pattern (carry an actor, deliver it, set a flag) recurs, so make it one Passenger component in actors::framework or subsystems. Proximity music volume is a linear map of squared distance (0..250000 → 22000..0).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which CCL character is this, and what does delivery do (func_800F77E8 with a per-id 12-byte table, possibly a warp position)? This TU also uses core2/1EA4CD0 (func_800CB3E0/CB698), which ARCHITECTURE.md lists as low-confidence, so this TU can help classify it."
+ },
+ {
+  "tu": "overlays/ch/floorbubbles.c",
+  "summary": "An ambient emitter that releases bubbles from ten random points on the floor within a radius set by the actor parameter. Each frame there is a 10% chance of a burst at one of the points.",
+  "suggested_name": "floor_bubbles",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::floor_bubbles",
+    "functions": "all",
+    "what": "init (10 random floor points via ground probe), update (random particle bursts), empty callback"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Particles: func_800B53A4 / func_800BABB8 / func_800BA568 / func_800BA22C (core2/1E8DFA0 + 1E93440, bt_render::particles), emitter data D_80800270. Ground and water probes: _subaddie3d_entrypoint_0/1. RNG: func_800DC0C0/DC128/DC178. No map id or flags. func_80800244 is an empty stub (probably a free/draw callback).",
+  "merge_with": [],
+  "rust_notes": "A thin particle-emitter actor. In Rust: an EmitterActor with a precomputed point list. The empty callback disappears.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which maps use it? Probably JRL underwater areas."
+ },
+ {
+  "tu": "overlays/ch/flowerbaddie.c",
+  "summary": "A generic flower enemy. It waits hidden, pops up when the player is within 1000 units and is the chase target, follows the player along its route, sinks back when the player escapes, and explodes into model parts when it dies. It can also be steered by stick input (su/baddie/joy) when a control flag is set.",
+  "suggested_name": "flower_baddie",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::flower_baddie",
+    "functions": "all",
+    "what": "route-based chase AI (hidden/rise/chase/sink/hit), sounds, death explosion with part list, joystick-driven variant, model part selection"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Uses _subaddierouteDll_entrypoint_1/3/4/7 (route following), _suchase_entrypoint_0 (current chase target), func_8010C9FC/func_8010C668 (player-in-range checks, core2/1EE5DF0), func_801072A8 (core2/1EE06E0 respawn), _chexploder_entrypoint_4/6/7/8/9/10 (break-apart death with bones 0x44-0x52, 0x5B, 0x5C) and _subaddiejoy_entrypoint_9 (stick-driven yaw). The movement collision mask is func_8010C3A8(…,0x205025/0x5325). Message 0x38 returns a death sound table, 0x97 an offset. No map id → reusable.",
+  "merge_with": [],
+  "rust_notes": "This is the standard baddie template (route + chase + exploder). Once su/baddie/* is ported as components, it is mostly data. The joy-controlled branch (flag_64_29) shows that baddies can be driven by input; check whether that is used for multiplayer or debugging.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which worlds place it? When is the joystick-controlled mode (bit 29 of word 0x64) set?"
+ }
+]

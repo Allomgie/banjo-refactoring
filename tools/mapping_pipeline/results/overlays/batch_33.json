@@ -1,0 +1,152 @@
+[
+ {
+  "tu": "overlays/tr/angler.c",
+  "summary": "A model lighting-mode callback (the trangler overlay): a copy of the CPU point-light vertex lighting in core2/1EE8100 (func_8010EECC/func_8010EACC) with one extra feature. The renderer argument is packed: the high half is the light-buffer capacity, the low half is one specific world-light handle. That light is inserted first and its sort distance is forced to -1.0, so it is never evicted or pushed down by nearer lights. By its name it is the lighting for the Angler (Lord Woo Fak Fak, ch/anglerboss), whose lure owns a world light.",
+  "suggested_name": "angler_pinned_point_lighting",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_render::lighting",
+    "functions": "all",
+    "what": "point-light vertex lighting mode with one pinned light (variant of model_point_lighting)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Every callee is a model_point_lighting/light-list primitive: func_8010E810 (returns per-draw context D_80137080), func_8010E924 (insert light into the distance-sorted buffer; its result +0x24 is the distance), func_8010EBE4 (shade vertices) in core2/1EE8100.c; light-list iteration func_800C8760(0,1)/func_800C878C and func_800C87B8 (ambient) in core2/1EA1DA0.c; model bounding sphere func_800B237C (1E8A670), scale/matrix func_800DF8B4/8C4/8CC/8BC/8D4/900 (1EB5E70), mlMtxPop. trangler_entrypoint_0 reproduces func_8010EECC line for line; func_80800000_trangler reproduces func_8010EACC, plus 'if (param_2) func_8010E924(param_2,...)->distance = -1.0f' before the loop. The overlay has no direct C callers (only syscall _trangler_entrypoint_0 = 0x8008A360), so it is reached through the renderer's lighting callback table D_80123030, like 1EE8100. ch/anglerboss.c creates a world light (func_800C8A98 into actor+0x54) and animates its radii/colour (func_800C8E54/func_800C8E84), which fits a pinned 'own lure light'.",
+  "merge_with": [
+   "core2/1EE8100.c"
+  ],
+  "rust_notes": "Do not port this as a separate copy: add a pinned light (Option<LightId>) to the point-lighting pass of 1EE8100. In the LightingMode enum it becomes a parameter (PointLights { capacity, pinned }), and the -1.0 distance trick becomes an explicit 'insert pinned light first, never evict' rule. Keep the fixed-point shading of 1EE8100. param_3 is unused in both copies.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Not confirmed which model uses this lighting mode or where the packed argument (capacity<<16 | light handle) comes from. The renderer table D_80123030 and the model or actor setup that selects it are data and not visible here. The link to Lord Woo Fak Fak rests on the name 'angler' and on anglerboss owning a world light. If other actors use it, world should be 'global'."
+ },
+ {
+  "tu": "overlays/vp/module.c",
+  "summary": "The driver for map-mesh vertex effects (vp = vertex program). For each layer of the map model, it reads the effect list from the map model's effect data, maps each effect id to one of 5 kinds (0 light, 1 wibble, 2 flicker, 3 glow, 4 scroll), creates the kind's state and runs the optional per-vertex init. Every frame it updates all enabled effects. While drawing, it copies each dirty, visible vertex group into a scratch buffer, lets every effect modify the vertices, and scatters the result into the current output vertex buffer. It can also enable or disable an effect by id.",
+  "suggested_name": "vertex_fx_driver",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::vp",
+    "functions": "all",
+    "what": "VertexEffect registry and driver: id->kind mapping, create/destroy, per-frame update, apply to dirty visible vertex groups, enable/disable by id"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/1E97EF0.c (map_model) calls _vpmodule_entrypoint_3 right after drawing a layer, with the double-buffered vertex set field_10[field_29]; _vpmodule_entrypoint_2 is called per layer in func_800BF7E0 next to _rtlight_entrypoint_2; func_800BF99C forwards to _vpmodule_entrypoint_4 and is used by ch/minisubgame.c with id 0x5AA = 1450. overlays/gc/mapDll.c creates (ep0) and frees (ep1) the module per layer, next to the rtlight object. Table D_808008C0_vpmodule (rom 0x213EF50, 0x70 bytes = 5 records of 5 callbacks: create, update, destroy, apply, init). Kind ranges in func_80800000_vpmodule: 0 -> 0; 1200-1699 and 2100-2199 -> 1; 200-299 -> 2; 500-599 -> 3; 100-199 -> 4. Kind 1 = wibble is confirmed: vpwibble's own table is keyed by id - id%100 with 6 entries, and 1450 falls in that range. The other kinds follow the syscall order light, wibble, flicker, glow, scroll. Groups are 0x14-byte records with a dirty byte at +3 and s16 AABB bounds at +4/+0xA, tested with func_800E3DC0 (viewport AABB frustum test, 1EBCFC0). Output vertices are 16-byte Vtx, scattered by index (flag & 0x7FFF). ep0 calls _dbvpl_entrypoint_1 to fill the base vertex copy.",
+  "merge_with": [
+   "core2/1E97EF0.c",
+   "overlays/gc/mapDll.c",
+   "overlays/db/vpl.c"
+  ],
+  "rust_notes": "trait VertexEffect { fn new(def,&MeshFxData)->Self; fn update(&mut self, dt, &mut DirtyGroups); fn apply(&self, group, &mut [Vtx]); fn init_vertex(&mut self, ..) {} } and enum VertexEffectKind { Light, Wibble, Flicker, Glow, Scroll } with from_id(). The heap block (entries + aligned base-vertex copy + scratch buffer) becomes a struct with Vecs. aligned8_memcpy becomes copy_from_slice. The dirty flag is written into the map model's group records, so the groups should be owned by the map model and lent mutably to update(). Output goes to the vertex set the map model draws. With a single vertex buffer (see 1E97EF0 rust_notes) apply runs in place. Kind ids and vertex layout are ROM data and need typed parsing (big-endian).",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for map mesh effects; batch_17 already uses bt_game::world::mesh_fx (gold_hoard). The vp overlays form one closed plug-in family (driver + 5 effect kinds), so they get a vp sub-module there.",
+  "open_questions": "The contents of D_808008C0 (the kind -> overlay mapping) are relocated data and are not in the decomp text. Only kind 1 = wibble is confirmed; light=0 / flicker=2 / glow=3 / scroll=4 is inferred from the syscall order and the signatures (only vplight has a 5th 'init' entry, and func_808005C4 skips NULL init). The meaning of the definition word at hdr+0x30 (offsets of the effect definitions) and of _dbvpl_entrypoint_1 (base vertex/palette copy) should be checked with db/vpl."
+ },
+ {
+  "tu": "overlays/vp/flicker.c",
+  "summary": "Map-mesh vertex effect 'flicker' (fire or candle light). Each frame, a brightness factor does a random walk by +/-0.04 (RNG stream 2), clamped to 0.8..1.0, and all of the effect's vertex groups are marked dirty. When applied, the RGB colours of the group's vertices are multiplied by the factor.",
+  "suggested_name": "flicker",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::vp::flicker",
+    "functions": "all",
+    "what": "random-walk colour flicker of map mesh vertex groups"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "ep0 heap_alloc(n*2+8): {f32 factor=1.0, s32 count, s16 group_index[]} collected from the enabled entries of the definition (u16 pair array at +0x14). ep2: factor += func_800DC264(-0.04, 0.04) (second RNG stream, core2/1EB5980), clamp [0.8, 1.0], then sets dirty byte +3 of 0x14-byte group records at model+offset(+0x1C). ep3(state, n, Vtx*, count): cn[0..2] *= factor. ep1 heap_free. Same 4-entry create/destroy/update/apply shape as the other vp kinds. Only reached through syscall _vpflicker_entrypoint_0..3, i.e. the vpmodule kind table.",
+  "merge_with": [],
+  "rust_notes": "impl VertexEffect for Flicker. It uses the cosmetic RNG stream; keep the call so the RNG sequence stays the same. The apply step is identical to glow's: share one 'scale_vertex_colours(factor)' helper. Note the u8 colour multiply truncates (f32 -> u8).",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for map mesh effects; batch_17 already uses bt_game::world::mesh_fx (gold_hoard). The vp overlays form one closed plug-in family (driver + 5 effect kinds), so they get a vp sub-module there.",
+  "open_questions": "Kind number (2, ids 200-299) is inferred from the syscall order, not from the table data."
+ },
+ {
+  "tu": "overlays/vp/glow.c",
+  "summary": "Map-mesh vertex effect 'glow' (pulsing light). A brightness value ping-pongs between 0.3 and 1.0 at a speed taken from the effect id ((id%100+1)*0.01 per second via frame delta), marks its vertex groups dirty, and multiplies the vertex RGB by the value when applied.",
+  "suggested_name": "glow",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::vp::glow",
+    "functions": "all",
+    "what": "pulsing colour scale of map mesh vertex groups"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "ep0 heap_alloc(n*2+0xC): {value=0.5, speed=((def.id % 100)+1)*0.01, count, s16 indices[]}. ep2: value += speed*func_800D8FF8() (frame delta, core2/1EB2840), bounces at >=1.0 and <0.3 by negating speed, then marks group dirty bytes. ep3 scales Vtx cn[0..2] by value (same code as vpflicker_entrypoint_3). Reached only via syscall _vpglow_entrypoint_0..3 (vpmodule kind table).",
+  "merge_with": [],
+  "rust_notes": "impl VertexEffect for Glow; the state is a small struct {value, speed, groups: Vec<u16>}. The speed comes from the id's last two digits, so parse it at load time. Share the colour scale helper with Flicker.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for map mesh effects; batch_17 already uses bt_game::world::mesh_fx (gold_hoard). The vp overlays form one closed plug-in family (driver + 5 effect kinds), so they get a vp sub-module there.",
+  "open_questions": "Kind number (3, ids 500-599) is inferred from the syscall order. Not to be confused with overlays/id/glow (idglow), a separate map mesh effect family."
+ },
+ {
+  "tu": "overlays/vp/scroll.c",
+  "summary": "Map-mesh vertex effect 'scroll' (scrolling textures such as water or lava). An offset advances by speed*64 per second, where speed = id%100, and wraps at 8192. The vertex groups are marked dirty, and the offset is added to the T texture coordinate of each vertex when applied.",
+  "suggested_name": "scroll",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::vp::scroll",
+    "functions": "all",
+    "what": "texture-coordinate (T) scrolling of map mesh vertex groups"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "ep0 heap_alloc(n*2+0x10): {f32 value=0, s16 offset=0, f32 speed=def.id%100, count, s16 indices[]}. ep2: value += speed*64*func_800D8FF8(), if (s32)value > 0x2000 subtract 8192, offset = (s16)value, mark group dirty bytes. ep3 adds the offset to Vtx tc[1] (s16 at +0xA of the 16-byte vertex). Reached only via syscall _vpscroll_entrypoint_0..3.",
+  "merge_with": [],
+  "rust_notes": "impl VertexEffect for Scroll. The texture coordinate is S10.5 fixed point; 8192 = 256 texels of wrap. Keep the integer wrap so it stays identical to the original. On a GPU backend this could become a texture-matrix offset, but the vertex path is what the original does.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for map mesh effects; batch_17 already uses bt_game::world::mesh_fx (gold_hoard). The vp overlays form one closed plug-in family (driver + 5 effect kinds), so they get a vp sub-module there.",
+  "open_questions": "Kind number (4, ids 100-199) is inferred. Only the T axis scrolls; whether S scrolling exists elsewhere (id/* overlays) is not checked."
+ },
+ {
+  "tu": "overlays/vp/wibble.c",
+  "summary": "Map-mesh vertex effect 'wibble': a radial sine ripple (water surface wobble). An id-keyed preset table (6 presets, id rounded down to the hundred) gives wavelength, amplitude, colour modulation and texture-coordinate wobble. Per vertex, it displaces Y (either absolute around the region's mid-height or relative), darkens or brightens RGB with the wave, and shifts S/T along the radial direction. The phase advances with frame delta.",
+  "suggested_name": "wibble",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::vp::wibble",
+    "functions": "all",
+    "what": "radial sine-wave vertex displacement, colour and UV wobble of map mesh vertex groups"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_80800000_vpwibble searches D_80800700_vpwibble (6 records of 0x10 bytes, id at +0xE) for id - id%100; func_808000B0 derives the parameters: amplitude s16 +0x1A, mode +0x31 (0 / 1 absolute around (min.y+max.y)/2 / 2 relative), colour-mod enable +0x32 with base 255-preset[12], UV wobble +0x33 with scale preset[13]<<6, angular frequency 2*pi/preset.wavelength, phase speed preset[8] or (id%100)*preset[8]. ep0 copies two s16 vec3 bounds from the definition (+8, +0xE) via func_800EE88C (1EC8070). func_808003F0 computes the distance with func_800EEF94 (vec length) and evaluates the wave with the core1 trig helpers func_800136D0/func_800137D4/func_80013788 (undecompiled, probably angle wrap / sin / cos). ep2 advances the phase by func_800D8FF8()*speed and marks groups dirty. Kind 1 of vpmodule (ids 1200-1699, 2100-2199). ch/minisubgame toggles id 1450 through func_800BF99C -> _vpmodule_entrypoint_4.",
+  "merge_with": [],
+  "rust_notes": "impl VertexEffect for Wibble. The preset table becomes a const [WibblePreset; 6] with a lookup that falls back to preset 0. Mode +0x31 becomes enum DisplaceMode { None, Absolute, Relative }. Colour and UV flags become bools. Port the core1 trig helpers through bt_core::math first (the 'Port the maths first' finding), because the ripple shape depends on them. The derived f32 fields (+0x1C..+0x2C) become named fields.",
+  "asm_only_functions": [],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for map mesh effects; batch_17 already uses bt_game::world::mesh_fx (gold_hoard). The vp overlays form one closed plug-in family (driver + 5 effect kinds), so they get a vp sub-module there.",
+  "open_questions": "The exact semantics of func_800136D0/func_80013788/func_800137D4 (core1, undecompiled) decide whether the wave is sin or cos, and whether the UV term is the derivative. The preset data D_80800700 (6 entries) is not decoded here. Note that the UV shift writes local_2[0] and local_2[2] (X and Z) into param_2[0]/[1]."
+ },
+ {
+  "tu": "overlays/vp/light.c",
+  "summary": "Map-mesh vertex effect 'light' (kind 0, the only kind with a per-vertex init callback): dynamic world point lights on the map mesh. On creation it builds per-group state and a grid index table. Helpers convert a light's position and radius into a clamped grid-cell range, and read a world light's position and its radius/falloff in fixed point. The update, apply and init entries (ep2..ep4) are not decompiled yet. They most likely mark the groups near changed lights dirty and add falloff-weighted light colour to the vertex colours.",
+  "suggested_name": "dynamic_light",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::mesh_fx::vp::light",
+    "functions": "all",
+    "what": "world point lights applied to map mesh vertex colours (light grid, per-group state, fixed-point falloff)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "5 syscall entries (_vplight_entrypoint_0..4) vs 4 for the other kinds, which matches the 5th 'init' callback that func_808005C4_vpmodule calls only when non-NULL. ep0: heap_alloc(cells*2 + groups*16), rare_memset, cell table filled with -1, for enabled groups state{1,0} and cell[record.cell] = group index. func_80800134: per axis floor(scale*(p -/+ r)), clamped to s16 grid min/max -> index range (an AABB-to-grid-cells query). func_808004B0 reads the light position via func_800C8800, and func_80800518 reads the radii via func_800C8898 (core2/1EA1DA0 light list), turned into inner*256 and the 16384 inverse-range fixed point, the same convention as func_8010E924 in core2/1EE8100 (model_point_lighting). The fact sheet lists asm files for ep2, ep3 and ep4.",
+  "merge_with": [],
+  "rust_notes": "impl VertexEffect for MapLight. It reads the light list (bt_render::lighting / 1EA1DA0 lights) through a query trait. Reuse the falloff maths of 1EE8100 (one fixed-point point-light falloff function in bt_render::lighting) instead of a third copy. The grid cell table (s16, -1 = empty) becomes Vec<Option<u16>>. func_808004B0 is K&R with a missing return (returns garbage s32). func_80800518 computes local_0[1]*local_0[1] (radius squared), unlike the *256 / *16384 scaling of the other two components. Check this against the asm.",
+  "asm_only_functions": [
+   "vplight_entrypoint_2",
+   "vplight_entrypoint_3",
+   "vplight_entrypoint_4"
+  ],
+  "new_module_reason": "ARCHITECTURE.md Q-5 leans to world::mesh_fx for map mesh effects; batch_17 already uses bt_game::world::mesh_fx (gold_hoard). The vp overlays form one closed plug-in family (driver + 5 effect kinds), so they get a vp sub-module there.",
+  "open_questions": "ep2/ep3/ep4 are asm only: their role (update = dirty marking from moved or changed lights through the grid; apply = additive light colour; init = store base vertex colours per vertex) is inferred from the vpmodule table layout (create, update, destroy, apply, init) and the helpers. Kind 0 (id 0) is inferred from the syscall order. Whether this overlaps with overlays/rt/light (rtlight, created next to vpmodule in gc/mapDll and updated in 1E97EF0 func_800BF7E0) or overlays/id/light should be settled when those are mapped. It could belong with them instead of mesh_fx::vp."
+ }
+]

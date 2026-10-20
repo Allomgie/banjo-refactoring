@@ -1,0 +1,203 @@
+[
+  {
+    "tu": "core2/1EA5180.c",
+    "summary": "Map zone-volume ('bound') system. The global D_8012AE80 holds three lists of 0x1C-byte zone groups. Each group has a centre and radius, and a packed index (>>9) into an array of 0x18-byte cylinder volumes (centre, half-height, radius, type bits). The functions are point-in-zone queries: find the group, then the volume within it, with a cached group/volume index pair (func_800CCDF4 / func_800CCEF4). There are also per-group accessors, a per-set enable table (D_8012AE98), defrag of the arrays, and a random-point-inside-volume helper (func_800CD08C/func_800CD1E0). Load/free/update go through the gc/boundDll overlay (_gcboundDll_entrypoint_0..8).",
+    "suggested_name": "zone_bounds",
+    "targets": [
+      {"module": "bt_game::world::spatial", "functions": "all", "what": "zone/bound volume lists and point-in-volume queries (actor territories, player zones, ambient/sound zones)"}
+    ],
+    "confidence": "medium",
+    "evidence": "Wrapper calls go to _gcboundDll_entrypoint_0..8 with &D_8012AE80, and overlays/gc/boundDll.c exists. Every query compares a point's Y against centre±half-height and uses func_800EFC7C (horizontal distance) against the radius. List 0 (func_800CC338/func_800CC6CC) is called from 1EDC7B0/1EE4270/1EE5DF0 with the group/volume indices packed into an actor marker's 0x70 bitfield (>>25, <<22>>26), which looks like enemy territory checks. List 1 (func_800CCDF4/func_800CBBC0/func_800CBB70) is called from player TU 1E6A480 (BK code_9290) with heights 0x12C/0x384 and type masks. List 2 (func_800CCEF4/func_800CBBE0/func_800CBC00) is used by 1E9A960 sound sources (zone type 2..6 -> field60 = 25..5) and by the region handler in 1ED68A0. The arrays are defragged in func_800CCFEC (called from the 1E80A70 defrag pass).",
+    "merge_with": [],
+    "rust_notes": "Single global struct (3 x {count, *array}) plus a u8 enable table becomes a ZoneSet resource with Vec<Group>/Vec<Volume>. The 'index >> 9' packing and pointer arithmetic (func_800CB890..CB968 base+offset helpers) become slice ranges. Defrag disappears. The cached (group, volume) search in func_800CCDF4/CCEF4 maps to a small struct with Option<usize>. func_800CD08C uses the global RNG (func_800DC128/DC178).",
+    "new_module_reason": "",
+    "open_questions": "The exact semantic of each list (territory / player region / ambient zone) is inferred from callers. The loader is in the undecompiled gcboundDll overlay, so the file format is unknown. The meaning of the type bits in list 1 (bit0 = vertical-range mode, bit1 = ignore height) is unclear."
+  },
+  {
+    "tu": "core2/1EA6B20.c",
+    "summary": "Collision queries over the map's cube grid. The first group converts a segment or sphere AABB to a cube index range (func_800BD708), then runs per-cube prop tests (func_800EA628 line, func_800EAA2C swept sphere, func_800EADFC sphere) on every cube plus the global cube; the margin is set via func_800CD230. The second group tests actors against actor-props in nearby cubes: func_800CD820 is a swept sphere that returns the closest hit actor, func_800CDBA8 tests up to N spheres and records up to 32 hits in D_8012AF70. Both use the actor's per-type hit callback (vtable field_C/field_10) or a fallback radius test.",
+    "suggested_name": "cube_prop_collision_queries",
+    "targets": [
+      {"module": "bt_game::subsystems::collision", "functions": "all", "what": "line/sphere vs prop queries over cubes and actor-vs-actor hit search"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800BD708/func_800BDAD4/func_800BDC44/func_800BE444 come from the cube-grid TU 1E96E60. Per-cube prop iteration uses func_800E9E88/func_800E9EB4 (prop begin/end). It uses actor/marker callbacks (func_800EC3C4 -> field_10 filter, marker->field_C()->field_C hit test) and _subaddiecustomhits_entrypoint_5 (custom hit radius). Results are stored in D_8012AF70 {marker*[32], u8[32]} and read by func_800CDFA8. The only caller, 1E67DA0, passes the player's up to 3 hit spheres (func_8009E138/func_8009E154) and dispatches each hit through func_8008E530, i.e. player-vs-actor contact. The global func_800CB854 'attack mask' from 1EA5130 filters actors.",
+    "merge_with": [],
+    "rust_notes": "Returns results via a fixed global 32-entry array: return a Vec/SmallVec instead. The per-actor function-pointer hit callbacks map to a trait method on actor types. The bit trick 1 << (mask+31) builds an ignore mask. Globals D_8012B010 (query margin) and D_8012AF70 become fields of a collision context.",
+    "new_module_reason": "",
+    "open_questions": "func_800CD23C/func_800CD3A8/func_800CD544 have no decompiled callers in this checkout (likely overlays). The per-cube primitives in 1EC3810 (func_800EA628/EAA2C/EADFC) probably belong in the same Rust module but were not classified here."
+  },
+  {
+    "tu": "core2/1EA78C0.c",
+    "summary": "This TU mixes three concerns. (1) Actor-triggered prop volumes: map a marker id to a trigger type (table D_8011AA10), keep a per-map 'types present' bitset (D_8012B020), and when an actor is inside a trigger prop's square/diamond area, dispatch to func_800D5318. (2) A 9-slot gameplay timer/meter table D_8012B030: countdown value, integer display, max, pause/hold counters, an expiry callback, gating flags per slot (D_8011AA34), HUD binding through 1EABAC0, and a low-timer tick sfx (0x92). (3) The underwater air meter, built on timer slot 1: capacity 6 or 10 (flag 0x1BF), a stack of up to 4 water types with drain rates (D_8011AA80), refill, and periodic drowning damage when air runs out.",
+    "suggested_name": "prop_triggers_timers_air",
+    "targets": [
+      {"module": "bt_game::world::triggers", "functions": ["func_800CDFD0", "func_800CE1A8", "func_800CE21C", "func_800CE2DC", "func_800CE308"], "what": "actor-in-trigger-prop detection and per-map trigger-type presence bitset"},
+      {"module": "bt_game::subsystems::timers", "functions": ["func_800CE3E0", "func_800CE3F4", "func_800CE438", "func_800CE49C", "func_800CE524", "func_800CE59C", "func_800CE628", "func_800CE7DC", "func_800CE83C", "func_800CE864", "func_800CE88C", "func_800CE8D8", "func_800CE928", "func_800CE95C", "func_800CE980", "func_800CE9E8", "func_800CEA38", "func_800CEA60", "func_800CEA84", "func_800CEAA8", "func_800CEAD0", "func_800CEB08", "func_800CEB54", "func_800CEB80", "func_800CEBD8", "func_800CEC94"], "what": "9 gameplay countdown timer/meter slots with HUD display, expiry callbacks, gating and tick sfx"},
+      {"module": "bt_game::actors::player", "functions": ["func_800CEF00", "func_800CEF48", "func_800CEF6C", "func_800CEF7C", "func_800CF01C", "func_800CF160", "func_800CF184", "func_800CF190", "func_800CF264", "func_800CF2B0", "func_800CF2D4", "func_800CF40C", "func_800CF494", "func_800CF580", "func_800CF640", "func_800CF67C", "func_800CF6B0", "func_800CF6D0", "func_800CF700", "func_800CF734", "func_800CF7F4", "func_800CF840"], "what": "air meter: capacity, water-type stack, drain/refill, drowning damage"}
+    ],
+    "confidence": "medium",
+    "evidence": "Triggers: func_800CDFD0 is called from 1EC4CC0 per actor. It iterates cube props (func_800BDD24, func_800E9D68) whose _gspropctrl_entrypoint_0 type matches and calls func_800D5318 (1EAEB40, a prop-control dispatcher). Timers: slots are 0x20 bytes via func_800CE3E0, the loop over 9 slots (func_800CE628) is called from the main update in 1EC3810, display goes via func_800D2498/func_800D284C (HUD, 1EABAC0), and the expiry callback is field_18(slot, field_1C). gc/level calls func_800CE524 (reset) and func_800CE7DC (stop sfx), and bs/statue uses slot 2. Air: overlays/ba/airr.c calls func_800CF2D4/func_800CF494 (push/pop water). func_800CF6D0 returns 10 if flag 0x1BF (the upgraded-air flag) is set, else 6. func_800CF580 checks player-state conditions. func_800CF190 calls func_8008FBE0/func_8008FBC0 (damage) and func_800F7B9C(player, D_8012B17C). func_800D3E40(9) (a cheat flag, see 1EAD6C0) disables drain.",
+    "merge_with": ["core2/1EAEB40.c", "core2/1EAE6C0.c"],
+    "rust_notes": "Timer slots: [Timer; 9] with Option<Box<dyn FnOnce>> or an enum for the expiry callback (raw fn ptr + s32 arg today). The air 'stack' D_8012B160 is a fixed [s16;4] with 9 = empty sentinel, so use ArrayVec<WaterType,4>. The sfx handle bytes at D_8012B030[0x120/0x121] are global mutable state and belong in the timer resource. func_800CE21C linear table lookup becomes a match/HashMap.",
+    "new_module_reason": "bt_game::world::triggers: map-placed trigger props (gspropctrl types) that fire handlers when actors enter them; not collision, not interactables. bt_game::subsystems::timers: shared gameplay countdown/meter slots with HUD binding used by several features (air, statue, ...); bt_core::time is meant to be game-agnostic.",
+    "open_questions": "Which features own timer slots other than 1 (air) and 2 (bs/statue) is unknown. The D_8011AA30/D_8011AA34 tables are not decompiled data. The diamond test in func_800CE1A8 (D_801259B0 scale) suggests rotated-square triggers."
+  },
+  {
+    "tu": "core2/1EA9160.c",
+    "summary": "Registry of placed collectibles in 9 categories, each with an index range and per-category data tables. Ranges: 0 = 45 Jinjos with family/colour assignment, 1 = 90 Jiggies, 2/4/5 = 25 each, 3 = 17, 6 = 153 note nests (treble clef vs plain nest values), 7 = 30, 8 = 4. The code maps (category, index) to a 'collected' game flag (func_800D0A80/func_800D0908) and counts collected items per world/category. It spawns the collectible actor (func_800D0CE0/func_800D0DAC via _chbounce/_chbaddiesetup) unless already collected. It tracks up to 10 movable jiggies (position/actor/marker in D_8012B180/D_8012B18C/D_8012B190). It also shuffles Jinjo families with an RNG seeded from a saved flag (func_800CFA90).",
+    "suggested_name": "collectible_registry",
+    "targets": [
+      {"module": "bt_game::collectibles", "functions": "all", "what": "collectible category tables, collected flags, counts per world, spawn/despawn, jinjo shuffle, movable-jiggy tracking"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800D0894 gives category sizes 0x2D/0x5A/0x19/0x11/0x19/0x19/0x99/0x1E/0x4: 90 Jiggies, 45 Jinjos (9 families, 1+2+...+9 = 45, enforced in func_800CFA90: 'while local_2 < local_0[local_2]'), 153 note-nest entries with value via _chnests_entrypoint_13(0x1DA treble clef / 0x1D9 nest). Category 1 collection shows HUD item 0xD6 (jiggy) and category 6 shows 0xD0 (notes) via func_800D24E8. func_800D0BD4 sets the collected flag (func_800DA544) and notifies 0xB7. Callers: overlays/gc/collectDll.c (most entry points), ch/glowbo, ch/honeycarrier, ch/jiggy/post, su/jiggy, su/mole, gc/newpause (per-world counts), gc/gamefix. Spawning uses actor ids 0x1F4, 0x21F, 0x136, 0x220, 0x21B, 0x4E5, 0x3C6.",
+    "merge_with": [],
+    "rust_notes": "Nine parallel static ROM tables with different strides (3- or 2-byte records, -1 base offsets) are best expressed as one const table of CollectibleKind descriptors (range, flag base, per-item world byte). Movable jiggy slots are a fixed 10-entry array of 0x14-byte records, so use [Option<MovableCollectible>;10]. The jinjo shuffle depends on the exact RNG (func_800DC128) to stay faithful. Callbacks are passed as fn pointers (func_800D0F9C to _chbaddiesetup_entrypoint_6), which becomes a closure or enum.",
+    "new_module_reason": "",
+    "open_questions": "Exact identities of categories 2,3,4,5,7,8 (likely honeycombs, glowbos (17), cheato pages, 25 x ?, 30 x ?, 4 x ?) are not confirmed from code. The ROM tables D_8011AB40.. are undecompiled data."
+  },
+  {
+    "tu": "core2/1EAAD80.c",
+    "summary": "Player inventory counters for 21 item ids starting at 0x40 (eggs of various types, feathers, etc.), stored obfuscated: each s16 is XORed with instruction words of func_800D1A04 itself. The array is reallocated to a different heap side every 0x1FF-masked frame as anti-cheat (func_800D154C). The TU handles per-item max capacities (D_8011AF52, -2 = infinite/999), add/sub with clamping, HUD refresh via 1EABAC0, and per-item default capacities (func_800D1ACC). It maps actor ids to item ids (func_800D1B34) and does big-endian serialization to/from the save blob (func_800D1C78/func_800D1DFC/func_800D1F34 via _glgamedata).",
+    "suggested_name": "item_inventory",
+    "targets": [
+      {"module": "bt_game::collectibles", "functions": ["func_800D1490", "func_800D162C", "func_800D16C4", "func_800D16CC", "func_800D175C", "func_800D1804", "func_800D1824", "func_800D1844", "func_800D1864", "func_800D192C", "func_800D1960", "func_800D1A04", "func_800D1A6C", "func_800D1ACC", "func_800D1B34", "func_800D1C38", "func_800D1C5C", "func_800D1C70", "func_800D1C78", "func_800D1DFC", "func_800D1F34"], "what": "inventory item counts, capacities, HUD refresh, save (de)serialization"},
+      {"module": "none::replaced_by_std", "functions": ["func_800D1510", "func_800D154C", "func_800D15CC", "func_800D1604"], "what": "heap alloc/free/defrag and periodic anti-cheat relocation of the counter array"}
+    ],
+    "confidence": "high",
+    "evidence": "The XOR key is read as ((s16*)&func_800D1A04)[i*4], i.e. code bytes. func_800D154C uses heap_alloc_sided with a rotating side 0..2 when func_8001210C(0x3FF)==0x1FF, then memcpy+free. Item ids are param-0x40 (func_800D16C4). func_800D1ACC gives defaults 100/50/50/25/10/–/100/10, which matches egg/feather capacities. Callers: ch/heggy, ch/honeyb, su/inv, gc/newpause, gc/game (alloc/free/HUD init), player TUs 1E68670/1E6B900 (egg shooting / feather use). 1EAD6C0 sets capacities via func_800D1960/func_800D192C. func_800D1B34 maps actor ids (0x1D9 nest, 0x29F, ...) to item ids 0x48..0x54.",
+    "merge_with": [],
+    "rust_notes": "Drop the XOR obfuscation and heap-side hopping entirely: plain [i16; 21] plus a capacities array. Keep big-endian (de)serialization for save compatibility, and keep the -2/999 'infinite' sentinel as an enum or Option. func_800D1F34 parses a section of a raw save image (glgamedata section 4).",
+    "new_module_reason": "",
+    "open_questions": "Exact item id -> item name mapping for 0x40..0x54 is not established (0x40-0x44 eggs and 0x46/0x47 feathers inferred from 1EAD6C0 cheat grouping)."
+  },
+  {
+    "tu": "core2/1EAB8B0.c",
+    "summary": "Table of 23 s16 records (D_8012B260) indexed by id-0x80, such as best minigame times or scores. func_800D2054 updates an entry if the new value beats it, with mode 0 = lower is better and 1 = higher is better. A second storage (D_8012B290) is used while game mode 2 is active (func_800D395C), and a new record in that mode sets flag 0xD54. The TU also has reset and save serialization (0x2E bytes).",
+    "suggested_name": "minigame_records",
+    "targets": [
+      {"module": "bt_game::subsystems::minigame", "functions": "all", "what": "minigame high-score / best-time table with compare-and-update and save serialization"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D2054 is called from overlays/su/jiggy.c (minigame jiggy reward logic). The compare direction is selected per call (time vs score). It has 23 entries, size 0x2E (func_800D2140, func_800D2188 memcpy for save), and reset from gc/game. The alternate buffer under func_800D395C mode, plus flag 0xD54, ties records to the replay/challenge mode in 1EAD060.",
+    "merge_with": [],
+    "rust_notes": "Small fixed [i16;23] x2 buffers. Pointer-returning accessor func_800D1FC0 becomes &mut slot selection. Save layout is raw big-endian? (memcpy of s16 on BE N64), so serialization must byte-swap on little-endian hosts.",
+    "new_module_reason": "",
+    "open_questions": "The meaning of game mode 2 (func_800D395C) is not confirmed. A replay/'Mrs. Bottles' replay mode is plausible."
+  },
+  {
+    "tu": "core2/1EABAC0.c",
+    "summary": "HUD item-counter binding layer. For 91 HUD items (ids 0xC0..), entries in D_8011AFB0 hold the infobar group, sub-type, target value, extra value and a displayed float that animates (rolls) toward the target each frame (func_800D2574). A slot allocator D_8012B2C0[48] maps HUD infobar slots to item ids, with lookup in per-group candidate slot lists D_8011B45C. Functions show, update, hide or query an item's HUD element via the infobar layer in 1ED3900.",
+    "suggested_name": "hud_item_counters",
+    "targets": [
+      {"module": "bt_game::subsystems::ui", "functions": "all", "what": "HUD counter display: item->infobar slot allocation, value roll animation, show/hide/query"}
+    ],
+    "confidence": "high",
+    "evidence": "All work goes through func_800FA708/FA8E8/FA874/FA818/FA9B4/FAA74 in 1ED3900, which wrap _scinfobar_entrypoint_* (sc = screen/HUD overlay). Index math is (id*12 - 2304), i.e. id-0xC0. The value roll in func_800D2574 uses func_800D8FF8 (frame delta). Callers set counts for jiggies (0xD6), notes (0xD0), health (0xCF in 1E7AB30), inventory items (1EAAD80), timers (1EA78C0), plus ba/bykaz, su/mole and gc/newpause.",
+    "merge_with": ["core2/1ED3900.c"],
+    "rust_notes": "Static mutable table D_8011AFB0 (in .data) is mutated at runtime and needs a runtime copy. The slot map [i16;48] with -1 sentinel becomes [Option<ItemId>;48]. func_800D225C reads an uninitialised local before use (decomp artifact).",
+    "new_module_reason": "",
+    "open_questions": "Whether 1ED3900 is the right merge partner (it wraps the infobar overlay) depends on that TU's classification."
+  },
+  {
+    "tu": "core2/1EAC200.c",
+    "summary": "Two unrelated parts. (1) Per-map fog: the map table D_8011B530 enables up to two fog ranges (index chosen by a player-environment test, probably underwater vs above water) with colour and near/far. The TU computes the RSP fog multiplier/offset from the camera near/far and emits a G_MOVEWORD fog word (0xDB080000) and gDPSetFogColor. (2) Per-Y-layer prop counts of the cube grid: it allocates an s16 per cube row with the total props in that layer, and answers whether a layer has props.",
+    "suggested_name": "map_fog_and_cube_layer_counts",
+    "targets": [
+      {"module": "bt_render::effects", "functions": ["func_800D2910", "func_800D2970", "func_800D298C", "func_800D2A44", "func_800D2C54", "func_800D2CC4"], "what": "per-map fog setup and fog factor/colour display-list emission"},
+      {"module": "bt_game::world::spatial", "functions": ["func_800D2CD0", "func_800D2E4C", "func_800D2E90", "func_800D2EE4"], "what": "cube-grid per-layer prop occupancy counts"}
+    ],
+    "confidence": "high",
+    "evidence": "Raw Gfx word 0xDB080000 is gSPFogFactor (G_MOVEWORD, G_MW_FOG). gDPSetFogColor appears in func_800D2C54 (called from render TU 1EB5E70). func_800E3CB8 returns the camera near/far. The fog formula 256*(…)/(far-near) matches the gSPFogPosition math. The map table is keyed by func_800EA05C (current map id) with flags 1/2 per range. Layer counts use func_800BE58C/func_800BE52C (cube grid dims/base, 1E96E60), func_800E9DC4 (prop count), heap_alloc and defrag (called from 1E96E60).",
+    "merge_with": [],
+    "rust_notes": "Fog: compute fog parameters in the renderer abstraction rather than emitting raw RSP words. The per-map fog table is ROM data (bt_assets::level). Cube layer counts: Vec<u16> rebuilt on map load. Defrag disappears.",
+    "new_module_reason": "",
+    "open_questions": "Which condition selects fog range 1 vs 0 (func_800F6BE4 + func_8010FFD8 on the player) is unclear; underwater is likely."
+  },
+  {
+    "tu": "core2/1EAC810.c",
+    "summary": "Two parts. (1) Cube-grid visibility culling: it computes the cube range around the camera, extended along the dominant view axis and clamped by draw distance, then sphere- and frustum-tests each non-empty cube (func_800D2F44) and draws its props (func_800EB5E0). func_800D2F20 returns cube size*4 as a far distance. (2) Font table for 4 fonts (asset ids 0xC20..0xC23), with lazy texture load, char->glyph index mapping for 4 encodings (ASCII range, custom charset string, raw byte, digits) and glyph width/spacing lookup.",
+    "suggested_name": "cube_culling_and_fonts",
+    "targets": [
+      {"module": "bt_game::world::scene", "functions": ["func_800D2F20", "func_800D2F44", "func_800D3104"], "what": "cube visibility culling and draw dispatch of visible cubes"},
+      {"module": "bt_render::sprite", "functions": ["func_800D34A0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D35D0", "func_800D36A8", "func_800D36C4", "func_800D3724"], "what": "font descriptors, charset mapping and glyph metrics"}
+    ],
+    "confidence": "high",
+    "evidence": "func_800D3104 is called from cube TU 1E96E60 with the grid struct. It uses camera position/direction (func_800E3980/func_800E3958), the draw-distance multiplier func_800E42C0, frustum AABB test func_800E3D0C, and per-cube prop drawing func_800EB5E0 (1EC4CC0). Font: D_8011B560 = {0x0C21,8},{0x0C22,0x10},{0x0C20,0x10},{0x0C23,6} (asset id, default width). The charset string is \"0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ@%?()<>\\\".;-!/'\". Texture loading goes through func_800D674C (1EAF950 image loader). Callers 1E8F430/1E91790 are the text printers (PrintState, entries with font/rgba).",
+    "merge_with": ["core2/1E8F430.c"],
+    "rust_notes": "Font cache: [Option<TextureHandle>;4] lazily loaded. The charset reverse map D_8012B370[128] can be a const fn-built table. Culling: plain loops over cube indices; func_800F0E28 is a clamp. The magic 150/300 cube padding and 0.8 width factor should be kept as named constants.",
+    "new_module_reason": "",
+    "open_questions": "Encodings 0..3 in func_800D35D0 are inferred from ranges; which font uses which encoding is set by callers."
+  },
+  {
+    "tu": "core2/1EAD060.c",
+    "summary": "Session-level state D_8012B3F0. It holds the current/pending save slot (set by the ch/gameselect overlay), a game-mode byte D_8012B3F2 (queries for mode 1/2/3 used widely, with mode 3 checked in core1 and player code) and two misc flags. A small state machine snapshots the game data into a temporary heap block (_glgamedata_entrypoint_1, state 1->2) and restores it later (entrypoint_2, state 3). A deferred-command queue (vector of 0x14-byte {argc, fnptr, args[3]}) is filled from 1E831D0 (game mode set, flag set, item counts, RNG reseed with osGetCount) and executed by func_800D37FC from gc/game.",
+    "suggested_name": "game_mode_and_deferred_commands",
+    "targets": [
+      {"module": "bt_game::session", "functions": "all", "what": "game mode, save-slot selection, gamedata snapshot/restore around special modes, deferred command queue"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D3948/func_800D395C (mode==3 / mode==2) are called from about 15 TUs (core1/1E31B40, player TUs, collectibles 1EA9160, records 1EAB8B0, gc/newpause, ch/inflatablebossdoor). Mode 2 makes collectibles count as collected (func_800D0A9C/func_800D0B68) and switches record storage. Snapshot/restore calls _glgamedata_entrypoint_1/2 with func_8001B668(0,0x1C0)/func_8001B798/func_8001B754 (core1 memory block). _glsavegame_entrypoint_7/8 take the slot. 1E831D0 (glrecord, _glrecord_entrypoint_3/4) calls func_800D39A8/D39DC/D3A88/D3AF0/D3A20/D3D28/D3D58. The queue uses core2/vector.c (func_800B2DC0 new, func_800B2A58 push, vector_begin/end).",
+    "merge_with": ["core2/1E831D0.c"],
+    "rust_notes": "The deferred queue stores raw fn pointers with argc 0..3 (func_800D3BC8 switch) and should become Vec<Box<dyn FnOnce(&mut Game)>> or an enum of commands. Game mode becomes an enum. Snapshot/restore of game data is a clone of the progress struct, with no heap tricks.",
+    "new_module_reason": "",
+    "open_questions": "What modes 1/2/3 are (2 plausibly a replay/challenge mode that treats everything as collected, 3 possibly demo/attract or another special mode) needs confirmation from 1E831D0/glrecord. D_8012762C range 0xF..0x1B check in func_800D3770 is unexplained."
+  },
+  {
+    "tu": "core2/1EAD6C0.c",
+    "summary": "Cheat-code table D_8011B5B8 of 4 x u16 per entry. Columns are an 'unlocked/known' game flag, a 'disabled' flag, an 'active' flag (queried by func_800D3E40) and a value (func_800D3FC0). The TU has activation helpers and applies cheat effects to inventory capacities (func_800D3FD4): index 0xA makes eggs/feathers infinite (-2 = 999), index 2 doubles egg capacities, index 1 doubles feather capacities, otherwise normal capacities. All of this is gated by whether the matching ability is learned (D_8011B620 -> func_800C6E38).",
+    "suggested_name": "cheat_codes",
+    "targets": [
+      {"module": "bt_game::subsystems::cheats", "functions": "all", "what": "cheat flags table and effects on inventory capacities"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D3E40(idx) has many callers. Index 0xB is checked by every world entry door (ch/mayaentrydoor, ch/lava/entrydoor, ch/mine/entrygrille, ch/witchy/entrygates, ch/terryteeth) to open worlds without the cutscene, matching an 'open all worlds' cheat. Index 9 disables air drain (1EA78C0) and keeps health full (1E7AB30), matching infinite energy/air. Index 4 is checked when taking damage in 1E7AB30. Index 0xC is activated by ch/heggy when the blue egg hatches (homing eggs). func_800D3FD4 (called from gc/game) calls func_800D1960/func_800D192C in the inventory TU 1EAAD80 for items 0x40-0x44 and 0x46/0x47 with -2 (infinite) or capacity x2.",
+    "merge_with": [],
+    "rust_notes": "The table is ROM data (u16 flag ids) and becomes a const array of Cheat {unlock_flag, disable_flag, active_flag, value}. Effects are applied through the inventory API, so make that a method taking &mut Inventory. 0x3C is a sentinel 'no ability requirement'.",
+    "new_module_reason": "Cheats (Cheato/Code Chamber codes) are a distinct cross-cutting gameplay system read by doors, player health, air and inventory; subsystems::progress would hide them among save flags.",
+    "open_questions": "Identity of each cheat index is inferred from call sites, not from strings. func_800D3F58 (sets flag for entry param-1 and gives 999 of something to the player for the last entry) is unexplained."
+  },
+  {
+    "tu": "core2/1EADCF0.c",
+    "summary": "Character move-and-slide collision resolver. func_800D4584 iterates up to 5 passes. Each pass does a preliminary swept test for long moves, ground snapping against a tracked ground/water surface (func_800D4400, slope thresholds 0.432/0.9, step heights 30/5), then a vertically offset swept-sphere collision against map geometry (func_800C6B78). Contacts are resolved by sliding along the contact normal, with special cases for repeated contacts (combined normals), wall push-out on steep triangles, and a 'stuck' flag. func_800D4D5C refreshes the attached ground tracker.",
+    "suggested_name": "character_collision_resolve",
+    "targets": [
+      {"module": "bt_game::subsystems::collision", "functions": "all", "what": "iterative swept-sphere move-and-slide collision resolution with ground snapping"}
+    ],
+    "confidence": "high",
+    "evidence": "Callers are player physics TU 1E6F080 (passes previous/position/delta of LOCAL_COLLISION, then func_8009C0F8 to set the player position) and actor TU 1EE4270. It uses geometry sweeps func_800FABF4/func_800FAE44/func_800FB434/func_800C6B78/func_800FAF78 and triangle helpers func_800F0524/func_800F0410/func_800F0CB4. The 0x20020 collision filter mask and flag 0x664 bypass it. The ground tracker is in 1E9F060 (func_800C6784 height, func_800C675C normal). The source comments call it 'Tooie-specific slope correction'.",
+    "merge_with": [],
+    "rust_notes": "Pure function over a collision-state struct plus world geometry, which ports well as fn resolve(&mut MoverState, &World, ...). The 5-entry record array on the stack becomes a local array. Raw byte-offset accesses (triangle flags at +8 & 0x10000) need a typed Triangle struct. IDO stack-ordering artifacts (local_1 retained) disappear.",
+    "new_module_reason": "",
+    "open_questions": "Whether this belongs in subsystems::physics instead of collision is a naming choice: it is the shared mover used by player and actors."
+  },
+  {
+    "tu": "core2/1EAE6C0.c",
+    "summary": "Health (honeycomb energy) per playable character. There are 20 entries (D_8011B640 {unused, current, max}); index 9 aliases 1, and indices 10/11 are Banjo and Kazooie split up, whose initial values are split between them. Max health is the base per character (func_800D4EF4) plus extra honeycomb pieces (_gcextra_entrypoint_0) for most characters. The TU has damage/heal with clamping and a hurt sfx (0x74), a refill policy when switching character (func_800D5034), and a 'shared health' flag D_8012B420 that redirects 10 -> 1 and 4/11 -> 0.",
+    "suggested_name": "player_health",
+    "targets": [
+      {"module": "bt_game::actors::player", "functions": "all", "what": "per-character health/max health, damage/heal, character-switch refill, split-up health sharing"}
+    ],
+    "confidence": "medium",
+    "evidence": "Main caller is 1E7AB30, which shows HUD item 0xCF with func_800D4E7C/func_800D4EB8 values and calls func_800D4E18 on damage, gated by cheat func_800D3E40(9). It has 20 entries with base values 5/5/…/3/6/5/3/2/5/4/0/4/... per character. _gcextra_entrypoint_0 supplies the extra amount (empty honeycomb upgrades in gc/extra). The flag setter func_800D5234 is called from overlays/bs/kaz/torpedo.c and 1ED2190 when control returns to the player. Indices 10/11 split health between two characters, matching Banjo/Kazooie split-up.",
+    "merge_with": ["core2/1EA78C0.c"],
+    "rust_notes": "Index 9 -> 1 aliasing and the D_8012B420 remap should become a single fn health_slot(character) -> SlotId. The table is mutable .data and needs a runtime copy. Small state that ports directly to a PlayerVitals struct (together with the air meter from 1EA78C0).",
+    "new_module_reason": "",
+    "open_questions": "The exact meaning of D_8012B420 (set to 0 when leaving the torpedo state; read in 1ECE0B0 to suppress a state change) is uncertain. Character index -> transformation mapping is not verified against transformations.h."
+  },
+  {
+    "tu": "core2/1EAEB40.c",
+    "summary": "Prop-control trigger dispatcher plus a small pending-trigger state. func_800D5318 is called when an actor enters a trigger prop (from 1EA78C0) and switches on the prop's control type (_gspropctrl_entrypoint_2): type 3 is an once-per-frame handler table D_8011B680 (frame-stamp dedupe via func_8001211C), type 5 is a section-skip/warp (_gcsectionskip_entrypoint_1 with 0xA0+id), and type 4 is handler table D_8011B7C0. The D_8012B430 state holds a triggered id+1, an active byte and an s16 value, with getters/setters and reset. There are two empty handler stubs and two id-offset helpers.",
+    "suggested_name": "prop_trigger_dispatch",
+    "targets": [
+      {"module": "bt_game::world::triggers", "functions": "all", "what": "dispatch of trigger-prop activations to handler tables / section-skip warps, pending trigger state"}
+    ],
+    "confidence": "medium",
+    "evidence": "func_800D5318 is called only from func_800CDFD0 (1EA78C0) for an actor inside a trigger prop. It uses _gspropctrl_entrypoint_2..5 (prop control type / last frame / handler index / set frame) and _gcsectionskip_entrypoint_1 (gc/sectionskip overlay). Function-pointer tables D_8011B680/D_8011B7C0 take (prop, actor). func_800D5270 reset is called from the map init sequence in 1EC3810.",
+    "merge_with": ["core2/1EA78C0.c"],
+    "rust_notes": "Function-pointer handler tables indexed by a prop field become an enum TriggerKind with a match, or a registry of Box<dyn Fn(&Prop,&Actor)>. The frame-stamp dedupe uses the global frame counter. Empty stubs func_800D5300/func_800D530C are probably table entries (no-op handlers) and should be kept as no-op variants.",
+    "new_module_reason": "bt_game::world::triggers: see 1EA78C0. Map-placed trigger props with typed handlers, including section-skip warps.",
+    "open_questions": "The purpose of the D_8012B430/D_8012B432 state and of func_800D5424 (-0x16) / func_800D542C (+0x9A) is unknown; no decompiled callers outside the TU."
+  }
+]

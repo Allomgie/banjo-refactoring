@@ -1,0 +1,709 @@
+[
+  {
+    "tu": "boot/1050.c",
+    "summary": "Boot-segment entry (bootproc): calls boot_osInitialize, raw-PI-DMAs the compressed core1 image to 0x80200000, inflates core1 .text and .data with the boot copy of rarezip, records the CRC pair of each part in D_80012000..D_8001200C, registers the core2 ROM range and jumps to the core1 entrypoint func_80012030.",
+    "suggested_name": "boot_loader",
+    "targets": [
+      {
+        "module": "bt_platform::os",
+        "functions": "all",
+        "what": "cold boot: load+decompress core1, jump to core1 entry"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Comments and symbols in the source: core1_compressed_ROM_START/END, COMPRESSION_BUFFER 0x80200000 (buffers.h), boot___osPiRawStartDma + PI_STATUS_DMA_BUSY poll, two calls of func_80000560 (inflate) each followed by func_800005EC/func_8000060C stored into the 'core1 .text/.data checksum' globals of buffers.h, func_80000670 fills the overlay table, then (&func_80012030)(arg0).",
+    "merge_with": [
+      "boot/1140.c",
+      "boot/1270.c",
+      "core1/idle.c"
+    ],
+    "rust_notes": "Disappears in a native port: the code is linked statically, so nothing is DMA-loaded or decompressed. Keep in mind that the CRCs stored in D_80012000..C are anti-tamper inputs (crc.c / do_crc_check). The port must either skip those checks or fill in the expected constants.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "boot/1140.c",
+    "summary": "Boot-segment copy of the rarezip front-end (identical to core1/1E33CF0.c): init huft tables, inflate one gzip-like member from *src to *dst (advances both pointers, aligns dst to 16), fetch the two CRC words of the last member, plus a decompress-to-buffer variant and a getter for the last decompressed size.",
+    "suggested_name": "boot_rarezip_wrapper",
+    "targets": [
+      {
+        "module": "bt_rom::compression",
+        "functions": "all",
+        "what": "rarezip inflate front-end (boot copy)"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "File comment 'Copy of core1's 1E33CF0.c', which I confirmed by comparing the two sources line by line (func_8001C1C0/func_8001C1E0/func_8001C26C/func_8001C28C/func_8001C2AC/func_8001C2D8 have the same bodies). The callees func_80001590 (build huft), func_800006D4 (inflate) and func_800016CC/func_800016DC (crc1/crc2) are asm in the boot segment. Its only caller is boot/1050.c.",
+    "merge_with": [
+      "core1/1E33CF0.c"
+    ],
+    "rust_notes": "Port one rarezip/inflate implementation in bt_rom::compression and drop this duplicate. The global D_800064F0 (last output size) becomes a return value. Pointer-advancing in/out parameters become slices plus offsets.",
+    "new_module_reason": "",
+    "open_questions": "func_8000062C and func_80000658 are not called inside boot; they only exist because of the copy."
+  },
+  {
+    "tu": "boot/1270.c",
+    "summary": "Writes the compressed ROM start/end of core2 into entry 0 of the overlay ROM table D_80012010 (OverlayEntry{rom_start,rom_end}).",
+    "suggested_name": "overlay_table_seed",
+    "targets": [
+      {
+        "module": "bt_rom::tables",
+        "functions": "all",
+        "what": "seed overlay table entry 0 with core2's ROM range"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "buffers.h: 'Only the first element is used, which holds the compressed ROM addresses of core2.' core1/1E319F0.c func_80019EC0 reads D_80012010[overlay_index].rom_start/rom_end.",
+    "merge_with": [
+      "core1/1E319F0.c",
+      "core2/overlays.c"
+    ],
+    "rust_notes": "Trivial: a constant ROM range for core2. In a statically linked port it is not needed, except as an entry in the ROM table if core2 data is ever read from the ROM.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E29B60.c",
+    "summary": "core1 entrypoint and main game thread: clears BSS, starts the idle thread; the main thread runs one-time init of every subsystem (heap, VI, PI, rarezip, core2 overlay load, audio, controllers, rumble, assets, ...) and then the endless per-frame loop. Also holds the global frame counter D_800459C8, the game-mode switch (D_80043380, 1 = in-game, with pending-mode request D_80043384) and the map to start (D_800459CC: Spiral Mountain 0xAF or intro cutscene 0x18B via cosection).",
+    "suggested_name": "main_loop",
+    "targets": [
+      {
+        "module": "bt_platform::os",
+        "functions": [
+          "func_80012030",
+          "func_80012548",
+          "func_80012598",
+          "func_80012194",
+          "func_800121AC",
+          "func_800121D0",
+          "func_800123B0"
+        ],
+        "what": "core1 entry (bzero BSS, osInitialize, create idle thread), create/get main thread, RAM-layout queries (free RAM after core2 VRAM end, code size, osGetMemSize)"
+      },
+      {
+        "module": "bt_game::session",
+        "functions": [
+          "func_8001207C",
+          "func_8001209C",
+          "func_80012134",
+          "func_80012164",
+          "func_80012214",
+          "func_800123BC",
+          "func_800123F4",
+          "func_800124EC",
+          "func_80012520",
+          "func_80012530",
+          "func_8001253C"
+        ],
+        "what": "game init sequence, main loop body, game-mode switch (enter/leave in-game map), request new mode, set start map (Spiral Mountain / startup intro)"
+      },
+      {
+        "module": "bt_core::time",
+        "functions": [
+          "func_8001210C",
+          "func_8001211C",
+          "func_80012128"
+        ],
+        "what": "global frame counter: get, get & mask, reset"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_80012030 is called from boot (bootproc jumps to it) and calls bzero(core1_BSS) + osInitialize + func_80013620 (create idle thread). func_80012548 calls func_8001DD28 (thread create) with entry func_800124EC = func_80012214(); while(1) func_800123F4(). func_80012214 calls heap_setup, func_80019EC0 (core2 overlay load with core2_* linker symbols), func_80014FE8 (VI init), func_800125B0 (audio), func_80016734 (joy init), func_800184E8 (rumble init), init_crc_check. func_800123F4 polls the controllers (func_8001608C), steps rumble (func_80018444), runs the game frame (func_800123BC -> func_800A5D1C) when D_80043380 == 1, and calls do_crc_check. cosection_entrypoint_0/1 return 0xAF (MAP_AF_SM_SPIRAL_MOUNTAIN) and 0x18B (MAP_18B_CS_STARTUP_INTRO), which are passed to func_8001253C and then to func_800A7BB8 when entering mode 1. func_8001210C/func_8001211C are called from many core2 TUs and bs/* overlays (fly, paddle, shock, mum attack/swim) as a timer mask (BK globalTimer pattern); gc/game.c resets it.",
+    "merge_with": [
+      "core1/idle.c"
+    ],
+    "rust_notes": "Global mutable state (game mode, pending mode, frame counter, start map) belongs in a Session struct. The cosection overlay is just two constants and becomes an enum or constants. The dead computation in func_800121D0 (result is discarded) can be dropped. Init order matters: core2 must be loaded before heap_setup in the original. In Rust only the logical order matters (heap -> assets -> audio -> game). The frame counter does not advance in pause mode 4 (func_800A8184() == 4).",
+    "new_module_reason": "",
+    "open_questions": "Exact meaning of func_800A8184()==4 (likely a pause/frozen state) and of func_800D9004()<=D_800416A0, which gates do_crc_check (probably a time or random threshold)."
+  },
+  {
+    "tu": "core1/1E2A0E0.c",
+    "summary": "Two unrelated halves. (1) Audio manager (BK amgr equivalent): 0x22A00-byte audio heap, n_alInit with a 22050 Hz output (0x5622), 90 x 0x200 sample-DMA buffers in an LRU list with a DMA callback (func_80012BB4/func_80012D4C/func_80012D84), audio thread that builds the command list per frame with an adaptive sample count (0x228/0x2E0/0x398) and hands an audio task to the scheduler, plus getters for heap/queues and volume setters. (2) ROM PI-DMA helpers: rom_dma_read in 128 KB chunks, a fixed 0x1800 read, an async start/wait stack, PI manager creation.",
+    "suggested_name": "audio_manager_and_pi_dma",
+    "targets": [
+      {
+        "module": "bt_platform::audio_backend",
+        "functions": [
+          "func_800125B0",
+          "func_8001268C",
+          "func_800128C0",
+          "func_800129FC",
+          "func_80012B74",
+          "func_80012BB4",
+          "func_80012D4C",
+          "func_80012D84",
+          "func_80012EA0",
+          "func_80012EDC",
+          "func_80012EE8",
+          "func_80012EF4",
+          "func_80012F00",
+          "func_80012F0C",
+          "func_80012F34"
+        ],
+        "what": "audio manager: audio heap, synth init, sample DMA cache + callback, audio thread & frame building, accessors, output volume/params"
+      },
+      {
+        "module": "bt_rom::read",
+        "functions": [
+          "func_80012F60",
+          "func_80012F6C",
+          "rom_dma_read",
+          "func_8001311C",
+          "func_800131C0",
+          "func_80013224",
+          "func_800132BC",
+          "func_80013324",
+          "func_8001334C"
+        ],
+        "what": "blocking and stacked-async PI DMA reads from cartridge ROM, PI manager init"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_800125B0 bzero's 0x22A00 bytes at D_80046A88 as a heap, sets osViClock by osTvType, then calls func_8001268C, which creates message queues, fills an ALSynConfig-like struct (maxVVoices 0x18, maxPVoices 0x18, 0x80 updates, dmaproc = func_80012D4C, heap, osAiSetFrequency(0x5622)) and calls func_80020D80 (n_alInit in 1E36640). It allocates 90 DMA buffers of 0x200 bytes, 2 x 0x4E20 output buffers and 3 command lists, and creates thread func_800128C0 (comment 'audio_thread_entry'). func_800129FC calls osAiGetLength/osAiSetNextBuffer and func_80021574 (alAudioFrame), then func_8001A148 (submit audio task). func_80012BB4 has the classic BK/n64 dmaproc shape: search the cache list by address, else take a free node and osPiStartDma 0x200 bytes. rom_dma_read is called by core1/1E319F0.c, core2/overlays.c and core2/1EAED30.c. func_80012F60/func_80012F6C are used by core2/1EC2350.c for its own osPiStartDma.",
+    "merge_with": [],
+    "rust_notes": "Audio half: the whole libultra/n_audio synth path (heap, DMA cache, AI buffers, adaptive frame size) moves into the audio backend. A native port either emulates the n_audio synth on raw sample banks or replaces it. The sample DMA callback becomes a direct slice into ROM sample data. ROM half: in Rust, rom_dma_read(dst, rom_off, len) is a memcpy from the ROM byte buffer. The D_8003CC70 counter and the async stack disappear. Uses osVirtualToPhysical / cache writeback, which are N64-only.",
+    "new_module_reason": "",
+    "open_questions": "What func_80012F0C / func_80012F34 control exactly (D_8006A1CC and the two-element D_8006A1CE, passed to func_80021A00/func_80021AD0 in n_audio). Probably master volume and per-channel or stereo mode. func_80012EE8/func_80012EF4 hand the audio DMA queue to core2/1EC2350.c for a second DMA path."
+  },
+  {
+    "tu": "core1/tidy.c",
+    "summary": "'Tidy' background thread: when signalled, it calls do_tidy (func_800A7FD4: heap + overlay defragmentation) up to twice until told to stop. It runs during the end-of-frame VI wait in game mode 1 and the frame-swap code changes its priority. Also contains create/destroy, start/stop signalling, busy query and priority setter.",
+    "suggested_name": "tidy_thread",
+    "targets": [
+      {
+        "module": "bt_core::memory",
+        "functions": "all",
+        "what": "background incremental heap/overlay defragmentation scheduling"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_80013544 loops: osRecvMesg(start) -> D_800773E0 = 1 -> for i<2 && no stop message: func_800A7FD4() -> wait for stop. func_800A7FD4 (core2/1E80A70.c) calls func_8001B84C/func_8001B840 (defrag.c state reset), defragment_overlays() and func_8001B518(0) (incremental handle defrag in 1E32FE0.c). core1/1E2C940.c func_800151BC sends start (func_80013488) before waiting for VI and stop (func_800134C4) after, and adjusts priority via func_80013500. Created/destroyed from core2/1E80A70.c.",
+    "merge_with": [
+      "core1/defrag.c",
+      "core1/1E32FE0.c",
+      "core1/heap.c"
+    ],
+    "rust_notes": "Likely dropped entirely: Rust allocations do not need compaction, and a background thread that moves memory would be unsafe. If kept for behavioural fidelity, it becomes an optional 'idle work' callback run during frame pacing, not a thread. Global state: the is_tidying flag D_800773E0.",
+    "new_module_reason": "",
+    "open_questions": "Could also be placed in bt_platform::os, since it is a thread wrapper. I placed it by purpose. Whether any gameplay-visible behaviour depends on tidy timing is unknown."
+  },
+  {
+    "tu": "core1/idle.c",
+    "summary": "Creates and starts the idle thread. Its entry initialises the PI manager (func_800131C0), creates the main game thread (func_80012548) and starts it, then spins forever at lowest priority.",
+    "suggested_name": "idle_thread",
+    "targets": [
+      {
+        "module": "bt_platform::os",
+        "functions": "all",
+        "what": "idle thread bootstrap"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Comments create_idle_thread / idle_thread_entry. It calls func_800131C0 (osCreatePiManager in 1E2A0E0.c), func_80012548 and func_80012598 (main thread in 1E29B60.c). Its only caller is func_80012030 (core1 entry).",
+    "merge_with": [
+      "core1/1E29B60.c",
+      "core1/1E357E0.c"
+    ],
+    "rust_notes": "Disappears: Rust main() calls platform init and then the game loop directly.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E2B7B0.c",
+    "summary": "Single helper that builds a reflection look-at: packs eye/at/up into vec3s, calls the float look-at-reflect builder func_800F2984 (fills the LookAt light struct and a float matrix) and converts the matrix with guMtxF2L. This is a guLookAtReflect equivalent.",
+    "suggested_name": "lookat_reflect",
+    "targets": [
+      {
+        "module": "bt_render::model",
+        "functions": "all",
+        "what": "guLookAtReflect-style matrix + LookAt for environment/reflection mapping"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "Signature (Mtx*, LookAt*, eye xyz, at xyz, up xyz) matches guLookAtReflect. Its only caller is core2/1EB5E70.c, at a model-drawing site commented 'Environment mapping: guLookAtReflect equivalent, then expanded gSPLookAt X/Y commands', taken when model flag (model_bin+10)&4 is set. func_800EFA4C is a vec3 set (core2/1EC8070.h).",
+    "merge_with": [],
+    "rust_notes": "Pure math plus N64 fixed-point conversion. In Rust: a look_at_reflect(eye, at, up) -> (Mat4, LookAt) next to the model renderer. The LookAt struct is consumed by the GBI backend for env-mapped texture coordinates.",
+    "new_module_reason": "",
+    "open_questions": "It could also go in bt_render::camera (view-matrix math). I chose model because its only use is environment mapping during model drawing."
+  },
+  {
+    "tu": "core1/1E2B840.c",
+    "summary": "RSP/RDP task scheduler thread (BK-style). It keeps ring queues of audio and graphics tasks (20 each), starts audio tasks with n_aspMain and graphics tasks with F3DEX2 NoN fifo or L3DEX2 (line) microcode, and yields graphics for pending audio. It handles SP/DP/VI/audio-timer/fault/PRE-NMI/controller-timer events, does DP freeze/framebuffer-change handshakes with RCP-hang watchdog timeouts, and on PRE-NMI blanks the display, sets VI mode, stops rumble and halts. Also defines the NTSC/MPAL VI modes and a tiny 'end display list' helper.",
+    "suggested_name": "rcp_scheduler",
+    "targets": [
+      {
+        "module": "bt_platform::os",
+        "functions": [
+          "func_80013D10",
+          "func_80013D94",
+          "func_80013DE4",
+          "func_80013E34",
+          "func_80013EF0",
+          "func_80013FE4",
+          "func_800140D8",
+          "func_80014128",
+          "func_80014148",
+          "func_800141D0",
+          "func_80014258",
+          "func_800142F0",
+          "func_8001443C",
+          "func_800146D8",
+          "func_800148B0",
+          "func_800148C4",
+          "func_800149BC",
+          "func_80014A54",
+          "func_80014A88",
+          "func_80014C40",
+          "func_80014DC4"
+        ],
+        "what": "scheduler thread, task queues, ucode selection, event dispatch, watchdog, PRE-NMI reset handling"
+      },
+      {
+        "module": "bt_render::gfx",
+        "functions": [
+          "func_80014DD4"
+        ],
+        "what": "append gDPPipeSync + gSPEndDisplayList"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "SCHEDULER_EVENT_* defines, OSTask templates with rspboot/n_aspMain/gspF3DEX2_NoN_fifo/gspL3DEX2_fifo, osSpTaskStart/osSpTaskYield/osSpTaskYielded, osSetEventMesg for DP/SP/FAULT/PRENMI, osSetTimer for an approximately 6 ms audio timer and a 2/3-VI controller timer (which calls func_80016810 = pfsManager_getStartReadData). The thread is created in func_80014C40 (called from core1/1E31B40.c func_8001A2D0). func_80014DD4 is used by core2/1EC1380.c.",
+    "merge_with": [
+      "core1/1E31B40.c"
+    ],
+    "rust_notes": "Replaced wholesale: there is no RSP. In a native port, 'submit gfx task' becomes 'hand the display list to the GBI interpreter/renderer', and 'submit audio task' becomes 'run the synth for this frame'. Watchdog timeouts (func_8001E5DC) and DP freeze logic disappear. The PRE-NMI handler maps to a 'reset requested' event. Fixed 20-entry ring buffers become channels or VecDeque. Uses __osGetSR_2 interrupt-state inspection (N64-only).",
+    "new_module_reason": "",
+    "open_questions": "Message 3 (func_80013D10 blocks until the RCP is idle) and message 12 (ignored) have no named constants."
+  },
+  {
+    "tu": "core1/1E2C940.c",
+    "summary": "Video side of the frame loop. It allocates two 304x228x16-bit framebuffers plus a 0x10EC0-byte buffer (64-byte aligned, from the top of the heap), sets up the VI manager and VI mode per TV type, and runs a VI retrace thread that counts retraces and forwards VI events to registered queues (max 8). The end-of-frame sync waits for N retraces (frame pacing), swaps buffers, unblanks after the first frame, and runs the tidy thread during the wait. Also VI screen-offset adjustment, clearing the framebuffers, a busy-wait helper, a 32-entry Vp (viewport) pool with 8 viewport handles that emit gSPViewport, and viewport aspect ratio with a widescreen factor that feeds the perspective setup.",
+    "suggested_name": "video_frame_and_viewports",
+    "targets": [
+      {
+        "module": "bt_platform::gfx_backend",
+        "functions": [
+          "func_80014E10",
+          "func_80014E6C",
+          "func_80014EC8",
+          "func_80014ED4",
+          "func_80014F00",
+          "func_80014F38",
+          "func_80014F58",
+          "func_80014F64",
+          "func_80014FE8",
+          "func_80015190",
+          "func_800151BC",
+          "func_80015410",
+          "func_80015430",
+          "func_8001546C",
+          "func_8001559C",
+          "func_800155BC",
+          "func_80015670",
+          "func_8001575C",
+          "func_80015768",
+          "wait_one_frame"
+        ],
+        "what": "framebuffer allocation/access/clear, VI manager + mode, VI retrace thread & event fan-out, buffer swap & vsync wait, screen blanking, VI screen-position adjustment"
+      },
+      {
+        "module": "bt_core::time",
+        "functions": [
+          "func_80015178",
+          "func_80015184",
+          "func_80014F4C"
+        ],
+        "what": "frame pacing: set/get minimum retraces per frame, retraces elapsed in last frame (frame delta)"
+      },
+      {
+        "module": "bt_render::gfx",
+        "functions": [
+          "func_800157EC",
+          "func_80015828",
+          "func_80015860",
+          "func_80015878",
+          "func_800158E4",
+          "func_8001592C",
+          "func_80015A70",
+          "func_80015B34",
+          "func_80015CC0"
+        ],
+        "what": "viewport (Vp) pool and viewport handles, gSPViewport emission, rect clamping to 304x228"
+      },
+      {
+        "module": "bt_render::camera",
+        "functions": [
+          "set_widescreen",
+          "func_80015CE8",
+          "func_80015D14"
+        ],
+        "what": "aspect ratio from viewport size with widescreen factor -> perspective setup"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_80014E6C: func_80014E10(0/1, 0x21D80) and (2, 0x10EC0) via heap_alloc_sided(...,1). 0x21D80 = 304*228*2, FRAMEBUFFER_SIZE_BYTES from func_80014EC8. func_80014FE8: osCreateViManager, osViSetMode by osTvType, osViBlack(1), osViSetEvent, thread func_8001546C, which increments D_80079138 per retrace and osSendMesg to the D_80078F90[8] registrations (func_80014F64 is called by the scheduler and rumble init). func_800151BC waits until D_80079138 >= func_80015184() (default 2, set to 3 or other values by overlays/ch/bubbleelevator.c and core2/1EA0AA0.c), calls osViSwapBuffer and copies D_80079138 into D_80078F64, which func_80014F4C returns to core2/1E80A70.c. 0xDC080008 = G_MOVEMEM viewport. D_800797B8 entries are 16-byte Vp (scale = w*2,h*2; trans = centre*4). Clamps 0x130/0xE4 = 304/228. func_80015D14 divides two s16 fields and multiplies by D_80041710 if widescreen_enabled; func_800CA510 (core2/1EA3AA0.c) receives it with a camera vector.",
+    "merge_with": [
+      "core1/1E31B40.c"
+    ],
+    "rust_notes": "Framebuffers, VI registers, the retrace thread and swap all belong to the windowing/present layer (wgpu/SDL). Keep the logical frame-pacing value (target retraces per frame, 2 = 30 fps) and the 'retraces last frame' delta, because the game uses them as its timestep. Reading the framebuffer (func_80014F00 from core2 and gz/public overlay) is used for effects or screenshots and needs a backend readback API. The viewport pool (fixed 32 + 8 slots with 1/0/-1 tri-state) becomes a small Vec or arena. The 0x1FF/0 depth scale is N64 Vp format. func_80015670 pokes VI register values in the mode struct (screen centring option) and may become a no-op or window offset.",
+    "new_module_reason": "",
+    "open_questions": "Purpose of the third 0x10EC0-byte buffer D_80078F88 (returned to core2/1E7F6A0.c), perhaps a half-size or 8-bit copy for a pause-screen or blur effect. Why the VI thread calls func_8001E5DC(2) after 600 retraces when D_8003F5D0 is set and func_8001E7C0()==0 (a debug/fault-screen trigger?)."
+  },
+  {
+    "tu": "core1/1E2D890.c",
+    "summary": "Controller manager. A joy thread on the SI event does osContGetReadData. The per-frame update (func_8001608C) copies pad 0, applies demo record/playback (glrecord overlay), and builds per-controller hold-frame counters for 14 buttons, an L+R+Z combo counter, cur/prev/pressed/released masks and stick values normalised with a 7..59/61 dead zone. It also contains getters, stick angle/magnitude, and an SI bus mutex shared with EEPROM/rumble code. Two anti-tamper hooks: the stick scale float is derived from 0xE955CCDD - D_8007DB54, and missing 16K EEPROM marks controller 0 as errored.",
+    "suggested_name": "controller_manager",
+    "targets": [
+      {
+        "module": "bt_input::controller",
+        "functions": [
+          "func_80015D60",
+          "func_80015E80",
+          "func_80015ECC",
+          "func_80015F0C",
+          "func_80015F28",
+          "func_80015F5C",
+          "func_80015F84",
+          "func_80015FA0",
+          "func_80015FFC",
+          "func_80016038",
+          "func_80016068",
+          "func_8001608C",
+          "func_800165F0",
+          "func_8001662C",
+          "func_800166DC",
+          "func_80016734",
+          "func_800167F4",
+          "func_80016800",
+          "func_80016810",
+          "func_80016864",
+          "func_8001690C",
+          "func_800169A8",
+          "func_80016A74",
+          "func_80016B30",
+          "func_80016B54",
+          "func_80016B78",
+          "func_80016B9C",
+          "func_80016BBC",
+          "func_80016BDC"
+        ],
+        "what": "controller polling thread/init, per-frame button hold counters, edge masks, stick normalisation, getters, demo record/playback hook"
+      },
+      {
+        "module": "bt_platform::os",
+        "functions": [
+          "func_80016928",
+          "func_80016934",
+          "func_800169B4",
+          "func_80016A04",
+          "func_80016A48"
+        ],
+        "what": "SI bus mutex (message-queue semaphore) used by controller, rumble pak and EEPROM code"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "osContInit/osContStartReadData/osContGetReadData/osSetEventMesg(OS_EVENT_SI). Button masks 0x8000 A, 0x4000 B, 0x2000 Z, 0x20 L, 0x10 R, 0x1000 START, C/D-pad bits. func_80015D60 clamps between 7 and 0x3B/0x3D and scales to +-80 by a float built from a magic constant (1/80 only if D_8007DB54 == 0xAD090010; overlays/gl/reflight.c also reads D_8007DB54 ^ 0xACC903EE). func_800166DC: osEepromProbe < EEPROM_TYPE_16K -> D_80079B90[0].errno = 8, so func_800165F0 never reads pad data. The SI lock functions are called by overlays/gl/eeprom.c and core1/1E2F380.c (rumble) as func_80016934(4)/(0). Getters are used by many core2 TUs and overlays (newpause, warppad, handcart, clockworkmouse, baddie dialog).",
+    "merge_with": [
+      "core1/1E2F380.c"
+    ],
+    "rust_notes": "Hold-counters, pressed/released masks and stick normalisation are pure logic: port them as an InputState struct updated from a backend pad snapshot. The joy thread, SI events and the SI mutex disappear (backend polling). Anti-tamper: the stick scale must be the constant 1/80 (0.0125), and the EEPROM-probe kill switch must be removed. Otherwise sticks or controller 0 silently break. Demo record/playback (_glrecord_entrypoint_0, func_800A9CAC) overrides the pad 0 data and belongs as an input source in the input layer.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of D_80079B93 and D_80079D69 gating func_80015FA0 (START-hold query). func_80013B70 (atan2-like, asm) is outside this TU."
+  },
+  {
+    "tu": "core1/1E2E730.c",
+    "summary": "Music players: 6 sequence-player slots of 0x274 bytes, each with a compressed-sequence player (n_alCSP*) and a sequence buffer. Init counts the available music assets (ids 0x1DDE..0x1ED7), allocates players from the audio heap and stops them. Per slot it loads, starts and stops a sequence asset (asset id = 0x1DDD + track), crossfades to a new track, sets volume, applies a per-track default volume table (D_8003F600), and runs a per-frame state machine handling deferred start/stop/volume changes. It also unloads unused music assets.",
+    "suggested_name": "music_players",
+    "targets": [
+      {
+        "module": "bt_audio::music",
+        "functions": "all",
+        "what": "sequence-player slots: load/start/stop/switch track, volume, per-frame update, music asset release"
+      }
+    ],
+    "confidence": "medium",
+    "evidence": "func_80016C00 is called from audio init (func_800125B0). It uses func_80012EDC (audio heap), func_80022084 (n_alCSPNew-like config with 0x18 voices / 0x78 events / 0x20 channels) and func_800221B0 per slot (6 slots). Asset calls: func_800D738C/func_800D73CC/func_800D674C/func_800D6CEC on ids 0x1DDD+n (core2 asset cache in 1EAF950). Calls func_80024E90/func_80024EE0/func_80025E80/func_80025ED0/func_80025F20/func_80025FE0 (n_audio CSP stop/setSeq/play/setVol). It busy-waits on player state at +0x20C with osGetTime. Callers: core2/1ED4E30.c (music manager, also uses func_800178C4/func_80017D74 from 1E2F380.c), core2/1E9A960.c, core2/1ED68A0.c (D_8003F600 table lookup). This matches BK's core1 music-player layer.",
+    "merge_with": [
+      "core1/1E2F380.c",
+      "core2/1ED4E30.c"
+    ],
+    "rust_notes": "The fixed array of 6 slots with raw byte offsets (0x274 stride, fields at 0x1E0/0x20C/0x26C/0x26E) becomes a [MusicPlayer; 6] with typed fields. The osGetTime busy-waits for the audio thread become a sync point or message. The low-level CSP (n_audio) sits in bt_platform::audio_backend; this layer only issues commands. Asset ids are ROM-table-dependent (0x1DDD base).",
+    "new_module_reason": "",
+    "open_questions": "Exact semantics of the flags at +2/+3/+4/+5 (pending stop, pending start, delay counter, skip). The volume vs. 'pending track' meaning of the fields at +0 and +0x26E is my inference from the BK analogue."
+  },
+  {
+    "tu": "core1/1E2F380.c",
+    "summary": "Two parts. (1) Music helpers for the 6 sequence players: per-player channel enable mask with optional volume fade, and a ramp of a per-player sequence parameter (target value plus step per frame; probably tempo or volume) updated each frame. (2) Rumble Pak manager: PFS/motor init for 4 ports under the SI lock, a VI-driven motor thread that modulates the motor duty cycle from an intensity envelope, and API used by overlays/ba/motor.c to start rumble with intensity/duration, multi-stage envelopes and curves via timed callbacks, plus stop-all on pause.",
+    "suggested_name": "music_channels_and_rumble",
+    "targets": [
+      {
+        "module": "bt_audio::music",
+        "functions": [
+          "func_80017850",
+          "func_80017864",
+          "func_800178C4",
+          "func_80017D74",
+          "func_80017EC0"
+        ],
+        "what": "per-player channel mute mask and parameter ramp for sequence players"
+      },
+      {
+        "module": "bt_input::controller",
+        "functions": [
+          "func_80017FC0",
+          "func_80018028",
+          "func_80018090",
+          "func_80018108",
+          "func_8001817C",
+          "func_800183D4",
+          "func_80018444",
+          "func_800184E8",
+          "func_80018634",
+          "func_80018704",
+          "func_800187B4",
+          "func_800187E8",
+          "func_80018820",
+          "func_80018854",
+          "func_800189A8"
+        ],
+        "what": "rumble pak: motor init/start/stop, rumble thread with duty-cycle modulation, envelope API"
+      },
+      {
+        "module": "none::matching_artifact",
+        "functions": [
+          "func_8001862C"
+        ],
+        "what": "empty stub"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Music part: it uses func_80017810 (player struct from 1E2E730.c) and func_800262DC/func_80026238 (channel volume), func_800260B0/func_80026330 (get/set parameter) from n_audio. It is called by core1/1E2E730.c and core2/1ED4E30.c. Rumble part: osPfsInit/osMotorInit/__osMotorAccess, each wrapped in func_80016934(4)...(0) (SI lock), a thread on queue D_8007AEF0 registered with func_80014F64 (VI events), and func_800F10B4 (interpolation) for duty cycle. overlays/ba/motor.c calls func_800187B4/func_800187E8/func_80018820/func_80018854. overlays/gc/newpause.c calls func_80018634 (stop all motors). The scheduler PRE-NMI handler calls func_80018634 (rumbleManager_80018634 in 1E2B840.c). Values are in 1/524288 fixed point for the func_800C9EAC timed-callback queue.",
+    "merge_with": [
+      "core1/1E2E730.c",
+      "core1/1E2D890.c"
+    ],
+    "rust_notes": "The rumble state machine (intensity, duration, duty-cycle period) is portable logic. The PFS/motor calls go to a backend rumble trait (SDL haptics, gamepad rumble), and the dedicated thread becomes a per-frame or per-VI tick. Float<->s32 fixed-point packing (x524288) exists only to pass floats through an int-argument callback queue: use closures or typed events. There is also an asm stub func_80017840 (1E2F380_head.inc), which is not ported.",
+    "new_module_reason": "",
+    "open_questions": "Whether the ramped player parameter (func_80017D74/func_80017EC0, rate = delta/(seconds*30)) is tempo or volume. The rumble envelope parameters (unkC/unk10/unk14/unk18) are inferred from usage."
+  },
+  {
+    "tu": "core1/mlmtx.c",
+    "summary": "Rare's float matrix-stack library (mlMtx*): a 31-entry MtxF stack with set/get/push/pop, multiply, translate/rotate (pitch/yaw/roll)/scale, transforming points and directions by the top matrix, transforming an AABB's 8 corners into a new AABB, composite position/rotation/scale/pivot helpers and their inverses, and conversion of the top to an N64 fixed-point Mtx.",
+    "suggested_name": "matrix_stack",
+    "targets": [
+      {
+        "module": "bt_core::math",
+        "functions": [
+          "mlMtxGet",
+          "mlMtx_get_stack_pointer",
+          "func_80018BB4",
+          "func_80018C50",
+          "mlMtxPop",
+          "mlMtx_push_duplicate",
+          "mlMtx_push_translation",
+          "mlMtx_set_translation",
+          "mlMtxSet",
+          "mlMtxRotPitch",
+          "mlMtxRotYaw",
+          "mlMtxRotRoll",
+          "mlMtxRotatePYR",
+          "mlMtxScale",
+          "func_800191F8",
+          "func_80019224",
+          "func_800192FC",
+          "func_800193C4",
+          "func_80019480",
+          "func_8001953C",
+          "func_80019750",
+          "func_8001980C",
+          "func_800198D4",
+          "func_80019924",
+          "func_80019994",
+          "func_80019A10"
+        ],
+        "what": "float matrix stack, transforms, point/vector/AABB transformation, TRS composition helpers"
+      },
+      {
+        "module": "bt_render::gfx",
+        "functions": [
+          "mlMtxApply",
+          "func_80018BC4"
+        ],
+        "what": "convert top matrix to RSP fixed-point Mtx (guMtxF2L) and its s16 translation-range overflow check"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named functions (mlMtxGet/Set/Pop/RotPitch/Yaw/Roll/Scale/Apply) are the same API as BK's ml/mtx.c. Static D_8007B4F0[0x1F] stack with s_mtx_stack. mlMtxTranslate and mlMtxScale_xyz live in the hand-written asm 'mtx_asm' (splat entry right after mlmtx). It is used by about 17 core2 TUs, both render code (1EB5E70.c model drawing, 1EBB4F0.c, 1EBCFC0.c) and logic (1E8A670.c, 1E83B90.c point transforms). func_80018BC4 tests translation against +-32767/32768, the range of the fixed-point Mtx integer part.",
+    "merge_with": [],
+    "rust_notes": "Global mutable stack pointer -> an explicit MatrixStack struct passed by &mut (or a thread-local). The float matrices map onto glam::Mat4 (note the row-vector convention: translation in m[3][0..2], v*M). Rotation order and angle units (degrees, via the asm sin/cos func_800137F4/func_80013788) must be kept exactly. The asm-only mlMtxTranslate/mlMtxScale_xyz must be re-implemented from the asm.",
+    "new_module_reason": "",
+    "open_questions": "Which module owns the asm part (mtx_asm.s) in the inventory. It should land in the same Rust module."
+  },
+  {
+    "tu": "core1/1E319F0.c",
+    "summary": "Loader for the non-relocatable overlay (core2): flushes/invalidates caches over the target range, DMAs the compressed image (into the heap end for index 0, otherwise into the z-buffer scratch after waiting for the RCP), inflates .text and .data/.rodata with rarezip, zeroes .bss and stores the four CRC words of the decompressed parts at the start of the overlay's .bss.",
+    "suggested_name": "static_overlay_loader",
+    "targets": [
+      {
+        "module": "bt_platform::overlay",
+        "functions": "all",
+        "what": "load+decompress a fixed-address overlay (core2), write its CRCs"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Source comments; it uses D_80012010[overlay_index] (seeded by boot/1270.c), rom_dma_read (1E2A0E0.c), func_8001C1E0/func_8001C26C/func_8001C28C (rarezip in 1E33CF0.c), func_8001A2B0 (wait for RCP idle) + func_8001A0A8 (z-buffer) from 1E31B40.c. Its only caller is func_80012214 with the core2_* linker symbols.",
+    "merge_with": [
+      "boot/1270.c",
+      "core2/overlays.c"
+    ],
+    "rust_notes": "Disappears with static linking. The CRC words written into core2 .bss are anti-tamper data that later checks compare against. A port has to drop those checks or supply constants. Cache maintenance and the reuse of the z-buffer as scratch memory are N64 tricks.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/1E31B40.c",
+    "summary": "Graphics-frame plumbing. It allocates the 304x228 16-bit z-buffer (64-byte aligned; also used as scratch memory by the overlay loader) and reads a depth sample at (x,y). It is the client side of the scheduler: builds audio/gfx task messages in a 20-entry ring guarded by a semaphore, waits for the RCP and requests a framebuffer swap. It also manages the double-buffered display-list/matrix/vertex arenas (2x30400 Gfx bytes, 2x0x12C00 Mtx bytes, 2x6880 Vtx bytes, optional larger per-map sizes) and swaps them each frame.",
+    "suggested_name": "gfx_task_and_buffers",
+    "targets": [
+      {
+        "module": "bt_platform::gfx_backend",
+        "functions": [
+          "func_8001A018",
+          "func_8001A080",
+          "func_8001A0A8",
+          "func_8001A0B4",
+          "func_8001A0C0"
+        ],
+        "what": "z-buffer allocation, accessor, size, depth readback at (x,y)"
+      },
+      {
+        "module": "bt_platform::os",
+        "functions": [
+          "func_8001A0F0",
+          "func_8001A11C",
+          "func_8001A148",
+          "func_8001A1E0",
+          "func_8001A270",
+          "func_8001A290",
+          "func_8001A2B0",
+          "func_8001A2D0",
+          "func_8001A440"
+        ],
+        "what": "scheduler client: task message ring, submit audio/gfx task, wait RCP idle, swap/disable-gfx message, scheduler init"
+      },
+      {
+        "module": "bt_render::gfx",
+        "functions": [
+          "func_8001A324",
+          "func_8001A3A0",
+          "func_8001A4B8",
+          "func_8001A570",
+          "func_8001A578",
+          "func_8001A63C"
+        ],
+        "what": "double-buffered Gfx/Mtx/Vtx arenas: alloc, free, per-frame swap, map-specific enlarged buffers"
+      },
+      {
+        "module": "none::matching_artifact",
+        "functions": [
+          "func_8001A010"
+        ],
+        "what": "empty function"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "0x21D80 = 304*228*2. core2/1EC1380.c names func_8001A0A8 'get_depth_buffer' and uses it in gDPSetDepthImage. core2/1EC1AD0.c decodes the func_8001A0C0 result as a 3-bit exponent + 11-bit mantissa (N64 z format) and compares against 0xFFFC (sun/flare occlusion). func_8001A148 (called from the audio thread) and func_8001A1E0 (type 1 = gfx 3D) fill 24-byte messages and send them via func_80013D10 to the scheduler in 1E2B840.c. func_8001A2D0 calls func_80014C40 (scheduler init). func_8001A4B8 flips D_8007BEDA and returns three buffer pointers (called from core2/1E80A70.c each frame). func_8001A578 sizes the buffers by func_800D3948() and a multiplier.",
+    "merge_with": [
+      "core1/1E2B840.c",
+      "core1/1E2C940.c"
+    ],
+    "rust_notes": "The z-buffer and depth readback need a backend API (read depth at pixel) to keep lens-flare/sun occlusion. Otherwise emulate with a CPU-side query. Task messages become a call into the renderer/audio backend. Double-buffered fixed arenas become per-frame Vec<Gfx>/Vec<Mtx>/Vec<Vtx> that are cleared each frame. The N64 needed double buffering because the RSP read the previous frame concurrently.",
+    "new_module_reason": "",
+    "open_questions": "Meaning of func_800D3948() (map/scene flag choosing larger buffers) and of the multiplier argument to func_8001A578 (0xE00 vertices? per unit)."
+  },
+  {
+    "tu": "core1/heap.c",
+    "summary": "The game's general-purpose heap allocator: doubly linked block list with header state (empty/used/perm), a size-sorted free list (small blocks <10000 at the front, large at the back), first-fit from the bottom (side 0), highest-address fit from the top (side 1) or a special side-2 allocator, block split/merge, realloc in place or by move, used/free/largest statistics and two per-block flag setters. When out of memory it calls the core2 memory-pressure handler (func_800A9D90), which frees caches, and otherwise raises a fault.",
+    "suggested_name": "heap_allocator",
+    "targets": [
+      {
+        "module": "bt_core::memory",
+        "functions": "all",
+        "what": "heap allocator: alloc/alloc_sided/free/realloc/stats, free-list maintenance"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Named functions (heap_setup, heap_alloc, heap_alloc_sided, heap_free, heap_realloc, heap_bytes_free, heap_largest_free) and memory.h block macros. It is called from about 40 core2 TUs and many overlays. func_8001A6C0 -> func_8001E5DC(5) (fault/debug report). func_800A9D90 (core2/1E83680.c) frees asset/model/overlay caches until has_free_block_after succeeds. heap_realloc pins the block via func_8001B864 (defrag.c). func_8001B3A0/func_8001B3B0 set header flags unkC_29/unkC_28 (used by the movable-handle table and core2/overlays.c).",
+    "merge_with": [
+      "core1/defrag.c",
+      "core1/1E32FE0.c",
+      "core1/tidy.c",
+      "core1/1E33860.c"
+    ],
+    "rust_notes": "Replaced by the Rust allocator (Box/Vec). Keep only behaviour that gameplay can observe: the out-of-memory path that triggers cache eviction (func_800A9D90) and any heap_bytes_free based decisions (core1/1E33860.c stats, used e.g. to decide what to load). These may need an emulated memory budget for fidelity. Side 1 (top-of-heap) allocations are long-lived (framebuffers); side 2 is the movable/handle allocator. Both distinctions vanish.",
+    "new_module_reason": "",
+    "open_questions": "Whether any game logic decides behaviour from free-heap size (would need a virtual budget in the port). This must be checked in callers of heap_bytes_free/has_free_block_after."
+  },
+  {
+    "tu": "core1/1E32FE0.c",
+    "summary": "Movable-allocation handle table: up to 249 handles (s16 index into D_8007BF10[250] of {ptr, type}). It can allocate a handle (heap side 2, block flagged movable), realloc, free, get the pointer, get the size and memset. Incremental defragmentation walks the table round-robin (20 or 250 steps), calls defrag() on each block and, if the block moved, runs a type-specific pointer fixup (type 1 func_800E0040, 3 func_800E0AC0, 5 vector_update_pointers).",
+    "suggested_name": "movable_handle_table",
+    "targets": [
+      {
+        "module": "bt_core::memory",
+        "functions": "all",
+        "what": "handle-based movable allocations + incremental defrag with relocation fixups"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "func_8001B668 uses heap_alloc_sided(size, 2) and func_8001B3A0 (flag). func_8001B518 calls defrag() and dispatches on the stored type. It is called from do_tidy (core2/1E80A70.c). Users: core2/vector.c, core2/1E875C0.c, core2/1ED8C80.c, core2/1EAD060.c, core2/1EB93C0.c, core2/1EBA250.c, overlays/an/seq.c (all via func_8001B668/func_8001B798/func_8001B754). func_8001B4B0 is called from heap_setup.",
+    "merge_with": [
+      "core1/heap.c",
+      "core1/defrag.c",
+      "core1/tidy.c"
+    ],
+    "rust_notes": "Handles map naturally onto a slotmap/arena (typed handle -> Vec<u8> or typed object). Fixup callbacks by type are an enum dispatch that is no longer needed because Rust never moves the memory behind a handle. func_8001B4E8 is an empty counting loop (no effect). D_8007C6E0 is a 'defrag already ran this frame' flag reset by core2/1EC3810.c.",
+    "new_module_reason": "",
+    "open_questions": "What object kinds types 1 and 3 are (func_800E0040 / func_800E0AC0 in core2), and whether types 2/4 exist without fixups."
+  },
+  {
+    "tu": "core1/defrag.c",
+    "summary": "Heap block defragmentation: moves a used block into an adjacent free block (towards lower addresses for bottom/handle blocks, towards higher addresses for top-side blocks) and returns the new address. It respects a per-pass byte budget (1,000,000) and a pinned block, and records whether anything moved. It also checks whether the previous block is free.",
+    "suggested_name": "heap_defrag",
+    "targets": [
+      {
+        "module": "bt_core::memory",
+        "functions": "all",
+        "what": "compaction of individual heap blocks + defrag state"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Comments (defragged_bytes, pinned_memory, did_defrag). It uses heap_update_empty_block and the memory.h macros. defrag() is called by about 40 core2 TUs, each of which compacts its own allocations (callers re-store the returned pointer). The state reset functions are called from core2/1E80A70.c do_tidy.",
+    "merge_with": [
+      "core1/heap.c",
+      "core1/1E32FE0.c",
+      "core1/tidy.c"
+    ],
+    "rust_notes": "Not needed in Rust (no compaction). Every 'x = defrag(x)' call site in core2 becomes a no-op and should be deleted during porting. The concept to keep is 'nothing'. Port it only if bit-exact memory emulation is a goal.",
+    "new_module_reason": "",
+    "open_questions": ""
+  },
+  {
+    "tu": "core1/memory.c",
+    "summary": "Rare's mem helpers: byte memcpy, 4-byte aligned memcpy, byte memmove, 4-byte aligned memmove, byte memset (void return, signed length).",
+    "suggested_name": "mem_utils",
+    "targets": [
+      {
+        "module": "none::replaced_by_std",
+        "functions": "all",
+        "what": "memcpy/memmove/memset variants -> slice::copy_from_slice / copy_within / fill"
+      }
+    ],
+    "confidence": "high",
+    "evidence": "Source comments describe each as a custom memcpy/memmove/memset. They are used by about 25 core2/overlay TUs and by defrag.c (aligned4_memmove).",
+    "merge_with": [],
+    "rust_notes": "Replace with copy_from_slice, copy_within and fill. The aligned variants assume 4-byte multiples (the length is rounded down by integer division in aligned4_memmove), and callers should keep that truncation if they pass non-multiples.",
+    "new_module_reason": "",
+    "open_questions": ""
+  }
+]

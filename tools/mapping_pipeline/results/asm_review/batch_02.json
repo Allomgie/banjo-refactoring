@@ -1,0 +1,277 @@
+{
+ "functions": [
+  {
+   "function": "func_8080010C_chdodgemcontrol",
+   "tu": "overlays/ch/dodgemcontrol.c",
+   "what": "Controller update (ActorInfo update slot). It runs on state unk70_10: 1 = wait until all cars are placed and intro/ready flags (+0xC3/+0xC4) are set (func_8080160C); 3 = running game: refresh the HUD scores, end the round when countdown slot 0 expires (func_80800CA0), test every active light slot against every car (squared distance < 22500, i.e. 150 units). In single player only car 0 scores (score popup + points = colour+1); a rival car that touches it makes it fade out (slot state 3). In multiplayer every car scores. If a slot is free, it sends a deferred message 0x3D(-1) to itself; 4 = finished, scores flash.",
+   "module": "bt_game::subsystems::minigame::dodgems",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl-free switch on actor+0x72>>10 (states 1..4); func_8080160C, func_80801A8C(this,0/1), func_800CEB54(0,6.0f)/func_800CEAD0(0) (timers 1EA78C0), func_80800CA0 result; loop over controller block +0xAC slot states (count +0xC5) and light positions +0x34 (stride 0xC) vs func_8080000C car handles (count +0xC2); _chscorepoints_entrypoint_2(colour+1,0,pos,1) + func_80800FC4(this,car,colour+1); func_80108B04(this,-1) = deferred message 0x3D to self via ch/bad/diesetup.",
+   "porting_note": "Experten partial is close in structure but mangles the mode switch (single-player cars 1..3 set slot to 3, car 0 and mode 3 score). Mode check unk79_4 -> DodgemsMode enum."
+  },
+  {
+   "function": "func_808004E4_chdodgemcontrol",
+   "tu": "overlays/ch/dodgemcontrol.c",
+   "what": "Spawns one coloured target light (actor 0x37F) into light slot N: links it to the controller (unk3C), marks the slot active, picks a weighted random colour (func_80800350), stores the slot index in the light's unk6C_0, re-rolls a random arena position (+-645) until no other active light is within 200 units, and copies that position to the light actor and to the controller's slot table.",
+   "module": "bt_game::subsystems::minigame::dodgems",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_801084B0(0x37F,&this); slot bytes +0xAC (state=1) and +0xB6 (colour); unk6E low 9 bits = slot; do{func_808003B0}while(!func_8080040C(this,pos,slot)); func_800EE7F8 into light+4 and controller+0x34+slot*0xC. Called only from func_80800938 (message 0x3D).",
+   "porting_note": "Experten partial is nearly complete; it only drops the second func_800EE7F8 copy to the slot table. Natural Rust form: DodgemsController::spawn_light(slot) returning the light handle. It could also live in target_light as its constructor, but it owns controller state, so it stays with the controller."
+  },
+  {
+   "function": "func_80800938_chdodgemcontrol",
+   "tu": "overlays/ch/dodgemcontrol.c",
+   "what": "Controller message handler (ActorInfo message slot). 0x0B: intro finished, so it sets ready +0xC3 and returns 3. 0x0E: in modes 0..2, with a 50% chance (_capod_entrypoint_17(0.5)), it makes the rival car of the current mode react (func_80801A3C(this,mode+1,2)). 0x49: spawns the cars (func_80801844); on the first visit (flag 0x419+mode not yet set, not Replay) it starts the intro pod camera (_capod_entrypoint_13 0x2020, +0xC6), otherwise it skips straight to ready, then locks all players (_subaddiemulti_entrypoint_4). 0x2E: dialog callback -> func_808006CC. 0x30: dialog number query (target score, time, best score per mode via func_800D211C 0x8A-0x8C, winner +0xC1, player score +0x10). 0x3D(-1): spawns a light in every free slot (func_808004E4).",
+   "module": "bt_game::subsystems::minigame::dodgems",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Branches on message 0xB/0xE/0x2E/0x30/0x3D/0x49; jtbl_80804B4C indexed by dialog id 0x10D4..0x10FC; func_800DA9E4(mode+0x419,1) first-time test, func_800D395C (Replay mode), _capod_entrypoint_13/17, func_800A54F8(0), func_808005CC/808008EC per-mode constants, func_800D211C(0x8A..0x8C) records.",
+   "porting_note": "Partial in experten has the right cases but scrambled control flow (0x49 fallthrough, 0x3D loop). Port as a match on a Message enum; the 0x30 'text number provider' becomes a dialog-argument callback."
+  },
+  {
+   "function": "func_80802D04_chdodgemcontrol",
+   "tu": "overlays/ch/dodgemcontrol.c",
+   "what": "Dodgem car update. It counts down the bump timer (+0x1C). While speed > 10 it keeps an engine loop sound whose volume/pitch follow speed (func_800F11E4 against the per-mode max speed), with a ~1% per frame horn/beep (func_8010D930 slot 8). For the car the player sits in (unk64_20) it updates the player's seat (func_80800044). Then it switches on state: 2 = AI driving (seek target func_8080476C, accelerate to the mode's max, front/side avoidance func_8080349C/808037C8/80803200), 3 = stick-driven (_subaddiejoy_entrypoint_2 sets target yaw, accelerate by stick), 4 = braking (speed *= 0.8), 5..7 = result reactions with sound cues, ending in the idle anim (func_8080422C(...,4)). States 2 and 3 run the drive physics func_80802180 and animation func_808028E4.",
+   "module": "bt_game::subsystems::minigame::dodgems::car",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80804C9C (states 2..7); func_8080460C/8080458C (max speed/accel), func_800F11E4 + _subaddieaudioloop_entrypoint_4(D_80804D10), func_800C31DC/func_800C3058 (sfx pitch/volume), func_800DC0C0()<0.01 -> func_8010D930(8,..,D_80804DA4); actor+0x64 bit 20 -> func_80800044; _subaddiejoy_entrypoint_2(this,yaw,&mag); func_80802180, func_808028E4; anim sound cues via func_80101E14/func_80101E4C + _subaddieaudioquick_entrypoint_2 with D_80804D48/5C/74/8C and frame lists D_80804F74/84/94.",
+   "porting_note": "Both partials are far off: wrong field offsets, and the state switch is mislabelled. Write it fresh from the asm. The 'stick-driven' state is also used by multiplayer cars (one controller per car)."
+  },
+  {
+   "function": "func_8080349C_chdodgemcontrol",
+   "tu": "overlays/ch/dodgemcontrol.c",
+   "what": "AI front avoidance for a car: for each other car (skipped while the evade timer +0x10 runs or if it is the current target), it probes two points 325 units ahead at yaw +/-20 degrees; if another car is within 150 units of a probe, it sets the evade timer to 1, steers 65 degrees away (unk54 = yaw -/+ 65), brakes by 2*accel when faster than 25% of max, and sets the 0.25 s timer +0x14.",
+   "module": "bt_game::subsystems::minigame::dodgems::car",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Loop over the controller's car count +0xC2 via func_80106790(unk3C)/func_8080000C; func_800EEB9C(yaw+-20, 325) + func_800EF04C, func_800F0064(probe,150,other pos); constants 65/0.25/2.0; func_8080460C/8080458C per-mode speed tables. It is the forward twin of func_80803200 (rear probes at +-145 degrees).",
+   "porting_note": "Partials are unusable (wrong loop bounds/fields). It is a small pure function of car state, so unit-test it together with func_80803200 and func_808037C8 as one AiAvoidance step."
+  },
+  {
+   "function": "func_808038AC_chdragonbrothers",
+   "tu": "overlays/ch/dragonbrothers.c",
+   "what": "Arena pod update. It sets the pod's two collision-enable bits (+0x65 bits 0x01/0x10) from its height relative to home y (+0x1C: below -450 / -310). The state machine follows the boss block's per-pod command byte (boss_data[pod_index]: 0 = lowered, 1 = raised, 2 = hidden): it rises to home height with easing and a loop sound (state 2), idles (3/4), hit by the player's egg (state 5: at 50% of the anim, if loaded, it sends a deferred message 0x3D(egg type) to itself, which spawns the large egg shot via func_80803DC4), lowers to -310 (8) or hides to -450 (9), with a loop sound while moving.",
+   "module": "bt_game::actors::bosses::dragon_brothers::arena_pod",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80805320 (states 1..9); boss block via func_80100094(func_80106790(unk3C),0) indexed by unk76>>7 (pod index unk74_7 set in func_80803574); height checks 450/310/40/75/150 against +0x1C; func_808036EC(this,2/3/4/6/8/9) state setter; func_80101DDC anim done, func_80101E14(0.5) + actor+0x7C bit -> func_80108B04(this, unk79_4) (deferred 0x3D -> func_80803DC4 spawns actor 0x37A); _subaddieaudioloop_entrypoint_4(D_808053A0).",
+   "porting_note": "nonmatchings partial is close in logic. It has one constant slip: state 9 compares against home-450-150, then 1+1.5*dt, so check the order against the asm. Pod height states become an enum PodCommand {Lowered, Raised, Hidden} read from the shared boss arena state."
+  },
+  {
+   "function": "func_80800394_chdrips",
+   "tu": "overlays/ch/drips.c",
+   "what": "Drip emitter init. Without a zone (actor+0x70>>25 == 0) it deletes itself. The placement value in unk76>>7 encodes the drip count: values <= 50 default to 60, then 50 is subtracted. It allocates count*0x14 bytes. For each drip point it picks a random volume of its zone (func_800CC5F4/func_800CC63C), places the point at a random angle and radius inside that volume, probes down for the floor (_subaddie3d_entrypoint_0, falls back to the volume's y) and for water (_subaddie3d_entrypoint_1, falls back to floor-50), and stores the landing height (+0xC) and a lands-in-water byte (+0x10).",
+   "module": "bt_game::subsystems::effects::water_drips",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800FFA88(delete); func_80100074(this,0,count*0x14); zone_bounds func_800CC5F4(zone-1) count and func_800CC63C(zone-1, func_800DC128(0,n)); func_800DC178(0,359) angle, func_800DC178(0,volume radius s16 +0xC); func_800EEB9C + func_800EF04C; probes with -5000 range (R_8080060C); compare floor vs water height.",
+   "porting_note": "Experten partial is close; it misreads the count clamp (sets 60 when < 51) and the floor-probe fallback. Rust: DripEmitter::new(zone, count) -> Vec<DripPoint{pos, land_y, in_water}>; the probes go through the world-query trait (Q-3)."
+  },
+  {
+   "function": "func_80800044_chdumbwaiterlift",
+   "tu": "overlays/ch/dumbwaiterlift.c",
+   "what": "Lift update. It keeps the motor loop sound while moving (states 2/6, or while a sound handle is held), then switches on state: 1 = wait for the player at the door and test the form (func_80800770); 2 = arrival: move from start to end over 3 s (lerp actor+0x28 -> +0x18), then play the stop sound, return to state 1 and release the camera (_capod_entrypoint_22); 3 = open the floor menu (func_80800804); 4 = run the menu (_gcnewoption_entrypoint_0); 5 = menu cancelled: close it, back to 1; 6 = departure: move 150 units over 3 s, then set the arrival flag of the current floor and warp to the chosen floor's {map, entrance} (_gcgoto_entrypoint_1).",
+   "module": "bt_game::interactables::dumbwaiter_lift",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80800BA0 (states 1..6); func_800D9078(&unk58) countdown, func_800F10B4(t,0,3,1,0) progress + func_800EFE50 lerp; _subaddieaudioloop_entrypoint_4(D_80800C30), _subaddieaudioquick_entrypoint_2(D_80800C40); _subaddieDll_entrypoint_4; func_800DA544(D_80800BC4[floor*8]) = set flag of the floor row; _gcgoto_entrypoint_1(D_80800BC0[unk6C_0].map, .entrance).",
+   "porting_note": "Experten partial is essentially correct (wrong float immediates passed as ints). The table row is {s16 map, s16 entrance, s16 flag, u8 camera node, u8 menu text}, not {map, flag, sound}."
+  },
+  {
+   "function": "func_8080031C_cheel",
+   "tu": "overlays/ch/eel.c",
+   "what": "Eel main update. (1) Body wave: if the model has bone overrides, it eases a 'swimming' blend (block[0], toward 1 while unk64_20 is set) and bends 10 bones from a 9-entry history of yaw/pitch deltas (the 6x9 motion buffer), so the body follows the head. (2) State machine 1..9: 1 = wander inside its zone (turn back at the zone edge -> 2, player detected -> 3, cruise speed 1000*scale); 2/4 = return toward the home point (func_80801120 + yaw/pitch to target); 3 = chase the player with random yaw jitter (lose -> 1, zone edge -> 4); 5 = the Submarine variant of the chase (shorter timer); 6/7 = stunned; 8 = hit anim, then back; 9 = death anim, then respawn (func_80107070(this,1)) or delete. In states 1 and 3, when the actor is joystick-controlled (actor+0x64 bit 0x20), the stick from _subaddiejoy_entrypoint_9 drives yaw and speed (min 250*scale) instead of the AI.",
+   "module": "bt_game::actors::enemies::electric_eel",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_8010262C(model,10) bone override set + func_800E0AF0/func_800E0AFC x10 (bt_render::model bone_transform_list), func_800F1DCC/func_800136E4 angle deltas *0.25; jtbl_808014F0 (9 states); func_8080020C zone-ahead test, func_8010C500 / func_8010CE28 (actor_player_sensing), func_808002A0 facing test, func_80800168 anim speed, func_80800D60 sparks each state, func_80801200 state set; func_80101DDC anim end -> func_80107070 (actor_respawn) / func_800FFAB0; actor+0x64<<2 sign bit -> _subaddiejoy_entrypoint_9(this,&unk54,3).",
+   "porting_note": "Both partials only give the structure; write it from the asm. Keep the AI and the joystick branch apart: the joystick branch is the possession hook (see TU note). The bone-bend part needs a render-side 'bone override' API (bt_render::model) and should be a small EelBody component."
+  },
+  {
+   "function": "func_80800A4C_chevilspirit",
+   "tu": "overlays/ch/evilspirit.c",
+   "what": "Draws one radar blip. It takes the XZ offset of the given actor from the player, and only for actors within 2000 units: alpha 255 fades to 0 between 1600 and 2000, the angle is taken relative to the camera yaw, radius = distance*0.025 px, and the blip goes to func_80800BFC at radar centre + (-sin, -cos)*radius with the given colour.",
+   "module": "bt_game::actors::enemies::evil_spirit",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800EFB24 (vec sub), threshold 4e6 (R_80802198), sqrtf, func_80013B70 (atan2) - camera yaw arg, func_800136E4 normalise, func_800F10B4(d,1600,2000,255,0), scale 0.025 (R_8080219C), func_800137F4/func_80013788 (sin/cos), func_80800BFC. Called from func_808007B4 for itself, its host and every possessed actor.",
+   "porting_note": "Pure screen-space HUD maths; port as fn radar_blip(offset, cam_yaw) -> Option<(dx,dy,alpha)>. It is the same pattern as sc/radar.c (multiplayer_fps::radar, same sprite routine func_800E30E0), so share a small radar-drawing helper in subsystems::ui."
+  },
+  {
+   "function": "func_80800E20_chevilspirit",
+   "tu": "overlays/ch/evilspirit.c",
+   "what": "Draws the radar centre marker: a '+' made of two filled texture rectangles (8x2 and 2x8 px, alpha from actor+0x9B), skipped in states 1..3 (intro/talk states).",
+   "module": "bt_game::actors::enemies::evil_spirit",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "Raw GBI: E7 pipe sync, F8 fog colour (alpha = actor+0x9B*0.5), E4 texture rect x2 with E1/F1 halves, centre from param_2 (screen pos) & 0xFFFC; state test actor+0x72>>10 in {1,2,3}.",
+   "porting_note": "Leaf draw code, no calls. In Rust it is two quads in the HUD pass (no raw GBI); it goes with the radar helper next to func_808007B4/func_80800BFC."
+  },
+  {
+   "function": "func_80800F8C_chevilspirit",
+   "tu": "overlays/ch/evilspirit.c",
+   "what": "Possession-mode gate: returns 1 only in game mode 1 (func_800D3934) and when the current map is not the single entry of the exclusion table D_808022E0. Init then registers the actor with su/baddie/Dll and enables it (func_8010A828(9)).",
+   "module": "bt_game::actors::enemies::evil_spirit",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800EA05C (map id), func_800D3934 (D_8012B3F2 == 1, 1EAD060), loop over D_808022E0..D_808022E2 (1 u16 entry). Caller func_8080000C (init).",
+   "porting_note": "Trivial. The exclusion map id is in data only. In Rust it is a GameMode::Possession check plus a const map list."
+  },
+  {
+   "function": "func_8080104C_chevilspirit",
+   "tu": "overlays/ch/evilspirit.c",
+   "what": "Host search: scans the cube-grid props around the player (cubes from func_800BE444) for actor markers whose actor is possessable (actor+0x64 bit 0x01) and not respawning (func_801072A8). Within one cube size of the player it returns the nearest one's marker. If asked (param_1), it also fills the candidate list (+0xC, count at +8) and insertion-sorts it by marker field +0x1A>>5.",
+   "module": "bt_game::actors::enemies::evil_spirit",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_8010D254 (player pos), func_800BE444 / func_800E9E88 / func_800E9EB4 (cube list, prop begin/end in 1EA6B20), prop flag +8 bit 1, marker +0x18 bit 1, actor+0x64 & 1, func_801072A8, func_800EEB40 vs func_800BDC5C()^2 (cube size from 1EAC810), FLT_MAX start (R_808021A0). Callers func_808012CC (idle) and func_80801684.",
+   "porting_note": "Experten partial is close; it misses the return value (the marker of the best candidate is loaded in the delay slot). Use world::spatial's nearest-prop query instead of walking cubes by hand."
+  },
+  {
+   "function": "func_80801684_chevilspirit",
+   "tu": "overlays/ch/evilspirit.c",
+   "what": "Per-frame host switching while possessing (state 6). It refreshes the sorted candidate list (func_8080104C(this,1)), clears the link if the host is gone, and keeps the selection index +0xA on the current host. When controller 1 (player 2) presses button 2 and there are at least 2 candidates, it hops to the next candidate (func_80801988). Otherwise it emits particle sparkles (sprite 0x9DE) on every other candidate.",
+   "module": "bt_game::actors::enemies::evil_spirit",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_8080104C(this,1); _subaddielink_entrypoint_4/_0 (weak link to host); list at block+0xC with count +8 and index +0xA; func_80016B54(1,2) (core1 pad edge for controller index 1); func_80801988 (possess: sets host byte +0x64 bit 0x20 and controller bits = 1, sends message 1); func_80801B00(this, host, 0x9DE) volume particles.",
+   "porting_note": "Experten partial is wrong (loop shape and button test missing). This is gameplay input for the second player, so route it through bt_input for controller 1 and not through a raw pad read."
+  },
+  {
+   "function": "func_8080067C_chexploder",
+   "tu": "overlays/ch/exploder.c",
+   "what": "Debris impact sound on a bounce. At most once per 0.1 s (timer +0x5C) and only if a sound set is chosen (+0x12, 1-based index into the 10-byte table D_80801B28 {sfx, volume, pitch min, pitch max, pitch drop}) and not muted after the first hit (+0x56), it plays the impact sfx through the pooled channels (slot 7). Pitch is random within the table range and lowered by the drop value per bounce of that piece; volume is the table volume - 4000*(bounces-1). Option bit 0x100 means only the first impact plays a sound. Then it resets the timer.",
+   "module": "bt_game::subsystems::effects::exploder",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80100094(this,0) block; R_80801AC8 = 0.1; table D_80801B28[(+0x12)-1] with s16 fields /256 (0x3B800000); func_800DC178 random pitch, func_800C4B7C/func_800C4B64/func_800C4B70 set sfx id/pitch/volume (volume - 4000*(bounces-1)), func_8010D930(7, actor+0x70&1, pos, D_80801BA0) (sfx_channel_pool); +0x54 & 0x100 -> +0x56 = 1. Caller func_808002FC (piece physics).",
+   "porting_note": "Experten partial is nearly a match (unsigned-byte float conversion shown explicitly). Rust: ImpactSound { set: Option<u8>, once: bool, last: f32 } on the Exploder."
+  },
+  {
+   "function": "func_80800AC8_chexploder",
+   "tu": "overlays/ch/exploder.c",
+   "what": "Builds the pieces from the source actor's current animated pose. It computes the bone matrices of the copied model with the source's anim pose (func_8008C238/C200 around func_8008AEDC), allocates one 0x3C-byte piece per bone (func_800AE124 count), places each piece at its posed bone position (func_800AE630 + scale), and gives it an outward velocity of 1000 from the explosion centre. Piece flags come from options 0x10/0x20 and the bone type (type 3 = may stay, bit 0x40).",
+   "module": "bt_game::subsystems::effects::exploder",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80104248(source) anim ctrl, func_8008AEDC/func_8008C238/func_8008C200 (anim pose), func_800AE124 / func_800AE080 / func_800AE630 / func_800ADE50 (anim_mtx_list, bt_render::model), func_80100074(this,1,n*0x3C), func_800F18FC + func_800EEBF0(...,1000.0f), _dbskeleton_entrypoint_4 (bone type), func_800EFD24 clears. Selected in chexploder_entrypoint_1/2 when the source has an anim controller.",
+   "porting_note": "Not 'split by bones vs mesh' as assumed: both variants make one piece per bone. This one uses the live animated pose. The experten partial has the right skeleton but a lost loop counter. Port with func_80800D7C as one fn build_pieces(model, pose: Option<&Pose>)."
+  },
+  {
+   "function": "func_80800D7C_chexploder",
+   "tu": "overlays/ch/exploder.c",
+   "what": "Builds the pieces from the model's rest-pose skeleton (no animation). It takes the bone count of the model's skeleton (_dbskeleton_entrypoint_0), allocates one piece per bone, places each at its skeleton bone position (_dbskeleton_entrypoint_2), stores the bone type, gives it a velocity of 1000 away from the explosion centre, and sets the flags from options 0x10/0x20. It also clears the exploder's own rotation.",
+   "module": "bt_game::subsystems::effects::exploder",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800B27E0(func_801039E4(model)) skeleton, _dbskeleton_entrypoint_0/2/4 (db skeleton file parts, bt_assets::model), func_80100074(this,1,n*0x3C), func_800EE780 + func_800F18FC + func_800EEBF0(...,1000.0f), +0x5C = 1e10, func_800EFD24(this+0x44).",
+   "porting_note": "Experten partial is close. It is the static twin of func_80800AC8, so merge them."
+  },
+  {
+   "function": "chexploder_entrypoint_2",
+   "tu": "overlays/ch/exploder.c",
+   "what": "Public API: spawns an exploder (actor 0x1FF) for an explicit model id at an explicit position (packed s16 x,y,z), with yaw and scale, optionally tied to a source actor. With a source it asks for the explosion centre (message 0x8D, else the spawn position) and sends message 0x90 (model id) to the source afterwards. It uses the animated-pose split only with option 0x80 and a source with an anim controller, otherwise the rest-pose split, then applies velocities (func_80800F74) and the options (shake/rumble/delete source, func_808010E0).",
+   "module": "bt_game::subsystems::effects::exploder",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_80108474(0x1FF, s16 pos, yaw) spawn; func_80106790(source) if non-null; func_8010108C(source,0x8D,model) + func_80101038 centre; block +0x14 = model id, +0x16 = 0, +0x54 = options; func_80108944 (copy from source), func_80103140 (set model), func_80801188, func_80800A18 defaults; option 0x80 + func_80104248 -> func_80800AC8 else func_80800D7C; func_8010108C(source,0x90,model); func_80800F74, func_808010E0.",
+   "porting_note": "Experten partial is close (volatile args). This is the 'spawn by model id' sibling of entrypoint_1 (which copies the source's own model). Rust: Exploder::spawn(ExploderSource::Model{id,pos,yaw,scale}, Option<ActorRef>, opts)."
+  },
+  {
+   "function": "func_80800AB8_chfactorybattery",
+   "tu": "overlays/ch/factory/battery.c",
+   "what": "Battery update, a state machine on unk70_10: 1/9 = sparking under the shared spark loop, then a timer to 6/8; 3/4 = riding in the Taxi Pack until delivered (-> 5) or unloaded (-> 6); 6 = loose: when the player is near it runs away from the player along its zone route (yaw away from the player, clamped to +-90 degrees of the zone direction), otherwise it wanders the route, with the speed curve from the anim; 7/10 = short timers; 8 = possessed: the stick (_subaddiejoy_entrypoint_3, 600 * magnitude) drives it, a held button makes it spark (+0x65 bit 0x10, random spark colour unk79_4); 5/13 = delivered/placed: touching the player sends message 0x3E (shock). Every frame it then updates player push-out, sounds, spark colour, light and the taxi registry.",
+   "module": "bt_game::interactables::battery",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80801924; _subaddiefx_entrypoint_0 (shared loop sfx), func_800D90A4 timers; _subaddietaxi_entrypoint_1/5/9/11 (taxi_pack); route _subaddierouteDll_entrypoint_4/5/6/7 with func_800F3780(anim t, D_80801B88, 4); func_8010C500 + func_8010CD50(this,player)-180 + func_800CC63C zone yaw clamp; _subaddiejoy_entrypoint_6(this,1) and _subaddiejoy_entrypoint_3 in state 8 (entered on message 1 = possess, see func_80801040); func_8010C9FC touch -> func_8010108C(this,0x3E); tail calls func_808009C8/80800948/808008C8/80800760.",
+   "porting_note": "Experten partial has most states right but drops the 5/13 fallthrough and some bit names. The state-8 joystick branch is the possession hook (message 1 = possess, 2 = release/respawn), so keep it behind the shared Possessable interface."
+  },
+  {
+   "function": "func_808008F0_chfactorycrusher",
+   "tu": "overlays/ch/factory/crusher.c",
+   "what": "While the walls close on a caught player, it clamps the player's Z between the two wall halves: below the partner's Z it snaps to the partner, above this wall's Z it snaps to this wall. So the player is pushed along by the closing walls.",
+   "module": "bt_game::interactables::wall_crusher",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "func_800F54E4 (player), func_80800898 (partner via unk3C), func_800F5A00 (get player pos), compares +0xC of both walls with pos[2], func_800F8418 (set player pos). Called from the wall update state 2 when unk64_20 (player caught) is set.",
+   "porting_note": "Trivial. It is not a squash check (the squash/eject is func_80800800). With one Crusher entity holding both bodies it becomes a clamp of the player's z between the two body positions."
+  },
+  {
+   "function": "func_808003DC_chfactorydrums",
+   "tu": "overlays/ch/factory/drums.c",
+   "what": "Oil-drum update. It does player push-out unless dead, then a state machine: 1 = dormant, wakes when its timer fires, the player is sensed and no other drum attacks from the same side (func_80800130); 2 = wake-up anim, then roll; 3 = roll toward the player along the zone route with an eased speed, roll sound cues and an anim speed tied to speed (lose the player -> 4); 4 = back to sleep; 5 = attack: a loop sound pitched by the anim, and at 50% it sends a deferred message 0x3D to itself (spawns actor 0x3FF), then roll or sleep; 6 = destroyed: three particle bursts (sprites 0x88C/0x88D/0x88B, death callbacks entrypoint_0/1 by variant), a sound and a shockwave ring; the normal variant may spawn 0x3FF (zone cap func_80800000); then 7 = respawn (func_80107070(this,3)). When possessed (actor+0x64 bit 0x20) states 1..3 are stick-driven (_subaddiejoy_entrypoint_3, 600 * magnitude).",
+   "module": "bt_game::actors::enemies::oil_drum",
+   "same_as_current": true,
+   "confidence": "high",
+   "evidence": "jtbl_80800F70; func_8010C93C push-out; func_8010C500/func_80800130/func_80800000 (spawn director), func_80800CD0 state set; _subaddierouteDll_entrypoint_4/5/7, func_8010CD50 yaw to player, func_800F15F8 speed approach, func_800F3780(anim t,D_808010B0,6), func_8010C3A8, func_801026CC; func_80101E14(0.5) -> func_80108B04(this,0) (deferred 0x3D -> func_80800D90 spawns 0x3FF); func_800B53A4/func_800BABB8/func_800BA670(0x88B..0x88D)/func_800BA544(entrypoint_0/1)/func_800BBCB8 (particles, ring); variant unk74_7==0x32 (model 0x7D0); _subaddiejoy_entrypoint_3 under the 0x64 bit.",
+   "porting_note": "nonmatchings partial is close in logic (it is the best reading aid). Possession branches in states 1-3 go behind the Possessable interface; the 0x3FF cap logic stays in the spawn director."
+  }
+ ],
+ "tu_updates": [
+  {
+   "tu": "overlays/ch/dodgemcontrol.c",
+   "confidence": "high",
+   "open_questions": "The ActorInfo data for the target light (D_80804EDC) and the car (D_80804FAC) was not checked against the spawned ids 0x37F and 0x305; they are assumed to match. The sound categories of func_8010D930 (slots 1/4/5/8) are not named.",
+   "note": "All five asm functions are confirmed where they were placed. func_8080010C is the controller update and func_80800938 its message handler (light spawn on deferred message 0x3D, intro camera on 0x49, dialog number queries on 0x30). func_808004E4 spawns a target light (actor 0x37F) into a free slot. func_80802D04 is the car update (states 2 AI, 3 stick, 4 brake, 5-7 reactions), and func_8080349C is the forward avoidance probe. That func_80802D04 calls func_80800044 also confirms the player-seat helper belongs to the car. Confidence goes up to high."
+  },
+  {
+   "tu": "overlays/ch/dragonbrothers.c",
+   "summary": "The Hailfire Peaks dragon-brother bosses Chilli Billi (fire, map 0x12B) and Chilly Willy (ice, map 0x12C), sharing one TU. It holds five actor kinds: the dragon itself (intro, attack and hurt state machine, camera, music, defeat and the HFP jiggy after both are beaten), four egg-launcher pods around the arena (they rise out of the floor and sink again on the dragon's per-pod command; a player egg fired into a raised pod makes it launch a large egg of that type at the dragon), the dragon's fire/ice ball, the large egg projectile with egg-type trails that hits the dragon, and a platform that sinks and rises in step with the dragon's phases.",
+   "open_questions": "The part names (arena_pod, platform) are descriptive guesses; the platform may be the dragon's lava/ice column. The pod 'loaded' bit (actor+0x7C) that gates the launch is not named.",
+   "note": "func_808038AC is the pod update, as assumed. It moves the pod between home, -310 and -450 according to the boss block byte per pod, and launches the large egg through a deferred message 0x3D to itself (handled by func_80803DC4). This settles who feeds which eggs: the player's eggs go into the pods, and the pods fire at the dragon."
+  },
+  {
+   "tu": "overlays/ch/drips.c",
+   "confidence": "high",
+   "open_questions": "Which maps place this actor is not known from the code (no map check). The meaning of the default count 60 vs placement values > 50 should be confirmed against the setup data.",
+   "note": "func_80800394 is the init, as assumed. It deletes itself without a zone, decodes the drip count (placement value - 50, default 10), and scatters the points randomly inside the zone volumes with floor/water probes (su/baddie/3d). All functions are now known, so confidence goes up to high."
+  },
+  {
+   "tu": "overlays/ch/dumbwaiterlift.c",
+   "summary": "The Grunty Industries dumbwaiter lift: a lift between five floors that only the washing machine may use (otherwise Mr. Tannoy refuses), with a floor-selection menu (gc/newoption) and a camera pod shot. On departure it moves 150 units over 3 s, sets the current floor's flag and warps to the chosen floor's map and entrance; on arrival it places the player in the lift and moves it into place. The floor table rows are {map, entrance, flag, camera node, menu text}.",
+   "open_questions": "The map ids of the five floors are in the data table D_80800BC0 only; GI is inferred from Mr. Tannoy and the washing-machine check.",
+   "note": "func_80800044 is the lift update (states 1-6: wait/test, arrival move, open menu, run menu, cancel, departure move + warp). The floor table layout was wrong in the rust_notes: it is {s16 map, s16 entrance, s16 flag, u8 camera, u8 text}, with no sound field."
+  },
+  {
+   "tu": "overlays/ch/eel.c",
+   "summary": "An electric eel enemy that swims around a home point inside its water zone (wander, return home, chase the player), with a procedural body wave on 10 bones, periodic electrification (spark beams between two bones, light glow, loop sound), and contact damage; it reacts differently to the Submarine form (transformation 0xC), can be stunned or killed by hits (0x3F/0x40) and respawns through the actor respawn system. It is also a possessable host: when joystick-controlled (actor+0x64 bit 0x20) the stick steers it, and it answers the attach-point query 0x97.",
+   "confidence": "medium",
+   "open_questions": "World assignment rests on the Submarine check only; the eel may also appear elsewhere (no map id checked). The bone-override API (func_8010262C/func_800E0AFC) needs a bt_render::model equivalent.",
+   "note": "func_8080031C is the main update: body-wave bone bending plus the 9-state AI. Its joystick branch and the 0x97 handler in func_80801330 show the eel takes part in the game-mode-1 possession scheme (see ch/evilspirit.c)."
+  },
+  {
+   "tu": "overlays/ch/evilspirit.c",
+   "summary": "Evil spirit (probably actor 0x153): the player-2 avatar of a possession mode. su/autobaddies spawns it on every map in game mode 1 (and always in Spiral Mountain), setting flag 0x6A7, which the spirit clears when it leaves. It floats near player 1, finds possessable enemies within one cube of player 1 (actor+0x64 bit 0x01), and possesses one (weak link, sets the host's joystick bit 0x20 and controller index 1, sends message 1; message 0x46 asks whether it may let go, message 2 releases). It rides the host at the host's 0x97 attach point, and player 2's controller button cycles between candidate hosts with sparkle particles on the others. It draws a radar HUD (sprite 0xB81, blips for itself, its host and all possessed actors, within 2000 units, relative to the camera yaw) and keeps a point light. In Spiral Mountain it has a one-time scripted introduction (dialogs 0x15C5/0x15CB, flag 0xCA) and, outside the mode, a taunting variant (0x15C6-0x15C9) that disappears after the Tower of Tragedy is finished; in the Digger Tunnel a first-sight dialog 0x15CA sets flag 0x38.",
+   "confidence": "medium",
+   "open_questions": "Is game mode 1 (D_8012B3F2 == 1, func_800D3934) really a selectable, perhaps unused, two-player possession mode? Only su/autobaddies and this TU test it. That the spirit is actor 0x153 rests on the flag 0x6A7 handshake (the ActorInfo data was not available). The single excluded map in D_808022E0, the 2-entry light-map table D_808022E4 and the level test func_800EA068(16) are not resolved. The TU should probably move from actors::enemies to a module for that mode (proposal: bt_game::session::possession::evil_spirit, with the host protocol in bt_game::actors::framework::kit::possession); this is left to the integrator.",
+   "note": "All five asm functions stay in this TU. func_80800A4C/func_80800E20 are radar drawing (blip, centre cross), func_80800F8C is the game-mode-1 gate, func_8080104C the host search, and func_80801684 the player-2 host switching. Together with func_80801988/80801840/80801458 they show the actor is not an ordinary enemy: it possesses enemies for the second controller. ch/eel.c, ch/factory/drums.c and ch/factory/battery.c contain the host side (joystick bit, message 1/2, 0x97 attach point). ARCHITECTURE \u00a74.18 only explains modes 2 and 3 and should add mode 1. A shared 'Possessable' interface in framework::kit (with su/baddie/joy) is needed."
+  },
+  {
+   "tu": "overlays/ch/exploder.c",
+   "summary": "The generic 'exploder' (shatter) actor 0x1FF: it takes a model (copied from a source actor, entrypoint_1, or given by id and position, entrypoint_2), makes one debris piece per bone (from the source's current animated pose if it has an anim controller, otherwise from the skeleton's rest pose), throws them outward with random spin and speed, lets them bounce off map collision with dust particles and impact sounds, and fades them out; options do camera shake, rumble, delete the source actor and limit impact sounds. Its 16 entrypoints are the API that about 56 other actors use to break walls, doors, crates, bosses' parts etc.",
+   "open_questions": "Q-3 applies: piece physics needs map collision queries, so the module needs a world-query trait if it moves to bt_render. The impact sound table D_80801B28 entries are not named.",
+   "note": "The four asm functions are confirmed: func_8080067C is the bounce impact sound (rate-limited, pitch lowered per bounce), func_80800AC8 / func_80800D7C build the pieces per bone from the animated pose vs the rest-pose skeleton (not 'bones vs mesh'), and chexploder_entrypoint_2 spawns an exploder for an explicit model id at a position."
+  },
+  {
+   "tu": "overlays/ch/factory/battery.c",
+   "summary": "Grunty Industries batteries and battery doors: the battery is a carriable item (Taxi Pack passenger) that must be brought to its floor's door; while loose it flees from the player along its zone route and sparks, and it can be possessed in game mode 1 (stick-driven, sparks on a button). The door (built with chdoor/doormake) opens once the floor's battery flag is set and has Mr Tannoy-style hint dialogs. Battery placement per floor is a map-id table (floors 1-4).",
+   "open_questions": "Why there are two door actor infos (entrypoint_1 and _2) is not clear; both share the same callbacks or one is a variant. func_80800558 lacks its return statement (matching artefact) - take the value from func_800DA298.",
+   "note": "func_80800AB8 is the battery update (sparking, taxi ride/delivery, fleeing along the route, possessed state 8, touch shock). State 8 is entered on message 1 and message 2 triggers a respawn, which is the possession protocol of ch/evilspirit.c."
+  },
+  {
+   "tu": "overlays/ch/factory/crusher.c",
+   "open_questions": "The map id of the corridor is not checked in code (GI by directory and flag name).",
+   "note": "func_808008F0 is not the squash check (that is func_80800800). It clamps the caught player's Z between the two closing wall halves. All functions are now known."
+  },
+  {
+   "tu": "overlays/ch/factory/drums.c",
+   "summary": "Grunty Industries oil-drum enemies: drums that wake up when the player comes close (random 3-5 s checks, limited by a cap of active drums in the same zone and a 'not from the same side' rule), roll along a zone route toward the player, attack (spawning actor 0x3FF at the anim midpoint via a deferred message 0x3D), get knocked by hits (0x3E/0x3F), break apart on 0x40 with particle bursts and a shockwave, and respawn. They are possessable hosts in game mode 1 (stick-driven when actor+0x64 bit 0x20 is set; message 1 possess, 2 release; 0x97 attach point).",
+   "open_questions": "Actor 0x3FF (spawned by the attack and on death of the normal variant) is not identified (maybe a toxic puddle or slime). Variant unk74_7 == 0x32 uses model 0x7D0 and different death particles; what it is in game is unknown.",
+   "note": "func_808003DC is the main update (dormant, wake, roll, sleep, attack, destroyed, respawn), with joystick branches for possession. The 'roll/hop' behaviour that was assumed is now read from the asm."
+  }
+ ]
+}

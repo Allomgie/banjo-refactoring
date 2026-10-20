@@ -1,0 +1,734 @@
+[
+ {
+  "tu": "overlays/su/coaster/fly.c",
+  "summary": "Shared flying-baddie behaviour ('coaster fly'): a 16-state machine for flying enemies that patrol a route at a floor-relative height, notice and chase the player, swoop-attack, return to their home point, get knocked down by eggs (falling with gravity), and die/fade. It also has a joystick-driven branch, a message handler and the per-kind speed/sound tables from flydata.",
+  "suggested_name": "flyer",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::ai::flyer",
+    "functions": "all",
+    "what": "flying enemy state machine (patrol/chase/swoop/return/knocked-down/die), hit callbacks, message handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ch/digger/fly, ch/fire/imp, ch/lilterry, ch/zubba (entrypoint_1 = init, 3 = update, 5 = local-data getter). Uses su/baddie/routeDll (route follow), su/chase (chase target), su/baddie/joy (stick input), su/baddie/fade, su/expression (face), su/egg + su/eggmisc (egg knock-back in func_80800FA8), flydata tables; core2 locomotion func_8010B990 (1EE4270), perception func_8010C500/func_8010C9B0 (1EE5DF0), floor raycast func_800BEF00 (1E97EF0), zone check func_800CC338 (1EA5180). Message ids 1/2/0x29/0x2A/0x38/0x4D/0x8F/0x94/0x95. No map id checks.",
+  "merge_with": [
+   "overlays/su/coaster/flydata.c",
+   "overlays/su/coaster.c",
+   "overlays/su/baddie/routeDll.c"
+  ],
+  "rust_notes": "States in unk70_10 -> enum FlyerState {Idle, Turn, Patrol, Chase, Attack, Swoop, Climb, Return, Land, Hurt, Knocked, Grounded, Dead...}; func_808014AC is the enter() of each state. Implement as a reusable behaviour struct that the four flying actor kinds parameterise (FlyerKind index into flydata). Message handler -> match on the actor Message enum with return values instead of the func_80101074 mailbox (see 4.3). Speed lerps are frame-time scaled (func_80107C00/func_800D8FF8) and must keep that.",
+  "asm_only_functions": [
+   "func_80801108_sucoasterfly",
+   "func_80801CD0_sucoasterfly"
+  ],
+  "new_module_reason": "The su/coaster* and su/baddie/* overlays are a shared enemy-behaviour library used by many ch actors (the ch results call them 'the shared walking/flying baddie AI'). ARCHITECTURE.md has no home for it; Q-6 asks whether an `ai` module is needed. This puts the reusable behaviours in actors::enemies::ai (perception queries of core2/1EE5DF0 stay in actors::framework).",
+  "open_questions": "func_80801108 (asm only, between the egg-hit callback func_80800FA8 and the state setter) is probably another collision/hit callback or the draw hook; func_80801CD0 (asm only) is called from func_80801C44 when an anim frame threshold from the flydata entry is crossed, so it most likely plays the per-state sound/effect of that entry. The joystick branch (actor+0x64 bit 29, su/baddie/joy) - is it debug-only or used by a game mode?"
+ },
+ {
+  "tu": "overlays/su/coaster/flydata.c",
+  "summary": "Data tables for the shared flying-baddie behaviour: maps the actor id to one of 5 flyer kinds and returns per-kind records (anim/sound entries, idle/patrol durations), a per-kind message-0x38 reply table, and per-kind patrol, chase and swoop speeds (250-400, 600-1200).",
+  "suggested_name": "flyer_kinds",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::ai::flyer",
+    "functions": "all",
+    "what": "FlyerKind table (5 kinds: speeds, records, reply tables)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller is overlays/su/coaster/fly.c (entrypoints 0-5). entrypoint_0 compares the actor id (marker+0x24 >> 22) against D_80800290[5].id; entrypoints 3/4/5 are switch tables with speeds 300/250/250/300/300, 400/300/300/400/400, 800/600/600/1200/1000.",
+  "merge_with": [
+   "overlays/su/coaster/fly.c"
+  ],
+  "rust_notes": "Pure data: one `const FLYER_KINDS: [FlyerKind; 5]` with id, speeds and the record array, in the same Rust file as the flyer behaviour. The default 0 / NULL branches become Option.",
+  "asm_only_functions": [],
+  "new_module_reason": "The su/coaster* and su/baddie/* overlays are a shared enemy-behaviour library used by many ch actors (the ch results call them 'the shared walking/flying baddie AI'). ARCHITECTURE.md has no home for it; Q-6 asks whether an `ai` module is needed. This puts the reusable behaviours in actors::enemies::ai (perception queries of core2/1EE5DF0 stay in actors::framework).",
+  "open_questions": "Which actor ids the five kinds are (zubba, fire imp, lil terry, digger fly x2?) was not checked against D_80800290."
+ },
+ {
+  "tu": "overlays/su/coaster/hit.c",
+  "summary": "Hit and stun reactions of the shared walking-baddie behaviour (sucoaster): touch callbacks that switch the baddie into hurt/knock/freeze states (actor 0x27D is treated specially, damage doubled), the dizzy/stunned state that jitters the baddie and spawns a particle ring around its volume, a looped hit sound from the coaster sound table, and a heavy-stomp effect (camera shake, rumble, message 0xB6).",
+  "suggested_name": "walker_hit",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::ai::walker::hit",
+    "functions": "all",
+    "what": "walker hit callbacks, damage filter, stun state, stomp effect"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Called from su/coaster.c and su/coaster/player.c (entrypoint_1 = stunned state update, entrypoint_2 = stomp). Calls _sucoaster_entrypoint_9 (state change) and _22, su/coaster/data (sound table at entry, flag 0x44&2 = stomps), su/baddie/routeDll/volume/joy; camera shake func_800E1610 (1EBAA10), rumble func_80018820 (core1/1E2F380), particles func_800B5BE4/func_800BABB8, sound source func_800C4350.. (1E9A960). func_80800208 doubles damage and returns 7 for actor 0x27D.",
+  "merge_with": [
+   "overlays/su/coaster.c",
+   "overlays/su/coaster/data.c",
+   "overlays/su/coaster/player.c"
+  ],
+  "rust_notes": "Becomes the hit/stun part of the Walker behaviour (trait default methods). The damage filter func_80800208 is a pure fn (damage, attacker kind) -> (damage, reaction). Sound handle in actor+0x5F -> Option<SfxHandle>.",
+  "asm_only_functions": [
+   "func_80800294_sucoasterhit"
+  ],
+  "new_module_reason": "The su/coaster* and su/baddie/* overlays are a shared enemy-behaviour library used by many ch actors (the ch results call them 'the shared walking/flying baddie AI'). ARCHITECTURE.md has no home for it; Q-6 asks whether an `ai` module is needed. This puts the reusable behaviours in actors::enemies::ai (perception queries of core2/1EE5DF0 stay in actors::framework).",
+  "open_questions": "Which actor 0x27D is (an attack that freezes/destroys baddies, e.g. a Mumbo spell or the ice egg?). func_80800294 (asm only, 0x5DC bytes between the damage filter and the sound helper) is probably the main damage/death handler of the walker; needs the asm."
+ },
+ {
+  "tu": "overlays/su/coaster/player.c",
+  "summary": "Joystick-driven variant of the shared walking baddie: when the baddie is controlled by a controller (actor+0x64 controller index), stick input sets its speed and yaw, button presses trigger attack/jump states, and the walk/run states switch by stick magnitude against the coaster speed table.",
+  "suggested_name": "walker_player_control",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::ai::walker::input_control",
+    "functions": "all",
+    "what": "stick/button control of a walker baddie"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller su/coaster.c (_sucoasterplayer_entrypoint_0 from the walker update). Button queries func_80016B54/func_80016B30 (core1/1E2D890 = bt_input::controller) with the controller index from actor+0x64 bits 3-4; stick via _subaddiejoy_entrypoint_9; speeds from _sucoasterdata_entrypoint_2/3/4.",
+  "merge_with": [
+   "overlays/su/coaster.c",
+   "overlays/su/baddie/joy.c",
+   "overlays/su/coaster/hit.c"
+  ],
+  "rust_notes": "A small `InputControl` strategy for the Walker behaviour (the AI strategy is the other one); takes a controller index and reads bt_input. Keep it separate so the AI path does not depend on input.",
+  "asm_only_functions": [],
+  "new_module_reason": "The su/coaster* and su/baddie/* overlays are a shared enemy-behaviour library used by many ch actors (the ch results call them 'the shared walking/flying baddie AI'). ARCHITECTURE.md has no home for it; Q-6 asks whether an `ai` module is needed. This puts the reusable behaviours in actors::enemies::ai (perception queries of core2/1EE5DF0 stay in actors::framework).",
+  "open_questions": "Where is baddie joystick control used in the game (debug feature, a multiplayer mode, or a possession mechanic)? Nothing in this batch sets the controller bits."
+ },
+ {
+  "tu": "overlays/su/deathmatch.c",
+  "summary": "Multiplayer respawn-point picker: collects the positions of the other live players, finds up to 40 spawn props (id 0x2B7) with a cube search, and randomly picks one that is at least 400 units from every other player and is not the last one used, with a random offset inside the prop's radius and its yaw.",
+  "suggested_name": "deathmatch_spawn",
+  "world": "multiplayer",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::multiplayer_fps::spawn_points",
+    "functions": "all",
+    "what": "random safe respawn point selection"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers overlays/ba/setup.c (player spawn on map entry, deathmatch spawn point) and overlays/ch/fpsgame.c (respawn). Uses _gccubesearch_entrypoint_9(0x2B7, ..., 40), _gspropctrl_entrypoint_8/11/12 (prop radius, position, yaw), player roster func_800F5898/func_800F6438/func_800F5A00 (1ECE0B0), distance^2 < 160000.",
+  "merge_with": [
+   "overlays/ch/fpsgame.c"
+  ],
+  "rust_notes": "Static state B_808003A0/B_808003C8 (candidate list, last spawn index) -> fields of the FPS game state. The shuffle with func_800DC0C0 must keep the RNG call order.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/deflect.c",
+  "summary": "Keep-out volume service for actors: for a sphere, cylinder or box around an NPC it finds and pushes out players, pushes the camera out (via the player camera), and deflects eggs and projectile actor 0x27A that enter it (message 5); a second call pushes the caught players back unless they are in certain states.",
+  "suggested_name": "deflect_volume",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::physics::deflect",
+    "functions": "all",
+    "what": "player/camera/egg push-out from actor volumes (sphere, cylinder, box)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "About 60 ch callers (aliendad, boggy, bottles family, heggy, honeyb, klungo, statueboss, weldar, ...), almost all talking NPCs, plus ch/deflect. Bitmask param: 2 = players (func_800F4F34/4EC8/4E5C in 1ECE0B0), 4 = camera (func_800A52E0/5298 in 1E7EAB0 plcamera facade), 8 = eggs (_sueggmisc_entrypoint_0) and 0x10 = actor 0x27A, both via cube prop storage func_800E9E88/9EB4 (1EC2FD0) and the cube list func_800BE3F8 (1E96E60); deflected props get message 5 (func_8010108C). entrypoint_4 calls func_800F7700 on players that pass func_80800630.",
+  "merge_with": [
+   "overlays/ch/deflect.c"
+  ],
+  "rust_notes": "One `DeflectVolume { shape: Sphere|Cylinder|Box, mask: DeflectMask }` with a `deflect(&mut World) -> DeflectMask` method. The static B_80801020 (cube list + caught-player list) becomes a returned struct, so entrypoint_4 takes the result of the first call instead of reading a global.",
+  "asm_only_functions": [
+   "sudeflect_entrypoint_2",
+   "func_80800940_sudeflect"
+  ],
+  "new_module_reason": "",
+  "open_questions": "sudeflect_entrypoint_2 (asm only) is very likely the third shape variant of entrypoint_0/1 (no callers in the decompiled ch code use it); func_80800940 (asm only) is the 0x27A test for the sphere shape (counterpart of func_80800A98/func_80800D14). Which actor is 0x27A (a non-egg projectile, maybe Clockwork Kazooie or a grenade)?"
+ },
+ {
+  "tu": "overlays/su/dialog.c",
+  "summary": "First-time explanation texts: a table maps a game flag to a dialog text id; if the flag is not set yet it starts that text and sets the flag, so each explanation is shown once.",
+  "suggested_name": "first_time_texts",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::dialog::first_time",
+    "functions": "all",
+    "what": "flag -> once-only dialog text"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ba/duo, bs/splitup (split-up pads), ch/bigtopticket, ch/doubloon, ch/factory/robot, ch/footwear, ch/glowbo, ch/nests: all first pickups/encounters. Calls func_800DA298/func_800DA544 (game flags 1EB3750) and func_800C05B8 (start dialog, 1E99980 dialog front-end). Table D_808000E0 of {s16 flag, s16 text} terminated by a negative id.",
+  "merge_with": [
+   "core2/1E99980.c"
+  ],
+  "rust_notes": "A const table `&[(Flag, TextId)]` and one fn `show_once(flag)`; returns bool instead of the K&R missing return.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The table contents (which flags/texts) are in data, not checked."
+ },
+ {
+  "tu": "overlays/su/egg.c",
+  "summary": "Shared egg-projectile code for all egg kinds: spawn (with the HOMING cheat setting up homing), per-frame update (homing, movement, sprite animation, attached point light), hit detection against props and players (players get interrupt 0x47 in multiplayer), message handling (deflect 5, destroy 0x2C, 0x92/0x98/0x9F), timeout/lifetime checks and despawn with the egg-type explosion effect.",
+  "suggested_name": "egg_common",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::common",
+    "functions": "all",
+    "what": "egg actor base: spawn, update, hit tests, messages, light, despawn"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called by all seven ch/egg/* kinds, ch/fpsgame, su/baddie/multi, su/coaster/fly and core2/1E72EA0 (player interrupt receive: _suegg_entrypoint_6 returns the egg type for damage). entrypoint_11 spawns via func_80108474 and enables homing when func_800D3E40(0xC) (cheat table 1EAD6C0, the HOMING cheat) is active and flag 0xA31 is clear (set by ch/potogoldgame through su/eggmisc); homing via su/missilehome; hit tests func_800CD820 (1EA6B20), _glhittableDll_entrypoint_1/6/9, func_800F7BC8(player, 0x47); point light 1EA1DA0 + ch/light/fader; egg type table gc/egg.",
+  "merge_with": [
+   "overlays/su/eggmisc.c",
+   "overlays/su/eggmove.c",
+   "overlays/ch/egg/normal.c",
+   "overlays/ch/egg/fire.c",
+   "overlays/ch/egg/ice.c",
+   "overlays/ch/egg/golden.c",
+   "overlays/ch/egg/grenade.c",
+   "overlays/ch/egg/proximity.c",
+   "overlays/ch/egg/clockwork.c",
+   "overlays/ch/egg/splode.c"
+  ],
+  "rust_notes": "One `Egg` actor kind with an `EggKind` enum; this TU is its shared behaviour, the ch/egg files are per-kind hooks. Local block bitfields at +0x38/+0x39 (deflected, destroyed, hit-player, ...) -> bitflags. The homing cheat check becomes cheats.is_active(Homing) && !flags.homing_disabled.",
+  "asm_only_functions": [
+   "func_80800390_suegg"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800390 (asm only) is called at the start of the hit test entrypoint_9 and returns a player index or -1: most likely 'find a player hit by this egg' for multiplayer. Meaning of messages 0x92/0x98/0x9F not confirmed."
+ },
+ {
+  "tu": "overlays/su/eggmisc.c",
+  "summary": "Small egg helpers: a predicate 'is this prop/marker an egg (or an actor of the egg's own id)', egg collection that refunds one egg of that type to the current player with sparkle and jingle, and a setter for flag 0xA31 that turns homing eggs off.",
+  "suggested_name": "egg_misc",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::common",
+    "functions": "all",
+    "what": "is_egg predicate, collect/refund, disable homing"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "entrypoint_0 used by su/deflect, su/freezy, su/coaster/fly, su/baddie/multi, ch/dragonbrothers (egg recognition); entrypoint_1 by ch/egg/{normal,fire,ice,golden,grenade}: _gcegg_entrypoint_1/5 + func_800F7664(player, ammo item, 1); entrypoint_2: _fxsparkle_entrypoint_1 + func_800FC660 (jingle, 1ED4E30); entrypoint_3 = func_800DA544(0xA31), called only by ch/potogoldgame.",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmove.c"
+  ],
+  "rust_notes": "is_egg becomes a method on the prop/actor id (EggKind::from_actor_id). The refund calls the player inventory API.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which actor ids the switch in entrypoint_0 accepts (the case labels were dropped by the assembly view)."
+ },
+ {
+  "tu": "overlays/su/eggmove.c",
+  "summary": "Egg movement: gravity integration with a terminal speed, swept-sphere collision against the map that either sticks/aligns the egg to the surface or bounces it (velocity reflected, bounce timer), and accessors for the owner link, last surface type, motion flags and velocity.",
+  "suggested_name": "egg_motion",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::eggs::motion",
+    "functions": "all",
+    "what": "egg ballistic motion, map collision, bounce, owner/surface accessors"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Called by the ch/egg kinds (entrypoints 3,5,6,7,10), su/egg (3,4,9) and ch/toothyfish (1,2 = owner link and last surface). Collision func_800FAB50 (1ED4440) with mask 0x24200A0 and radius 15, ignore-callback via func_800EA600/func_800EA614 (1EC3810), reflection func_800F059C (1EC9740), gravity -9000 (+0x10).",
+  "merge_with": [
+   "overlays/su/egg.c",
+   "overlays/su/eggmisc.c"
+  ],
+  "rust_notes": "A `Ballistic` component (velocity, gravity, bounce flag, bounce cooldown 8 frames). Uses the collision query trait of subsystems::collision; func_800136E4 (angle wrap, core1) -> bt_core::math.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/expression.c",
+  "summary": "Actor expression component (NPC faces): allocates a per-actor block (slot in actor+0x95) with a joint part and a morph part chosen by a 0xC6-entry model table, makes the head look at the player within a range (two bone rotation overrides with split weights), decays the look-at, and applies joint and morph poses at draw time.",
+  "suggested_name": "expression",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::expression",
+    "functions": "all",
+    "what": "expression component: alloc/free, look-at, per-model table, draw hooks"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: about 50 ch NPCs (aliendad, boggy kids, bottles family, conga, gobi, honeyb, humba, jinjo, klungo, mumbo, pawnbroker, ...), su/coaster(.c, /fly) and core2/1EDAEA0.c actor_draw (_suexpression_entrypoint_11/19/20). entrypoint_7 = alloc in actor local slot, 8 = free, 10 = update (look at player pos func_8008FE94(5), range +0xE), 19 = bone transform overrides func_800E0AFC bones 0x12/0x1 (1EBA250); model table func_80800CF4 (models 0xC..0xD1).",
+  "merge_with": [
+   "overlays/su/expressjoint.c",
+   "overlays/su/expressmorph.c"
+  ],
+  "rust_notes": "An `Expression` component (Option on the actor) with `LookAt`, `JointPose` and `Morph` parts; the offset-based variable layout (s16 offsets at +0/+2) becomes two Option fields. The draw hooks are called from the actor draw in the original order.",
+  "asm_only_functions": [
+   "suexpression_entrypoint_15"
+  ],
+  "new_module_reason": "NPC faces (look-at, morph targets, joint poses) are a per-actor component used by about 50 ch NPCs, su/coaster and the actor draw path (core2/1EDAEA0). It is not in the §3 tree; it sits next to the other actor components in actors::framework.",
+  "open_questions": "suexpression_entrypoint_15 (asm only) is the 'look at this point' step called by entrypoint_10 (counterpart of the decay entrypoint_16); it computes the head yaw/pitch toward the target."
+ },
+ {
+  "tu": "overlays/su/expressjoint.c",
+  "summary": "Joint part of the expression component: a table of per-model joint presets (looked up by model id), initialises the joint value array of an actor's expression block from the preset, and applies it at draw time.",
+  "suggested_name": "expression_joint",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::expression::joint",
+    "functions": "all",
+    "what": "per-model joint presets and their application"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller overlays/su/expression.c (entrypoints 0..4). func_80800000 searches 0x16 preset ids in D_80801820..; entrypoint_0 returns the block size (count + 0x20).",
+  "merge_with": [
+   "overlays/su/expression.c",
+   "overlays/su/expressmorph.c"
+  ],
+  "rust_notes": "Const table of JointPreset { model, values }; the linear search becomes a match or a HashMap built once.",
+  "asm_only_functions": [
+   "suexpressjoint_entrypoint_3",
+   "suexpressjoint_entrypoint_4"
+  ],
+  "new_module_reason": "NPC faces (look-at, morph targets, joint poses) are a per-actor component used by about 50 ch NPCs, su/coaster and the actor draw path (core2/1EDAEA0). It is not in the §3 tree; it sits next to the other actor components in actors::framework.",
+  "open_questions": "suexpressjoint_entrypoint_3 (asm only) is the per-frame update called from suexpression_entrypoint_10 with an 'already updated' byte; suexpressjoint_entrypoint_4 (asm only) is the draw-time apply called from suexpression_entrypoint_19 (probably writes bone overrides). Both need the asm."
+ },
+ {
+  "tu": "overlays/su/expressmorph.c",
+  "summary": "Morph part of the expression component: per-model morph presets (blend-shape rows with timers), smooth blending of the current weights toward the target row (factor 0.2, clamped 0..1), and the draw-time application of the weights to the model's vertices through db/morph.",
+  "suggested_name": "expression_morph",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::framework::expression::morph",
+    "functions": "all",
+    "what": "morph-target weights per model and their vertex application"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller overlays/su/expression.c. entrypoint_2 gets the model's vertex section (func_80103AA0/func_80103CDC 1EDCA30, func_800B2768/func_800B2840 1E8BFE0 model header) and calls _dbmorph_entrypoint_3/4; presets D_80801320 (0x11 entries).",
+  "merge_with": [
+   "overlays/su/expression.c",
+   "overlays/su/expressjoint.c",
+   "overlays/db/morph.c"
+  ],
+  "rust_notes": "The weight blending is gameplay-side and stays here; the vertex morph itself (db/morph) belongs in bt_render::model as a vertex effect, called with the weights.",
+  "asm_only_functions": [
+   "suexpressmorph_entrypoint_0",
+   "func_808002BC_suexpressmorph"
+  ],
+  "new_module_reason": "NPC faces (look-at, morph targets, joint poses) are a per-actor component used by about 50 ch NPCs, su/coaster and the actor draw path (core2/1EDAEA0). It is not in the §3 tree; it sits next to the other actor components in actors::framework.",
+  "open_questions": "suexpressmorph_entrypoint_0 (asm only) returns the morph block size for a model (counterpart of suexpressjoint_entrypoint_0); func_808002BC (asm only) picks the target row (random blink/talk timing?) before func_808000EC blends toward it."
+ },
+ {
+  "tu": "overlays/su/fade.c",
+  "summary": "Queue of full-screen colour flashes: callers push an (r, g, b, alpha) request; once per frame the world draw pass draws each queued rectangle over the current viewport and clears the queue; freed when the world is unloaded.",
+  "suggested_name": "screen_flash_queue",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::effects::screen_flash",
+    "functions": "all",
+    "what": "queued screen tint rectangles"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ch/jiggy/temple and ch/masterjiggy push (entrypoint_0); core2/1EC3810.c world draw drains it (entrypoint_1 -> func_800B99CC in 1E93280 screen_tint_rect); gs/worldDll frees (entrypoint_2). Storage is the core2 global D_80127EF4 (a Rare vector).",
+  "merge_with": [
+   "core2/1E93280.c"
+  ],
+  "rust_notes": "A `Vec<ScreenFlash>` owned by the frame/scene state instead of a global vector; drained in the same place of the draw order (world::scene).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/flamefx.c",
+  "summary": "A small flame/smoke sprite-particle component kept in an actor's local data: N particles rise from an emitter point with random speed, size and drift, shrink/fade and respawn (or stop when told), animate through sprite frames, and are drawn as billboards when within view.",
+  "suggested_name": "flame_fx",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::particles::flame",
+    "functions": "all",
+    "what": "per-actor flame sprite particles"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Only caller overlays/ch/statictor.c (entrypoints 0,1,2,3,7). Uses sprite renderer func_800E2588/2594/2720/2A14 (1EBB4F0), sprite asset func_800D674C (1EAF950 cache), frame count func_800AF5A0, frustum test func_800E3E8C (1EBCFC0), RNG 1EB5980.",
+  "merge_with": [
+   "overlays/ch/statictor.c"
+  ],
+  "rust_notes": "A plain `FlameParticles { settings, particles: Vec<FlameParticle> }` component; update and draw split as in the original. Could also live in the statictor module since it has one user.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What ch/statictor is (static torch?) decides whether this stays a shared particle type."
+ },
+ {
+  "tu": "overlays/su/freezy.c",
+  "summary": "Ice-block (frozen enemy) helpers: random thaw time 6-10 s, releasing the frozen victim actor linked to the block (clear frozen bit, message 4), shatter sound and particles with radial damage, deflecting eggs that hit the block, and passing a hit on the block to the victim.",
+  "suggested_name": "freeze",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::combat::freeze",
+    "functions": "all",
+    "what": "ice block: thaw timer, release, shatter, hit pass-through"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/freezy and ch/newfreezy (entrypoints 1-7) and ch/1pfreeze (entrypoint_4 shatter). Victim link via su/baddie/link; actor+0x7B bit 2 = frozen; radial damage func_801094E0 and hit flags func_8010A570/A590 (1EE27C0); particles func_800BBCB8 (1E93440); eggs recognised by _sueggmisc_entrypoint_0 get message 5; hit forwarding through _glhittableDll_entrypoint_2/4 and func_800EB210/func_800EB2DC (1EC3810).",
+  "merge_with": [
+   "overlays/ch/freezy.c",
+   "overlays/ch/newfreezy.c"
+  ],
+  "rust_notes": "Follows the ch/freezy result: a Frozen component on the victim plus an IceBlock actor kind; the link becomes an ActorId; sufreezy_entrypoint_1 calls entrypoint_0 without an argument (K&R bug in the decomp) - read the asm to see what it really writes.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/inv.c",
+  "summary": "Spend-items helper for player moves: if the player has enough of an item (eggs, feathers, ...) it subtracts the amount and sets the success state, otherwise it plays the 'not enough' jingle, flashes the counter and sets the failure state.",
+  "suggested_name": "spend_item",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::player::abilities::ammo",
+    "functions": "all",
+    "what": "check-and-consume ammo for a move"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/bainput.c, overlays/ba/fly.c, overlays/bs/bwhirl.c, overlays/bs/crouch.c. Inventory API func_800D175C/1824/1A04/1C38 (core2/1EAAD80 item_inventory), jingle func_800FC63C(0xF, 0x55F0) (1ED4E30). Source comment names the parameters (failure, success, itemType, amountToRemove).",
+  "merge_with": [
+   "core2/1EAAD80.c"
+  ],
+  "rust_notes": "`fn try_spend(item, amount) -> bool`; the out-pointer state selection becomes the caller's match on the result.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/jiggy.c",
+  "summary": "World-opening progression and the Jiggywiggy challenge glue: an 11-entry world table (jiggy cost, puzzle picture, time limit, opening cutscene, door data), the number of opened worlds (flag 0x35C, 4 bits), jiggies still needed, whether a world entrance may open, the opening cutscene, and the challenge start/retry/finish logic that copies temporary flags, sets music and records the best time.",
+  "suggested_name": "world_unlocks",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::progress::world_unlocks",
+    "functions": [
+     "func_80800000_sujiggy",
+     "sujiggy_entrypoint_0",
+     "sujiggy_entrypoint_1",
+     "sujiggy_entrypoint_2",
+     "sujiggy_entrypoint_6",
+     "sujiggy_entrypoint_7",
+     "sujiggy_entrypoint_15",
+     "sujiggy_entrypoint_16",
+     "sujiggy_entrypoint_17",
+     "sujiggy_entrypoint_20",
+     "sujiggy_entrypoint_22",
+     "sujiggy_entrypoint_23"
+    ],
+    "what": "world table, opened-world count, jiggies needed, entrance check, opening cutscene"
+   },
+   {
+    "module": "bt_game::subsystems::minigame::jiggywiggy_challenge",
+    "functions": [
+     "sujiggy_entrypoint_3",
+     "sujiggy_entrypoint_4",
+     "sujiggy_entrypoint_5",
+     "sujiggy_entrypoint_8",
+     "sujiggy_entrypoint_9",
+     "sujiggy_entrypoint_10",
+     "sujiggy_entrypoint_11",
+     "sujiggy_entrypoint_12",
+     "sujiggy_entrypoint_13",
+     "sujiggy_entrypoint_14",
+     "sujiggy_entrypoint_18",
+     "sujiggy_entrypoint_19",
+     "sujiggy_entrypoint_21",
+     "sujiggy_entrypoint_24",
+     "sujiggy_entrypoint_25"
+    ],
+    "what": "challenge start/retry/finish, attempts, time limit, best-time record"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_35C_JIGGYWIGGY_CHALLENGE_COMPLETION_1 (4 bits), FLAG_3E9_PHYSICAL_IoH_PineGroveDoorOpen, FLAG_589_ATTEMPTED_JIGGYWIGGY_SPECIAL_PUZZLE, FLAG5_D49_TEMPCOPY_ATTEMPTED_JIGGYWIGGY_PUZZLE and other FLAG5_D4x temporaries (gameflags.h); special sequence func_800A9B84/9B8C/9BA0/9C50 (core2/1E831D0 = Jiggywiggy challenge mode); minigame record func_800D2054(1, 0x96, ..) (1EAB8B0); jiggy count func_800D035C(1) (1EA9160); cutscenes _glcutDll_entrypoint_6/19/24. Callers: ch/jiggy/{gamenew,post,temple}, ch/masterjiggy, ch/worlddoors and nine world entry doors/gates (entrypoint_20).",
+  "merge_with": [
+   "overlays/ch/jiggy/gamenew.c",
+   "overlays/ch/masterjiggy.c",
+   "overlays/ch/jiggy/temple.c",
+   "overlays/ch/jiggy/post.c",
+   "core2/1E831D0.c"
+  ],
+  "rust_notes": "The world table becomes `const WORLDS: [WorldUnlock; 11]`. Two anti-tamper tricks must be removed (4.9, DEVIATIONS.md): func_80800000 reads table values as u16 straight from ROM (0xB0000000 + offset, +0xA0), and entrypoint_3 masks the time limit with _glreflight_entrypoint_0() (the CRC-derived value). Use the plain values.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The meanings of FLAG5_D4D/D4E/D4F/D50/D57/D73/D74 and GFLAG_C0D are inferred from use (retry, special puzzle, best time); the ROM-read values (puzzle and cutscene ids) must be read from the ROM to build the constant table."
+ },
+ {
+  "tu": "overlays/su/kickball.c",
+  "summary": "Shared logic of the Kickball minigame: arena id from the map (Mayahem Temple, Hailfire Peaks and multiplayer kickball maps), goal positions and ball respawn spots, arena wall clamping, ball-ball separation, team scores and goal sounds, HUD score items 0xC3-0xC6, placing the players at their goals, and the ball model and animation drawing.",
+  "suggested_name": "kickball",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::kickball",
+    "functions": "all",
+    "what": "kickball rules, arena, scores, ball draw"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map switch in entrypoint_3: MAP_C6/C8/C9_MT_KICKBALL_1-3 and MAP_BB_MT_KICKBALL_STADIUM, MAP_12E/12F/130_HP_KICKBALL_1-3, MAP_17F/180_MP_KICKBALL_1-2 (maps.h). Callers ch/collballcontrol.c and ch/stoneballcontrol.c (entrypoints 10-19). HUD func_800D2748/24E8/2770/28A0 (1EABAC0), sounds func_800C4140, player push func_800F8294 (1ECE0B0), model render 1EB5E70, anctrl.",
+  "merge_with": [
+   "overlays/ch/collballcontrol.c",
+   "overlays/ch/stoneballcontrol.c"
+  ],
+  "rust_notes": "Arena constants (846, 720, 690/696/816/822, 108/159) become a const ArenaLayout; the 4-team score array and per-team states become fields of a Kickball struct; the map switch becomes a match on MapId.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_800138D0 (core1, unresolved; sin/cos-like) is used for the ball texture blend; confirm it."
+ },
+ {
+  "tu": "overlays/su/lights.c",
+  "summary": "Light animation manager: a pool of tween slots that animate a point light over time - colour fades, position moves, colour flicker (random jitter around a centre), and ping-pong variants - updated once per frame by the world, cancellable per light, freed on world unload.",
+  "suggested_name": "light_tweens",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_render::lighting::animator",
+    "functions": "all",
+    "what": "timed light colour/position tweens and flicker"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: core2/1EC3810.c (world update, entrypoint_9), gs/worldDll (free, entrypoint_8), in/drv_lights (intro cutscene, entrypoints 1 and 3). Light API func_800C883C/8900/8D4C/8E84 (core2/1EA1DA0 light list); callback table D_80800A00 (update, on_finish) per kind 1-5; storage core2 global D_80127EF0 (vector of 0x3C bytes).",
+  "merge_with": [
+   "core2/1EA1DA0.c"
+  ],
+  "rust_notes": "`enum LightTween { Colour, Position, Flicker, PingPongColour, PingPongPosition }` with an update method replaces the function-pointer table; slots in a Vec owned by the lighting state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Kinds 2 and 5 interpolate only two components of the position (x, y?); check whether that is intended."
+ },
+ {
+  "tu": "overlays/su/missilehome.c",
+  "summary": "Homing-missile steering component: tracks a target (a linked actor, or a player index found by a radius search), and each frame turns the projectile's velocity toward the target, either instantly or limited by a turn rate.",
+  "suggested_name": "homing",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::combat::homing",
+    "functions": "all",
+    "what": "target acquisition and velocity steering"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/stinger, ch/torpedo and su/egg (homing eggs). Target search func_8010A01C (actor, 1EE27C0) and func_8010D490 (player, 1EE5DF0) gated by func_800EA068(0x4000); target link su/baddie/link; default range 6000.",
+  "merge_with": [
+   "overlays/su/egg.c"
+  ],
+  "rust_notes": "`Homing { target: Option<Target>, range, turn_rate, mode }` with acquire() and steer(); Target = Actor(ActorId) | Player(index).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/mole.c",
+  "summary": "Jamjars (the move-teaching mole) shared behaviour: talks to the player at his molehill, checks which characters may learn the move and whether the player has enough notes, teaches the move (sets the ability), runs the training dialogs and move tutorials, controls the dialog camera and his molehill, and plays random idle texts.",
+  "suggested_name": "jamjars",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::jamjars",
+    "functions": "all",
+    "what": "Jamjars move-teaching logic shared by all worlds"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_40C_FTT_JAMJARS, FLAG_424_FTT_JAMJARS_FIRST_LESSON_INTRO, FLAG_578_PROGRESS_BOTTLES_ENERGY_RESTORED; MoveData table with price, AbilityToLearn, charactersAllowed, CannotAffordDialog, MoveTutorialDialog (su/mole.h); notes func_800D035C(6); ability func_800C6E38/func_800C7074 (1EA0690); molehill ch/mole/hill; camera pod ca/pod + gc/dialog/camera. Callers: the per-world ch/mole/_{maya,mine,witchy,lagoon,prehist,factory,hailfire,cuckoo,overworld,training}.c.",
+  "merge_with": [
+   "overlays/ch/mole/hill.c"
+  ],
+  "rust_notes": "One `Jamjars` actor kind parameterised by a per-world `&[MoveData]`; the per-world ch/mole/_*.c files become data. States in unk70_10 -> enum; dialog callbacks (msg 0x2E/0x2F/0x3D/0xAC/0xB/0x30) -> match on Message.",
+  "asm_only_functions": [
+   "sumole_entrypoint_2"
+  ],
+  "new_module_reason": "",
+  "open_questions": "sumole_entrypoint_2 (asm only) is called everywhere with a state number and is very likely the state setter (enter-state with anim/camera); the per-world ch/mole/_*.c TUs (other batches) should merge into the same module."
+ },
+ {
+  "tu": "overlays/su/multiscore.c",
+  "summary": "Score board for multiplayer and score-based minigames: ranks players by score (ascending or descending, ties detected), stores tournament results, lays out per-viewport score cards, animates score card fades/blinks (type-dependent: deathmatch weapon icons and kills, flashing), and draws 'PLAYER n' labels and scores with the bitmap font and dialog sprites.",
+  "suggested_name": "multiscore",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::scoreboard",
+    "functions": "all",
+    "what": "ranking, score cards, score HUD"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ch/balloonburst, ch/hoopswoop, ch/monsterinterior, ch/fpsgame, ch/collballcontrol, ch/dodgemcontrol, ch/stoneballcontrol, ch/gameselect (sort helpers). Tournament storage func_800AA200/AA20C (core2/1E837B0), player count _gcstatusDll_entrypoint_11, viewports func_800A8A04/func_800A940C (1E80A70/1E82660), text printer 1E91790, fx/dialog sprites, ba/deathmatch weapon counts; string 'PLAYER %d'.",
+  "merge_with": [
+   "core2/1E837B0.c"
+  ],
+  "rust_notes": "The 0x51C-byte block becomes `Scoreboard { players: [PlayerCards; 4], card_count }`; sorting with slice::sort_by (stable insertion sort in the original: keep stability). Drawing could move to subsystems::ui later.",
+  "asm_only_functions": [
+   "sumultiscore_entrypoint_4"
+  ],
+  "new_module_reason": "",
+  "open_questions": "sumultiscore_entrypoint_4 (asm only) is called at the end of entrypoint_3 as (board, 0, 5, 0) and probably initialises the card types/icons of each player. func_800138D0/func_80013970 are unresolved core1 sin/cos helpers."
+ },
+ {
+  "tu": "overlays/su/mumbofx.c",
+  "summary": "Magic-spell effect component used by Mumbo's spells and Humba's transformations: a ring of sparkle sprites that swirl around a point and grow/fade with the spell progress, a coloured point light, a distance-scaled screen tint and the magic music track (0x1C) whose volume follows the spell and the player's distance.",
+  "suggested_name": "mumbo_magic",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::mumbo_magic",
+    "functions": "all",
+    "what": "spell sparkles, light, tint, magic music"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers: ch/mumbo/healspell, ch/lifeforcespell, ch/sunlightspell, ch/jujubagfx, ch/powerhut, ch/gold/statue, ch/factory/{empspell,magnet}, ch/crusherboulder, ch/dino/familysmall, ch/swampplatform, ch/uffy, ch/wumbawigwam (entrypoints 0,1,2,14-18 everywhere). Music func_800FCA90/func_800FCAE0(0x1C, vol) (1ED4E30), sprites 1EBB4F0, light 1EA1DA0, screen tint func_800B99CC (1E93280).",
+  "merge_with": [
+   "overlays/ch/gold/statue.c"
+  ],
+  "rust_notes": "`MagicEffect { mode: Grow|Shrink|Hold|..., sparkles: Vec<Sparkle>, light: Option<LightId>, tint, music_falloff }`; entrypoints 15-18 are mode setters with a duration -> one set_mode(mode, duration). Fits the MumboSpellTarget trait suggested by the ch/gold/statue result.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_80013970 (core1, unresolved) is assumed to be sinf."
+ },
+ {
+  "tu": "overlays/su/quiz.c",
+  "summary": "State of Grunty's quiz (Tower of Tragedy): allocates the quiz block, picks which contestant buzzes in (Banjo vs. Grunty's sisters with difficulty-dependent buzz probabilities, or up to 4 human players in multiplayer), the answer timer shown on the HUD, the quiz round/progress flags (0x441/0x442, 0x582/0x583), and the cutscene calls.",
+  "suggested_name": "tower_of_tragedy",
+  "world": "cauldron_keep",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::tower_of_tragedy",
+    "functions": "all",
+    "what": "quiz state, buzz-in AI, timer, round flags"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Maps MAP_15F_CK_QUIZ and MAP_189_MP_QUIZ (maps.h) host ch/quiz.c and ch/quizremotectrl.c, the callers; multiplayer branch via func_800D3948 (1EAD060) and _gcstatusDll_entrypoint_11/17 (player count, time setting); flags 0x6B6 (quiz active), 0x441/0x442 (3-bit round), 0x582/0x583 (sisters), 0x6E3/0x6EB; HUD item 0x117 (func_800D2498); buzzer button via func_80015E80 (core1 controller); su/autobaddies calls entrypoint_27 (spawn 0x217).",
+  "merge_with": [
+   "overlays/ch/quiz.c",
+   "overlays/ch/quizremotectrl.c"
+  ],
+  "rust_notes": "The global heap block D_80127614 becomes a `Quiz` struct owned by the quiz controller actor; probability tables D_80800F74..D_80801054 become const arrays indexed by round. Contestant indices 0-2 (story) and 3-6 (MP) -> enum.",
+  "asm_only_functions": [
+   "suquiz_entrypoint_28"
+  ],
+  "new_module_reason": "",
+  "open_questions": "suquiz_entrypoint_28 (asm only) is called when a contestant buzzes in (args 0, contestant, 0); probably sends the buzz event to the quiz actor. Flag names 0x441/0x442/0x582/0x583 are unnamed in gameflags.h."
+ },
+ {
+  "tu": "overlays/su/restart.c",
+  "summary": "Respawn location after a transformed character dies or the form is reset: a 20-entry table gives, per transformation (and optionally per home map), the map and entrance to restart at, with a Cloud Cuckooland Mumbo skull special case; transformation 1 uses the normal return point.",
+  "suggested_name": "transformation_restart",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::transit::restart",
+    "functions": "all",
+    "what": "transformation -> respawn map/entrance"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers core2/1ECE0B0.c (player roster) and overlays/ba/duo.c. Uses func_8009EB24 (warp to map/entrance) and func_8009EBD0 (return point) from core2/1E78170 (player_globals, world::transit); MAP_13E_CCL_MUMBO / MAP_13F_CCL_MINGY_JONGO with FLAG_40A_RANDOMISER_CCL_SKULL_1 -> entrance 9. RestartData struct in source.",
+  "merge_with": [
+   "core2/1E78170.c"
+  ],
+  "rust_notes": "A const table `[(Transformation, Option<MapId>, MapId, EntranceId); 20]` and one fn restart_point(form, map).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/su/spline.c",
+  "summary": "Spline path follower component: a block with several channels of control points (vec3 channels and scalar channels), progress 0..1 with speed, segment break bits, looping, constant-speed correction and evaluation through ml/spline (cubic for 4+ points, quadratic/linear for fewer).",
+  "suggested_name": "spline_follower",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::spline_follower",
+    "functions": "all",
+    "what": "multi-channel spline follower"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/flysaucer.c and nc/pod/ucam.c (camera pod). Calls _mlspline_entrypoint_1/3/9/13 (overlays/ml/spline, pure maths), vector helpers 1EC8070. Layout: offsets at +0x68/+0x70, counts +0x78/+0x88/+0x89, flags +0x8A (1 = paused, 2 = loop), break bits +0x7E/+0x87.",
+  "merge_with": [
+   "overlays/su/splinet.c",
+   "core2/1EAF950.c",
+   "overlays/ml/spline.c"
+  ],
+  "rust_notes": "The self-relative offset layout becomes `SplineFollower { vec_channels: Vec<Vec<Vec3>>, scalar_channels: Vec<Vec<f32>>, progress, speed, flags }`; evaluation calls bt_core::math splines.",
+  "asm_only_functions": [
+   "suspline_entrypoint_17"
+  ],
+  "new_module_reason": "",
+  "open_questions": "suspline_entrypoint_17 (asm only) has no decompiled caller; by position it evaluates a channel at the current progress (between the speed correction and the layout builder)."
+ },
+ {
+  "tu": "overlays/su/splinet.c",
+  "summary": "Time-keyed spline track: keyframes with s16 frame times, per-key flags (hold, cut), vec3 and pair channels, a current time with looping, segment lookup by time, and a branch key that jumps depending on flag 0x644.",
+  "suggested_name": "timed_spline",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::paths::timed_spline",
+    "functions": "all",
+    "what": "keyframe-time spline track"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers ch/clockworkmouse.c, ch/handcart.c and nc/pod/ucam.c. Flag FLAG2_644 is cleared on init and tested in entrypoint_16; time step func_800D8FF8. Same layout idea as su/spline (self-relative offsets built by func_8080111C).",
+  "merge_with": [
+   "overlays/su/spline.c",
+   "core2/1EAF950.c"
+  ],
+  "rust_notes": "`TimedSpline { keys: Vec<Key{time, flags}>, vec_channels, pair_channels, time, looping }`; segment search keeps the cached index for equivalence of the search direction.",
+  "asm_only_functions": [
+   "func_808007D0_susplinet",
+   "func_80800D3C_susplinet"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808007D0 and func_80800D3C (asm only, together about 0x900 bytes) are the channel evaluation at the current time (entrypoint_17 calls func_80800D3C with the current time); they hold most of the logic and need the asm."
+ },
+ {
+  "tu": "overlays/su/templeboss.c",
+  "summary": "Warp routing inside Targitzan's temple: depending on the map and which of the two exits the player uses, it decides whether a warp leads to Targitzan's boss room or to the Slightly Sacred Chamber; flag 0x9D2 swaps the two doors and is chosen once from a collectible check.",
+  "suggested_name": "targitzan_temple_routing",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::mayahem_temple::targitzan_temple",
+    "functions": "all",
+    "what": "door-to-map routing between temple, boss room and sacred chamber"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Map ids MAP_177_MT_SLIGHTLY_SACRED_CHAMBER, MAP_178_MT_INSIDE_TARGITZAN_TEMPLE, MAP_17A_MT_TARGITZAN_BOSS (maps.h); FLAG3_9D2_UNK; exit markers via _gccubesearch_entrypoint_15(1/2, ...); func_800D0B68(2, 1, door) (collectible registry 1EA9160); caller overlays/gc/goto.c (warp trigger: target = (map << 8) + entrance).",
+  "merge_with": [
+   "overlays/gc/goto.c"
+  ],
+  "rust_notes": "A pure fn `route(map, player_pos, flags) -> Option<(MapId, Entrance)>` called by the warp trigger.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What func_800D0B68(2, 1, x) checks (collectible category 2, index 1) and therefore when the doors are randomised."
+ }
+]

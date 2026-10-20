@@ -1,0 +1,1575 @@
+[
+ {
+  "tu": "overlays/ch/lagoon/entrygate.c",
+  "summary": "World-entrance gate of Jolly Roger's Lagoon on Isle o' Hags. On init it sets FLAG_395_PROGRESS_OPENED_WORLD_JRL once the world is opened by Jiggywiggy (sujiggy world 3), or opens directly with the 'open all worlds' cheat 0xB; the update plays two gate sounds while the door opens and then runs the generic door update.",
+  "suggested_name": "jrl_entry_gate",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entry_doors",
+    "functions": "all",
+    "what": "JRL world-entrance gate (doormake config + opening sounds)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "func_800DA544(0x395)=FLAG_395_PROGRESS_OPENED_WORLD_JRL after _sujiggy_entrypoint_20(3); cheat check func_800D3E40(0xB) (core2/1EAD6C0 cheat_codes) and cutscene check _glcutDll_entrypoint_19(0x7D); _chdoormake_entrypoint_0/5 and _chdoor_entrypoint_0 drive the door; sfx via func_800C3F48 (core2/1E9A960).",
+  "merge_with": [
+   "overlays/ch/lava/entrydoor.c",
+   "overlays/ch/mayaentrydoor.c",
+   "overlays/ch/mine/entrygrille.c",
+   "overlays/ch/doormake.c",
+   "overlays/ch/door.c"
+  ],
+  "rust_notes": "One shared WorldEntryDoor kind with a per-world table {world index, opened flag, cutscene id, door style}; the five entrance TUs (JRL gate, HFP door, MT door, GGM grille, ...) become rows of that table. Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lagoon/fish.c",
+  "summary": "Ambient fish school in Jolly Roger's Lagoon: one actor owns N fish (N = spawn variant - 0x32) in an actor-local buffer; each fish steers boid-like toward a random target around the actor, flees the player when close, and the actor itself wanders inside its zone volume. Draw renders each fish with one of three models.",
+  "suggested_name": "fish_school",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::fish_school",
+    "functions": "all",
+    "what": "ambient fish swarm (per-fish steering, zone-bounded wandering, multi-model draw)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Per-fish array allocated with func_80100074/func_80100094 (actor-local buffer, core2/1ED8C80); zone queries func_800CC338/func_800CC63C (core2/1EA5180 zone_bounds); player position via func_8008FFBC/func_8008FE68 (active_player_api); draw via func_800DE448 with models from func_800D674C (asset cache); RNG core2/1EB5980. Only in ch/lagoon, no map id checked.",
+  "merge_with": [],
+  "rust_notes": "Fish buffer -> Vec<Fish>; the half-frame alternation (func_8001210C odd/even frame) that updates every other fish must be kept for equivalent motion. State 1/2 (wander / return to route) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Could be reused outside JRL via its ActorInfo; only the directory says lagoon. If other worlds spawn it, move to a generic ambient module."
+ },
+ {
+  "tu": "overlays/ch/lagoon/lockerdoorhits.c",
+  "summary": "Davy Jones' Locker puzzle in JRL: a set of locker doors, one of which is correct. On spawn it picks a random correct locker (FLAG_3A4, 4 bits) and random nameplates (FLAG_39F, 5 bits) and toggles the map-model parts that show them; hitting the right door (message 0x40) sets FLAG_3A8, hides the door, plays particles and a sound.",
+  "suggested_name": "davy_jones_locker_doors",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::interactables::davy_jones_locker_doors",
+    "functions": "all",
+    "what": "locker door target puzzle (randomised correct door + nameplates)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flags FLAG_3A4_RANDOMISER_JRL_DAVY_LOCKER_1, FLAG_39F_RANDOMISER_JRL_LOCKER_NAMEPLATES_1, FLAG_3A8_RANDOMISER_JRL_TO_HIDE_DAVY_JONES_LOCKER_DOOR (gameflags.h); map-model part toggles func_800BF744 (core2/1E97EF0 map_model); RNG func_800DC090; positions are table offsets around (8500,-8000,-8200).",
+  "merge_with": [],
+  "rust_notes": "The random choice is persisted in game flags so it survives reloads; keep that (do not re-roll per visit). func_800BF744 calls become a scene API 'set map-model part visible'.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lagoon/pirate.c",
+  "summary": "A small JRL enemy built on the generic walking-baddie engine (su/coaster): its update just runs sucoaster with variant 0, sets animation speed to 1.5x scale and a damage/size factor of 0.8.",
+  "suggested_name": "pirate",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::pirate",
+    "functions": "all",
+    "what": "JRL pirate baddie (config of the generic walking baddie)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sucoaster_entrypoint_0 (overlays/su/coaster.c, the shared route/attack baddie engine also used by many ch baddies); func_80102FDC (anim speed, core2/1EDC7B0) and func_8010A3E8 (writes s16 at actor+0x92 = 256*f, core2/1EE27C0).",
+  "merge_with": [
+   "overlays/su/coaster.c"
+  ],
+  "rust_notes": "Pure configuration: in Rust a BaddieConfig row for the shared walking-baddie behaviour.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Which in-game enemy this is (probably Seaman Grublin) is not provable from code; name kept from the file."
+ },
+ {
+  "tu": "overlays/ch/lagoon/ufoext.c",
+  "summary": "The alien UFO seen from outside in JRL. It holds a zone volume and a looping hum; once the inside is repaired (FLAG3_9F0) and the player stands in its trigger in first-person mode it starts a minigame-style camera sequence, then sets FLAG_0B6_PROGRESS_JRL_UFO_LEFT_JRL, gives its reward and plays the follow-up cutscene in Hailfire Peaks Icy Side.",
+  "suggested_name": "ufo_exterior",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::ufo_exterior",
+    "functions": "all",
+    "what": "UFO exterior: hum, departure sequence, flag 0xB6, HFP cutscene"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG_0B6_PROGRESS_JRL_UFO_LEFT_JRL set on message 0xB; _glcutDll_entrypoint_6(0x128,0x4A) = cutscene in MAP_128_HP_ICY_SIDE; checks FLAG3_9F0 (set by ufoint) and func_800EA090()==9; su/bgame (camera-pod 'subgame' helper), dialog 0x1047, collectible spawn func_800D1000 (core2/1EA9160).",
+  "merge_with": [
+   "overlays/ch/lagoon/ufoint.c",
+   "overlays/su/bgame.c"
+  ],
+  "rust_notes": "Message handler -> match on an ActorMessage enum. The player lock + camera sequence via su/bgame becomes a shared 'scripted encounter' helper.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "func_800EA090()==9 is a world/game mode value whose meaning is not confirmed (first-person?)."
+ },
+ {
+  "tu": "overlays/ch/lagoon/ufoint.c",
+  "summary": "Inside of the JRL alien UFO: a controller with a 20-second timer, three alien NPC variants (0x1C6, 0x1C7 and default) that talk and dance, and power generators that must each be hit a set number of times (message 0x40). When all four are powered it sets FLAG3_9F0, ramps the UFO's lights, mesh vertex colours, hum pitch and music.",
+  "suggested_name": "ufo_interior",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::jolly_rogers_lagoon::ufo_interior",
+    "functions": [
+     "chlagoonufoint_entrypoint_0",
+     "func_8080000C_chlagoonufoint",
+     "func_808001A0_chlagoonufoint",
+     "func_80800240_chlagoonufoint",
+     "func_80800294_chlagoonufoint",
+     "func_808004D8_chlagoonufoint",
+     "func_808005D0_chlagoonufoint"
+    ],
+    "what": "puzzle controller: timer, power level, hum, music, dialogs 0xFF3-0xFF5"
+   },
+   {
+    "module": "bt_game::actors::npc::ufo_aliens",
+    "functions": [
+     "chlagoonufoint_entrypoint_1",
+     "chlagoonufoint_entrypoint_2",
+     "chlagoonufoint_entrypoint_3",
+     "func_80800744_chlagoonufoint",
+     "func_8080078C_chlagoonufoint",
+     "func_808007B4_chlagoonufoint",
+     "func_80800820_chlagoonufoint",
+     "func_80800878_chlagoonufoint",
+     "func_808008C8_chlagoonufoint",
+     "func_80800CD4_chlagoonufoint",
+     "func_80800E00_chlagoonufoint"
+    ],
+    "what": "three alien NPC variants: talk, dance with flashing antenna light, brightness follows the controller"
+   },
+   {
+    "module": "bt_game::interactables::ufo_power_generator",
+    "functions": [
+     "chlagoonufoint_entrypoint_4",
+     "func_80800E80_chlagoonufoint",
+     "func_80800F48_chlagoonufoint",
+     "func_80800FD4_chlagoonufoint",
+     "func_808012A4_chlagoonufoint",
+     "func_8080135C_chlagoonufoint",
+     "chlagoonufoint_entrypoint_5",
+     "chlagoonufoint_entrypoint_6"
+    ],
+    "what": "generators hit N times to power up (point light, texture scroll, vertex-colour callbacks)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG3_9EE/9EF/9F0 (9F0 also read by ufoext); timer slot 0 via func_800CE8D8/func_800CE88C/func_800CEAD0 (core2/1EA78C0 timers); point lights func_800C8A98.. (core2/1EA1DA0); map-mesh vertex callbacks through _glid_entrypoint_0 (gl/id); controller found via _subaddiefind_entrypoint_2(0x1C5); music func_800FC63C (core2/1ED4E30).",
+  "merge_with": [
+   "overlays/ch/lagoon/ufoext.c",
+   "overlays/su/bgame.c"
+  ],
+  "rust_notes": "Three ActorInfo kinds in one TU -> three Rust types sharing a UfoPower resource instead of reaching the controller through marker lookups (func_80106790 on actor+0x3C). chlagoonufoint_entrypoint_5 is used by both the controller and the generators (vertex colour by power level): put it in a shared helper. The vertex-callback hooks (gl/id) become a mesh-effect trait (Q-5).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Generator hit counts come from table D_80801940 (data, not in the C). Mapping of entrypoints 1-3 to alien variants 0x1C6/0x1C7/default is inferred from order."
+ },
+ {
+  "tu": "overlays/ch/lakemonster.c",
+  "summary": "Chompa, the lake monster of Terrydactyland: it lurks, rises and, when Banjo-Kazooie are in range, swallows the player (player state 0x95, return point map 0x116) and warps to MAP_123_TDL_INSIDE_CHOMPA_BELLY; it has intro text, dialogs, splash/bubble particles and morph effects. The TU also holds a platform that rises out of the water with bubbles and ripples, and its switch (FLAG_187).",
+  "suggested_name": "chompa",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::chompa",
+    "functions": [
+     "func_80800000_chlakemonster",
+     "func_80800064_chlakemonster",
+     "func_80800090_chlakemonster",
+     "func_808001C0_chlakemonster",
+     "func_808002FC_chlakemonster",
+     "func_80800404_chlakemonster",
+     "func_8080064C_chlakemonster",
+     "func_80800724_chlakemonster",
+     "func_80800838_chlakemonster",
+     "func_808008E8_chlakemonster",
+     "func_80800968_chlakemonster",
+     "func_808009CC_chlakemonster",
+     "func_80800A14_chlakemonster",
+     "func_80800C88_chlakemonster",
+     "func_808013E8_chlakemonster",
+     "func_80801448_chlakemonster",
+     "func_80801494_chlakemonster",
+     "func_808016B0_chlakemonster",
+     "chlakemonster_entrypoint_0"
+    ],
+    "what": "Chompa: lurk/leap/swallow state machine, warp into its belly, splash particles"
+   },
+   {
+    "module": "bt_game::world::environments::terrydactyland::lake_rising_platform",
+    "functions": [
+     "func_80801790_chlakemonster",
+     "func_80801834_chlakemonster",
+     "func_808018AC_chlakemonster",
+     "chlakemonster_entrypoint_1",
+     "chlakemonster_entrypoint_2",
+     "chlakemonster_entrypoint_3",
+     "func_80801A60_chlakemonster",
+     "func_80801E60_chlakemonster",
+     "chlakemonster_entrypoint_4",
+     "func_80801EA8_chlakemonster",
+     "func_80801EE4_chlakemonster",
+     "func_80801EEC_chlakemonster",
+     "chlakemonster_entrypoint_5"
+    ],
+    "what": "platform rising from the lake (bubbles, ripples, loop sfx) and the switch that raises it (FLAG_187, message 7 to type 0x301)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gcgoto_entrypoint_1(0x123,1) = MAP_123_TDL_INSIDE_CHOMPA_BELLY; func_800F7C9C(player,0x95,0x116,0xA) with MAP_116_TDL_INSIDE_MOUNTAIN; intro text 0x18B9 + FLAG_1B9; dialogs 0x180E/0x1819; ability check func_800C6E38(0x15); _chswitch_entrypoint_14(…,0x187) and func_80101180(0x301,7) wake the platform; ripples via _fxripple_entrypoint_0, particles core2/1E93440.",
+  "merge_with": [],
+  "rust_notes": "Chompa is a long hand-written state machine (states 1..7) driving the player through the active_player_api; port as enum + Player methods. The swallow is a map warp with a return point, so it should go through world::transit. Platform: enum {Down, Rising, Up}.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Chompa is fought from inside its belly in another TU; whether Chompa belongs under bosses:: depends on how that belly fight is classified. The platform's actor id 0x301 and its exact in-game role are inferred."
+ },
+ {
+  "tu": "overlays/ch/laundry.c",
+  "summary": "Laundry projectile of the Washing Machine transformation: _chlaundry_entrypoint_1 (called by ba/washer) spawns actor 0x162 with a ballistic arc toward a target, plus spawn particles; the update flies it (asm-only func_80800058) and on landing spawns sparkles and deletes it.",
+  "suggested_name": "washer_laundry",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::transformations::washing_machine::laundry",
+    "functions": "all",
+    "what": "laundry projectile fired by the Washing Machine form"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Only caller overlays/ba/washer.c (_chlaundry_entrypoint_1); spawn func_80108454(0x162,…) (core2/1EE1510 actor_spawn); particles func_800BABB8, sparkle _fxsparkle_entrypoint_1; flight time scaled by func_800C5190(func_800A940C(...)).",
+  "merge_with": [
+   "overlays/ba/washer.c"
+  ],
+  "rust_notes": "Projectile struct with start/target and timer; flight math is in the asm-only function, so port from assembly. Spawn function becomes a constructor called by the washer subsystem.",
+  "asm_only_functions": [
+   "func_80800058_chlaundry"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800058_chlaundry (per-frame flight and landing test) is not decompiled; its exact trajectory must be read from the assembly."
+ },
+ {
+  "tu": "overlays/ch/lava/archgrill.c",
+  "summary": "Arch grill gate in Hailfire Peaks (lava side): a grill that rises in stages. Its stage counter is FLAG3_A1A (3 bits); three switches (archgrill3switches) send it messages, and each stage slides the grill by half its height with loop and stop sounds.",
+  "suggested_name": "arch_grill",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::arch_grill",
+    "functions": "all",
+    "what": "multi-stage grill gate driven by three switches"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800DA7A8(0xA1A,…,3) stage count; switch TU sends func_80101180(0x288, 0x5D..0x64); movement 190*scale per stage (func_800F12D4 lerp); sounds su/baddie/audioloop+audioquick.",
+  "merge_with": [
+   "overlays/ch/lava/archgrill3switches.c",
+   "overlays/ch/lava/archgrillswitch.c"
+  ],
+  "rust_notes": "Stage state machine -> enum; the message ids 0x5D..0x64 from the switches become typed events. ",
+  "asm_only_functions": [
+   "func_80800044_chlavaarchgrill"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800044_chlavaarchgrill (probably the message handler reacting to switch messages 0x5D..0x64) is asm only. World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/archgrill3switches.c",
+  "summary": "Three switch variants for the HFP arch grill. Each wraps the generic switch (ch/swit) with its own flag (FLAG3_A1D/A1E/A1F) and on press/release sends message pairs (0x63/0x64, 0x61/0x62, 0x5D/0x5E) to actor type 0x288 (the arch grill).",
+  "suggested_name": "arch_grill_switches",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::arch_grill",
+    "functions": "all",
+    "what": "switch configurations of the arch grill"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chswitch_entrypoint_7/8/10 (overlays/ch/swit.c); flags 0xA1D-0xA1F; func_80101180(0x288,…) broadcast to the grill (core2/1EDA900 actor_messages).",
+  "merge_with": [
+   "overlays/ch/lava/archgrill.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Three ActorInfo rows of a generic Switch kind with {flag, model, on-msg, off-msg}. Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/archgrillswitch.c",
+  "summary": "Stub actor type next to the arch grill: its message handler returns 0 and its update is empty; only the ActorInfo exists.",
+  "suggested_name": "arch_grill_switch_stub",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::arch_grill",
+    "functions": "all",
+    "what": "inert placeholder ActorInfo"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_80800000 returns 0, func_80800014 is empty, entrypoint_0 returns D_80800030 (ActorInfo).",
+  "merge_with": [
+   "overlays/ch/lava/archgrill.c"
+  ],
+  "rust_notes": "Only needs an ActorInfo row (model, no behaviour) or can be dropped if the actor is never placed.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether this actor is placed in any map is unknown; it may be a leftover."
+ },
+ {
+  "tu": "overlays/ch/lava/columns.c",
+  "summary": "Columns in Hailfire Peaks Lava Side that rise out of the ground when their switch is pressed: during cutscene 0x4E they rise from -400 to 0 with loop and stop sounds, moving the matching map-mesh part 0x190 with them; afterwards (FLAG_390) they stay up.",
+  "suggested_name": "rising_columns",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::rising_columns",
+    "functions": "all",
+    "what": "switch-raised columns moving map-mesh part 0x190"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_glcutDll_entrypoint_19(0x4E) and columnswitch's _glcutDll_entrypoint_6(0x127,0x4E) = cutscene in MAP_127_HP_LAVA_SIDE; FLAG_390; _idworld_entrypoint_3(0x190) + func_800EDCB8 (core2/1EC6180 map-mesh effects).",
+  "merge_with": [
+   "overlays/ch/lava/columnswitch.c"
+  ],
+  "rust_notes": "Moving a map-mesh part by id is a world::mesh_fx call (Q-5). Rise animation -> enum {Down, Rising, Up}.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lava/columnswitch.c",
+  "summary": "Switch for the HFP rising columns: generic switch bound to FLAG_390; when pressed it plays cutscene 0x4E in MAP_127_HP_LAVA_SIDE.",
+  "suggested_name": "rising_columns_switch",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::rising_columns",
+    "functions": "all",
+    "what": "switch config (flag 0x390, cutscene 0x4E)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chswitch_entrypoint_7(…,FLAG_390_UNK), _glcutDll_entrypoint_6(0x127,0x4e).",
+  "merge_with": [
+   "overlays/ch/lava/columns.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The switch may sit in a different map than the columns (a remote cutscene is used instead of a camera pod)."
+ },
+ {
+  "tu": "overlays/ch/lava/entrancebridge.c",
+  "summary": "Bridge to the Hailfire Peaks entrance on Isle o' Hags: on message 0x60 from its switch it slides from -2750 to 0 with loop sound, a stop sound, camera shake and rumble, moving map-mesh parts 0x190/0x191; with FLAG_391 set it starts extended.",
+  "suggested_name": "hfp_entrance_bridge",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::isle_o_hags::hfp_entrance_bridge",
+    "functions": "all",
+    "what": "extending bridge moving map-mesh parts 0x190/0x191"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_391_PROGRESS_IoH_HFP_BRIDGE_EXTENDED; _idworld_entrypoint_3(0x190/0x191) + func_800EDCEC (core2/1EC6180); shake func_800E15CC (core2/1EBAA10), rumble func_80018820 (core1).",
+  "merge_with": [
+   "overlays/ch/lava/entrancebridgeswitch.c"
+  ],
+  "rust_notes": "Bridge offset is the only state; the mesh-part move is a mesh_fx call (Q-5).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lava/entrancebridgeswitch.c",
+  "summary": "Switch for the HFP entrance bridge on Isle o' Hags: generic switch bound to FLAG_391; on press it sends message 0x60 to actor type 0x38E (the bridge) and starts camera pod 5.",
+  "suggested_name": "hfp_entrance_bridge_switch",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::isle_o_hags::hfp_entrance_bridge",
+    "functions": "all",
+    "what": "switch config (flag 0x391, message 0x60)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chswitch_entrypoint_7(…,FLAG_391_PROGRESS_IoH_HFP_BRIDGE_EXTENDED); func_80101180(910=0x38E, 96=0x60); _capod_entrypoint_13(…,5,16).",
+  "merge_with": [
+   "overlays/ch/lava/entrancebridge.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lava/entrydoor.c",
+  "summary": "World-entrance door of Hailfire Peaks on Isle o' Hags. It removes itself once HFP is opened (sujiggy world 6) and sets FLAG_398_PROGRESS_OPENED_WORLD_HFP; when the opening cutscene sends 0x7/0x90 it explodes via ch/exploder with particles and a sound.",
+  "suggested_name": "hfp_entry_door",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entry_doors",
+    "functions": "all",
+    "what": "HFP world-entrance door (exploding variant)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_398_PROGRESS_OPENED_WORLD_HFP; _sujiggy_entrypoint_20(6); cheat 0xB + cutscene 0x80 check; _chexploder_entrypoint_3/13/15.",
+  "merge_with": [
+   "overlays/ch/lagoon/entrygate.c",
+   "overlays/ch/mayaentrydoor.c",
+   "overlays/ch/mine/entrygrille.c"
+  ],
+  "rust_notes": "Row of the WorldEntryDoor table, style 'explode'.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lava/explodbuild.c",
+  "summary": "Stone building on Hailfire Peaks Lava Side that can be blown up: an egg hit (message 0x40) explodes it via ch/exploder with a ring of 10 dust particles, a sound, camera shake and rumble, and sets FLAG_049_PHYSICAL_HFP_StoneBuildingBroken. A second callback stores in FLAG3_A24 whether the player is inside a cylinder around it.",
+  "suggested_name": "stone_building",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::breakables::hfp_stone_building",
+    "functions": "all",
+    "what": "explodable stone building + player-inside flag"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_049_PHYSICAL_HFP_StoneBuildingBroken; FLAG3_A24 via func_8010CB0C cylinder test (core2/1EE5DF0); _chexploder_entrypoint_3; func_800E15CC shake; func_80018820 rumble.",
+  "merge_with": [
+   "overlays/ch/exploder.c"
+  ],
+  "rust_notes": "Breakable with a 'player inside' query each frame; the flag write could become a derived query in Rust if nothing else reads FLAG3_A24.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lava/fall.c",
+  "summary": "Hazard actor for falling lava on Hailfire Peaks: when the player touches it (message 0x3E) and is not invulnerable, it sends player interrupt 4 with this actor as the source (lava damage). Init only sets a draw/flag bit.",
+  "suggested_name": "lava_fall",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::hailfire_peaks::lava_fall",
+    "functions": "all",
+    "what": "contact hazard: hurt player on touch"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "func_800F6AA4 (invulnerability test) and func_800F79DC(player,4,actor) in core2/1ECE0B0 player_roster_api; no other logic.",
+  "merge_with": [],
+  "rust_notes": "A generic 'damage on contact' component with damage kind 4 would cover it.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "The exact meaning of interrupt kind 4 (burn vs. generic hurt) should be checked in the player state code. World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/gargoyle.c",
+  "summary": "Fire-spitting gargoyle enemy on Hailfire Peaks Lava Side: it turns its head toward the player, and when the player is in range it fires a ballistic fireball (actor 0x402) with a light and sounds; the fireball flies, leaves particles and explodes on contact with the map. An egg hit destroys the gargoyle through ch/skeletonexplode.",
+  "suggested_name": "gargoyle",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::gargoyle",
+    "functions": "all",
+    "what": "gargoyle turret and its fireball projectile"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Spawns 0x402 via func_80108528 aimed at func_800F5A00 player pos; head bone rotation func_800E0AFC; map collision func_800BF340 (core2/1E97EF0); fading light via _chlightfader_entrypoint_1; _chskeletonexplode_entrypoint_4/6; range checks func_8010C710/func_8010CD88 (core2/1EE5DF0).",
+  "merge_with": [
+   "overlays/ch/light/fader.c"
+  ],
+  "rust_notes": "Two ActorInfo kinds (gargoyle, fireball) -> two types in one module. Range test uses squared distances 90000..9000000 (300..3000 units).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/hand.c",
+  "summary": "Lava hand enemy (Hailfire Peaks): a hand that rises out of the lava when the player is near, swipes left or right depending on the player's side, burns with flame models on several bones, and sinks or dies when hit by an egg. A second actor kind is the attached flame child that scales and fades with its parent.",
+  "suggested_name": "lava_hand",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::lava_hand",
+    "functions": "all",
+    "what": "lava hand enemy and its flame child"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Side choice func_800F1F0C(position, player, yaw) -> anims 0x925/0x92C; child spawned with func_80108528 and model 0x926/0x927; bone attachment via _subaddieskeleton_entrypoint_0; point light func_800C8A98 (core2/1EA1DA0).",
+  "merge_with": [],
+  "rust_notes": "State machine 1..7 (idle, swipe L/R, hit L/R, sink) -> enum; the child follows the parent through marker lookups -> store a handle.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/slab.c",
+  "summary": "Slab door opened by FLAG_38F: generic doormake configuration (slides 430*scale sideways), variant 0x33 opens faster.",
+  "suggested_name": "slab_door",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::slab_door",
+    "functions": "all",
+    "what": "slab door config (flag 0x38F)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chdoormake_entrypoint_3(…, 0, scale*430, 0, 0x38F), _6/_8.",
+  "merge_with": [
+   "overlays/ch/lava/slabswitch.c",
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/slabswitch.c",
+  "summary": "Switch for the slab door: generic switch on FLAG_38F; on press it sends message 7 to actor type 0x250 (the slab) and starts camera pod 0x16.",
+  "suggested_name": "slab_door_switch",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::slab_door",
+    "functions": "all",
+    "what": "switch config (flag 0x38F, msg to 0x250)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_chswitch_entrypoint_7(…,FLAG_38F_UNK); func_80101180(0x250,7); _capod_entrypoint_13(…,0x16,0x10).",
+  "merge_with": [
+   "overlays/ch/lava/slab.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
+ },
+ {
+  "tu": "overlays/ch/lava/traindoor.c",
+  "summary": "Door of the Hailfire Peaks fire-side train station: doormake configuration bound to FLAG_1D0_STATION_UNLOCKED_HFPL, opened during cutscene 0x4D; variant 0x32 is slower and has its own camera pod.",
+  "suggested_name": "hfp_lava_station_door",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::train_station_doors",
+    "functions": "all",
+    "what": "HFP lava-side station door config"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chdoormake_entrypoint_3(…,0x1D0) = FLAG_1D0_STATION_UNLOCKED_HFPL; _chdoormake_entrypoint_12(…,0,0x4D) cutscene 0x4D; switch plays it in MAP_129_HP_FIRE_TRAIN_STATION.",
+  "merge_with": [
+   "overlays/ch/lava/traindoorswitch.c",
+   "overlays/ch/dino/traindoorswitch.c",
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "One TrainStationDoor kind with a per-station table (flag, cutscene, map).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lava/traindoorswitch.c",
+  "summary": "Switch that unlocks the HFP fire-side train station: generic switch on FLAG_1D0_STATION_UNLOCKED_HFPL; pressing it plays cutscene 0x4D in MAP_129_HP_FIRE_TRAIN_STATION.",
+  "suggested_name": "hfp_lava_station_switch",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::train_station_doors",
+    "functions": "all",
+    "what": "station switch config (flag 0x1D0, cutscene 0x4D)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chswitch_entrypoint_7(…,FLAG_1D0_STATION_UNLOCKED_HFPL); _glcutDll_entrypoint_6(0x129,0x4D). Same pattern as overlays/ch/dino/traindoorswitch.c (0x114,0x3C).",
+  "merge_with": [
+   "overlays/ch/lava/traindoor.c",
+   "overlays/ch/dino/traindoorswitch.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/lensflare.c",
+  "summary": "Sun lens flare: su/autobaddies asks _chlensflare_entrypoint_0 whether the current map is in its map table and the sky is active; the actor then registers a z-buffer occlusion probe (message 0x95) and draws the flare (asm-only update/draw) depending on whether the sun point is visible.",
+  "suggested_name": "lens_flare",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::world::scene::lens_flare",
+    "functions": "all",
+    "what": "per-map sun lens flare with z-buffer visibility probe"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Caller overlays/su/autobaddies.c (_chlensflare_entrypoint_0); map table D_808008F0 compared with func_800EA05C (current map); _gcskyDll_entrypoint_3 (sky present); probe func_800E8714 (core2/1EC1AD0 zbuffer_occlusion_probe, see ARCHITECTURE 4.8).",
+  "merge_with": [
+   "overlays/gc/skyDll.c"
+  ],
+  "rust_notes": "Depends on the depth-readback probe (4.8); keep the one-frame-late visibility. The map table becomes a const slice of map ids. Spawned automatically, so register it from the scene/sky setup rather than as a placed actor.",
+  "asm_only_functions": [
+   "func_808000FC_chlensflare"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808000FC_chlensflare (the flare update/draw) is asm only. Could also live in bt_render::effects if the port separates the actor shell from the drawing."
+ },
+ {
+  "tu": "overlays/ch/lifeforcespell.c",
+  "summary": "Mumbo's 'life force' spell effect (Mumbo pad spell 0xD): _chlifeforcespell_entrypoint_1 spawns effect actor 0x45C on a target (alien dad, alien kids, Sabreman); it builds a mumbofx glow on a target bone, grows, flashes, then notifies the target with message 0x4C and sets FLAG3_9DF. _entrypoint_2 tints the target while the spell runs.",
+  "suggested_name": "life_force_spell",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mumbo_pad::spells::life_force",
+    "functions": "all",
+    "what": "life-force spell effect actor + target tint helper"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Callers overlays/ch/aliendad.c, alienkids.c, sabreman.c (all HFP characters); _chmumbopad_entrypoint_0(0xD); su/mumbofx entrypoints for the glow; FLAG3_9DE (active) / 9DF (done); func_8010114C(target,0x4C) notifies the target.",
+  "merge_with": [
+   "overlays/ch/mumbo/pad.c",
+   "overlays/ch/mumbo/healspell.c",
+   "overlays/su/mumbofx.c"
+  ],
+  "rust_notes": "Spell as a short state machine {Charge, Burst, Fade}; the target callback becomes a trait method on the healed NPC rather than a message.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Exact in-game spell name and whether Mumbo spells should live under the pad (interactables) or under a Mumbo/player module is a tree decision."
+ },
+ {
+  "tu": "overlays/ch/light/demon.c",
+  "summary": "Small light-carrying actors: one kind follows a spline path at speed 650 and moves a point light (created on spawn) with it; a second kind only checks a player state bit and, when set, sends the player interrupt 3.",
+  "suggested_name": "light_demon",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::lights::demon",
+    "functions": "all",
+    "what": "path-following point light + player-state trigger"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_80105834/func_80105A9C (path follower, core2/1EDED00); point light func_800C8A98/8CB8/8D4C/8E84 (core2/1EA1DA0); func_800F581C and func_800F796C(player,3) (core2/1ECE0B0).",
+  "merge_with": [
+   "overlays/ch/light/fader.c",
+   "overlays/ch/light/halo.c"
+  ],
+  "rust_notes": "Light handle owned by the actor (Drop frees it).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "In-game role and world are unknown ('demon' light?). The second ActorInfo's player bit test (bit 27 of func_800F581C) and interrupt 3 meaning need the player state code."
+ },
+ {
+  "tu": "overlays/ch/light/fader.c",
+  "summary": "Shared 'fade out a point light' service: _chlightfader_entrypoint_1(light, duration, flags) spawns helper actor 0x33C that copies the light's colour/radius and interpolates them to zero over the duration (optional flicker), only while the light is in some player's view, then frees the light and itself. Used by about 22 overlays (eggs, fireballs, bosses, explosions).",
+  "suggested_name": "light_fader",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::lights::fader",
+    "functions": "all",
+    "what": "timed point-light fade-out helper actor"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Callers include su/egg.c, ch/grunty/fireball.c, ch/torpedo.c, ch/lava/gargoyle.c, bs/bbilldrill.c, bs/bwhirl.c (22 TUs); light API func_800C8800/883C/8900/89A8/8B84/8D4C/8E84 (core2/1EA1DA0); per-viewport frustum test func_800CACEC / func_800E3E8C; ActorInfo D_808003A0 defined in C.",
+  "merge_with": [
+   "core2/1EA1DA0.c"
+  ],
+  "rust_notes": "In Rust this is a function on the light system (fade_out(light, secs, flags)) run by a small per-frame task list, not an actor; the visibility gate (only fade while visible) must be kept for equivalent behaviour.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/light/halo.c",
+  "summary": "Coloured light halo actor: the spawn variant (50-57 / 60-67) selects a colour; variants below 60 also create a point light. It registers a z-buffer occlusion probe so the halo glow is only drawn when its centre is visible, and rotates it.",
+  "suggested_name": "light_halo",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::effects::lights::halo",
+    "functions": "all",
+    "what": "coloured halo glow with optional point light and occlusion probe"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Colour table in func_80800448; func_800C8A98/8FB0/8F64 point light (core2/1EA1DA0); probes func_800E8714/87E0/8830/8870 (core2/1EC1AD0); _subaddiefade_entrypoint_11 tint.",
+  "merge_with": [
+   "overlays/ch/light/fader.c",
+   "overlays/ch/lensflare.c"
+  ],
+  "rust_notes": "Shares the depth-probe pattern with the lens flare; one 'occluded glow' helper in Rust.",
+  "asm_only_functions": [
+   "func_80800068_chlighthalo"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80800068_chlighthalo (probably the draw of the halo sprite) is asm only."
+ },
+ {
+  "tu": "overlays/ch/lilterry.c",
+  "summary": "Small flying Terrydactyland baddie built on the generic flying-baddie engine (su/coaster/fly): update runs sucoasterfly variant 0 and sets the s16 factor at actor+0x92 to 0.5.",
+  "suggested_name": "lil_terry",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::enemies::lil_terry",
+    "functions": "all",
+    "what": "config of the generic flying baddie"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_sucoasterfly_entrypoint_1 (overlays/su/coaster/fly.c, also used by ch/zubba.c, ch/fire/imp.c, ch/digger/fly.c); func_8010A3E8(actor,0.5) (core2/1EE27C0).",
+  "merge_with": [
+   "overlays/su/coaster/fly.c"
+  ],
+  "rust_notes": "A FlyingBaddieConfig row.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Name suggests a small Terrydactyl; world inferred from the name only."
+ },
+ {
+  "tu": "overlays/ch/linkpipefan.c",
+  "summary": "Spinning fan blades (seven variants 0x33..0x39, one save flag each at 0x15C+variant): the fan hurts the player on contact, slows down when hit by projectile actor 0x15C (stops) or other ammo (temporarily), and when stopped and hit by an egg it breaks, setting its flag. Speed drives a loop sound, a whoosh and the vertex alpha of the blades.",
+  "suggested_name": "link_pipe_fan",
+  "world": "global",
+  "targets": [
+   {
+    "module": "bt_game::interactables::link_pipe_fan",
+    "functions": "all",
+    "what": "breakable spinning fan hazard"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "Flags 0x18F..0x195 (func_800DA298(variant+0x15C)); contact hurt func_800F79DC(player,6|3); _chskeletonexplode_entrypoint_3/4/5/7; mesh vertex-alpha callback via _glid_entrypoint_0; sound func_800C4208.",
+  "merge_with": [],
+  "rust_notes": "Spin speed state machine (spin, slowing, stopped, broken) -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World not determinable from code (no map id); 'link pipe' may be the water-supply pipe linking GGM and GI. Which actor kind 0x15C is (ice egg?) is not confirmed."
+ },
+ {
+  "tu": "overlays/ch/loggo.c",
+  "summary": "Loggo, the talking toilet of Grunty Industries: idle/talk dialogs depending on whether its Jiggy (collectible 0x10/4) has been taken, reacts to touch and egg hits, and on dialog 0x1343/0x1380 hands out the Jiggy with a camera pod. A second actor kind is a breakable object that explodes on an egg hit (FLAG_181).",
+  "suggested_name": "loggo",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::loggo",
+    "functions": [
+     "chloggo_entrypoint_0",
+     "func_80800018_chloggo",
+     "func_808000AC_chloggo",
+     "func_808001B8_chloggo",
+     "func_80800398_chloggo",
+     "func_80800460_chloggo"
+    ],
+    "what": "Loggo NPC: dialogs, jiggy reward, sounds"
+   },
+   {
+    "module": "bt_game::interactables::loggo_breakable",
+    "functions": [
+     "chloggo_entrypoint_1",
+     "func_808004F8_chloggo",
+     "func_80800528_chloggo"
+    ],
+    "what": "breakable object next to Loggo (explodes on egg hit, FLAG_181)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Dialogs 0x1343/0x1367/0x1380; collectible registry func_800D0A9C/func_800D1000(0x10,4) (core2/1EA9160); FLAG_169, FLAG_181; prop search _gccubesearch_entrypoint_0(0x201); _chexploder_entrypoint_3/13.",
+  "merge_with": [],
+  "rust_notes": "Dialog-driven NPC: map dialog ids to an enum of conversation steps.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World is from game knowledge (Loggo is in GI); no map id is checked. The role of the breakable object (FLAG_181) is not confirmed."
+ },
+ {
+  "tu": "overlays/ch/madamegrunty.c",
+  "summary": "Madame Grunty, the fortune teller in Witchyworld: when the player comes to her table she takes control of the player, tells a fortune picked by weighted random from an 8-entry table (gated by abilities) and grants it: items (func_800D175C), a cheat effect, a refill, or nothing, with a crystal-ball sound sequence. The TU also holds her tent door (doormake on FLAG3_A02).",
+  "suggested_name": "madame_grunty",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::madame_grunty",
+    "functions": [
+     "chmadamegrunty_entrypoint_0",
+     "func_80800018_chmadamegrunty",
+     "func_8080005C_chmadamegrunty",
+     "func_80800198_chmadamegrunty",
+     "func_80800200_chmadamegrunty",
+     "func_808002BC_chmadamegrunty",
+     "func_808003B0_chmadamegrunty",
+     "func_80800460_chmadamegrunty",
+     "func_80800564_chmadamegrunty",
+     "func_80800670_chmadamegrunty",
+     "func_80800784_chmadamegrunty",
+     "func_8080082C_chmadamegrunty",
+     "func_80800898_chmadamegrunty",
+     "func_808008D4_chmadamegrunty",
+     "func_808009AC_chmadamegrunty"
+    ],
+    "what": "fortune teller NPC with weighted random rewards"
+   },
+   {
+    "module": "bt_game::interactables::madame_grunty_tent_door",
+    "functions": [
+     "chmadamegrunty_entrypoint_1",
+     "func_80800A30_chmadamegrunty"
+    ],
+    "what": "tent door (doormake, FLAG3_A02)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "Reward table D_80800AF0 {reward, ability flag, count, weight} with func_800C6E38 ability gating and func_800DC178 roll; dialogs 0x109F-0x10CB; inventory func_800D175C (core2/1EAAD80), cheat func_800D3EF4 (core2/1EAD6C0), music func_800FC660; messages to type 0x3D4; door _chdoormake_entrypoint_3(…,0x2812,0xA02).",
+  "merge_with": [
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "Weighted table -> const array of structs; the reward match -> enum Fortune. Player lock/move uses the player api.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World from game knowledge (no map id checked). Entry 0 calls func_800D3EF4(6) — which cheat effect index 6 is needs the cheat table."
+ },
+ {
+  "tu": "overlays/ch/masterjiggy.c",
+  "summary": "Master Jiggywiggy in his temple on Isle o' Hags: decides on entry whether to start the first-meeting cutscene, a pending world-opening, or idle dialog, locks the player on the podium and runs the world-opening flow with su/jiggy. A second actor kind is the world-opening light/glow effect that brightens the temple mesh, flashes the screen, shakes, plays music 0x1C and finally opens the next world.",
+  "suggested_name": "master_jiggywiggy",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::master_jiggywiggy",
+    "functions": [
+     "chmasterjiggy_entrypoint_0",
+     "func_8080000C_chmasterjiggy",
+     "func_808001A8_chmasterjiggy",
+     "func_808001B0_chmasterjiggy",
+     "func_808001D0_chmasterjiggy",
+     "func_80800220_chmasterjiggy",
+     "func_80800374_chmasterjiggy",
+     "func_808003D4_chmasterjiggy",
+     "func_80800414_chmasterjiggy",
+     "func_8080047C_chmasterjiggy",
+     "func_808004FC_chmasterjiggy",
+     "func_80800704_chmasterjiggy",
+     "func_80800744_chmasterjiggy",
+     "func_808007F0_chmasterjiggy"
+    ],
+    "what": "Master Jiggywiggy NPC: podium, dialogs, world-opening flow, HUD jiggy counters"
+   },
+   {
+    "module": "bt_game::world::environments::isle_o_hags::jiggywiggy_world_open_effect",
+    "functions": [
+     "chmasterjiggy_entrypoint_1",
+     "func_8080095C_chmasterjiggy",
+     "func_8080096C_chmasterjiggy",
+     "func_80800A40_chmasterjiggy",
+     "func_80800C08_chmasterjiggy",
+     "func_80800DDC_chmasterjiggy",
+     "func_80800E58_chmasterjiggy",
+     "func_80801030_chmasterjiggy",
+     "func_808010E4_chmasterjiggy",
+     "chmasterjiggy_entrypoint_2",
+     "func_80801448_chmasterjiggy",
+     "func_80801488_chmasterjiggy"
+    ],
+    "what": "world-opening glow sequence (mesh tint, fade, shake, music, sujiggy open world)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_35B_FTT_CS_JIGGYWIGGY; su/jiggy entrypoints 0/2/8/13/14/15/17/21 (world-open state); dialogs 0x14F6/0x14FC/0x1511/0x155B-0x155E; HUD counters func_800D2498(0x10E/0x106) (core2/1EABAC0); podium test player x>=1576; mesh tint via _glid_entrypoint_0; screen fade _sufade_entrypoint_0; shake func_800E15CC.",
+  "merge_with": [
+   "overlays/su/jiggy.c"
+  ],
+  "rust_notes": "World-opening flow is a cross-actor sequence (NPC -> effect -> su/jiggy). In Rust a small scripted sequence object; the effect's timeline tables (D_808016B0 etc.) are data.",
+  "asm_only_functions": [
+   "func_808007F0_chmasterjiggy"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808007F0_chmasterjiggy (between the dialog handler and the effect actor; probably Jiggywiggy's message handler or the challenge start) is asm only."
+ },
+ {
+  "tu": "overlays/ch/mayaentrydoor.c",
+  "summary": "World-entrance door of Mayahem Temple on Isle o' Hags: sets FLAG_392_PROGRESS_OPENED_WORLD_MT once world 0 is opened (unless cutscene 0x67 runs), opens immediately with the open-all-worlds cheat, and otherwise is a doormake door guarded by FLAG_392.",
+  "suggested_name": "mt_entry_door",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entry_doors",
+    "functions": "all",
+    "what": "MT world-entrance door config"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_392_PROGRESS_OPENED_WORLD_MT; _sujiggy_entrypoint_20(0); cheat 0xB, cutscenes 0x67/0x7A; _chdoormake_entrypoint_3/5/8.",
+  "merge_with": [
+   "overlays/ch/lagoon/entrygate.c",
+   "overlays/ch/lava/entrydoor.c",
+   "overlays/ch/mine/entrygrille.c"
+  ],
+  "rust_notes": "Row of the WorldEntryDoor table. Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mayafarmer.c",
+  "summary": "Bovina, the cow farmer of Mayahem Temple, and the pests that bother her cow: Bovina talks (dialogs 0xF06-0xF08), starts the task, spawns up to 8 flies (actor 0x2F8) and gives the Jiggy when all are shot. The fly actors wander in zone volumes around the cow, fall when hit by an egg and report back to Bovina.",
+  "suggested_name": "bovina",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::bovina",
+    "functions": [
+     "func_80800000_chmayafarmer",
+     "func_808000B0_chmayafarmer",
+     "func_80800138_chmayafarmer",
+     "func_80800180_chmayafarmer",
+     "func_808001CC_chmayafarmer",
+     "func_80800228_chmayafarmer",
+     "func_80800520_chmayafarmer",
+     "func_80800540_chmayafarmer",
+     "func_8080085C_chmayafarmer",
+     "chmayafarmer_entrypoint_0"
+    ],
+    "what": "Bovina NPC: dialogs, dialog camera, fly spawning, jiggy"
+   },
+   {
+    "module": "bt_game::actors::npc::bovina::flies",
+    "functions": [
+     "func_808008F8_chmayafarmer",
+     "func_808009A0_chmayafarmer",
+     "func_80800B9C_chmayafarmer",
+     "func_80800C58_chmayafarmer",
+     "func_80800D18_chmayafarmer",
+     "func_80800D60_chmayafarmer",
+     "func_80801040_chmayafarmer",
+     "func_808010DC_chmayafarmer",
+     "chmayafarmer_entrypoint_1"
+    ],
+    "what": "pest flies: zone wandering, shot down by eggs, notify Bovina"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_04D_FTT_MT_Bovina (func_800DA9E4(0x4D,1)); spawn func_80108528(0x2F8,…) up to 8; collectible func_800D1000(4,1,…) jiggy; zone volumes func_800CBC3C/func_800CC338/func_800CC63C (core2/1EA5180); dialog camera gc/dialog/camera, expressions su/expression.",
+  "merge_with": [],
+  "rust_notes": "Flies report hits via messages to the parent marker (actor+0x3C): in Rust give the fly a handle to Bovina's quest state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mermaidstatue.c",
+  "summary": "Mermaid statue sequence puzzle in Jolly Roger's Lagoon: six statues must be hit with eggs in one of four randomly chosen orders (chosen once, FLAG2_6AE/6AF); the current input count is FLAG2_6B1. Wrong hits reset it; the sixth correct hit sets FLAG_18D_PROGRESS_JRL_MERMAID_PUZZLE_COMPLETE, plays a jingle and a camera pod and opens the door actor in the same TU.",
+  "suggested_name": "mermaid_statue_puzzle",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::interactables::mermaid_statue_puzzle",
+    "functions": [
+     "chmermaidstatue_entrypoint_0",
+     "func_80800018_chmermaidstatue",
+     "func_80800094_chmermaidstatue",
+     "func_8080009C_chmermaidstatue",
+     "func_808000E0_chmermaidstatue",
+     "func_80800150_chmermaidstatue",
+     "func_808001B0_chmermaidstatue"
+    ],
+    "what": "statues: sequence check, randomised order, hint mesh part"
+   },
+   {
+    "module": "bt_game::interactables::mermaid_statue_puzzle",
+    "functions": [
+     "chmermaidstatue_entrypoint_1",
+     "func_808002C8_chmermaidstatue"
+    ],
+    "what": "the door opened by the puzzle (doormake, FLAG_18D)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Flag names in gameflags.h: FLAG_18D_PROGRESS_JRL_MERMAID_PUZZLE_COMPLETE, FLAG2_6AE_RANDOMISER_JRL_MERMAID_PUZZLE_SET, FLAG2_6AF_RANDOMISER_JRL_MERMAID_PUZZLE_1, FLAG2_6B1_JRL_MERMAID_PUZZLE_CURRENT_PLAYER_INPUT_1; order table D_80800330[4][6]; func_800BF744 map-model part (core2/1E97EF0); music func_800FC660(0xE/0xF/0x10).",
+  "merge_with": [
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "Progress lives in game flags (survives reload) -> keep it there. Door is a WorldDoor config row.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mine/entrygrille.c",
+  "summary": "World-entrance grille of Glitter Gulch Mine on Isle o' Hags: removed once GGM is opened (sujiggy world 1) with FLAG_393_PROGRESS_OPENED_WORLD_GGM; during the opening cutscene it explodes via ch/exploder with particles and a sound.",
+  "suggested_name": "ggm_entry_grille",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::interactables::world_entry_doors",
+    "functions": "all",
+    "what": "GGM world-entrance grille (exploding variant)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_393_PROGRESS_OPENED_WORLD_GGM; _sujiggy_entrypoint_20(1); cheat 0xB + cutscene 0x7B; _chexploder_entrypoint_3/13/15. Same code shape as ch/lava/entrydoor.c.",
+  "merge_with": [
+   "overlays/ch/lava/entrydoor.c",
+   "overlays/ch/lagoon/entrygate.c",
+   "overlays/ch/mayaentrydoor.c"
+  ],
+  "rust_notes": "Row of the WorldEntryDoor table, style 'explode'.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mine/grill2switches.c",
+  "summary": "Two switch variants for a GGM grill door: generic switches on FLAG3_A26 and FLAG3_A28 that send messages 0x7A/0x79 and 0x7C/0x7B to actor type 0x4C2 (the grill door).",
+  "suggested_name": "grill_door_switches",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grill_door",
+    "functions": "all",
+    "what": "two switch configs for the grill door"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chswitch_entrypoint_7/8/10; flags 0xA26/0xA28; func_80101180(0x4C2, 0x79..0x7C); grilldoor.c accepts exactly messages 0x79..0x7C.",
+  "merge_with": [
+   "overlays/ch/mine/grilldoor.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mine/grilldoor.c",
+  "summary": "Grill door in Glitter Gulch Mine that needs both switches: messages 0x79..0x7C set/clear two bits; when both are on it sets FLAG_43B and starts camera pod 8, then opens as a doormake door.",
+  "suggested_name": "grill_door",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::grill_door",
+    "functions": "all",
+    "what": "two-switch grill door"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Bit logic in func_80800068 (unk6C_0 two-bit mask), FLAG_43B; _chdoormake_entrypoint_3/8, _chdoor_entrypoint_0/1; switches in mine/grill2switches.c.",
+  "merge_with": [
+   "overlays/ch/mine/grill2switches.c",
+   "overlays/ch/doormake.c"
+  ],
+  "rust_notes": "Two bools instead of the bitfield; door behaviour from the shared Door kind.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mine/light.c",
+  "summary": "Lighting controller of a Glitter Gulch Mine room (the Power Hut basement): owns nine point lights and a map-mesh brightness part 0x1AA; when FLAG3_9E0 (lights on) changes it fades the lights up or down with random flicker and crackle sounds, and in cutscene 0x15 it frames the change with a camera pod.",
+  "suggested_name": "mine_room_lights",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::glitter_gulch_mine::power_hut_lights",
+    "functions": "all",
+    "what": "room light controller (9 lights + mesh brightness, flicker fade)"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG3_9E0 (set by mine/lightswitch); cutscene 0x15 (_glcutDll_entrypoint_19), which lightswitch plays in MAP_CF_GGM_POWER_HUT_BASEMENT; lights D_80800688 via func_800C8800/8900/8E84 (core2/1EA1DA0); _idworld_entrypoint_3(0x1AA) + func_800EDDDC (core2/1EC6180); _idworldmake_entrypoint_1.",
+  "merge_with": [
+   "overlays/ch/mine/lightswitch.c",
+   "overlays/ch/mine/proplight.c"
+  ],
+  "rust_notes": "Light ids come from a table of placed lights; in Rust keep handles. The every-third-frame step (func_8001210C(3)) is part of the timing.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mine/lightswitch.c",
+  "summary": "Light switch for the GGM Power Hut basement: generic switch on FLAG3_9E0; on press/release it plays cutscene 0x15 in MAP_CF_GGM_POWER_HUT_BASEMENT, the first time also setting FLAG2_673.",
+  "suggested_name": "power_hut_light_switch",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::glitter_gulch_mine::power_hut_lights",
+    "functions": "all",
+    "what": "switch config (flag 0x9E0, cutscene 0x15)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_chswitch_entrypoint_7(…,FLAG3_9E0_UNK); _glcutDll_entrypoint_6(0xCF,0x15) = MAP_CF_GGM_POWER_HUT_BASEMENT; FLAG2_673.",
+  "merge_with": [
+   "overlays/ch/mine/light.c",
+   "overlays/ch/swit.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mine/lobbydoor.c",
+  "summary": "A door in Glitter Gulch Mine that opens after a dialog: doormake door (no guarding flag) that starts open in game mode 1 unless a collectible (category 0xF, index 1) is missing or a player-global value differs; dialog 0xFA1 makes it send message 7 to itself (open).",
+  "suggested_name": "ggm_lobby_door",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::interactables::ggm_lobby_door",
+    "functions": "all",
+    "what": "dialog-opened door"
+   }
+  ],
+  "confidence": "low",
+  "evidence": "func_800EA090()==1 (world value from core2/1EC3810), func_800D0A9C(0xF,1) (core2/1EA9160), func_8009E958 (core2/1E78170 player_globals); dialog 0xFA1 -> func_8010108C(self,7); _chdoormake_entrypoint_3/5/8, _chdoor_entrypoint_0/1.",
+  "merge_with": [
+   "overlays/ch/doormake.c",
+   "overlays/ch/door.c"
+  ],
+  "rust_notes": "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine.",
+  "asm_only_functions": [
+   "func_808000D0_chminelobbydoor"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_808000D0_chminelobbydoor (called every frame before the door update) is asm only. Which door this is and the meaning of the open condition are not confirmed."
+ },
+ {
+  "tu": "overlays/ch/mine/proplight.c",
+  "summary": "Mine lamp prop: on init it finds the nearest prop in the cube grid, takes over its position, rotation, model and scale and removes the static prop; when drawn it uses the mine-lights state (func_800EB854) to choose between the normal model and a lit version drawn with two extra glow models (0x695/0x696).",
+  "suggested_name": "mine_prop_light",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::world::environments::glitter_gulch_mine::prop_lights",
+    "functions": "all",
+    "what": "lamp props drawn lit/unlit"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gccubesearch_entrypoint_16 + _gsproplookup_entrypoint_0 (prop -> model id); func_800EB854 (core2/1EC4CC0 prop_marker); models 0x695/0x696 via func_800D674C/func_800D731C and func_800DE498 (model renderer).",
+  "merge_with": [
+   "overlays/ch/mine/light.c"
+  ],
+  "rust_notes": "Converting a static cube prop into an actor is a framework pattern (Q-1); in Rust the lit/unlit choice can be a draw-time query of the room light state.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "What func_800EB854 returns (0/1/2) is inferred from usage only."
+ },
+ {
+  "tu": "overlays/ch/mine/prospector.c",
+  "summary": "Bullion Bill, the prospector of Glitter Gulch Mine, and Dilberta after she has moved to GGM: Bill talks (dialog 0xF90), hands out a Jiggy (collectible 0x10/1), shows a cutscene of MAP_B9_MT_PRISON_COMPOUND, and spawns/commands Dilberta (actor 0x152) who walks along a path to him with her own dialog 0xF91 and sounds (only if FLAG_05C_PROGRESS_DilbertaInGGM).",
+  "suggested_name": "bullion_bill",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::bullion_bill",
+    "functions": [
+     "chmineprospector_entrypoint_0",
+     "func_80800024_chmineprospector",
+     "func_8080029C_chmineprospector",
+     "func_80800340_chmineprospector",
+     "func_80800398_chmineprospector",
+     "func_80800540_chmineprospector",
+     "func_808005F0_chmineprospector",
+     "func_80800638_chmineprospector",
+     "func_8080068C_chmineprospector",
+     "func_808006EC_chmineprospector",
+     "func_8080084C_chmineprospector",
+     "func_808008A4_chmineprospector",
+     "func_80800910_chmineprospector",
+     "func_80800970_chmineprospector",
+     "func_808009B0_chmineprospector",
+     "func_80800A64_chmineprospector"
+    ],
+    "what": "Bullion Bill NPC: dialogs, jiggy, dialog camera, spawning Dilberta"
+   },
+   {
+    "module": "bt_game::actors::npc::dilberta",
+    "functions": [
+     "chmineprospector_entrypoint_1",
+     "chmineprospector_entrypoint_2",
+     "func_80800AF0_chmineprospector",
+     "func_80800BF4_chmineprospector",
+     "func_80800CD4_chmineprospector",
+     "func_80800D34_chmineprospector",
+     "func_80800D8C_chmineprospector",
+     "func_80800DF8_chmineprospector",
+     "func_80800E00_chmineprospector"
+    ],
+    "what": "Dilberta's GGM appearance: path walk to Bill, dialog 0xF91"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "FLAG_05C_PROGRESS_DilbertaInGGM, FLAG_083; _glcutDll_entrypoint_6(0xB9,12) with MAP_B9_MT_PRISON_COMPOUND; marker search/spawn of 0x152 (_subaddiemarker_entrypoint_0, func_8010856C); path follower func_80105834/5998/5A5C/5A9C (core2/1EDED00); collectible func_800D1000(0x10,1).",
+  "merge_with": [],
+  "rust_notes": "Two NPCs cooperating via messages (0x143/0x31, 0x3D): in Rust share a quest-state struct. Dilberta's MT appearance is in another TU; her GGM part could join that module.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Assignment of entrypoints 1 and 2 to Dilberta is inferred (three ActorInfos, two of them behaviourless here); entrypoint_2 could also be a prop of Bill's hut. overlays/ch/prisonbits.c also reads FLAG_05C and may hold Dilberta's MT side - check before fixing the npc::dilberta module."
+ },
+ {
+  "tu": "overlays/ch/minisubgame.c",
+  "summary": "Mini-sub shooting challenge in JRL's Sea Bottom Cavern: a host (dialogs 0x102C-0x104C, 0xCEB/0xCEC) explains and starts a 60-second timed game with HUD score (item 0x88/0xFC), spawns up to 60 targets at random far-away points, judges the score (60 = jiggy via collectible 0x1F/1), keeps the high score and offers retry; in the minigame-only game mode it returns to the frontend. A second actor kind is the floating target that explodes when hit.",
+  "suggested_name": "mini_sub_challenge",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::subsystems::minigame::mini_sub_challenge",
+    "functions": "all",
+    "what": "mini-sub target-shooting minigame host + targets"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "_gcgoto_entrypoint_1 to map 0x181 = MAP_181_JRL_SEA_BOTTOM_CAVERN; timer func_800CE8D8(0,60,60)/func_800CE88C (core2/1EA78C0); HUD func_800D2054/func_800D2770/func_800D24E8 (core2/1EAB8B0/1EABAC0); minigame/frontend mode func_800D395C + _gcfrontend_entrypoint_9/10/11; FLAG2_6E5; su/bgame camera pods; targets placed from _gccubesearch_entrypoint_9(0x1C0).",
+  "merge_with": [
+   "overlays/su/bgame.c"
+  ],
+  "rust_notes": "Minigame state machine + target pool (fixed 60 slots with state bytes) -> Vec of targets with enum state. Frontend return path ties into session game modes.",
+  "asm_only_functions": [
+   "func_80801058_chminisubgame"
+  ],
+  "new_module_reason": "",
+  "open_questions": "func_80801058_chminisubgame (target update/hit handling) is asm only. Two ActorInfos (host, target) share one module here; split if the minigame module wants a separate targets file."
+ },
+ {
+  "tu": "overlays/ch/mole/_cuckoo.c",
+  "summary": "Jamjars' move-teacher spot for Cloud Cuckooland: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_cuckoo",
+  "world": "cloud_cuckooland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Cloud Cuckooland Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_factory.c",
+  "summary": "Jamjars' move-teacher spot for Grunty Industries: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_factory",
+  "world": "grunty_industries",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Grunty Industries Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_hailfire.c",
+  "summary": "Jamjars' move-teacher spot for Hailfire Peaks: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_hailfire",
+  "world": "hailfire_peaks",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Hailfire Peaks Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_lagoon.c",
+  "summary": "Jamjars' move-teacher spot for Jolly Roger's Lagoon: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_lagoon",
+  "world": "jolly_rogers_lagoon",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Jolly Roger's Lagoon Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_maya.c",
+  "summary": "Jamjars' move-teacher spot for Mayahem Temple (same three-function wrapper around su/mole.c and its move table), plus a second actor kind: a trigger near Jamjars that, the first time the player (in the right form) is close, sets FLAG_506_FTT_CS_JAMJARS, plays Jamjars' introduction dialog 0xDBF with camera pod 0xB, and removes itself afterwards.",
+  "suggested_name": "jamjars_maya",
+  "world": "mayahem_temple",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": [
+     "func_80800000_chmole_maya",
+     "func_80800024_chmole_maya",
+     "func_80800090_chmole_maya",
+     "chmole_maya_entrypoint_0"
+    ],
+    "what": "MT Jamjars move table + ActorInfo"
+   },
+   {
+    "module": "bt_game::actors::npc::mole::intro_trigger",
+    "functions": [
+     "func_808000C0_chmole_maya",
+     "func_80800144_chmole_maya",
+     "func_8080014C_chmole_maya",
+     "func_80800180_chmole_maya",
+     "chmole_maya_entrypoint_1"
+    ],
+    "what": "first-meeting Jamjars intro trigger (FLAG_506)"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "FLAG_506_FTT_CS_JAMJARS; dialog 0xDBF; func_8010C500 (player near, core2/1EE5DF0), func_8008FA2C; _capod_entrypoint_13/14; mole wrapper identical to the other ch/mole TUs.",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Move table as data; the intro trigger is a one-shot 'first time' trigger (could be a generic FTT trigger kind with {flag, dialog, camera}).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_mine.c",
+  "summary": "Jamjars' move-teacher spot for Glitter Gulch Mine: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_mine",
+  "world": "glitter_gulch_mine",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Glitter Gulch Mine Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_overworld.c",
+  "summary": "Jamjars on Isle o' Hags (the silo move teacher): the usual wrapper around su/mole.c with its move table, but its message handler also handles dialog message 0x2F with answer 3 by refilling the ammo item of this silo (slot = variant) to its capacity.",
+  "suggested_name": "jamjars_overworld",
+  "world": "isle_o_hags",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "IoH Jamjars move table + ammo refill handler"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "_sumole_entrypoint_0/3/4; refill func_800D175C(item, func_800D1A6C(item) - func_800D1A04(item)) (core2/1EAAD80 inventory: capacity - current) with item table D_808001E0.",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_prehist.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Move table row plus an optional 'refill ammo' answer; in Rust a flag on the table row.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "Whether the refill is the silo's egg refill (IoH silos) is inferred from the item table, which is data."
+ },
+ {
+  "tu": "overlays/ch/mole/_prehist.c",
+  "summary": "Jamjars' move-teacher spot for Terrydactyland: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_prehist",
+  "world": "terrydactyland",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Terrydactyland Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_witchy.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ },
+ {
+  "tu": "overlays/ch/mole/_training.c",
+  "summary": "Bottles' move tutorial (training) in Spiral Mountain: a mole actor that, when approached, opens an option menu (gc/newoption) of move categories, lets the player pick a move to practise, checks that the move is known, and runs the practice through su/mole entrypoints (17/19); category 6 is gated by FLAG_053 and the menu colours depend on FLAG_578_PROGRESS_BOTTLES_ENERGY_RESTORED.",
+  "suggested_name": "bottles_training",
+  "world": "spiral_mountain",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::training",
+    "functions": "all",
+    "what": "Bottles' move-practice menu and tutorial flow"
+   }
+  ],
+  "confidence": "medium",
+  "evidence": "gc/newoption entrypoints 1/4/6/8-14/31/32 (option menu) and unresolved _gcnewoption_entrypoint_0; _sumole_entrypoint_0/1/6/17/19; ability check func_800C6E38 (core2/1EA0690); FLAG_053, FLAG_578_PROGRESS_BOTTLES_ENERGY_RESTORED; menu text 0x184A.",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/gc/newoption.c"
+  ],
+  "rust_notes": "Menu callbacks (chmole_training_entrypoint_0 called back by newoption) -> a menu trait / closure; category->move tables D_80800F08.. are data. States 1..13 -> enum.",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": "World inferred from 'training' (Bottles' tutorial is in Spiral Mountain in the game); no map id checked. The other Bottles overlays (overlays/ch/bottles/*) may want the same npc::mole or an npc::bottles parent."
+ },
+ {
+  "tu": "overlays/ch/mole/_witchy.c",
+  "summary": "Jamjars' move-teacher spot for Witchyworld: a three-function wrapper around the shared mole logic (su/mole.c) - message handler, init (variant - 0x32 selects the move slot) and update - plus its per-world move table (MoveData D_808000C0) and ActorInfo.",
+  "suggested_name": "jamjars_witchy",
+  "world": "witchyworld",
+  "targets": [
+   {
+    "module": "bt_game::actors::npc::mole::move_tables",
+    "functions": "all",
+    "what": "Witchyworld Jamjars move table + ActorInfo"
+   }
+  ],
+  "confidence": "high",
+  "evidence": "Calls only _sumole_entrypoint_0/3/4 (overlays/su/mole.c, whose callers are exactly the ten ch/mole TUs); the sources of _cuckoo/_factory/_hailfire/_lagoon/_mine/_prehist/_witchy differ only in the data symbol names; world from the file suffix (mole/_<world>).",
+  "merge_with": [
+   "overlays/su/mole.c",
+   "overlays/ch/mole/_cuckoo.c",
+   "overlays/ch/mole/_factory.c",
+   "overlays/ch/mole/_hailfire.c",
+   "overlays/ch/mole/_lagoon.c",
+   "overlays/ch/mole/_maya.c",
+   "overlays/ch/mole/_mine.c",
+   "overlays/ch/mole/_overworld.c",
+   "overlays/ch/mole/_prehist.c"
+  ],
+  "rust_notes": "Data-only: becomes one row of a const per-world MoveTable in the shared mole module (no own code).",
+  "asm_only_functions": [],
+  "new_module_reason": "",
+  "open_questions": ""
+ }
+]
