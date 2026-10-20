@@ -10,6 +10,26 @@ project) keeps its own rules.
 
 ---
 
+## 0. Principle: equivalent, not identical
+
+- **R-0.1** The Rust code follows the original, fully decompiled C code. It
+  says what that code does, in a natural and readable form.
+- **R-0.2** The Rust code is **equivalent** to the original, not **identical**
+  to it. It does not try to match byte for byte, and it does not reproduce the
+  original instruction by instruction. Its structure, data types and control
+  flow may differ wherever that makes the code clearer or easier to maintain.
+- **R-0.3** Equivalence is judged by observable behaviour: for the same inputs
+  and the same starting state, the Rust code produces the same outputs and the
+  same state changes as the original. This is shown by tests, mainly by
+  differential fuzzing against the original C (R-7).
+- **R-0.4** Byte accuracy is the job of the decompilation project. This port
+  does not claim to match the original binary, and nothing in it is written to
+  make that possible.
+- **R-0.5** When readability and the original's form conflict, readability
+  wins, as long as the behaviour stays equivalent. When readability and
+  equivalence conflict, equivalence wins, unless the difference is an
+  intended deviation (R-2.3).
+
 ## 1. Legal boundary: the ROM
 
 - **R-1.1** The repository never contains data taken from the ROM. That
@@ -31,7 +51,10 @@ project) keeps its own rules.
 
 - **R-2.1** The reference is the byte-matching C decompilation,
   [`Allomgie/banjo-tooie`](https://github.com/Allomgie/banjo-tooie). The
-  original game's behaviour is whatever that C code does.
+  original game's behaviour is whatever that C code does. Once the planned
+  clean fork of the decompilation (readable, equivalent C that no longer aims
+  for byte accuracy) exists, it may serve as the reading reference. The
+  byte-matching version stays the reference for behaviour.
 - **R-2.2** Each mapping and porting decision records the decomp commit it is
   based on. The current mapping is pinned in [`mapping/core.toml`](../mapping/core.toml).
 - **R-2.3** Behaviour that differs from the original is allowed only when it is
@@ -136,9 +159,14 @@ project) keeps its own rules.
 - **R-7.1** A module is `verified` only when tests show that it behaves like the
   original C. "It compiles and looks right" is `ported`, not `verified`.
 - **R-7.2** Pure functions (maths, parsing, decompression, checksums) are
-  checked by differential tests: the original C function is built for the host
-  and run on the same inputs as the Rust version, including randomised inputs
-  (property tests).
+  checked by differential fuzzing: the original C function is built for the
+  host and run on the same inputs as the Rust version, and the outputs are
+  compared. The inputs come from a fuzzer (coverage-guided, for example
+  `cargo fuzz`) and from property tests. Inputs the fuzzer finds interesting
+  are kept as a regression corpus.
+- **R-7.2a** Floating-point results are compared exactly by default. A tolerance
+  is allowed only where the original's result depends on the N64's FPU
+  behaviour, and the reason is written next to the test.
 - **R-7.3** Stateful game logic is checked against recorded traces from the
   original (emulator recordings of inputs and state per frame), once that
   tooling exists. Until then, the reason a module counts as correct is written
@@ -166,3 +194,4 @@ project) keeps its own rules.
 | Date | Change |
 |---|---|
 | 2026-10-20 | First draft. |
+| 2026-10-20 | Added section 0 (equivalent, not identical); verification by differential fuzzing (R-7.2, R-7.2a). |
