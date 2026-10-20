@@ -3807,15 +3807,20 @@ functions = 13
 name = "prop_trigger_dispatch"
 summary = "Prop-control trigger dispatcher plus a small pending-trigger state. func_800D5318 is called when an actor enters a trigger prop (from 1EA78C0) and switches on the prop's control type (_gspropctrl_entrypoint_2): type 3 is an once-per-frame handler table D_8011B680 (frame-stamp dedupe via func_8001211C), type 5 is a section-skip/warp (_gcsectionskip_entrypoint_1 with 0xA0+id), and type 4 is handler table D_8011B7C0. The D_8012B430 state holds a triggered id+1, an active byte and an s16 value, with getters/setters and reset. There are two empty handler stubs and two id-offset helpers."
 confidence = "medium"
-evidence = "func_800D5318 is called only from func_800CDFD0 (1EA78C0) for an actor inside a trigger prop. It uses _gspropctrl_entrypoint_2..5 (prop control type / last frame / handler index / set frame) and _gcsectionskip_entrypoint_1 (gc/sectionskip overlay). Function-pointer tables D_8011B680/D_8011B7C0 take (prop, actor). func_800D5270 reset is called from the map init sequence in 1EC3810."
+evidence = "func_800D5318 is called only from func_800CDFD0 (1EA78C0) for an actor inside a trigger prop. It uses _gspropctrl_entrypoint_2..5 (prop control type / last frame / handler index / set frame) and _gcsectionskip_entrypoint_1 (gc/sectionskip overlay). Function-pointer tables D_8011B680/D_8011B7C0 take (prop, actor). func_800D5270 reset is called from the map init sequence in 1EC3810. Overlay asm review: the D_8012B430/D_8012B432 accessors are the dialog speaker/expression state, written by gc/zoombox func_808009E4 and read by the expression components."
 merge_with = ["core2/1EA78C0.c"]
 rust_notes = "Function-pointer handler tables indexed by a prop field become an enum TriggerKind with a match, or a registry of Box<dyn Fn(&Prop,&Actor)>. The frame-stamp dedupe uses the global frame counter. Empty stubs func_800D5300/func_800D530C are probably table entries (no-op handlers) and should be kept as no-op variants."
 open_questions = "The purpose of the D_8012B430/D_8012B432 state and of func_800D5424 (-0x16) / func_800D542C (+0x9A) is unknown; no decompiled callers outside the TU."
 status = "planned"
 
 [[tu.target]]
+module = "bt_game::subsystems::dialog"
+functions = ["func_800D5250", "func_800D5270", "func_800D527C", "func_800D5298", "func_800D52A4", "func_800D52B0", "func_800D52CC", "func_800D52F4"]
+what = "current dialog speaker and facial expression (D_8012B430/D_8012B432): set by gc/zoombox, cleared every frame by 1EC3810, read by su/expressmorph and su/expressjoint"
+
+[[tu.target]]
 module = "bt_game::world::triggers"
-functions = "all"
+functions = ["func_800D5300", "func_800D530C", "func_800D5318", "func_800D5424", "func_800D542C"]
 what = "dispatch of trigger-prop activations to handler tables / section-skip warps, pending trigger state"
 
 [[tu]]

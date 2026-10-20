@@ -6,7 +6,8 @@ It covers every C translation unit (TU) of the game: `boot`, `core1` and `core2`
 (fully decompiled on that commit), and the overlays. For the overlays, the TU
 layout comes from that commit, and the function bodies come from the author's
 local matches, which were not yet published. That source covered 96 % of the
-overlay functions ([section 7](#7-overlays)).
+overlay functions; the remaining 238 were read from their assembly
+([section 7](#7-overlays)).
 
 This document describes the planned crate and module structure of the Rust
 port, and why it looks the way it does. The detailed assignment of every TU is
@@ -38,7 +39,7 @@ The N64 game is split into segments because of RAM, not because of design:
 | `boot` | 3 | 8 | Cold boot: loads and decompresses `core1`, seeds the overlay table |
 | `core1` | 55 | 493 | Mostly the N64 OS layer (scheduler, controllers, VI, audio manager) and Rare's modified copy of the libultra audio library; also the heap, the matrix stack, decompression, the crash screen |
 | `core2` | 199 | 4,639 | The engine and the core of the game: player, actor framework, camera, rendering, assets, collision, audio control, flags, the main loop |
-| overlays | 851 | 11,034 | Everything specific: player moves (`bs`), actors (`ch`), effects, menus, minigames, per-level code |
+| overlays | 851 | 11,273 | Everything specific: player moves (`bs`), actors (`ch`), effects, menus, minigames, per-level code |
 
 Besides the C TUs there are 149 libultra modules in `core1` (56 in `boot`),
 hand-written assembly units, RSP microcode and data. They are listed at the end
@@ -71,14 +72,14 @@ graph BT
 
 | Crate | Role | Core TUs | Core functions | Overlay TUs | Overlay functions |
 |---|---|---:|---:|---:|---:|
-| `bt_core` | Foundations without game or hardware knowledge | 42 | 439 | 2 | 19 |
+| `bt_core` | Foundations without game or hardware knowledge | 42 | 439 | 2 | 26 |
 | `bt_rom` | ROM verification, reading, decompression, decryption, ROM tables: the copyright boundary | 9 | 42 | 3 | 7 |
-| `bt_assets` | Decoding and caching of asset formats | 12 | 136 | 9 | 54 |
-| `bt_render` | Game-side rendering: builds draw lists, knows no GPU API | 55 | 865 | 22 | 134 |
+| `bt_assets` | Decoding and caching of asset formats | 12 | 136 | 9 | 57 |
+| `bt_render` | Game-side rendering: builds draw lists, knows no GPU API | 54 | 850 | 22 | 138 |
 | `bt_audio` | Game-side audio and Rare's audio engine | 25 | 322 | 2 | 11 |
 | `bt_input` | Controller abstraction | 3 | 62 | 1 | 5 |
 | `bt_platform` | Replaces the N64 hardware and libultra | 34 | 203 | 5 | 15 |
-| `bt_game` | The game | 133 | 3,028 | 808 | 10,829 |
+| `bt_game` | The game | 133 | 3,043 | 808 | 11,004 |
 | *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 44 | 2 | 10 |
 
 A TU split across crates is counted in each. `bt_modding` comes later
@@ -233,7 +234,7 @@ bt_game
 │   ├── effects::*               exploder, fire, lights, sparkle, water, weather, Mumbo magic
 │   ├── cutscene::{intro, credits, anim_sequence, sequence_tables}
 │   └── dialog::{zoombox, state, exec, camera} · ui::{option_menu, infobar, intro_text}
-├── session::{game_select, replay, multiplayer, attract}
+├── session::{game_select, replay, multiplayer, attract, bottles_revenge}
 └── world
     ├── environments::<world>::* (84 TUs)   level controllers and scenery
     └── mesh_fx::*               map-mesh vertex effects: registry + 16 kinds, vp/* plug-ins (§4.16)
@@ -361,6 +362,10 @@ behave differently:
   ([R-4.6](RULES.md#4-rust-code)).
 - **Real time:** the Jiggywiggy puzzle timer runs on `osGetCount`, not on frame
   time.
+- **Post-frame patches:** during the Jiggywiggy challenge, `chjiggygamenew` patches
+  single pixels of the finished framebuffer. It is called from the core's z-probe
+  step. The port needs a post-frame hook the game can register with, instead of
+  core code calling into an overlay.
 
 ### 4.9 Anti-tamper code: its values are game data
 
@@ -390,12 +395,23 @@ are XORed with CRCs from the decompressor (`core2/overlays.c`, `core1/1E33CF0`).
 The inventory counters are XORed with a function's own instruction bytes
 (`1EAAD80`).
 
-**Probably needed: the CIC key stream.** `gldbDll` builds a key stream from the CIC
-challenge/response and XOR-decrypts with it. The asset cache loads asset type 10
-through `_gldbDll_entrypoint_0`. If type-10 assets are encrypted, the port has to
-reproduce that algorithm, or decrypt them once at ROM import (`bt_rom::crypt`,
-Q-9). This is inferred from the call sites, because the entrypoint is still
-assembly.
+**Needed: the CIC key stream.** `gldbDll` builds a key stream from the CIC
+challenge/response. The assembly of `gldbDll_entrypoint_0` confirms how it is
+used: the asset cache loads every type-10 asset through this function, which
+reads it from ROM, XOR-decrypts it with a 14-byte repeating key (seeded with
+asset id − 0x955) and then inflates it with rarezip. So the port either
+reproduces the key derivation or decrypts all type-10 assets once at ROM import
+(`bt_rom::crypt`, Q-9).
+
+**More places where the values matter:**
+
+- The Game Select cursor only reads A/B while flag `0x64A` is set. That flag is in
+  the block `gldbDll` fills from anti-tamper results, so a port that leaves the
+  block at 0 gets a menu that ignores A/B.
+- The Jiggywiggy puzzle shuffle also reads ROM offsets 0x934 and 0xA4.
+- While the Jiggywiggy challenge runs, core2 (`1EC1AD0`) calls the overlay every
+  frame to overwrite 7 or 10 fixed framebuffer pixels with their left neighbour
+  (§4.8).
 
 **In Rust:**
 
@@ -536,11 +552,26 @@ map. The game image starts with the magic `KHJC`, followed by tagged sections.
 `gl/crc` is a real save checksum, not anti-tamper. Its step function lies in the
 hand-written assembly at `core2/1EF0140`, so it has to be bit-exact.
 
-### 4.18 Replay mode and multiplayer branch everywhere
+### 4.18 Game modes: Replay, multiplayer and the cut "Bottles' Revenge"
 
 Game mode 2 (`func_800D395C`) is the **Replay menu** (`gc/frontend`), which
 answers Q-8. About 30 boss and minigame overlays check it, and leave through
 `gcfrontend` entrypoints 9/10/11. Game mode 3 (`func_800D3948`) is multiplayer.
+Game mode 1 is **"Bottles' Revenge"**, a two-player mode that was cut from the
+released game and can only be switched on through cheat devices or hacks. Player 2
+plays the evil spirit of Bottles the mole and takes over the enemies near player 1:
+
+- In this mode, `su/autobaddies` spawns the spirit (`ch/evilspirit`, probably actor
+  0x153) on every map.
+- To take over an enemy, the spirit sets its joystick bit (`actor+0x64` bit 0x20,
+  controller 1) and sends message 1. Message 2 lets the enemy go again.
+- Enemies such as `ch/eel`, `factory/drums` and `factory/battery` answer these
+  messages and then steer by joystick. A radar shows where they are.
+
+The code is complete, so the port should keep it. Whether it can be selected is a
+decision for the port (an option, or a recorded deviation). The actor kit needs a
+"possessable" interface for it (Q-15).
+
 Single-player and multiplayer branches (egg counts, health, scores) are copied
 into many states and minigames. A `MinigameMode::{Normal, Replay, Multiplayer}`
 parameter and a shared ammo/health provider avoid those copies.
@@ -550,7 +581,13 @@ parameter and a shared ammo/health provider avoid those copies.
 Several systems keep state in raw global blocks:
 
 - `D_80127194` is a per-map storage block. It holds the `co/sectionstor` table
-  (0x10B words), the warp lock (+0x42C) and minigame data (+0x434).
+  (0x10B words), the warp lock (+0x42C) and minigame data (+0x434). On map exit,
+  `co/sectionstor` saves three things for maps 0xA0–0x1A9:
+  - the game-flag word `D_8011B990`
+  - the collectible state
+  - a snapshot of the actors (`su/baddie/store`)
+
+  It restores them when the map is entered again.
 - `D_8012762C` is the current level id.
 - `D_80127EF4`, `D_80127EF0` and `D_80127614` hold screen flashes, light tweens
   and quiz state.
@@ -563,6 +600,28 @@ Many small actor state machines and counters live in bit groups of game flags
 Initialisation order is a contract. `gsworldDll` entrypoints 1/2 fix the order in
 which about 60 subsystems are set up and torn down per map. Like the player's
 update order (§4.1), it stays one explicit `World::load` / `Drop` sequence.
+
+### 4.20 Bugs in the original
+
+The assembly review found bugs in the original code. Each one has to be either
+reproduced or fixed, and every fix goes into `DEVIATIONS.md` (R-2.3):
+
+| Where | Bug |
+|---|---|
+| `gl/splinenode` ep1 + `func_800D7E38` | The function returns only 0 or 2, but the caller stops the node walk only on 1, so a teleport to another node never ends the walk |
+| `gl/splinenode` ep1 | In the teleport branch, path, t and position are written before the target node is checked; an unknown event id writes uninitialised stack values |
+| `id/flame` ep3 | Loops one band past its 8-slot arrays; with 8 band breaks, `freq[0]` is overwritten with 0 |
+| `gc/collectDll` `func_808003E0` | Passes a word count as a byte count to `heap_realloc`, so the buffer is too small |
+| `gc/dialog/camera` ep7 | Uses an uninitialised table index when `func_800F5D18` returns something other than 0–2 |
+| `gc/sectionDll` ep2/ep4 | No NULL check; an unknown map gives a garbage index or a read from address 4 |
+| `su/expressmorph` `func_808002BC` | Reads `rows[-1]` when no row matches |
+| `core2/vector.c` `func_800B2C1C` | Use after realloc (unused, not ported) |
+| `ch/factory/robot` `func_80801278` | Always returns 1, so its callers' checks never fail (harmless, but surprising) |
+
+Some original behaviour is deliberate and only looks like a bug. For example,
+`ch/transparentfish` (Seemee) shuffles its items with a random seed stored in the
+save file (flags 0x6C0/0x6C1). The RNG has to be exact, or existing saves get a
+different layout.
 
 ## 5. What is not ported
 
@@ -594,29 +653,39 @@ the `open_questions` field of the TUs concerned.
 | Q-6 | Does the actor framework need an `ai` module? | Perception, targeting, navigation | **Answered:** `enemies::ai` on top of `framework::kit` (§4.12) |
 | Q-7 | Frame layout and split-screen viewports | `bt_render::gfx` (as now) or `bt_render::frame` | Open. `frame`, if `gfx` keeps growing |
 | Q-8 | Game mode 2 (`1EAD060`) | — | **Answered:** the Replay menu (§4.18) |
-| Q-9 | Are type-10 assets encrypted with the CIC key stream? | Port the CIC algorithm, or decrypt once at ROM import | Open. Needs the assembly of `_gldbDll_entrypoint_0`. Leaning: decrypt at import, in `bt_rom::crypt` |
+| Q-9 | How are type-10 assets decrypted in the port? | Port the CIC key derivation, or decrypt once at ROM import | Encryption **confirmed** from the assembly (§4.9). Open: where the 14-byte keys come from. Leaning: decrypt at import, in `bt_rom::crypt` |
 | Q-10 | Clean-ROM values of the anti-tamper checks | Compute from the ROM at import, or hard-code per ROM version | Open. Some values are known (§4.9), `D_80079D70+0x1EC` and the `gleeprom` word are not |
 | Q-11 | Where do Mumbo spell targets live? | `interactables::mumbo_pad::spells::*` (as now), the world, or `transformations::mumbo::spells` | Open. Spell casting in `transformations::mumbo`, targets as data rows of one interactable kind |
 | Q-12 | Which state of the screen transition is game logic? | `gc/transitionDll` turns off world update/draw, fades music and locks the player | Open. Split: logic in `world::transit`, drawing in `bt_render::effects` |
 | Q-13 | Does moved map geometry move its collision? | `volcanobits` and others move mesh vertices through `glid` callbacks | Open. Check in the map collision code (`1E97EF0`) |
 | Q-14 | Should `bt_game` be split into several crates? | One crate, or e.g. `bt_game_core` (framework, player, subsystems) + `bt_game_content` (actors, worlds) | Open. Decide once the framework traits exist |
+| Q-15 | How does "Bottles' Revenge" (game mode 1) appear in the port? | Hidden as in the original, an option, or a recorded deviation; module `session::bottles_revenge` with a "possessable" interface in `framework::kit` | Open. The code is ported either way |
 
-Low-confidence classifications: 3 core TUs (`1E7EC10`, `1EDD9C0`, and `1EA4CD0`,
-which the overlays reclassified as the Taxi Pack registry) and 35 overlay TUs.
+Low-confidence classifications: 2 core TUs (`1E7EC10`, `1EDD9C0`; a third,
+`1EA4CD0`, turned out to be the Taxi Pack registry) and 27 overlay TUs.
 Most of the overlay cases are actors whose code checks no map id, so their world
 is inferred from flags, names or the overlay order.
 
 ## 7. Overlays
 
-All 851 overlay TUs (11,034 functions) are mapped in
+All 851 overlay TUs (11,273 functions) are mapped in
 [`TU_MAP_OVERLAYS.md`](TU_MAP_OVERLAYS.md):
 
-- **Confidence:** 486 high, 330 medium, 35 low.
-- **Splits:** 65 TUs are split across modules.
+- **Confidence:** 521 high, 303 medium, 27 low.
+- **Splits:** 69 TUs are split across modules.
 - **Coverage of the source used:** 96 % of the overlay functions were available as
-  C. 389 functions were still assembly. 151 of those are rodata (`R_*`) and 238
-  are code, mostly in the `gz` debugger and in `ch`. They were placed by name,
-  position and callers, and are listed per TU as `asm_only`.
+  C. 389 entries were still assembly. 151 of those are rodata (`R_*`), and 238 are
+  code. All 238 were then read from their assembly, with the author's partial C
+  attempts as a reading aid. Each one is recorded per TU (`asm_review`):
+  - what it does
+  - its module
+  - which partials can be trusted
+
+  229 of them stayed in the module they had been placed in. 9 moved: for example
+  `gcmapsects_entrypoint_6` is a water-level query, `chhoneyb_entrypoint_2` draws
+  the honeycomb HUD row, and `gspropsDll_entrypoint_2` registers zone bounds. Many
+  guessed roles were corrected, and 8 TUs went from low to medium or high
+  confidence.
 
 Where the groups go:
 
@@ -665,6 +734,11 @@ the eleven worlds, the cutscenes and multiplayer.
    - The consolidation applied the decisions D-7 to D-10 and fed corrections
      back into the core mapping (`1EA4CD0`, `1EC6180`, `1EC7E20`, `1EDED00`,
      the units `1E358F0` and `1EF0140`).
+6. The 238 overlay functions without C were read from their target assembly by 11
+   agents, with the author's partial C attempts as a reading aid. The results
+   were merged per function (`asm_review` in `mapping/overlays.toml`), moved 9
+   functions, updated TU summaries, confidence and open questions, and split
+   `core2/1EAEB40` (dialog speaker state vs. trigger dispatch).
 
 Every entry in the mappings records its evidence, its confidence and its open
 questions. Before a TU is ported, its classification should be checked again
