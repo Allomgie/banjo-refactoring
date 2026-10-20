@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Extract per-TU facts (functions, calls, callers, strings) from the decomp C sources.
 
-Usage: python3 tools/extract_facts.py <path to banjo-tooie decomp checkout> <out_dir>
+Usage: python3 tools/extract_facts.py [--overlays] <path to banjo-tooie decomp checkout> <out_dir>
 
 Parses every C TU under src/ (boot, core1, core2, overlays), resolves calls
 between TUs, and writes <out_dir>/facts.json plus one fact sheet
-<out_dir>/tu/<segment>__<name>.md per boot/core1/core2 TU. These fact sheets
+<out_dir>/tu/<segment>__<name>.md per boot/core1/core2 TU
+(with --overlays: per overlay TU as well). These fact sheets
 were the starting point for mapping/core.toml (see docs/ARCHITECTURE.md, §8).
 Read-only on the decomp checkout.
 """
@@ -15,7 +16,9 @@ import re
 import sys
 from collections import defaultdict
 
-root, out = sys.argv[1], sys.argv[2]
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+with_overlays = "--overlays" in sys.argv
+root, out = args[0], args[1]
 SRC = os.path.join(root, "src")
 
 KEYWORDS = {"if", "while", "for", "switch", "return", "sizeof", "do", "else", "case"}
@@ -141,8 +144,10 @@ def_of = {}
 for rel, t in tus.items():
     for fn in t["funcs"]:
         def_of.setdefault(fn["name"], rel)
+# Calls into an overlay go through a syscall trampoline named "_<entrypoint>".
+for name in [n for n in def_of if "_entrypoint_" in n]:
+    def_of.setdefault("_" + name, def_of[name])
 
-# global data defined per TU (approximate: D_/named globals referenced in many TUs)
 callers = defaultdict(lambda: defaultdict(set))   # tu -> caller_tu -> {funcs}
 callees = defaultdict(lambda: defaultdict(set))
 for rel, t in tus.items():
@@ -159,7 +164,7 @@ LIBULTRA = re.compile(r"\b(os[A-Z]\w*|gu[A-Z]\w*|al[A-Z]\w*|n_al\w*|mus\w*)\b")
 os.makedirs(os.path.join(out, "tu"), exist_ok=True)
 facts = {}
 for rel, t in tus.items():
-    if t["segment"] == "overlays":
+    if t["segment"] == "overlays" and not with_overlays:
         continue
     raw = open(os.path.join(SRC, rel), encoding="utf-8", errors="replace").read()
     gbi = sorted(set(m.group(0) for m in GBI.finditer(raw)))
@@ -196,4 +201,4 @@ for rel, t in tus.items():
         fh.write("\n## Strings\n" + "\n".join("- " + s for s in t["strings"][:40]) + "\n")
 
 json.dump(facts, open(os.path.join(out, "facts.json"), "w"), indent=1)
-print(len(facts), "core TUs;", sum(f["n_funcs"] for f in facts.values()), "functions")
+print(len(facts), "TUs;", sum(f["n_funcs"] for f in facts.values()), "functions")
