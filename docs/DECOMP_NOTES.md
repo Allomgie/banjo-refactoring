@@ -1,0 +1,24 @@
+# Notes for the decompilation
+
+Status: **draft**. Findings of category **D** from porting
+([PORTING_GUIDE §9](PORTING_GUIDE.md#9-the-findings-report)): places where the
+decompiled C matches byte for byte but tells something wrong or misleading. A
+name, a type or a struct view produces no bytes, and sometimes not even a
+missing argument does, so matching code can still mislead.
+
+This list is for the author of the decompilation. Nothing here is changed in
+the decomp repository from this project. The entries describe; they do not
+copy code ([R-1.9](RULES.md#1-legal-boundary-the-rom)).
+
+Bugs in the game itself (category G) are not listed here; they are in
+[`DEVIATIONS.md`](DEVIATIONS.md).
+
+| TU | Where | Finding | Source |
+|---|---|---|---|
+| `core2/1EAAD80.c` | `func_800D1960` | Calls `func_800D16C4()` without an argument. It works only because `$a0` still holds `param_0` at that point; passing `param_0` would produce the same code, so the original source almost certainly passed it | trial translation, 2026-10-21 |
+| `core2/1EAAD80.c` | `D_8011AF50`, `D_8011AF52` | One table of 21 rows {HUD counter id, capacity} is declared three ways in the same TU (`u8[]`, an array of a two-`s16` struct, and `s16[][2]` starting at the second field). One declaration would make clear that the capacities live in that table | trial translation, 2026-10-21 |
+| `core2/1ED8C80.c` | local struct `LocalActor` | Names the pointer at actor+0x10 `marker`. The other views in the same TU, and ARCHITECTURE §4.3, show that +0x10 is the way to the actor's `ActorInfo`; the marker pointer is at +0x0 | trial translation, 2026-10-21 |
+| `core2/1ED8C80.c` | local structs | Eight different local struct views of the actor in one TU (`ActorFF62C`, `LocalActor`, `S_FF3EC`, …), with overlapping bitfields under different names. Candidates for one shared actor type once the type catalogue exists | trial translation, 2026-10-21 |
+
+The trial translations were quick and not checked against the assembly; each
+entry should be confirmed before it is acted on.

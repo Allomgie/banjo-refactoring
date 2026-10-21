@@ -1,64 +1,132 @@
 # Porting guide
 
-Status: **draft**. Work instructions for porting one TU (or one part of a TU)
-to Rust, by a person or by an AI agent. This guide does not make rules: the
-rules are in [`RULES.md`](RULES.md), and this guide applies them, citing their
-IDs. Where the two disagree, `RULES.md` wins and this guide is fixed. Some of
-the cited rules are still marked *(proposed)* in `RULES.md`; they apply as
-working assumptions and may still change.
+Status: **draft**. Work instructions for porting one Rust module, by a person
+or by an AI agent. This guide does not make rules: the rules are in
+[`RULES.md`](RULES.md), and this guide applies them, citing their IDs. Where
+the two disagree, `RULES.md` wins and this guide is fixed. Some of the cited
+rules are still marked *(proposed)* in `RULES.md`; they apply as working
+assumptions and may still change.
+
+The guide also does not decide *where* code goes or *what shape* it takes.
+That is [`ARCHITECTURE.md`](ARCHITECTURE.md): the module tree (§3) and the
+patterns found in the code (§4). This guide says how to translate within that
+frame.
 
 **Scope of this draft.** The guide is complete enough for modules without
 actor-framework dependencies (for example `bt_core::math`, the RNG,
-decompression, checksums). Everything that depends on decisions not yet made is
-marked **GAP** and listed in [section 10](#10-open-points). Do not port
+decompression, checksums). What depends on decisions not yet made is marked
+**GAP** and listed in [section 12](#12-open-points). Do not port
 framework-dependent code until those gaps are closed.
 
 ## Contents
 
-1. [Before you start](#1-before-you-start)
-2. [Inputs](#2-inputs)
-3. [Outputs](#3-outputs)
-4. [Translating](#4-translating)
-5. [Names and types](#5-names-and-types)
-6. [Data from the ROM](#6-data-from-the-rom)
-7. [The findings report](#7-the-findings-report)
-8. [When to stop and ask](#8-when-to-stop-and-ask)
-9. [Boundaries](#9-boundaries)
-10. [Open points](#10-open-points)
+1. [The unit of work: one Rust module](#1-the-unit-of-work-one-rust-module)
+2. [Before you start](#2-before-you-start)
+3. [The shape: patterns from the architecture](#3-the-shape-patterns-from-the-architecture)
+4. [Inputs](#4-inputs)
+5. [Outputs](#5-outputs)
+6. [Translating](#6-translating)
+7. [Names and types](#7-names-and-types)
+8. [Data from the ROM](#8-data-from-the-rom)
+9. [The findings report](#9-the-findings-report)
+10. [When to stop and ask](#10-when-to-stop-and-ask)
+11. [Boundaries](#11-boundaries)
+12. [Open points](#12-open-points)
 
 ---
 
-## 1. Before you start
+## 1. The unit of work: one Rust module
 
-A TU is ready to port when:
+A port unit is **one module of the architecture**, or one coherent part of it
+([R-8.3](RULES.md#8-way-of-working)). It is not a TU of the decompilation. The
+segments and TU boundaries of the original do not shape the Rust tree
+([R-3.4, R-3.5](RULES.md#3-architecture)).
 
-- its mapping entry has `status = "planned"` and a *confirmed* `verification`
-  kind; an automatically suggested kind does not count
-  ([R-6.5](RULES.md#6-provenance-and-documentation)). **GAP (O-7):** the
-  mapping has no `verification` field yet;
-- the modules it depends on are ported ([R-8.1](RULES.md#8-way-of-working));
-- the meaning of its functions is clear enough to name them
-  ([R-5.1](RULES.md#5-naming); see O-1 for unknown callees);
+- **Collect the module's functions.** Every `[[tu.target]]` in the mapping whose
+  `module` is the module belongs to it, with its `functions` list (`"all"`
+  means every function of that TU). One module often draws on several TUs, and
+  one TU often feeds several modules (69 overlay TUs are split). `merge_with`
+  names TUs that form one unit. The generated TU maps list the targets per
+  module ("By target module").
+- **The TU is provenance, nothing more.** It appears in the module's doc comment
+  and in `#[doc(alias)]` ([R-6.2](RULES.md#6-provenance-and-documentation),
+  [R-5.2](RULES.md#5-naming)), not in the module's structure.
+- **Parts of a large module** are coherent sets of functions (one component, one
+  state family), not "the functions from TU X".
+- **Not every target is a module of its own.** Actor kinds that are only a
+  configuration of a generic kind become rows of a typed table
+  ([ARCHITECTURE §4.14](ARCHITECTURE.md#414-many-actor-tus-are-data)). Near
+  copies become one parameterised module
+  ([§4.13](ARCHITECTURE.md#413-player-states-come-in-families)). Several actor
+  kinds in one TU become several trait implementations in one module. Check
+  this before you create a file.
+- **Order.** Modules are ported bottom-up ([R-8.1](RULES.md#8-way-of-working)).
+  Within the game, the shared base libraries of a family come before its
+  members ([§4.12](ARCHITECTURE.md#412-the-real-base-classes-are-overlay-libraries)).
+- **Status** is recorded per TU entry
+  ([R-6.3](RULES.md#6-provenance-and-documentation)). A TU whose functions go
+  to several modules is `in_progress` until the last of those modules is
+  ported, and `ported` only then (see O-8).
+
+## 2. Before you start
+
+A module is ready to port when:
+
+- every TU part that feeds it has a *confirmed* `verification` kind; a kind with
+  `verification_source = "auto"` must be confirmed first
+  ([R-6.5](RULES.md#6-provenance-and-documentation));
+- the modules it depends on, and the base libraries of its family, are ported
+  ([R-8.1](RULES.md#8-way-of-working));
+- the meaning of its functions is clear enough to name them. Unknown callees
+  and fields may carry placeholder names while the module is `in_progress`,
+  never once it is `ported` ([R-5.1](RULES.md#5-naming));
 - every type it touches has an entry in `mapping/types.toml`
   ([R-5.4](RULES.md#5-naming));
+- you have read the pattern for its family ([section 3](#3-the-shape-patterns-from-the-architecture));
 - **GAP (O-3):** for code that uses actors, the world or callbacks, the
   framework conventions exist.
 
-Set the entry to `in_progress` when you start
+Set the TU entries that feed the module to `in_progress` when you start
 ([R-6.3](RULES.md#6-provenance-and-documentation)).
 
-## 2. Inputs
+## 3. The shape: patterns from the architecture
+
+`ARCHITECTURE.md` §4 records how the original is built and what shape each
+family of modules takes in Rust. Read the section for your module's family
+before you start. If the pattern does not fit the code in front of you, stop
+and report it ([section 10](#10-when-to-stop-and-ask)); do not invent a
+different shape.
+
+| Module family | ARCHITECTURE | What the pattern fixes |
+|---|---|---|
+| `actors::player::*` (subsystems) | [§4.1](ARCHITECTURE.md#41-the-player-is-a-component-system) | The `get_size / init / free / update / defrag` blocks become typed fields of `Player`; one explicit `update` keeps the original order; subsystems from overlays are `Option` fields |
+| `actors::player::states`, `actors::transformations` | [§4.2](ARCHITECTURE.md#42-the-players-state-machine-runs-on-interrupts), [§4.13](ARCHITECTURE.md#413-player-states-come-in-families) | A `PlayerState` trait (enter, update, exit, interrupt) and an `Interrupt` enum; one state struct per family; shared states (drone, rest, bounce) are generic over a hooks trait; near copies are one parameterised module; the index-based `player::api` wrappers become methods |
+| `actors::framework`, actor kinds | [§4.3](ARCHITECTURE.md#43-the-actor-framework-is-driven-by-one-descriptor), [§4.12](ARCHITECTURE.md#412-the-real-base-classes-are-overlay-libraries), [§4.14](ARCHITECTURE.md#414-many-actor-tus-are-data) | `ActorInfo` becomes an actor-kind trait or registry; flag words become typed bitflags; components are `Option` or handles; return values replace the global mailboxes. The kit, enemy AI, door and switch kit, exploder, minigame shell, dialog camera and deferred spawns come first; configuration actors are table rows |
+| `subsystems::camera` | [§4.4](ARCHITECTURE.md#44-the-camera-is-one-big-system-and-its-modes-live-in-the-overlays), [§4.15](ARCHITECTURE.md#415-camera-modes-and-scripted-cameras) | Typed components instead of the pointer header; `CameraMode` enum plus trait; the "rotate towards a goal" copies become one `AngleRotator` in `bt_core::math` |
+| Interpreters and provider tables (particles, sound sources, collision, triggers) | [§4.6](ARCHITECTURE.md#46-several-systems-are-small-interpreters) | One enum per opcode set; traits (such as `CollisionProvider`) for function-pointer tables |
+| `bt_audio` | [§4.7](ARCHITECTURE.md#47-audio-is-rares-own-engine-and-has-to-be-ported-not-replaced) | Rare's engine is ported faithfully; synthesis goes to `bt_platform::audio_backend` |
+| Rendering with gameplay effects | [§4.8](ARCHITECTURE.md#48-some-rendering-tricks-change-behaviour) | Depth readback, render to texture, game-controlled frame pacing and post-frame hooks stay |
+| Anti-tamper, ROM-hidden data | [§4.9](ARCHITECTURE.md#49-anti-tamper-code-its-values-are-game-data) | Results are computed from the ROM ([R-1.8](RULES.md#1-legal-boundary-the-rom)); hidden tables are read at run time; storage is plain |
+| `bt_core::math` | [§4.11](ARCHITECTURE.md#411-port-the-maths-first) | Ported first; pure, the first target for the oracle tests |
+| `world::mesh_fx` | [§4.16](ARCHITECTURE.md#416-map-mesh-effects-are-one-registry-q-5) | One registry with a two-phase update; traits for world queries and the player; generic vertex-group iteration stays in `bt_render::model::mesh_groups` |
+| `subsystems::progress` (save data) | [§4.17](ARCHITECTURE.md#417-save-data-and-the-eeprom-layout) | Fixed EEPROM layout; the save checksum is bit-exact |
+| `session`, minigames | [§4.18](ARCHITECTURE.md#418-game-modes-replay-multiplayer-and-the-cut-bottles-revenge) | A `MinigameMode::{Normal, Replay, Multiplayer}` parameter and a shared ammo and health provider instead of copied branches |
+| Global state of any module | [§4.19](ARCHITECTURE.md#419-hidden-global-state) | Raw global blocks become fields of `World`, `Session` or `Progress`; flag ranges become typed counters; set-up and tear-down order is one explicit sequence |
+| Code that is not ported | [§5](ARCHITECTURE.md#5-what-is-not-ported) | Overlay loading, defragmentation, memory-pressure handling, decompression copies and similar disappear |
+| Which crate | [§3](ARCHITECTURE.md#3-module-tree), D-14, D-15 | The crate follows from the module path; module paths in the mapping stay `bt_game::…` |
+
+## 4. Inputs
 
 | Input | Where | Notes |
 |---|---|---|
-| Mapping entry | `mapping/core.toml`, `mapping/overlays.toml` | `summary`, `evidence`, `rust_notes`, `open_questions`, `asm_review`. Read all of it; it often answers what the code alone does not. |
+| Mapping entries | `mapping/core.toml`, `mapping/overlays.toml` | Every TU that feeds the module: `summary`, `evidence`, `rust_notes`, `open_questions`, `asm_review`. Read all of it; it often answers what the code alone does not |
+| Architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The pattern of the module's family ([section 3](#3-the-shape-patterns-from-the-architecture)); many fields, flags and codes are explained in §4 |
 | Decompiled C | the decomp at the commit pinned in the mapping ([R-2.2](RULES.md#2-source-of-truth)) | Read-only, from a checkout or download **outside** this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)). It is also the blueprint for the tests ([R-7.3](RULES.md#7-verification)) |
 | Assembly | the decomp's `asm` | For functions marked `asm_only`, `NONMATCHING` variants and repaired partial matches ([R-2.4](RULES.md#2-source-of-truth)); likewise only outside this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)) |
 | Type catalogue | `mapping/types.toml` | The canonical types; local struct views of the decomp are aliases of them |
-| Findings | [`ARCHITECTURE.md` §4](ARCHITECTURE.md#4-what-the-code-analysis-found) | Many fields, flags and codes are already explained there |
 | Neighbour modules | the Rust tree | Callees and callers that are already ported |
 
-## 3. Outputs
+## 5. Outputs
 
 1. **The Rust module.** It starts with a doc comment saying what it does and
    which original TUs and functions it ports
@@ -67,10 +135,10 @@ Set the entry to `in_progress` when you start
    several functions carries all their names
    ([R-5.2](RULES.md#5-naming)).
 2. **The mapping change** in the same commit: target module if it changed,
-   and `status = "ported"` ([R-6.3](RULES.md#6-provenance-and-documentation),
+   status of the TU entries ([R-6.3](RULES.md#6-provenance-and-documentation),
    [R-8.3](RULES.md#8-way-of-working)). If TUs were merged or split, that is
    recorded in the same commit too ([R-3.5](RULES.md#3-architecture)).
-3. **The findings report** ([section 7](#7-the-findings-report)).
+3. **The findings report** ([section 9](#9-the-findings-report)).
 
 The code itself:
 
@@ -84,14 +152,14 @@ A port is `ported`, never `verified`, until the tests against the oracle pass
 ([R-7.1](RULES.md#7-verification)). Do not claim equivalence you have only
 argued.
 
-## 4. Translating
+## 6. Translating
 
 The goal is the same behaviour in readable form
 ([R-0.2, R-0.5](RULES.md#0-principle-equivalent-not-identical)). Readability
 comes from names, types, structure and comments. It never comes from changing
 what the code computes.
 
-### 4.1 Arithmetic
+### 6.1 Arithmetic
 
 - **Integers:** where the original can overflow, write the wrap explicitly
   (`wrapping_*`) or use the matching type. Stores into narrower fields
@@ -107,23 +175,24 @@ what the code computes.
 - **Float to int:** Rust's `as` saturates and maps NaN to 0; the original
   truncates with `trunc.w.s`. Where the input can be out of range, reproduce
   the original ([R-4.5b](RULES.md#4-rust-code)). Where it cannot, say why in a
-  comment.
+  comment. A float stored into a bitfield is converted *and* masked.
 - **Bit tricks** (for example building a float from mantissa bits) are kept and
   explained with named constants.
 - **Random numbers:** generators and their seed handling are ported exactly,
   and callers draw from the same stream in the same order
   ([R-4.7](RULES.md#4-rust-code)).
 
-### 4.2 State
+### 6.2 State
 
-- Globals become fields of explicit structs ([R-4.1](RULES.md#4-rust-code)).
+- Globals become fields of explicit structs ([R-4.1](RULES.md#4-rust-code),
+  [ARCHITECTURE §4.19](ARCHITECTURE.md#419-hidden-global-state)).
   Function-local `static` variables are state too; do not miss them.
 - **Initial values are behaviour.** A global that starts at zero in the
   original starts at zero in Rust. Do not turn it into `None` or an
   uninitialised state if the original can read it before it is set.
 - One-shot flags ("has run once") stay explicit.
 
-### 4.3 Order
+### 6.3 Order
 
 - **Call order and initialisation order** follow the original. They are
   behaviour ([R-0.3](RULES.md#0-principle-equivalent-not-identical)); the
@@ -134,13 +203,15 @@ what the code computes.
 - **Fixed capacities** stay named constants, together with what happens when
   they are full ([R-4.11](RULES.md#4-rust-code)).
 
-### 4.4 Callbacks and the world
+### 6.4 Callbacks and the world
 
-**GAP (O-3).** Provisional convention, to be confirmed: code that calls into
-actors or other callbacks passes an id and `&mut World`, never a reference into
-a collection. After every call that may change the world (callbacks, messages,
-spawns, deletions), look the object up again. Never hold a reference across
-such a call.
+**GAP (O-3).** The baseline is
+[ARCHITECTURE §4.3](ARCHITECTURE.md#43-the-actor-framework-is-driven-by-one-descriptor).
+Provisional convention, to be confirmed by the framework spike: code that calls
+into actors or other callbacks passes an id and `&mut World`, never a reference
+into a collection. After every call that may change the world (callbacks,
+messages, spawns, deletions), look the object up again. Never hold a reference
+across such a call.
 
 This changes behaviour only where the original kept a stale pointer across a
 reallocation. If you see such a case, report it (category G or Q).
@@ -150,7 +221,7 @@ camera modes) become an enum with `match` when the set is closed, or a trait
 when mods should be able to add variants
 ([R-4.3](RULES.md#4-rust-code), [R-8.4](RULES.md#8-way-of-working)).
 
-### 4.5 Quirks of the original
+### 6.5 Quirks of the original
 
 | Quirk | What to do |
 |---|---|
@@ -159,20 +230,21 @@ when mods should be able to add variants
 | Header type differs from the definition (for example `u8` vs. `int` return) | Keep the definition's behaviour; document what callers see |
 | Call through a function pointer without a null check | Keep it unconditional; a missing target is a bug, not a silent no-op |
 | Out-of-bounds or uninitialised reads | Reproduce or report; never fix silently ([R-2.3](RULES.md#2-source-of-truth)) |
-| Bounds checks that let one index too many through | Keep the check; report reachability as category G |
+| Bounds checks that let one index too many through | Keep the check; report it as category G with its reachability |
 
-### 4.6 What may be dropped
+### 6.6 What may be dropped
 
 Only mechanisms that nothing in the port can observe: anti-tamper obfuscation
 of storage, heap side-hopping, defragmentation, overlay residency
-([R-3.6](RULES.md#3-architecture)). The module doc states the argument, for
-example "no other TU reads the raw storage", and the report lists it as an
-assumption (category A) until it is checked.
+([R-3.6](RULES.md#3-architecture),
+[ARCHITECTURE §5](ARCHITECTURE.md#5-what-is-not-ported)). The module doc states
+the argument, for example "no other TU reads the raw storage", and the report
+lists it as an assumption (category A) until it is checked.
 
 Anti-tamper *results* the game uses are never dropped; they are computed
 ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
 
-### 4.7 Merging and simplifying
+### 6.7 Merging and simplifying
 
 - Duplicated functions (for example the same code per RNG stream) become one
   implementation only with a written equivalence argument.
@@ -181,7 +253,7 @@ Anti-tamper *results* the game uses are never dropped; they are computed
 - Never merge where the copies differ, however slightly, unless the difference
   is shown to be unobservable.
 
-### 4.8 Keep it testable
+### 6.8 Keep it testable
 
 The port is compared against the original function by function
 ([R-7.3](RULES.md#7-verification), [R-7.4](RULES.md#7-verification)). When you
@@ -191,30 +263,34 @@ none remains, say in the report which original function the tests should use
 instead, and which callees they should stub
 ([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)).
 
-## 5. Names and types
+## 7. Names and types
 
 - Names describe behaviour ([R-5.1](RULES.md#5-naming),
-  [R-5.3](RULES.md#5-naming)).
+  [R-5.3](RULES.md#5-naming)). While the module is `in_progress`, an unknown
+  callee or field may be called `unknown_<address or offset>` with a `TODO`;
+  none of these remain when it is `ported`.
 - **Names in the decomp are hints, not facts.** Some are wrong (examples in
-  [ARCHITECTURE §4.10](ARCHITECTURE.md#410-do-not-port-from-the-matching-c-blindly)).
-  Names do not produce bytes, so matching code can still carry a wrong name.
-  Check a name against what the code does; report wrong ones as category D.
+  [ARCHITECTURE §4.10](ARCHITECTURE.md#410-do-not-port-from-the-matching-c-blindly)
+  and [`DECOMP_NOTES.md`](DECOMP_NOTES.md)). Names do not produce bytes, so
+  matching code can still carry a wrong name. Check a name against what the
+  code does; report wrong ones as category D.
 - **Local struct views** (`pad` arrays, `local_N` bitfields) map to the
   canonical type in `mapping/types.toml`. If two views of the same memory
   disagree, report it; do not pick one silently.
-- **GAP (O-1):** what to do when a callee's meaning is unknown.
 
-## 6. Data from the ROM
+## 8. Data from the ROM
 
-- Constants that are part of the **code** (literals, `switch` tables) are ported
-  as code.
-- **Data-segment tables** (initial values of global arrays, lookup tables) are
-  ROM content. They are read from the ROM at run time into typed structures
+The C source decides ([R-1.10](RULES.md#1-legal-boundary-the-rom)):
+
+- What it writes as a **literal** (numbers in code, `switch` cases, float
+  literals) is code and is ported as code, even where the compiler put it in a
+  data section.
+- What it declares as **initialised data** (global variables, arrays and tables
+  with initial values) is ROM content. It is read from the ROM at run time into
+  typed structures, however small it is
   ([R-1.1](RULES.md#1-legal-boundary-the-rom), [R-4.8](RULES.md#4-rust-code)).
 - Where the original used a table, the port keeps a table (data-driven, not
   hard-coded logic; [R-8.4](RULES.md#8-way-of-working)).
-- **GAP (O-2):** where exactly the line between code constants and data tables
-  runs.
 - Never copy data values from the decomp's data files into Rust code or tests.
   Tests that need ROM content read the developer's ROM
   ([R-1.6](RULES.md#1-legal-boundary-the-rom)). Allowed are offsets, sizes and
@@ -222,14 +298,16 @@ instead, and which callees they should stub
   and the expected anti-tamper and checksum values per ROM version in tests
   ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
 
-## 7. The findings report
+## 9. The findings report
 
-Every port produces a short report. Each finding has one category:
+Every port produces a short report, stored as
+`reports/porting/<crate>/<module path>.md` (for example
+`reports/porting/bt_core/math/rng.md`). Each finding has one category:
 
 | Category | Meaning | Goes to |
 |---|---|---|
-| **G** | Bug in the game: the original code does something wrong. State whether it is **reachable** or **latent** (only with corrupt data, cheats or impossible inputs) | [`DEVIATIONS.md`](DEVIATIONS.md) |
-| **D** | Decomp artefact: the C matches but misleads (wrong name, missing argument, wrong type, conflicting struct views) | a list for the decomp author; the decomp itself is never changed from here |
+| **G** | Bug in the game: the original code does something wrong. State whether it is **reachable**, **latent** (only with corrupt data, cheats or impossible inputs) or **unknown** | [`DEVIATIONS.md`](DEVIATIONS.md) |
+| **D** | Decomp artefact: the C matches but misleads (wrong name, missing argument, wrong type, conflicting struct views) | [`DECOMP_NOTES.md`](DECOMP_NOTES.md), for the decomp author; the decomp itself is never changed from here |
 | **Q** | Open question: something that needs a decision | the TU's `open_questions`, or [`ARCHITECTURE.md` §6](ARCHITECTURE.md#6-open-questions) |
 | **A** | Assumption that the MIPS runner has to confirm (an inferred constant, "nothing else reads this") | the harness specification |
 | **E** | Equivalence decision: where the Rust code differs from a literal translation, and why it is equivalent | the module doc comment |
@@ -237,7 +315,7 @@ Every port produces a short report. Each finding has one category:
 Template:
 
 ```markdown
-## Findings: core2/<TU>.c → <rust module>
+## Findings: <rust module> (from core2/<TU>.c, …)
 
 - **[G, latent]** `func_…`: <what> — reachable only if <condition>.
 - **[D]** `func_…`: <what the C says> vs. <what the code does>.
@@ -246,20 +324,24 @@ Template:
 - **[E]** <change> — equivalent because <reason>.
 ```
 
-## 8. When to stop and ask
+## 10. When to stop and ask
 
 Stop and report instead of deciding when:
 
+- the pattern of the module's family does not fit the code
+  ([section 3](#3-the-shape-patterns-from-the-architecture));
 - an equivalence question is open (iteration while the collection changes,
   out-of-range conversions, reads of uninitialised memory);
 - a needed type has no catalogue entry ([R-5.4](RULES.md#5-naming));
 - the port would need ROM data in the repository;
 - two rules conflict, or a rule does not fit the case;
-- **GAP (O-1):** a callee's meaning is unknown and the name depends on it.
+- the module could only be finished with placeholder names
+  ([R-5.1](RULES.md#5-naming)): it stays `in_progress`, and the report names
+  what is unknown.
 
 A stop is a normal result. It goes into the report as category Q.
 
-## 9. Boundaries
+## 11. Boundaries
 
 - No ROM data in this repository ([R-1.1](RULES.md#1-legal-boundary-the-rom)).
 - No assembly and no decompiled C in this repository; quotes from the decomp in
@@ -272,16 +354,15 @@ A stop is a normal result. It goes into the report as category Q.
 - AI-assisted ports get the same review as hand-written ones
   ([R-8.2](RULES.md#8-way-of-working)).
 
-## 10. Open points
+## 12. Open points
 
-To be settled before agents port anything beyond pure modules.
-
-| # | Point | Notes |
+| # | Point | State |
 |---|---|---|
-| O-1 | Unknown callees vs. R-5.1 | R-5.1 says an unclear function is not ready to port. Hub functions call many callees whose meaning is unknown. Options: placeholders such as `unknown_8010381c` with a `TODO` and a doc alias, allowed in `in_progress` but not in `ported`; or port bottom-up strictly and stop at every unknown callee |
-| O-2 | Code constants vs. data tables | `switch` tables in code are ported; data-segment tables are read from the ROM. Small tables of plain numbers (capacities, ids) sit in between |
-| O-3 | Framework conventions | Actor ids, access to `World` from callbacks, the actor-kind trait, iteration while actors spawn or are deleted. Needs a decision (and a decision log entry) before the first actor is ported |
-| O-4 | Shared skeleton | A crate skeleton with the shared types (`Vec3`, ids, `World` stub) so that agents do not invent their own |
-| O-5 | Agent pipeline | Prompts and scripts in `tools/porting_pipeline/` (as for the mapping), batch size, the review step |
-| O-6 | Collecting reports | Where the findings reports live (one file per TU, a log), and how category D findings reach the decomp author |
-| O-7 | `verification` field in the mapping | R-6.5 needs a confirmed verification kind per TU, but the field and its automatic first values (VERIFICATION.md §5) are not in the mapping yet |
+| O-1 | Unknown callees vs. R-5.1 | **Decided:** placeholders while `in_progress`, none in `ported` code (R-5.1) |
+| O-2 | Code constants vs. data tables | **Decided:** the C source decides (R-1.10) |
+| O-3 | Framework conventions: actor ids, access to `World` from callbacks, the actor-kind trait, iteration while actors spawn or are deleted | **Open.** Baseline: ARCHITECTURE §4.3. Decided by a small framework spike once the type catalogue covers `Actor`; the result goes into the decision log |
+| O-4 | Shared skeleton: a crate skeleton with the shared types (`Vec3`, ids, `World` stub), so that ports do not invent their own | **Agreed:** built together with the first runner spike; not done yet |
+| O-5 | Agent pipeline: prompts and scripts in `tools/porting_pipeline/`, batching, the review step | **Open**, decided when porting starts. Candidate from the author: agents along the architecture (one per module or Rust function, not per decomp TU), a cheaper model drafts first, then the drafts are refined; gate and review keep the quality |
+| O-6 | Collecting reports | **Decided:** one report per module under `reports/porting/`; category D findings are collected in `DECOMP_NOTES.md` |
+| O-7 | `verification` field in the mapping | **Done:** every TU has a `verification` kind, first suggested automatically (`verification_source = "auto"`) |
+| O-8 | Status per TU vs. per module | **Open.** Status lives on the TU entry, but the unit of work is the module. For now a split TU is `ported` only when all its modules are; a status per `[[tu.target]]` would be more precise |
