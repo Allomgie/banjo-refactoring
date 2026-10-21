@@ -64,11 +64,17 @@ project) keeps its own rules.
   algorithms, not hard-coded. Tests assert the expected values per supported
   ROM version. A value that is not yet understood may be a temporary
   constant marked `TODO(Q-10)` and listed in [`docs/DEVIATIONS.md`](DEVIATIONS.md).
-- **R-1.9** *(proposed)* The repository contains no assembly and no decompiled
-  C from the decompilation, neither as files nor pasted into code, tests or
-  documents. Short quotes in documents are allowed where they are needed to
-  explain something; describing is preferred to copying. Work that needs this
-  material reads it from a checkout outside the repository.
+- **R-1.9** The repository contains no assembly and no decompiled C from the
+  decompilation, neither as files nor pasted into code, tests or documents.
+  Short quotes in documents are allowed where they are needed to explain
+  something; describing is preferred to copying. Work that needs this material
+  reads it from a checkout outside the repository.
+- **R-1.10** The C source decides what counts as ROM content. What it writes as
+  a literal (numbers and constants in code, `switch` cases, float literals) is
+  code and is ported as code, even where the compiler stores it in a data
+  section. What it declares as initialised data (global variables, arrays and
+  tables with initial values) is ROM content: it is read from the ROM at run
+  time, however small it is (R-1.1, R-4.8).
 
 ## 2. Source of truth
 
@@ -82,15 +88,15 @@ project) keeps its own rules.
   based on. The current mapping is pinned in [`mapping/core.toml`](../mapping/core.toml).
 - **R-2.3** Behaviour that differs from the original is allowed only when it is
   intended and written down: in the module's doc comment and in
-  [`docs/DEVIATIONS.md`](DEVIATIONS.md). *(Proposed:)* Bug fixes and glitch
-  removals count as deviations; they are opt-in options, off by default.
+  [`docs/DEVIATIONS.md`](DEVIATIONS.md). Bug fixes and glitch removals count as
+  deviations; they are opt-in options, off by default.
 - **R-2.4** Only verified functions count as the reference. A function that is
   still assembly, a `NONMATCHING` variant, or a repaired partial match is ported
   from the assembly (and from the matching C, once it exists). The mapping marks
   such functions (`asm_only`, `open_questions`).
-- **R-2.5** *(proposed)* Known speedrun glitches are kept as trace tests. A
-  change that stops a glitch trace from reproducing is a regression, even if
-  every other test passes.
+- **R-2.5** Known speedrun glitches are kept as trace tests. A change that stops
+  a glitch trace from reproducing is a regression, even if every other test
+  passes.
 
 ## 3. Architecture
 
@@ -149,19 +155,18 @@ project) keeps its own rules.
 - **R-4.4** Fixed-size pools, free lists and Rare's growable arrays become `Vec`,
   slot maps or arenas, as long as their order and capacity follow R-4.10 and
   R-4.11.
-- **R-4.5** *(proposed)* Integer arithmetic: where the original relies on
-  wrap-around (`s16` angles, `u8` counters), Rust uses `wrapping_*` or the
-  matching integer type explicitly. Tests run with `overflow-checks = true`, so
-  every unintended overflow fails. Division by zero, `MIN / -1` and oversized
-  shift amounts are reproduced where the original can reach them.
-- **R-4.5a** *(proposed)* Floating-point order is behaviour. In maths,
-  collision, physics and any code whose float results feed game state, the
-  order and grouping of floating-point operations follows the original exactly.
-  No algebraic rewriting, no `mul_add`, no hidden widening to `f64`.
-  Readability comes from names, types and comments, not from rearranged
-  formulas.
-- **R-4.5b** *(proposed)* Float-to-int conversions reproduce the original's
-  truncation and out-of-range behaviour where out-of-range inputs are possible.
+- **R-4.5** Integer arithmetic: where the original relies on wrap-around (`s16`
+  angles, `u8` counters), Rust uses `wrapping_*` or the matching integer type
+  explicitly. Tests run with `overflow-checks = true`, so every unintended
+  overflow fails. Division by zero, `MIN / -1` and oversized shift amounts are
+  reproduced where the original can reach them.
+- **R-4.5a** Floating-point order is behaviour. In maths, collision, physics and
+  any code whose float results feed game state, the order and grouping of
+  floating-point operations follows the original exactly. No algebraic
+  rewriting, no `mul_add`, no hidden widening to `f64`. Readability comes from
+  names, types and comments, not from rearranged formulas.
+- **R-4.5b** Float-to-int conversions reproduce the original's truncation and
+  out-of-range behaviour where out-of-range inputs are possible.
 - **R-4.6** Game logic runs at a fixed timestep matching the original's frame
   timing. Higher frame rates are a rendering concern (interpolation) and never
   change the logic.
@@ -171,27 +176,29 @@ project) keeps its own rules.
   load time. Game code never reads raw byte offsets.
 - **R-4.9** Formatting with `rustfmt`, linting with `clippy` (warnings are
   errors in CI). English identifiers and comments.
-- **R-4.10** *(proposed)* Iteration order is behaviour. Collections that replace
-  original arrays keep the original order (slot order, insertion order)
-  wherever the original iterates them. No `HashMap`/`HashSet` iteration in game
-  logic.
-- **R-4.11** *(proposed)* Fixed capacities of the original (pools, queues, slot
-  tables) are kept as named constants, together with what happens when they are
-  full (drop, overwrite, fail). Raising a capacity is a deviation.
+- **R-4.10** Iteration order is behaviour. Collections that replace original
+  arrays keep the original order (slot order, insertion order) wherever the
+  original iterates them. No `HashMap`/`HashSet` iteration in game logic.
+- **R-4.11** Fixed capacities of the original (pools, queues, slot tables) are
+  kept as named constants, together with what happens when they are full
+  (drop, overwrite, fail). Raising a capacity is a deviation.
 
 ## 5. Naming
 
-- **R-5.1** No `func_XXXXXXXX`, `D_XXXXXXXX` or `unkXX` names in Rust code. Name
-  a function by its behaviour before you port it. If the meaning is still
-  unclear, the function is not ready to port.
+- **R-5.1** No `func_XXXXXXXX`, `D_XXXXXXXX` or `unkXX` names in ported Rust
+  code. Name a function by its behaviour before you port it. If its meaning is
+  still unclear, it is not ready to be `ported`. While a module is
+  `in_progress`, a callee or field whose meaning is not known yet may carry a
+  placeholder name of the form `unknown_<address or offset>` with a `TODO`; no
+  placeholder remains once the module is `ported`.
 - **R-5.2** The original symbol name stays searchable via
   `#[doc(alias = "func_8008B610")]` on the Rust item. That keeps `cargo doc`
   search and grep working in both directions.
 - **R-5.3** Names follow Rust conventions (`snake_case` functions and modules,
   `CamelCase` types). Abbreviations from the original (`ml`, `ba`, `bs`, `ch`)
   are written out: `math`, `player`, `player_state`, `actor`.
-- **R-5.4** *(proposed)* Every Rust type that models original data has an entry
-  in `mapping/types.toml`. TU-local partial views of a structure are recorded as
+- **R-5.4** Every Rust type that models original data has an entry in
+  `mapping/types.toml`. TU-local partial views of a structure are recorded as
   aliases of the canonical type and never become types of their own.
 
 ## 6. Provenance and documentation
@@ -209,8 +216,8 @@ project) keeps its own rules.
   (for example by a new renderer). Legacy code stays in the repository, keeps
   building and keeps its tests. The entry names the replacing module
   (`replaced_by`) and states whether the replacement is tested against it.
-- **R-6.5** *(proposed)* Every TU has a `verification` kind (`pure`,
-  `snapshot`, `trace`, `command_list`, `manual`, `none`; see
+- **R-6.5** Every TU has a `verification` kind (`pure`, `snapshot`, `trace`,
+  `command_list`, `manual`, `none`; see
   [`docs/VERIFICATION.md`](VERIFICATION.md#5-verification-kinds-per-tu)). An
   automatically suggested kind (`verification_source = "auto"`) must be
   confirmed before the TU's status becomes `in_progress`.
@@ -234,9 +241,9 @@ How verification works in detail is described in
 - **R-7.4** *(proposed)* Each function under test has a fixed callee boundary:
   callees either run for real on both sides or are replaced by the same stubs
   on both sides.
-- **R-7.5** *(proposed)* Harness specifications are independent of the fuzz
-  engine (docs/VERIFICATION.md, "Harness specifications"). The engine
-  (crossfuzz, cargo-fuzz, AFL++, or an own tool) is replaceable.
+- **R-7.5** Harness specifications are independent of the fuzz engine
+  (docs/VERIFICATION.md, "Harness specifications"). The engine (crossfuzz,
+  cargo-fuzz, AFL++, or an own tool) is replaceable.
 - **R-7.6** Floating-point results are compared bit-exactly by default. A
   tolerance needs a written reason next to the test.
 - **R-7.7** Interesting inputs found by the fuzzer are kept as a regression
@@ -276,3 +283,5 @@ How verification works in detail is described in
 | 2026-10-21 | Proposed (C-12): R-5.4 (every type that models original data has a catalogue entry in `mapping/types.toml`). |
 | 2026-10-21 | R-3.2 rewritten for D-14 (three game crates); fixed the dependency of `bt_input`, which needs only `bt_core`. R-3.3 and R-4.2 name the three game crates instead of `bt_game`; R-3.3 lists the ROM file among the hardware accessed through traits. |
 | 2026-10-21 | Proposed: R-1.9 (no assembly and no decompiled C in the repository; short quotes in documents only where needed). Until now this was only a working agreement and was wrongly cited as R-1.1, which covers ROM data. |
+| 2026-10-22 | Accepted by the author (no longer marked *proposed*): R-1.9, the addition to R-2.3, R-2.5, R-4.5, R-4.5a, R-4.5b, R-4.10, R-4.11, R-5.4, R-6.5 and R-7.5. R-7.4 stays proposed. |
+| 2026-10-22 | R-5.1: placeholder names (`unknown_<address or offset>` with a `TODO`) are allowed while a module is `in_progress`, never in `ported` code (porting guide O-1). New R-1.10: the C source decides what is code and what is ROM content (porting guide O-2). Both accepted. |
