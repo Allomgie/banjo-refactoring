@@ -1,0 +1,75 @@
+# Deviations
+
+Status: **draft**. This document lists every place where the port behaves
+differently from the original, or might be expected to and does not. It is
+required by [R-2.3](RULES.md#2-source-of-truth): behaviour that differs from the
+original is allowed only when it is intended and written down, here and in the
+doc comment of the module concerned.
+
+**Default:** all behaviour of the original is kept, including glitches and
+bugs. *(Proposed, C-8:)* A bug fix or a glitch removal is a deviation and is
+implemented, if at all, as an opt-in option that is off by default. Known
+speedrun glitches are protected by trace tests
+([R-2.5](RULES.md#2-source-of-truth),
+[VERIFICATION.md §7](VERIFICATION.md#7-traces)).
+
+## How to read the tables
+
+| Status | Meaning |
+|---|---|
+| `not yet ported` | The affected code has not been ported yet. Nothing is decided beyond the default above. |
+| `reproduced` | Ported, and the port behaves like the original, including the bug. |
+| `fixed (option)` | Ported with an option that fixes the bug. The option is off by default; with the option off, the port behaves like the original. |
+| `hidden (as original)` | Present in the port and hidden in the same way as in the original. |
+| `deviation` | The port behaves differently by design. The entry gives the reason. |
+
+Each entry names where the behaviour comes from, so it can be checked against
+the decompilation.
+
+## 1. Bugs in the original
+
+The starting list comes from the assembly review
+([ARCHITECTURE §4.20](ARCHITECTURE.md#420-bugs-in-the-original)).
+
+| Where | Bug | Status |
+|---|---|---|
+| `gl/splinenode` ep1 + `func_800D7E38` | The function returns only 0 or 2, but the caller stops the node walk only on 1, so a teleport to another node never ends the walk | not yet ported |
+| `gl/splinenode` ep1 | In the teleport branch, path, t and position are written before the target node is checked; an unknown event id writes uninitialised stack values | not yet ported |
+| `id/flame` ep3 | Loops one band past its 8-slot arrays; with 8 band breaks, `freq[0]` is overwritten with 0 | not yet ported |
+| `gc/collectDll` `func_808003E0` | Passes a word count as a byte count to `heap_realloc`, so the buffer is too small | not yet ported |
+| `gc/dialog/camera` ep7 | Uses an uninitialised table index when `func_800F5D18` returns something other than 0–2 | not yet ported |
+| `gc/sectionDll` ep2/ep4 | No NULL check; an unknown map gives a garbage index or a read from address 4 | not yet ported |
+| `su/expressmorph` `func_808002BC` | Reads `rows[-1]` when no row matches | not yet ported |
+| `core2/vector.c` `func_800B2C1C` | Use after realloc. The function is unused and not ported | not ported (unused) |
+| `ch/factory/robot` `func_80801278` | Always returns 1, so its callers' checks never fail (harmless, but surprising) | not yet ported |
+
+## 2. Cut content
+
+| What | Where | Status |
+|---|---|---|
+| "Bottles' Revenge" (game mode 1): two-player mode in which player 2 plays the evil spirit of Bottles and takes over enemies near player 1 ([ARCHITECTURE §4.18](ARCHITECTURE.md#418-game-modes-replay-multiplayer-and-the-cut-bottles-revenge)) | `session::bottles_revenge`, a "possessable" interface in `actors::framework::kit` | hidden (as original); planned as playable, low priority (Q-15) |
+
+Cut content is refactored and verified like all other code. Making it reachable
+is a deviation and is listed here.
+
+## 3. ROM-dependent values and anti-tamper results
+
+The anti-tamper results the game uses are computed from the ROM with the
+original algorithms ([D-11](ARCHITECTURE.md#decision-log),
+[R-1.8](RULES.md#1-legal-boundary-the-rom)). A value that is not yet understood
+may stay a temporary constant marked `TODO(Q-10)`; each one is listed here until
+it is computed.
+
+| Value | Where it is used | Status |
+|---|---|---|
+| *(none yet)* | | |
+
+## 4. Other deviations
+
+Deviations that do not fit the sections above, for example a raised capacity
+([R-4.11](RULES.md#4-rust-code)) or a heap-pressure path of the original that
+can no longer be reached on the PC.
+
+| What | Where | Reason | Status |
+|---|---|---|---|
+| *(none yet)* | | | |
