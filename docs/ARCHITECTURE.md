@@ -14,19 +14,22 @@ port, and why it looks the way it does. The detailed assignment of every TU is
 in [`TU_MAP.md`](TU_MAP.md) (core) and [`TU_MAP_OVERLAYS.md`](TU_MAP_OVERLAYS.md)
 (overlays), generated from [`mapping/core.toml`](../mapping/core.toml) and
 [`mapping/overlays.toml`](../mapping/overlays.toml). The rules that govern the
-port are in [`RULES.md`](RULES.md).
+port are in [`RULES.md`](RULES.md). How the port is verified is in
+[`VERIFICATION.md`](VERIFICATION.md), and every intended difference from the
+original is listed in [`DEVIATIONS.md`](DEVIATIONS.md).
 
 ## Contents
 
 1. [What the original looks like](#1-what-the-original-looks-like)
-2. [Crates](#2-crates)
+2. [Crates](#2-crates), with [2.1 Phases](#21-phases)
 3. [Module tree](#3-module-tree)
 4. [What the code analysis found](#4-what-the-code-analysis-found)
 5. [What is not ported](#5-what-is-not-ported)
 6. [Open questions](#6-open-questions)
 7. [Overlays](#7-overlays)
 8. [How the mapping was made](#8-how-the-mapping-was-made)
-9. [Decision log](#decision-log)
+9. [Verification](#9-verification)
+10. [Decision log](#decision-log)
 
 ---
 
@@ -60,26 +63,37 @@ graph BT
     render[bt_render] --> assets
     audio[bt_audio] --> assets
     input[bt_input] --> core
-    game[bt_game] --> render
-    game --> audio
-    game --> input
+    gcore[bt_game_core] --> render
+    gcore --> audio
+    gcore --> input
+    content[bt_game_content] --> gcore
+    game[bt_game] --> content
+    game --> gcore
     platform[bt_platform] -. implements traits of .-> render
     platform -. implements traits of .-> audio
     platform -. implements traits of .-> input
+    platform -. implements traits of .-> rom
     exe[bt_main executable] --> game
     exe --> platform
 ```
+
+The platform layer reads the ROM file from disk. `bt_rom` defines a trait for
+that (for example `RomSource`), so `bt_rom` stays free of file-system code and
+testable ([R-1.3](RULES.md#1-legal-boundary-the-rom),
+[R-3.3](RULES.md#3-architecture)).
 
 | Crate | Role | Core TUs | Core functions | Overlay TUs | Overlay functions |
 |---|---|---:|---:|---:|---:|
 | `bt_core` | Foundations without game or hardware knowledge | 42 | 439 | 2 | 26 |
 | `bt_rom` | ROM verification, reading, decompression, decryption, ROM tables: the copyright boundary | 9 | 42 | 3 | 7 |
-| `bt_assets` | Decoding and caching of asset formats | 12 | 136 | 9 | 57 |
+| `bt_assets` | Decoding and in-memory caching of asset formats | 12 | 136 | 9 | 57 |
 | `bt_render` | Game-side rendering: builds draw lists, knows no GPU API | 54 | 850 | 22 | 138 |
 | `bt_audio` | Game-side audio and Rare's audio engine | 25 | 322 | 2 | 11 |
 | `bt_input` | Controller abstraction | 3 | 62 | 1 | 5 |
 | `bt_platform` | Replaces the N64 hardware and libultra | 34 | 203 | 5 | 15 |
-| `bt_game` | The game | 133 | 3,043 | 808 | 11,004 |
+| `bt_game_core` | The game's engine: actor framework and kit, player, transformations, subsystems (camera, collision, physics, effects, dialog, ui, …), world infrastructure (manager, scene, spatial, transit, mesh_fx) | 126 | 2,878 | 396 | 5,442 |
+| `bt_game_content` | The game's content: npc, enemies, bosses, collectibles, interactables, world environments, minigames | 4 | 95 | 409 | 5,274 |
+| `bt_game` | Top level: game loop, session and game modes (incl. replay, multiplayer, Bottles' Revenge), registry of all actor kinds | 4 | 70 | 8 | 288 |
 | *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 44 | 2 | 10 |
 
 A TU split across crates is counted in each. `bt_modding` comes later
@@ -88,14 +102,58 @@ it yet.
 
 Two things stand out in these numbers:
 
-- **`bt_game` is almost the whole game.** It holds three fifths of the core and
-  98 % of the overlays. The player alone is about 1,400 core and 2,300 overlay
-  functions; the transformations add almost 1,000 more. `bt_game` needs a deep
-  internal structure (section 3), and possibly a split into several crates
-  later.
+- **The game is split into three crates.** `bt_game_core` is the engine of the
+  game, `bt_game_content` everything that is placed in the world, and `bt_game`
+  ties them together. Content depends on the core, never the other way round;
+  the only place that knows every actor kind is the registry in `bt_game`
+  ([D-14](#decision-log)). Together they hold three fifths of the core and 98 %
+  of the overlays. The player alone is about 1,400 core and 2,300 overlay
+  functions; the transformations add almost 1,000 more. `bt_game_core` may be
+  split further once the interfaces between player, camera and collision are
+  stable. Which module goes to which crate is in [section 3](#3-module-tree).
 - **`bt_platform` is small in functions but large in work.** Most of it
   replaces libultra and RSP microcode, which is not counted here: the GBI
   interpreter and the audio mixer have to be written, not ported.
+
+### 2.1 Phases
+
+The work runs in phases ([D-13](#decision-log)). The refactoring comes first and
+covers every TU, graphics and audio included. Only then does the focus move to
+the port with an own platform layer.
+
+| Phase | Goal | What "done" means |
+|---|---|---|
+| **0, planning** (now) | Mapping, rules, type catalogue, verification concept, tooling | All documents are in place, the type catalogue is started, and the MIPS runner ([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)) runs for a first pure function |
+| **1, refactoring** | Every TU is refactored into Rust, **including the game-side graphics and audio code**. Verification works on functions, states and command lists | Every TU is `verified`, or `manual` with a reason |
+| **2, port** | Own platform layer: renderer (for example Vulkan directly, or `wgpu` as the Rust-native way over Vulkan, Metal and DX12; B-8), audio output, input, save storage. Replaced modules become `legacy` | Playable. Trace comparisons against the original run |
+| **3, upkeep** (optional) | Deviations as options, modding extension points, comfort | open-ended |
+
+**Order within phase 1:** bottom-up along the dependency order
+([R-8.1](RULES.md#8-way-of-working)). A suggestion for the first steps:
+
+1. `bt_core::math`, the pure functions first (§4.11)
+2. the RNG
+3. rarezip / inflate
+4. checksums
+5. asset parsers
+6. actor kit and framework
+7. player
+8. actors
+
+*(Proposed, C-11:)* `bt_rom` and `bt_assets` get priority early in phase 1,
+because without parsed assets there are no meaningful `snapshot` tests for
+models, animations and level set-ups. Each asset format gets a description as a
+Rust type with doc comments, recorded in the type catalogue: a readable
+documentation of the format, without the data itself.
+
+**Legacy code.** Code that is refactored and verified in phase 1 but replaced in
+phase 2 (for example the display-list building, once an own renderer exists)
+gets the status `legacy` ([R-6.4](RULES.md#6-provenance-and-documentation)). It
+stays in the repository, keeps building and keeps its tests, so it does not rot
+and serves as the reference for its replacement. Recommended: the replacement is
+tested differentially against it, which makes the legacy code a second-order
+oracle. Whether legacy code is kept behind a Cargo feature `legacy` or in a crate
+`bt_legacy` is not decided yet (B-9).
 
 ## 3. Module tree
 
@@ -205,6 +263,26 @@ Changes against the first sketch: `core` became `bt_core` (name clash), and
 handles dependencies. These modules were added because the code needed them:
 `bt_audio::engine`, `bt_render::{animation, lighting, particles, occlusion}`,
 `player::*`, `subsystems::{paths, timers, cheats, combat}` and `world::triggers`.
+
+**Which game crate a module belongs to** ([D-14](#decision-log)). Module paths
+in the mapping stay `bt_game::…`. They describe a module's place in the game,
+and the crate follows from the path by the rule below. That keeps the paths
+stable if `bt_game_core` is split further later.
+
+| Crate | Modules |
+|---|---|
+| `bt_game_core` | `actors::framework`, `actors::player`, `actors::transformations`, `subsystems` except `minigame`, `world` except `environments` and `props` |
+| `bt_game_content` | `actors::{npc, enemies, bosses, hazards}`, `collectibles`, `interactables`, `world::environments`, `world::props`, `subsystems::minigame` |
+| `bt_game` | `session` |
+
+Two boundary cases are still to be checked *(proposed)*:
+
+- `world::props` (1 TU) is in `bt_game_content` for now.
+- `subsystems::minigame` also holds the shared minigame shell (`su/bgame`,
+  `su/multiscore`), which belongs in the core rather than the content.
+  Proposal: `subsystems::minigame::{shell, scoring}` → `bt_game_core`, all
+  other minigames → `bt_game_content`. The numbers in section 2 still count all
+  of `subsystems::minigame` as content.
 
 ### 3.1 What the overlays add
 
@@ -367,6 +445,11 @@ behave differently:
   step. The port needs a post-frame hook the game can register with, instead of
   core code calling into an overlay.
 
+In phase 1 these tricks are verified on the game side: through the state they
+produce and through the command lists, not through the picture. See the
+equivalence boundaries in
+[`VERIFICATION.md` §6](VERIFICATION.md#6-equivalence-boundaries).
+
 ### 4.9 Anti-tamper code: its values are game data
 
 Banjo-Tooie is full of anti-tamper code, and in many places its results feed the
@@ -399,9 +482,10 @@ The inventory counters are XORed with a function's own instruction bytes
 challenge/response. The assembly of `gldbDll_entrypoint_0` confirms how it is
 used: the asset cache loads every type-10 asset through this function, which
 reads it from ROM, XOR-decrypts it with a 14-byte repeating key (seeded with
-asset id − 0x955) and then inflates it with rarezip. So the port either
-reproduces the key derivation or decrypts all type-10 assets once at ROM import
-(`bt_rom::crypt`, Q-9).
+asset id − 0x955) and then inflates it with rarezip. The port reproduces the
+key derivation in Rust and decrypts each type-10 asset when it loads it
+(`bt_rom::crypt`, Q-9). The keys are derived at run time and never stored
+([R-1.3](RULES.md#1-legal-boundary-the-rom)).
 
 **More places where the values matter:**
 
@@ -415,11 +499,24 @@ reproduces the key derivation or decrypts all type-10 assets once at ROM import
 
 **In Rust:**
 
-- The clean-ROM values become named constants. Some are still to be determined
-  (`D_80079D70+0x1EC`, the `gleeprom` word), and Q-10 covers that work.
-- ROM-hidden tables are read once at ROM import into typed tables.
+There are two different things here ([D-11](#decision-log)):
+
+- **Check results the game uses** (the stick scale, the `glreflight` value, the
+  top byte of the `gleeprom` word, the flags `0x648`–`0x6A7`) are computed from
+  the ROM with the original checksum algorithms when the ROM is loaded. The N64
+  computes them over code in RAM, and that code comes 1:1 from the ROM. Tests
+  assert the known values per supported ROM version, so the constants live only
+  in the tests, not in the game code ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
+  Two values are not understood yet (`D_80079D70+0x1EC`, the `gleeprom` word).
+  Until they are, they may be temporary constants marked `TODO(Q-10)` and listed
+  in [`DEVIATIONS.md`](DEVIATIONS.md).
+- **Hidden game data** (warp destinations, the Jiggywiggy piece codes, the
+  `su/jiggy` world table) is ROM content. It is read from the ROM at run time
+  into typed tables, for example `WarpDestinations`. Hard-coding it would put ROM
+  data into the repository ([R-1.1](RULES.md#1-legal-boundary-the-rom)).
 - Storage is plain.
-- Each removed check is listed in `DEVIATIONS.md`.
+- Each check that is dropped rather than computed is listed in
+  [`DEVIATIONS.md`](DEVIATIONS.md).
 
 ### 4.10 Do not port from the matching C blindly
 
@@ -568,9 +665,11 @@ plays the evil spirit of Bottles the mole and takes over the enemies near player
 - Enemies such as `ch/eel`, `factory/drums` and `factory/battery` answer these
   messages and then steer by joystick. A radar shows where they are.
 
-The code is complete, so the port should keep it. Whether it can be selected is a
-decision for the port (an option, or a recorded deviation). The actor kit needs a
-"possessable" interface for it (Q-15).
+The code is complete, and the port keeps it: it is refactored and verified like
+all other code. In the port it is hidden at first, as in the original. Making it
+a playable mode is planned, with low priority; it is listed as cut content in
+[`DEVIATIONS.md`](DEVIATIONS.md#2-cut-content) (Q-15). The actor kit needs a
+"possessable" interface for it.
 
 Single-player and multiplayer branches (egg counts, health, scores) are copied
 into many states and minigames. A `MinigameMode::{Normal, Replay, Multiplayer}`
@@ -604,7 +703,9 @@ update order (§4.1), it stays one explicit `World::load` / `Drop` sequence.
 ### 4.20 Bugs in the original
 
 The assembly review found bugs in the original code. Each one has to be either
-reproduced or fixed, and every fix goes into `DEVIATIONS.md` (R-2.3):
+reproduced or fixed, and every fix is a deviation (R-2.3). This list is the start
+of [`DEVIATIONS.md`](DEVIATIONS.md#1-bugs-in-the-original), which tracks the
+status of each bug:
 
 | Where | Bug |
 |---|---|
@@ -635,13 +736,15 @@ recorded in the mapping, but have no Rust target or become trivial:
 | Memory-pressure handling | `1E83680`, part of `1E837B0` | No 4 MB limit. May return as an optional cache budget |
 | Decompression copies | `boot/1140.c` is a byte copy of `core1/1E33CF0`; `core2/1EF01E0` is a third inflate | One implementation in `bt_rom::compression` |
 | Double buffering of vertex sets, dcache writebacks, fill-rect z-clears | map model, sky, reflection | Backend concerns |
-| Anti-tamper checks | see §4.9 | Replaced by plain clean-ROM constants (the values themselves are game data and stay) |
+| Anti-tamper checks | see §4.9 | The checks no longer run during play. The results the game uses are game data and stay: they are computed from the ROM when it is loaded (D-11, R-1.8) |
 | BSS placement units, padding | `core1bss*`, `core2bss*`, `core1bss2.c` | Byte-matching artefacts |
 
 ## 6. Open questions
 
-These decisions are still to be made. Each one is described in more detail in
-the `open_questions` field of the TUs concerned.
+These decisions are still to be made. Q-1 to Q-15 are described in more detail
+in the `open_questions` field of the TUs concerned. B-1 to B-9 came up with the
+decisions on verification and phases (D-12, D-13); they are not tied to single
+TUs.
 
 | # | Question | Options | Status / leaning |
 |---|---|---|---|
@@ -653,13 +756,22 @@ the `open_questions` field of the TUs concerned.
 | Q-6 | Does the actor framework need an `ai` module? | Perception, targeting, navigation | **Answered:** `enemies::ai` on top of `framework::kit` (§4.12) |
 | Q-7 | Frame layout and split-screen viewports | `bt_render::gfx` (as now) or `bt_render::frame` | Open. `frame`, if `gfx` keeps growing |
 | Q-8 | Game mode 2 (`1EAD060`) | — | **Answered:** the Replay menu (§4.18) |
-| Q-9 | How are type-10 assets decrypted in the port? | Port the CIC key derivation, or decrypt once at ROM import | Encryption **confirmed** from the assembly (§4.9). Open: where the 14-byte keys come from. Leaning: decrypt at import, in `bt_rom::crypt` |
-| Q-10 | Clean-ROM values of the anti-tamper checks | Compute from the ROM at import, or hard-code per ROM version | Open. Some values are known (§4.9), `D_80079D70+0x1EC` and the `gleeprom` word are not |
+| Q-9 | How are type-10 assets decrypted in the port? | Port the CIC key derivation, store the keys as constants, or take them from an emulator | **Answered:** the CIC response and the key derivation of `gldbDll` are reproduced in Rust (`bt_rom::crypt`); keys are derived at run time and never stored (§4.9, R-1.3). Acceptance test for `bt_rom::crypt`: type-10 assets decrypted this way inflate with rarezip without errors. Still to research: where exactly the 14-byte keys come from |
+| Q-10 | Clean-ROM values of the anti-tamper checks | Compute from the ROM, or hard-code per ROM version | **Answered:** computed from the ROM with the original algorithms; tests assert the expected values per supported ROM version; values not yet understood (`D_80079D70+0x1EC`, the `gleeprom` word) may be temporary constants marked `TODO(Q-10)` (R-1.8). Still to work out: which values can be computed and which stay constants for now |
 | Q-11 | Where do Mumbo spell targets live? | `interactables::mumbo_pad::spells::*` (as now), the world, or `transformations::mumbo::spells` | Open. Spell casting in `transformations::mumbo`, targets as data rows of one interactable kind |
 | Q-12 | Which state of the screen transition is game logic? | `gc/transitionDll` turns off world update/draw, fades music and locks the player | Open. Split: logic in `world::transit`, drawing in `bt_render::effects` |
 | Q-13 | Does moved map geometry move its collision? | `volcanobits` and others move mesh vertices through `glid` callbacks | Open. Check in the map collision code (`1E97EF0`) |
-| Q-14 | Should `bt_game` be split into several crates? | One crate, or e.g. `bt_game_core` (framework, player, subsystems) + `bt_game_content` (actors, worlds) | Open. Decide once the framework traits exist |
-| Q-15 | How does "Bottles' Revenge" (game mode 1) appear in the port? | Hidden as in the original, an option, or a recorded deviation; module `session::bottles_revenge` with a "possessable" interface in `framework::kit` | Open. The code is ported either way |
+| Q-14 | Should `bt_game` be split into several crates? | One crate, or e.g. `bt_game_core` (framework, player, subsystems) + `bt_game_content` (actors, worlds) | **Answered:** three crates, `bt_game_core`, `bt_game_content` and `bt_game` (D-14, §2, §3). The reason is readability, and a natural flow that can be followed and documented ([RULES §0, §6](RULES.md)). The module layout allows further splits of `bt_game_core` without renaming |
+| Q-15 | How does "Bottles' Revenge" (game mode 1) appear in the port? | Hidden as in the original, an option, or a recorded deviation; module `session::bottles_revenge` with a "possessable" interface in `framework::kit` | **Answered:** refactored and verified like all other code; hidden as in the original at first; planned as a playable mode, with low priority ([DEVIATIONS.md](DEVIATIONS.md#2-cut-content), §4.18) |
+| B-1 | Technology of the MIPS runner | Unicorn (MIPS32 big-endian), an own VR4300 interpreter for the integer and FPU parts IDO code uses, or something else | Open. Phase 0, before the first test |
+| B-2 | Can crossfuzz take an external target with its own coverage reporting? | Yes → an adapter; no → an own variant | Open. When crossfuzz is tried |
+| B-3 | How are callee boundaries fixed per function, and who maintains the stubs? | Per specification, per TU, or automatically from the call graph | Open. With the first harness specifications |
+| B-4 | Frame timing: how does the timestep enter the logic, and how do traces replay lag? | See [VERIFICATION.md §7](VERIFICATION.md#7-traces) | Open. Phase 1, before the first trace tests. Leaning: the timestep is an input of the logic (`World::step(dt_retraces, input)`) |
+| B-5 | Tool for recording traces | An existing emulator with scripting or savestates, the MIPS runner grown into a partial emulator, or a hybrid | Open. Phase 1, once the first `snapshot` tests run |
+| B-6 | How is the state for `snapshot` tests produced? | Random from the type catalogue, from real dumps, or both | Open. With the type catalogue |
+| B-7 | What does the original do on float-to-int overflow and on integer division by zero on the target hardware? | Measure in the MIPS runner | Open. Phase 0/1 |
+| B-8 | Renderer technology for phase 2 | Vulkan directly, `wgpu`, or something else | Open. Phase 2, not now |
+| B-9 | How is `legacy` code kept apart (§2.1)? | A Cargo feature `legacy`, a crate `bt_legacy`, or decide later | Open |
 
 Low-confidence classifications: 2 core TUs (`1E7EC10`, `1EDD9C0`; a third,
 `1EA4CD0`, turned out to be the Taxi Pack registry) and 27 overlay TUs.
@@ -744,6 +856,21 @@ Every entry in the mappings records its evidence, its confidence and its open
 questions. Before a TU is ported, its classification should be checked again
 ([R-8.2](RULES.md#8-way-of-working)).
 
+## 9. Verification
+
+How the port shows that it behaves like the original is described in
+[`VERIFICATION.md`](VERIFICATION.md). In short ([D-12](#decision-log)):
+
+- The decompiled C is the **blueprint** for every test: input ranges, edge
+  cases and the state a function touches are taken from it.
+- The **oracle** is the original code as the matching project builds it with
+  IDO, run in a MIPS runner. A host-native build of the C code is never the
+  oracle ([R-7.2](RULES.md#7-verification)).
+- The Rust function is the **candidate**.
+- *(Proposed)* Each TU gets a verification kind (`pure`, `snapshot`, `trace`,
+  `command_list`, `manual`, `none`). For graphics and audio, phase 1 compares
+  command lists, not pictures or sound.
+
 ## Decision log
 
 | ID | Date | Decision | Status |
@@ -755,7 +882,10 @@ questions. Before a TU is ported, its classification should be checked again
 | D-5 | 2026-10-20 | Rare's audio engine is ported faithfully. Only synthesis moves to the platform backend | proposed |
 | D-6 | 2026-10-20 | Behaviour-relevant rendering tricks (depth readback, render-to-texture, game-controlled frame pacing) are supported by the backend | proposed |
 | D-7 | 2026-10-20 | Overlay modules are given down to the leaf file. The overlay mapping records a `world` per TU | accepted |
-| D-8 | 2026-10-20 | `actors::transformations` holds every alternative player form, including Mumbo, Golden Goliath and Clockwork Kazooie. Banjo and Kazooie on their own stay in `player::states::{banjo, kazooie}` | proposed |
-| D-9 | 2026-10-20 | World-bound actors stay under their role (`actors::npc::chuffy`); their world is metadata, not a path segment. Only `world::environments::<world>` is ordered by world | proposed |
-| D-10 | 2026-10-20 | Shared actor helpers are `actors::framework::kit`; shared enemy AI is `actors::enemies::ai`; map-mesh effects are `world::mesh_fx` | proposed |
-| D-11 | 2026-10-20 | Anti-tamper results that the game uses become named clean-ROM constants; ROM-hidden tables are read once at ROM import | proposed |
+| D-8 | 2026-10-20 | `actors::transformations` holds every alternative player form, including Mumbo, Golden Goliath and Clockwork Kazooie. Banjo and Kazooie on their own stay in `player::states::{banjo, kazooie}` | accepted |
+| D-9 | 2026-10-20 | World-bound actors stay under their role (`actors::npc::chuffy`); their world is metadata, not a path segment. Only `world::environments::<world>` is ordered by world | accepted |
+| D-10 | 2026-10-20 | Shared actor helpers are `actors::framework::kit`; shared enemy AI is `actors::enemies::ai`; map-mesh effects are `world::mesh_fx` | accepted |
+| D-11 | 2026-10-20 | ROM content that the original reads at run time (hidden tables such as warp destinations) is read from the ROM at run time into typed tables. Anti-tamper results that the game uses are computed from the ROM with the original algorithms; tests assert the known values per supported ROM version. A value that is not yet understood may stay a marked temporary constant (`TODO(Q-10)`), listed in DEVIATIONS.md | accepted |
+| D-12 | 2026-10-20 | Oracle = IDO-built original functions in a MIPS runner; the C is the blueprint (§9, VERIFICATION.md) | accepted |
+| D-13 | 2026-10-20 | Phases: planning → refactoring (all TUs incl. graphics/audio) → port (own platform layer; replaced modules become legacy) (§2.1) | accepted |
+| D-14 | 2026-10-20 | `bt_game` is split into `bt_game_core`, `bt_game_content` and `bt_game`; further splits of `bt_game_core` once its interfaces are stable (§2, §3) | accepted |

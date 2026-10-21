@@ -23,6 +23,8 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Crates and modules of the port, what goes where and why, dependency rules, decision log |
 | [`docs/RULES.md`](docs/RULES.md) | Rules for the port (legal boundary, architecture, Rust code, naming, verification), with IDs so they can be cited |
+| [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | How the port is verified: the C as blueprint, the IDO-built original as oracle in a MIPS runner, verification kinds, equivalence boundaries, traces |
+| [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md) | Every intended difference from the original: bugs reproduced or fixed as options, cut content, ROM-dependent values |
 | [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every TU of `boot`, `core1` and `core2` and the Rust module it goes to (generated) |
 | [`docs/TU_MAP_OVERLAYS.md`](docs/TU_MAP_OVERLAYS.md) | The same for the 851 overlay TUs, by module and by world, with one page per overlay group (generated) |
 | [`mapping/core.toml`](mapping/core.toml), [`mapping/overlays.toml`](mapping/overlays.toml) | The mappings as data: the source for the TU maps |
@@ -44,12 +46,14 @@ that the mapping was built from.
 |---|---|
 | `bt_core` | Foundations without game or hardware knowledge: maths, collections, utilities |
 | `bt_rom` | ROM verification, reading, decompression, ROM tables: the copyright boundary |
-| `bt_assets` | Decoding and caching of the game's asset formats |
+| `bt_assets` | Decoding and in-memory caching of the game's asset formats |
 | `bt_render` | Game-side rendering: builds draw lists, knows no GPU API |
 | `bt_audio` | Game-side audio: sound effects, music, voices |
 | `bt_input` | Controller abstraction |
 | `bt_platform` | Replaces the N64 hardware and libultra: window, GPU, audio output, save storage |
-| `bt_game` | The game: actors, collectibles, interactables, subsystems, world and levels |
+| `bt_game_core` | The game's engine: actor framework, player, transformations, subsystems, world infrastructure |
+| `bt_game_content` | The game's content: NPCs, enemies, bosses, collectibles, interactables, levels, minigames |
+| `bt_game` | Top level: game loop, game modes, registry of all actor kinds |
 | `bt_modding` | Later: extension points for mods |
 
 Details and the module tree are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
