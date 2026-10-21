@@ -5,6 +5,9 @@ planned. Each rule has an ID so it can be cited in reviews, commit messages and
 discussions, and so a changed rule can be traced. To change a rule, edit it here
 and add a line to the [changelog](#changelog) at the bottom.
 
+A rule marked *(proposed)* has been suggested but not yet confirmed by the
+author. It applies as a working assumption until it is confirmed or dropped.
+
 These rules are for the Rust port. The decompilation (the byte-matching C
 project) keeps its own rules.
 
@@ -21,7 +24,8 @@ project) keeps its own rules.
 - **R-0.3** Equivalence is judged by observable behaviour: for the same inputs
   and the same starting state, the Rust code produces the same outputs and the
   same state changes as the original. This is shown by tests, mainly by
-  differential fuzzing against the original C (R-7).
+  differential fuzzing against the original code as built by the decompilation
+  project (R-7).
 - **R-0.4** Byte accuracy is the job of the decompilation project. This port
   does not claim to match the original binary, and nothing in it is written to
   make that possible.
@@ -39,13 +43,27 @@ project) keeps its own rules.
 - **R-1.2** The program needs a ROM supplied by the user. It checks the ROM's
   SHA-1 before it reads anything else from it, and it refuses to run on an
   unknown ROM.
-- **R-1.3** Assets are read from the user's ROM at run time, or extracted from
-  it into a cache on the user's machine. A cache like that is never committed
-  or distributed.
+- **R-1.3** Assets are read from the user's ROM at run time and decoded in
+  memory only. The program writes no ROM content to disk in any form: no
+  cache, no export, neither in the original format nor in standard formats.
+  Mods are patches or own content applied at run time on top of the ROM data.
 - **R-1.4** The first supported version is Banjo-Tooie NTSC-U
   (SHA-1 `af1a89e12b638b8d82cc4c085c8e01d4cba03fb3`). Other versions are added
   through `bt_rom::verify` and version tables, never with `#[cfg]` scattered
   through the game code.
+- **R-1.5** The project ships no tool that converts ROM content into standard
+  formats (images, models, audio files, text dumps). Debug viewers may display
+  assets at run time, but never write them to disk.
+- **R-1.6** Tests that need ROM content read it from the developer's own ROM
+  at test time (path from an environment variable). Without a ROM these tests
+  are skipped, never faked with committed data.
+- **R-1.7** The MIPS runner (R-7.2) loads only the developer's local build of
+  the matching project. Its inputs are never committed.
+- **R-1.8** Values that depend on the ROM (checksums, anti-tamper results,
+  version-specific constants) are computed from the ROM with the original
+  algorithms, not hard-coded. Tests assert the expected values per supported
+  ROM version. A value that is not yet understood may be a temporary
+  constant marked `TODO(Q-10)` and listed in [`docs/DEVIATIONS.md`](DEVIATIONS.md).
 
 ## 2. Source of truth
 
@@ -59,36 +77,44 @@ project) keeps its own rules.
   based on. The current mapping is pinned in [`mapping/core.toml`](../mapping/core.toml).
 - **R-2.3** Behaviour that differs from the original is allowed only when it is
   intended and written down: in the module's doc comment and in
-  [`docs/DEVIATIONS.md`](DEVIATIONS.md), once that file exists. Bug fixes count
-  as deviations, so they are switchable or at least recorded.
-
+  [`docs/DEVIATIONS.md`](DEVIATIONS.md). *(Proposed:)* Bug fixes and glitch
+  removals count as deviations; they are opt-in options, off by default.
 - **R-2.4** Only verified functions count as the reference. A function that is
   still assembly, a `NONMATCHING` variant, or a repaired partial match is ported
   from the assembly (and from the matching C, once it exists). The mapping marks
   such functions (`asm_only`, `open_questions`).
+- **R-2.5** *(proposed)* Known speedrun glitches are kept as trace tests. A
+  change that stops a glitch trace from reproducing is a regression, even if
+  every other test passes.
 
 ## 3. Architecture
 
 - **R-3.1** All crates carry the prefix `bt_` (directory `crates/bt-<name>`).
   No crate is called `core`, because that name collides with Rust's built-in
   `core` crate.
-- **R-3.2** Crates depend on each other in one direction only, from the bottom
-  of the list to the top:
+- **R-3.2** Crates depend on each other in one direction only. Arrows point
+  from a crate to the crates it may use:
 
   ```
   bt_core
-    └─ bt_rom
-         └─ bt_assets
-              ├─ bt_render
-              ├─ bt_audio
-              └─ bt_input
-                   └─ bt_game
-  bt_platform  (implements the traits defined above; only the executable links it)
+  bt_rom          → bt_core
+  bt_assets       → bt_rom, bt_core
+  bt_render       → bt_assets, bt_core
+  bt_audio        → bt_assets, bt_core
+  bt_input        → bt_core
+  bt_game_core    → bt_render, bt_audio, bt_input, bt_assets, bt_rom, bt_core
+  bt_game_content → bt_game_core (and the crates below it)
+  bt_game         → bt_game_content, bt_game_core (and the crates below them)
+  bt_platform     implements the traits defined by bt_rom, bt_render, bt_audio
+                  and bt_input; only the executable links it
   ```
 
-  Cycles are not allowed. A crate never names a crate above it.
-- **R-3.3** `bt_game` never calls `bt_platform` directly. Hardware access (video,
-  audio output, controllers, save storage, time) goes through traits defined in
+  Cycles are not allowed. A crate never names a crate above it. Inside
+  `bt_game_core`, the module boundaries of `docs/ARCHITECTURE.md` §3 are checked
+  by a script, because the compiler does not enforce them there.
+- **R-3.3** The game crates (`bt_game_core`, `bt_game_content`, `bt_game`) never
+  call `bt_platform` directly. Hardware access (video, audio output,
+  controllers, save storage, time, the ROM file) goes through traits defined in
   the lower crates. This keeps the game logic testable without a window, a GPU
   or a sound card.
 - **R-3.4** The original segments (`boot`, `core1`, `core2`, overlays) mean
@@ -110,19 +136,27 @@ project) keeps its own rules.
   safe interface.
 - **R-4.2** `unsafe` is allowed only in `bt_platform` and, where it is needed for
   speed, in `bt_rom` and `bt_assets` parsing. Every `unsafe` block has a
-  `// SAFETY:` comment. `bt_core`, `bt_game` and `bt_render` use
+  `// SAFETY:` comment. `bt_core`, `bt_render` and the game crates use
   `#![forbid(unsafe_code)]`.
 - **R-4.3** Function-pointer tables from the original become enums with `match`,
   or traits. Choose an enum when the set of variants is closed, and a trait when
   modding should be able to add variants.
 - **R-4.4** Fixed-size pools, free lists and Rare's growable arrays become `Vec`,
-  slot maps or arenas. Fixed upper limits that change behaviour (for example
-  "at most N particles") are kept as named constants, with a comment saying
-  where the limit comes from.
-- **R-4.5** Arithmetic: where the C code relies on integer wrap-around (`s16`
-  angles, `u8` counters), the Rust code uses `wrapping_*` or the matching
-  integer type explicitly. Gameplay maths stays in `f32`, as on the N64, so the
-  numbers come out the same.
+  slot maps or arenas, as long as their order and capacity follow R-4.10 and
+  R-4.11.
+- **R-4.5** *(proposed)* Integer arithmetic: where the original relies on
+  wrap-around (`s16` angles, `u8` counters), Rust uses `wrapping_*` or the
+  matching integer type explicitly. Tests run with `overflow-checks = true`, so
+  every unintended overflow fails. Division by zero, `MIN / -1` and oversized
+  shift amounts are reproduced where the original can reach them.
+- **R-4.5a** *(proposed)* Floating-point order is behaviour. In maths,
+  collision, physics and any code whose float results feed game state, the
+  order and grouping of floating-point operations follows the original exactly.
+  No algebraic rewriting, no `mul_add`, no hidden widening to `f64`.
+  Readability comes from names, types and comments, not from rearranged
+  formulas.
+- **R-4.5b** *(proposed)* Float-to-int conversions reproduce the original's
+  truncation and out-of-range behaviour where out-of-range inputs are possible.
 - **R-4.6** Game logic runs at a fixed timestep matching the original's frame
   timing. Higher frame rates are a rendering concern (interpolation) and never
   change the logic.
@@ -132,6 +166,13 @@ project) keeps its own rules.
   load time. Game code never reads raw byte offsets.
 - **R-4.9** Formatting with `rustfmt`, linting with `clippy` (warnings are
   errors in CI). English identifiers and comments.
+- **R-4.10** *(proposed)* Iteration order is behaviour. Collections that replace
+  original arrays keep the original order (slot order, insertion order)
+  wherever the original iterates them. No `HashMap`/`HashSet` iteration in game
+  logic.
+- **R-4.11** *(proposed)* Fixed capacities of the original (pools, queues, slot
+  tables) are kept as named constants, together with what happens when they are
+  full (drop, overwrite, fail). Raising a capacity is a deviation.
 
 ## 5. Naming
 
@@ -144,6 +185,9 @@ project) keeps its own rules.
 - **R-5.3** Names follow Rust conventions (`snake_case` functions and modules,
   `CamelCase` types). Abbreviations from the original (`ml`, `ba`, `bs`, `ch`)
   are written out: `math`, `player`, `player_state`, `actor`.
+- **R-5.4** *(proposed)* Every Rust type that models original data has an entry
+  in `mapping/types.toml`. TU-local partial views of a structure are recorded as
+  aliases of the canonical type and never become types of their own.
 
 ## 6. Provenance and documentation
 
@@ -153,32 +197,47 @@ project) keeps its own rules.
   from them (`python3 tools/gen_tu_map.py`) and are never edited by hand.
 - **R-6.2** Each Rust module starts with a doc comment that says what it does
   and which original TUs or functions it ports.
-- **R-6.3** A port that changes the target module of a TU updates
-  the mapping (`mapping/*.toml`) in the same commit, and sets `status` on the entry
-  (`planned` → `in_progress` → `ported` → `verified`).
-- **R-6.4** Architecture decisions that are hard to undo (crate split,
+- **R-6.3** A port that changes the target module of a TU updates the mapping
+  (`mapping/*.toml`) in the same commit, and sets `status` on the entry:
+  `planned` → `in_progress` → `ported` → `verified`, and optionally `legacy`.
+- **R-6.4** `legacy` means: refactored and verified, but replaced in the port
+  (for example by a new renderer). Legacy code stays in the repository, keeps
+  building and keeps its tests. The entry names the replacing module
+  (`replaced_by`) and states whether the replacement is tested against it.
+- **R-6.5** *(proposed)* Every TU has a `verification` kind (`pure`,
+  `snapshot`, `trace`, `command_list`, `manual`, `none`; see
+  [`docs/VERIFICATION.md`](VERIFICATION.md#5-verification-kinds-per-tu)). An
+  automatically suggested kind (`verification_source = "auto"`) must be
+  confirmed before the TU's status becomes `in_progress`.
+- **R-6.6** Architecture decisions that are hard to undo (crate split,
   rendering approach, actor model) are recorded as short entries in
   [`docs/ARCHITECTURE.md`](ARCHITECTURE.md#decision-log).
 
 ## 7. Verification
 
+How verification works in detail is described in
+[`docs/VERIFICATION.md`](VERIFICATION.md).
+
 - **R-7.1** A module is `verified` only when tests show that it behaves like the
-  original C. "It compiles and looks right" is `ported`, not `verified`.
-- **R-7.2** Pure functions (maths, parsing, decompression, checksums) are
-  checked by differential fuzzing: the original C function is built for the
-  host and run on the same inputs as the Rust version, and the outputs are
-  compared. The inputs come from a fuzzer (coverage-guided, for example
-  `cargo fuzz`) and from property tests. Inputs the fuzzer finds interesting
-  are kept as a regression corpus.
-- **R-7.2a** Floating-point results are compared exactly by default. A tolerance
-  is allowed only where the original's result depends on the N64's FPU
-  behaviour, and the reason is written next to the test.
-- **R-7.3** Stateful game logic is checked against recorded traces from the
-  original (emulator recordings of inputs and state per frame), once that
-  tooling exists. Until then, the reason a module counts as correct is written
-  in its tests.
-- **R-7.4** Every pull request builds, passes `cargo test`, `cargo clippy` and
-  `cargo fmt --check`.
+  original. "It compiles and looks right" is `ported`, not `verified`.
+- **R-7.2** The oracle is the original code as built by the matching project:
+  the IDO-compiled functions, executed in a MIPS runner (see
+  docs/VERIFICATION.md). A host-native build of C code is never the oracle; it
+  may serve as a quick pre-screen.
+- **R-7.3** The decompiled C is the blueprint for every harness: input ranges,
+  edge cases and the state a function reads and writes are taken from it.
+- **R-7.4** *(proposed)* Each function under test has a fixed callee boundary:
+  callees either run for real on both sides or are replaced by the same stubs
+  on both sides.
+- **R-7.5** *(proposed)* Harness specifications are independent of the fuzz
+  engine (docs/VERIFICATION.md, "Harness specifications"). The engine
+  (crossfuzz, cargo-fuzz, AFL++, or an own tool) is replaceable.
+- **R-7.6** Floating-point results are compared bit-exactly by default. A
+  tolerance needs a written reason next to the test.
+- **R-7.7** Interesting inputs found by the fuzzer are kept as a regression
+  corpus.
+- **R-7.8** Every pull request builds and passes `cargo test`, `cargo clippy`
+  and `cargo fmt --check`.
 
 ## 8. Way of working
 
@@ -202,3 +261,12 @@ project) keeps its own rules.
 | 2026-10-20 | First draft. |
 | 2026-10-20 | Added section 0 (equivalent, not identical); verification by differential fuzzing (R-7.2, R-7.2a). |
 | 2026-10-20 | Added R-2.4 (only verified functions are the reference); R-6.1 covers the overlay mapping. |
+| 2026-10-21 | Added the *(proposed)* marker for rules the author has not confirmed yet. |
+| 2026-10-21 | R-1.3 rewritten (C-5, variant A): assets are read and decoded at run time in memory only; no cache, no export. Added R-1.5 (no conversion tools), R-1.6 (ROM tests read the developer's ROM), R-1.7 (MIPS runner inputs are never committed) and R-1.8 (ROM-dependent values are computed, Q-10). All accepted. |
+| 2026-10-21 | Section 7 rewritten for D-12 (oracle = IDO-built original functions in a MIPS runner; the C is the blueprint). Where the old rules went: old R-7.1 → R-7.1 ("the original" instead of "the original C"); old R-7.2 → R-7.2 (oracle) and R-7.7 (regression corpus); old R-7.2a → R-7.6; old R-7.3 (stateful logic against traces) → verification kinds in R-6.5 and docs/VERIFICATION.md ("trace", "Traces"); old R-7.4 → R-7.8. New: R-7.3 (C as blueprint). Proposed: R-7.4 (callee boundary), R-7.5 (engine-independent harness specifications). R-0.3 now names the original code as built by the decompilation project instead of "the original C". |
+| 2026-10-21 | R-6.3 extended with the status `legacy`; new R-6.4 defines `legacy` (C-3, accepted). Old R-6.4 (decision log) renumbered to R-6.6. New R-6.5 (`verification` kind per TU, C-2, proposed). |
+| 2026-10-21 | Proposed (C-4): old R-4.5 split into R-4.5 (integer semantics, `overflow-checks` in tests, division and shifts), R-4.5a (floating-point order is behaviour; replaces "gameplay maths stays in `f32`") and R-4.5b (float-to-int conversions). |
+| 2026-10-21 | Proposed (C-10): R-4.10 (iteration order is behaviour) and R-4.11 (fixed capacities and what happens when full). R-4.4 shortened accordingly; its part on fixed limits moved to R-4.11. |
+| 2026-10-21 | Proposed (C-8): R-2.3 adds that bug fixes and glitch removals are opt-in deviations, off by default; new R-2.5 (glitch traces). R-2.3 now links docs/DEVIATIONS.md, which exists. |
+| 2026-10-21 | Proposed (C-12): R-5.4 (every type that models original data has a catalogue entry in `mapping/types.toml`). |
+| 2026-10-21 | R-3.2 rewritten for D-14 (three game crates); fixed the dependency of `bt_input`, which needs only `bt_core`. R-3.3 and R-4.2 name the three game crates instead of `bt_game`; R-3.3 lists the ROM file among the hardware accessed through traits. |
