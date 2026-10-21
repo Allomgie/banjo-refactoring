@@ -24,6 +24,7 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Crates and modules of the port, what goes where and why, dependency rules, decision log |
 | [`docs/RULES.md`](docs/RULES.md) | Rules for the port (legal boundary, architecture, Rust code, naming, verification), with IDs so they can be cited |
 | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | How the port is verified: the C as blueprint, the IDO-built original as oracle in a MIPS runner, verification kinds, equivalence boundaries, traces |
+| [`docs/PORTING_GUIDE.md`](docs/PORTING_GUIDE.md) | Draft work instructions for porting a TU, for people and AI agents: inputs, outputs, translation pitfalls, findings report, open points |
 | [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md) | Every intended difference from the original: bugs reproduced or fixed as options, cut content, ROM-dependent values |
 | [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every TU of `boot`, `core1` and `core2` and the Rust module it goes to (generated) |
 | [`docs/TU_MAP_OVERLAYS.md`](docs/TU_MAP_OVERLAYS.md) | The same for the 851 overlay TUs, by module and by world, with one page per overlay group (generated) |
