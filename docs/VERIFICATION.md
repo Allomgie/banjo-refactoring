@@ -12,7 +12,8 @@ author. Open questions use the IDs B-1 to B-9 of
 
 Nothing in this document, and nothing the tooling described here produces, is
 taken from the ROM or the decompilation's build output
-([R-1.1](RULES.md#1-legal-boundary-the-rom), [R-1.7](RULES.md#1-legal-boundary-the-rom)).
+([R-1.1](RULES.md#1-legal-boundary-the-rom), [R-1.7](RULES.md#1-legal-boundary-the-rom),
+[R-1.9](RULES.md#1-legal-boundary-the-rom)).
 
 ## Contents
 

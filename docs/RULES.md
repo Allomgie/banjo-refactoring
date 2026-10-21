@@ -64,6 +64,11 @@ project) keeps its own rules.
   algorithms, not hard-coded. Tests assert the expected values per supported
   ROM version. A value that is not yet understood may be a temporary
   constant marked `TODO(Q-10)` and listed in [`docs/DEVIATIONS.md`](DEVIATIONS.md).
+- **R-1.9** *(proposed)* The repository contains no assembly and no decompiled
+  C from the decompilation, neither as files nor pasted into code, tests or
+  documents. Short quotes in documents are allowed where they are needed to
+  explain something; describing is preferred to copying. Work that needs this
+  material reads it from a checkout outside the repository.
 
 ## 2. Source of truth
 
@@ -270,3 +275,4 @@ How verification works in detail is described in
 | 2026-10-21 | Proposed (C-8): R-2.3 adds that bug fixes and glitch removals are opt-in deviations, off by default; new R-2.5 (glitch traces). R-2.3 now links docs/DEVIATIONS.md, which exists. |
 | 2026-10-21 | Proposed (C-12): R-5.4 (every type that models original data has a catalogue entry in `mapping/types.toml`). |
 | 2026-10-21 | R-3.2 rewritten for D-14 (three game crates); fixed the dependency of `bt_input`, which needs only `bt_core`. R-3.3 and R-4.2 name the three game crates instead of `bt_game`; R-3.3 lists the ROM file among the hardware accessed through traits. |
+| 2026-10-21 | Proposed: R-1.9 (no assembly and no decompiled C in the repository; short quotes in documents only where needed). Until now this was only a working agreement and was wrongly cited as R-1.1, which covers ROM data. |
