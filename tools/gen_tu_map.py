@@ -22,6 +22,7 @@ MAPS = [
 DECOMP_BLOB = "https://github.com/Allomgie/banjo-tooie/blob/{commit}/src/{path}"
 CRATE_ORDER = ["bt_core", "bt_rom", "bt_assets", "bt_render", "bt_audio",
                "bt_input", "bt_platform", "bt_game", "none"]
+VERIFY_KINDS = ["pure", "snapshot", "trace", "command_list", "manual", "none"]
 
 
 def esc(text):
@@ -44,6 +45,50 @@ def group_of(module, depth):
 
 def tu_link(tu, commit):
     return f"[`{tu['path']}`]({DECOMP_BLOB.format(commit=commit, path=tu['path'])})"
+
+
+def suggested_kind(module):
+    """The automatic verification kind for a target module (docs/VERIFICATION.md §5)."""
+    if module == "bt_core::math" or module.startswith("bt_core::math::"):
+        return "pure"
+    if module == "bt_render" or module.startswith("bt_render::"):
+        return "command_list"
+    if module.split("::")[0] == "none":
+        return "none"
+    return "snapshot"
+
+
+def verify_cell(tu):
+    kind = tu.get("verification", "—")
+    if tu.get("verification_source") == "auto":
+        kind += " (auto)"
+    overrides = len(tu.get("verify_override", []))
+    return kind + (f", {overrides} overrides" if overrides else "")
+
+
+def verification_summary(tus):
+    """TUs per verification kind, and the TUs whose targets suggest different kinds."""
+    total, auto = Counter(), Counter()
+    for tu in tus:
+        kind = tu.get("verification", "—")
+        total[kind] += 1
+        auto[kind] += tu.get("verification_source") == "auto"
+    kinds = [k for k in VERIFY_KINDS if k in total] + sorted(k for k in total if k not in VERIFY_KINDS)
+    lines = ["## Verification kinds", "",
+             "How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were "
+             "suggested from the target modules and must be confirmed before a TU becomes "
+             "`in_progress` (R-6.5).", "",
+             "| Kind | TUs | of these auto |", "|---|---:|---:|"]
+    lines += [f"| `{k}` | {total[k]} | {auto[k]} |" for k in kinds]
+    lines.append("")
+    mixed = [tu for tu in tus
+             if len({suggested_kind(t["module"]) for t in tu["target"]}) > 1
+             and not tu.get("verify_override")]
+    if mixed:
+        lines += [f"{len(mixed)} TUs have targets that suggest different kinds; their smaller "
+                  "parts need overrides when the kind is confirmed: "
+                  + ", ".join(f"`{t['path']}`" for t in mixed) + ".", ""]
+    return lines
 
 
 def render(data, source, title, out):
@@ -78,6 +123,8 @@ def render(data, source, title, out):
         "**low** = best guess, needs a closer look before porting.",
         "",
     ]
+
+    lines += verification_summary(tus)
 
     if has_world:
         worlds = Counter(tu["world"] for tu in tus)
@@ -156,7 +203,7 @@ def asm_review_table(tus):
 
 def by_tu_table(tus, commit, has_world):
     cols = "| TU | Lines | Name | " + ("World | " if has_world else "") + \
-        "Summary | Targets | Merge with | " + ("Asm only | " if has_world else "") + "Conf. |"
+        "Summary | Targets | Merge with | " + ("Asm only | " if has_world else "") + "Verify | Conf. |"
     rule = "|" + "---|" * (cols.count("|") - 1)
     lines = [cols, rule.replace("|---|---|", "|---|---:|", 1)]
     for tu in tus:
@@ -165,7 +212,8 @@ def by_tu_table(tus, commit, has_world):
         world = f" {tu['world']} |" if has_world else ""
         asm = f" {len(tu.get('asm_only', []))} |" if has_world else ""
         lines.append(f"| {tu_link(tu, commit)} | {tu['lines']} | `{tu['name']}` |{world} "
-                     f"{esc(tu['summary'])} | {targets} | {merges} |{asm} {tu['confidence']} |")
+                     f"{esc(tu['summary'])} | {targets} | {merges} |{asm} {verify_cell(tu)} | "
+                     f"{tu['confidence']} |")
     lines.append("")
     return lines
 

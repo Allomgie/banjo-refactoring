@@ -4,10 +4,10 @@
 
 Back to [TU_MAP_OVERLAYS.md](../TU_MAP_OVERLAYS.md).
 
-| TU | Lines | Name | World | Summary | Targets | Merge with | Asm only | Conf. |
-|---|---:|---|---|---|---|---|---|---|
-| [`overlays/ml/spline.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/ml/spline.c) | 248 | `spline` | global | Pure spline maths library (mlspline): linear (ep0/ep1) and quadratic (ep2/ep3) evaluators with their derivatives (ep6, ep7); a multi-point Catmull-Rom position (ep4 3D, ep9 1D) with its derivative ep8; a clamped uniform cubic B-spline position (ep5) with its derivative ep10; Simpson arc-length integration (ep11/ep12); and Newton arc-length stepping (ep13). core2/1EA1270 picks the evaluator by point count and by path byte 3 (1 = B-spline). | `bt_core::math::spline` | `core2/1EA1270.c` | 6 | high |
-| [`overlays/ml/wave.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/ml/wave.c) | 140 | `wave` | global | Small oscillator ("wave") helper (mlwave): a struct {phase, 2pi/period, period, speed, target speed, acceleration, normalised value} that advances its phase with frame time and an approaching speed, can be randomised, and maps sin(phase) into a [lo,hi] range. Used by bobbing/floating actors. | `bt_core::math::wave` |  | 1 | high |
+| TU | Lines | Name | World | Summary | Targets | Merge with | Asm only | Verify | Conf. |
+|---|---:|---|---|---|---|---|---|---|---|
+| [`overlays/ml/spline.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/ml/spline.c) | 248 | `spline` | global | Pure spline maths library (mlspline): linear (ep0/ep1) and quadratic (ep2/ep3) evaluators with their derivatives (ep6, ep7); a multi-point Catmull-Rom position (ep4 3D, ep9 1D) with its derivative ep8; a clamped uniform cubic B-spline position (ep5) with its derivative ep10; Simpson arc-length integration (ep11/ep12); and Newton arc-length stepping (ep13). core2/1EA1270 picks the evaluator by point count and by path byte 3 (1 = B-spline). | `bt_core::math::spline` | `core2/1EA1270.c` | 6 | pure (auto) | high |
+| [`overlays/ml/wave.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/ml/wave.c) | 140 | `wave` | global | Small oscillator ("wave") helper (mlwave): a struct {phase, 2pi/period, period, speed, target speed, acceleration, normalised value} that advances its phase with frame time and an approaching speed, can be randomised, and maps sin(phase) into a [lo,hi] range. Used by bobbing/floating actors. | `bt_core::math::wave` |  | 1 | pure (auto) | high |
 
 ## Functions reviewed from assembly
 

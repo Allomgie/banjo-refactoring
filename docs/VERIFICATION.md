@@ -128,8 +128,8 @@ original can reach it ([R-4.5, R-4.5b](RULES.md#4-rust-code),
 
 ## 4. Harness specifications
 
-*(proposed)* The test definitions are the real work, and they should outlive
-the fuzz engine ([R-7.5](RULES.md#7-verification)). Each function or function
+The test definitions are the real work, and they should outlive the fuzz
+engine ([R-7.5](RULES.md#7-verification)). Each function or function
 group gets one specification file, for example
 `verification/specs/<module>/<function>.toml`:
 
@@ -160,8 +160,8 @@ finds interesting are kept as a regression corpus
 
 ## 5. Verification kinds per TU
 
-*(proposed)* Not every function can be checked the same way. Each TU gets a
-`verification` kind in the mapping, which can be overridden per function
+Not every function can be checked the same way. Each TU has a `verification`
+kind in the mapping, which can be overridden per function
 ([R-6.5](RULES.md#6-provenance-and-documentation)):
 
 | Kind | Meaning | Typical TUs |
@@ -173,13 +173,16 @@ finds interesting are kept as a regression corpus
 | `manual` | Cannot be checked automatically; the entry gives the reason. | hardware-near parts, debugger |
 | `none` | Not ported. | `none::*`, overlay loader, defrag |
 
-**Mapping fields (planned):** `verification` per `[[tu]]`, and per-function
-overrides such as `[[tu.verify_override]] function = "…", verification = "…"`.
-The first values are suggested automatically from the target module
-(`bt_core::math` → `pure`, `bt_render::*` → `command_list`, `none::*` → `none`,
-everything else → `snapshot`) and carry `verification_source = "auto"`, so it
-stays visible that nobody has checked them yet. The generated TU maps get a
-"Verify" column and a summary per kind.
+**Mapping fields:** `verification` per `[[tu]]`, and per-function overrides
+such as `[[tu.verify_override]] function = "…", verification = "…"`. The first
+values were suggested automatically from the target module (`bt_core::math` →
+`pure`, `bt_render::*` → `command_list`, `none` → `none`, everything else →
+`snapshot`); a TU split across modules of different kinds got the kind of the
+target with the most functions. These values carry
+`verification_source = "auto"`, so it stays visible that nobody has checked
+them yet. The generated TU maps show the kind in a "Verify" column, with a
+summary per kind; TUs whose targets suggest different kinds are listed there,
+because their smaller parts will need overrides.
 
 How the starting state for `snapshot` tests is produced (random from the type
 catalogue, from real memory dumps, or both) is open
@@ -187,7 +190,7 @@ catalogue, from real memory dumps, or both) is open
 
 ## 6. Equivalence boundaries
 
-*(proposed)* "Equivalent" needs a checkable output per subsystem. For graphics
+"Equivalent" needs a checkable output per subsystem. For graphics
 and audio in phase 1 ([ARCHITECTURE §2.1](ARCHITECTURE.md#21-phases)), that is
 not the picture or the sound, but the **command list** the code produces.
 
@@ -240,7 +243,7 @@ elevator). Lag frames therefore change the logic. Suggested direction:
 - The Jiggywiggy puzzle's time limit runs on `osGetCount` (real time). It is a
   separate input, "real-time ticks".
 
-**Glitch traces** *(proposed, [R-2.5](RULES.md#2-source-of-truth))*. Known
+**Glitch traces** ([R-2.5](RULES.md#2-source-of-truth)). Known
 speedrun glitches and tricks are collected as trace tests
 (`tests/traces/glitches/`). Each entry describes the glitch briefly, names the
 functions and TUs involved, and has a recording. A glitch trace that stops
@@ -257,13 +260,13 @@ See also [`DEVIATIONS.md`](DEVIATIONS.md).
   external targets with their own coverage reporting is open
   ([B-2](ARCHITECTURE.md#6-open-questions)). If it does not, that is exactly the
   place for an own variant.
-- **Engine independence** *(proposed)*: the harness specifications (§4) are the
-  stable part. cargo-fuzz, AFL++ or an own tool can replace the engine through
+- **Engine independence:** the harness specifications (§4) are the stable
+  part. cargo-fuzz, AFL++ or an own tool can replace the engine through
   an adapter, without rewriting the tests ([R-7.5](RULES.md#7-verification)).
 - **Every pull request** builds and passes `cargo test`, `cargo clippy` and
   `cargo fmt --check` ([R-7.8](RULES.md#7-verification)).
 - **Integer overflow** is checked in tests (`overflow-checks = true`), so every
-  unintended overflow fails *(proposed, [R-4.5](RULES.md#4-rust-code))*.
+  unintended overflow fails ([R-4.5](RULES.md#4-rust-code)).
 
 ## 9. Open questions
 

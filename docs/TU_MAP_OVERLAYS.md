@@ -8,6 +8,19 @@ TU layout from the decomp commit above. Function bodies came from the author's l
 
 Confidence: **high** = clear from code and callers, **medium** = likely, **low** = best guess, needs a closer look before porting.
 
+## Verification kinds
+
+How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were suggested from the target modules and must be confirmed before a TU becomes `in_progress` (R-6.5).
+
+| Kind | TUs | of these auto |
+|---|---:|---:|
+| `pure` | 2 | 2 |
+| `snapshot` | 826 | 826 |
+| `command_list` | 22 | 22 |
+| `none` | 1 | 1 |
+
+2 TUs have targets that suggest different kinds; their smaller parts need overrides when the kind is confirmed: `overlays/gs/worldDll.c`, `overlays/gz/trace.c`.
+
 ## By world
 
 | World | TUs |

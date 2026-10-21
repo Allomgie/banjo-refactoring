@@ -4,6 +4,6 @@
 
 Back to [TU_MAP_OVERLAYS.md](../TU_MAP_OVERLAYS.md).
 
-| TU | Lines | Name | World | Summary | Targets | Merge with | Asm only | Conf. |
-|---|---:|---|---|---|---|---|---|---|
-| [`overlays/ge/markersDll.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/ge/markersDll.c) | 33 | `actor_kind_registry` | global | Actor-kind registry DLL: entrypoint_0 maps a placed marker/prop id (0xB6..0x545) to the ActorInfo getter of that actor kind, which the generic spawner then calls; entrypoint_1 maps an entrance number to the id of its entrance marker (1..8 -> 0x80..0x87 while a special sequence runs, else 1..0x28). | `bt_game::actors::framework::registry`<br>`bt_game::world::transit::entrances` | `core2/1EE1510.c` | 0 | high |
+| TU | Lines | Name | World | Summary | Targets | Merge with | Asm only | Verify | Conf. |
+|---|---:|---|---|---|---|---|---|---|---|
+| [`overlays/ge/markersDll.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/ge/markersDll.c) | 33 | `actor_kind_registry` | global | Actor-kind registry DLL: entrypoint_0 maps a placed marker/prop id (0xB6..0x545) to the ActorInfo getter of that actor kind, which the generic spawner then calls; entrypoint_1 maps an entrance number to the id of its entrance marker (1..8 -> 0x80..0x87 while a special sequence runs, else 1..0x28). | `bt_game::actors::framework::registry`<br>`bt_game::world::transit::entrances` | `core2/1EE1510.c` | 0 | snapshot (auto) | high |
