@@ -3,7 +3,9 @@
 Status: **draft**. Work instructions for porting one TU (or one part of a TU)
 to Rust, by a person or by an AI agent. This guide does not make rules: the
 rules are in [`RULES.md`](RULES.md), and this guide applies them, citing their
-IDs. Where the two disagree, `RULES.md` wins and this guide is fixed.
+IDs. Where the two disagree, `RULES.md` wins and this guide is fixed. Some of
+the cited rules are still marked *(proposed)* in `RULES.md`; they apply as
+working assumptions and may still change.
 
 **Scope of this draft.** The guide is complete enough for modules without
 actor-framework dependencies (for example `bt_core::math`, the RNG,
@@ -30,8 +32,10 @@ framework-dependent code until those gaps are closed.
 
 A TU is ready to port when:
 
-- its mapping entry has `status = "planned"` and a `verification` kind
-  ([R-6.5](RULES.md#6-provenance-and-documentation));
+- its mapping entry has `status = "planned"` and a *confirmed* `verification`
+  kind; an automatically suggested kind does not count
+  ([R-6.5](RULES.md#6-provenance-and-documentation)). **GAP (O-7):** the
+  mapping has no `verification` field yet;
 - the modules it depends on are ported ([R-8.1](RULES.md#8-way-of-working));
 - the meaning of its functions is clear enough to name them
   ([R-5.1](RULES.md#5-naming); see O-1 for unknown callees);
@@ -48,8 +52,8 @@ Set the entry to `in_progress` when you start
 | Input | Where | Notes |
 |---|---|---|
 | Mapping entry | `mapping/core.toml`, `mapping/overlays.toml` | `summary`, `evidence`, `rust_notes`, `open_questions`, `asm_review`. Read all of it; it often answers what the code alone does not. |
-| Decompiled C | the decomp at the commit pinned in the mapping ([R-2.2](RULES.md#2-source-of-truth)) | Read-only, from a checkout or download **outside** this repository ([R-1.1](RULES.md#1-legal-boundary-the-rom)) |
-| Assembly | the decomp's `asm` | For functions marked `asm_only`, `NONMATCHING` variants and repaired partial matches ([R-2.4](RULES.md#2-source-of-truth)) |
+| Decompiled C | the decomp at the commit pinned in the mapping ([R-2.2](RULES.md#2-source-of-truth)) | Read-only, from a checkout or download **outside** this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)). It is also the blueprint for the tests ([R-7.3](RULES.md#7-verification)) |
+| Assembly | the decomp's `asm` | For functions marked `asm_only`, `NONMATCHING` variants and repaired partial matches ([R-2.4](RULES.md#2-source-of-truth)); likewise only outside this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)) |
 | Type catalogue | `mapping/types.toml` | The canonical types; local struct views of the decomp are aliases of them |
 | Findings | [`ARCHITECTURE.md` §4](ARCHITECTURE.md#4-what-the-code-analysis-found) | Many fields, flags and codes are already explained there |
 | Neighbour modules | the Rust tree | Callees and callers that are already ported |
@@ -64,8 +68,17 @@ Set the entry to `in_progress` when you start
    ([R-5.2](RULES.md#5-naming)).
 2. **The mapping change** in the same commit: target module if it changed,
    and `status = "ported"` ([R-6.3](RULES.md#6-provenance-and-documentation),
-   [R-8.3](RULES.md#8-way-of-working)).
+   [R-8.3](RULES.md#8-way-of-working)). If TUs were merged or split, that is
+   recorded in the same commit too ([R-3.5](RULES.md#3-architecture)).
 3. **The findings report** ([section 7](#7-the-findings-report)).
+
+The code itself:
+
+- no `unsafe` in `bt_core`, `bt_render` and the game crates
+  ([R-4.2](RULES.md#4-rust-code));
+- English identifiers and comments, formatted with `rustfmt`, no `clippy`
+  warnings ([R-4.9](RULES.md#4-rust-code)); `cargo test`, `cargo clippy` and
+  `cargo fmt --check` pass ([R-7.8](RULES.md#7-verification)).
 
 A port is `ported`, never `verified`, until the tests against the oracle pass
 ([R-7.1](RULES.md#7-verification)). Do not claim equivalence you have only
@@ -97,6 +110,9 @@ what the code computes.
   comment.
 - **Bit tricks** (for example building a float from mantissa bits) are kept and
   explained with named constants.
+- **Random numbers:** generators and their seed handling are ported exactly,
+  and callers draw from the same stream in the same order
+  ([R-4.7](RULES.md#4-rust-code)).
 
 ### 4.2 State
 
@@ -109,9 +125,14 @@ what the code computes.
 
 ### 4.3 Order
 
-Call order, iteration order and initialisation order follow the original
-([R-4.10](RULES.md#4-rust-code)). Fixed capacities stay named constants,
-together with what happens when they are full ([R-4.11](RULES.md#4-rust-code)).
+- **Call order and initialisation order** follow the original. They are
+  behaviour ([R-0.3](RULES.md#0-principle-equivalent-not-identical)); the
+  player's update order and the per-map set-up order are examples
+  ([ARCHITECTURE §4.1](ARCHITECTURE.md#41-the-player-is-a-component-system),
+  [§4.19](ARCHITECTURE.md#419-hidden-global-state)).
+- **Iteration order** follows the original ([R-4.10](RULES.md#4-rust-code)).
+- **Fixed capacities** stay named constants, together with what happens when
+  they are full ([R-4.11](RULES.md#4-rust-code)).
 
 ### 4.4 Callbacks and the world
 
@@ -123,6 +144,11 @@ such a call.
 
 This changes behaviour only where the original kept a stale pointer across a
 reallocation. If you see such a case, report it (category G or Q).
+
+Function-pointer tables of the original (actor callbacks, state handlers,
+camera modes) become an enum with `match` when the set is closed, or a trait
+when mods should be able to add variants
+([R-4.3](RULES.md#4-rust-code), [R-8.4](RULES.md#8-way-of-working)).
 
 ### 4.5 Quirks of the original
 
@@ -155,6 +181,16 @@ Anti-tamper *results* the game uses are never dropped; they are computed
 - Never merge where the copies differ, however slightly, unless the difference
   is shown to be unobservable.
 
+### 4.8 Keep it testable
+
+The port is compared against the original function by function
+([R-7.3](RULES.md#7-verification), [R-7.4](RULES.md#7-verification)). When you
+merge, split or restructure, make sure a common entry point remains: a function
+or method whose inputs and outputs correspond to an original function. Where
+none remains, say in the report which original function the tests should use
+instead, and which callees they should stub
+([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)).
+
 ## 5. Names and types
 
 - Names describe behaviour ([R-5.1](RULES.md#5-naming),
@@ -175,10 +211,16 @@ Anti-tamper *results* the game uses are never dropped; they are computed
 - **Data-segment tables** (initial values of global arrays, lookup tables) are
   ROM content. They are read from the ROM at run time into typed structures
   ([R-1.1](RULES.md#1-legal-boundary-the-rom), [R-4.8](RULES.md#4-rust-code)).
-- **GAP (O-2):** where exactly the line between the two runs.
+- Where the original used a table, the port keeps a table (data-driven, not
+  hard-coded logic; [R-8.4](RULES.md#8-way-of-working)).
+- **GAP (O-2):** where exactly the line between code constants and data tables
+  runs.
 - Never copy data values from the decomp's data files into Rust code or tests.
   Tests that need ROM content read the developer's ROM
-  ([R-1.6](RULES.md#1-legal-boundary-the-rom)).
+  ([R-1.6](RULES.md#1-legal-boundary-the-rom)). Allowed are offsets, sizes and
+  hashes that describe the ROM ([R-1.1](RULES.md#1-legal-boundary-the-rom)),
+  and the expected anti-tamper and checksum values per ROM version in tests
+  ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
 
 ## 7. The findings report
 
@@ -219,10 +261,12 @@ A stop is a normal result. It goes into the report as category Q.
 
 ## 9. Boundaries
 
-- No ROM data, no assembly and no decompiled C in this repository
-  ([R-1.1](RULES.md#1-legal-boundary-the-rom)). Quotes from the decomp in
-  documents stay short and only where needed; describe rather than copy.
-- The decomp repository is read-only: no commits, no branches, no pushes.
+- No ROM data in this repository ([R-1.1](RULES.md#1-legal-boundary-the-rom)).
+- No assembly and no decompiled C in this repository; quotes from the decomp in
+  documents stay short and only where needed; describe rather than copy
+  ([R-1.9](RULES.md#1-legal-boundary-the-rom)).
+- The decomp repository is read-only: no commits, no branches, no pushes. This
+  is a working agreement with the author, not a rule of this repository.
 - Nothing produced from the developer's ROM or build is committed
   ([R-1.7](RULES.md#1-legal-boundary-the-rom)).
 - AI-assisted ports get the same review as hand-written ones
@@ -240,3 +284,4 @@ To be settled before agents port anything beyond pure modules.
 | O-4 | Shared skeleton | A crate skeleton with the shared types (`Vec3`, ids, `World` stub) so that agents do not invent their own |
 | O-5 | Agent pipeline | Prompts and scripts in `tools/porting_pipeline/` (as for the mapping), batch size, the review step |
 | O-6 | Collecting reports | Where the findings reports live (one file per TU, a log), and how category D findings reach the decomp author |
+| O-7 | `verification` field in the mapping | R-6.5 needs a confirmed verification kind per TU, but the field and its automatic first values (VERIFICATION.md §5) are not in the mapping yet |
