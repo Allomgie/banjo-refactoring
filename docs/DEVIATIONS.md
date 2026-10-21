@@ -7,8 +7,8 @@ original is allowed only when it is intended and written down, here and in the
 doc comment of the module concerned.
 
 **Default:** all behaviour of the original is kept, including glitches and
-bugs. *(Proposed, C-8:)* A bug fix or a glitch removal is a deviation and is
-implemented, if at all, as an opt-in option that is off by default. Known
+bugs. A bug fix or a glitch removal is a deviation and is implemented, if at
+all, as an opt-in option that is off by default. Known
 speedrun glitches are protected by trace tests
 ([R-2.5](RULES.md#2-source-of-truth),
 [VERIFICATION.md §7](VERIFICATION.md#7-traces)).
@@ -26,22 +26,27 @@ speedrun glitches are protected by trace tests
 Each entry names where the behaviour comes from, so it can be checked against
 the decompilation.
 
+Bugs also carry their **reachability**: `reachable` (normal play can trigger
+it), `latent` (only with corrupt data, cheat devices, glitches or inputs the
+game never produces itself) or `unknown` (not assessed yet).
+
 ## 1. Bugs in the original
 
 The starting list comes from the assembly review
 ([ARCHITECTURE §4.20](ARCHITECTURE.md#420-bugs-in-the-original)).
 
-| Where | Bug | Status |
-|---|---|---|
-| `gl/splinenode` ep1 + `func_800D7E38` | The function returns only 0 or 2, but the caller stops the node walk only on 1, so a teleport to another node never ends the walk | not yet ported |
-| `gl/splinenode` ep1 | In the teleport branch, path, t and position are written before the target node is checked; an unknown event id writes uninitialised stack values | not yet ported |
-| `id/flame` ep3 | Loops one band past its 8-slot arrays; with 8 band breaks, `freq[0]` is overwritten with 0 | not yet ported |
-| `gc/collectDll` `func_808003E0` | Passes a word count as a byte count to `heap_realloc`, so the buffer is too small | not yet ported |
-| `gc/dialog/camera` ep7 | Uses an uninitialised table index when `func_800F5D18` returns something other than 0–2 | not yet ported |
-| `gc/sectionDll` ep2/ep4 | No NULL check; an unknown map gives a garbage index or a read from address 4 | not yet ported |
-| `su/expressmorph` `func_808002BC` | Reads `rows[-1]` when no row matches | not yet ported |
-| `core2/vector.c` `func_800B2C1C` | Use after realloc. The function is unused and not ported | not ported (unused) |
-| `ch/factory/robot` `func_80801278` | Always returns 1, so its callers' checks never fail (harmless, but surprising) | not yet ported |
+| Where | Bug | Reachability | Status |
+|---|---|---|---|
+| `gl/splinenode` ep1 + `func_800D7E38` | The function returns only 0 or 2, but the caller stops the node walk only on 1, so a teleport to another node never ends the walk | unknown | not yet ported |
+| `gl/splinenode` ep1 | In the teleport branch, path, t and position are written before the target node is checked; an unknown event id writes uninitialised stack values | unknown | not yet ported |
+| `id/flame` ep3 | Loops one band past its 8-slot arrays; with 8 band breaks, `freq[0]` is overwritten with 0 | unknown | not yet ported |
+| `gc/collectDll` `func_808003E0` | Passes a word count as a byte count to `heap_realloc`, so the buffer is too small | unknown | not yet ported |
+| `gc/dialog/camera` ep7 | Uses an uninitialised table index when `func_800F5D18` returns something other than 0–2 | unknown | not yet ported |
+| `gc/sectionDll` ep2/ep4 | No NULL check; an unknown map gives a garbage index or a read from address 4 | unknown | not yet ported |
+| `su/expressmorph` `func_808002BC` | Reads `rows[-1]` when no row matches | unknown | not yet ported |
+| `core2/vector.c` `func_800B2C1C` | Use after realloc. The function is unused and not ported | — | not ported (unused) |
+| `ch/factory/robot` `func_80801278` | Always returns 1, so its callers' checks never fail (harmless, but surprising) | reachable (harmless) | not yet ported |
+| `core2/1EAAD80.c` `func_800D1F34` | Reading one item counter straight from a save image, the bound check lets an index equal to half the section size through, so it reads the two bytes after the section (and before it for ids below 0x40). Found in a trial translation, not yet checked against the assembly | latent (assumed: a regular section holds all 21 counters, so the last valid index is 20) | not yet ported |
 
 ## 2. Cut content
 

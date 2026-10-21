@@ -91,8 +91,8 @@ testable ([R-1.3](RULES.md#1-legal-boundary-the-rom),
 | `bt_audio` | Game-side audio and Rare's audio engine | 25 | 322 | 2 | 11 |
 | `bt_input` | Controller abstraction | 3 | 62 | 1 | 5 |
 | `bt_platform` | Replaces the N64 hardware and libultra | 34 | 203 | 5 | 15 |
-| `bt_game_core` | The game's engine: actor framework and kit, player, transformations, subsystems (camera, collision, physics, effects, dialog, ui, …), world infrastructure (manager, scene, spatial, transit, mesh_fx) | 126 | 2,878 | 396 | 5,442 |
-| `bt_game_content` | The game's content: npc, enemies, bosses, collectibles, interactables, world environments, minigames | 4 | 95 | 409 | 5,274 |
+| `bt_game_core` | The game's engine: actor framework and kit, player, transformations, subsystems (camera, collision, physics, effects, dialog, ui, …), world infrastructure (manager, scene, spatial, transit, mesh_fx), the collectible registry and inventory, the minigame shell and records | 130 | 2,973 | 398 | 5,481 |
+| `bt_game_content` | The game's content: npc, enemies, bosses, the individual collectibles, interactables, world environments, the individual minigames | 0 | 0 | 407 | 5,235 |
 | `bt_game` | Top level: game loop, session and game modes (incl. replay, multiplayer, Bottles' Revenge), registry of all actor kinds | 4 | 70 | 8 | 288 |
 | *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 44 | 2 | 10 |
 
@@ -140,7 +140,7 @@ the port with an own platform layer.
 7. player
 8. actors
 
-*(Proposed, C-11:)* `bt_rom` and `bt_assets` get priority early in phase 1,
+`bt_rom` and `bt_assets` get priority early in phase 1 (C-11),
 because without parsed assets there are no meaningful `snapshot` tests for
 models, animations and level set-ups. Each asset format gets a description as a
 Rust type with doc comments, recorded in the type catalogue: a readable
@@ -271,18 +271,13 @@ stable if `bt_game_core` is split further later.
 
 | Crate | Modules |
 |---|---|
-| `bt_game_core` | `actors::framework`, `actors::player`, `actors::transformations`, `subsystems` except `minigame`, `world` except `environments` and `props` |
-| `bt_game_content` | `actors::{npc, enemies, bosses, hazards}`, `collectibles`, `interactables`, `world::environments`, `world::props`, `subsystems::minigame` |
+| `bt_game_core` | `actors::framework`, `actors::player`, `actors::transformations`, `subsystems` (for `minigame` only the shared parts below), `world` except `environments` and `props`, and the shared parts of the content families: the module `collectibles` itself (registry, inventory counters), the module `subsystems::minigame` itself (records, tournaments), `subsystems::minigame::sub_game` (the minigame shell, `su/bgame`) and `subsystems::minigame::scoreboard` (`su/multiscore`) |
+| `bt_game_content` | `actors::{npc, enemies, bosses, hazards}`, the individual collectibles (`collectibles::<kind>`), `interactables`, `world::environments`, `world::props`, the individual minigames (`subsystems::minigame::<game>`) |
 | `bt_game` | `session` |
 
-Two boundary cases are still to be checked *(proposed)*:
-
-- `world::props` (1 TU) is in `bt_game_content` for now.
-- `subsystems::minigame` also holds the shared minigame shell (`su/bgame`,
-  `su/multiscore`), which belongs in the core rather than the content.
-  Proposal: `subsystems::minigame::{shell, scoring}` → `bt_game_core`, all
-  other minigames → `bt_game_content`. The numbers in section 2 still count all
-  of `subsystems::minigame` as content.
+The rule for the content families is the same everywhere: what all members
+share lives in the core, each member lives in the content ([D-15](#decision-log)).
+`world::props` (1 TU) stays in the content.
 
 ### 3.1 What the overlays add
 
@@ -867,9 +862,9 @@ How the port shows that it behaves like the original is described in
   IDO, run in a MIPS runner. A host-native build of the C code is never the
   oracle ([R-7.2](RULES.md#7-verification)).
 - The Rust function is the **candidate**.
-- *(Proposed)* Each TU gets a verification kind (`pure`, `snapshot`, `trace`,
-  `command_list`, `manual`, `none`). For graphics and audio, phase 1 compares
-  command lists, not pictures or sound.
+- Each TU has a verification kind (`pure`, `snapshot`, `trace`,
+  `command_list`, `manual`, `none`), recorded in the mapping. For graphics and
+  audio, phase 1 compares command lists, not pictures or sound.
 
 ## Decision log
 
@@ -889,3 +884,4 @@ How the port shows that it behaves like the original is described in
 | D-12 | 2026-10-20 | Oracle = IDO-built original functions in a MIPS runner; the C is the blueprint (§9, VERIFICATION.md) | accepted |
 | D-13 | 2026-10-20 | Phases: planning → refactoring (all TUs incl. graphics/audio) → port (own platform layer; replaced modules become legacy) (§2.1) | accepted |
 | D-14 | 2026-10-20 | `bt_game` is split into `bt_game_core`, `bt_game_content` and `bt_game`; further splits of `bt_game_core` once its interfaces are stable (§2, §3) | accepted |
+| D-15 | 2026-10-22 | In the content families, what all members share stays in `bt_game_core`: the module `collectibles` itself (registry, inventory), the module `subsystems::minigame` itself (records, tournaments), `subsystems::minigame::sub_game` and `subsystems::minigame::scoreboard`. Each individual collectible and minigame goes to `bt_game_content`; `world::props` stays there too (§3) | accepted |
