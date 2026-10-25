@@ -40,9 +40,9 @@ The N64 game is split into segments because of RAM, not because of design:
 | Segment | C TUs | Functions | What it really contains |
 |---|---:|---:|---|
 | `boot` | 3 | 8 | Cold boot: loads and decompresses `core1`, seeds the overlay table |
-| `core1` | 55 | 493 | Mostly the N64 OS layer (scheduler, controllers, VI, audio manager) and Rare's modified copy of the libultra audio library; also the heap, the matrix stack, decompression, the crash screen |
-| `core2` | 199 | 4,639 | The engine and the core of the game: player, actor framework, camera, rendering, assets, collision, audio control, flags, the main loop |
-| overlays | 851 | 11,273 | Everything specific: player moves (`bs`), actors (`ch`), effects, menus, minigames, per-level code |
+| `core1` | 55 | 494 | Mostly the N64 OS layer (scheduler, controllers, VI, audio manager) and Rare's modified copy of the libultra audio library; also the heap, the matrix stack, decompression, the crash screen |
+| `core2` | 199 | 4,637 | The engine and the core of the game: player, actor framework, camera, rendering, assets, collision, audio control, flags, the main loop |
+| overlays | 851 | 11,266 | Everything specific: player moves (`bs`), actors (`ch`), effects, menus, minigames, per-level code |
 
 Besides the C TUs there are 149 libultra modules in `core1` (56 in `boot`),
 hand-written assembly units, RSP microcode and data. They are listed at the end
@@ -91,10 +91,10 @@ testable ([R-1.3](RULES.md#1-legal-boundary-the-rom),
 | `bt_audio` | Game-side audio and Rare's audio engine | 25 | 322 | 2 | 11 |
 | `bt_input` | Controller abstraction | 3 | 62 | 1 | 5 |
 | `bt_platform` | Replaces the N64 hardware and libultra | 34 | 203 | 5 | 15 |
-| `bt_game_core` | The game's engine: actor framework and kit, player, transformations, subsystems (camera, collision, physics, effects, dialog, ui, …), world infrastructure (manager, scene, spatial, transit, mesh_fx), the collectible registry and inventory, the minigame shell and records | 130 | 2,973 | 398 | 5,481 |
-| `bt_game_content` | The game's content: npc, enemies, bosses, the individual collectibles, interactables, world environments, the individual minigames | 0 | 0 | 407 | 5,235 |
+| `bt_game_core` | The game's engine: actor framework and kit, player, transformations, subsystems (camera, collision, physics, effects, dialog, ui, …), world infrastructure (manager, scene, spatial, transit, mesh_fx), the collectible registry and inventory, the minigame shell and records | 130 | 2,970 | 398 | 5,475 |
+| `bt_game_content` | The game's content: npc, enemies, bosses, the individual collectibles, interactables, world environments, the individual minigames | 0 | 0 | 407 | 5,234 |
 | `bt_game` | Top level: game loop, session and game modes (incl. replay, multiplayer, Bottles' Revenge), registry of all actor kinds | 4 | 70 | 8 | 288 |
-| *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 44 | 2 | 10 |
+| *(not ported)* | Byte-matching artefacts and code the Rust standard library covers | 22 | 45 | 2 | 10 |
 
 A TU split across crates is counted in each. `bt_modding` comes later
 ([R-8.4](RULES.md#8-way-of-working)); it is not listed because nothing maps to
@@ -223,12 +223,12 @@ bt_game
 │   │   ├── lifecycle    6 / 125   PlayerState object, subsystem init/update order, flags
 │   │   ├── api          2 / 266   index-based facade used by actors → methods on Player
 │   │   ├── party        2 /  89   player roster (8 slots), split-up / character swap
-│   │   ├── state_machine 8 / 140  states, interrupts, state timers, control masks
+│   │   ├── state_machine 8 / 139  states, interrupts, state timers, control masks
 │   │   ├── input        4 / 136   buttons, locks, stick, move preconditions
 │   │   ├── movement    10 / 170   physics, position, yaw/pitch/roll, ground/water, climbing
 │   │   ├── collision    4 / 103   collision spheres, ledge grab, contact, damage response
 │   │   ├── vitals       6 /  65   health, air, fall damage, invulnerability
-│   │   ├── appearance   7 / 184   model, animation, eyes/blinking, bone lookups
+│   │   ├── appearance   7 / 183   model, animation, eyes/blinking, bone lookups
 │   │   ├── abilities    2 /  43   attacks, carrying, egg ammo
 │   │   └── effects      4 /  75   footsteps, bubbles, shadow, player sounds
 │   ├── transformations         Humba Wumba transformations (overlays)
@@ -236,7 +236,7 @@ bt_game
 ├── collectibles     2 /  67   collectible registry, inventory counters
 ├── interactables              (overlays)
 ├── subsystems
-│   ├── camera      23 / 354   the dynamic camera: 25 components, 27 modes, presets, node database
+│   ├── camera      23 / 353   the dynamic camera: 25 components, 27 modes, presets, node database
 │   ├── collision   11 /  71   collision providers, hitboxes, push-out, ray probes, surface types
 │   ├── physics      4 /  64   shared physics, moving-platform carry
 │   ├── paths        3 /  51   spline paths and path following
@@ -775,7 +775,7 @@ is inferred from flags, names or the overlay order.
 
 ## 7. Overlays
 
-All 851 overlay TUs (11,273 functions) are mapped in
+All 851 overlay TUs (11,266 functions) are mapped in
 [`TU_MAP_OVERLAYS.md`](TU_MAP_OVERLAYS.md):
 
 - **Confidence:** 521 high, 303 medium, 27 low.
@@ -846,6 +846,14 @@ the eleven worlds, the cutscenes and multiplayer.
    were merged per function (`asm_review` in `mapping/overlays.toml`), moved 9
    functions, updated TU summaries, confidence and open questions, and split
    `core2/1EAEB40` (dialog speaker state vs. trigger dispatch).
+7. A coverage check against the decomp at the pinned commit (2026-10-25)
+   confirmed that every C TU and every function is assigned to exactly one
+   target. It corrected the `functions` count of 13 TUs: alternative
+   definitions of one function (`#ifdef NONMATCHING`/`NON_MATCHING`, `#if 0`)
+   had been counted twice, and the parser of `extract_facts.py` misses
+   definitions that return a function pointer or take one as a K&R parameter.
+   It also added the assembly stub `func_80017840` (`core1/1E2F380_head.inc`)
+   and `src/buffers.c`, a C file with data only, as a non-C unit.
 
 Every entry in the mappings records its evidence, its confidence and its open
 questions. Before a TU is ported, its classification should be checked again
