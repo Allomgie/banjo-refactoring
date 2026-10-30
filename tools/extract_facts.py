@@ -25,7 +25,24 @@ KEYWORDS = {"if", "while", "for", "switch", "return", "sizeof", "do", "else", "c
 IDENT_CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 IDENT = re.compile(r"\b([A-Za-z_]\w*)\b")
 FUNC_HEAD = re.compile(r"([A-Za-z_]\w*)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$")
+# A function that returns a function pointer: `void (*name(params))(args)`.
+FPTR_RET_HEAD = re.compile(r"\(\s*\*\s*([A-Za-z_]\w*)\s*\((.*)\)\s*\)\s*\([^()]*\)\s*$", re.S)
 KR_HEAD = re.compile(r"([A-Za-z_]\w*)\s*\(([\w\s,]*)\)\s*[A-Za-z_][^()]*$")
+# The same, when the first parameter declaration is a function pointer.
+KR_HEAD_FPTR = re.compile(r"([A-Za-z_]\w*)\s*\(([\w\s,]*)\)\s*[A-Za-z_][\w\s\*]*"
+                          r"\(\s*\*\s*\w+\s*\)\s*\([^()]*\)\s*$")
+# A K&R parameter declaration of a function pointer: `void (*param_1)(PlayerState *)`.
+KR_FPTR_PARAM = re.compile(r"^[\w\s\*]+\(\s*\*\s*\w+\s*\)\s*\([^()]*\)$")
+
+
+def drop_preprocessor(code):
+    """Remove preprocessor lines, including the continuation lines of multi-line macros."""
+    out, continued = [], False
+    for line in code.split("\n"):
+        directive = continued or line.lstrip().startswith("#")
+        continued = directive and line.rstrip().endswith("\\")
+        out.append("" if directive else line)
+    return "\n".join(out)
 
 
 def strip(code):
@@ -65,7 +82,7 @@ def strip(code):
 def parse(path):
     raw = open(path, encoding="utf-8", errors="replace").read()
     code, strings = strip(raw)
-    code = "\n".join(l for l in code.split("\n") if not l.lstrip().startswith("#"))
+    code = drop_preprocessor(code)
     funcs = []   # (name, start_line, nlines, calls)
     top_idents = set()
     depth = 0
@@ -78,16 +95,21 @@ def parse(path):
         if ch == "\n":
             line += 1
         if depth == 0:
+            if buf.count("(") > buf.count(")"):
+                # Inside a parameter list: braces and semicolons belong to a parameter
+                # (for example a struct passed by value), not to the top level.
+                buf.append(ch)
+                continue
             if ch == "{":
                 head = "".join(buf).strip()
-                m = FUNC_HEAD.search(head)
+                m = FUNC_HEAD.search(head) or FPTR_RET_HEAD.search(head)
                 if not head:
                     for st in reversed(prev[-8:]):
-                        mk = KR_HEAD.search(st)
+                        mk = KR_HEAD.search(st) or KR_HEAD_FPTR.search(st)
                         if mk:
                             m = mk
                             break
-                        if "(" in st:
+                        if "(" in st and not KR_FPTR_PARAM.match(st):
                             break
                 if m and m.group(1) not in KEYWORDS and "=" not in head.split("(")[0]:
                     cur = (m.group(1), line)
