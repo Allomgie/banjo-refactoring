@@ -1,0 +1,592 @@
+# Type catalogue: the original's data types and the Rust types they become.
+# Every Rust type that models original data has an entry here (R-5.4). TU-local
+# partial views of a structure are aliases of the canonical type, never types of
+# their own. The decomp's definitions are read with tools/types_collect.py from a
+# checkout outside this repository (R-1.9); only descriptions are recorded here.
+#
+# Schema
+#   [[type]]            one canonical type
+#     name              canonical Rust name
+#     module            owning Rust module
+#     kind              struct | union | flags | alias | handle
+#     size              bytes in the original, or "unknown"
+#     origin            canonical declaration(s) in the decomp, "file:Name"
+#     aliases           TU-local views of the same memory, "file:Name"
+#     aliases_note      how the alias list was made and how far it is checked
+#     source            decomp | local-matches | mapping-evidence
+#     confidence        high | medium | low
+#     summary           what it is
+#   [[type.field]]      only fields whose meaning is known or that need a note;
+#                       all other fields are as in `origin`
+#     offset            byte offset
+#     bit_offset        bitfields only: lowest bit, counted from the least
+#     bit_width         significant bit of the 32-bit word at `offset` (IDO, big-endian)
+#     name              Rust name
+#     c_name            name in the canonical declaration ("-" if it has none)
+#     seen_as           other names in the views, "file:View.field"
+#     c_type, rust_type
+#     meaning, confidence
+#     evidence          where the meaning comes from
+#   [[enum]]            an enumeration
+#     origin            "file:enum tag"; values = "header" means the values stay in
+#                       the header (C literals are code, R-1.10) and only notes follow
+#     repr              integer type
+#   [[enum.value]]      only values with a correction or a known meaning
+#     value, original_name, name, note
+
+[meta]
+decomp_repo = "https://github.com/Allomgie/banjo-tooie"
+decomp_commit = "2f2f9aeaa2a536fb4e69b0b02cc502f027266fd8"
+scope = "first slice: Actor, ActorInfo, PlayerState; transformation, map and flag enums"
+started = "2026-10-30"
+
+# ---------------------------------------------------------------------------
+
+[[type]]
+name = "Actor"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x9C
+origin = ["include/common.h:Actor"]
+source = "decomp"
+confidence = "high"
+summary = "Runtime instance of a placed or spawned actor; an element of the actor vector (vector_new(0x9C, 0x1E) in core2/1ED8C80.c). Behaviour comes from its ActorInfo, reached through the pointer at +0x10."
+aliases_note = "Automatic: every struct in src/ whose fields fit in 0x9C bytes and that shares at least one bitfield exactly with the canonical Actor (types_collect.py on fork-main 2f2f9ae). Not yet checked one by one. Views that are cast to an offset inside the actor (for example a flag word at +0x74) are not detected yet and are missing here."
+aliases = [
+  "src/core2/1E67DA0.c:local_actor", "src/core2/1E68670.c:LocalObject", "src/core2/1E68670.c:S_8F6B8",
+  "src/core2/1E7F6A0.c:Struct800A69F0", "src/core2/1E7F6A0.c:LocalActor", "src/core2/1E7F6A0.c:S800A6FF0",
+  "src/core2/1E7F6A0.c:S_A70D0", "src/core2/1E9A960.c:local_type_800C2B80", "src/core2/1EA6B20.c:LocalActor",
+  "src/core2/1EC3810.c:ActorEA_800EA628", "src/core2/1EC3810.c:ActorEA_800EAA2C", "src/core2/1EC3810.c:ActorEA_800EADFC",
+  "src/core2/1ED8C80.c:S_FF3EC", "src/core2/1ED8C80.c:ActorFF62C", "src/core2/1ED8C80.c:local_type_800FFAB0",
+  "src/core2/1ED8C80.c:S800FFC90", "src/core2/1ED8C80.c:LocalActor", "src/core2/1ED8C80.c:Struct800FFB74",
+  "src/core2/1EDAEA0.c:LocalActor_801015D0", "src/core2/1EDAEA0.c:LocalActor_80101A50", "src/core2/1EDB4D0.c:S_102394",
+  "src/core2/1EDC7B0.c:S80103040", "src/core2/1EDCA30.c:LocalActor_80103508", "src/core2/1EDCA30.c:S80103B24",
+  "src/core2/1EDED00.c:LocalActor_80105494", "src/core2/1EDED00.c:Actor105", "src/core2/1EDED00.c:Struct80105634",
+  "src/core2/1EDED00.c:LocalActor_801061D8", "src/core2/1EE06E0.c:local_type_80107448", "src/core2/1EE06E0.c:LocalActor_8010754C",
+  "src/core2/1EE06E0.c:LocalActor_801075E4", "src/core2/1EE1510.c:ActorA8C", "src/core2/1EE4020.c:S8010A79C",
+  "src/core2/1EEC090.c:Actor11458C", "src/core2/1EED8E0.c:Actor11458C",
+  "src/overlays/ba/hold.c:HoldS", "src/overlays/ch/1pfreeze.c:FreezeState", "src/overlays/ch/aliendad.c:AlienState",
+  "src/overlays/ch/aliendad.c:AlienDadBlink1506", "src/overlays/ch/aliendad.c:AlienBlink271", "src/overlays/ch/area51gate.c:GateState",
+  "src/overlays/ch/armouredcaveman.c:CavemanState", "src/overlays/ch/bad/beehive.c:BHState", "src/overlays/ch/beanstalkseed.c:SeedState",
+  "src/overlays/ch/bkcart.c:BkCartBits2", "src/overlays/ch/boggy/fatboy.c:BoggyFatBoyFlags", "src/overlays/ch/boggy/girl.c:BitS116",
+  "src/overlays/ch/boggy/kidshome.c:BoggyHomeKind29", "src/overlays/ch/boggy.c:BoggyS", "src/overlays/ch/boggy.c:BoggyState",
+  "src/overlays/ch/bosskogsdoor.c:BossKogsDoor", "src/overlays/ch/bottles/family.c:BottlesS", "src/overlays/ch/camerawibble.c:WibbleState",
+  "src/overlays/ch/captainblubber.c:BlubberFlags30", "src/overlays/ch/caveofhorrorsdoors.c:DoorState", "src/overlays/ch/collballcontrol.c:BitS101",
+  "src/overlays/ch/crusherboulder.c:CrushS", "src/overlays/ch/crystalbaddie.c:CrystS", "src/overlays/ch/digger/ground.c:DigS",
+  "src/overlays/ch/dino/familysick.c:DinoSickFlags49", "src/overlays/ch/dippy.c:DippyState1548", "src/overlays/ch/dippy.c:BitsState",
+  "src/overlays/ch/dippy.c:DippyState", "src/overlays/ch/dippy.c:DippyCnt", "src/overlays/ch/drips.c:DripActorCount",
+  "src/overlays/ch/egg/normal.c:NormalEggActorState", "src/overlays/ch/evilmumbo.c:EvilS", "src/overlays/ch/evilmumbo.c:EvilMumboActorBits",
+  "src/overlays/ch/evilmumbo.c:EvilMumboState27", "src/overlays/ch/factory/battery.c:Mass44BatteryFlags", "src/overlays/ch/factory/battery.c:BatteryKeys",
+  "src/overlays/ch/factory/light.c:FLightState", "src/overlays/ch/fair/coinbox.c:CoinBoxState", "src/overlays/ch/fire/gen.c:FireGeneratorMode",
+  "src/overlays/ch/fire/icestorm.c:StormState", "src/overlays/ch/flamer.c:FlamerState", "src/overlays/ch/floaty.c:FloatyS",
+  "src/overlays/ch/flysaucercrate.c:FarmerState", "src/overlays/ch/flysaucercrate.c:FSCState", "src/overlays/ch/footwear.c:FootActor",
+  "src/overlays/ch/gold/fish.c:GoldfishState", "src/overlays/ch/honey.c:Mass44HoneyFlags", "src/overlays/ch/honey.c:HoneyS",
+  "src/overlays/ch/honey.c:HoneyFlags", "src/overlays/ch/honey.c:HoneyState", "src/overlays/ch/hot/waterpoolbits.c:PoolS",
+  "src/overlays/ch/hot/watersteam.c:SteamState", "src/overlays/ch/humba.c:FarmerState", "src/overlays/ch/jigsaw/collect.c:JigState",
+  "src/overlays/ch/jinjo.c:JinjoState", "src/overlays/ch/kingjinjo.c:KJState", "src/overlays/ch/klungo/spiral.c:KlungoS",
+  "src/overlays/ch/klungo.c:Mass63KlungoFlags", "src/overlays/ch/klungo.c:KlungoS", "src/overlays/ch/lagoon/bits.c:LagoonS",
+  "src/overlays/ch/lagoon/ufoint.c:LagoonUfoState", "src/overlays/ch/lakemonster.c:FarmerState", "src/overlays/ch/lava/gargoyle.c:GargS",
+  "src/overlays/ch/lensflare.c:LensFlare", "src/overlays/ch/mayafarmer.c:FarmerState", "src/overlays/ch/mine/light.c:MineLightState",
+  "src/overlays/ch/mine/prospector.c:MineS", "src/overlays/ch/mole/_training.c:MoleS", "src/overlays/ch/mole/_training.c:MoleTrainingState",
+  "src/overlays/ch/mole/hill.c:MolehillMode", "src/overlays/ch/mole/hill.c:MoleState", "src/overlays/ch/mole/y.c:MoleyState",
+  "src/overlays/ch/nests.c:NestState", "src/overlays/ch/newmumbo.c:MumboState", "src/overlays/ch/newmumbo.c:MumboActionFlags1081",
+  "src/overlays/ch/newmumbo.c:MumboActionTop50", "src/overlays/ch/oildrill.c:DrillS", "src/overlays/ch/oildrill.c:OilActor",
+  "src/overlays/ch/onearmbandit.c:BanditState", "src/overlays/ch/phlegm.c:PhlegmBits", "src/overlays/ch/piranha.c:PiranhaState",
+  "src/overlays/ch/sabreman.c:SabremanSpawnFlags", "src/overlays/ch/signpost.c:SignState", "src/overlays/ch/silo.c:SiloS",
+  "src/overlays/ch/squits.c:SquitsState", "src/overlays/ch/stadiumdoors.c:StadiumDoorState", "src/overlays/ch/statictor.c:TorchState",
+  "src/overlays/ch/stonepillar.c:PillarS", "src/overlays/ch/swappy.c:SwappyFlags", "src/overlays/ch/talontorpedoboulder.c:TalonState",
+  "src/overlays/ch/temple/internaldoor.c:DoorState", "src/overlays/ch/tnt/detonator.c:TntS", "src/overlays/ch/transparencypot.c:PotState",
+  "src/overlays/ch/uffy.c:FarmerState", "src/overlays/ch/uffy.c:ChuffyS", "src/overlays/ch/volcanobits.c:BitsState",
+  "src/overlays/ch/volcanobits.c:VolcS", "src/overlays/ch/warriorbaddy.c:WarriorCoasterFlags", "src/overlays/ch/waspnestgame.c:WaspState",
+  "src/overlays/ch/weldarboss/doors.c:WeldS2", "src/overlays/ch/weldarboss/doors.c:WeldS", "src/overlays/su/baddie/item.c:ShiftBf64_22_0",
+  "src/overlays/su/baddie/item.c:SignBf65_0", "src/overlays/su/baddie/taxi.c:TaxiS", "src/overlays/su/coaster.c:CoasterActorFlags",
+  "src/overlays/su/coaster.c:Coaster64", "src/overlays/su/coaster.c:Coaster6C",
+]
+
+[[type.field]]
+offset = 0x00
+name = "marker"
+c_name = "unk0"
+seen_as = ["src/core2/1EA1DA0.c:ActorMarker"]
+c_type = "Unk80132ED0 *"
+rust_type = "MarkerId"
+meaning = "The actor's map marker (position and rotation record in the world's marker data). The update loop copies the rotation into it as 9-bit angles."
+confidence = "medium"
+evidence = "core2/1ED8C80.c func_800FF62C writes rotation into the record at +0x0; the 1EA1DA0 view calls the type ActorMarker."
+
+[[type.field]]
+offset = 0x04
+name = "position"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "World position."
+confidence = "high"
+evidence = "Canonical name; used by the activity-radius test (func_8010038C) and many views."
+
+[[type.field]]
+offset = 0x10
+name = "kind"
+c_name = "pointerToSyscallEntry"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.marker"]
+c_type = "u32 *"
+rust_type = "&'static dyn ActorKind"
+meaning = "Reaches the actor's ActorInfo through an overlay syscall stub. In the port: the actor-kind trait object or registry entry."
+confidence = "high"
+evidence = "func_80100368 calls through +0x10 to get ActorInfo (ARCHITECTURE §4.3). The view LocalActor calls this field 'marker', which is wrong (DECOMP_NOTES)."
+
+[[type.field]]
+offset = 0x18
+name = "local"
+c_name = "actorData"
+c_type = "u32[8]"
+rust_type = "per-kind state (enum or generic)"
+meaning = "0x20 bytes of state owned by the actor kind; each kind casts it to its own struct."
+confidence = "high"
+evidence = "Canonical comment ('Cast this array to struct in actor'); the overlay state structs (FarmerState, MoleS, …) use it."
+
+[[type.field]]
+offset = 0x38
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Uniform model scale."
+confidence = "high"
+evidence = "Canonical name."
+
+[[type.field]]
+offset = 0x44
+name = "rotation"
+c_name = "rotation"
+c_type = "f32[3]"
+rust_type = "Vec3 (degrees)"
+meaning = "Rotation in degrees (pitch, yaw, roll order to be confirmed); copied into the marker as 9-bit angles when the actor does not sync its marker itself."
+confidence = "high"
+evidence = "Canonical name; func_800FF62C converts each component with func_800136E4 into 9-bit marker fields."
+
+[[type.field]]
+offset = 0x64
+bit_offset = 26
+bit_width = 1
+name = "removal_callback_done"
+c_name = "unk64_26"
+seen_as = ["src/core2/1ED8C80.c:S_FF3EC.flag"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "The kind's removal callback (ActorInfo +0x28) has run; it runs once."
+confidence = "medium"
+evidence = "func_800FF3EC: returns if set, otherwise calls ActorInfo+0x28 and sets it; called on removal and teardown."
+
+[[type.field]]
+offset = 0x64
+bit_offset = 17
+bit_width = 1
+name = "pending_delete"
+c_name = "unk64_17"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.deleted", "src/core2/1ED8C80.c:ActorFF62C.local_2", "src/core2/1ED8C80.c:Struct800FFB74.local_17"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Marked for deletion; the update loop skips it and the deferred sweep (func_800FFB74) removes it."
+confidence = "high"
+evidence = "func_800FFAB0 sets it and counts D_80135A50; func_800FFB74 deletes marked actors."
+
+[[type.field]]
+offset = 0x70
+bit_offset = 10
+bit_width = 6
+name = "kind_state"
+c_name = "unk70_10"
+c_type = "u32:6"
+rust_type = "u8"
+meaning = "Small state number owned by the actor kind (the halfword at +0x72 >> 10); about 40 kinds use it, usually as their state machine's current state."
+confidence = "medium"
+evidence = "Shared exactly by about 40 overlay views (MoleS, KlungoS, WaspState, …), most of them name it as a state."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 27
+bit_width = 1
+name = "animated"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_3"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Run the animation component this frame (together with an animation handle at +0x8C)."
+confidence = "medium"
+evidence = "func_800FF62C: animation update only if +0x8C != 0 and this bit."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 21
+bit_width = 1
+name = "first_update_done"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:local_flags_a.local_1 (view cast to +0x74)", "src/core2/1ED8C80.c:local_flags_e.local_1 (view cast to +0x75)"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "The kind's first-update callback (ActorInfo +0x34) has run; it runs once."
+confidence = "high"
+evidence = "func_80100120 tests it, runs the callback and sets it."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 5
+bit_width = 1
+name = "rotation_to_marker"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_4"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Copy the rotation into the marker directly instead of the normal marker sync."
+confidence = "medium"
+evidence = "func_800FF62C: third branch of the marker step."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 4
+bit_width = 1
+name = "alt_update"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_5"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Use the kind's alternative update (ActorInfo +0x10), called without a null check, instead of first-update plus update."
+confidence = "high"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x78
+bit_offset = 16
+bit_width = 2
+name = "fade"
+c_name = "unk79_1, unk79_0"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_6", "src/overlays/gl/spline/cs.c:SplineScriptActorFlags.local_1"]
+c_type = "u32:2"
+rust_type = "Fade"
+meaning = "Fade state; non-zero runs the fade component (su/baddie/fade). The canonical declaration splits it into two 1-bit fields."
+confidence = "medium"
+evidence = "func_800FF62C calls _subaddiefade_entrypoint_7 when non-zero."
+
+[[type.field]]
+offset = 0x78
+bit_offset = 5
+bit_width = 1
+name = "release_overlay"
+c_name = "unk7A_5"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.release"]
+c_type = "u32:1"
+rust_type = "-"
+meaning = "On first activation, mark the kind's code overlay as resident. Not ported (R-3.6)."
+confidence = "medium"
+evidence = "func_8010038C calls func_80081D34 when set."
+
+[[type.field]]
+offset = 0x78
+bit_offset = 3
+bit_width = 1
+name = "bounces"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_7"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Run the bounce component (ch/bounce) before the marker sync."
+confidence = "medium"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 16
+bit_width = 16
+name = "activity_radius"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.radius"]
+c_type = "u32:16"
+rust_type = "u16"
+meaning = "Distance within which the actor updates; 0 = always."
+confidence = "medium"
+evidence = "func_8010038C and func_80100230. Conflict: the canonical declaration has a 1-bit field unk7C_28 inside this range (DECOMP_NOTES)."
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 15
+bit_width = 1
+name = "activated"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.initialized"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Message 0x95 (first activation) has been sent."
+confidence = "high"
+evidence = "func_8010038C."
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 14
+bit_width = 1
+name = "active"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.active"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "The actor updates at all."
+confidence = "high"
+evidence = "func_8010038C returns 0 when clear."
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 12
+bit_width = 2
+name = "always_active"
+c_name = "unk7C_12 (bit 12 only)"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.flag0", "src/core2/1ED8C80.c:LocalActor.flag1"]
+c_type = "u32:1 x2"
+rust_type = "[bool; 2]"
+meaning = "With both bits set, the radius test is skipped. What each bit means on its own is open."
+confidence = "low"
+evidence = "func_8010038C."
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 0
+bit_width = 12
+name = "path_follower"
+c_name = "unk7C_0"
+c_type = "u32:12"
+rust_type = "Option<PathFollowerId>"
+meaning = "Index of the actor's spline path follower record (0x48 bytes, core2/1EDED00.c)."
+confidence = "high"
+evidence = "Mapping evidence of core2/1EDED00.c; the update loop's component step."
+
+[[type.field]]
+offset = 0x82
+name = "local_data"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFFECC.local_0"]
+c_type = "s16[3]"
+rust_type = "[Option<LocalDataId>; 3]"
+meaning = "Handles of up to three heap blocks of per-actor data, fetched by func_80100094 from about 20 ch overlays."
+confidence = "high"
+evidence = "func_80100094 / func_801000D8."
+
+[[type.field]]
+offset = 0x8C
+name = "animation"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_8"]
+c_type = "s16"
+rust_type = "Option<AnimationId>"
+meaning = "Animation-control handle."
+confidence = "medium"
+evidence = "func_800FF62C passes func_80104248(actor) to the animation update when set."
+
+[[type.field]]
+offset = 0x8E
+name = "floor_tint"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_9"]
+c_type = "s16"
+rust_type = "Option<FloorTintId>"
+meaning = "Floor-tint component handle."
+confidence = "medium"
+evidence = "func_800FF62C calls func_80104780 when set."
+
+[[type.field]]
+offset = 0x90
+name = "mesh_instance"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_10"]
+c_type = "s16"
+rust_type = "Option<MeshFxId>"
+meaning = "Model vertex-group effect instance (glid)."
+confidence = "high"
+evidence = "func_800FF62C calls func_801061D8 when set; mapping evidence of core2/1EDED00.c (actor+0x90)."
+
+[[type.field]]
+offset = 0x9B
+name = "alpha"
+c_name = "alpha"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Opacity."
+confidence = "high"
+evidence = "Canonical name."
+
+# ---------------------------------------------------------------------------
+
+[[type]]
+name = "ActorInfo"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x50
+origin = ["include/common.h:ActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Per-kind descriptor: callbacks and flags of an actor kind. In the port it becomes the ActorKind trait (or a registry entry), not a data struct (ARCHITECTURE §4.3)."
+
+[[type.field]]
+offset = 0x0C
+name = "update"
+c_name = "unkC_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::update"
+meaning = "Per-frame update, called when the actor is active and in range; may be null."
+confidence = "high"
+evidence = "core2/1ED8C80.c func_800FF62C."
+
+[[type.field]]
+offset = 0x10
+name = "alt_update"
+c_name = "unk10_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::alt_update"
+meaning = "Alternative update for actors with Actor.alt_update; called without a null check."
+confidence = "high"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x28
+name = "on_remove"
+c_name = "unk28_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::on_remove"
+meaning = "Called once when the actor is removed or the actor system is torn down."
+confidence = "medium"
+evidence = "func_800FF3EC, guarded by Actor.removal_callback_done."
+
+[[type.field]]
+offset = 0x34
+name = "first_update"
+c_name = "unk34_func"
+c_type = "void (*)(Actor *)"
+rust_type = "ActorKind::first_update"
+meaning = "Called once before the first regular update."
+confidence = "high"
+evidence = "func_80100120."
+
+[[type.field]]
+offset = 0x40
+name = "on_message"
+c_name = "unk40_func"
+c_type = "void (*)(Actor *, s32, s32)"
+rust_type = "ActorKind::on_message"
+meaning = "Message handler (message code, argument)."
+confidence = "high"
+evidence = "Mapping evidence of core2/1EDA900.c: func_8010108C calls ActorInfo+0x40."
+
+# ---------------------------------------------------------------------------
+
+[[type]]
+name = "PlayerState"
+module = "bt_game::actors::player::lifecycle"
+kind = "struct"
+size = 0x18C
+origin = ["src/overlays/ba/playerstate.h:PlayerState"]
+source = "decomp"
+confidence = "medium"
+summary = "The player object: pointers to about 86 sub-blocks (components), allocated with sizes from a function-pointer table. In the port: a Player struct with typed component fields and one explicit update in the original order (ARCHITECTURE §4.1). The component types get their own entries later."
+
+[[type.field]]
+offset = 0x3C
+name = "state_timers"
+c_name = "state_timer"
+c_type = "ba_state_timer_list_s *"
+rust_type = "StateTimers"
+meaning = "State timer list (core2/bastatetimer.c)."
+confidence = "high"
+evidence = "Canonical name."
+
+[[type.field]]
+offset = 0xB8
+name = "lifecycle"
+c_name = "-"
+c_type = "(0xC bytes, inside padA8)"
+rust_type = "Lifecycle"
+meaning = "Deferred callback, its argument and an 'initialized' flag of the player lifecycle orchestrator."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summary of core2/1E72180.c (PlayerState+0xB8, size 0xC)."
+
+[[type.field]]
+offset = 0xC0
+name = "interrupt"
+c_name = "unkC0"
+c_type = "ba_unknown_C0_s *"
+rust_type = "Interrupt"
+meaning = "Payload of the current interrupt (two floats, a vector, a marker or actor pointer, an argument)."
+confidence = "medium"
+evidence = "Mapping summary of core2/1E72EA0.c."
+
+[[type.field]]
+offset = 0x114
+name = "collision_spheres"
+c_name = "-"
+c_type = "(inside padFC)"
+rust_type = "CollisionSpheres"
+meaning = "Three player collision spheres (radius, bone anchor or callback, local offset)."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summary of core2/1E77A20.c (PlayerState+0x114)."
+
+[[type.field]]
+offset = 0x120
+name = "state"
+c_name = "state"
+c_type = "bs_state_s *"
+rust_type = "StateMachine"
+meaning = "Player state machine: current state, interrupts (ARCHITECTURE §4.2)."
+confidence = "high"
+evidence = "Canonical name."
+
+[[type.field]]
+offset = 0x188
+name = "family_scratch"
+c_name = "kazfly"
+c_type = "bs_kazfly_s *"
+rust_type = "per-family state"
+meaning = "Scratch block shared by the states of one family (ba/statemem). The header types it as the Kazooie-flight block, one of its users."
+confidence = "medium"
+evidence = "ARCHITECTURE §4.13 (PlayerState+0x188, ba/statemem)."
+
+# ---------------------------------------------------------------------------
+
+[[enum]]
+name = "TransformationId"
+module = "bt_game::actors::transformations"
+origin = "include/transformations.h:transform_e"
+repr = "u8"
+values = "header"
+note = "Ids 0xA (Banjo) and 0xB (Kazooie) are the split-up forms; 0xD is Mumbo (D-8). Ids 3-5 are not used by the header."
+
+[[enum]]
+name = "MapId"
+module = "bt_game::world::manager"
+origin = "include/maps.h:map_e"
+repr = "u16"
+values = "header"
+
+[[enum.value]]
+value = 0xCB
+original_name = "MAP_CB_MT_KICKBALL_3"
+name = "GgmCrushingShed"
+note = "maps.h names 0xC9-0xCE all MT_KICKBALL_3; 0xCB is the GGM Crushing Shed (overlays/ch/crusherboulder.c). The other five still need checking (DECOMP_NOTES)."
+
+[[enum]]
+name = "GameFlag"
+module = "bt_game::subsystems::progress"
+origin = "include/gameflags.h:flag_e"
+repr = "u16"
+values = "header"
+note = "About 2,000 values in six flag blocks. Several names look wrong (ARCHITECTURE §4.10); corrections are added here as they are confirmed."
+
+[[enum.value]]
+value = 0x64A
+note = "In the block 0x648-0x6A7 that gldbDll fills from anti-tamper results every 1024 frames; the Game Select cursor reads A/B only while it is set (ARCHITECTURE §4.9). Computed from the ROM in the port (R-1.8)."
+
+[[enum.value]]
+value = 0x6C0
+note = "With 0x6C1: random seed of Seemee's item shuffle, stored in the save file (ARCHITECTURE §4.20)."
+
+[[enum.value]]
+value = 0x9DE
+note = "Mumbo spell target: cast flag (ARCHITECTURE §4.14); 0x9DF is the done flag."

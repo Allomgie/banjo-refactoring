@@ -30,6 +30,7 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 | [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every TU of `boot`, `core1` and `core2` and the Rust module it goes to (generated) |
 | [`docs/TU_MAP_OVERLAYS.md`](docs/TU_MAP_OVERLAYS.md) | The same for the 851 overlay TUs, by module and by world, with one page per overlay group (generated) |
 | [`mapping/core.toml`](mapping/core.toml), [`mapping/overlays.toml`](mapping/overlays.toml) | The mappings as data: the source for the TU maps |
+| [`mapping/types.toml`](mapping/types.toml) | The type catalogue: the original's data types, their fields and local views, and the Rust types they become (R-5.4). Started; built with `tools/types_collect.py` |
 
 Regenerate `TU_MAP.md` after editing the mapping:
 

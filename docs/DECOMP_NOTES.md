@@ -19,6 +19,10 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EAAD80.c` | `D_8011AF50`, `D_8011AF52` | One table of 21 rows {HUD counter id, capacity} is declared three ways in the same TU (`u8[]`, an array of a two-`s16` struct, and `s16[][2]` starting at the second field). One declaration would make clear that the capacities live in that table | trial translation, 2026-10-21 |
 | `core2/1ED8C80.c` | local struct `LocalActor` | Names the pointer at actor+0x10 `marker`. The other views in the same TU, and ARCHITECTURE §4.3, show that +0x10 is the way to the actor's `ActorInfo`; the marker pointer is at +0x0 | trial translation, 2026-10-21 |
 | `core2/1ED8C80.c` | local structs | Eight different local struct views of the actor in one TU (`ActorFF62C`, `LocalActor`, `S_FF3EC`, …), with overlapping bitfields under different names. Candidates for one shared actor type once the type catalogue exists | trial translation, 2026-10-21 |
+| `include/common.h` | `Actor`, word at +0x7C | Declares a 1-bit field `unk7C_28` at bit 28, but `func_8010038C` reads bits 16–31 of the same word as one 16-bit activity radius (`LocalActor.radius` in `core2/1ED8C80.c`). One of the two declarations is wrong | type catalogue, 2026-10-30 |
+| `include/common.h` | `Actor`, bits 16–17 of the word at +0x78 | Declared as two 1-bit fields `unk79_1`/`unk79_0`, but the update loop reads them as one 2-bit fade value (`ActorFF62C.local_6`) | type catalogue, 2026-10-30 |
+| `include/maps.h` | `map_e` 0xC9–0xCE | All six ids are named `MT_KICKBALL_3`; 0xCB is the GGM Crushing Shed (`overlays/ch/crusherboulder.c`). The others still need checking | ARCHITECTURE §4.10, still present at fork-main 2f2f9ae |
+| `src/overlays/ba/playerstate.h` | `PlayerState` +0x188 | Typed as `bs_kazfly_s *`, but it is the scratch block shared by the states of one family (`ba/statemem`, ARCHITECTURE §4.13); Kazooie flight is one of its users | type catalogue, 2026-10-30 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.
