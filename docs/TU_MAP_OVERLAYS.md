@@ -8,6 +8,24 @@ TU layout from the decomp commit above. Function bodies came from the author's l
 
 Confidence: **high** = clear from code and callers, **medium** = likely, **low** = best guess, needs a closer look before porting.
 
+## By crate
+
+Which crate each TU part goes to; for the game, the crate follows from the module path (docs/ARCHITECTURE.md §3). A TU split across crates counts in each.
+
+| Crate | TU parts | Functions |
+|---|---:|---:|
+| `bt_core` | 2 | 26 |
+| `bt_rom` | 4 | 7 |
+| `bt_assets` | 9 | 57 |
+| `bt_render` | 22 | 138 |
+| `bt_audio` | 2 | 11 |
+| `bt_input` | 1 | 5 |
+| `bt_platform` | 5 | 15 |
+| `bt_game_core` | 443 | 5475 |
+| `bt_game_content` | 475 | 5234 |
+| `bt_game` | 8 | 288 |
+| `none` | 2 | 10 |
+
 ## Verification kinds
 
 How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were suggested from the target modules and must be confirmed before a TU becomes `in_progress` (R-6.5).

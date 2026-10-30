@@ -6,6 +6,23 @@ Decomp commit: [`6eecd2a379`](https://github.com/Allomgie/banjo-tooie/tree/6eecd
 
 Confidence: **high** = clear from code and callers, **medium** = likely, **low** = best guess, needs a closer look before porting.
 
+## By crate
+
+Which crate each TU part goes to; for the game, the crate follows from the module path (docs/ARCHITECTURE.md §3). A TU split across crates counts in each.
+
+| Crate | TU parts | Functions |
+|---|---:|---:|
+| `bt_core` | 43 | 439 |
+| `bt_rom` | 9 | 42 |
+| `bt_assets` | 13 | 136 |
+| `bt_render` | 62 | 850 |
+| `bt_audio` | 25 | 322 |
+| `bt_input` | 3 | 62 |
+| `bt_platform` | 35 | 203 |
+| `bt_game_core` | 169 | 2970 |
+| `bt_game` | 4 | 70 |
+| `none` | 22 | 45 |
+
 ## Verification kinds
 
 How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were suggested from the target modules and must be confirmed before a TU becomes `in_progress` (R-6.5).

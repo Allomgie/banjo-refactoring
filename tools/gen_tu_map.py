@@ -23,6 +23,52 @@ DECOMP_BLOB = "https://github.com/Allomgie/banjo-tooie/blob/{commit}/src/{path}"
 CRATE_ORDER = ["bt_core", "bt_rom", "bt_assets", "bt_render", "bt_audio",
                "bt_input", "bt_platform", "bt_game", "none"]
 VERIFY_KINDS = ["pure", "snapshot", "trace", "command_list", "manual", "none"]
+# The game is split into three crates (docs/ARCHITECTURE.md §3, D-14, D-15). Module paths
+# stay bt_game::…; the crate follows from the path.
+GAME_CRATES = ["bt_game_core", "bt_game_content", "bt_game"]
+CONTENT_PREFIXES = ("actors::npc", "actors::enemies", "actors::bosses", "actors::hazards",
+                    "collectibles", "interactables", "world::environments", "world::props",
+                    "subsystems::minigame")
+CORE_EXCEPTIONS = ("collectibles", "subsystems::minigame")          # the family roots themselves
+CORE_SHELLS = ("subsystems::minigame::sub_game", "subsystems::minigame::scoreboard")
+
+
+def under(path, prefix):
+    return path == prefix or path.startswith(prefix + "::")
+
+
+def crate_of(module):
+    """The crate a module belongs to (D-14, D-15)."""
+    if not module.startswith("bt_game::"):
+        return module.split("::")[0]
+    rest = module[len("bt_game::"):]
+    if under(rest, "session"):
+        return "bt_game"
+    if rest in CORE_EXCEPTIONS or any(under(rest, s) for s in CORE_SHELLS):
+        return "bt_game_core"
+    if any(under(rest, p) for p in CONTENT_PREFIXES):
+        return "bt_game_content"
+    return "bt_game_core"
+
+
+def crate_summary(tus):
+    """TU parts and functions per crate."""
+    parts, funcs = Counter(), Counter()
+    for tu in tus:
+        for t in tu["target"]:
+            crate = crate_of(t["module"])
+            parts[crate] += 1
+            funcs[crate] += tu["functions"] if t["functions"] == "all" else len(t["functions"])
+    order = [c for c in CRATE_ORDER if c != "bt_game"]
+    order[order.index("bt_platform") + 1:order.index("bt_platform") + 1] = GAME_CRATES
+    crates = [c for c in order if c in parts] + sorted(c for c in parts if c not in order)
+    lines = ["## By crate", "",
+             "Which crate each TU part goes to; for the game, the crate follows from the "
+             "module path (docs/ARCHITECTURE.md §3). A TU split across crates counts in each.", "",
+             "| Crate | TU parts | Functions |", "|---|---:|---:|"]
+    lines += [f"| `{c}` | {parts[c]} | {funcs[c]} |" for c in crates]
+    lines.append("")
+    return lines
 
 
 def esc(text):
@@ -124,6 +170,7 @@ def render(data, source, title, out):
         "",
     ]
 
+    lines += crate_summary(tus)
     lines += verification_summary(tus)
 
     if has_world:

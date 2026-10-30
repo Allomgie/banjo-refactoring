@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Check the mappings in mapping/ for completeness and against a decomp checkout.
+
+Usage:
+    python3 tools/check_mapping.py coverage            every function of every TU in exactly one target
+    python3 tools/check_mapping.py decomp <checkout>   compare TUs and functions with a decomp checkout
+    python3 tools/check_mapping.py diff <rev>          list every field that differs from git revision <rev>
+
+`coverage` and `decomp` exit with status 1 when they find a gap. `decomp` reads the
+checkout only; function names come from the parser of tools/extract_facts.py plus the
+GLOBAL_ASM entries (rodata `R_*` is not a function).
+"""
+import re
+import subprocess
+import sys
+import tomllib
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAPPINGS = ["core.toml", "overlays.toml"]
+GLOBAL_ASM = re.compile(r'^#pragma GLOBAL_ASM\("([^"]+)"\)', re.M)
+GLABEL = re.compile(r"^\s*glabel\s+(\w+)", re.M)
+
+
+def load(name, rev=None):
+    if rev is None:
+        return tomllib.loads((ROOT / "mapping" / name).read_text(encoding="utf-8"))
+    text = subprocess.run(["git", "-C", str(ROOT), "show", f"{rev}:mapping/{name}"],
+                          capture_output=True, text=True, check=True).stdout
+    return tomllib.loads(text)
+
+
+def listed(tu):
+    return [f for t in tu["target"] if t["functions"] != "all" for f in t["functions"]]
+
+
+def coverage():
+    problems = 0
+    for name in MAPPINGS:
+        data = load(name)
+        tus = data["tu"]
+        found = []
+        for path, n in Counter(tu["path"] for tu in tus).items():
+            if n > 1:
+                found.append(f"{path}: listed {n} times")
+        for tu in tus:
+            targets = tu.get("target", [])
+            names = listed(tu)
+            if not targets:
+                found.append(f"{tu['path']}: no target")
+            elif any(t["functions"] == "all" for t in targets):
+                if len(targets) > 1:
+                    found.append(f"{tu['path']}: 'all' plus other targets")
+            else:
+                twice = sorted(f for f, n in Counter(names).items() if n > 1)
+                if twice:
+                    found.append(f"{tu['path']}: in two targets: {twice}")
+                if len(set(names)) != tu["functions"]:
+                    found.append(f"{tu['path']}: {len(set(names))} assigned, functions = {tu['functions']}")
+        print(f"{name}: {len(tus)} TUs, {sum(t['functions'] for t in tus)} functions, "
+              f"{len(data.get('non_c', []))} non-C units, {len(found)} problems")
+        for line in found:
+            print("  ", line)
+        problems += len(found)
+    return problems
+
+
+def decomp_functions(checkout, path, parse):
+    """Function names defined in one decomp file: C definitions plus GLOBAL_ASM entries."""
+    file = checkout / "src" / path
+    funcs, _, raw = parse(str(file))
+    names = [f["name"] for f in funcs]
+    for entry in GLOBAL_ASM.findall(raw):
+        if entry.endswith(".inc"):
+            inc = checkout / entry
+            if inc.exists():
+                names += GLABEL.findall(inc.read_text(encoding="utf-8", errors="replace"))
+        elif not Path(entry).stem.startswith("R_"):
+            names.append(Path(entry).stem)
+    return names
+
+
+def decomp(checkout):
+    checkout = Path(checkout)
+    # Reuse the parser of extract_facts.py (everything before its main loop).
+    source = (ROOT / "tools" / "extract_facts.py").read_text(encoding="utf-8")
+    argv, sys.argv = sys.argv, ["extract_facts.py", str(checkout), "/nonexistent"]
+    ns = {"__name__": "extract_facts_defs"}
+    exec(compile(source.split("\ntus = {}")[0], "extract_facts.py", "exec"), ns)
+    sys.argv = argv
+
+    mapped, non_c = {}, set()
+    for name in MAPPINGS:
+        data = load(name)
+        mapped.update({tu["path"]: tu for tu in data["tu"]})
+        non_c.update(u["unit"] for u in data.get("non_c", []))
+    files = sorted(p.relative_to(checkout / "src").as_posix() for p in (checkout / "src").rglob("*.c"))
+    unmapped = [p for p in files if p not in mapped and p not in non_c]
+    missing = [p for p in mapped if p not in set(files)]
+    gaps, unseen, counts = [], [], []
+    for path in files:
+        tu = mapped.get(path)
+        if tu is None:
+            continue
+        defined = set(decomp_functions(checkout, path, ns["parse"]))
+        names = set(listed(tu))
+        has_all = any(t["functions"] == "all" for t in tu["target"])
+        if names and not has_all and defined - names:
+            gaps.append(f"{path}: {sorted(defined - names)}")
+        if names - defined:
+            unseen.append(f"{path}: {sorted(names - defined)}")
+        n = len(names) if names and not has_all else len(defined)
+        if n != tu["functions"]:
+            counts.append(f"{path}: {n} found, functions = {tu['functions']}")
+    report = [("C files in no TU and no non-C unit", unmapped),
+              ("mapped TUs missing in the checkout", missing),
+              ("functions in no target", gaps),
+              ("count differs from the `functions` field", counts),
+              ("listed names the parser does not see (check by hand: parser limits)", unseen)]
+    for title, lines in report:
+        print(f"{title}: {len(lines)}")
+        for line in lines:
+            print("  ", line)
+    return len(unmapped) + len(missing) + len(gaps) + len(counts)
+
+
+def walk(a, b, where, out):
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            if k not in a:
+                out.append(f"{where}.{k}: added {b[k]!r}")
+            elif k not in b:
+                out.append(f"{where}.{k}: removed")
+            else:
+                walk(a[k], b[k], f"{where}.{k}", out)
+    elif isinstance(a, list) and isinstance(b, list) and all(isinstance(x, dict) for x in a + b):
+        for i in range(max(len(a), len(b))):
+            if i >= len(a):
+                out.append(f"{where}[{i}]: added {b[i]!r}")
+            elif i >= len(b):
+                out.append(f"{where}[{i}]: removed")
+            else:
+                walk(a[i], b[i], f"{where}[{i}]", out)
+    elif a != b:
+        out.append(f"{where}: {a!r} -> {b!r}")
+
+
+def diff(rev):
+    for name in MAPPINGS:
+        old, new = load(name, rev), load(name)
+        out = []
+        for key in sorted(set(old) | set(new)):
+            if key == "tu":
+                # Name TUs by path, so a moved entry does not show as a change of every field.
+                walk({t["path"]: t for t in old["tu"]}, {t["path"]: t for t in new["tu"]}, "tu", out)
+            else:
+                walk(old.get(key), new.get(key), key, out)
+        print(f"{name}: {len(out)} differences")
+        for line in out:
+            print("  ", line)
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["coverage"]:
+        sys.exit(1 if coverage() else 0)
+    if args[:1] == ["decomp"] and len(args) == 2:
+        sys.exit(1 if decomp(args[1]) else 0)
+    if args[:1] == ["diff"] and len(args) == 2:
+        diff(args[1])
+        return
+    sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

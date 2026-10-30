@@ -38,6 +38,14 @@ python3 tools/gen_tu_map.py          # write the TU maps in docs/
 python3 tools/gen_tu_map.py --check  # fail if one is out of date
 ```
 
+Check the mapping itself:
+
+```sh
+python3 tools/check_mapping.py coverage             # every function in exactly one target
+python3 tools/check_mapping.py decomp <checkout>    # TUs and functions against a decomp checkout
+python3 tools/check_mapping.py diff <rev>           # every field that changed since a git revision
+```
+
 (Python 3.11 or newer, no dependencies.) `tools/extract_facts.py` produces the
 per-TU fact sheets (functions, cross-TU calls, callers) from a decomp checkout
 that the mapping was built from.
