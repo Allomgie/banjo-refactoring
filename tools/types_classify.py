@@ -24,7 +24,8 @@ one class:
 Curated decisions in types.toml always win. The output is generated; never edit
 it by hand. Both modes also validate the curated catalogue: every origin, alias and
 cast view exists in the checkout, names are unique and not reserved in Rust, fields
-are in offset order, and no header type lacks an entry. --check exits with status 1
+are in offset order, every module exists in the mapping, and no header type lacks
+an entry. --check exits with status 1
 if the file is out of date or a problem is found.
 """
 import re
@@ -243,6 +244,14 @@ def validate(checkout, entries):
     problems += [f"reserved Rust name: {n}" for n in names if n in RESERVED]
     problems += [f"header type without a catalogue entry: {e['file']}:{e['name']}"
                  for e in entries if e["cls"] == "header"]
+    known = set()
+    for name in ("core.toml", "overlays.toml"):
+        for tu in tomllib.loads((ROOT / "mapping" / name).read_text(encoding="utf-8"))["tu"]:
+            for t in tu["target"]:
+                parts = t["module"].split("::")
+                known.update("::".join(parts[:i]) for i in range(1, len(parts) + 1))
+    problems += [f"{t['name']}: module {t['module']} is not in the mapping"
+                 for t in cat.get("type", []) + cat.get("enum", []) if t["module"] not in known]
     return problems
 
 
