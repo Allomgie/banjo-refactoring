@@ -30,7 +30,8 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 | [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every TU of `boot`, `core1` and `core2` and the Rust module it goes to (generated) |
 | [`docs/TU_MAP_OVERLAYS.md`](docs/TU_MAP_OVERLAYS.md) | The same for the 851 overlay TUs, by module and by world, with one page per overlay group (generated) |
 | [`mapping/core.toml`](mapping/core.toml), [`mapping/overlays.toml`](mapping/overlays.toml) | The mappings as data: the source for the TU maps |
-| [`mapping/types.toml`](mapping/types.toml) | The type catalogue: the original's data types, their fields and local views, and the Rust types they become (R-5.4). Started; built with `tools/types_collect.py` |
+| [`mapping/types.toml`](mapping/types.toml) | The type catalogue: the original's data types, their fields and local views, and the Rust types they become (R-5.4). Every header type has an entry; field meanings are added family by family |
+| [`mapping/types_local.toml`](mapping/types_local.toml) | Generated: every struct, union and enum definition of the decomp with its class (canonical, view, per-actor data, shared layout, private, …), module and the basis of the classification |
 
 Regenerate `TU_MAP.md` after editing the mapping:
 
@@ -45,6 +46,13 @@ Check the mapping itself:
 python3 tools/check_mapping.py coverage             # every function in exactly one target
 python3 tools/check_mapping.py decomp <checkout>    # TUs and functions against a decomp checkout
 python3 tools/check_mapping.py diff <rev>           # every field that changed since a git revision
+```
+
+Type catalogue, from a decomp checkout outside this repository:
+
+```sh
+python3 tools/types_classify.py <checkout>          # write mapping/types_local.toml, validate types.toml
+python3 tools/types_classify.py <checkout> --check  # fail if out of date or incomplete
 ```
 
 (Python 3.11 or newer, no dependencies.) `tools/extract_facts.py` produces the

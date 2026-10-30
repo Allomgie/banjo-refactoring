@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect struct and union definitions from a decomp checkout, with field offsets.
+"""Collect struct, union and enum definitions from a decomp checkout, with field offsets.
 
 Usage: python3 tools/types_collect.py <path to decomp checkout> <out.json>
 
@@ -25,8 +25,9 @@ SIZES = {
     "s64": 8, "u64": 8, "f64": 8, "double": 8, "long long": 8, "unsigned long long": 8,
     "Gfx": 8, "Vtx": 16, "Mtx": 64,
 }
-DEF = re.compile(r"\b(typedef\s+)?(struct|union)\s+(\w+)?\s*\{")
+DEF = re.compile(r"\b(typedef\s+)?(struct|union|enum)\s+(\w+)?\s*\{")
 OFFSET_COMMENT = re.compile(r"/\*\s*0x([0-9A-Fa-f]+)\s*\*/")
+OFFSET_NAME = re.compile(r"^(?:unk|pad)_?([0-9A-Fa-f]{2,4})$")
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 TAIL_NAME = re.compile(r"\s*(\w+)\s*[;,\[]")
 FUNC_PTR = re.compile(r"\(\s*\*\s*(\w+)\s*\)")
@@ -149,12 +150,20 @@ def layout(fields, kind):
             bit_used += f["bits"]
             continue
         bit_unit = None
+        named = OFFSET_NAME.match(f["name"] or "")
+        if f["comment_offset"] is None and off is None and named:
+            # After a field of unknown size, fall back to the decomp's naming
+            # convention (unk15C, pad178 sit at that offset); marked as such.
+            f["comment_offset"] = int(named.group(1), 16)
+            f["offset_from_name"] = True
         if f["comment_offset"] is not None:
             off = f["comment_offset"]
         elif off is not None and f["align"]:
             off = (off + f["align"] - 1) // f["align"] * f["align"]
-        elif f["align"] is None:
-            off = None if f["comment_offset"] is None else off
+        elif off is not None:
+            # Unknown alignment (an inline aggregate or an unknown type): IDO aligns
+            # aggregates to at least 4 bytes here; only the field's end stays unknown.
+            off = (off + 3) // 4 * 4
         f["offset"] = off
         off = off + f["size"] if off is not None and f["size"] is not None else None
     size = off if kind == "struct" else end
@@ -172,6 +181,12 @@ def scan(path, known):
         body = text[m.end():close]
         tail = TAIL_NAME.match(text, close + 1)
         name = (tail.group(1) if m.group(1) and tail else None) or m.group(3)
+        if m.group(2) == "enum":
+            # Enumerators are not recorded (they stay in the decomp); only the count.
+            values = [v for v in COMMENT.sub(" ", body).split(",") if v.strip()]
+            out.append({"line": text.count("\n", 0, m.start()) + 1, "kind": "enum", "name": name,
+                        "tag": m.group(3), "size": 4, "values": len(values), "fields": []})
+            continue
         fields = [f for f in (parse_field(s, known) for s in split_fields(body)) if f]
         fields, size = layout(fields, m.group(2))
         rec = {"line": text.count("\n", 0, m.start()) + 1, "kind": m.group(2),
@@ -182,8 +197,9 @@ def scan(path, known):
     return out
 
 
-def main():
-    root, out = Path(sys.argv[1]), Path(sys.argv[2])
+def collect(root):
+    """All definitions of a checkout: {file: [record, …]}."""
+    root = Path(root)
     files = sorted((root / "include").rglob("*.h")) + sorted((root / "src").rglob("*.h")) \
         + sorted((root / "src").rglob("*.c"))
     known = {}
@@ -194,6 +210,12 @@ def main():
             recs = scan(f, known)
             if recs:
                 result[f.relative_to(root).as_posix()] = recs
+    return result
+
+
+def main():
+    root, out = Path(sys.argv[1]), Path(sys.argv[2])
+    result = collect(root)
     out.write_text(json.dumps(result, indent=1), encoding="utf-8")
     n = sum(len(v) for v in result.values())
     sized = sum(1 for v in result.values() for r in v if r["size"])

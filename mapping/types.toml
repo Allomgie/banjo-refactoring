@@ -7,15 +7,20 @@
 # Schema
 #   [[type]]            one canonical type
 #     name              canonical Rust name
+#     naming            "provisional" while the name is only derived from the decomp's
+#                       name and the meaning is not worked out yet
 #     module            owning Rust module
 #     kind              struct | union | flags | alias | handle
 #     size              bytes in the original, or "unknown"
 #     origin            canonical declaration(s) in the decomp, "file:Name"
 #     aliases           TU-local views of the same memory, "file:Name"
-#     aliases_note      how the alias list was made and how far it is checked
+#     cast_views        TU-local structs cast onto an offset inside the type,
+#                       "file:Name@0xNN" (for example a flag word at +0x74)
+#     aliases_note      how the alias lists were made and how far they are checked
 #     source            decomp | local-matches | mapping-evidence
 #     confidence        high | medium | low
 #     summary           what it is
+#     fields_note       what the field list covers, where that is not obvious
 #   [[type.field]]      only fields whose meaning is known or that need a note;
 #                       all other fields are as in `origin`
 #     offset            byte offset
@@ -37,7 +42,7 @@
 [meta]
 decomp_repo = "https://github.com/Allomgie/banjo-tooie"
 decomp_commit = "2f2f9aeaa2a536fb4e69b0b02cc502f027266fd8"
-scope = "first slice: Actor, ActorInfo, PlayerState; transformation, map and flag enums"
+scope = "first slice: Actor, ActorInfo, Marker, PlayerState and its components; transformation, map and flag enums"
 started = "2026-10-30"
 
 # ---------------------------------------------------------------------------
@@ -51,7 +56,19 @@ origin = ["include/common.h:Actor"]
 source = "decomp"
 confidence = "high"
 summary = "Runtime instance of a placed or spawned actor; an element of the actor vector (vector_new(0x9C, 0x1E) in core2/1ED8C80.c). Behaviour comes from its ActorInfo, reached through the pointer at +0x10."
-aliases_note = "Automatic: every struct in src/ whose fields fit in 0x9C bytes and that shares at least one bitfield exactly with the canonical Actor (types_collect.py on fork-main 2f2f9ae). Not yet checked one by one. Views that are cast to an offset inside the actor (for example a flag word at +0x74) are not detected yet and are missing here."
+aliases_note = "Automatic (types_collect.py on fork-main 2f2f9ae). aliases: every struct in src/ whose fields fit in 0x9C bytes and that shares at least one bitfield exactly with the canonical Actor. cast_views: structs cast as ((T *)((u8 *)actor + N)) whose bitfields, shifted by N, match an Actor bitfield exactly. Sample check 2026-10-30: 16 of the 161 drawn at random, all of them used as actors (parameters of actor callbacks, passed to framework helpers such as func_80101870 or func_80103508, or returned by func_80106790, marker to actor). Not checked one by one."
+cast_views = [
+  "src/core2/1ED8C80.c:local_flags_a@0x74", "src/core2/1ED8C80.c:local_flags_c@0x64",
+  "src/core2/1ED8C80.c:local_flags_d@0x7E", "src/core2/1ED8C80.c:local_flags_e@0x75",
+  "src/core2/1EDB4D0.c:bits_80101BE0@0x72", "src/overlays/ch/alienkids.c:BitTest15@0x64",
+  "src/overlays/ch/blackeye.c:Mass46BlackeyeFlags@0x64", "src/overlays/ch/cablecar.c:Mass45CableFlags@0x64",
+  "src/overlays/ch/dippy.c:DippyVisibilityFlags@0x64", "src/overlays/ch/factory/battery.c:BitTest7@0x64",
+  "src/overlays/ch/fantasy/onion.c:BitTest12@0x64", "src/overlays/ch/fantasy/onion.c:BitTest27@0x74",
+  "src/overlays/ch/fire/icestorm.c:IceStormBits@0x64", "src/overlays/ch/fire/icestorm.c:Mass45StormFlags@0x64",
+  "src/overlays/ch/hellterskelter.c:Mass45HelterFlags@0x64", "src/overlays/ch/jigsaw.c:CodexJigsawFlags65@0x78",
+  "src/overlays/ch/nastycavemen.c:BitTest1@0x74", "src/overlays/ch/nastycavemen.c:BitTest2@0x74",
+  "src/overlays/ch/wandglow.c:WandGlowStateBits@0x72",
+]
 aliases = [
   "src/core2/1E67DA0.c:local_actor", "src/core2/1E68670.c:LocalObject", "src/core2/1E68670.c:S_8F6B8",
   "src/core2/1E7F6A0.c:Struct800A69F0", "src/core2/1E7F6A0.c:LocalActor", "src/core2/1E7F6A0.c:S800A6FF0",
@@ -107,12 +124,11 @@ aliases = [
 offset = 0x00
 name = "marker"
 c_name = "unk0"
-seen_as = ["src/core2/1EA1DA0.c:ActorMarker"]
 c_type = "Unk80132ED0 *"
 rust_type = "MarkerId"
-meaning = "The actor's map marker (position and rotation record in the world's marker data). The update loop copies the rotation into it as 9-bit angles."
-confidence = "medium"
-evidence = "core2/1ED8C80.c func_800FF62C writes rotation into the record at +0x0; the 1EA1DA0 view calls the type ActorMarker."
+meaning = "The actor's marker (see the type Marker). The update loop copies the rotation into it as 9-bit angles."
+confidence = "high"
+evidence = "Canonical type Unk80132ED0 is the marker of core2/1EC4CC0.c; func_800FF62C writes the angles through +0x0."
 
 [[type.field]]
 offset = 0x04
@@ -184,7 +200,7 @@ bit_offset = 17
 bit_width = 1
 name = "pending_delete"
 c_name = "unk64_17"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.deleted", "src/core2/1ED8C80.c:ActorFF62C.local_2", "src/core2/1ED8C80.c:Struct800FFB74.local_17"]
+seen_as = ["src/core2/1ED8C80.c:LocalActor.deleted", "src/core2/1ED8C80.c:ActorFF62C.local_2", "src/core2/1ED8C80.c:Struct800FFB74.local_17", "src/core2/1ED8C80.c:local_flags_c.local_1 (cast to +0x64)"]
 c_type = "u32:1"
 rust_type = "bool"
 meaning = "Marked for deletion; the update loop skips it and the deferred sweep (func_800FFB74) removes it."
@@ -197,6 +213,7 @@ bit_offset = 10
 bit_width = 6
 name = "kind_state"
 c_name = "unk70_10"
+seen_as = ["src/core2/1EDB4D0.c:bits_80101BE0.local_0 (cast to +0x72)", "src/overlays/ch/wandglow.c:WandGlowStateBits.local_0 (cast to +0x72)"]
 c_type = "u32:6"
 rust_type = "u8"
 meaning = "Small state number owned by the actor kind (the halfword at +0x72 >> 10); about 40 kinds use it, usually as their state machine's current state."
@@ -248,7 +265,7 @@ bit_offset = 4
 bit_width = 1
 name = "alt_update"
 c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_5"]
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_5", "src/overlays/ch/fantasy/onion.c:BitTest27.flag (cast to +0x74)"]
 c_type = "u32:1"
 rust_type = "bool"
 meaning = "Use the kind's alternative update (ActorInfo +0x10), called without a null check, instead of first-update plus update."
@@ -287,7 +304,7 @@ bit_offset = 3
 bit_width = 1
 name = "bounces"
 c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_7"]
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_7", "src/overlays/ch/jigsaw.c:CodexJigsawFlags65.local_0 (cast to +0x78)"]
 c_type = "u32:1"
 rust_type = "bool"
 meaning = "Run the bounce component (ch/bounce) before the marker sync."
@@ -313,12 +330,12 @@ bit_offset = 15
 bit_width = 1
 name = "activated"
 c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.initialized"]
+seen_as = ["src/core2/1ED8C80.c:LocalActor.initialized", "src/core2/1ED8C80.c:local_flags_d.local_0 (cast to +0x7E)"]
 c_type = "u32:1"
 rust_type = "bool"
-meaning = "Message 0x95 (first activation) has been sent."
+meaning = "Message 0x95 (first activation) has been sent. Also set, together with clearing `active`, when the actor deletes itself during its first update, so it never gets the activation message and never updates."
 confidence = "high"
-evidence = "func_8010038C."
+evidence = "func_8010038C; func_80100120 (via the view cast to +0x7E)."
 
 [[type.field]]
 offset = 0x7C
@@ -326,12 +343,12 @@ bit_offset = 14
 bit_width = 1
 name = "active"
 c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.active"]
+seen_as = ["src/core2/1ED8C80.c:LocalActor.active", "src/core2/1ED8C80.c:local_flags_d.local_1 (cast to +0x7E)"]
 c_type = "u32:1"
 rust_type = "bool"
 meaning = "The actor updates at all."
 confidence = "high"
-evidence = "func_8010038C returns 0 when clear."
+evidence = "func_8010038C returns 0 when clear; func_80100120 clears it for an actor that deleted itself in its first update."
 
 [[type.field]]
 offset = 0x7C
@@ -445,6 +462,28 @@ confidence = "high"
 evidence = "func_800FF62C."
 
 [[type.field]]
+offset = 0x1C
+name = "shadow_scale"
+c_name = "unk1C"
+c_type = "s32 (read as a scale)"
+rust_type = "f32"
+meaning = "Size of the blob shadow drawn under the actor."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summary of core2/1EDC7B0.c: the shadow is scaled by ActorInfo+0x1C. The canonical declaration types it as s32; the real type is to be checked."
+
+[[type.field]]
+offset = 0x24
+name = "flags_a"
+c_name = "unk24, unk26"
+c_type = "u32 (declared as two s16)"
+rust_type = "ActorKindFlags"
+meaning = "First flag word of the kind; together with the word at +0x3C it decides which components the actor allocates (ARCHITECTURE §4.3). The flag tests pick the word by the flag's high bit."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summary of core2/1EDC7B0.c (flag words at +0x24 and +0x3C, selected by the high bit)."
+
+[[type.field]]
 offset = 0x28
 name = "on_remove"
 c_name = "unk28_func"
@@ -465,6 +504,17 @@ confidence = "high"
 evidence = "func_80100120."
 
 [[type.field]]
+offset = 0x3C
+name = "flags_b"
+c_name = "unk3C, unk3E"
+c_type = "u32 (declared as two s16)"
+rust_type = "ActorKindFlags"
+meaning = "Second flag word of the kind (see flags_a). Flag 0x1000 enables the model vertex-group effects (glid) for the kind; which word holds it is still to be checked."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping summaries of core2/1EDC7B0.c and core2/1EDED00.c."
+
+[[type.field]]
 offset = 0x40
 name = "on_message"
 c_name = "unk40_func"
@@ -477,6 +527,105 @@ evidence = "Mapping evidence of core2/1EDA900.c: func_8010108C calls ActorInfo+0
 # ---------------------------------------------------------------------------
 
 [[type]]
+name = "Marker"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x30
+origin = ["include/common.h:Unk80132ED0"]
+source = "decomp"
+confidence = "medium"
+summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a slab with generational handles (MarkerId)."
+aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
+aliases = ["src/core2/1EC4CC0.c:MarkerCreate", "src/core2/1EC4CC0.c:MarkerMove", "src/core2/1EC4CC0.c:Sub_EBB94", "src/core2/1ED8C80.c:MarkerFF62C"]
+
+[[type.field]]
+offset = 0x08
+name = "draw"
+c_name = "unk8"
+seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_8"]
+c_type = "u32 * (a function pointer)"
+rust_type = "trait object or enum"
+meaning = "Draw callback of the marker's owner."
+confidence = "medium"
+evidence = "Mapping of core2/1EC4CC0.c: draw-callback invoke; rust_notes call +0x08 the draw function pointer."
+
+[[type.field]]
+offset = 0x10
+bit_offset = 1
+bit_width = 15
+name = "id"
+c_name = "- (inside unk10)"
+seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_12"]
+c_type = "u16:15 at +0x12"
+rust_type = "u16"
+meaning = "Probably the marker's unique id from the running counter (0x6B7..0x7FFF fits in 15 bits)."
+confidence = "low"
+evidence = "Set on the create path in 1EC4CC0; the range of the id counter. To confirm."
+
+[[type.field]]
+offset = 0x14
+name = "model"
+c_name = "unk14"
+c_type = "u16"
+rust_type = "ModelId"
+meaning = "Model id of the marker (setter in 1EC4CC0); used for the cached model radius."
+confidence = "medium"
+evidence = "Mapping of core2/1EC4CC0.c (setter for the model id at +0x14)."
+
+[[type.field]]
+offset = 0x24
+bit_offset = 7
+bit_width = 9
+name = "angle_0"
+c_name = "- (inside unk24)"
+seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_0"]
+c_type = "u32:9"
+rust_type = "u16 (degrees)"
+meaning = "Rotation component 0 in whole degrees (from Actor.rotation[0])."
+confidence = "medium"
+evidence = "func_800FF62C copies Actor.rotation into the marker through func_800136E4."
+
+[[type.field]]
+offset = 0x28
+bit_offset = 23
+bit_width = 9
+name = "angle_1"
+c_name = "- (inside unk28)"
+seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_1"]
+c_type = "u32:9"
+rust_type = "u16 (degrees)"
+meaning = "Rotation component 1 in whole degrees (from Actor.rotation[1])."
+confidence = "medium"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x28
+bit_offset = 14
+bit_width = 9
+name = "angle_2"
+c_name = "- (inside unk28)"
+seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_2"]
+c_type = "u32:9"
+rust_type = "u16 (degrees)"
+meaning = "Rotation component 2 in whole degrees (from Actor.rotation[2])."
+confidence = "medium"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x28
+bit_offset = 0
+bit_width = 7
+name = "draw_layers"
+c_name = "- (inside unk28)"
+c_type = "u32:7"
+rust_type = "DrawLayers (bitflags)"
+meaning = "Which of the 7 prop draw layers the marker is drawn in."
+confidence = "medium"
+evidence = "Mapping of core2/1EC4CC0.c (world::scene target): the layer comes from a bitmask at marker+0x28 bits 0..6."
+
+# ---------------------------------------------------------------------------
+
+[[type]]
 name = "PlayerState"
 module = "bt_game::actors::player::lifecycle"
 kind = "struct"
@@ -484,7 +633,139 @@ size = 0x18C
 origin = ["src/overlays/ba/playerstate.h:PlayerState"]
 source = "decomp"
 confidence = "medium"
-summary = "The player object: pointers to about 86 sub-blocks (components), allocated with sizes from a function-pointer table. In the port: a Player struct with typed component fields and one explicit update in the original order (ARCHITECTURE §4.1). The component types get their own entries later."
+summary = "The player object: pointers to about 86 sub-blocks (components), allocated with sizes from a function-pointer table. In the port: a Player struct with typed component fields and one explicit update in the original order (ARCHITECTURE §4.1). Component pointers whose struct has an entry below name it in rust_type; components that only exist for some forms become Option fields."
+fields_note = "All component pointers of the canonical declaration are listed, plus blocks that the mapping places inside its padding (+0x38, +0xB8, +0xD8, +0x114). Owners come from the mapping."
+
+[[type.field]]
+offset = 0x00
+name = "alarm"
+c_name = "alarm"
+c_type = "ba_alarm_s *"
+rust_type = "TimerAlarm"
+meaning = "Timer alarm (overlays/ba/alarm.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x04
+name = "animation"
+c_name = "anim"
+c_type = "ba_anim_s *"
+rust_type = "PlayerAnimation"
+meaning = "The player's animation control (core2/baanim.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x08
+name = "attach"
+c_name = "attach"
+c_type = "ba_attach_s *"
+rust_type = "PlayerAttach"
+meaning = "Attachment of the player to another object (overlays/ba/attach.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x0C
+name = "unknown_0c"
+c_name = "unkC"
+c_type = "ba_unknown_c_s * (0x1C bytes)"
+rust_type = "-"
+meaning = "Unknown component; no owner found in the mapping yet."
+confidence = "low"
+evidence = "-"
+
+[[type.field]]
+offset = 0x10
+name = "egg_fuse"
+c_name = "babykaz"
+c_type = "ba_babykaz_s *"
+rust_type = "Option<ClockworkEggFuse>"
+meaning = "Clockwork Kazooie egg fuse (overlays/ba/bykaz.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x10)."
+
+[[type.field]]
+offset = 0x14
+name = "backpack"
+c_name = "backpack"
+c_type = "ba_backpack_s *"
+rust_type = "Backpack"
+meaning = "Backpack model (overlays/ba/ckpack.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x14)."
+
+[[type.field]]
+offset = 0x1C
+name = "bee"
+c_name = "bee"
+c_type = "ba_bee_s *"
+rust_type = "Option<BeeForm>"
+meaning = "Bee transformation component (overlays/ba/bee.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x20
+name = "appearance_20"
+c_name = "unk20"
+c_type = "ba_unknown_20_s * (0xA bytes)"
+rust_type = "-"
+meaning = "Appearance sub-block owned by core2/1E6A190.c; purpose open."
+confidence = "low"
+evidence = "Declared in include/core2/1E6A190.h."
+
+[[type.field]]
+offset = 0x24
+name = "boost"
+c_name = "boost"
+c_type = "ba_boost_s *"
+rust_type = "FlightBoost"
+meaning = "Flight boost (overlays/ba/boost.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x28
+name = "knockback"
+c_name = "bounce"
+c_type = "ba_bounce_s *"
+rust_type = "Knockback"
+meaning = "Knockback after a hit (overlays/ba/bounce.c)."
+confidence = "high"
+evidence = "Mapping (player::collision::knockback)."
+
+[[type.field]]
+offset = 0x2C
+name = "camera_zone"
+c_name = "unk2C"
+c_type = "ba_unknown_2C_s *"
+rust_type = "CameraZoneTracker"
+meaning = "Which camera or bound volume the player is in (core2/1E6A480.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x2C)."
+
+[[type.field]]
+offset = 0x34
+name = "buzz"
+c_name = "buzz"
+c_type = "ba_buzz_s *"
+rust_type = "Option<BeeBuzz>"
+meaning = "Bee buzz (overlays/ba/buzz.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x38
+name = "camera"
+c_name = "- (pad38)"
+c_type = "pointer to a 0x40-byte block"
+rust_type = "PlayerCamera"
+meaning = "Player-side camera controller: zoom level, camera mode (core2/1E7D460.c)."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping (PlayerState+0x38, 0x40-byte block)."
 
 [[type.field]]
 offset = 0x3C
@@ -492,15 +773,65 @@ name = "state_timers"
 c_name = "state_timer"
 c_type = "ba_state_timer_list_s *"
 rust_type = "StateTimers"
-meaning = "State timer list (core2/bastatetimer.c)."
+meaning = "Ten state countdown timers (core2/bastatetimer.c)."
 confidence = "high"
-evidence = "Canonical name."
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x40
+name = "buttons"
+c_name = "key"
+c_type = "ba_key_s *"
+rust_type = "Buttons"
+meaning = "Per-player button layer (core2/bakey.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x40)."
+
+[[type.field]]
+offset = 0x44
+name = "cough"
+c_name = "cough"
+c_type = "ba_cough_s *"
+rust_type = "Cough"
+meaning = "Cough effect (overlays/ba/cough.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x44)."
+
+[[type.field]]
+offset = 0x80
+name = "flags"
+c_name = "flag"
+c_type = "ba_flag_s *"
+rust_type = "PlayerFlags"
+meaning = "Per-player boolean flags (core2/baflag.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x80)."
+
+[[type.field]]
+offset = 0x9C
+name = "carry"
+c_name = "unk9C"
+c_type = "ba_unk_9C * (struct not declared)"
+rust_type = "Carry"
+meaning = "The carried object and its offset (overlays/ba/hold.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0x9C)."
+
+[[type.field]]
+offset = 0xA4
+name = "action_input"
+c_name = "input"
+c_type = "ba_input_s *"
+rust_type = "ActionInput"
+meaning = "Action intents from buttons and predicates (core2/bainput.c)."
+confidence = "high"
+evidence = "Mapping (PlayerState+0xA4)."
 
 [[type.field]]
 offset = 0xB8
 name = "lifecycle"
-c_name = "-"
-c_type = "(0xC bytes, inside padA8)"
+c_name = "- (inside padA8)"
+c_type = "0xC bytes inline"
 rust_type = "Lifecycle"
 meaning = "Deferred callback, its argument and an 'initialized' flag of the player lifecycle orchestrator."
 confidence = "medium"
@@ -518,10 +849,41 @@ confidence = "medium"
 evidence = "Mapping summary of core2/1E72EA0.c."
 
 [[type.field]]
+offset = 0xD8
+name = "backpack_pose"
+c_name = "- (inside padC4)"
+c_type = "pointer"
+rust_type = "BackpackPose"
+meaning = "Backpack bone override mode (overlays/ba/packctrl.c)."
+confidence = "medium"
+source = "mapping-evidence"
+evidence = "Mapping (PlayerState+0xD8)."
+
+[[type.field]]
+offset = 0xF4
+name = "roll"
+c_name = "roll"
+c_type = "ba_roll_s *"
+rust_type = "Roll"
+meaning = "Roll angle with rate-limited approach (core2/baroll.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0xF8
+name = "yaw"
+c_name = "yaw"
+c_type = "ba_yaw_s *"
+rust_type = "Yaw"
+meaning = "Facing angle with update modes (core2/yaw.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
 offset = 0x114
 name = "collision_spheres"
-c_name = "-"
-c_type = "(inside padFC)"
+c_name = "- (inside padFC)"
+c_type = "inline"
 rust_type = "CollisionSpheres"
 meaning = "Three player collision spheres (radius, bone anchor or callback, local offset)."
 confidence = "medium"
@@ -539,6 +901,76 @@ confidence = "high"
 evidence = "Canonical name."
 
 [[type.field]]
+offset = 0x128
+name = "stick"
+c_name = "stick"
+c_type = "ba_stick_s *"
+rust_type = "Stick"
+meaning = "Analog-stick view: distance, angle, camera-relative angle, zones (core2/bastick.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x13C
+name = "timers"
+c_name = "timer"
+c_type = "ba_timer_s *"
+rust_type = "Timers"
+meaning = "General timer slots (overlays/ba/timer.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x140
+name = "root_motion"
+c_name = "translate"
+c_type = "ba_translate_s *"
+rust_type = "RootMotion"
+meaning = "Animation-driven translation (overlays/ba/translate.c)."
+confidence = "high"
+evidence = "Mapping (player::movement::root_motion)."
+
+[[type.field]]
+offset = 0x144
+name = "van"
+c_name = "van"
+c_type = "ba_van_s *"
+rust_type = "Option<VanForm>"
+meaning = "Van transformation component (overlays/ba/van.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x148
+name = "wand_glow"
+c_name = "wandglow"
+c_type = "ba_wandglow_s *"
+rust_type = "Option<WandGlow>"
+meaning = "Mumbo's wand glow (overlays/ba/wandglow.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x14C
+name = "washer"
+c_name = "washer"
+c_type = "ba_washer_s *"
+rust_type = "Option<WasherForm>"
+meaning = "Washing-machine transformation component (overlays/ba/washer.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
+offset = 0x154
+name = "wobble"
+c_name = "wobble"
+c_type = "ba_wobble_s *"
+rust_type = "Wobble"
+meaning = "Wobble effect on the player model (overlays/ba/wobble.c)."
+confidence = "high"
+evidence = "Canonical name; mapping."
+
+[[type.field]]
 offset = 0x188
 name = "family_scratch"
 c_name = "kazfly"
@@ -547,6 +979,270 @@ rust_type = "per-family state"
 meaning = "Scratch block shared by the states of one family (ba/statemem). The header types it as the Kazooie-flight block, one of its users."
 confidence = "medium"
 evidence = "ARCHITECTURE §4.13 (PlayerState+0x188, ba/statemem)."
+
+# ---------------------------------------------------------------------------
+# PlayerState components. Owner and module come from the mapping; their fields are
+# as in `origin` until they are worked through family by family.
+
+[[type]]
+name = "TimerAlarm"
+module = "bt_game::actors::player::effects::timer_alarm"
+kind = "struct"
+size = 0x2
+origin = ["src/overlays/ba/alarm.h:BaAlarm"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x00. Owner: overlays/ba/alarm.c."
+
+[[type]]
+name = "PlayerAnimation"
+module = "bt_game::actors::player::appearance"
+kind = "struct"
+size = 0x40
+origin = ["src/overlays/ba/anim.h:BaAnim"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x04: the player's animation control and update modes. Owner: core2/baanim.c."
+
+[[type]]
+name = "PlayerAttach"
+module = "bt_game::actors::player::lifecycle::attach"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ba/attach.h:BaAttach"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x08. Owner: overlays/ba/attach.c."
+
+[[type]]
+name = "ClockworkEggFuse"
+module = "bt_game::actors::transformations::clockwork_kazooie"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ba/babykaz.h:BaBabyKaz"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x10: countdown while the player is the Clockwork Kazooie egg. Owner: overlays/ba/bykaz.c."
+
+[[type]]
+name = "Backpack"
+module = "bt_game::actors::player::appearance::backpack"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/ba/backpack.h:BaBackpack"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x14: the backpack's secondary model. Owner: overlays/ba/ckpack.c."
+
+[[type]]
+name = "BeeForm"
+module = "bt_game::actors::transformations::bee"
+kind = "struct"
+size = 0x1D
+origin = ["src/overlays/ba/bee.h:BaBee"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x1C. Owner: overlays/ba/bee.c. Size 0x1D as declared; the allocation is probably padded."
+
+[[type]]
+name = "FlightBoost"
+module = "bt_game::actors::player::movement::flight"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/ba/boost.h:BaBoost"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x24. Owner: overlays/ba/boost.c."
+
+[[type]]
+name = "Knockback"
+module = "bt_game::actors::player::collision::knockback"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/ba/bounce.h:BaBounce"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x28. Owner: overlays/ba/bounce.c."
+
+[[type]]
+name = "CameraZoneTracker"
+module = "bt_game::subsystems::camera"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/ba/playerstate.h:BaUnknown2C"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x2C: which camera or bound volume the player is in. Owner: core2/1E6A480.c. Declared size 0x1B; the mapping gives 0x1C (the allocation)."
+
+[[type]]
+name = "BeeBuzz"
+module = "bt_game::actors::transformations::bee"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/ba/buzz.h:BaBuzz"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x34. Owner: overlays/ba/buzz.c."
+
+[[type]]
+name = "StateTimers"
+module = "bt_game::actors::player::state_machine"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ba/statetimer.h:BaStateTimerList"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x3C: ten countdown timers (now/previous pairs and a 'pause when not controllable' flag). Owner: core2/bastatetimer.c. Size not computable from the declaration yet."
+
+[[type]]
+name = "Buttons"
+module = "bt_game::actors::player::input"
+kind = "struct"
+size = 0x26
+origin = ["src/overlays/ba/key.h:BaKey"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x40: pressed, held, released and hold counters per button. Owner: core2/bakey.c."
+
+[[type]]
+name = "Cough"
+module = "bt_game::actors::player::effects::cough"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ba/cough.h:BaCough"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x44. Owner: overlays/ba/cough.c."
+
+[[type]]
+name = "PlayerFlags"
+module = "bt_game::actors::player::lifecycle"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ba/flag.h:BaFlag"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x80: per-player boolean flag array (0x42 bytes according to the mapping). Owner: core2/baflag.c."
+
+[[type]]
+name = "ActionInput"
+module = "bt_game::actors::player::input"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ba/input.h:BaInput"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0xA4: action intents (beak barge, beak bust, …) from buttons and ability predicates. Owner: core2/bainput.c."
+
+[[type]]
+name = "Interrupt"
+module = "bt_game::actors::player::state_machine"
+kind = "struct"
+size = 0xF0
+origin = ["include/core2/1E72EA0.h:BaUnknownC0"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0xC0: the interrupt payload and deferred queue of the receiving side (ARCHITECTURE §4.2). Owner: core2/1E72EA0.c."
+
+[[type]]
+name = "Roll"
+module = "bt_game::actors::player::movement"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/ba/roll.h:BaRoll"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0xF4: roll angle, ideal, limit and rate. Owner: core2/baroll.c. Candidate for the shared AngleRotator (ARCHITECTURE §4.4)."
+
+[[type]]
+name = "Yaw"
+module = "bt_game::actors::player::movement"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/ba/yaw.h:BaYaw"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0xF8: facing angle with update modes. Owner: core2/yaw.c. Candidate for the shared AngleRotator (ARCHITECTURE §4.4)."
+
+[[type]]
+name = "StateMachine"
+module = "bt_game::actors::player::state_machine"
+kind = "struct"
+size = 0xE
+origin = ["src/overlays/bs/state.h:BanjoState"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x120: current and previous player state. Owners: core2/1E77A20.c (setting states) and core2/1E76360.c (state table)."
+
+[[type]]
+name = "Stick"
+module = "bt_game::actors::player::input"
+kind = "struct"
+size = 0x68
+origin = ["src/overlays/ba/stick.h:BaStick"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x128: stick distance, angle, camera-relative angle and zone. Owner: core2/bastick.c."
+
+[[type]]
+name = "Timers"
+module = "bt_game::actors::player::state_machine::timers"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ba/timer.h:BaTimer"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x13C: general timer slots. Owner: overlays/ba/timer.c."
+
+[[type]]
+name = "RootMotion"
+module = "bt_game::actors::player::movement::root_motion"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/ba/translate.h:BaTranslate"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x140. Owner: overlays/ba/translate.c."
+
+[[type]]
+name = "VanForm"
+module = "bt_game::actors::transformations::van::component"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/ba/van.h:BaVan"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x144. Owner: overlays/ba/van.c."
+
+[[type]]
+name = "WandGlow"
+module = "bt_game::actors::transformations::mumbo::wand_glow"
+kind = "struct"
+size = 0x11
+origin = ["src/overlays/ba/wandglow.h:BaWandGlow"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x148. Owner: overlays/ba/wandglow.c."
+
+[[type]]
+name = "WasherForm"
+module = "bt_game::actors::transformations::washing_machine::component"
+kind = "struct"
+size = 0x34
+origin = ["src/overlays/ba/washer.h:BaWasher"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x14C. Owner: overlays/ba/washer.c."
+
+[[type]]
+name = "Wobble"
+module = "bt_game::actors::player::appearance::wobble"
+kind = "struct"
+size = 0x1E
+origin = ["src/overlays/ba/wobble.h:BaWobble"]
+source = "decomp"
+confidence = "medium"
+summary = "PlayerState+0x154. Owner: overlays/ba/wobble.c."
 
 # ---------------------------------------------------------------------------
 
@@ -590,3 +1286,942 @@ note = "With 0x6C1: random seed of Seemee's item shuffle, stored in the save fil
 [[enum.value]]
 value = 0x9DE
 note = "Mumbo spell target: cast flag (ARCHITECTURE §4.14); 0x9DF is the done flag."
+# ---------------------------------------------------------------------------
+# Header types not worked through yet: automatic entries (module from the owner
+# TU or the header's content, provisional Rust names). Refined family by family.
+
+[[type]]
+name = "OverlayEntry"
+naming = "provisional"
+module = "none::matching_artifact"
+kind = "struct"
+size = 0x8
+origin = ["include/buffers.h:OverlayEntry"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in buffers.h; owner by content of the header."
+
+[[type]]
+name = "BubbleElevatorActorData"
+naming = "provisional"
+module = "bt_game::interactables::bubble_elevator"
+kind = "struct"
+size = 0x20
+origin = ["include/ch/bubbleelevator.h:BubbleElevatorActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/bubbleelevator.h; owner overlays/ch/bubbleelevator.c."
+
+[[type]]
+name = "BubbleWarpData"
+naming = "provisional"
+module = "bt_game::interactables::bubble_elevator"
+kind = "struct"
+size = 0x18
+origin = ["include/ch/bubbleelevator.h:BubbleWarpData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/bubbleelevator.h; owner overlays/ch/bubbleelevator.c."
+
+[[type]]
+name = "CauldronEnergyBarsData"
+naming = "provisional"
+module = "bt_game::interactables::cauldron_energy_bars"
+kind = "struct"
+size = 0x20
+origin = ["include/ch/cauldronenergybars.h:CauldronEnergyBarsData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/cauldronenergybars.h; owner overlays/ch/cauldronenergybars.c."
+
+[[type]]
+name = "ObjectMemory"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland"
+kind = "struct"
+size = 0x101
+origin = ["include/ch/clockworkmouse.h:objectMemory"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/clockworkmouse.h; owner overlays/ch/clockworkmouse.c."
+
+[[type]]
+name = "GlowboActorData"
+naming = "provisional"
+module = "bt_game::collectibles::glowbo"
+kind = "struct"
+size = 0x20
+origin = ["include/ch/glowbo.h:GlowboActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/glowbo.h; owner overlays/ch/glowbo.c."
+
+[[type]]
+name = "GlowboStruct"
+naming = "provisional"
+module = "bt_game::collectibles::glowbo"
+kind = "struct"
+size = 0x18
+origin = ["include/ch/glowbo.h:glowboStruct"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/glowbo.h; owner overlays/ch/glowbo.c."
+
+[[type]]
+name = "GlowboStruct2"
+naming = "provisional"
+module = "bt_game::collectibles::glowbo"
+kind = "struct"
+size = 0x8
+origin = ["include/ch/glowbo.h:glowboStruct2"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/glowbo.h; owner overlays/ch/glowbo.c."
+
+[[type]]
+name = "HandcartActorData"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race"
+kind = "struct"
+size = 0x20
+origin = ["include/ch/handcart.h:HandcartActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/handcart.h; owner overlays/ch/handcart.c."
+
+[[type]]
+name = "Unk80804D84"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race"
+kind = "struct"
+size = 0x10
+origin = ["include/ch/handcart.h:unk80804D84"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/handcart.h; owner overlays/ch/handcart.c."
+
+[[type]]
+name = "HandcartMemory"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race"
+kind = "struct"
+size = 0x940
+origin = ["include/ch/handcart.h:HandcartMemory"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/handcart.h; owner overlays/ch/handcart.c."
+
+[[type]]
+name = "CanaryMaryMemory"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race"
+kind = "struct"
+size = 0x133
+origin = ["include/ch/handcart.h:CanaryMaryMemory"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/handcart.h; owner overlays/ch/handcart.c."
+
+[[type]]
+name = "Unk80804B84"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race"
+kind = "struct"
+size = 0x14
+origin = ["include/ch/handcart.h:unk80804B84"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/handcart.h; owner overlays/ch/handcart.c."
+
+[[type]]
+name = "UnkStructHoneyCarrier"
+naming = "provisional"
+module = "bt_game::collectibles::empty_honeycomb"
+kind = "struct"
+size = 0x1C
+origin = ["include/ch/honeycarrier.h:unkStructHoneyCarrier"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/honeycarrier.h; owner overlays/ch/honeycarrier.c."
+
+[[type]]
+name = "SplitS32"
+naming = "provisional"
+module = "bt_game::world::environments::isle_o_hags::jiggywiggy_temple::post"
+kind = "struct"
+size = 0x4
+origin = ["include/ch/jiggypost.h:splitS32"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/jiggypost.h; owner overlays/ch/jiggy/post.c."
+
+[[type]]
+name = "Unk80800000MayaEntryDoor"
+naming = "provisional"
+module = "bt_game::interactables::world_entry_doors"
+kind = "struct"
+size = 0x3C
+origin = ["include/ch/mayaentrydoor.h:Unk80800000MayaEntryDoor"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/mayaentrydoor.h; owner overlays/ch/mayaentrydoor.c."
+
+[[type]]
+name = "D808000D0"
+naming = "provisional"
+module = "bt_game::actors::npc::mole::move_tables"
+kind = "struct"
+size = 0x4C
+origin = ["include/ch/mole.h:D_808000D0"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/mole.h; owner overlays/ch/mole/_cuckoo.c."
+
+[[type]]
+name = "PickupsData"
+naming = "provisional"
+module = "bt_game::collectibles::pickups"
+kind = "struct"
+size = 0x28
+origin = ["include/ch/pickups.h:PickupsData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/pickups.h; owner overlays/ch/pickups.c."
+
+[[type]]
+name = "WarppadActorData"
+naming = "provisional"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = 0x1C
+origin = ["include/ch/warppad.h:WarppadActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/warppad.h; owner overlays/ch/warppad.c."
+
+[[type]]
+name = "D808010A0"
+naming = "provisional"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = 0x4
+origin = ["include/ch/warppad.h:D_808010A0"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/warppad.h; owner overlays/ch/warppad.c."
+
+[[type]]
+name = "D808010B0"
+naming = "provisional"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = 0xC
+origin = ["include/ch/warppad.h:D_808010B0"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in ch/warppad.h; owner overlays/ch/warppad.c."
+
+[[type]]
+name = "Vec3f"
+naming = "provisional"
+module = "bt_core::math"
+kind = "union"
+size = "unknown"
+origin = ["include/common.h:Vec3f"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in common.h; owner by content of the header."
+
+[[type]]
+name = "Prop"
+naming = "provisional"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x14
+origin = ["include/common.h:Prop"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in common.h; owner by content of the header."
+
+[[type]]
+name = "MtxF"
+naming = "provisional"
+module = "bt_core::math"
+kind = "struct"
+size = 0x40
+origin = ["include/core1/mlmtx.h:MtxF"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core1/mlmtx.h; owner core1/mlmtx.c."
+
+[[type]]
+name = "BaUnknown20"
+naming = "provisional"
+module = "bt_game::actors::player::appearance"
+kind = "struct"
+size = 0xA
+origin = ["include/core2/1E6A190.h:BaUnknown20"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1E6A190.h; owner core2/1E6A190.c."
+
+[[type]]
+name = "Unkfunc800BCE84"
+naming = "provisional"
+module = "bt_input::mapping"
+kind = "struct"
+size = "unknown"
+origin = ["include/core2/1E965B0.h:unkfunc_800BCE84"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1E965B0.h; owner core2/1E965B0.c."
+
+[[type]]
+name = "Unk800C7A68"
+naming = "provisional"
+module = "bt_core::math"
+kind = "struct"
+size = 0x18
+origin = ["include/core2/1EA1270.h:Unk800C7A68"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1EA1270.h; owner core2/1EA1270.c."
+
+[[type]]
+name = "ImageStruct"
+naming = "provisional"
+module = "bt_assets::cache"
+kind = "struct"
+size = 0xC
+origin = ["include/core2/1EAF950.h:ImageStruct"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1EAF950.h; owner core2/1EAF950.c."
+
+[[type]]
+name = "Unkfunc800E09602"
+naming = "provisional"
+module = "bt_render::model"
+kind = "struct"
+size = 0x14
+origin = ["include/core2/1EBA250.h:Unkfunc_800E0960_2"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1EBA250.h; owner core2/1EBA250.c."
+
+[[type]]
+name = "Unkfunc800E09601"
+naming = "provisional"
+module = "bt_render::model"
+kind = "struct"
+size = 0x20
+origin = ["include/core2/1EBA250.h:Unkfunc_800E0960_1"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1EBA250.h; owner core2/1EBA250.c."
+
+[[type]]
+name = "Vec3s32"
+naming = "provisional"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0xC
+origin = ["include/core2/1EDB4D0.h:Vec3s32"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/1EDB4D0.h; owner core2/1EDB4D0.c."
+
+[[type]]
+name = "AnimCtrl"
+naming = "provisional"
+module = "bt_render::animation"
+kind = "struct"
+size = 0x1
+origin = ["include/core2/anctrl.h:AnimCtrl"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in core2/anctrl.h; owner core2/anctrl.c."
+
+[[type]]
+name = "FreeListElement"
+naming = "provisional"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["include/freelist.h:FreeListElement"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in freelist.h; owner by content of the header."
+
+[[type]]
+name = "FreeList"
+naming = "provisional"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["include/freelist.h:FreeList"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in freelist.h; owner by content of the header."
+
+[[type]]
+name = "OptionState"
+naming = "provisional"
+module = "bt_game::subsystems::ui::option_menu"
+kind = "struct"
+size = 0x260
+origin = ["include/gc/newoption.h:OptionState"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newoption.h; owner overlays/gc/newoption.c."
+
+[[type]]
+name = "PauseState"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x290
+origin = ["include/gc/newpause.h:PauseState"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "InventoryDisplay"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x4
+origin = ["include/gc/newpause.h:InventoryDisplay"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "TotalsFlags"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x4
+origin = ["include/gc/newpause.h:TotalsFlags"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "ItemCountDisplay"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x6
+origin = ["include/gc/newpause.h:ItemCountDisplay"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "AbilityTracking"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x2
+origin = ["include/gc/newpause.h:AbilityTracking"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "Coords2D"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x8
+origin = ["include/gc/newpause.h:Coords2D"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "PauseOptionEntry"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x6
+origin = ["include/gc/newpause.h:Option"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "PauseOption"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x8
+origin = ["include/gc/newpause.h:PauseOption"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "MemorySetupStruct"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x4
+origin = ["include/gc/newpause.h:MemorySetupStruct"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "Unk80802190"
+naming = "provisional"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = 0x6
+origin = ["include/gc/newpause.h:unk80802190"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in gc/newpause.h; owner overlays/gc/newpause.c."
+
+[[type]]
+name = "HeapHeader"
+naming = "provisional"
+module = "bt_core::memory"
+kind = "struct"
+size = 0x10
+origin = ["include/memory.h:HeapHeader"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in memory.h; owner by content of the header."
+
+[[type]]
+name = "EmptyHeapBlock"
+naming = "provisional"
+module = "bt_core::memory"
+kind = "struct"
+size = 0x20
+origin = ["include/memory.h:EmptyHeapBlock"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in memory.h; owner by content of the header."
+
+[[type]]
+name = "OverlayFields"
+naming = "provisional"
+module = "bt_platform::overlay"
+kind = "struct"
+size = 0x28
+origin = ["include/overlays.h:OverlayFields"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in overlays.h; owner by content of the header."
+
+[[type]]
+name = "OverlayHeader"
+naming = "provisional"
+module = "bt_platform::overlay"
+kind = "struct"
+size = 0x10
+origin = ["include/overlays.h:OverlayHeader"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in overlays.h; owner by content of the header."
+
+[[type]]
+name = "Overlay"
+naming = "provisional"
+module = "bt_platform::overlay"
+kind = "struct"
+size = 0x39
+origin = ["include/overlays.h:Overlay"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in overlays.h; owner by content of the header."
+
+[[type]]
+name = "SubaddiedialogUnkStruct0"
+naming = "provisional"
+module = "bt_game::actors::framework::kit::talk"
+kind = "struct"
+size = 0x19
+origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct0"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/baddiedialog.h; owner overlays/su/baddie/dialog.c."
+
+[[type]]
+name = "SubaddiedialogUnkStruct1"
+naming = "provisional"
+module = "bt_game::actors::framework::kit::talk"
+kind = "struct"
+size = 0x8
+origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct1"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/baddiedialog.h; owner overlays/su/baddie/dialog.c."
+
+[[type]]
+name = "SubaddiedialogUnkStruct2"
+naming = "provisional"
+module = "bt_game::actors::framework::kit::talk"
+kind = "struct"
+size = 0xF
+origin = ["include/su/baddiedialog.h:subaddiedialog_UnkStruct2"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/baddiedialog.h; owner overlays/su/baddie/dialog.c."
+
+[[type]]
+name = "JiggyData"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::jiggywiggy_challenge"
+kind = "struct"
+size = 0x18
+origin = ["include/su/jiggy.h:JiggyData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/jiggy.h; owner overlays/su/jiggy.c."
+
+[[type]]
+name = "MoleActorData"
+naming = "provisional"
+module = "bt_game::actors::npc::jamjars"
+kind = "struct"
+size = 0x20
+origin = ["include/su/mole.h:MoleActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/mole.h; owner overlays/su/mole.c."
+
+[[type]]
+name = "MoveData"
+naming = "provisional"
+module = "bt_game::actors::npc::jamjars"
+kind = "struct"
+size = 0x16
+origin = ["include/su/mole.h:MoveData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/mole.h; owner overlays/su/mole.c."
+
+[[type]]
+name = "SplineMemory"
+naming = "provisional"
+module = "bt_game::subsystems::paths::timed_spline"
+kind = "struct"
+size = 0x55
+origin = ["include/su/splinet.h:SplineMemory"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in su/splinet.h; owner overlays/su/splinet.c."
+
+[[type]]
+name = "Vector"
+naming = "provisional"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["include/vector.h:Vector"]
+source = "decomp"
+confidence = "low"
+summary = "Automatic entry: defined in vector.h; owner by content of the header."
+
+[[type]]
+name = "BaBeeSub0"
+naming = "provisional"
+module = "bt_game::actors::transformations::bee"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ba/bee.h:BaBeeSub0"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/bee.h; owner overlays/ba/bee.c."
+
+[[type]]
+name = "BaData1"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine::form_data"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ba/data.h:BaData_1"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/data.h; owner overlays/ba/data.c."
+
+[[type]]
+name = "BaData5"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine::form_data"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ba/data.h:BaData_5"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/data.h; owner overlays/ba/data.c."
+
+[[type]]
+name = "BaData4"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine::form_data"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ba/data.h:BaData_4"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/data.h; owner overlays/ba/data.c."
+
+[[type]]
+name = "BaData3"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine::form_data"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/ba/data.h:BaData_3"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/data.h; owner overlays/ba/data.c."
+
+[[type]]
+name = "BaData2"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine::form_data"
+kind = "struct"
+size = 0x6
+origin = ["src/overlays/ba/data.h:BaData_2"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/data.h; owner overlays/ba/data.c."
+
+[[type]]
+name = "BaUnknownC"
+naming = "provisional"
+module = "bt_game::actors::player::lifecycle"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/ba/playerstate.h:BaUnknownC"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/playerstate.h; owner core2/1ECD170.c."
+
+[[type]]
+name = "BaStateTimer"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine"
+kind = "struct"
+size = 0x9
+origin = ["src/overlays/ba/statetimer.h:BaStateTimer"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/statetimer.h; owner core2/bastatetimer.c."
+
+[[type]]
+name = "BaStickZone"
+naming = "provisional"
+module = "bt_game::actors::player::input"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ba/stick.h:BaStickZone"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ba/stick.h; owner core2/bastick.c."
+
+[[type]]
+name = "BsKazFly"
+naming = "provisional"
+module = "bt_game::actors::player::states::kazooie::fly"
+kind = "struct"
+size = 0x1D
+origin = ["src/overlays/bs/kaz/fly.h:BsKazFly"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/bs/kaz/fly.h; owner overlays/bs/kaz/fly.c."
+
+[[type]]
+name = "ClockworkActorData"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/ch/clockworkmouse.h:ClockworkActorData"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ch/clockworkmouse.h; owner overlays/ch/clockworkmouse.c."
+
+[[type]]
+name = "Unk80803CD8"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/ch/clockworkmouse.h:Unk80803CD8"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ch/clockworkmouse.h; owner overlays/ch/clockworkmouse.c."
+
+[[type]]
+name = "Unk80803E08"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/ch/clockworkmouse.h:Unk80803E08"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ch/clockworkmouse.h; owner overlays/ch/clockworkmouse.c."
+
+[[type]]
+name = "Unk80100094"
+naming = "provisional"
+module = "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland"
+kind = "struct"
+size = 0x118
+origin = ["src/overlays/ch/clockworkmouse.h:Unk80100094"]
+source = "decomp"
+confidence = "medium"
+summary = "Automatic entry: defined in src/overlays/ch/clockworkmouse.h; owner overlays/ch/clockworkmouse.c."
+
+[[enum]]
+name = "BsScriptType"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine"
+origin = "include/bs.h:BsScriptType"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in bs.h; owner by content of the header. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "ButtonId"
+naming = "provisional"
+module = "bt_input::controller"
+origin = "include/buttons.h:ButtonId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in buttons.h; owner by content of the header. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "AllowedTransformation"
+naming = "provisional"
+module = "bt_game::actors::player::api"
+origin = "include/core2/1ECE0B0.h:AllowedTransformation"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in core2/1ECE0B0.h; owner core2/1ECE0B0.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "RSPSegmentId"
+naming = "provisional"
+module = "bt_render::gfx"
+origin = "include/gfx.h:RSPSegmentId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in gfx.h; owner by content of the header. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "JiggyId"
+naming = "provisional"
+module = "bt_game::collectibles::jiggy"
+origin = "include/jiggies.h:JiggyId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in jiggies.h; owner by content of the header. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "HeapBlockState"
+naming = "provisional"
+module = "bt_core::memory"
+origin = "include/memory.h:HeapBlockState"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in memory.h; owner by content of the header. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BaAnimUpdateType"
+naming = "provisional"
+module = "bt_game::actors::player::appearance"
+origin = "src/overlays/ba/anim.h:BaAnimUpdateType"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/anim.h; owner core2/baanim.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "AssetId"
+naming = "provisional"
+module = "bt_game::actors::player::states"
+origin = "src/overlays/ba/assets.h:AssetId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/assets.h; owner by content of the header. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BaBackpackState"
+naming = "provisional"
+module = "bt_game::actors::player::appearance::backpack"
+origin = "src/overlays/ba/backpack.h:BaBackpackState"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/backpack.h; owner overlays/ba/ckpack.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BaFlagId"
+naming = "provisional"
+module = "bt_game::actors::player::lifecycle"
+origin = "src/overlays/ba/flag.h:BaFlagId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/flag.h; owner core2/baflag.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BaInputId"
+naming = "provisional"
+module = "bt_game::actors::player::input"
+origin = "src/overlays/ba/input.h:BaInputId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/input.h; owner core2/bainput.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BaPhysicsType"
+naming = "provisional"
+module = "bt_game::actors::player::movement"
+origin = "src/overlays/ba/physics.h:BaPhysicsType"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/physics.h; owner core2/baphysics.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BaStateTimerId"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine"
+origin = "src/overlays/ba/statetimer.h:BaStateTimerId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/statetimer.h; owner core2/bastatetimer.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BsStickZoneId"
+naming = "provisional"
+module = "bt_game::actors::player::input"
+origin = "src/overlays/ba/stick.h:BsStickZoneId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/stick.h; owner core2/bastick.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "YawType"
+naming = "provisional"
+module = "bt_game::actors::player::movement"
+origin = "src/overlays/ba/yaw.h:YawType"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/ba/yaw.h; owner core2/yaw.c. Representation to be narrowed when the enum is ported."
+
+[[enum]]
+name = "BanjoStateId"
+naming = "provisional"
+module = "bt_game::actors::player::state_machine"
+origin = "src/overlays/bs/state.h:BanjoStateId"
+repr = "u32"
+values = "header"
+note = "Automatic entry: defined in src/overlays/bs/state.h; owner core2/1E77A20.c. Representation to be narrowed when the enum is ported."

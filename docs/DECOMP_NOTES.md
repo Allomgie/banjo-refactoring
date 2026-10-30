@@ -22,6 +22,7 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `include/common.h` | `Actor`, word at +0x7C | Declares a 1-bit field `unk7C_28` at bit 28, but `func_8010038C` reads bits 16–31 of the same word as one 16-bit activity radius (`LocalActor.radius` in `core2/1ED8C80.c`). One of the two declarations is wrong | type catalogue, 2026-10-30 |
 | `include/common.h` | `Actor`, bits 16–17 of the word at +0x78 | Declared as two 1-bit fields `unk79_1`/`unk79_0`, but the update loop reads them as one 2-bit fade value (`ActorFF62C.local_6`) | type catalogue, 2026-10-30 |
 | `include/maps.h` | `map_e` 0xC9–0xCE | All six ids are named `MT_KICKBALL_3`; 0xCB is the GGM Crushing Shed (`overlays/ch/crusherboulder.c`). The others still need checking | ARCHITECTURE §4.10, still present at fork-main 2f2f9ae |
+| `include/common.h` | `Unk80132ED0` | This is the map marker (the pool of 200 markers at `D_80132ED0`, `core2/1EC4CC0.c`) and the type of `Actor`+0x0, but it carries only an address name. At the same time two unrelated local structs are called `ActorMarker` (`core2/1EA1DA0.c`, 2 bytes; `overlays/ba/shoes.c`), which invites confusing them | type catalogue, 2026-10-30 |
 | `src/overlays/ba/playerstate.h` | `PlayerState` +0x188 | Typed as `bs_kazfly_s *`, but it is the scratch block shared by the states of one family (`ba/statemem`, ARCHITECTURE §4.13); Kazooie flight is one of its users | type catalogue, 2026-10-30 |
 
 The trial translations were quick and not checked against the assembly; each
