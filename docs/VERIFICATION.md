@@ -103,15 +103,33 @@ Without it, the oracle tests are skipped and pass.
 **Image.** Every allocated section inside the 4 MB of RDRAM is loaded at its
 link address, except the boot code, whose place the buffers take after boot.
 Symbols come from the ELF, and the TU of each function from the `.text`
-lines of the map. Overlays are not loaded yet; they share the link window
-at `0x80800000`, so one overlay at a time will be mapped there.
+lines of the map.
+
+**Overlays** (infrastructure step I4). All overlays are linked to one
+window at `0x80800000`; the game copies one to the heap and relocates it.
+The runner instead loads the overlay a specification names (`overlay`, §4)
+at its link address, where its code needs no relocation: its section and
+its bss, without the header the linker places after the previous overlay.
+The image then sees the resident symbols and only that overlay's, so equal
+names in two overlays cannot be confused, and the map assigns the
+overlay's functions to its TU. 128 KB of the window are mapped (the largest
+overlay of the build ends below 64 KB); without an overlay, the window is
+unmapped, as beyond RDRAM. One difference stays: past the overlay's own
+data the console has the rest of the heap, the runner zeroes up to the end
+of the window and unmapped memory after it. Input ranges therefore keep
+reads inside the overlay. Pointers to the
+overlay's data are its link addresses on the original side; where a
+function returns or stores one, the specification compares it as a
+reference, like any pointer (§6).
 
 **Memory and addresses.** RDRAM is mapped at physical 0 and reached through
 KSEG0 and KSEG1. The CPU runs in kernel mode with Status.ERL and EXL clear,
 so KUSEG goes through the TLB. The TLB is empty, as the game's code expects
 no mapping there, so a NULL pointer raises a TLB exception as on the
 console and the call ends as `BadAddress`. A separate runner region outside
-RDRAM holds the stack and the return sentinel.
+RDRAM holds the stack and the return sentinel. RDRAM, the overlay window
+(when an overlay is loaded) and the runner region are the only memory
+mapped; the reset tracks all three by pages.
 
 **CPU state.** All registers zero, FCSR as libultra sets it for every thread
 (FS | EV).
@@ -259,6 +277,10 @@ traps = "float_to_int"
 notes = "..."
 ```
 
+- `overlay` names the overlay of a TU in `src/overlays`, by its section in
+  the ELF, which is also the suffix of its `func_` names: `overlay =
+  "glhittableDll"` for `overlays/gl/hittableDll.c`. The runner loads it at
+  its link address (§3).
 - `state` lists every global the functions read or write. Every case sets
   all of them (random or special values) and compares all of them
   afterwards, so an unintended write is caught too.

@@ -46,7 +46,8 @@ SCALARS = {
 ACCESSOR = {"u32": "as_u32()", "i32": "as_i32()", "f32": "as_f32()"}
 VALUE = {"u32": "U32", "i32": "I32", "u16": "U16", "i16": "I16", "u8": "U8", "i8": "I8",
          "f32": "F32", "bool": "Bool", "ptr": "Ptr"}
-GLOBAL = re.compile(r"\bD_[0-9A-F]{8}\b")
+# An overlay's globals carry its name: D_80800530_glhittableDll.
+GLOBAL = re.compile(r"\bD_[0-9A-F]{8}(?:_(?!\w*_t\b)[A-Za-z]\w*)?\b")
 CALL = re.compile(r"\b(func_[0-9A-F]{8}|[a-z][A-Za-z0-9_]*)\s*\(")
 KEYWORDS = {"if", "while", "for", "switch", "return", "sizeof", "do"}
 
@@ -124,6 +125,9 @@ def skeleton(module, checkout):
                 functions.append((name, sig, body))
                 globals_used |= set(GLOBAL.findall(body))
     own = {name for name, _, _ in functions}
+    # An overlay's func_ names end in its section name (func_80800000_bsbansack).
+    overlays = {m.group(1) for name in own if (m := re.match(r"func_8080[0-9A-F]{4}_(\w+)$", name))}
+    in_overlay = any(t.startswith("overlays/") for t in tus)
 
     layouts, out = {}, []
     out += [
@@ -134,6 +138,13 @@ def skeleton(module, checkout):
         "",
         f"module = {toml_str(module)}",
         f"tu = {toml_str(', '.join(dict.fromkeys(tus)))}",
+    ]
+    if in_overlay and len(overlays) == 1:
+        out.append(f"overlay = {toml_str(overlays.pop())}")
+    elif in_overlay:
+        out += ["# TODO: the overlay's section name in the ELF (the suffix of its func_ names).",
+                'overlay = "TODO"']
+    out += [
         '# TODO: "snapshot" or another kind of verification_kinds (R-6.5).',
         'verification = "TODO"',
         '# TODO: "tu" (callees run for real, the default of R-7.4) or "function"',

@@ -25,7 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SIGNATURE = re.compile(r"^(?P<ret>[A-Za-z_][\w\s\*]*?)\s*\b(?P<name>func_[0-9A-F]{8}|[a-z]\w*)\s*\((?P<params>[^)]*)\)\s*$")
-GLOBAL = re.compile(r"\bD_[0-9A-F]{8}\b")
+# An overlay's globals carry its name: D_80800530_glhittableDll.
+GLOBAL = re.compile(r"\bD_[0-9A-F]{8}(?:_(?!\w*_t\b)[A-Za-z]\w*)?\b")
 TYPE_IN_SIG = re.compile(r"\b([A-Z]\w+)\s*\*")
 
 
