@@ -27,6 +27,7 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 | [`docs/PORTING_GUIDE.md`](docs/PORTING_GUIDE.md) | Draft work instructions for porting one Rust module, for people and AI agents: unit of work, patterns per module family, translation pitfalls, findings report, open points |
 | [`docs/DECOMP_NOTES.md`](docs/DECOMP_NOTES.md) | Places where the decompiled C matches but misleads (names, types, struct views), collected for the decomp author |
 | [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md) | Every intended difference from the original: bugs reproduced or fixed as options, cut content, ROM-dependent values |
+| [`docs/ROM_CONTENT_EXCEPTIONS.md`](docs/ROM_CONTENT_EXCEPTIONS.md) | Register of the few initialised values written as code because they follow from a public standard (R-1.10a), each approved by the author |
 | [`docs/TU_MAP.md`](docs/TU_MAP.md) | Every TU of `boot`, `core1` and `core2` and the Rust module it goes to (generated) |
 | [`docs/TU_MAP_OVERLAYS.md`](docs/TU_MAP_OVERLAYS.md) | The same for the 851 overlay TUs, by module and by world, with one page per overlay group (generated) |
 | [`mapping/core.toml`](mapping/core.toml), [`mapping/overlays.toml`](mapping/overlays.toml) | The mappings as data: the source for the TU maps |

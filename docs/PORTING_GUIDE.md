@@ -72,9 +72,12 @@ segments and TU boundaries of the original do not shape the Rust tree
 
 A module is ready to port when:
 
-- every TU part that feeds it has a *confirmed* `verification` kind; a kind with
-  `verification_source = "auto"` must be confirmed first
-  ([R-6.5](RULES.md#6-provenance-and-documentation));
+- every TU part that feeds it has a *confirmed* `verification` kind. A kind
+  with `verification_source = "auto"` is confirmed or changed by you, the
+  porter: remove `verification_source`, and give the reason in the findings
+  report; the author accepts it in the review
+  ([R-6.5](RULES.md#6-provenance-and-documentation)). A TU with global state
+  is never `pure`, whatever its module suggests;
 - the modules it depends on, and the base libraries of its family, are ported
   ([R-8.1](RULES.md#8-way-of-working));
 - the meaning of its functions is clear enough to name them. Unknown callees
@@ -302,6 +305,15 @@ The C source decides ([R-1.10](RULES.md#1-legal-boundary-the-rom)):
   ([R-1.1](RULES.md#1-legal-boundary-the-rom), [R-4.8](RULES.md#4-rust-code)).
 - Where the original used a table, the port keeps a table (data-driven, not
   hard-coded logic; [R-8.4](RULES.md#8-way-of-working)).
+- **The one exception** ([R-1.10a](RULES.md#1-legal-boundary-the-rom)):
+  initialised data whose value follows completely from a public standard
+  (an IEEE 754 bit pattern, the mask of a standard field) and carries no game
+  content. You do not decide this yourself. Propose the case in the findings
+  report (category Q) and add it to
+  [`ROM_CONTENT_EXCEPTIONS.md`](ROM_CONTENT_EXCEPTIONS.md) as *proposed*;
+  port it as ROM content until the author has approved it. Once it is
+  approved, derive the value from the standard in code, with
+  `#[doc(alias)]` of the original symbol.
 - Never copy data values from the decomp's data files into Rust code or tests.
   Tests that need ROM content read the developer's ROM
   ([R-1.6](RULES.md#1-legal-boundary-the-rom)). Allowed are offsets, sizes and
@@ -370,10 +382,10 @@ A stop is a normal result. It goes into the report as category Q.
 | # | Point | State |
 |---|---|---|
 | O-1 | Unknown callees vs. R-5.1 | **Decided:** placeholders while `in_progress`, none in `ported` code (R-5.1) |
-| O-2 | Code constants vs. data tables | **Decided:** the C source decides (R-1.10) |
+| O-2 | Code constants vs. data tables | **Decided:** the C source decides (R-1.10); narrow exceptions for values from a public standard, each approved by the author (R-1.10a, 2026-11-04) |
 | O-3 | Framework conventions: actor ids, access to `World` from callbacks, the actor-kind trait, iteration while actors spawn or are deleted | **Open.** Baseline: ARCHITECTURE §4.3. Decided by a small framework spike once the type catalogue covers `Actor`; the result goes into the decision log |
-| O-4 | Shared skeleton: a crate skeleton with the shared types (`Vec3`, ids, `World` stub), so that ports do not invent their own | **Agreed:** built together with the first runner spike; not done yet |
-| O-5 | Agent pipeline: prompts and scripts in `tools/porting_pipeline/`, batching, the review step | **Open**, decided when porting starts. Candidate from the author: agents along the architecture (one per module or Rust function, not per decomp TU), a cheaper model drafts first, then the drafts are refined; gate and review keep the quality |
+| O-4 | Shared skeleton: a crate skeleton with the shared types (`Vec3`, ids, `World` stub), so that ports do not invent their own | **Partly done (2026-11-04):** the Cargo workspace with the ten crates of R-3.2 exists; the shared types follow with S5 (framework spike) |
+| O-5 | Agent pipeline: prompts and scripts in `tools/porting_pipeline/`, batching, the review step | **Partly decided (2026-11-04):** a fleet of Sonnet agents along the architecture, worked through in stages; no separate draft model (in the RNG port, writing the Rust code was the smallest cost, so cheap drafts would save little). Open: prompts, batch size, review step |
 | O-6 | Collecting reports | **Decided:** one report per module under `reports/porting/`; category D findings are collected in `DECOMP_NOTES.md` |
 | O-7 | `verification` field in the mapping | **Done:** every TU has a `verification` kind, first suggested automatically (`verification_source = "auto"`) |
 | O-8 | Status per TU vs. per module | **Open.** Status lives on the TU entry, but the unit of work is the module. For now a split TU is `ported` only when all its modules are; a status per `[[tu.target]]` would be more precise |

@@ -75,6 +75,21 @@ project) keeps its own rules.
   section. What it declares as initialised data (global variables, arrays and
   tables with initial values) is ROM content: it is read from the ROM at run
   time, however small it is (R-1.1, R-4.8).
+- **R-1.10a** Narrow exception to R-1.10, case by case. Initialised data may be
+  written as code only if all of these hold:
+  - its value follows completely from a public standard, such as an IEEE 754
+    bit pattern or the mask of a field of a standard format, so it can be
+    known without the ROM;
+  - it carries no game content;
+  - the author has approved this case.
+
+  Tables, arrays, strings, coordinates, ids and tuning values never qualify,
+  however small. In the code the value is derived from the standard (for
+  example `1.0f32.to_bits()`), never copied from the decomp as a number, and
+  the item carries `#[doc(alias)]` with the original symbol. Every case is
+  listed in [`docs/ROM_CONTENT_EXCEPTIONS.md`](ROM_CONTENT_EXCEPTIONS.md) with
+  its reason and the date of approval. Until it is approved, the data is ROM
+  content.
 
 ## 2. Source of truth
 
@@ -220,7 +235,9 @@ project) keeps its own rules.
   `command_list`, `manual`, `none`; see
   [`docs/VERIFICATION.md`](VERIFICATION.md#5-verification-kinds-per-tu)). An
   automatically suggested kind (`verification_source = "auto"`) must be
-  confirmed before the TU's status becomes `in_progress`.
+  confirmed before the TU's status becomes `in_progress`. The porter confirms
+  or changes it and gives the reason in the findings report; the author
+  accepts it in the review of the port.
 - **R-6.6** Architecture decisions that are hard to undo (crate split,
   rendering approach, actor model) are recorded as short entries in
   [`docs/ARCHITECTURE.md`](ARCHITECTURE.md#decision-log).
@@ -285,3 +302,4 @@ How verification works in detail is described in
 | 2026-10-21 | Proposed: R-1.9 (no assembly and no decompiled C in the repository; short quotes in documents only where needed). Until now this was only a working agreement and was wrongly cited as R-1.1, which covers ROM data. |
 | 2026-10-22 | Accepted by the author (no longer marked *proposed*): R-1.9, the addition to R-2.3, R-2.5, R-4.5, R-4.5a, R-4.5b, R-4.10, R-4.11, R-5.4, R-6.5 and R-7.5. R-7.4 stays proposed. |
 | 2026-10-22 | R-5.1: placeholder names (`unknown_<address or offset>` with a `TODO`) are allowed while a module is `in_progress`, never in `ported` code (porting guide O-1). New R-1.10: the C source decides what is code and what is ROM content (porting guide O-2). Both accepted. |
+| 2026-11-04 | New R-1.10a: narrow, case-by-case exception for initialised data whose value follows from a public standard (IEEE 754 and the like); each case needs the author's approval and is listed in `docs/ROM_CONTENT_EXCEPTIONS.md`. R-6.5: the porter confirms or changes an automatic verification kind, with the reason in the findings report; the author accepts it in the review. Both decided by the author after the RNG port. |
