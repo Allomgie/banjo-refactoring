@@ -287,7 +287,10 @@ notes = "..."
 - `state` lists every global the functions read or write. Every case sets
   all of them (random or special values) and compares all of them
   afterwards, so an unintended write is caught too. A word is a scalar
-  (`type`), or a block of structs that starts at the global (I10):
+  (`type`, read and written with the size of its type, with an optional
+  `range` for its random values), or a block of structs that starts at the
+  global (I10). A global may also be an absolute symbol of the linker
+  script:
 
   ```toml
   [[state]]
