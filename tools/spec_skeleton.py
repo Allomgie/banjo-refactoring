@@ -160,7 +160,8 @@ def skeleton(module, checkout, tus=(), rust_module=None):
     ]
     for g in sorted(globals_used):
         out += [
-            "# TODO: a [[state]] word of the module, or a [[rom]] word read from the build.",
+            "# TODO: a [[state]] word (`type`), a block of structs (`layout`, `count`),",
+            "# or a [[rom]] word read from the build.",
             "[[state]]",
             'name = "TODO"',
             f'global = "{g}"',

@@ -154,7 +154,10 @@ random. A pointer field is NULL, or refers to another object of the case,
 built from its own layout. Pointers inside structs, and pointers a function
 returns, are compared as what they refer to ("object k at offset o"),
 never as addresses (§6). After the call the whole byte image of every
-object is compared.
+object is compared. A global that is an array of structs, such as the
+state of the four controller pads, is a block state word (infrastructure
+step I10): an object of `count` structs of a layout, placed at the
+global's own address instead of the test arena, and compared the same way.
 
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
@@ -283,7 +286,21 @@ notes = "..."
   its link address (§3).
 - `state` lists every global the functions read or write. Every case sets
   all of them (random or special values) and compares all of them
-  afterwards, so an unintended write is caught too.
+  afterwards, so an unintended write is caught too. A word is a scalar
+  (`type`), or a block of structs that starts at the global (I10):
+
+  ```toml
+  [[state]]
+  name = "holds"
+  global = "D_800799E0"
+  layout = "HoldFrames"   # a [[layout]] of the file
+  count = 4               # structs in the block, default 1
+  ```
+
+  A block is generated from its layout like a struct input and compared as
+  a byte image. In the adapter its slot in the state words holds a
+  reference to its object (`harness::state_block`). Fuzz campaigns over
+  blocks are not supported yet.
 - `rom` names ROM content by its symbol, never by its value (R-1.1). The
   harness reads it from the developer's build.
 - `inputs` describe what the generators produce. Ranges are `"any"` or
