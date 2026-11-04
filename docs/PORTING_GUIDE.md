@@ -67,6 +67,16 @@ segments and TU boundaries of the original do not shape the Rust tree
   ([R-6.3](RULES.md#6-provenance-and-documentation)). A TU whose functions go
   to several modules is `in_progress` until the last of those modules is
   ported, and `ported` only then (see O-8).
+- **Functions that cannot be ported yet.** A function whose callee has no
+  Rust counterpart yet (porting goes bottom-up, and callees run for real,
+  [R-7.4](RULES.md#7-verification)), or that needs an infrastructure step or
+  a decision that does not exist yet, is left out. It gets an entry in
+  `mapping/deferred.toml` in the same commit: the functions, what they wait
+  for, where that is, the wave that ports them at the latest, and why.
+  `python3 tools/check_mapping.py deferred` lists the entries that are
+  ready; with `--wave <n>` it fails while one of that wave is left, so a
+  wave cannot close over a forgotten function. Do not stub a callee to get
+  around this: stubs are for hardware, OS and architecture interfaces only.
 
 ## 2. Before you start
 
@@ -176,6 +186,9 @@ The code itself:
   large is split into submodules of its own. Files follow the 2018 layout
   (`player.rs` next to the directory `player/`), without `mod.rs`.
   `python3 tools/check_mapping.py tree` checks the tree against the mapping;
+- every function of the module is ported or has an entry in
+  `mapping/deferred.toml`, and `python3 tools/check_mapping.py deferred`
+  passes ([section 1](#1-the-unit-of-work-one-rust-module));
 - `python3 tools/lint_port.py` passes: it flags placeholder names, long literal
   runs that look like copied data, `unsafe`, `f64`, `mul_add`, `HashMap`
   iteration and bare float-to-int casts. A line may opt out of one check with
@@ -293,6 +306,11 @@ lists it as an assumption (category A) until it is checked.
 
 Anti-tamper *results* the game uses are never dropped; they are computed
 ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
+
+**Functions without a caller** are not dropped either. They are ported and
+verified like the others, and their doc comment ends with "No caller in the
+game (decomp `<commit>`)", so a later clean-up can find them. The findings
+report lists them.
 
 ### 6.7 Merging and simplifying
 

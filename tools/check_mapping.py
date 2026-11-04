@@ -6,6 +6,7 @@ Usage:
     python3 tools/check_mapping.py decomp <checkout>   compare TUs and functions with a decomp checkout
     python3 tools/check_mapping.py diff <rev>          list every field that differs from git revision <rev>
     python3 tools/check_mapping.py tree                the Rust module files in crates/ against the mapping
+    python3 tools/check_mapping.py deferred [--wave n] the register of deferred functions (mapping/deferred.toml)
 
 `coverage`, `decomp` and `tree` exit with status 1 when they find a gap. `decomp` reads the
 checkout only; function names come from the parser of tools/extract_facts.py plus the
@@ -217,10 +218,57 @@ def tree():
     return problems
 
 
+ALIAS = re.compile(r'#\[doc\(alias\s*(?:=\s*"([^"]+)"|\(([^)]*)\))\)\]')
+
+
+def ported_names():
+    """The original names that carry #[doc(alias)] somewhere in crates/."""
+    names = set()
+    for path in (ROOT / "crates").rglob("*.rs"):
+        for single, several in ALIAS.findall(path.read_text(encoding="utf-8")):
+            names.update([single] if single else re.findall(r'"([^"]+)"', several))
+    return names
+
+
+def deferred(wave=None):
+    """Checks mapping/deferred.toml; returns the number of problems."""
+    entries = tomllib.loads((ROOT / "mapping" / "deferred.toml").read_text(encoding="utf-8")).get("deferred", [])
+    tus = {tu["path"]: tu for name in MAPPINGS for tu in load(name)["tu"]}
+    ported = ported_names()
+    problems, ready = [], []
+    for e in entries:
+        where = f"{e['tu']} ({', '.join(e['functions'])})"
+        tu = tus.get(e["tu"])
+        if tu is None:
+            problems.append(f"{where}: no TU {e['tu']} in the mapping")
+            continue
+        all_listed = any(t["functions"] == "all" for t in tu["target"])
+        for f in e["functions"]:
+            if not all_listed and f not in listed(tu):
+                problems.append(f"{where}: {f} is not a function of the TU in the mapping")
+            if f in ported:
+                problems.append(f"{where}: {f} is ported now; remove it from the entry")
+        missing = [f for f in e["waits_for"] if f not in ported]
+        steps = e.get("waits_for_step", [])
+        if not missing:
+            ready.append(f"{where}: ready" + (f", once {', '.join(steps)} exists" if steps else ""))
+        if wave is not None and e["wave"] <= wave:
+            problems.append(f"{where}: deferred to wave {e['wave']} and still open")
+    for line in ready:
+        print("  ", line)
+    for line in problems:
+        print("  ", line)
+    print(f"deferred.toml: {len(entries)} entries, {sum(len(e['functions']) for e in entries)} functions, "
+          f"{len(ready)} ready, {len(problems)} problems")
+    return len(problems)
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["coverage"]:
         sys.exit(1 if coverage() else 0)
+    if args[:1] == ["deferred"] and len(args) in (1, 3) and (len(args) == 1 or args[1] == "--wave"):
+        sys.exit(1 if deferred(int(args[2]) if len(args) == 3 else None) else 0)
     if args[:1] == ["decomp"] and len(args) == 2:
         sys.exit(1 if decomp(args[1]) else 0)
     if args[:1] == ["tree"]:

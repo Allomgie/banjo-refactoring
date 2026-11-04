@@ -1,0 +1,23 @@
+# Functions whose port waits for something else (porting guide §1).
+#
+# A port leaves out a function of its module only when the function cannot be
+# ported yet: a callee that has no Rust counterpart, an infrastructure step
+# that does not exist, or an open decision of the author. Each such case gets
+# an entry here in the same commit as the port, so that nothing is forgotten
+# between the waves.
+#
+# Fields:
+#   module      the Rust module the functions belong to
+#   tu          the TU they come from
+#   functions   the original names of the functions left out
+#   waits_for   original names of the functions they need; an entry is ready
+#               when every one of them carries #[doc(alias)] in crates/
+#   waits_for_step  infrastructure steps or decisions they need (optional),
+#               such as "I6"; these are checked by hand
+#   where       where the missing pieces are
+#   wave        the wave that ports them at the latest
+#   reason      why, in a sentence
+#
+# `python3 tools/check_mapping.py deferred` checks the entries against the
+# mapping and the crates and lists the ready ones. With `--wave <n>` it fails
+# while an entry of wave n or earlier is left, which is part of closing a wave.

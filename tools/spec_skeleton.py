@@ -3,12 +3,15 @@
 Rust module (verification §4, porting guide §5).
 
 Usage:
-    python3 tools/spec_skeleton.py <module> <checkout> [--adapter <file>]
+    python3 tools/spec_skeleton.py <module> <checkout> [--tu <path>]... [--as <submodule>] [--adapter <file>]
     python3 tools/spec_skeleton.py --check <spec>...
 
 The first form reads the signatures of the module's functions from a decomp
 checkout (as tools/dossier.py does) and writes
-verification/specs/<module path>.toml, which it never overwrites. Each
+verification/specs/<module path>.toml, which it never overwrites. For a
+submodule that ports part of a large module, --tu keeps only the parts from
+these TUs and --as names the submodule, which also names the file
+(`bt_core::math --tu core2/1ECA640.c --as bt_core::math::scalar`). Each
 function gets its original name, the spec types of its parameters and return
 value, and the callees it calls outside the module as a comment; each global
 the TUs use gets a [[state]] entry; each struct type in a signature gets a
@@ -34,7 +37,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dossier import functions_of, mapping_parts, source_path  # noqa: E402
+from dossier import functions_of, mapping_parts, source_path, take_as, take_tus  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCALARS = {
@@ -56,6 +59,8 @@ def spec_type(c_type, catalogue):
     """The spec type of a C parameter or return type, or a TODO."""
     c_type = re.sub(r"\b(const|volatile|struct|union)\b", "", c_type).strip()
     c_type = re.sub(r"\s+", " ", c_type)
+    if not c_type:
+        return "TODO(implicit int)"
     pointers = c_type.count("*")
     base = c_type.replace("*", "").strip()
     if base.startswith("enum "):
@@ -101,8 +106,8 @@ def toml_str(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def skeleton(module, checkout):
-    parts = mapping_parts(module)
+def skeleton(module, checkout, tus=(), rust_module=None):
+    parts = mapping_parts(module, tus)
     if not parts:
         sys.exit(f"no TU part targets {module}")
     types = tomllib.loads((ROOT / "mapping" / "types.toml").read_text(encoding="utf-8"))
@@ -136,7 +141,7 @@ def skeleton(module, checkout):
         "# `python3 tools/spec_skeleton.py --check` passes. Ranges and special",
         "# values come from the decompiled C and its callers (R-7.3).",
         "",
-        f"module = {toml_str(module)}",
+        f"module = {toml_str(rust_module or module)}",
         f"tu = {toml_str(', '.join(dict.fromkeys(tus)))}",
     ]
     if in_overlay and len(overlays) == 1:
@@ -275,6 +280,8 @@ def check(paths):
 
 def main():
     args = sys.argv[1:]
+    tus = take_tus(args)
+    name = take_as(args)
     if args[:1] == ["--check"] and len(args) > 1:
         check(args[1:])
     adapter_path = None
@@ -285,19 +292,20 @@ def main():
     if len(args) != 2:
         sys.exit(__doc__)
     module, checkout = args[0], Path(args[1]).resolve()
-    spec_rel = "verification/specs/" + module.replace("::", "/") + ".toml"
+    name = name or module
+    spec_rel = "verification/specs/" + name.replace("::", "/") + ".toml"
     spec_path = ROOT / spec_rel
     if spec_path.exists():
         sys.exit(f"{spec_rel} exists; the skeleton never overwrites a specification")
     if adapter_path and adapter_path.exists():
         sys.exit(f"{adapter_path} exists; the skeleton never overwrites an adapter")
-    text, functions = skeleton(module, checkout)
+    text, functions = skeleton(module, checkout, tus, name)
     spec_path.parent.mkdir(parents=True, exist_ok=True)
     spec_path.write_text(text, encoding="utf-8")
     print(f"wrote {spec_rel} ({len(functions)} functions)")
     if adapter_path:
         adapter_path.parent.mkdir(parents=True, exist_ok=True)
-        adapter_path.write_text(adapter(module, spec_rel, functions, text), encoding="utf-8")
+        adapter_path.write_text(adapter(name, spec_rel, functions, text), encoding="utf-8")
         print(f"wrote {adapter_path}")
 
 

@@ -52,6 +52,7 @@ python3 tools/check_mapping.py coverage             # every function in exactly 
 python3 tools/check_mapping.py decomp <checkout>    # TUs and functions against a decomp checkout
 python3 tools/check_mapping.py diff <rev>           # every field that changed since a git revision
 python3 tools/check_mapping.py tree                 # the Rust module files against the mapping
+python3 tools/check_mapping.py deferred             # functions left for later, and which are ready (--wave n: fail while one is open)
 python3 tools/lint_port.py                          # rules the compiler does not check (R-1.1, R-4.2, R-4.5a, R-5.1, ...)
 ```
 
