@@ -129,8 +129,14 @@ runner places them in a test arena in the runner region, outside the game's
 RDRAM, passes their addresses, and reads them back after the call. Both
 sides' arrays are compared, whether the function reads or writes them, and
 also when the call traps, so what was stored before a trap counts too.
-Passing structs, laid out through the type catalogue, is still to come
-(infrastructure step I2).
+Structs are passed the same way (infrastructure step I2). The
+specification describes their layout as far as the test needs it: the
+fields the function touches, with types and ranges; all other bytes are
+random. A pointer field is NULL, or refers to another object of the case,
+built from its own layout. Pointers inside structs, and pointers a function
+returns, are compared as what they refer to ("object k at offset o"),
+never as addresses (§6). After the call the whole byte image of every
+object is compared.
 
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
@@ -271,7 +277,22 @@ notes = "..."
 - The types are `u32`, `i32`, `u16`, `i16`, `u8`, `i8`, `f32` and `bool`,
   and arrays of them, written `"f32[3]"`, which the function receives as a
   pointer. Narrow integers are passed sign- or zero-extended, as o32 does.
-  Structs come with the type catalogue (I2, B-6).
+  A struct input is written `"<Layout>*"` and refers to a `[[layout]]` of
+  the file:
+
+  ```toml
+  [[layout]]
+  name = "Camera"
+  size = 0x9C
+  fields = [
+    { offset = 0x4C, type = "ptr", points_to = "Vec3" },
+    { offset = 0x7C, type = "u32", range = [0.0, 155.0] },
+  ]
+  ```
+
+  Fields are scalars, arrays or `ptr`. Ranges may bound integers too. A
+  function may return `"ptr"`. Struct state (B-6) starts from random values
+  per field. Fuzz campaigns over struct inputs are not supported yet.
 
 The Rust side is reached through an **adapter** per module (in the
 runner's `port_tests` crate). It builds the Rust state from the state words
