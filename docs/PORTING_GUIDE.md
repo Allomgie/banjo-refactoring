@@ -164,6 +164,10 @@ The code itself:
   large is split into submodules of its own. Files follow the 2018 layout
   (`player.rs` next to the directory `player/`), without `mod.rs`.
   `python3 tools/check_mapping.py tree` checks the tree against the mapping;
+- `python3 tools/lint_port.py` passes: it flags placeholder names, long literal
+  runs that look like copied data, `unsafe`, `f64`, `mul_add`, `HashMap`
+  iteration and bare float-to-int casts. A line may opt out of one check with
+  `// lint: allow(<check>) <reason>`;
 - replace the "nothing is ported here yet" note of the module's doc comment
   with what it does and what it ports ([R-6.2](RULES.md#6-provenance-and-documentation));
 - no `unsafe` in `bt_core`, `bt_render` and the game crates
