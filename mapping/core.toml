@@ -278,9 +278,8 @@ evidence = "osContInit/osContStartReadData/osContGetReadData/osSetEventMesg(OS_E
 merge_with = ["core1/1E2F380.c"]
 rust_notes = "Hold-counters, pressed/released masks and stick normalisation are pure logic: port them as an InputState struct updated from a backend pad snapshot. The joy thread, SI events and the SI mutex disappear (backend polling). Anti-tamper: the stick scale must be the constant 1/80 (0.0125), and the EEPROM-probe kill switch must be removed. Otherwise sticks or controller 0 silently break. Demo record/playback (_glrecord_entrypoint_0, func_800A9CAC) overrides the pad 0 data and belongs as an input source in the input layer."
 open_questions = "Meaning of D_80079B93 and D_80079D69 gating func_80015FA0 (START-hold query). func_80013B70 (atan2-like, asm) is outside this TU."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_input::controller"
@@ -327,9 +326,8 @@ evidence = "Music part: it uses func_80017810 (player struct from 1E2E730.c) and
 merge_with = ["core1/1E2E730.c", "core1/1E2D890.c"]
 rust_notes = "The rumble state machine (intensity, duration, duty-cycle period) is portable logic. The PFS/motor calls go to a backend rumble trait (SDL haptics, gamepad rumble), and the dedicated thread becomes a per-frame or per-VI tick. Float<->s32 fixed-point packing (x524288) exists only to pass floats through an int-argument callback queue: use closures or typed events. There is also an asm stub func_80017840 (1E2F380_head.inc), which is not ported."
 open_questions = "Whether the ramped player parameter (func_80017D74/func_80017EC0, rate = delta/(seconds*30)) is tempo or volume. The rumble envelope parameters (unkC/unk10/unk14/unk18) are inferred from usage."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::music"

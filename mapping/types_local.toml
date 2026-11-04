@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 357, anonymous = 187, canonical = 157, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2516, shared = 229 }
+counts = { alias = 365, anonymous = 187, canonical = 160, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2505, shared = 229 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -100,10 +100,10 @@ local = [
   { file = "src/core1/1E2C940.c", line = 47, name = "Struct8001592C_0", kind = "struct", size = 0xC, class = "shared", group = "1E2C940.c:Struct8001592C_0", module = "bt_platform::gfx_backend", split_tu = true, basis = "same layout in 2 TUs" },
   { file = "src/core1/1E2C940.c", line = 54, name = "Struct8001592C_1", kind = "struct", size = 0x10, class = "private", module = "bt_platform::gfx_backend", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E2C940.c", line = 66, name = "TileEntry", kind = "struct", size = 0x10, class = "private", module = "bt_platform::gfx_backend", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2D890.c", line = 9, name = "Struct80015E80", kind = "struct", size = 0x38, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2D890.c", line = 19, name = "Struct80016068", kind = "struct", size = 0x10, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2D890.c", line = 24, name = "ContPad1608C", kind = "struct", size = 0x5, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2D890.c", line = 30, name = "PadState1608C", kind = "struct", size = 0x10, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core1/1E2D890.c", line = 9, name = "Struct80015E80", kind = "struct", size = 0x38, class = "canonical", of = "HoldFrames", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2D890.c", line = 19, name = "Struct80016068", kind = "struct", size = 0x10, class = "alias", of = "PadState", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2D890.c", line = 24, name = "ContPad1608C", kind = "struct", size = 0x5, class = "alias", of = "PadData", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2D890.c", line = 30, name = "PadState1608C", kind = "struct", size = 0x10, class = "canonical", of = "PadState", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
   { file = "src/core1/1E2E730.c", line = 10, name = "Struct_9FA0", kind = "struct", size = 0x274, class = "private", module = "bt_audio::music", basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E2E730.c", line = 21, name = "Struct_AE58", kind = "struct", size = 0x1C, class = "private", module = "bt_audio::music", basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E2E730.c", line = 31, name = "Struct80016DF8", kind = "struct", size = 0x274, class = "private", module = "bt_audio::music", basis = "no evidence that it views a shared type" },
@@ -116,14 +116,14 @@ local = [
   { file = "src/core1/1E2F380.c", line = 14, name = "Wrapper178C4", kind = "struct", size = 0x4, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E2F380.c", line = 15, name = "Obj178C4", kind = "struct", size = 0x64, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E2F380.c", line = 18, name = "Struct17810", kind = "struct", size = 0x1C, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 24, name = "Struct80017FC0", kind = "struct", size = 0x84, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 26, name = "Struct8001817C", kind = "struct", size = 0x84, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 30, name = "Struct80018444Sub", kind = "struct", size = 0x84, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core1/1E2F380.c", line = 24, name = "Struct80017FC0", kind = "struct", size = 0x84, class = "canonical", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2F380.c", line = 26, name = "Struct8001817C", kind = "struct", size = 0x84, class = "alias", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2F380.c", line = 30, name = "Struct80018444Sub", kind = "struct", size = 0x84, class = "alias", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
   { file = "src/core1/1E2F380.c", line = 31, name = "Struct80018444", kind = "struct", size = 0x108, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 38, name = "Struct_8007B2D0_18634", kind = "struct", class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 39, name = "Struct8007B2D0", kind = "struct", class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 40, name = "Union8007B2D0", kind = "union", class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core1/1E2F380.c", line = 47, name = "Struct80018854", kind = "struct", size = 0x84, class = "private", module = "bt_input::controller", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core1/1E2F380.c", line = 38, name = "Struct_8007B2D0_18634", kind = "struct", class = "alias", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2F380.c", line = 39, name = "Struct8007B2D0", kind = "struct", class = "alias", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2F380.c", line = 40, name = "Union8007B2D0", kind = "union", class = "alias", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
+  { file = "src/core1/1E2F380.c", line = 47, name = "Struct80018854", kind = "struct", size = 0x84, class = "alias", of = "RumbleChannel", module = "bt_input::controller", split_tu = true, basis = "types.toml" },
   { file = "src/core1/1E2F380.c", line = 58, kind = "struct", size = 0x10, class = "anonymous", module = "bt_input::controller", split_tu = true, basis = "no name; part of another definition or a variable" },
   { file = "src/core1/1E2F380.c", line = 59, kind = "struct", size = 0x10, class = "anonymous", module = "bt_input::controller", split_tu = true, basis = "no name; part of another definition or a variable" },
   { file = "src/core1/1E31B40.c", line = 4, name = "OSPiInfo", kind = "struct", size = 0x8, class = "private", module = "bt_platform::os", split_tu = true, basis = "no evidence that it views a shared type" },

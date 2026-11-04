@@ -6089,3 +6089,309 @@ rust_type = "u32"
 meaning = "stream 1 seed saved by func_800DC330, restored by func_800DC354"
 confidence = "high"
 evidence = "core2/1EB5980.c; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_input::controller (ported, P2)
+
+[[type]]
+name = "InputState"
+module = "bt_input::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = [
+  "src/core1/1E2D890.c:D_800799C0", "src/core1/1E2D890.c:D_800799E0",
+  "src/core1/1E2D890.c:D_80079AC0", "src/core1/1E2D890.c:D_80079AF8",
+  "src/core1/1E2D890.c:D_80079B58", "src/core1/1E2D890.c:D_80079B93",
+  "src/core1/1E2D890.c:D_80079D69", "src/core1/1E2D890.c:D_80079D6C",
+  "src/core1/1E2D890.c:D_8007DB54",
+]
+source = "decomp"
+confidence = "high"
+summary = "The controller state of the four pads: the L+R+B combo counters, the hold-frame counters of 14 buttons per pad, the same counters for pad 0 as the game sees it after demo playback, the button masks and normalised sticks, the raw data of pad 0, and three flags. The globals are not one object in the original: the first four are adjacent in the bss, the rest lie elsewhere (the stick-scale key far away, in core1's bss). In Rust they are the fields of one struct."
+fields_note = "Offsets are relative to D_800799C0, the first global. The aliases the original reaches the same arrays through (D_800799F8, D_80079A04, D_80079A14 inside the hold counters; D_80079AF4 inside D_80079AC0; D_80079AFC inside D_80079AF8; D_80079B90[0].errno is D_80079B93) are not fields of their own. Every field starts at zero, as the bss does."
+
+[[type.field]]
+offset = 0x0
+name = "combo_frames"
+c_name = "D_800799C0"
+c_type = "s32[4][2]"
+rust_type = "[[i32; 2]; 4]"
+meaning = "per pad: frames of the L+R+B combo; [0] from the pad itself, [1] from pad 0 as the game sees it (declared [256][2] in the C, four rows used)"
+confidence = "medium"
+evidence = "core1/1E2D890.c func_8001608C (read, deferred) and the getter func_80015F0C"
+
+[[type.field]]
+offset = 0x20
+name = "hold_frames"
+c_name = "D_800799E0"
+c_type = "Struct80015E80[4]"
+rust_type = "[HoldFrames; 4]"
+meaning = "per pad: frames each of the 14 buttons has been held"
+confidence = "high"
+evidence = "core1/1E2D890.c; getters compared against the original in the runner"
+
+[[type.field]]
+offset = 0x100
+name = "game_pad_hold_frames"
+c_name = "D_80079AC0"
+c_type = "s32[13]"
+rust_type = "HoldFrames"
+meaning = "the 14 hold counters of pad 0 as the game sees it (after demo playback); declared 13 words, 14 are used (D_80079AF4 is the 14th)"
+confidence = "high"
+evidence = "core1/1E2D890.c func_80015FA0, func_80015ECC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x138
+name = "pads"
+c_name = "D_80079AF8"
+c_type = "Struct80016068[4]"
+rust_type = "[PadState; 4]"
+meaning = "per pad: button masks (current, previous, pressed, released) and normalised stick"
+confidence = "high"
+evidence = "core1/1E2D890.c func_80016068, func_80016B9C, func_80016BBC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x198
+name = "game_pad"
+c_name = "D_80079B58"
+c_type = "ContPad1608C"
+rust_type = "PadData"
+meaning = "pad 0 after demo recording and playback; func_800169A8 returns its address"
+confidence = "medium"
+evidence = "core1/1E2D890.c func_8001608C (copies pad 0, then the demo hook)"
+
+[[type.field]]
+offset = 0x1D3
+name = "controller_error"
+c_name = "D_80079B93"
+c_type = "u8"
+rust_type = "u8"
+meaning = "error byte of controller 0 (D_80079B90[0].errno); non-zero makes the START query return 0"
+confidence = "high"
+evidence = "core1/1E2D890.c func_800167F4, func_80015FA0, func_800166DC (sets it to 8 without a 16K EEPROM)"
+
+[[type.field]]
+offset = 0x3A9
+name = "pads_updated"
+c_name = "D_80079D69"
+c_type = "u8"
+rust_type = "bool"
+meaning = "set to 1 at the end of the first per-frame pad update; the START query returns 0 before"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C, func_80015FA0"
+
+[[type.field]]
+offset = 0x3AC
+name = "pad_responding"
+c_name = "D_80079D6C"
+c_type = "u8[4]"
+rust_type = "[bool; 4]"
+meaning = "per pad: 0 if the last read reported error bit 8 (no response), else 1"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C, func_80016800"
+
+[[type.field]]
+offset = 0x4194
+name = "stick_scale_key"
+c_name = "D_8007DB54"
+c_type = "u32"
+rust_type = "u32"
+meaning = "anti-tamper key of the stick scale: the scale is the float with the bits 0xE955CCDD minus the key (0xAD090010 gives 1/80)"
+confidence = "high"
+evidence = "core1/1E2D890.c func_80015D60; overlays/gl/reflight.c reads it too. The writer is not found by name in the decomp"
+
+[[type]]
+name = "PadState"
+module = "bt_input::controller"
+kind = "struct"
+size = 0x10
+origin = ["src/core1/1E2D890.c:PadState1608C"]
+aliases = ["src/core1/1E2D890.c:Struct80016068"]
+aliases_note = "Struct80016068 is the same 16 bytes seen as two words of state and two floats; D_80079AFC is the pressed mask reached as a u32 array."
+source = "decomp"
+confidence = "high"
+summary = "The state of one pad after the per-frame update: the four button masks and the normalised stick."
+
+[[type.field]]
+offset = 0x0
+name = "current"
+c_name = "cur"
+seen_as = ["src/core1/1E2D890.c:Struct80016068.state"]
+c_type = "u16"
+rust_type = "u16"
+meaning = "buttons down in this frame"
+confidence = "high"
+evidence = "core1/1E2D890.c func_80016B9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "previous"
+c_name = "prev"
+c_type = "u16"
+rust_type = "u16"
+meaning = "buttons down in the frame before"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C (deferred)"
+
+[[type.field]]
+offset = 0x4
+name = "pressed"
+c_name = "pressed"
+c_type = "u16"
+rust_type = "u16"
+meaning = "buttons that went down in this frame"
+confidence = "high"
+evidence = "core1/1E2D890.c func_80016BBC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "released"
+c_name = "released"
+c_type = "u16"
+rust_type = "u16"
+meaning = "buttons that went up in this frame"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C (deferred)"
+
+[[type.field]]
+offset = 0x8
+name = "stick"
+c_name = "joy"
+seen_as = ["src/core1/1E2D890.c:Struct80016068.stick"]
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "stick x, y normalised to about -1..1 (80 steps of the scale)"
+confidence = "high"
+evidence = "core1/1E2D890.c func_80016068, func_80015D60; compared against the original in the runner"
+
+[[type]]
+name = "PadData"
+module = "bt_input::controller"
+kind = "struct"
+size = 0x6
+origin = []
+aliases = ["src/core1/1E2D890.c:ContPad1608C"]
+source = "decomp"
+confidence = "high"
+summary = "Raw data of one controller as libultra reports it (OSContPad, declared in lib/ultralib/include/PR/os_cont.h, which types_collect does not read, so there is no origin to check): button mask, stick bytes and the error byte. Padded to 8 bytes where it sits in the bss (D_80079B58)."
+
+[[type.field]]
+offset = 0x0
+name = "buttons"
+c_name = "button"
+c_type = "u16"
+rust_type = "u16"
+meaning = "button mask (A 0x8000, B 0x4000, Z 0x2000, START 0x1000, D-pad 0x800 to 0x100, L 0x20, R 0x10, C buttons 0x8 to 0x1)"
+confidence = "high"
+evidence = "libultra os_cont.h; the masks tested in core1/1E2D890.c func_8001608C"
+
+[[type.field]]
+offset = 0x4
+name = "error"
+c_name = "errno"
+seen_as = ["src/core1/1E2D890.c:ContPad1608C.errnum"]
+c_type = "u8"
+rust_type = "u8"
+meaning = "error bits of the last read; 0 when it succeeded, bit 8 when the controller did not answer"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C (tests bit 8)"
+
+[[type]]
+name = "HoldFrames"
+module = "bt_input::controller"
+kind = "alias"
+size = 0x38
+origin = ["src/core1/1E2D890.c:Struct80015E80"]
+source = "decomp"
+confidence = "high"
+summary = "The frames each of a pad's 14 buttons has been held, as a plain array `[i32; 14]`. Order: A, B, C-left, C-down, C-up, C-right, Z, L, R, D-pad up, down, left, right, START (the order of the counters in core1/1E2D890.c func_8001608C)."
+
+[[type]]
+name = "RumbleChannel"
+module = "bt_input::controller"
+kind = "struct"
+size = 0x84
+origin = ["src/core1/1E2F380.c:Struct80017FC0"]
+aliases = [
+  "src/core1/1E2F380.c:Struct8001817C", "src/core1/1E2F380.c:Struct80018444Sub",
+  "src/core1/1E2F380.c:Struct80018854", "src/core1/1E2F380.c:Struct8007B2D0",
+  "src/core1/1E2F380.c:Struct_8007B2D0_18634", "src/core1/1E2F380.c:Union8007B2D0",
+]
+aliases_note = "All are views of one 0x84-byte element of D_8007B2D0: the union Union8007B2D0 gathers the views, the others pick fields. Struct80018444 (0x108) is two channels and is not an alias. Struct80017FC0 is the word view; the sizes of Struct8007B2D0 and Struct_8007B2D0_18634 are not given in the C, but their OSPfs at +0x1C puts them at the same stride."
+source = "decomp"
+confidence = "medium"
+summary = "One rumble channel (one controller port): whether a pak is present, the running effect (duration, elapsed time, start and end intensity), the motor state and the pak handle."
+fields_note = "Only the fields the ported functions use are listed. +4 (a second pak flag), +8 (motor on) and +0x1C (the OSPfs handle) belong to the deferred motor functions."
+
+[[type.field]]
+offset = 0x0
+name = "pak_present"
+c_name = "unk0"
+c_type = "s32"
+rust_type = "bool"
+meaning = "a rumble pak was found in the port (written 0 or 1 by the start-up)"
+confidence = "medium"
+evidence = "core1/1E2F380.c func_800184E8 (deferred) sets it from osPfsInit/osMotorInit; func_80018704 tests it"
+
+[[type.field]]
+offset = 0xC
+name = "duration"
+c_name = "unkC"
+c_type = "f32"
+rust_type = "f32"
+meaning = "length of the running effect in seconds"
+confidence = "high"
+evidence = "core1/1E2F380.c func_8001817C interpolates with remap_clamped(elapsed, 0, duration, start, end); func_80018704; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "elapsed"
+c_name = "unk10"
+c_type = "f32"
+rust_type = "f32"
+meaning = "time the running effect has played, in seconds"
+confidence = "high"
+evidence = "core1/1E2F380.c func_80018444 (adds the frame time, capped at the duration), func_80018704"
+
+[[type.field]]
+offset = 0x14
+name = "start_intensity"
+c_name = "unk14"
+c_type = "f32"
+rust_type = "f32"
+meaning = "intensity at the start of the effect"
+confidence = "high"
+evidence = "core1/1E2F380.c func_8001817C, func_80018704"
+
+[[type.field]]
+offset = 0x18
+name = "end_intensity"
+c_name = "unk18"
+c_type = "f32"
+rust_type = "f32"
+meaning = "intensity at the end of the effect; it fades linearly from the start"
+confidence = "high"
+evidence = "core1/1E2F380.c func_8001817C, func_80018704"
+
+[[type]]
+name = "Rumble"
+module = "bt_input::controller"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core1/1E2F380.c:D_8007B2D0"]
+source = "decomp"
+confidence = "high"
+summary = "The rumble state of the four ports: the table of four channels D_8007B2D0 (0x84 bytes each), plus the replace threshold D_80041730, a rodata word of 0.1 s that is read from the ROM (R-1.10) and is not part of the table."
+fields_note = "channels is D_8007B2D0 at offset 0; replace_threshold is not contiguous with it."
+
+[[type.field]]
+offset = 0x0
+name = "channels"
+c_name = "D_8007B2D0"
+c_type = "Union8007B2D0[4]"
+rust_type = "[RumbleChannel; 4]"
+meaning = "the four rumble channels, one per controller port"
+confidence = "high"
+evidence = "core1/1E2F380.c; compared against the original in the runner"

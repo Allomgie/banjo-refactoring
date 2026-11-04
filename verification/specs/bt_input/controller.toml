@@ -1,0 +1,448 @@
+# Harness specification for bt_input::controller (docs/VERIFICATION.md §4).
+#
+# Covers 26 of the 44 functions the mapping assigns to the module: 21 of
+# core1/1E2D890.c (the controller manager) and 5 of core1/1E2F380.c (the
+# rumble part). The other 18 are deferred (mapping/deferred.toml) and have no
+# entry here. Ranges and special values come from the decompiled C and its
+# callers (R-7.3); no ROM data is written here (R-1.1).
+#
+# The original reaches several arrays through more than one symbol (for
+# example the hold counters as D_800799E0, D_800799F8, D_80079A04 and
+# D_80079A14). The state words below are one block per array, laid out from
+# the types of the C and covering exactly the bytes the 26 functions touch;
+# the aliases have no state word of their own.
+#
+# Pads and channels are 0 to 3 in every range: the original indexes its
+# arrays unchecked and the callers pass 0 to 3. An index past the end reads a
+# neighbouring array in the original and panics in Rust; that is reported as
+# a latent bug, not tested.
+
+module = "bt_input::controller"
+tu = "core1/1E2D890.c, core1/1E2F380.c"
+# Reads and writes the defined state of the pads and the rumble channels
+# (R-6.5): confirmed. The auto-suggested kind was already snapshot.
+verification = "snapshot"
+# Callee boundary (R-7.4): the functions call only each other (the rumble
+# requests chain through one another in core1/1E2F380.c) and run for real on
+# both sides. Nothing is stubbed: the ported functions touch no hardware.
+callees = "tu"
+cases = 500
+
+[[layout]]
+# The 14 hold counters of a pad (and the counters of the pad as the game sees
+# it). The getters only copy them, so the full range is used.
+name = "HoldFrames"
+size = 0x38
+fields = [
+  { offset = 0x0, type = "i32[14]", name = "frames", range = "any", special = [0, 1, -1, 2147483647] },
+]
+
+[[layout]]
+# The two L+R+B combo counters of a pad.
+name = "ComboFrames"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "i32[2]", name = "frames", range = "any", special = [0, 1, -1] },
+]
+
+[[layout]]
+# Button masks and normalised stick of a pad. The sticks are -1..1 in the
+# game (80 steps of 1/80); the functions copy or clear them.
+name = "PadState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u16", name = "current" },
+  { offset = 0x2, type = "u16", name = "previous" },
+  { offset = 0x4, type = "u16", name = "pressed" },
+  { offset = 0x6, type = "u16", name = "released" },
+  { offset = 0x8, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+# Raw data of pad 0 (OSContPad): button mask, stick bytes, error byte. Byte 5
+# is padding and stays random. func_800169A8 only returns its address.
+name = "GamePad"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "u16", name = "buttons" },
+  { offset = 0x2, type = "i8", name = "stick_x" },
+  { offset = 0x3, type = "i8", name = "stick_y" },
+  { offset = 0x4, type = "u8", name = "error" },
+]
+
+[[layout]]
+# One flag byte of D_80079D6C (the controller answered). The update writes
+# 0 or 1 only.
+name = "PadFlag"
+size = 0x1
+fields = [
+  { offset = 0x0, type = "bool", name = "responding" },
+]
+
+[[layout]]
+# One rumble channel of D_8007B2D0 (0x84 bytes). Only the fields the five
+# functions touch are described; the rest stays random. The pak flag is
+# written 0 or 1 only (by the deferred start-up). Times are in seconds, the
+# intensities 0 to 3 in the callers (overlays/ba/motor.c, the actors).
+# The duration and elapsed specials repeat 0.1 and 0.0 on purpose: a special is
+# picked with a fixed chance and then uniformly from the list, so repeating
+# them makes the case "time left is exactly the replace threshold (0.1)" come
+# up often enough to be compared.
+name = "RumbleChannel"
+size = 0x84
+fields = [
+  { offset = 0x0, type = "i32", name = "pak_present", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xC, type = "f32", name = "duration", range = [0.0, 20.0], special = [0.1, 0.1, 0.1, 5.0, 0.0] },
+  { offset = 0x10, type = "f32", name = "elapsed", range = [0.0, 20.0], special = [0.0, 0.0, 0.0, 5.0, 0.1] },
+  { offset = 0x14, type = "f32", name = "start_intensity", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "end_intensity", range = [0.0, 4.0], special = [0.0, 1.0] },
+]
+
+# Original globals and the Rust fields they become (see the module doc).
+# The stick-scale key, a BSS word that the anti-tamper start-up code computes
+# (0xAD090010 in the game). The range keeps the derived scale
+# (0xE955CCDD - key as a float) a positive normal float, so the product with a
+# stick step (1 to 80) is a normal float or an overflow to infinity: the
+# console stops on a NaN or subnormal operand and flushes a subnormal result,
+# which the Rust side cannot do and which no key of the game produces. Negative
+# scales only flip the sign. The specials are the game's key, a scale of 1.0
+# and the two ends of the range.
+[[state]]
+name = "stick_scale_key"
+global = "D_8007DB54"
+type = "u32"
+range = [1775619294.0, 3906325725.0]
+special = [2903048208, 2849361117, 1775619294, 3906325725]
+
+[[state]]
+name = "pads"
+global = "D_80079AF8"
+layout = "PadState"
+count = 4
+
+[[state]]
+name = "hold_frames"
+global = "D_800799E0"
+layout = "HoldFrames"
+count = 4
+
+[[state]]
+name = "combo_frames"
+global = "D_800799C0"
+layout = "ComboFrames"
+count = 4
+
+[[state]]
+name = "game_pad"
+global = "D_80079B58"
+layout = "GamePad"
+count = 1
+
+[[state]]
+name = "game_pad_hold_frames"
+global = "D_80079AC0"
+layout = "HoldFrames"
+count = 1
+
+[[state]]
+name = "pad_responding"
+global = "D_80079D6C"
+layout = "PadFlag"
+count = 4
+
+[[state]]
+name = "pads_updated"
+global = "D_80079D69"
+type = "bool"
+
+# Error byte of controller 0: D_80079B90[0].errno, the byte at D_80079B93.
+[[state]]
+name = "controller_error"
+global = "D_80079B93"
+type = "u8"
+special = [0, 8]
+
+[[state]]
+name = "rumble_channels"
+global = "D_8007B2D0"
+layout = "RumbleChannel"
+count = 4
+
+# Initialised data of the original (a 16-byte rodata object whose first word is
+# the replace threshold of a running effect, R-1.10): read from the build.
+[[rom]]
+name = "replace_threshold"
+global = "D_80041730"
+type = "f32"
+
+# ---- core1/1E2D890.c: stick normalisation ----
+
+[[function]]
+original = "func_80015D60"
+rust = "InputState::normalise_stick_axis"
+returns = "f32"
+# The callers pass dead zone 7 and upper limit 59 or 61 (the update, and the
+# jiggywiggy cursor in overlays/ch/jiggy/gamenew.c); the stick is an s8. The
+# ranges are wider than that but keep upper above the dead zone: the original
+# divides by upper - dead_zone and stops on a zero divisor (IDO's break 7),
+# which the harness does not compare (see the report).
+inputs = [
+  { name = "stick", type = "i32", range = [-300.0, 300.0], special = [0, 1, -1, 7, -7, 8, -8, 58, 59, -58, -59, 60, 61, -60, -61, 127, -128] },
+  { name = "dead_zone", type = "i32", range = [0.0, 20.0], special = [0, 7] },
+  { name = "upper", type = "i32", range = [21.0, 200.0], special = [59, 61] },
+]
+notes = "The scale comes from the stick_scale_key block (anti-tamper, R-1.8); the key range keeps it a normal positive float."
+
+[[function]]
+original = "func_80015D60"
+rust = "InputState::normalise_stick_axis (wide)"
+returns = "f32"
+# The same function with full-range integers, to reach the wrapping of the
+# 32-bit arithmetic (stick - dead_zone) * 80, which the game's callers cannot.
+# The divisor upper - dead_zone is zero only for equal random values; the
+# special values are chosen apart.
+inputs = [
+  { name = "stick", type = "i32", range = "any", special = [0, 2147483647, -2147483648] },
+  { name = "dead_zone", type = "i32", range = "any", special = [0, 7, -2147483648] },
+  { name = "upper", type = "i32", range = "any", special = [59, 2147483647, -1000] },
+]
+notes = "Wrapping integer arithmetic; ranges beyond what the callers pass."
+
+# ---- core1/1E2D890.c: getters of the counters ----
+
+[[function]]
+original = "func_80015E80"
+rust = "InputState::face_and_c_hold_frames"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "out", type = "i32[6]", range = "any", special = [0] },
+]
+
+[[function]]
+original = "func_80015ECC"
+rust = "InputState::game_pad_face_and_c_hold_frames"
+# Declared int without a return statement: the value in v0 is whatever the
+# last copy left. The callers ignore it, so it is not compared. The pad
+# parameter is not read.
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0] },
+  { name = "out", type = "i32[6]", range = "any", special = [0] },
+]
+notes = "The return value is undefined in the original (no return statement); not compared."
+
+[[function]]
+original = "func_80015F0C"
+rust = "InputState::combo_hold_frames"
+returns = "i32"
+# The callers pass pad 0 and index 0 or 1.
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "idx", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_80015F28"
+rust = "InputState::shoulder_hold_frames"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "out", type = "i32[3]", range = "any", special = [0] },
+]
+
+[[function]]
+original = "func_80015F5C"
+rust = "InputState::game_pad_shoulder_hold_frames"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0] },
+  { name = "out", type = "i32[3]", range = "any", special = [0] },
+]
+notes = "The pad parameter is not read."
+
+[[function]]
+original = "func_80015F84"
+rust = "InputState::start_hold_frames"
+returns = "i32"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_80015FA0"
+rust = "InputState::start_hold_frames_when_ready"
+returns = "i32"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "Gated by pads_updated and controller_error (random, with 0 and 8 as special error values)."
+
+[[function]]
+original = "func_80015FFC"
+rust = "InputState::dpad_hold_frames"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "out", type = "i32[4]", range = "any", special = [0] },
+]
+
+[[function]]
+original = "func_80016038"
+rust = "InputState::game_pad_dpad_hold_frames"
+# The first parameter is a pointer to four words that the function never
+# reads or writes.
+inputs = [
+  { name = "pad", type = "i32[4]", range = "any", special = [0] },
+  { name = "out", type = "i32[4]", range = "any", special = [0] },
+]
+notes = "No caller in the game. The pad array is not read."
+
+[[function]]
+original = "func_80016068"
+rust = "InputState::stick"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "out", type = "f32[2]", range = [-1.0, 1.0], special = [0.0] },
+]
+b10 = "A plain copy through the FPU registers: no arithmetic, nothing to flush."
+
+# ---- core1/1E2D890.c: status getters and writers ----
+
+[[function]]
+original = "func_800167F4"
+rust = "InputState::controller_error"
+returns = "u8"
+
+[[function]]
+original = "func_80016800"
+rust = "InputState::pad_responding"
+returns = "u8"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+]
+
+[[function]]
+original = "func_80016864"
+rust = "InputState::reset_pads"
+notes = "Clears masks, sticks, combo counters and hold counters of all four pads."
+
+[[function]]
+original = "func_8001690C"
+rust = "InputState::set_z_hold_frames"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "value", type = "i32", range = "any", special = [0, -1] },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "func_800169A8"
+rust = "InputState::game_pad"
+returns = "ptr"
+
+[[function]]
+original = "func_80016B30"
+rust = "InputState::hold_frames"
+returns = "i32"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13] },
+]
+
+[[function]]
+original = "func_80016B54"
+rust = "InputState::shoulder_button_hold_frames"
+returns = "i32"
+# The callers pass 0 to 2 (Z, L, R). Up to 7 stays inside the pad's counters.
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "button", type = "i32", range = [0.0, 7.0], special = [0, 2, 7] },
+]
+
+[[function]]
+original = "func_80016B78"
+rust = "InputState::dpad_button_hold_frames"
+returns = "i32"
+# No caller; up to 4 stays inside the pad's counters.
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "button", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "func_80016B9C"
+rust = "InputState::held_buttons"
+returns = "u32"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "mask", type = "u16", range = "any", special = [0, 65535, 53248] },
+]
+notes = "No caller in the game. K&R definition: the mask arrives as a promoted int, the function uses its low 16 bits."
+
+[[function]]
+original = "func_80016BBC"
+rust = "InputState::pressed_buttons"
+returns = "u32"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "mask", type = "u16", range = "any", special = [0, 65535, 53248] },
+]
+notes = "K&R definition: the mask arrives as a promoted int, the function uses its low 16 bits."
+
+# ---- core1/1E2F380.c: rumble requests ----
+#
+# Intensities up to 3 and durations up to a few seconds are what the callers
+# pass (overlays/ba/motor.c and the actors). A duration of 0 is ignored by the
+# function and is a special value. The default B-10 values stay on: the
+# functions only add and compare positive floats, so no intermediate is
+# subnormal.
+
+[[function]]
+original = "func_800183D4"
+rust = "Rumble::request_fixed_point"
+# Fixed point with 19 fractional bits (1.0 is 524288); the queue's callers
+# build the arguments from the same intensities and durations, and a
+# difference of two (func_800189A8) may make them negative.
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "start", type = "i32", range = [-600000.0, 2000000.0], special = [0, 524288] },
+  { name = "end", type = "i32", range = [-600000.0, 2000000.0], special = [0, 524288] },
+  { name = "duration", type = "i32", range = [-1000000.0, 20000000.0], special = [0, 1, 524288] },
+]
+
+[[function]]
+original = "func_80018704"
+rust = "Rumble::start"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "start", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "end", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 20.0], special = [0.0, 0.3] },
+  { name = "force", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_800187B4"
+rust = "Rumble::request"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "start", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "end", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 20.0], special = [0.0, 0.3] },
+]
+
+[[function]]
+original = "func_800187E8"
+rust = "Rumble::force"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "start", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "end", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 20.0], special = [0.0, 0.3] },
+]
+
+[[function]]
+original = "func_80018820"
+rust = "Rumble::request_constant"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "intensity", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "duration", type = "f32", range = [0.0, 20.0], special = [0.0, 0.3] },
+]

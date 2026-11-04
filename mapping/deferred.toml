@@ -48,3 +48,60 @@ waits_for = ["func_800F1DCC"]
 where = "core2/1ECB0F0.c (ml_angles, bt_core::math): the angle difference"
 wave = 1
 reason = "Approach-angle helpers call the angle difference of ml_angles, which is not ported yet (pilot P1, 2026-11-04)."
+
+[[deferred]]
+module = "bt_input::controller"
+tu = "core1/1E2D890.c"
+functions = ["func_8001608C"]
+waits_for = ["func_800D8FA0", "_glrecord_entrypoint_0", "func_800A9CAC", "func_800A9CDC"]
+waits_for_step = ["the interface for the two session queries, an upward call from bt_input to bt_game::session"]
+where = "func_800D8FA0 in core2/1EB2840.c (bt_core::time); _glrecord_entrypoint_0 in the glrecord overlay (bt_input::playback); func_800A9CAC and func_800A9CDC in core2/1E831D0.c (bt_game::session)"
+wave = 1
+reason = "The per-frame update calls the frame timer, the demo record/playback overlay and two session queries; the last two lie above bt_input and need an interface (pilot P2, 2026-11-04)."
+
+[[deferred]]
+module = "bt_input::controller"
+tu = "core1/1E2D890.c"
+functions = ["func_80016A74"]
+waits_for = ["func_80013B70"]
+where = "hand-written assembly core1/1E2B200.s (non_c unit 1E2B200, bt_core::math): the atan2-like angle helper"
+wave = 1
+reason = "The stick angle calls the assembly angle helper, which is not ported yet (pilot P2, 2026-11-04)."
+
+[[deferred]]
+module = "bt_input::controller"
+tu = "core1/1E2F380.c"
+functions = ["func_80018444"]
+waits_for = ["func_800D8FF8"]
+where = "core2/1EB2840.c (bt_core::time): the frame time"
+wave = 1
+reason = "The rumble update reads the frame time, which is not ported yet (pilot P2, 2026-11-04)."
+
+[[deferred]]
+module = "bt_input::controller"
+tu = "core1/1E2F380.c"
+functions = ["func_80018854", "func_800189A8"]
+waits_for = ["func_800C9EAC"]
+where = "core2/1EA1DA0.c (bt_core::time): the queue of timed callbacks"
+wave = 1
+reason = "The rumble envelopes schedule their stages through the timed-callback queue, which is not ported yet (pilot P2, 2026-11-04)."
+
+[[deferred]]
+module = "bt_input::controller"
+tu = "core1/1E2D890.c"
+functions = ["func_800165F0", "func_8001662C", "func_800166DC", "func_80016734", "func_80016810", "func_80016BDC"]
+waits_for = []
+waits_for_step = ["the platform interface for pads (D-13): reading the pads, the SI lock and the joy thread"]
+where = "libultra (osCont*, osSetEventMesg, threads) and bt_platform::os (func_80016934 SI lock, func_80014DC4, func_8001DCB0)"
+wave = 1
+reason = "Thread and SI glue around the pad reads; in the port the joy thread, the SI events and the SI lock become the platform backend (mapping rust_notes), whose interface is not decided yet (pilot P2, 2026-11-04)."
+
+[[deferred]]
+module = "bt_input::controller"
+tu = "core1/1E2F380.c"
+functions = ["func_80017FC0", "func_80018028", "func_80018090", "func_80018108", "func_8001817C", "func_800184E8", "func_80018634"]
+waits_for = []
+waits_for_step = ["the platform interface for rumble (D-13): motor access, the SI lock and the motor thread"]
+where = "libultra (__osMotorAccess, osMotorInit, osPfsInit, threads) and bt_platform (func_80016934 SI lock, func_80016928, func_80014F64 VI events, func_8001DCB0)"
+wave = 1
+reason = "Motor access, its thread and its start-up; in the port they become a rumble backend and a per-frame tick (mapping rust_notes), whose interface is not decided yet (pilot P2, 2026-11-04)."
