@@ -162,9 +162,13 @@ for a fuzz engine (§8).
 
 **Unicorn's limits, and how they are handled** (each found in a test):
 - It reports neither the address of the instruction that raised an
-  exception nor the address of a failed access. The runner copies the
-  memory before each call and, only after an exception, replays the call
-  with a hook on every instruction.
+  exception nor the address of a failed access. The runner saves the pages
+  that differ from the pristine image before each call and, only after an
+  exception, replays the call with a hook on every instruction.
+- A hook on memory writes lost stores in the delay slot of `jr ra`, like
+  the virtual TLB mode. So the runner does not track the guest's stores;
+  after a call it finds the changed pages by comparing with the pristine
+  image, and a reset restores only those (infrastructure step I5).
 - Its virtual TLB mode lost the store in the delay slot of `jr ra` on
   every second call. The runner uses the CPU's own MMU instead (see
   "Memory and addresses").
