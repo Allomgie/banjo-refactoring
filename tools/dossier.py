@@ -88,19 +88,35 @@ def functions_of(path):
     out = []
     i = 0
     while i < len(lines):
-        m = SIGNATURE.match(lines[i])
-        # K&R parameter declarations may stand between the signature and `{`.
-        k = i + 1
-        while m and k < len(lines) and KR_DECLARATION.match(lines[k]):
+        # A signature may run over several lines (long parameter lists) and
+        # may end with the opening brace.
+        text, k = lines[i], i
+        while (text.count("(") > text.count(")") and k + 1 < len(lines) and k - i < 6
+               and lines[i][:1].isalpha()):
             k += 1
-        if m and m.group("name") not in KEYWORDS and k < len(lines) and lines[k].strip() == "{":
-            depth, j = 0, k
+            text += " " + lines[k].strip()
+        brace = text.rstrip().endswith("{")
+        m = SIGNATURE.match(re.sub(r"\s+", " ", text.rstrip().rstrip("{").rstrip()))
+        if brace:
+            body = k
+        else:
+            # K&R parameter declarations may stand between the signature and `{`.
+            body = k + 1
+            while m and body < len(lines) and KR_DECLARATION.match(lines[body]):
+                body += 1
+        if (m and m.group("name") not in KEYWORDS and body < len(lines)
+                and (brace or lines[body].strip() == "{")):
+            depth, j = 0, body
             while j < len(lines):
                 depth += lines[j].count("{") - lines[j].count("}")
                 if depth == 0:
                     break
                 j += 1
-            out.append((m.group("name"), lines[i].strip(), i + 1, j + 1))
+            signature = re.sub(r"\s+", " ", text.rstrip().rstrip("{").strip())
+            # The body is lines[first:last], so it starts after the signature;
+            # with the brace on the signature line it starts on that line.
+            first = body if brace else k + 1
+            out.append((m.group("name"), signature, first, j + 1))
             i = j
         i += 1
     return out
