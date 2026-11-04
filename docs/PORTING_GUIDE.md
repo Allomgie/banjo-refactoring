@@ -155,11 +155,15 @@ porter starts reading, not a replacement for the C.
    words, the ROM words by symbol, every ported function with its inputs,
    ranges and special values from the blueprint, and the traps it may end
    in. The first one, `bt_core/math/rng.toml`, shows the format.
+   `python3 tools/spec_skeleton.py <module> <checkout> --adapter <file>`
+   writes a skeleton of it from the C signatures, with a TODO for everything
+   the signatures cannot tell; `python3 tools/spec_skeleton.py --check <spec>`
+   passes once none is left.
 5. **The adapter** in the runner repository (`mips-runner/port_tests`,
    outside this repository; [D-16](ARCHITECTURE.md#decision-log)), which maps
    the state words to the Rust state and calls the Rust functions; and the
-   oracle test that runs the specification. With them the module can become
-   `verified`.
+   oracle test that runs the specification. The skeleton tool writes its
+   frame, one arm per function. With them the module can become `verified`.
 
 The code itself:
 

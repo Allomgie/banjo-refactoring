@@ -60,6 +60,8 @@ the decomp):
 
 ```sh
 python3 tools/dossier.py <module> <checkout> <out dir>  # mapping entries, functions, callers, globals, types
+python3 tools/spec_skeleton.py <module> <checkout> --adapter <file>  # skeleton of the spec and the adapter
+python3 tools/spec_skeleton.py --check <spec>           # fail while a TODO is left
 ```
 
 Type catalogue, from a decomp checkout outside this repository:
