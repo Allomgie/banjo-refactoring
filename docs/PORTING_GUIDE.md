@@ -142,6 +142,17 @@ different shape.
 
 The code itself:
 
+- **Where it goes.** The module tree exists down to the depth that
+  [ARCHITECTURE §3](ARCHITECTURE.md#3-module-tree) fixes, one file per module,
+  each saying what it is for. Deeper modules, such as a single enemy or
+  interactable, you create yourself at the path the mapping names, once you
+  have checked that the target really is a module of its own
+  ([section 1](#1-the-unit-of-work-one-rust-module)). A module that gets too
+  large is split into submodules of its own. Files follow the 2018 layout
+  (`player.rs` next to the directory `player/`), without `mod.rs`.
+  `python3 tools/check_mapping.py tree` checks the tree against the mapping;
+- replace the "nothing is ported here yet" note of the module's doc comment
+  with what it does and what it ports ([R-6.2](RULES.md#6-provenance-and-documentation));
 - no `unsafe` in `bt_core`, `bt_render` and the game crates
   ([R-4.2](RULES.md#4-rust-code));
 - English identifiers and comments, formatted with `rustfmt`, no `clippy`

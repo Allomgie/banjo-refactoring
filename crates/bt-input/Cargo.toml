@@ -1,0 +1,10 @@
+[package]
+name = "bt_input"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Controllers: pad state, button history, stick handling, recorded input"
+
+[dependencies]
+bt_core = { path = "../bt-core" }

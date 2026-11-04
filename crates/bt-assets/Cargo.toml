@@ -1,0 +1,11 @@
+[package]
+name = "bt_assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The game's asset formats, parsed from the ROM at run time"
+
+[dependencies]
+bt_rom = { path = "../bt-rom" }
+bt_core = { path = "../bt-core" }

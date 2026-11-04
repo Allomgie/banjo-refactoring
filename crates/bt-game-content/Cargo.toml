@@ -1,0 +1,16 @@
+[package]
+name = "bt_game_content"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The game's content: characters, enemies, bosses, interactables, levels"
+
+[dependencies]
+bt_game_core = { path = "../bt-game-core" }
+bt_render = { path = "../bt-render" }
+bt_audio = { path = "../bt-audio" }
+bt_input = { path = "../bt-input" }
+bt_assets = { path = "../bt-assets" }
+bt_rom = { path = "../bt-rom" }
+bt_core = { path = "../bt-core" }

@@ -5,8 +5,9 @@ Usage:
     python3 tools/check_mapping.py coverage            every function of every TU in exactly one target
     python3 tools/check_mapping.py decomp <checkout>   compare TUs and functions with a decomp checkout
     python3 tools/check_mapping.py diff <rev>          list every field that differs from git revision <rev>
+    python3 tools/check_mapping.py tree                the Rust module files in crates/ against the mapping
 
-`coverage` and `decomp` exit with status 1 when they find a gap. `decomp` reads the
+`coverage`, `decomp` and `tree` exit with status 1 when they find a gap. `decomp` reads the
 checkout only; function names come from the parser of tools/extract_facts.py plus the
 GLOBAL_ASM entries (rodata `R_*` is not a function).
 """
@@ -162,12 +163,68 @@ def diff(rev):
             print("  ", line)
 
 
+# How deep the module tree of docs/ARCHITECTURE.md §3 goes below a module. Every
+# mapping module needs a Rust file down to this depth; deeper modules (single
+# actors, interactables, ...) are created when they are ported, because many of
+# them become table rows or parameterised modules instead (ARCHITECTURE §4.13,
+# §4.14, porting guide §1).
+TREE_DEPTH = {"bt_audio::engine": 3, "bt_game::actors": 3, "bt_game::actors::player": 4,
+              "bt_game::subsystems": 3, "bt_game::world": 3}
+
+
+def module_file(module, crate_of):
+    crate = crate_of(module)
+    crate_dir = ROOT / "crates" / ("bt-" + crate[len("bt_"):].replace("_", "-")) / "src"
+    parts = module.split("::")[1:]
+    return crate_dir.joinpath(*parts[:-1], parts[-1] + ".rs")
+
+
+def tree():
+    """Every mapping module has its file down to the depth of ARCHITECTURE §3, and every
+    module file belongs to the mapping (a mapped module, a parent of one, or a file a
+    mapped module is split into)."""
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(ROOT / "tools"))
+    from gen_tu_map import crate_of
+    modules = {t["module"] for name in MAPPINGS for tu in load(name)["tu"] for t in tu["target"]
+               if t["module"].startswith("bt_")}
+    known = {"::".join(m.split("::")[:i]) for m in modules for i in range(2, m.count("::") + 2)}
+    problems = []
+    required = set()
+    for module in modules:
+        parts = module.split("::")
+        depth = 2
+        while depth < len(parts) and "::".join(parts[:depth]) in TREE_DEPTH:
+            depth = TREE_DEPTH["::".join(parts[:depth])]
+        required.add("::".join(parts[:depth]))
+    for module in sorted(required):
+        if not module_file(module, crate_of).exists():
+            problems.append(f"missing module file for {module}: {module_file(module, crate_of).relative_to(ROOT)}")
+    for file in sorted((ROOT / "crates").glob("*/src/**/*.rs")):
+        rel = file.relative_to(ROOT / "crates")
+        crate_dir, _, *parts = rel.parts
+        if parts in (["lib.rs"], ["main.rs"]) or parts[0] == "bin":
+            continue
+        crate = "bt_" + crate_dir[len("bt-"):].replace("-", "_")
+        root = "bt_game" if crate.startswith("bt_game") else crate
+        module = "::".join([root, *parts[:-1], parts[-1][:-len(".rs")]])
+        parent = module.rsplit("::", 1)[0]
+        if module not in known and parent not in modules:
+            problems.append(f"{rel}: {module} is not in the mapping")
+    for p in problems:
+        print(p)
+    print(f"{len(required)} modules required at the depth of ARCHITECTURE §3, {len(problems)} problems")
+    return problems
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["coverage"]:
         sys.exit(1 if coverage() else 0)
     if args[:1] == ["decomp"] and len(args) == 2:
         sys.exit(1 if decomp(args[1]) else 0)
+    if args[:1] == ["tree"]:
+        sys.exit(1 if tree() else 0)
     if args[:1] == ["diff"] and len(args) == 2:
         diff(args[1])
         return

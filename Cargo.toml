@@ -1,0 +1,17 @@
+# The crates of RULES R-3.1 / R-3.2 and ARCHITECTURE §2 (D-14, D-15).
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+# Every unintended integer overflow fails in tests (R-4.5).
+[profile.test]
+overflow-checks = true
+
+[profile.dev]
+overflow-checks = true

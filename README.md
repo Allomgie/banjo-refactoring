@@ -46,6 +46,7 @@ Check the mapping itself:
 python3 tools/check_mapping.py coverage             # every function in exactly one target
 python3 tools/check_mapping.py decomp <checkout>    # TUs and functions against a decomp checkout
 python3 tools/check_mapping.py diff <rev>           # every field that changed since a git revision
+python3 tools/check_mapping.py tree                 # the Rust module files against the mapping
 ```
 
 Type catalogue, from a decomp checkout outside this repository:
@@ -59,7 +60,21 @@ python3 tools/types_classify.py <checkout> --check  # fail if out of date or inc
 per-TU fact sheets (functions, cross-TU calls, callers) from a decomp checkout
 that the mapping was built from.
 
-## Planned crates
+## Building and testing
+
+```sh
+cargo test                      # all crates; needs neither a ROM nor the decomp
+cargo clippy --all-targets
+cargo fmt --check
+```
+
+The tests against the original run in a separate repository, the MIPS runner
+(`mips-runner`, next to this one; [D-16](docs/ARCHITECTURE.md#decision-log)).
+It loads your local matching build of the decompilation and compares the
+original functions with the Rust ones, as the specifications in
+`verification/specs/` describe.
+
+## Crates
 
 | Crate | Role |
 |---|---|
@@ -73,6 +88,6 @@ that the mapping was built from.
 | `bt_game_core` | The game's engine: actor framework, player, transformations, subsystems, world infrastructure |
 | `bt_game_content` | The game's content: NPCs, enemies, bosses, collectibles, interactables, levels, minigames |
 | `bt_game` | Top level: game loop, game modes, registry of all actor kinds |
-| `bt_modding` | Later: extension points for mods |
+| `bt_modding` | Later, not created yet: extension points for mods |
 
 Details and the module tree are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

@@ -1,0 +1,4 @@
+//! The asset table and the overlay table.
+//!
+//! Nothing is ported here yet. The TUs this module receives are listed under
+//! `bt_rom::tables` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.

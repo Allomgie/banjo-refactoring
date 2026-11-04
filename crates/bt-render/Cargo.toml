@@ -1,0 +1,11 @@
+[package]
+name = "bt_render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Game-side rendering: display lists, models, lighting, particles, sprites, effects"
+
+[dependencies]
+bt_assets = { path = "../bt-assets" }
+bt_core = { path = "../bt-core" }
