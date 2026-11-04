@@ -713,7 +713,7 @@ status of each bug:
 | `gc/dialog/camera` ep7 | Uses an uninitialised table index when `func_800F5D18` returns something other than 0–2 |
 | `gc/sectionDll` ep2/ep4 | No NULL check; an unknown map gives a garbage index or a read from address 4 |
 | `su/expressmorph` `func_808002BC` | Reads `rows[-1]` when no row matches |
-| `core2/vector.c` `func_800B2C1C` | Use after realloc (unused, not ported) |
+| `core2/vector.c` `func_800B2C1C` | Use after realloc (no caller; ported with a note, porting guide §6.6) |
 | `ch/factory/robot` `func_80801278` | Always returns 1, so its callers' checks never fail (harmless, but surprising) |
 
 Some original behaviour is deliberate and only looks like a bug. For example,

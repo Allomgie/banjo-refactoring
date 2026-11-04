@@ -44,7 +44,7 @@ The starting list comes from the assembly review
 | `gc/dialog/camera` ep7 | Uses an uninitialised table index when `func_800F5D18` returns something other than 0–2 | unknown | not yet ported |
 | `gc/sectionDll` ep2/ep4 | No NULL check; an unknown map gives a garbage index or a read from address 4 | unknown | not yet ported |
 | `su/expressmorph` `func_808002BC` | Reads `rows[-1]` when no row matches | unknown | not yet ported |
-| `core2/vector.c` `func_800B2C1C` | Use after realloc. The function is unused and not ported | — | not ported (unused) |
+| `core2/vector.c` `func_800B2C1C` | Use after realloc. The function has no caller; it is ported like every function without a caller (porting guide §6.6) | latent (no caller) | not yet ported |
 | `ch/factory/robot` `func_80801278` | Always returns 1, so its callers' checks never fail (harmless, but surprising) | reachable (harmless) | not yet ported |
 | `core2/1EAAD80.c` `func_800D1F34` | Reading one item counter straight from a save image, the bound check lets an index equal to half the section size through, so it reads the two bytes after the section (and before it for ids below 0x40). Found in a trial translation, not yet checked against the assembly | latent (assumed: a regular section holds all 21 counters, so the last valid index is 20) | not yet ported |
 
