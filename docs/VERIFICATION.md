@@ -145,8 +145,9 @@ must lie in an allowed function; anything else ends the call with the
 callee's name. Stubs follow R-7.4: callees run for real by default, and a
 stub replaces a call only for hardware and OS, or where the call crosses an
 interface of the architecture. The specification names each stub and its
-return values; the log of the stub calls is compared like a result. The
-runner does not support stubs yet (infrastructure step I3).
+return values; the log of the stub calls is compared like a result. In the
+runner, the entry of a stubbed function logs the call, sets the result
+registers and returns to the caller (infrastructure step I3).
 
 **Outcomes.** Every way a call ends is a value that is compared:
 - `Returned`, with the result registers;
@@ -270,6 +271,12 @@ notes = "..."
   them off with `b10 = "<reason>"`; the reason goes to the findings report.
 - `allow` lists functions outside the TU that run for real on both sides
   (R-7.4), for example `allow = ["sqrtf"]`.
+- `stubs` replaces callees (R-7.4):
+  `{ callee = "func_…", args = ["u32", "ptr"], returns = "i32", value = "random" }`.
+  The arguments named in `args` are logged, pointers as references, and
+  the log (callee, arguments, order) is compared. `value` is a number, or
+  `"random"` for a value drawn per case and the same on both sides; without
+  it the stub returns 0. The Rust side calls the stub through the adapter.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of
