@@ -123,9 +123,14 @@ doubles; the specification says which. `$ra` points to a sentinel, and the
 run stops when the block there is about to run. Results are read from
 `$v0`, `$v1`, `$f0` and `$f1`.
 
-**State.** Globals are written and read through their symbols. Passing
-structs, laid out through the type catalogue, is still to come; it is needed
-for the first `snapshot` tests whose functions take pointers.
+**State.** Globals are written and read through their symbols. Arrays of
+plain values (`f32[3]`, `i16[3]` and the like) are passed by pointer: the
+runner places them in a test arena in the runner region, outside the game's
+RDRAM, passes their addresses, and reads them back after the call. Both
+sides' arrays are compared, whether the function reads or writes them, and
+also when the call traps, so what was stored before a trap counts too.
+Passing structs, laid out through the type catalogue, is still to come
+(infrastructure step I2).
 
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
@@ -250,18 +255,28 @@ notes = "..."
   harness reads it from the developer's build.
 - `inputs` describe what the generators produce. Ranges are `"any"` or
   float bounds `[lo, hi]`; ranges and special values come from the
-  blueprint. The cases are every combination of the special values, then
-  `cases` random ones from a fixed seed.
+  blueprint. The cases are every combination of the special values (an
+  array takes one special value in all its elements), then `cases` random
+  ones from a fixed seed.
+- **B-10 by default:** every float input with bounds also gets special
+  values just above the smallest normal float, positive and negative. A
+  function whose divergence there is known and judged unreachable switches
+  them off with `b10 = "<reason>"`; the reason goes to the findings report.
+- `allow` lists functions outside the TU that run for real on both sides
+  (R-7.4), for example `allow = ["sqrtf"]`.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of
   the Rust function.
-- The types are `u32`, `i32`, `f32` and `bool` so far; structs and
-  pointers come with the type catalogue (B-6).
+- The types are `u32`, `i32`, `u16`, `i16`, `u8`, `i8`, `f32` and `bool`,
+  and arrays of them, written `"f32[3]"`, which the function receives as a
+  pointer. Narrow integers are passed sign- or zero-extended, as o32 does.
+  Structs come with the type catalogue (I2, B-6).
 
 The Rust side is reached through an **adapter** per module (in the
-runner's `port_tests` crate). It builds the Rust state from the state words,
-calls the function the `rust` field names, and writes the state words back.
+runner's `port_tests` crate). It builds the Rust state from the state words
+and inputs, calls the function the `rust` field names, and writes the state
+words and the arrays back.
 
 One driver per engine runs these specifications: the test driver in
 `cargo test`, and the crossfuzz target with its byte codec (§8); cargo-fuzz or

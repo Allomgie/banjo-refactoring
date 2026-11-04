@@ -86,7 +86,8 @@ inputs = [
   { name = "lo", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
   { name = "hi", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
 ]
-notes = "Finite, normal inputs as the callers pass them. NaN, infinities and subnormals are outside the blueprint; on the console they stop the game (B-7). Values just above the smallest normal float give subnormal products, which the console flushes and the host does not (B-10, open; see the findings report)."
+b10 = "Diverges for lo or hi just above the smallest normal float: the product is subnormal, which the console flushes and the host does not. Unreachable through the callers, which pass small constants and 16-bit fields (findings report)."
+notes = "Finite, normal inputs as the callers pass them. NaN, infinities and subnormals are outside the blueprint; on the console they stop the game (B-7)."
 
 [[function]]
 original = "func_800DC1AC"
@@ -111,6 +112,7 @@ inputs = [
   { name = "lo", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
   { name = "hi", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
 ]
+b10 = "As func_800DC178: diverges for lo or hi just above the smallest normal float; unreachable through the callers (findings report)."
 
 [[function]]
 original = "func_800DC298"
