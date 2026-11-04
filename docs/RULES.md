@@ -255,9 +255,14 @@ How verification works in detail is described in
   may serve as a quick pre-screen.
 - **R-7.3** The decompiled C is the blueprint for every harness: input ranges,
   edge cases and the state a function reads and writes are taken from it.
-- **R-7.4** *(proposed)* Each function under test has a fixed callee boundary:
-  callees either run for real on both sides or are replaced by the same stubs
-  on both sides.
+- **R-7.4** Each function under test has a fixed callee boundary: callees
+  either run for real on both sides or are replaced by the same stubs on both
+  sides. By default they run for real. A stub replaces a call only where the
+  original cannot run it in the MIPS runner (hardware, OS) or where it crosses
+  an interface of the architecture (the platform, render and audio output,
+  callbacks). The specification names every stub and its return values, and
+  the log of the stub calls (callee, arguments, order) is compared like a
+  result.
 - **R-7.5** Harness specifications are independent of the fuzz engine
   (docs/VERIFICATION.md, "Harness specifications"). The engine (crossfuzz,
   cargo-fuzz, AFL++, or an own tool) is replaceable.
@@ -305,3 +310,4 @@ How verification works in detail is described in
 | 2026-10-22 | R-5.1: placeholder names (`unknown_<address or offset>` with a `TODO`) are allowed while a module is `in_progress`, never in `ported` code (porting guide O-1). New R-1.10: the C source decides what is code and what is ROM content (porting guide O-2). Both accepted. |
 | 2026-11-04 | New R-1.10a: narrow, case-by-case exception for initialised data whose value follows from a public standard (IEEE 754 and the like); each case needs the author's approval and is listed in `docs/ROM_CONTENT_EXCEPTIONS.md`. R-6.5: the porter confirms or changes an automatic verification kind, with the reason in the findings report; the author accepts it in the review. Both decided by the author after the RNG port. |
 | 2026-11-04 | R-8.2: every commit has one author, the person responsible for it; that the project is built with AI tools is stated once in the README instead of in every commit. Decided by the author. |
+| 2026-11-04 | R-7.4 accepted and made precise: callees run for real by default; stubs only for hardware and OS, and where a call crosses an interface of the architecture; the specification names the stubs, and their call log is compared. |

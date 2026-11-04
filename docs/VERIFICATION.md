@@ -131,7 +131,11 @@ for the first `snapshot` tests whose functions take pointers.
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block
 must lie in an allowed function; anything else ends the call with the
-callee's name. Recording stubs are open (B-3).
+callee's name. Stubs follow R-7.4: callees run for real by default, and a
+stub replaces a call only for hardware and OS, or where the call crosses an
+interface of the architecture. The specification names each stub and its
+return values; the log of the stub calls is compared like a result. The
+runner does not support stubs yet (infrastructure step I3).
 
 **Outcomes.** Every way a call ends is a value that is compared:
 - `Returned`, with the result registers;
@@ -408,7 +412,7 @@ verification:
 |---|---|
 | B-1 | Technology of the MIPS runner. **Decided:** Unicorn with VR4300 corrections (§3, D-16) |
 | B-2 | Can crossfuzz take an external target with its own coverage reporting? **Yes** (§8) |
-| B-3 | How are callee boundaries fixed per function, and who maintains the stubs? |
+| B-3 | How are callee boundaries fixed per function, and who maintains the stubs? **Decided** (R-7.4, §3) |
 | B-4 | Frame timing: how does the timestep enter the logic, and how do traces replay lag? |
 | B-5 | Tool for recording traces |
 | B-6 | How is the state for `snapshot` tests produced: random from the type catalogue, or from real dumps? |
