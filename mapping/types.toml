@@ -41,7 +41,9 @@
 
 [meta]
 decomp_repo = "https://github.com/Allomgie/banjo-tooie"
-decomp_commit = "2f2f9aeaa2a536fb4e69b0b02cc502f027266fd8"
+decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
+pinned = "2026-11-04"
+previous_commit = "2f2f9aeaa2a536fb4e69b0b02cc502f027266fd8"
 scope = "first slice: Actor, ActorInfo, Marker, PlayerState and its components; transformation, map and flag enums"
 started = "2026-10-30"
 
@@ -70,54 +72,146 @@ cast_views = [
   "src/overlays/ch/wandglow.c:WandGlowStateBits@0x72",
 ]
 aliases = [
-  "src/core2/1E67DA0.c:local_actor", "src/core2/1E68670.c:LocalObject", "src/core2/1E68670.c:S_8F6B8",
-  "src/core2/1E7F6A0.c:Struct800A69F0", "src/core2/1E7F6A0.c:LocalActor", "src/core2/1E7F6A0.c:S800A6FF0",
-  "src/core2/1E7F6A0.c:S_A70D0", "src/core2/1E9A960.c:local_type_800C2B80", "src/core2/1EA6B20.c:LocalActor",
-  "src/core2/1EC3810.c:ActorEA_800EA628", "src/core2/1EC3810.c:ActorEA_800EAA2C", "src/core2/1EC3810.c:ActorEA_800EADFC",
-  "src/core2/1ED8C80.c:S_FF3EC", "src/core2/1ED8C80.c:ActorFF62C", "src/core2/1ED8C80.c:local_type_800FFAB0",
-  "src/core2/1ED8C80.c:S800FFC90", "src/core2/1ED8C80.c:LocalActor", "src/core2/1ED8C80.c:Struct800FFB74",
-  "src/core2/1EDAEA0.c:LocalActor_801015D0", "src/core2/1EDAEA0.c:LocalActor_80101A50", "src/core2/1EDB4D0.c:S_102394",
-  "src/core2/1EDC7B0.c:S80103040", "src/core2/1EDCA30.c:LocalActor_80103508", "src/core2/1EDCA30.c:S80103B24",
-  "src/core2/1EDED00.c:LocalActor_80105494", "src/core2/1EDED00.c:Actor105", "src/core2/1EDED00.c:Struct80105634",
-  "src/core2/1EDED00.c:LocalActor_801061D8", "src/core2/1EE06E0.c:local_type_80107448", "src/core2/1EE06E0.c:LocalActor_8010754C",
-  "src/core2/1EE06E0.c:LocalActor_801075E4", "src/core2/1EE1510.c:ActorA8C", "src/core2/1EE4020.c:S8010A79C",
-  "src/core2/1EEC090.c:Actor11458C", "src/core2/1EED8E0.c:Actor11458C",
-  "src/overlays/ba/hold.c:HoldS", "src/overlays/ch/1pfreeze.c:FreezeState", "src/overlays/ch/aliendad.c:AlienState",
-  "src/overlays/ch/aliendad.c:AlienDadBlink1506", "src/overlays/ch/aliendad.c:AlienBlink271", "src/overlays/ch/area51gate.c:GateState",
-  "src/overlays/ch/armouredcaveman.c:CavemanState", "src/overlays/ch/bad/beehive.c:BHState", "src/overlays/ch/beanstalkseed.c:SeedState",
-  "src/overlays/ch/bkcart.c:BkCartBits2", "src/overlays/ch/boggy/fatboy.c:BoggyFatBoyFlags", "src/overlays/ch/boggy/girl.c:BitS116",
-  "src/overlays/ch/boggy/kidshome.c:BoggyHomeKind29", "src/overlays/ch/boggy.c:BoggyS", "src/overlays/ch/boggy.c:BoggyState",
-  "src/overlays/ch/bosskogsdoor.c:BossKogsDoor", "src/overlays/ch/bottles/family.c:BottlesS", "src/overlays/ch/camerawibble.c:WibbleState",
-  "src/overlays/ch/captainblubber.c:BlubberFlags30", "src/overlays/ch/caveofhorrorsdoors.c:DoorState", "src/overlays/ch/collballcontrol.c:BitS101",
-  "src/overlays/ch/crusherboulder.c:CrushS", "src/overlays/ch/crystalbaddie.c:CrystS", "src/overlays/ch/digger/ground.c:DigS",
-  "src/overlays/ch/dino/familysick.c:DinoSickFlags49", "src/overlays/ch/dippy.c:DippyState1548", "src/overlays/ch/dippy.c:BitsState",
-  "src/overlays/ch/dippy.c:DippyState", "src/overlays/ch/dippy.c:DippyCnt", "src/overlays/ch/drips.c:DripActorCount",
-  "src/overlays/ch/egg/normal.c:NormalEggActorState", "src/overlays/ch/evilmumbo.c:EvilS", "src/overlays/ch/evilmumbo.c:EvilMumboActorBits",
-  "src/overlays/ch/evilmumbo.c:EvilMumboState27", "src/overlays/ch/factory/battery.c:Mass44BatteryFlags", "src/overlays/ch/factory/battery.c:BatteryKeys",
-  "src/overlays/ch/factory/light.c:FLightState", "src/overlays/ch/fair/coinbox.c:CoinBoxState", "src/overlays/ch/fire/gen.c:FireGeneratorMode",
-  "src/overlays/ch/fire/icestorm.c:StormState", "src/overlays/ch/flamer.c:FlamerState", "src/overlays/ch/floaty.c:FloatyS",
-  "src/overlays/ch/flysaucercrate.c:FarmerState", "src/overlays/ch/flysaucercrate.c:FSCState", "src/overlays/ch/footwear.c:FootActor",
-  "src/overlays/ch/gold/fish.c:GoldfishState", "src/overlays/ch/honey.c:Mass44HoneyFlags", "src/overlays/ch/honey.c:HoneyS",
-  "src/overlays/ch/honey.c:HoneyFlags", "src/overlays/ch/honey.c:HoneyState", "src/overlays/ch/hot/waterpoolbits.c:PoolS",
-  "src/overlays/ch/hot/watersteam.c:SteamState", "src/overlays/ch/humba.c:FarmerState", "src/overlays/ch/jigsaw/collect.c:JigState",
-  "src/overlays/ch/jinjo.c:JinjoState", "src/overlays/ch/kingjinjo.c:KJState", "src/overlays/ch/klungo/spiral.c:KlungoS",
-  "src/overlays/ch/klungo.c:Mass63KlungoFlags", "src/overlays/ch/klungo.c:KlungoS", "src/overlays/ch/lagoon/bits.c:LagoonS",
-  "src/overlays/ch/lagoon/ufoint.c:LagoonUfoState", "src/overlays/ch/lakemonster.c:FarmerState", "src/overlays/ch/lava/gargoyle.c:GargS",
-  "src/overlays/ch/lensflare.c:LensFlare", "src/overlays/ch/mayafarmer.c:FarmerState", "src/overlays/ch/mine/light.c:MineLightState",
-  "src/overlays/ch/mine/prospector.c:MineS", "src/overlays/ch/mole/_training.c:MoleS", "src/overlays/ch/mole/_training.c:MoleTrainingState",
-  "src/overlays/ch/mole/hill.c:MolehillMode", "src/overlays/ch/mole/hill.c:MoleState", "src/overlays/ch/mole/y.c:MoleyState",
-  "src/overlays/ch/nests.c:NestState", "src/overlays/ch/newmumbo.c:MumboState", "src/overlays/ch/newmumbo.c:MumboActionFlags1081",
-  "src/overlays/ch/newmumbo.c:MumboActionTop50", "src/overlays/ch/oildrill.c:DrillS", "src/overlays/ch/oildrill.c:OilActor",
-  "src/overlays/ch/onearmbandit.c:BanditState", "src/overlays/ch/phlegm.c:PhlegmBits", "src/overlays/ch/piranha.c:PiranhaState",
-  "src/overlays/ch/sabreman.c:SabremanSpawnFlags", "src/overlays/ch/signpost.c:SignState", "src/overlays/ch/silo.c:SiloS",
-  "src/overlays/ch/squits.c:SquitsState", "src/overlays/ch/stadiumdoors.c:StadiumDoorState", "src/overlays/ch/statictor.c:TorchState",
-  "src/overlays/ch/stonepillar.c:PillarS", "src/overlays/ch/swappy.c:SwappyFlags", "src/overlays/ch/talontorpedoboulder.c:TalonState",
-  "src/overlays/ch/temple/internaldoor.c:DoorState", "src/overlays/ch/tnt/detonator.c:TntS", "src/overlays/ch/transparencypot.c:PotState",
-  "src/overlays/ch/uffy.c:FarmerState", "src/overlays/ch/uffy.c:ChuffyS", "src/overlays/ch/volcanobits.c:BitsState",
-  "src/overlays/ch/volcanobits.c:VolcS", "src/overlays/ch/warriorbaddy.c:WarriorCoasterFlags", "src/overlays/ch/waspnestgame.c:WaspState",
-  "src/overlays/ch/weldarboss/doors.c:WeldS2", "src/overlays/ch/weldarboss/doors.c:WeldS", "src/overlays/su/baddie/item.c:ShiftBf64_22_0",
-  "src/overlays/su/baddie/item.c:SignBf65_0", "src/overlays/su/baddie/taxi.c:TaxiS", "src/overlays/su/coaster.c:CoasterActorFlags",
-  "src/overlays/su/coaster.c:Coaster64", "src/overlays/su/coaster.c:Coaster6C",
+  "src/core2/1E67DA0.c:local_actor",
+  "src/core2/1E68670.c:LocalObject",
+  "src/core2/1E68670.c:S_8F6B8",
+  "src/core2/1E7F6A0.c:Struct800A69F0",
+  "src/core2/1E7F6A0.c:LocalActor",
+  "src/core2/1E7F6A0.c:S800A6FF0",
+  "src/core2/1E7F6A0.c:S_A70D0",
+  "src/core2/1E9A960.c:local_type_800C2B80",
+  "src/core2/1EA6B20.c:LocalActor",
+  "src/core2/1EC3810.c:ActorEA_800EA628",
+  "src/core2/1EC3810.c:ActorEA_800EAA2C",
+  "src/core2/1EC3810.c:ActorEA_800EADFC",
+  "src/core2/1ED8C80.c:S_FF3EC",
+  "src/core2/1ED8C80.c:ActorFF62C",
+  "src/core2/1ED8C80.c:local_type_800FFAB0",
+  "src/core2/1ED8C80.c:S800FFC90",
+  "src/core2/1ED8C80.c:LocalActor",
+  "src/core2/1ED8C80.c:Struct800FFB74",
+  "src/core2/1EDAEA0.c:LocalActor_801015D0",
+  "src/core2/1EDAEA0.c:LocalActor_80101A50",
+  "src/core2/1EDB4D0.c:S_102394",
+  "src/core2/1EDC7B0.c:S80103040",
+  "src/core2/1EDCA30.c:LocalActor_80103508",
+  "src/core2/1EDCA30.c:S80103B24",
+  "src/core2/1EDED00.c:LocalActor_80105494",
+  "src/core2/1EDED00.c:Actor105",
+  "src/core2/1EDED00.c:Struct80105634",
+  "src/core2/1EDED00.c:LocalActor_801061D8",
+  "src/core2/1EE06E0.c:local_type_80107448",
+  "src/core2/1EE06E0.c:LocalActor_8010754C",
+  "src/core2/1EE06E0.c:LocalActor_801075E4",
+  "src/core2/1EE1510.c:ActorA8C",
+  "src/core2/1EE4020.c:S8010A79C",
+  "src/core2/1EED8E0.c:Actor11458C",
+  "src/overlays/ba/hold.c:HoldS",
+  "src/overlays/ch/1pfreeze.c:FreezeState",
+  "src/overlays/ch/aliendad.c:AlienState",
+  "src/overlays/ch/aliendad.c:AlienDadBlink1506",
+  "src/overlays/ch/aliendad.c:AlienBlink271",
+  "src/overlays/ch/area51gate.c:GateState",
+  "src/overlays/ch/armouredcaveman.c:CavemanState",
+  "src/overlays/ch/bad/beehive.c:BHState",
+  "src/overlays/ch/beanstalkseed.c:SeedState",
+  "src/overlays/ch/bkcart.c:BkCartBits2",
+  "src/overlays/ch/boggy/fatboy.c:BoggyFatBoyFlags",
+  "src/overlays/ch/boggy/girl.c:BitS116",
+  "src/overlays/ch/boggy/kidshome.c:BoggyHomeKind29",
+  "src/overlays/ch/boggy.c:BoggyS",
+  "src/overlays/ch/boggy.c:BoggyState",
+  "src/overlays/ch/bosskogsdoor.c:BossKogsDoor",
+  "src/overlays/ch/bottles/family.c:BottlesS",
+  "src/overlays/ch/camerawibble.c:WibbleState",
+  "src/overlays/ch/captainblubber.c:BlubberFlags30",
+  "src/overlays/ch/caveofhorrorsdoors.c:DoorState",
+  "src/overlays/ch/collballcontrol.c:BitS101",
+  "src/overlays/ch/crusherboulder.c:CrushS",
+  "src/overlays/ch/crystalbaddie.c:CrystS",
+  "src/overlays/ch/digger/ground.c:DigS",
+  "src/overlays/ch/dino/familysick.c:DinoSickFlags49",
+  "src/overlays/ch/dippy.c:DippyState1548",
+  "src/overlays/ch/dippy.c:BitsState",
+  "src/overlays/ch/dippy.c:DippyState",
+  "src/overlays/ch/dippy.c:DippyCnt",
+  "src/overlays/ch/drips.c:DripActorCount",
+  "src/overlays/ch/egg/normal.c:NormalEggActorState",
+  "src/overlays/ch/evilmumbo.c:EvilS",
+  "src/overlays/ch/evilmumbo.c:EvilMumboActorBits",
+  "src/overlays/ch/evilmumbo.c:EvilMumboState27",
+  "src/overlays/ch/factory/battery.c:Mass44BatteryFlags",
+  "src/overlays/ch/factory/battery.c:BatteryKeys",
+  "src/overlays/ch/factory/light.c:FLightState",
+  "src/overlays/ch/fair/coinbox.c:CoinBoxState",
+  "src/overlays/ch/fire/gen.c:FireGeneratorMode",
+  "src/overlays/ch/fire/icestorm.c:StormState",
+  "src/overlays/ch/flamer.c:FlamerState",
+  "src/overlays/ch/floaty.c:FloatyS",
+  "src/overlays/ch/flysaucercrate.c:FarmerState",
+  "src/overlays/ch/flysaucercrate.c:FSCState",
+  "src/overlays/ch/footwear.c:FootActor",
+  "src/overlays/ch/gold/fish.c:GoldfishState",
+  "src/overlays/ch/honey.c:Mass44HoneyFlags",
+  "src/overlays/ch/honey.c:HoneyS",
+  "src/overlays/ch/honey.c:HoneyFlags",
+  "src/overlays/ch/honey.c:HoneyState",
+  "src/overlays/ch/hot/waterpoolbits.c:PoolS",
+  "src/overlays/ch/hot/watersteam.c:SteamState",
+  "src/overlays/ch/humba.c:FarmerState",
+  "src/overlays/ch/jigsaw/collect.c:JigState",
+  "src/overlays/ch/kingjinjo.c:KJState",
+  "src/overlays/ch/klungo/spiral.c:KlungoS",
+  "src/overlays/ch/klungo.c:Mass63KlungoFlags",
+  "src/overlays/ch/klungo.c:KlungoS",
+  "src/overlays/ch/lagoon/bits.c:LagoonS",
+  "src/overlays/ch/lagoon/ufoint.c:LagoonUfoState",
+  "src/overlays/ch/lakemonster.c:FarmerState",
+  "src/overlays/ch/lava/gargoyle.c:GargS",
+  "src/overlays/ch/lensflare.c:LensFlare",
+  "src/overlays/ch/mayafarmer.c:FarmerState",
+  "src/overlays/ch/mine/light.c:MineLightState",
+  "src/overlays/ch/mine/prospector.c:MineS",
+  "src/overlays/ch/mole/_training.c:MoleS",
+  "src/overlays/ch/mole/_training.c:MoleTrainingState",
+  "src/overlays/ch/mole/hill.c:MolehillMode",
+  "src/overlays/ch/mole/hill.c:MoleState",
+  "src/overlays/ch/mole/y.c:MoleyState",
+  "src/overlays/ch/nests.c:NestState",
+  "src/overlays/ch/newmumbo.c:MumboState",
+  "src/overlays/ch/newmumbo.c:MumboActionFlags1081",
+  "src/overlays/ch/newmumbo.c:MumboActionTop50",
+  "src/overlays/ch/oildrill.c:DrillS",
+  "src/overlays/ch/oildrill.c:OilActor",
+  "src/overlays/ch/onearmbandit.c:BanditState",
+  "src/overlays/ch/phlegm.c:PhlegmBits",
+  "src/overlays/ch/piranha.c:PiranhaState",
+  "src/overlays/ch/sabreman.c:SabremanSpawnFlags",
+  "src/overlays/ch/signpost.c:SignState",
+  "src/overlays/ch/silo.c:SiloS",
+  "src/overlays/ch/squits.c:SquitsState",
+  "src/overlays/ch/stadiumdoors.c:StadiumDoorState",
+  "src/overlays/ch/statictor.c:TorchState",
+  "src/overlays/ch/stonepillar.c:PillarS",
+  "src/overlays/ch/swappy.c:SwappyFlags",
+  "src/overlays/ch/talontorpedoboulder.c:TalonState",
+  "src/overlays/ch/temple/internaldoor.c:DoorState",
+  "src/overlays/ch/tnt/detonator.c:TntS",
+  "src/overlays/ch/transparencypot.c:PotState",
+  "src/overlays/ch/uffy.c:FarmerState",
+  "src/overlays/ch/uffy.c:ChuffyS",
+  "src/overlays/ch/volcanobits.c:BitsState",
+  "src/overlays/ch/volcanobits.c:VolcS",
+  "src/overlays/ch/warriorbaddy.c:WarriorCoasterFlags",
+  "src/overlays/ch/waspnestgame.c:WaspState",
+  "src/overlays/ch/weldarboss/doors.c:WeldS2",
+  "src/overlays/ch/weldarboss/doors.c:WeldS",
+  "src/overlays/su/baddie/item.c:ShiftBf64_22_0",
+  "src/overlays/su/baddie/item.c:SignBf65_0",
+  "src/overlays/su/baddie/taxi.c:TaxiS",
+  "src/overlays/su/coaster.c:CoasterActorFlags",
+  "src/overlays/su/coaster.c:Coaster64",
+  "src/overlays/su/coaster.c:Coaster6C",
   "src/core2/1EC3810.c:S_EB350",
   "src/core2/1EDCA30.c:S_103FB8",
   "src/core2/1EDC070.c:Actor102A04",
@@ -610,7 +704,11 @@ source = "decomp"
 confidence = "medium"
 summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a slab with generational handles (MarkerId)."
 aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
-aliases = ["src/core2/1EC4CC0.c:MarkerCreate", "src/core2/1EC4CC0.c:MarkerMove", "src/core2/1EC4CC0.c:Sub_EBB94", "src/core2/1ED8C80.c:MarkerFF62C",
+aliases = [
+  "src/core2/1EC4CC0.c:MarkerCreate",
+  "src/core2/1EC4CC0.c:MarkerMove",
+  "src/core2/1EC4CC0.c:Sub_EBB94",
+  "src/core2/1ED8C80.c:MarkerFF62C",
   "src/core2/1E67DA0.c:LocalMarker",
   "src/core2/1EDFED0.c:E_1066C0",
   "src/overlays/ch/mricecube.c:RiceCubeMsg",
@@ -621,7 +719,6 @@ aliases = ["src/core2/1EC4CC0.c:MarkerCreate", "src/core2/1EC4CC0.c:MarkerMove",
   "src/overlays/ch/collballcontrol.c:CollballMarkerC010",
   "src/overlays/ch/freezy.c:FreezyMarkerView",
   "src/overlays/ch/phlegm.c:PhlegmData",
-  "src/core2/1EEC090.c:Marker11458C",
   "src/core2/1EED8E0.c:Marker11458C",
   "src/overlays/ch/attract.c:AttractMarkerType",
   "src/overlays/ch/piranha.c:PiranhaSub",
@@ -4657,8 +4754,8 @@ name = "TriangleEdgeHit"
 module = "bt_game::actors::player::collision"
 kind = "struct"
 size = 0x34
-origin = ["src/core2/1E6F080.c:Hit967C8"]
-aliases = ["src/core2/1E700B0.c:Hit967C8"]
+origin = ["src/core2/1E700B0.c:Hit967C8"]
+aliases = []
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "high"
@@ -4704,7 +4801,7 @@ module = "bt_game::actors::player::collision"
 kind = "struct"
 size = 0xA5
 origin = ["src/core2/1E6F080.c:LocalCollision"]
-aliases = ["src/core2/1E700B0.c:LocalCollision"]
+aliases = []
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "high"
@@ -4868,8 +4965,8 @@ name = "LedgeGrabState"
 module = "bt_game::actors::player::collision"
 kind = "struct"
 size = 0x26
-origin = ["src/core2/1E6F080.c:LocalState"]
-aliases = ["src/core2/1E700B0.c:LocalState"]
+origin = ["src/core2/1E700B0.c:LocalState"]
+aliases = []
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "high"
@@ -5130,8 +5227,8 @@ name = "ParkedCharacter"
 module = "bt_game::actors::player::party"
 kind = "struct"
 size = 0x3C
-origin = ["src/core2/1ECE0B0.c:EntryF8B94"]
-aliases = ["src/core2/1ED2190.c:EntryF8B94"]
+origin = ["src/core2/1ED2190.c:EntryF8B94"]
+aliases = []
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "medium"
@@ -5219,7 +5316,14 @@ module = "bt_game::actors::framework"
 kind = "struct"
 size = 0xC
 origin = ["src/core2/1EDA900.c:Entry1013"]
-aliases = ["src/overlays/ch/collballcontrol.c:CollballSpatialEntry", "src/overlays/su/deflect.c:DeflectItem31", "src/overlays/su/deflect.c:DeflectRecord32", "src/core2/1EEC090.c:Entry11458C", "src/core2/1EED8E0.c:Entry11458C", "src/overlays/su/baddie/find.c:ActorSearchProp", "src/overlays/su/chase.c:ChaseActorEntry"]
+aliases = [
+  "src/overlays/ch/collballcontrol.c:CollballSpatialEntry",
+  "src/overlays/su/deflect.c:DeflectItem31",
+  "src/overlays/su/deflect.c:DeflectRecord32",
+  "src/core2/1EED8E0.c:Entry11458C",
+  "src/overlays/su/baddie/find.c:ActorSearchProp",
+  "src/overlays/su/chase.c:ChaseActorEntry",
+]
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "medium"
@@ -5298,8 +5402,8 @@ name = "CameraClipPlaneState"
 module = "bt_game::subsystems::camera"
 kind = "struct"
 size = 0x58
-origin = ["src/core2/1EEC090.c:Bounds114774"]
-aliases = ["src/core2/1EED8E0.c:Bounds114774", "src/core2/1EEC090.c:State114184", "src/core2/1EED8E0.c:State114184", "src/core2/1EEC090.c:local_type", "src/core2/1EED8E0.c:local_type"]
+origin = ["src/core2/1EED8E0.c:Bounds114774"]
+aliases = ["src/core2/1EED8E0.c:State114184", "src/core2/1EED8E0.c:local_type"]
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "medium"
@@ -5330,8 +5434,8 @@ name = "CameraWallHit"
 module = "bt_game::subsystems::camera"
 kind = "struct"
 size = 0xC
-origin = ["src/core2/1EEC090.c:Entry113FF0"]
-aliases = ["src/core2/1EEC090.c:local_record", "src/core2/1EED8E0.c:Entry113FF0", "src/core2/1EED8E0.c:local_record", "src/core2/1EEC090.c:Hit114184", "src/core2/1EED8E0.c:Hit114184"]
+origin = ["src/core2/1EED8E0.c:Entry113FF0"]
+aliases = ["src/core2/1EED8E0.c:local_record", "src/core2/1EED8E0.c:Hit114184"]
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "medium"
@@ -5362,8 +5466,8 @@ name = "CameraCollisionState"
 module = "bt_game::subsystems::camera"
 kind = "struct"
 size = 0x80
-origin = ["src/core2/1EEC090.c:LocalControls"]
-aliases = ["src/core2/1EEC780.c:LocalControls", "src/core2/1EEC090.c:State113D30", "src/core2/1EEC780.c:State113D30"]
+origin = ["src/core2/1EEC780.c:LocalControls"]
+aliases = ["src/core2/1EEC780.c:State113D30"]
 aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
 source = "agent-pass"
 confidence = "medium"
