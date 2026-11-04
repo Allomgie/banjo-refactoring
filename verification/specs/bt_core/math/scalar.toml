@@ -1,0 +1,274 @@
+# Harness specification for bt_core::math::scalar (docs/VERIFICATION.md §4).
+#
+# 22 of the 35 functions of core2/1ECA640.c. The twelve that wait for other
+# functions (trig and random assembly helpers, the angle difference) are in
+# mapping/deferred.toml, and func_800F1574 belongs to bt_core::time; none of
+# them is in this file. Ranges and special values come from the decompiled C
+# and its callers (R-7.3). No ROM data is written here (R-1.1).
+#
+# The TU has no globals, so there are no [[state]] and no [[rom]] words: a
+# case is the inputs alone.
+#
+# Special values: every combination of the special values of the inputs is
+# run first, then `cases` random cases. Float inputs with bounds also get the
+# values just above the smallest normal float (B-10) unless `b10` switches
+# them off, so the lists below are kept short for the functions with five
+# inputs (the combinations multiply).
+#
+# Float-to-int traps (R-4.5b): func_800F13C4 and func_800F0F9C truncate a
+# quotient. Their divisor ranges include zero and tiny values, so the cases
+# where the original stops the game are compared too.
+
+module = "bt_core::math::scalar"
+tu = "core2/1ECA640.c"
+# Confirmed `pure` (R-6.5): the TU has no global state and no function reads
+# or writes memory other than through its own arguments.
+verification = "pure"
+# The functions call only each other (func_800F0F9C -> func_800F13C4,
+# func_800F15F8 -> func_800F13F0 / func_800F0E00) and run for real.
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800F0D50"
+rust = "clamp_f32"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "min", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "max", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+]
+notes = "Callers pass constants and game values of modest size; min > max also occurs in the cases (the original does not reject it). Comparisons only, so no trap is possible for finite inputs."
+
+[[function]]
+original = "func_800F0D90"
+rust = "clamp_i32"
+returns = "i32"
+inputs = [
+  { name = "value", type = "i32", range = "any", special = [0, 1, -1, 5, -5, 2147483647, -2147483648] },
+  { name = "min", type = "i32", range = "any", special = [0, 1, -1, 5, -5, 2147483647, -2147483648] },
+  { name = "max", type = "i32", range = "any", special = [0, 1, -1, 5, -5, 2147483647, -2147483648] },
+]
+notes = "K&R function without declared types in the C (all int); the callers pass s32."
+
+[[function]]
+original = "func_800F0DC0"
+rust = "clamp_symmetric"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 3.0, -3.0] },
+  { name = "limit", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 3.0, -3.0] },
+]
+notes = "Callers pass positive limits; negative ones are tested too because the function is total."
+
+[[function]]
+original = "func_800F0E00"
+rust = "max_f32"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "b", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+]
+notes = "The signed-zero cases check which operand comes back on a tie."
+
+[[function]]
+original = "func_800F0E28"
+rust = "max_i32"
+returns = "i32"
+inputs = [
+  { name = "a", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "b", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "K&R function without declared types in the C (all int). Some callers declare it with other argument lists (extra arguments, or none); the extra arguments are ignored."
+
+[[function]]
+original = "func_800F0E44"
+rust = "wrap_angle_degrees"
+returns = "i32"
+inputs = [
+  { name = "angle", type = "i32", range = [-100000.0, 100000.0], special = [0, 1, -1, 359, 360, -360, 361, 720, -721, 32767, -32768] },
+]
+notes = "K&R function without declared types in the C (int argument and result); the only caller passes s16 values and sums of them. The loops take one step per 360 degrees, so the range is bounded to keep the run short (the original would exhaust any budget near the ends of the i32 range)."
+
+[[function]]
+original = "func_800F0E7C"
+rust = "wrap_angle_near"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 180.0, -180.0, 360.0, -360.0, 540.0] },
+  { name = "reference", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 180.0, -180.0, 360.0, -360.0, 540.0] },
+]
+notes = "Angles in degrees; the only caller (overlays/su/expression.c) passes expression angles and their centres. Bounded because the loops add 360 once per turn and would not end for an angle so large that 360 vanishes in its rounding."
+
+[[function]]
+original = "func_800F0EF0"
+rust = "unwrap_keyframe_angles"
+inputs = [
+  { name = "count", type = "i32", range = [0.0, 4.0], special = [-2, -1, 0, 1, 2, 3, 4] },
+  { name = "angles", type = "f32[12]", range = [-1000.0, 1000.0], special = [0.0, 180.0, -180.0, 360.0, 359.0] },
+]
+notes = "Callers pass a keyframe count and the angle array of a spline; the array of the case holds four keyframes, so counts above 4 would read past it (the original reads past the array too, and the callers pass the real count). Counts of zero and below test the guard. Values are bounded because each correction adds or subtracts 360 per loop pass."
+
+[[function]]
+original = "func_800F0F9C"
+rust = "fraction_of_period"
+returns = "f32"
+inputs = [
+  { name = "time", type = "f32", range = [-1.0e4, 1.0e4], special = [0.0, -0.0, 1.0, 0.5, -0.5, 360.0] },
+  { name = "period", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0, 360.0, 0.0, -0.0] },
+]
+traps = "float_to_int"
+b10 = "Diverges for time just above the smallest normal float with a period above 1: the quotient is subnormal, which the console flushes to zero and the host keeps (the Rust truncation then traps on it). Unreachable through the callers: the time is a running timer or phase, which does not sit within a factor of 2 of 1e-38 (findings report)."
+notes = "Callers pass a time and a positive constant period or a period from game data. The range includes zero and tiny periods and large quotients, where the truncation of the quotient stops the game (R-4.5b); the traps are compared."
+
+[[function]]
+original = "func_800F10B4"
+rust = "remap_clamped"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "in_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "in_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+b10 = "Diverges when an operand is just above the smallest normal float: a difference, quotient or product in the formula is subnormal, which the console flushes to zero and the host keeps, and a flushed zero range divides by zero where the host does not (the console may stop on 0/0, the host returns a number). Reachability is open: the callers pass constants and game values, but a value that decays towards zero (a damped speed) could reach the range; the 200 callers were not all traced (findings report, B-10). Accepted as a deviation by the author, 2026-11-04 (docs/DEVIATIONS.md §5)."
+notes = "Called from more than 200 TUs with constants and game values; both output directions (out_min < out_max and reversed) and the zero-width input range occur."
+
+[[function]]
+original = "func_800F1198"
+rust = "remap"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "in_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "in_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+b10 = "Diverges when an operand is just above the smallest normal float: a difference, quotient or product in the formula is subnormal, which the console flushes to zero and the host keeps, and a flushed zero range divides by zero where the host does not (the console may stop on 0/0, the host returns a number). Same reachability as func_800F10B4 (open); its three callers pass animation speeds, a squash value and a drum position (findings report). Accepted as a deviation by the author, 2026-11-04 (docs/DEVIATIONS.md §5)."
+
+[[function]]
+original = "func_800F11E4"
+rust = "remap_unchecked"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "in_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+  { name = "in_max", type = "f32", range = [-1000.0, 1000.0], special = [2.0, 87.0] },
+  { name = "out_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_max", type = "f32", range = [-1000.0, 1000.0], special = [2.0, 15000.0] },
+]
+b10 = "Diverges when an operand is just above the smallest normal float: a difference, quotient or product in the formula is subnormal, which the console flushes to zero and the host keeps, and a flushed zero range divides by zero where the host does not (the console may stop on 0/0, the host returns a number). Its three callers pass an actor field, a distance-based range and constants; no decaying value is evident (findings report). Accepted as a deviation by the author, 2026-11-04 (docs/DEVIATIONS.md §5)."
+notes = "No zero-range check. The special values of in_min and in_max (and of out_min and out_max) are disjoint on purpose: a zero-width input range, or 0 times infinity, is an invalid operation that stops the game on the console and yields NaN in Rust (category A of the findings report)."
+
+[[function]]
+original = "func_800F1214"
+rust = "lerp"
+returns = "f32"
+inputs = [
+  { name = "t", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 100.0] },
+  { name = "max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 100.0] },
+]
+b10 = "Diverges for min or max just above the smallest normal float: (max - min) * t is subnormal, which the console flushes and the host does not. Unreachable through the callers, which pass stick, timer and blend values and constants (findings report)."
+notes = "Callers pass t in 0..1 from stick positions and timers, but also eased and unclamped values; the min and max arguments are sometimes swapped (max < min)."
+
+[[function]]
+original = "func_800F1344"
+rust = "remap_clamped_mirrored"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 0.5, -0.5, 1.0] },
+  { name = "in_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "in_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "out_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "out_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+b10 = "Diverges when an operand is just above the smallest normal float: a difference, quotient or product in the formula is subnormal, which the console flushes to zero and the host keeps, and a flushed zero range divides by zero where the host does not (the console may stop on 0/0, the host returns a number). Same reachability as func_800F10B4 (open); its callers pass stick positions, angle differences and distances (findings report). Accepted as a deviation by the author, 2026-11-04 (docs/DEVIATIONS.md §5)."
+notes = "Declared void in the C, but the code leaves the result of func_800F10B4 in the float result register and every caller declares it f32 and uses it (overlays/ba/egg/aim.c, bs/climb.c, bs/sub.c, core2/1EEC090.c, 1EEEF00.c, 1E76880.c); the return value is compared."
+
+[[function]]
+original = "func_800F13C4"
+rust = "fmod"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1.0e4, 1.0e4], special = [0.0, -0.0, 1.0, -1.0, 0.5, 360.0] },
+  { name = "divisor", type = "f32", range = [-1000.0, 1000.0], special = [1.0, -1.0, 0.5, 2.0, 360.0, 0.0, -0.0] },
+]
+traps = "float_to_int"
+b10 = "As func_800F0F9C: diverges for value just above the smallest normal float with a divisor above 1 (subnormal quotient, flushed by the console, kept by the host). Unreachable through the callers, which pass timers, phases and angles (findings report)."
+notes = "Callers pass phases, timers and angles with positive divisors (periods, 1.0, 90.0, 360.0 and values from game data). The range includes zero and tiny divisors and large quotients, where the truncation of the quotient stops the game (R-4.5b); the traps are compared."
+
+[[function]]
+original = "func_800F13F0"
+rust = "min_f32"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "b", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+]
+notes = "The signed-zero cases check which operand comes back on a tie."
+
+[[function]]
+original = "func_800F1418"
+rust = "min_i32"
+returns = "i32"
+inputs = [
+  { name = "a", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "b", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[function]]
+original = "func_800F14D4"
+rust = "min_f32_first_on_tie"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "b", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+]
+notes = "No caller in the game (found by a search of the decomp). The signed-zero cases check which operand comes back on a tie."
+
+[[function]]
+original = "func_800F14FC"
+rust = "smoothstep"
+returns = "f32"
+inputs = [
+  { name = "edge_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { name = "edge_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { name = "x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0, 2.0] },
+]
+b10 = "Diverges when edge_max - edge_min is subnormal (edge values just above the smallest normal float): the console flushes the difference to zero and divides by it, the host does not. No caller exists in the game (findings report)."
+notes = "No caller in the game. A reversed or zero-width edge range is never divided by (the two early returns catch it), so every combination is valid."
+
+[[function]]
+original = "func_800F15C4"
+rust = "pow_u32"
+returns = "f32"
+inputs = [
+  { name = "base", type = "f32", range = [1.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 2.0, -2.0, 1.5, -1.5] },
+  { name = "power", type = "u32", range = [0.0, 2147483647.0], special = [0, 1, 2, 3, 7, 8, 10, 31, 127, 128, 255, 1023, 2147483647] },
+]
+notes = "No caller in the game, so the blueprint gives no ranges. The power range stops below 2^31 on purpose: the original shifts the exponent with sign extension, so an exponent with the top bit set never reaches zero and the original loops for ever (findings report); the Rust function panics for it. Random bases are at least 1 in magnitude: a base below 1 raised to a large power passes through the subnormal range, which the console flushes and the host does not (B-10); the special values still cover 0, -0, -1 and negative bases above 1 (sign of the result, overflow to infinity)."
+
+[[function]]
+original = "func_800F15F8"
+rust = "approach"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "target", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 5.0] },
+  { name = "step", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, 2.0, 0.5] },
+]
+b10 = "Diverges for value, target or step just above the smallest normal float: value + step or value - step is subnormal, which the console flushes and the host does not. Unreachable through the callers, which pass speeds times the frame time and constants (findings report)."
+notes = "Callers pass a non-negative step (a speed times the frame time); negative steps are tested too because the function is total. Runs func_800F13F0 and func_800F0E00 for real (callees = tu)."
+
+[[function]]
+original = "func_800F1660"
+rust = "is_magnitude_greater"
+returns = "bool"
+inputs = [
+  { name = "a", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0, -5.0] },
+  { name = "b", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0, -5.0] },
+]
+notes = "The original returns s32 0 or 1; the Rust function returns bool."

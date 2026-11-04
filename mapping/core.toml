@@ -5011,9 +5011,8 @@ evidence = "No globals and no game structures. The trig/random primitives func_8
 merge_with = ["core2/1EC8070.c", "core2/1ECB0F0.c"]
 rust_notes = "Map to f32::clamp/min/max, rem_euclid and the like. Keep exact formulas: func_800F13C4 uses truncation (not floor) and func_800F10B4 clamps in either direction depending on the sign of the range. func_800F1274/func_800F12D4/func_800F130C pass an easing fn pointer, so take a generic Fn(f32)->f32. Several K&R-typed functions silently drop return values (func_800F1274, func_800F14AC, func_800F1480, func_800F1344), which is a decomp artefact: implement them as returning the computed value."
 open_questions = "func_800F122C uses func_800F2108 (assumed random 0..1) in an odd formula. Verify that against the asm."
-status = "planned"
+status = "in_progress"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math"

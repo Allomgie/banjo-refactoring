@@ -78,3 +78,18 @@ can no longer be reached on the PC.
 | What | Where | Reason | Status |
 |---|---|---|---|
 | *(none yet)* | | | |
+
+## 5. Subnormal results (B-10)
+
+The console flushes a subnormal float result to zero (FCSR.FS); the PC keeps
+it ([VERIFICATION §3](VERIFICATION.md#3-the-mips-runner), B-7). Where a
+function's result then differs, the harness finds it with the special values
+just above the smallest normal float, and the author decides per module
+(ARCHITECTURE B-10). Each such function is listed here until the global
+B-10 question is closed.
+
+| Functions | Where | Effect | Reachability | Status |
+|---|---|---|---|---|
+| `func_800F10B4` (`remap_clamped`), `func_800F1198` (`remap`), `func_800F11E4` (`remap_unchecked`), `func_800F1344` (`remap_clamped_mirrored`) | `bt_core::math::scalar` | With an operand just above 1.2·10⁻³⁸, a difference, quotient or product is subnormal: the console returns 0 (or divides by a flushed zero range and may stop on 0/0), the PC returns a value of about 10⁻³⁸. A caller that tests the result against 0 can branch differently | unknown: `remap_clamped` has more than 200 callers, and a value that decays towards zero can sit just above the smallest normal float | deviation, accepted by the author 2026-11-04 (pilot P1). Tendency: emulate the flush in these functions (or decide B-10 globally) as soon as a module shows a reachable case |
+| `func_800F0F9C` (`fraction_of_period`), `func_800F13C4` (`fmod`), `func_800F1214` (`lerp`), `func_800F15F8` (`approach`), `func_800F14FC` (`smoothstep`) | `bt_core::math::scalar` | The same effect for operands just above the smallest normal float; in `fmod` the PC's truncation then traps on a subnormal quotient where the console continues | latent: the callers pass timers, phases, angles, speeds and constants; `smoothstep` has no caller | deviation (pilot P1) |
+| `func_800DC178`, `func_800DC264` (`Rng::next_float_in`, `Rng::next_secondary_float_in`) | `bt_core::math::rng` | `lo` just above the smallest normal float with `hi = 0`: the console returns `lo`, the PC another value | latent: the callers pass small constants and 16-bit fields | deviation (RNG port) |
