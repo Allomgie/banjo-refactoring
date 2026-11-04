@@ -17,6 +17,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # no __pycache__ in tools/ from the import below
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from preprocess import active_text  # noqa: E402  (shared with extract_facts/check_mapping)
+
 SIZES = {
     "char": 1, "s8": 1, "u8": 1, "bool": 1, "signed char": 1, "unsigned char": 1,
     "short": 2, "s16": 2, "u16": 2, "unsigned short": 2,
@@ -174,7 +178,9 @@ def layout(fields, kind):
 
 
 def scan(path, known):
-    text = path.read_text(encoding="utf-8", errors="replace")
+    # Only what the matching build compiles: inactive #if/#else branches would add
+    # second definitions of the same struct (line numbers stay as in the file).
+    text = active_text(path.read_text(encoding="utf-8", errors="replace"))
     out = []
     for m in DEF.finditer(text):
         close = matching_brace(text, m.end() - 1)

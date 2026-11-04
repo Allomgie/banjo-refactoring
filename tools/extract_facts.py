@@ -16,6 +16,10 @@ import re
 import sys
 from collections import defaultdict
 
+sys.dont_write_bytecode = True  # no __pycache__ in tools/ from the import below
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from preprocess import active_text  # noqa: E402  (shared with check_mapping/types_collect)
+
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 with_overlays = "--overlays" in sys.argv
 root, out = args[0], args[1]
@@ -36,13 +40,8 @@ KR_FPTR_PARAM = re.compile(r"^[\w\s\*]+\(\s*\*\s*\w+\s*\)\s*\([^()]*\)$")
 
 
 def drop_preprocessor(code):
-    """Remove preprocessor lines, including the continuation lines of multi-line macros."""
-    out, continued = [], False
-    for line in code.split("\n"):
-        directive = continued or line.lstrip().startswith("#")
-        continued = directive and line.rstrip().endswith("\\")
-        out.append("" if directive else line)
-    return "\n".join(out)
+    """Remove preprocessor lines and the branches the matching build does not compile."""
+    return active_text(code)
 
 
 def strip(code):

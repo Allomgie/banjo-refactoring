@@ -66,12 +66,13 @@ def coverage():
     return problems
 
 
-def decomp_functions(checkout, path, parse):
-    """Function names defined in one decomp file: C definitions plus GLOBAL_ASM entries."""
+def decomp_functions(checkout, path, parse, active_text):
+    """Function names the matching build compiles from one decomp file: C definitions
+    plus GLOBAL_ASM entries, both only from active #if/#else branches."""
     file = checkout / "src" / path
     funcs, _, raw = parse(str(file))
     names = [f["name"] for f in funcs]
-    for entry in GLOBAL_ASM.findall(raw):
+    for entry in GLOBAL_ASM.findall(active_text(raw, keep_pragmas=True)):
         if entry.endswith(".inc"):
             inc = checkout / entry
             if inc.exists():
@@ -86,7 +87,7 @@ def decomp(checkout):
     # Reuse the parser of extract_facts.py (everything before its main loop).
     source = (ROOT / "tools" / "extract_facts.py").read_text(encoding="utf-8")
     argv, sys.argv = sys.argv, ["extract_facts.py", str(checkout), "/nonexistent"]
-    ns = {"__name__": "extract_facts_defs"}
+    ns = {"__name__": "extract_facts_defs", "__file__": str(ROOT / "tools" / "extract_facts.py")}
     exec(compile(source.split("\ntus = {}")[0], "extract_facts.py", "exec"), ns)
     sys.argv = argv
 
@@ -103,7 +104,7 @@ def decomp(checkout):
         tu = mapped.get(path)
         if tu is None:
             continue
-        defined = set(decomp_functions(checkout, path, ns["parse"]))
+        defined = set(decomp_functions(checkout, path, ns["parse"], ns["active_text"]))
         names = set(listed(tu))
         has_all = any(t["functions"] == "all" for t in tu["target"])
         if names and not has_all and defined - names:
