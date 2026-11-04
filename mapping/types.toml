@@ -12,7 +12,11 @@
 #     module            owning Rust module
 #     kind              struct | union | flags | alias | handle
 #     size              bytes in the original, or "unknown"
-#     origin            canonical declaration(s) in the decomp, "file:Name"
+#     origin            canonical declaration(s) in the decomp, "file:Name"; empty
+#                       for a type that gathers globals
+#     globals           original global variables the type gathers (R-4.1),
+#                       "file:symbol"; offsets of its fields are then relative
+#                       to the first of them
 #     aliases           TU-local views of the same memory, "file:Name"
 #     cast_views        TU-local structs cast onto an offset inside the type,
 #                       "file:Name@0xNN" (for example a flag word at +0x74)
@@ -6027,3 +6031,61 @@ name = "state"
 meaning = "160-byte type-specific effect state"
 confidence = "medium"
 evidence = "agent pass S3b, from the usages"
+
+# ---------------------------------------------------------------------------
+# bt_core::math::rng (ported, S4)
+
+[[type]]
+name = "Rng"
+module = "bt_core::math"
+kind = "struct"
+size = 0x10
+origin = []
+globals = [
+  "src/core2/1EB5980.c:D_8012C7F0", "src/core2/1EB5980.c:D_8012C7F4",
+  "src/core2/1EB5980.c:D_8012C7F8", "src/core2/1EB5980.c:D_8012C7FC",
+]
+source = "decomp"
+confidence = "high"
+summary = "The random state of the game: the seeds of the two LCG streams and the copies saved by the seed save function. Four separate uninitialised globals in the original, adjacent in core2's bss; in Rust the fields of one struct. The two initialised words the float construction reads (D_8011B9A0, D_8011B9A4) are not a type: they are the constants ONE_BITS and MANTISSA_MASK (R-1.10a)."
+fields_note = "Every field starts at zero, as the globals do. The secondary stream is never seeded."
+
+[[type.field]]
+offset = 0x0
+name = "primary.seed"
+c_name = "D_8012C7F0"
+c_type = "s32"
+rust_type = "Stream (u32 seed)"
+meaning = "seed of stream 0, used by most callers"
+confidence = "high"
+evidence = "core2/1EB5980.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "secondary.seed"
+c_name = "D_8012C7F4"
+c_type = "s32"
+rust_type = "Stream (u32 seed)"
+meaning = "seed of stream 1, used by a few callers"
+confidence = "high"
+evidence = "core2/1EB5980.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "saved_primary"
+c_name = "D_8012C7F8"
+c_type = "s32"
+rust_type = "u32"
+meaning = "stream 0 seed saved by func_800DC330, restored by func_800DC354"
+confidence = "high"
+evidence = "core2/1EB5980.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "saved_secondary"
+c_name = "D_8012C7FC"
+c_type = "s32"
+rust_type = "u32"
+meaning = "stream 1 seed saved by func_800DC330, restored by func_800DC354"
+confidence = "high"
+evidence = "core2/1EB5980.c; compared against the original in the runner"

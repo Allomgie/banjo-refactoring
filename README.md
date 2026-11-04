@@ -33,6 +33,8 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 | [`mapping/core.toml`](mapping/core.toml), [`mapping/overlays.toml`](mapping/overlays.toml) | The mappings as data: the source for the TU maps |
 | [`mapping/types.toml`](mapping/types.toml) | The type catalogue: the original's data types, their fields and local views, and the Rust types they become (R-5.4). Every header type has an entry; field meanings are added family by family |
 | [`mapping/types_local.toml`](mapping/types_local.toml) | Generated: every struct, union and enum definition of the decomp with its class (canonical, view, per-actor data, shared layout, private, …), module and the basis of the classification |
+| [`verification/specs/`](verification/specs) | Harness specifications: per ported module part, the state, inputs, ranges and special values the tests against the original use (VERIFICATION §4) |
+| [`reports/porting/`](reports/porting) | One findings report per ported module (porting guide §9) |
 
 Regenerate `TU_MAP.md` after editing the mapping:
 

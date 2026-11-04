@@ -1,0 +1,150 @@
+# Harness specifications for bt_core::math::rng (docs/VERIFICATION.md §4).
+#
+# One file for the function group of one TU. The specification is independent
+# of the engine that runs it (R-7.5); ranges and special values come from the
+# decompiled C (R-7.3). No ROM data is written here (R-1.1): ROM content the
+# candidate needs is named by its symbol and read from the developer's build.
+#
+# Every case sets all `state` words (random or special), runs the original and
+# the Rust function on the same inputs, and compares the return value and all
+# state words bit-exactly (R-7.6), as well as how the call ended: a trap of the
+# original (a floating-point exception, which stops the game) must be a panic
+# of the Rust function.
+
+module = "bt_core::math::rng"
+tu = "core2/1EB5980.c"
+verification = "snapshot"
+# Callee boundary (R-7.4): the functions call only each other, and run for
+# real on both sides.
+callees = "tu"
+cases = 500
+
+# Original globals and the Rust fields they become.
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+# 0x8975B720 and 0x25D60FE5 are the seeds whose next LCG value is 0x007FFFFF
+# and 0, so the next unit float is the largest below 1 and exactly 0.
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "saved_primary"
+global = "D_8012C7F8"
+type = "u32"
+
+[[state]]
+name = "saved_secondary"
+global = "D_8012C7FC"
+type = "u32"
+
+# Initialised data of the original that the port writes as code (R-1.10a,
+# approved): the harness reads the words from the build, and the adapter
+# checks that they equal the Rust constants.
+[[rom]]
+name = "ONE_BITS"
+global = "D_8011B9A0"
+type = "u32"
+
+[[rom]]
+name = "MANTISSA_MASK"
+global = "D_8011B9A4"
+type = "u32"
+
+[[function]]
+original = "func_800DC090"
+rust = "Rng::next_u32"
+returns = "u32"
+
+[[function]]
+original = "func_800DC0C0"
+rust = "Rng::next_unit"
+returns = "f32"
+
+[[function]]
+original = "func_800DC128"
+rust = "Rng::next_int_in"
+returns = "i32"
+inputs = [
+  { name = "lo", type = "i32", range = "any", special = [0, 1, -1, 20, -20, 0x7FFFFF00, 0x7FFFFFFF, -2147483648] },
+  { name = "hi", type = "i32", range = "any", special = [0, 1, -1, 20, -20, 0x7FFFFF00, 0x7FFFFFFF, -2147483648] },
+]
+traps = "float_to_int"
+notes = "Callers pass small constants or 16-bit fields; the full i32 range is tested so that the trap near the limits is compared too (R-4.5b)."
+
+[[function]]
+original = "func_800DC178"
+rust = "Rng::next_float_in"
+returns = "f32"
+inputs = [
+  { name = "lo", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
+  { name = "hi", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
+]
+notes = "Finite, normal inputs as the callers pass them. NaN, infinities and subnormals are outside the blueprint; on the console they stop the game (B-7). Values just above the smallest normal float give subnormal products, which the console flushes and the host does not (B-10, open; see the findings report)."
+
+[[function]]
+original = "func_800DC1AC"
+rust = "Rng::next_secondary_unit"
+returns = "f32"
+
+[[function]]
+original = "func_800DC214"
+rust = "Rng::next_secondary_int_in"
+returns = "i32"
+inputs = [
+  { name = "lo", type = "i32", range = "any", special = [0, 1, -1, 20, -20, 0x7FFFFF00, 0x7FFFFFFF, -2147483648] },
+  { name = "hi", type = "i32", range = "any", special = [0, 1, -1, 20, -20, 0x7FFFFF00, 0x7FFFFFFF, -2147483648] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "func_800DC264"
+rust = "Rng::next_secondary_float_in"
+returns = "f32"
+inputs = [
+  { name = "lo", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
+  { name = "hi", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 20.0, -20.0, 1.0e6, -1.0e6] },
+]
+
+[[function]]
+original = "func_800DC298"
+rust = "Rng::chance"
+returns = "bool"
+inputs = [
+  { name = "chance", type = "f32", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, 0.5, -1.0, 2.0] },
+]
+notes = "Finite inputs; the comparison of the original (c.lt.s) signals on NaN, which traps under libultra's FCSR (B-7)."
+
+[[function]]
+original = "func_800DC2D4"
+rust = "Rng::secondary_chance"
+returns = "bool"
+inputs = [
+  { name = "chance", type = "f32", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, 0.5, -1.0, 2.0] },
+]
+
+[[function]]
+original = "func_800DC310"
+rust = "Rng::reset_primary"
+
+[[function]]
+original = "func_800DC324"
+rust = "Rng::set_primary_seed"
+inputs = [
+  { name = "seed", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+]
+notes = "Declared int in the original but returns nothing; the return register is not compared."
+
+[[function]]
+original = "func_800DC330"
+rust = "Rng::save_seeds"
+
+[[function]]
+original = "func_800DC354"
+rust = "Rng::restore_seeds"

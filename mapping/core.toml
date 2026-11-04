@@ -4426,9 +4426,8 @@ evidence = "LCG constants 1664525/1013904223; float = bits(mask D_8011B9A4 | D_8
 merge_with = []
 rust_notes = "Global seeds -> Rng struct(s) held by the game state; keep exact LCG and float construction for deterministic parity (replays/demos). func_800DC128 declared u8 in header but returns full int (ABI quirk noted in source)."
 open_questions = "Why two streams (gameplay vs. cosmetic?) - callers suggest stream 2 is used for audio/visual variety."
-status = "planned"
-verification = "pure"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_core::math"

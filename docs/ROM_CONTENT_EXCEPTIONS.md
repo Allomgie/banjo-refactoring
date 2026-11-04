@@ -14,3 +14,5 @@ strings, coordinates, ids or tuning values: those are never eligible.
 
 | Symbol | TU | Rust module | Derived as | Why it carries no game content | Approved |
 |---|---|---|---|---|---|
+| `D_8011B9A0` | `core2/1EB5980.c` | `bt_core::math::rng` | `1.0f32.to_bits()` | The bit pattern of 1.0 in IEEE 754 single precision; the RNG ORs random mantissa bits into it to get a float in [1, 2) | 2026-11-04 |
+| `D_8011B9A4` | `core2/1EB5980.c` | `bt_core::math::rng` | `(1 << (f32::MANTISSA_DIGITS - 1)) - 1` | The mask of the 23 mantissa bits of IEEE 754 single precision | 2026-11-04 |
