@@ -122,7 +122,7 @@ different shape.
 | Mapping entries | `mapping/core.toml`, `mapping/overlays.toml` | Every TU that feeds the module: `summary`, `evidence`, `rust_notes`, `open_questions`, `asm_review`. Read all of it; it often answers what the code alone does not |
 | Architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The pattern of the module's family ([section 3](#3-the-shape-patterns-from-the-architecture)); many fields, flags and codes are explained in §4 |
 | Decompiled C | the decomp at the commit pinned in the mapping ([R-2.2](RULES.md#2-source-of-truth)) | Read-only, from a checkout or download **outside** this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)). It is also the blueprint for the tests ([R-7.3](RULES.md#7-verification)) |
-| Assembly | the decomp's `asm` | For functions marked `asm_only`, `NONMATCHING` variants and repaired partial matches ([R-2.4](RULES.md#2-source-of-truth)); likewise only outside this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)) |
+| Assembly | the decomp's `asm` | The decomp is complete, so this is needed only for the hand-written assembly units (`non_c` in the mapping) and to settle doubts about a function ([R-2.4](RULES.md#2-source-of-truth)); likewise only outside this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)) |
 | Type catalogue | `mapping/types.toml` | The canonical types; local struct views of the decomp are aliases of them |
 | Neighbour modules | the Rust tree | Callees and callers that are already ported |
 

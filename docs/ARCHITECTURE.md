@@ -1,13 +1,15 @@
 # Architecture
 
-Status: **draft**, based on decomp commit
-[`6eecd2a379`](https://github.com/Allomgie/banjo-tooie/tree/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df).
-It covers every C translation unit (TU) of the game: `boot`, `core1` and `core2`
-(fully decompiled on that commit), and the overlays. For the overlays, the TU
-layout comes from that commit, and the function bodies come from the author's
-local matches, which were not yet published. That source covered 96 % of the
-overlay functions; the remaining 238 were read from their assembly
-([section 7](#7-overlays)).
+Status: **draft**, pinned to the final decomp commit
+[`dd255b2831`](https://github.com/Allomgie/banjo-tooie/tree/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462),
+where the decompilation is complete. It covers every C translation unit (TU) of
+the game: `boot`, `core1`, `core2` and the overlays. The mapping was first built
+on commit
+[`6eecd2a379`](https://github.com/Allomgie/banjo-tooie/tree/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df),
+where the overlays came from the author's then unpublished local matches (96 % of
+the overlay functions); the remaining 238 were read from their assembly
+([section 7](#7-overlays)). The re-pin to the final commit changed no assignment
+([section 8](#8-how-the-mapping-was-made)).
 
 This document describes the planned crate and module structure of the Rust
 port, and why it looks the way it does. The detailed assignment of every TU is
@@ -780,10 +782,12 @@ All 851 overlay TUs (11,266 functions) are mapped in
 
 - **Confidence:** 521 high, 303 medium, 27 low.
 - **Splits:** 69 TUs are split across modules.
-- **Coverage of the source used:** 96 % of the overlay functions were available as
-  C. 389 entries were still assembly. 151 of those are rodata (`R_*`), and 238 are
-  code. All 238 were then read from their assembly, with the author's partial C
-  attempts as a reading aid. Each one is recorded per TU (`asm_review`):
+- **Coverage of the source used** when the mapping was built: 96 % of the overlay
+  functions were available as C. 389 entries were still assembly. 151 of those are
+  rodata (`R_*`), and 238 are code. All 238 were then read from their assembly,
+  with the author's partial C attempts as a reading aid. In the final decomp all of
+  them are C; their placement has not been re-read against that C yet. Each one is
+  recorded per TU (`asm_review`):
   - what it does
   - its module
   - which partials can be trusted
@@ -854,6 +858,14 @@ the eleven worlds, the cutscenes and multiplayer.
    definitions that return a function pointer or take one as a K&R parameter.
    It also added the assembly stub `func_80017840` (`core1/1E2F380_head.inc`)
    and `src/buffers.c`, a C file with data only, as a non-C unit.
+8. When the decomp was complete (2026-11-04), the mapping was re-pinned to its
+   final commit `dd255b2`. The parser of `extract_facts.py` now reads only the
+   branches of `#if`/`#ifdef`/`#ifndef` that the matching build compiles. The
+   comparison with the final commit found every TU and every function, all
+   names and all counts unchanged: the cleanup of the decomp renamed no
+   function. The only change was that no function is assembly any more, so the
+   overlay `asm_only` lists are empty; `asm_review` is kept as the record of how
+   those functions were placed.
 
 Every entry in the mappings records its evidence, its confidence and its open
 questions. Before a TU is ported, its classification should be checked again

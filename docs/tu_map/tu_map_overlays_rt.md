@@ -4,6 +4,6 @@
 
 Back to [TU_MAP_OVERLAYS.md](../TU_MAP_OVERLAYS.md).
 
-| TU | Lines | Name | World | Summary | Targets | Merge with | Asm only | Verify | Conf. |
-|---|---:|---|---|---|---|---|---|---|---|
-| [`overlays/rt/light.c`](https://github.com/Allomgie/banjo-tooie/blob/6eecd2a379ea5f8d5d5bd1873667d986cf7c94df/src/overlays/rt/light.c) | 432 | `map_point_lights` | global | Real-time (dynamic) point-light relighting of the map mesh: at map load it builds a 3D cell grid over the map's vertex list (per cell: AABB padded by 20 units, a range of vertex indices with their baked colours, 15 light slots); each frame it assigns the active point lights of the light list (1EA1DA0) to overlapping cells and, for visible cells, rewrites map vertex colours = baked colour + sum of light colour * falloff, clamped to 255, restoring baked colours when no light touches a cell. | `bt_render::lighting::map_point_lights` |  | 0 | command_list (auto) | high |
+| TU | Lines | Name | World | Summary | Targets | Merge with | Verify | Conf. |
+|---|---:|---|---|---|---|---|---|---|
+| [`overlays/rt/light.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/overlays/rt/light.c) | 413 | `map_point_lights` | global | Real-time (dynamic) point-light relighting of the map mesh: at map load it builds a 3D cell grid over the map's vertex list (per cell: AABB padded by 20 units, a range of vertex indices with their baked colours, 15 light slots); each frame it assigns the active point lights of the light list (1EA1DA0) to overlapping cells and, for visible cells, rewrites map vertex colours = baked colour + sum of light colour * falloff, clamped to 255, restoring baked colours when no light touches a cell. | `bt_render::lighting::map_point_lights` |  | command_list (auto) | high |

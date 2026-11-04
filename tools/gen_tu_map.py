@@ -239,7 +239,8 @@ def asm_review_table(tus):
     if not rows:
         return []
     lines = ["## Functions reviewed from assembly", "",
-             "These functions had no C yet; they were placed from their assembly and the partial C attempts.", "",
+             "These functions had no C when the mapping was built (decomp commit 6eecd2a); they were placed "
+             "from their assembly and the partial C attempts. In the final decomp all of them are C.", "",
              "| Function | TU | What | Module | Conf. | Porting note |", "|---|---|---|---|---|---|"]
     for tu, a in rows:
         lines.append(f"| `{a['function']}` | `{tu['path']}` | {esc(a['what'])} | `{a['module']}` | "
@@ -250,16 +251,15 @@ def asm_review_table(tus):
 
 def by_tu_table(tus, commit, has_world):
     cols = "| TU | Lines | Name | " + ("World | " if has_world else "") + \
-        "Summary | Targets | Merge with | " + ("Asm only | " if has_world else "") + "Verify | Conf. |"
+        "Summary | Targets | Merge with | Verify | Conf. |"
     rule = "|" + "---|" * (cols.count("|") - 1)
     lines = [cols, rule.replace("|---|---|", "|---|---:|", 1)]
     for tu in tus:
         targets = "<br>".join(f"`{t['module']}`" for t in tu["target"])
         merges = ", ".join(f"`{m}`" for m in tu.get("merge_with", []))
         world = f" {tu['world']} |" if has_world else ""
-        asm = f" {len(tu.get('asm_only', []))} |" if has_world else ""
         lines.append(f"| {tu_link(tu, commit)} | {tu['lines']} | `{tu['name']}` |{world} "
-                     f"{esc(tu['summary'])} | {targets} | {merges} |{asm} {verify_cell(tu)} | "
+                     f"{esc(tu['summary'])} | {targets} | {merges} | {verify_cell(tu)} | "
                      f"{tu['confidence']} |")
     lines.append("")
     return lines

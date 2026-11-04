@@ -6,10 +6,10 @@ architecture that still behaves exactly like the original.
 
 **Status: planning.** There is no Rust code yet. The decompilation this
 project is based on,
-[`Allomgie/banjo-tooie`](https://github.com/Allomgie/banjo-tooie), is still
-in its byte-matching phase: `boot`, `core1` and `core2` are fully decompiled,
-and the overlays follow. All TUs of both parts are already mapped onto the
-planned Rust architecture.
+[`Allomgie/banjo-tooie`](https://github.com/Allomgie/banjo-tooie), is complete:
+every function of `boot`, `core1`, `core2` and the overlays is matching C. All
+of its TUs are mapped onto the planned Rust architecture, pinned to the final
+decomp commit.
 
 ## Like the decompilation, this needs your ROM
 
