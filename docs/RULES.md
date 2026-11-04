@@ -273,8 +273,9 @@ How verification works in detail is described in
 - **R-8.1** Port bottom-up along the dependency order of R-3.2: a module is
   ported only after the modules it depends on.
 - **R-8.2** AI-assisted work is held to the same standard as hand-written work:
-  the same tests and the same review. The commit history says which tools were
-  used, as in the decomp project.
+  the same tests and the same review. Every commit has one author, the person
+  responsible for it. That the project is built with AI tools is stated once in
+  the repository ([README](../README.md)), not in every commit.
 - **R-8.3** Small commits: one port unit (one target module, or one part of it)
   per commit, together with the matching mapping change.
 - **R-8.4** Modding support comes later, but extension points are designed in
@@ -303,3 +304,4 @@ How verification works in detail is described in
 | 2026-10-22 | Accepted by the author (no longer marked *proposed*): R-1.9, the addition to R-2.3, R-2.5, R-4.5, R-4.5a, R-4.5b, R-4.10, R-4.11, R-5.4, R-6.5 and R-7.5. R-7.4 stays proposed. |
 | 2026-10-22 | R-5.1: placeholder names (`unknown_<address or offset>` with a `TODO`) are allowed while a module is `in_progress`, never in `ported` code (porting guide O-1). New R-1.10: the C source decides what is code and what is ROM content (porting guide O-2). Both accepted. |
 | 2026-11-04 | New R-1.10a: narrow, case-by-case exception for initialised data whose value follows from a public standard (IEEE 754 and the like); each case needs the author's approval and is listed in `docs/ROM_CONTENT_EXCEPTIONS.md`. R-6.5: the porter confirms or changes an automatic verification kind, with the reason in the findings report; the author accepts it in the review. Both decided by the author after the RNG port. |
+| 2026-11-04 | R-8.2: every commit has one author, the person responsible for it; that the project is built with AI tools is stated once in the README instead of in every commit. Decided by the author. |

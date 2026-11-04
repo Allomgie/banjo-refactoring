@@ -65,6 +65,14 @@ python3 tools/types_classify.py <checkout> --check  # fail if out of date or inc
 per-TU fact sheets (functions, cross-TU calls, callers) from a decomp checkout
 that the mapping was built from.
 
+## How the project is made
+
+The project is developed by Allomgie with the help of Claude, an AI model by
+Anthropic, which works on the whole project: planning, mapping, tooling and
+code. AI-assisted work goes through the same tests and the same review as
+any other. Every commit has one author, the person responsible for it
+([R-8.2](docs/RULES.md#8-way-of-working)).
+
 ## Building and testing
 
 ```sh
