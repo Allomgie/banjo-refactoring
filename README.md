@@ -55,6 +55,13 @@ python3 tools/check_mapping.py tree                 # the Rust module files agai
 python3 tools/lint_port.py                          # rules the compiler does not check (R-1.1, R-4.2, R-4.5a, R-5.1, ...)
 ```
 
+Before porting a module, write its dossier outside this repository (it quotes
+the decomp):
+
+```sh
+python3 tools/dossier.py <module> <checkout> <out dir>  # mapping entries, functions, callers, globals, types
+```
+
 Type catalogue, from a decomp checkout outside this repository:
 
 ```sh

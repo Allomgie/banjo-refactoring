@@ -129,6 +129,14 @@ different shape.
 | Type catalogue | `mapping/types.toml` | The canonical types; local struct views of the decomp are aliases of them |
 | Neighbour modules | the Rust tree | Callees and callers that are already ported |
 
+`python3 tools/dossier.py <module> <checkout> <out dir>` gathers the first
+rows of this table into one file: the mapping entries of every TU part that
+feeds the module, its functions with signatures, line ranges and callers, the
+globals it uses, and the struct types in its signatures with their catalogue
+entries. The dossier quotes the decomp, so the tool writes it only outside
+this repository ([R-1.9](RULES.md#1-legal-boundary-the-rom)). It is where a
+porter starts reading, not a replacement for the C.
+
 ## 5. Outputs
 
 1. **The Rust module.** It starts with a doc comment saying what it does and
