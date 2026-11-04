@@ -142,6 +142,16 @@ different shape.
    [R-8.3](RULES.md#8-way-of-working)). If TUs were merged or split, that is
    recorded in the same commit too ([R-3.5](RULES.md#3-architecture)).
 3. **The findings report** ([section 9](#9-the-findings-report)).
+4. **The harness specification**, `verification/specs/<crate>/<module path>.toml`
+   ([VERIFICATION §4](VERIFICATION.md#4-harness-specifications)): the state
+   words, the ROM words by symbol, every ported function with its inputs,
+   ranges and special values from the blueprint, and the traps it may end
+   in. The first one, `bt_core/math/rng.toml`, shows the format.
+5. **The adapter** in the runner repository (`mips-runner/port_tests`,
+   outside this repository; [D-16](ARCHITECTURE.md#decision-log)), which maps
+   the state words to the Rust state and calls the Rust functions; and the
+   oracle test that runs the specification. With them the module can become
+   `verified`.
 
 The code itself:
 
@@ -186,10 +196,20 @@ what the code computes.
   (which NaN comes out when both operands are NaN is the one difference; note
   it if NaNs can occur). Regrouping three or more terms is not allowed. No
   `mul_add`, no hidden `f64`.
-- **Float to int:** Rust's `as` saturates and maps NaN to 0; the original
-  truncates with `trunc.w.s`. Where the input can be out of range, reproduce
-  the original ([R-4.5b](RULES.md#4-rust-code)). Where it cannot, say why in a
-  comment. A float stored into a bitfield is converted *and* masked.
+- **Float to int:** Rust's `as` saturates and maps NaN to 0; on the console
+  a conversion of a value outside the `i32` range, of infinity, NaN or a
+  subnormal stops the game ([VERIFICATION §3](VERIFICATION.md#3-the-mips-runner),
+  B-7). Use `bt_core::math::float::truncate_to_i32`, which panics there
+  ([R-4.5b](RULES.md#4-rust-code)). A cast to `unsigned` stops at the same
+  inputs, because IDO converts it through the same instruction; below zero it
+  wraps. Where the input cannot get there, say why in a comment. A float
+  stored into a bitfield is converted *and* masked.
+- **NaN and subnormals** never arise from arithmetic in the running original
+  (invalid operations trap, subnormal results are flushed). Do not add code
+  for them; where the Rust code could produce one where the original traps,
+  note it (category A). Values that decay towards zero over many frames are
+  affected by B-10 (flush to zero on the host): report them (category Q)
+  until B-10 is decided.
 - **Bit tricks** (for example building a float from mantissa bits) are kept and
   explained with named constants.
 - **Random numbers:** generators and their seed handling are ported exactly,

@@ -125,8 +125,8 @@ the port with an own platform layer.
 
 | Phase | Goal | What "done" means |
 |---|---|---|
-| **0, planning** (now) | Mapping, rules, type catalogue, verification concept, tooling | All documents are in place, the type catalogue is started, and the MIPS runner ([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)) runs for a first pure function |
-| **1, refactoring** | Every TU is refactored into Rust, **including the game-side graphics and audio code**. Verification works on functions, states and command lists | Every TU is `verified`, or `manual` with a reason |
+| **0, planning** (criteria met 2026-11-04) | Mapping, rules, type catalogue, verification concept, tooling | All documents are in place, the type catalogue is started, and the MIPS runner ([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)) runs for a first pure function. Met: the RNG (`core2/1EB5980.c`) is `verified` against the original |
+| **1, refactoring** (next) | Every TU is refactored into Rust, **including the game-side graphics and audio code**. Verification works on functions, states and command lists | Every TU is `verified`, or `manual` with a reason |
 | **2, port** | Own platform layer: renderer (for example Vulkan directly, or `wgpu` as the Rust-native way over Vulkan, Metal and DX12; B-8), audio output, input, save storage. Replaced modules become `legacy` | Playable. Trace comparisons against the original run |
 | **3, upkeep** (optional) | Deviations as options, modding extension points, comfort | open-ended |
 
@@ -740,8 +740,8 @@ recorded in the mapping, but have no Rust target or become trivial:
 
 These decisions are still to be made. Q-1 to Q-15 are described in more detail
 in the `open_questions` field of the TUs concerned. B-1 to B-9 came up with the
-decisions on verification and phases (D-12, D-13); they are not tied to single
-TUs.
+decisions on verification and phases (D-12, D-13), B-10 with the answer to B-7;
+they are not tied to single TUs.
 
 | # | Question | Options | Status / leaning |
 |---|---|---|---|
@@ -760,13 +760,14 @@ TUs.
 | Q-13 | Does moved map geometry move its collision? | `volcanobits` and others move mesh vertices through `glid` callbacks | Open. Check in the map collision code (`1E97EF0`) |
 | Q-14 | Should `bt_game` be split into several crates? | One crate, or e.g. `bt_game_core` (framework, player, subsystems) + `bt_game_content` (actors, worlds) | **Answered:** three crates, `bt_game_core`, `bt_game_content` and `bt_game` (D-14, §2, §3). The reason is readability, and a natural flow that can be followed and documented ([RULES §0, §6](RULES.md)). The module layout allows further splits of `bt_game_core` without renaming |
 | Q-15 | How does "Bottles' Revenge" (game mode 1) appear in the port? | Hidden as in the original, an option, or a recorded deviation; module `session::bottles_revenge` with a "possessable" interface in `framework::kit` | **Answered:** refactored and verified like all other code; hidden as in the original at first; planned as a playable mode, with low priority ([DEVIATIONS.md](DEVIATIONS.md#2-cut-content), §4.18) |
-| B-1 | Technology of the MIPS runner | Unicorn (MIPS32 big-endian), an own VR4300 interpreter for the integer and FPU parts IDO code uses, or something else | Open. Phase 0, before the first test |
-| B-2 | Can crossfuzz take an external target with its own coverage reporting? | Yes → an adapter; no → an own variant | Open. When crossfuzz is tried |
-| B-3 | How are callee boundaries fixed per function, and who maintains the stubs? | Per specification, per TU, or automatically from the call graph | Open. With the first harness specifications |
+| B-1 | Technology of the MIPS runner | Unicorn (MIPS32 big-endian), an own VR4300 interpreter for the integer and FPU parts IDO code uses, or something else | **Decided 2026-11-04: Unicorn** with corrections for what it gets wrong (D-16, [VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)) |
+| B-2 | Can crossfuzz take an external target with its own coverage reporting? | Yes → an adapter; no → an own variant | **Answered 2026-11-04: yes** ([VERIFICATION.md §8](VERIFICATION.md#8-tooling-and-the-fuzz-engine)). The runner is a crossfuzz target that reports the edges of the MIPS code; tried on the RNG |
+| B-3 | How are callee boundaries fixed per function, and who maintains the stubs? | Per specification, per TU, or automatically from the call graph | Partly: the specification fixes which functions run for real (`callees = "tu"` or `"function"`), and the runner stops at any other call. Stubs are open; needed with the first module that calls outside its TU |
 | B-4 | Frame timing: how does the timestep enter the logic, and how do traces replay lag? | See [VERIFICATION.md §7](VERIFICATION.md#7-traces) | Open. Phase 1, before the first trace tests. Leaning: the timestep is an input of the logic (`World::step(dt_retraces, input)`) |
 | B-5 | Tool for recording traces | An existing emulator with scripting or savestates, the MIPS runner grown into a partial emulator, or a hybrid | Open. Phase 1, once the first `snapshot` tests run |
 | B-6 | How is the state for `snapshot` tests produced? | Random from the type catalogue, from real dumps, or both | Open. With the type catalogue |
-| B-7 | What does the original do on float-to-int overflow and on integer division by zero on the target hardware? | Measure in the MIPS runner | Open. Phase 0/1 |
+| B-7 | What does the original do on float-to-int overflow and on integer division by zero on the target hardware? | Measure in the MIPS runner | **Answered 2026-11-04** ([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner), "Hardware behaviour"): out-of-range, infinite, NaN and subnormal conversions stop the game (unimplemented operation); C divisions are guarded by IDO's checks. The runner models what Unicorn gets wrong |
+| B-10 | Flush to zero on the host: the console flushes subnormal results (FS), x86 and ARM keep them unless the FPU is told to flush | Set flush-to-zero (and denormals-are-zero) for the game thread in `bt_platform` and for the candidate in the harness; or prove per module that no subnormal arises | Open. Before the first module whose floats can decay towards zero (physics, camera, animation). Found with B-7 and shown by the crossfuzz trial: `func_800DC178` diverges without flush-to-zero and agrees with it |
 | B-8 | Renderer technology for phase 2 | Vulkan directly, `wgpu`, or something else | Open. Phase 2, not now |
 | B-9 | How is `legacy` code kept apart (§2.1)? | A Cargo feature `legacy`, a crate `bt_legacy`, or decide later | Open |
 
@@ -905,3 +906,4 @@ How the port shows that it behaves like the original is described in
 | D-13 | 2026-10-20 | Phases: planning → refactoring (all TUs incl. graphics/audio) → port (own platform layer; replaced modules become legacy) (§2.1) | accepted |
 | D-14 | 2026-10-20 | `bt_game` is split into `bt_game_core`, `bt_game_content` and `bt_game`; further splits of `bt_game_core` once its interfaces are stable (§2, §3) | accepted |
 | D-15 | 2026-10-22 | In the content families, what all members share stays in `bt_game_core`: the module `collectibles` itself (registry, inventory), the module `subsystems::minigame` itself (records, tournaments), `subsystems::minigame::sub_game` and `subsystems::minigame::scoreboard`. Each individual collectible and minigame goes to `bt_game_content`; `world::props` stays there too (§3) | accepted |
+| D-16 | 2026-11-04 | The MIPS runner (B-1) runs the original functions on Unicorn 2.1.5 and corrects what Unicorn gets wrong against the VR4300 (B-7). It lives in its own repository `mips-runner` next to the port, with the adapters and the oracle tests (`port_tests`), and depends on the port crates by path; the port repository keeps the harness specifications (`verification/specs/`) and needs no build or ROM for its own tests. Unicorn is GPL-2.0, so keeping it out of the port repository keeps the port's licence free of it (VERIFICATION.md §3) | accepted |

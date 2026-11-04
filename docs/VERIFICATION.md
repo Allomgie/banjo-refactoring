@@ -7,7 +7,7 @@ rules are in [`RULES.md` §7](RULES.md#7-verification). The decision behind it i
 IDO-built original functions are the oracle.
 
 Parts marked *(proposed)* have been suggested but not yet confirmed by the
-author. Open questions use the IDs B-1 to B-9 of
+author. Open questions use the IDs B-1 to B-10 of
 [`ARCHITECTURE.md` §6](ARCHITECTURE.md#6-open-questions).
 
 Nothing in this document, and nothing the tooling described here produces, is
@@ -82,79 +82,186 @@ oracle.
 
 ## 3. The MIPS runner
 
-*(proposed)* The design below is a proposal. The technology (Unicorn or an own
-interpreter) is open ([B-1](ARCHITECTURE.md#6-open-questions)).
+Built in phase 0 (B-1 and [D-16](ARCHITECTURE.md#decision-log), 2026-11-04).
+The runner uses Unicorn 2.1.5 (QEMU's MIPS32 core, big-endian) and corrects
+what Unicorn gets wrong against the VR4300. It lives in its own repository,
+`mips-runner`, next to this one:
+- crate `runner`: loading the build, running a function, the harness;
+- crate `port_tests`: the adapters of the ported modules, the oracle tests
+  and the fuzz target.
 
-**Inputs.** The ELF build of the matching project, which the developer builds
-locally from their own ROM (`build/us/*.elf` and the map file). The runner only
-loads this local build. Nothing of it enters the repository
-([R-1.7](RULES.md#1-legal-boundary-the-rom)).
+`port_tests` depends on the port crates by path. This repository keeps the
+harness specifications (§4); its own tests need no build and no ROM.
+Unicorn is GPL-2.0, which is one reason the runner stays outside.
 
-**Memory.** A flat, big-endian image of RDRAM (4 MB; the heap ends at
-`0x80400000`). Segments are placed at their link addresses, overlays at the
-link address of the overlay in question (the `0x80800000` range).
+**Inputs.** The ELF and the linker map of the matching build, which the
+developer builds locally from their own ROM (`build/us/` of the decomp). Its
+directory comes from `BT_BUILD_DIR` or from a gitignored local file. Nothing
+of it enters any repository ([R-1.7](RULES.md#1-legal-boundary-the-rom)).
+Without it, the oracle tests are skipped and pass.
 
-**Calling convention.** Arguments follow the o32 ABI: integers in
-`$a0`–`$a3`, further arguments on the stack, floats in `$f12`/`$f14`. `$ra`
-points to a sentinel address, and the runner executes until it reaches it.
-Results come back in `$v0`/`$v1`/`$f0`.
+**Image.** Every allocated section inside the 4 MB of RDRAM is loaded at its
+link address, except the boot code, whose place the buffers take after boot.
+Symbols come from the ELF, and the TU of each function from the `.text`
+lines of the map. Overlays are not loaded yet; they share the link window
+at `0x80800000`, so one overlay at a time will be mapped there.
 
-**State.** Globals are set and read through their symbol addresses from the
-map file. Structs are serialised into and out of the big-endian memory image
-using the type catalogue (`mapping/types.toml`,
-[R-5.4](RULES.md#5-naming)). This is one of the main things the type catalogue
-has to deliver.
+**Memory and addresses.** RDRAM is mapped at physical 0 and reached through
+KSEG0 and KSEG1. The CPU runs in kernel mode with Status.ERL and EXL clear,
+so KUSEG goes through the TLB. The TLB is empty, as the game's code expects
+no mapping there, so a NULL pointer raises a TLB exception as on the
+console and the call ends as `BadAddress`. A separate runner region outside
+RDRAM holds the stack and the return sentinel.
 
-**Callees.** For every function under test, it is fixed whether its callees
-run for real or are replaced by stubs that record the calls or return given
-values. The same boundary applies on the Rust side
-([R-7.4](RULES.md#7-verification)). Otherwise the two sides are not comparable.
-How the boundaries are chosen and who maintains the stubs is open
-([B-3](ARCHITECTURE.md#6-open-questions)).
+**CPU state.** All registers zero, FCSR as libultra sets it for every thread
+(FS | EV).
 
-**libultra and hardware.** `os*` calls, caches, TLB, COP0 and RSP/RDP access
-are stubbed. Functions that touch hardware directly are not candidates for the
-runner; their verification kind is `manual` (§5).
+**Calling convention.** o32: words in `$a0`–`$a3`, then the stack above the
+16-byte home space; doubles aligned to 8; `$f12`/`$f14` only while every
+earlier argument is floating point. K&R functions receive promoted
+doubles; the specification says which. `$ra` points to a sentinel, and the
+run stops when the block there is about to run. Results are read from
+`$v0`, `$v1`, `$f0` and `$f1`.
 
-**Coverage.** Hooks on basic blocks or edges (program counter → edge bitmap)
-report coverage to the fuzzer. That makes the oracle coverage-guided fuzzable,
-even though it is not instrumented by a compiler.
+**State.** Globals are written and read through their symbols. Passing
+structs, laid out through the type catalogue, is still to come; it is needed
+for the first `snapshot` tests whose functions take pointers.
 
-**Hardware details to measure.** What the original produces on float-to-int
-overflow and on integer division by zero depends on the CPU and the FPU
-settings. The runner measures it, and the Rust code reproduces it where the
-original can reach it ([R-4.5, R-4.5b](RULES.md#4-rust-code),
-[B-7](ARCHITECTURE.md#6-open-questions)).
+**Callees** ([R-7.4](RULES.md#7-verification),
+[B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
+may run: the function itself, its whole TU, or a list. Every executed block
+must lie in an allowed function; anything else ends the call with the
+callee's name. Recording stubs are open (B-3).
+
+**Outcomes.** Every way a call ends is a value that is compared:
+- `Returned`, with the result registers;
+- `Exception`, with its kind and the exact address. A `break` carries its
+  code; IDO uses 7 for division by zero.
+- `BadAddress`, with the address and the kind of access;
+- `LeftAllowedCode`, with the callee;
+- `BudgetExceeded`, when the instruction budget runs out.
+
+**Coverage.** The block hook counts edges between blocks (AFL model, 64 KB)
+for a fuzz engine (§8).
+
+**Unicorn's limits, and how they are handled** (each found in a test):
+- It reports neither the address of the instruction that raised an
+  exception nor the address of a failed access. The runner copies the
+  memory before each call and, only after an exception, replays the call
+  with a hook on every instruction.
+- Its virtual TLB mode lost the store in the delay slot of `jr ra` on
+  every second call. The runner uses the CPU's own MMU instead (see
+  "Memory and addresses").
+- Its memory snapshots went stale after a second call. Memory is copied
+  instead.
+- It differs from the VR4300 in the FPU and in division by zero (table
+  below). The runner's `vr4300` module judges each instruction before it
+  runs and reproduces the console.
+- Exceptions are not delivered to a guest exception vector. A call ends at
+  the exception, which is enough, because libultra stops the game there.
+
+**libultra and hardware.** Functions that touch hardware directly (RSP,
+RDP, caches, COP0 beyond the above) are not candidates for the runner;
+their verification kind is `manual` (§5).
+
+**Hardware behaviour (B-7, answered 2026-11-04).** Measured in the runner
+and compared with two references that agree with each other: the
+n64-systemtest test ROM, whose expected values were checked on the console,
+and ares' VR4300 interpreter. Under libultra's FCSR (FS | EV: flush
+subnormal results, trap on invalid operations):
+
+| Case | Console | Unicorn alone | Runner | Rust side |
+|---|---|---|---|---|
+| Float-to-int conversion (`trunc`, `cvt`, `round`, `floor`, `ceil` to `.w`) of a value ≥ 2^31 or < −2^31, of infinity, NaN or a subnormal | *Unimplemented operation*, which cannot be masked: the game stops | traps as an invalid operation, but returns 0 for subnormals and does not trap when FCSR is cleared, as in IDO's `unsigned` cast | as the console | `truncate_to_i32` panics |
+| Arithmetic with a subnormal operand, or with a NaN whose quiet bit is clear (the VR4300's own NaN) | Unimplemented operation: stops | computes | as the console | cannot occur in a running game (see below) |
+| Invalid operation (0 · ∞, ∞ − ∞, 0 / 0, √−1, a NaN with the quiet bit set, an ordered compare with NaN) | trap (EV): stops | the same | the same | Rust yields NaN or `false`; equivalent only where the trap is unreachable |
+| Subnormal result | flushed to ±0 (round to nearest), U and I flags set | flushed the same way, also at the rounding limit; the flags are not set | as Unicorn (the flags are still missing) | **not flushed** by x86 or ARM by default: B-10 |
+| Float overflow, float division by zero | ±∞ with flags, no trap | the same | the same | the same |
+| Integer division by zero, `INT_MIN / -1` | the C code is guarded by IDO's `break 7` and `break 6`, so the game stops; unguarded: LO = −1 (1 for a negative dividend), HI = dividend | other LO and HI values | as the console | Rust's `/` panics, like the guarded case |
+
+Consequences:
+
+- **No NaN and no subnormal arise from arithmetic in a running game.** Every
+  invalid operation traps, and every subnormal result is flushed. Both can
+  only come from memory: ROM data, uninitialised memory, or a reinterpreted
+  bit pattern. Harness specifications therefore keep NaN, infinities and
+  subnormals out of their input ranges unless a module can receive them,
+  and they compare the traps where the ranges reach them.
+- **Survey of the build** (`dd255b2`):
+  - conversions: 1,391 `trunc.w.s`, 446 `cvt.w.s` (IDO's `unsigned` cast
+    sequence), 6 `round.w.s`, 2 `trunc.w.d`;
+  - divisions: 238 `div` and 6 `divu`. All divisions of the C code carry
+    IDO's checks, except about a dozen in the audio library in core1,
+    which are checked when it is ported.
+- **Open:** B-10 (flushing on the host). Not modelled yet: a subnormal
+  result while FS is clear, which is an unimplemented operation on the
+  console (only possible inside IDO's `unsigned` cast sequence, whose
+  subtraction cannot produce one).
+
+The rules live in the runner's `vr4300` module; its tests and the probe
+`probe_b7` record the measurements.
 
 ## 4. Harness specifications
 
 The test definitions are the real work, and they should outlive the fuzz
-engine ([R-7.5](RULES.md#7-verification)). Each function or function
-group gets one specification file, for example
-`verification/specs/<module>/<function>.toml`:
+engine ([R-7.5](RULES.md#7-verification)). Each function group of one module
+part gets one specification file, `verification/specs/<crate>/<module path>.toml`.
+The first one, and the reference for the format, is
+[`verification/specs/bt_core/math/rng.toml`](../verification/specs/bt_core/math/rng.toml):
 
 ```toml
-function = "func_800EEFFC"          # original symbol
-rust = "bt_core::math::vec3::normalize"
-verification = "pure"
-callees = "real"                     # real | stub
+module = "bt_core::math::rng"
+tu = "core2/1EB5980.c"
+verification = "snapshot"
+callees = "tu"            # tu | function: which code runs for real (R-7.4)
+cases = 500               # random cases per function, after the special values
+
+[[state]]                 # an original global and the Rust field it becomes
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF]
+
+[[rom]]                   # initialised data, read from the build by symbol
+name = "ONE_BITS"
+global = "D_8011B9A0"
+type = "u32"
+
+[[function]]
+original = "func_800DC128"
+rust = "Rng::next_int_in"
+returns = "i32"
 inputs = [
-  { name = "v", type = "Vec3f", range = "any_finite", special = ["zero", "denormal", "huge"] },
+  { name = "lo", type = "i32", range = "any", special = [0, 1, -1, 2147483647] },
+  { name = "hi", type = "i32", range = "any", special = [0, 1, -1, 2147483647] },
 ]
-outputs = ["return", "v"]
-compare = "bit_exact"
-notes = "K&R in the decomp; return value read from the assembly (ARCHITECTURE §4.10)."
+traps = "float_to_int"
+notes = "..."
 ```
 
-- `inputs` describe what the generators produce. Ranges and special values
-  come from the blueprint.
-- `outputs` name everything that is compared: the return value, output
-  parameters, touched structs and globals.
-- `compare` is `bit_exact` unless a tolerance has a written reason
-  ([R-7.6](RULES.md#7-verification)).
+- `state` lists every global the functions read or write. Every case sets
+  all of them (random or special values) and compares all of them
+  afterwards, so an unintended write is caught too.
+- `rom` names ROM content by its symbol, never by its value (R-1.1). The
+  harness reads it from the developer's build.
+- `inputs` describe what the generators produce. Ranges are `"any"` or
+  float bounds `[lo, hi]`; ranges and special values come from the
+  blueprint. The cases are every combination of the special values, then
+  `cases` random ones from a fixed seed.
+- Compared are the return value, every state word and how the call ended,
+  bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
+  (floating-point exception, unimplemented operation) must be a panic of
+  the Rust function.
+- The types are `u32`, `i32`, `f32` and `bool` so far; structs and
+  pointers come with the type catalogue (B-6).
 
-One adapter per engine translates these specifications into that engine's
-format: a crossfuzz adapter, a cargo-fuzz adapter, and so on. Inputs the fuzzer
+The Rust side is reached through an **adapter** per module (in the
+runner's `port_tests` crate). It builds the Rust state from the state words,
+calls the function the `rust` field names, and writes the state words back.
+
+One driver per engine runs these specifications: the test driver in
+`cargo test`, and the crossfuzz target with its byte codec (§8); cargo-fuzz or
+another engine would be a further driver. Inputs the fuzzer
 finds interesting are kept as a regression corpus
 ([R-7.7](RULES.md#7-verification)).
 
@@ -252,14 +359,37 @@ See also [`DEVIATIONS.md`](DEVIATIONS.md).
 
 ## 8. Tooling and the fuzz engine
 
-- **crossfuzz** will be tried when the first harnesses exist, as a **gate and
-  diff**: it runs both sides and reports differences. According to its README,
-  crossfuzz expects a C target built natively with
-  `clang -fsanitize-coverage=trace-pc-guard`. The MIPS runner would be a target
-  of its own that serves the same coverage interface. Whether crossfuzz accepts
-  external targets with their own coverage reporting is open
-  ([B-2](ARCHITECTURE.md#6-open-questions)). If it does not, that is exactly the
-  place for an own variant.
+- **crossfuzz** ([B-2](ARCHITECTURE.md#6-open-questions), answered
+  2026-11-04). Its coordinator drives every target as a process: a small
+  pipe protocol and one shared-memory file holding input, output and a
+  64 KB coverage bitmap. Nothing requires a compiler-instrumented target,
+  so the MIPS runner is a target of its own:
+  - The original side reports the edges of the MIPS code it runs (AFL
+    model, from the runner's block hook).
+  - The Rust side is a second target. In the trial it reports no coverage;
+    SanitizerCoverage can be added.
+  - Both sides decode the engine's bytes into a case of the harness
+    specification with the same codec and encode return value, state and
+    the way the call ended with the same encoding, so the comparator is
+    `byte_equal`.
+
+  The runner workspace builds both sides into one binary,
+  `crossfuzz_target`. The crossfuzz Rust crate only wires
+  SanitizerCoverage, so the target maps the shared memory a second time
+  for the guest bitmap; a small upstream hook would remove that.
+
+  **Trial on the RNG:**
+  - About 350 executions per second per worker; copying memory per call
+    dominates.
+  - A deliberately injected off-by-one was found within seconds, with a
+    minimised input and both outputs.
+  - Against the port as it is, crossfuzz found a divergence that the 500
+    random cases per function had missed: `func_800DC178` with `lo` just
+    above the smallest normal float. The console flushes the subnormal
+    product to zero; the host keeps it. That is B-10. With flush-to-zero
+    set on the host, 66,000 executions agree.
+  - Lesson: fuzzing reaches the edges of the value range, where uniform
+    random cases do not.
 - **Engine independence:** the harness specifications (§4) are the stable
   part. cargo-fuzz, AFL++ or an own tool can replace the engine through
   an adapter, without rewriting the tests ([R-7.5](RULES.md#7-verification)).
@@ -276,10 +406,11 @@ verification:
 
 | # | Question |
 |---|---|
-| B-1 | Technology of the MIPS runner: Unicorn (MIPS32 big-endian), an own VR4300 interpreter, or something else |
-| B-2 | Can crossfuzz take an external target with its own coverage reporting? |
+| B-1 | Technology of the MIPS runner. **Decided:** Unicorn with VR4300 corrections (§3, D-16) |
+| B-2 | Can crossfuzz take an external target with its own coverage reporting? **Yes** (§8) |
 | B-3 | How are callee boundaries fixed per function, and who maintains the stubs? |
 | B-4 | Frame timing: how does the timestep enter the logic, and how do traces replay lag? |
 | B-5 | Tool for recording traces |
 | B-6 | How is the state for `snapshot` tests produced: random from the type catalogue, or from real dumps? |
-| B-7 | What the original does on float-to-int overflow and on integer division by zero on the target hardware (to be measured in the runner) |
+| B-7 | What the original does on float-to-int overflow and on integer division by zero on the target hardware. **Answered**, see §3 "Hardware behaviour" |
+| B-10 | Flush to zero on the host for subnormal float results, as the console's FS bit does |

@@ -4,8 +4,10 @@ A planned port of Banjo-Tooie from its C decompilation to Rust: not a
 line-by-line transliteration, but a restructuring into a clean, idiomatic
 architecture that still behaves exactly like the original.
 
-**Status: planning.** There is no Rust code yet. The decompilation this
-project is based on,
+**Status: planning complete (phase 0), refactoring about to start.** The
+Cargo workspace with all crates exists, and the first module, the random
+number generator (`bt_core::math::rng`), is ported and verified against the
+original. The decompilation this project is based on,
 [`Allomgie/banjo-tooie`](https://github.com/Allomgie/banjo-tooie), is complete:
 every function of `boot`, `core1`, `core2` and the overlays is matching C. All
 of its TUs are mapped onto the planned Rust architecture, pinned to the final
