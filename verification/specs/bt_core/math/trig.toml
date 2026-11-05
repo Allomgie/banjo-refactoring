@@ -1,0 +1,435 @@
+# Harness specification for bt_core::math::trig (docs/VERIFICATION.md §4).
+#
+# The hand-written assembly unit core1/1E2B200.s: 19 functions and the four
+# extra entry points that lie inside them. Ranges and special values come
+# from the callers in the decompiled C (R-7.3); no ROM data is written here
+# (R-1.1).
+#
+# What is not here:
+# - func_80013818 (the shared sine-and-cosine routine) takes a third float
+#   argument in a floating-point register that the o32 convention does not
+#   give a third float, so the runner cannot call it by itself. It runs for
+#   real inside func_800137AC, func_800137F4, func_80013798, func_800137D4
+#   and func_800139F8, and the Rust helper that ports it is compared through
+#   them.
+# - func_80013ABC (the shared arcsine routine) runs for real inside the
+#   arcsine, arccosine and atan2 functions and is compared through them.
+#
+# Tables. The sine table (D_8003D3A0) and the arcsine index (D_8003CCA0) are
+# ROM content that the functions index at run time (R-1.10, D-18). They are
+# not state words and not `rom` words: the oracle test reads them from the
+# developer's build through the machine and installs them into the port
+# before the first case (port_tests::trig::install_tables). Nothing of them
+# is written to a file.
+#
+# State. func_80013818 writes the cosine and the sine of the last call to two
+# words at D_8003CC90 and D_8003CC94, which func_80013788 and func_800137C4
+# read. They are one block of two floats below; the Rust functions return the
+# pair instead (SinCos), and the adapter writes the block from it. Two more
+# words follow in the original's data (360 and 1/360); nothing reads or
+# writes them, so they are not part of the block.
+#
+# Constants. The scalar constants the unit loads from fixed addresses
+# (D_800416B0 to D_8004170C) are code under R-1.10: the [[rom]] words below
+# are read from the build only so that the test can check each Rust constant
+# against them. The values that the code builds from immediates (360, 180,
+# 90, 270, 360/2048, 2^23, 2^18, 2^127) cannot be read from the build; the
+# oracle checks them through the functions that use them.
+#
+# The four extra entry points (func_800136E4, func_800138D0, func_80013970,
+# func_80013B7C) are labels of size 0 inside func_800136D0, func_800138BC,
+# func_8001395C and func_80013B70. The runner calls them by name and runs the
+# code of the function that holds them (I13); they are ordinary entries below.
+#
+# Float-to-int traps (R-4.5b): every function that wraps or looks up an angle
+# truncates a number of turns and rounds a phase; the arcsine truncates its
+# scaled argument. Inputs near the limits are listed so that the traps are
+# compared too.
+#
+# B-10 (values just above the smallest normal float) is switched off for the
+# functions that truncate the angle's product with 1/period, because the
+# product is subnormal there and the console flushes it to zero while the
+# port's truncation panics. The reason is repeated in each such function.
+
+module = "bt_core::math::trig"
+tu = "core1/1E2B200.s"
+# The unit has global state (the pair of words above) and is not pure
+# (R-6.5); the mapping entry is a non_c unit without a verification field, so
+# this is the only place the kind is recorded.
+verification = "snapshot"
+# Callee boundary (R-7.4): the functions call only each other and run for
+# real on both sides. Nothing is stubbed: the unit touches no hardware.
+callees = "tu"
+cases = 1500
+
+[[layout]]
+# The two words func_80013818 writes: the cosine first, the sine second.
+# Random bytes in both (any bit pattern) so that the readers are tested on
+# arbitrary words.
+name = "SinCosWords"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "cos" },
+  { offset = 0x4, type = "f32", name = "sin" },
+]
+
+[[state]]
+name = "last_sin_cos"
+global = "D_8003CC90"
+layout = "SinCosWords"
+
+# Constants of the unit that the port writes as code (R-1.10): the test checks
+# that each Rust constant equals the build's word.
+[[rom]]
+name = "INVERSE_TWO_PI"
+global = "D_800416B0"
+type = "u32"
+
+[[rom]]
+name = "TWO_PI"
+global = "D_800416B4"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416B8"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416BC"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_TWO_PI"
+global = "D_800416C0"
+type = "u32"
+
+[[rom]]
+name = "TWO_PI"
+global = "D_800416C4"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416C8"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_TWO_PI"
+global = "D_800416CC"
+type = "u32"
+
+[[rom]]
+name = "TWO_PI"
+global = "D_800416D0"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416D4"
+type = "u32"
+
+[[rom]]
+name = "FRACTION_STEP"
+global = "D_800416D8"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_TWO_PI"
+global = "D_800416DC"
+type = "u32"
+
+[[rom]]
+name = "TWO_PI"
+global = "D_800416E0"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416E4"
+type = "u32"
+
+[[rom]]
+name = "FRACTION_STEP"
+global = "D_800416E8"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_TWO_PI"
+global = "D_800416EC"
+type = "u32"
+
+[[rom]]
+name = "TWO_PI"
+global = "D_800416F0"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416F4"
+type = "u32"
+
+[[rom]]
+name = "FRACTION_STEP"
+global = "D_800416F8"
+type = "u32"
+
+[[rom]]
+name = "INVERSE_360"
+global = "D_800416FC"
+type = "u32"
+
+[[rom]]
+name = "PI_OVER_1024"
+global = "D_80041700"
+type = "u32"
+
+[[rom]]
+name = "PI_OVER_2"
+global = "D_80041704"
+type = "u32"
+
+[[rom]]
+name = "PI_OVER_1024"
+global = "D_80041708"
+type = "u32"
+
+[[rom]]
+name = "PI_OVER_18"
+global = "D_8004170C"
+type = "u32"
+
+# ---- angle wrapping --------------------------------------------------------
+
+[[function]]
+original = "func_800136D0"
+rust = "normalize_radians"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 3.1415927, 6.2831855, -6.2831855, 6.2831845, 12.566371, 1.0e-7, -1.0e-7, 1.0e-9, -1.0e-9, 100000.0, -100000.0, 1.0e9, -1.0e9, 13000000000.0, 14000000000.0, -14000000000.0, 13493037056.0, 13493038080.0, 13493039104.0, -13493038080.0, -13493039104.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/(2*pi) is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size: the callers pass wave phases of hundreds at most."
+notes = "Used by the wave effects of overlays/id, overlays/ch (wibble, wave, banjocurrent, boiler). The limits 13e9 and 14e9 bracket the trap at 2^31 turns (about 1.35e10 radians)."
+
+[[function]]
+original = "func_800136E4"
+rust = "normalize_degrees"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-3600.0, 3600.0], special = [0.0, -0.0, 90.0, 180.0, 360.0, -360.0, 359.99, 360.01, -0.001, 1.0e-5, -1.0e-5, 1.0e-9, -1.0e-9, 720.0, 1000000.0, -1000000.0, 1.0e9, 770000000000.0, 780000000000.0, -780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size: the callers pass rotations in degrees."
+notes = "mlNormalizeAngle: 330 call sites in 118 files, rotation angles of the actors and the camera. An extra entry point inside func_800136D0, called by its name (see the header). The limits 7.7e11 and 7.8e11 bracket the trap at 2^31 turns."
+
+[[function]]
+original = "func_80013728"
+rust = "normalize_degrees_signed"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-3600.0, 3600.0], special = [0.0, -0.0, 90.0, 179.99, 180.0, -180.0, -179.99, -180.01, 180.01, 360.0, -360.0, 540.0, -540.0, 1.0e-9, -1.0e-9, 1000000.0, 770000000000.0, 780000000000.0, -780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "mlAbsNormalized in the header, but it keeps the sign: the result is in [-180, 180). 93 call sites in 33 files, angle differences."
+
+# ---- sine and cosine, with the pair of words ------------------------------
+
+[[function]]
+original = "func_80013798"
+rust = "sin_cos_radians"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 1.5707964, 3.1415927, 4.712389, 6.2831855, 6.2831845, 6.28, -6.2831855, 1.0e-6, -1.0e-6, 0.0030679617, 100000.0, -100000.0, 1.0e9, 14000000000.0, 13493037056.0, 13493038080.0, 13493039104.0, -13493038080.0, -13493039104.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/(2*pi) is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Returns the cosine and writes cosine and sine to the pair of words (the state block). One caller (overlays/bs/firstp.c) passes angles in radians. 6.2831845 lies in the last cell of the sine table; 0.0030679617 is one cell."
+
+[[function]]
+original = "func_800137D4"
+rust = "sin_cos_radians"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 1.5707964, 3.1415927, 4.712389, 6.2831855, 6.2831845, 6.28, -6.2831855, 1.0e-6, -1.0e-6, 0.0030679617, 100000.0, -100000.0, 1.0e9, 14000000000.0, 13493037056.0, 13493038080.0, 13493039104.0, -13493038080.0, -13493039104.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/(2*pi) is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Returns the sine and writes the pair like func_80013798. Callers: wave effects (overlays/id/wibble.c, overlays/ch/banjocurrent.c, overlays/vp/wibble.c), which pass the output of func_800136D0, and overlays/bs/firstp.c."
+
+[[function]]
+original = "func_800137AC"
+rust = "sin_cos_degrees"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, 90.0, 180.0, 270.0, 360.0, 359.9, 359.95, 359.99, 359.999, -0.001, -0.1, -90.0, 0.17578125, 0.1757, 89.9, 90.1, 100000.0, 1.0e9, 770000000000.0, 780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size: the callers pass actor rotations and camera angles in degrees."
+notes = "Returns the cosine and writes the pair. Callers: core2/1EC8070.c (vector rotation and polar to Cartesian), overlays/ch (door, collballcontrol, stoneballcontrol), core2/1EEF790.c (camera). 359.9 to 359.999 lie in the last cell of the sine table (it covers 359.824 to 360)."
+
+[[function]]
+original = "func_800137F4"
+rust = "sin_cos_degrees"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, 90.0, 180.0, 270.0, 360.0, 359.9, 359.95, 359.99, 359.999, -0.001, -0.1, -90.0, 0.17578125, 0.1757, 89.9, 90.1, 100000.0, 1.0e9, 770000000000.0, 780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Returns the sine and writes the pair. 32 call sites in 9 files (core2/1EC8070.c, core1/mlmtx.c, core2/1ECBCC0.c, ...), each followed by a read of the cosine word with func_80013788."
+
+[[function]]
+original = "func_80013788"
+rust = "SinCos::cos"
+returns = "f32"
+notes = "Returns the word the last sine-and-cosine call left as the cosine. In the port the caller has the pair. No input: the case sets the block to arbitrary bits and the function must return the first word."
+
+[[function]]
+original = "func_800137C4"
+rust = "SinCos::sin"
+returns = "f32"
+notes = "Returns the word the last sine-and-cosine call left as the sine (the second word of the block). In the port the caller has the pair. The decomp's callers name the results the other way round in several places (core2/1EC8070.c): the function returns the sine."
+
+# ---- cosine and sine without the pair -------------------------------------
+
+[[function]]
+original = "func_800138BC"
+rust = "cos_radians"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 1.5707964, 3.1415927, 4.712389, 6.2831855, 6.2831845, 6.28, -6.2831855, 1.0e-6, -1.0e-6, 100000.0, -100000.0, 1.0e9, 14000000000.0, 13493037056.0, 13493038080.0, 13493039104.0, -13493038080.0, -13493039104.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/(2*pi) is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Cosine in radians; does not write the pair (the block is compared and must stay as it was). Callers: overlays/ch/boiler/id.c, overlays/id/wave.c, overlays/bs/firstp.c."
+
+[[function]]
+original = "func_800138D0"
+rust = "cos_degrees"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, 90.0, 180.0, 270.0, 360.0, 359.9, 359.95, 359.99, 359.999, -0.001, -0.1, -90.0, 0.17578125, 89.9, 90.1, 100000.0, 1.0e9, 770000000000.0, 780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Cosine in degrees: 69 call sites in 24 files. An extra entry point inside func_800138BC, called by its name (see the header)."
+
+[[function]]
+original = "func_8001395C"
+rust = "sin_radians"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, 1.5707964, 3.1415927, 4.712389, 6.2831855, 6.2831845, 6.28, -6.2831855, 1.0e-6, -1.0e-6, 100000.0, -100000.0, 1.0e9, 14000000000.0, 13493037056.0, 13493038080.0, 13493039104.0, -13493038080.0, -13493039104.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/(2*pi) is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Sine in radians; does not write the pair. Callers: core2/1ECA640.c (the cosine ease), core1/1E39740.c (the low-frequency oscillator), overlays/bs/firstp.c."
+
+[[function]]
+original = "func_80013970"
+rust = "sin_degrees"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, 90.0, 180.0, 270.0, 360.0, 359.9, 359.95, 359.99, 359.999, -0.001, -0.1, -90.0, 0.17578125, 89.9, 90.1, 100000.0, 1.0e9, 770000000000.0, 780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Sine in degrees: 132 call sites in 48 files. An extra entry point inside func_8001395C, called by its name (see the header)."
+
+# ---- tangent ---------------------------------------------------------------
+
+[[function]]
+original = "func_800139F8"
+rust = "tan_degrees"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-180.0, 180.0], special = [0.0, -0.0, 20.0, 22.5, 30.0, 45.0, 60.0, 89.9, 89.99, 90.0, -90.0, 180.0, -180.0, 270.0, 359.9, -0.001, 10000.0, 770000000000.0, 780000000000.0, 773094047744.0, 773094113280.0, 773094178816.0, -773094113280.0, -773094178816.0] },
+]
+traps = "float_to_int"
+b10 = "the product of the angle and 1/360 is subnormal for an angle just above the smallest normal float; the console flushes it to zero, the port's truncation panics on it (B-10, docs/DEVIATIONS.md §5). No caller passes an angle of that size."
+notes = "Tangent of a field of view or a half field of view in degrees (core2/1EA3AA0.c, core2/1E9E480.c): 20 to 60 in practice. 90 and 270 give a cosine of exactly zero in the table, so the clamp to plus and minus 2^127 is reached. It also writes the pair of words (through func_80013818); the Rust side does not return it, and the adapter writes the block from sin_cos_degrees (assumption, see the report)."
+
+# ---- arcsine and arccosine -------------------------------------------------
+
+[[function]]
+original = "func_80013AA0"
+rust = "arcsin_radians"
+returns = "f32"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 0.25, 0.0625, 0.0078125, 0.984375, 0.9843749, -0.984375, 0.99999994, -0.99999994, 0.7071068, 1.0e-6, -1.0e-6, 3.0e-6, 3.8146973e-6, -3.8146973e-6, 0.9999962, 1.0000038, -1.0000038, 0.78125, 0.7812499, -0.78125, 0.9375, 0.9374999, -0.9375, 0.998046875, 0.9980468, -0.998046875, 0.999755859375, 0.9997558, -0.999755859375, 8192.0, -8192.5, 10000000000.0] },
+]
+traps = "float_to_int"
+b10 = "for an argument just above the smallest normal float the result (the argument over a cell step, times -pi/1024) is subnormal; the console flushes it to -0.0, the port keeps it (B-10, docs/DEVIATIONS.md §5). No caller passes an argument that small: the callers pass cosines and dot products of unit vectors."
+notes = "Called by overlays/bs/firstp.c with 1 - p. The special values include the bucket edges of the arcsine index (multiples of 1/64, 63/64 where the finer map starts), the sliver of the argument just beyond 1 that the table still holds (1.0000038 is scaled to 262145), and the arguments whose scaled magnitude is 0 (the result is -0.0). The index is read from the build and installed first."
+
+[[function]]
+original = "func_80013AAC"
+rust = "arcsin_degrees"
+returns = "f32"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 0.25, 0.0625, 0.0078125, 0.984375, 0.9843749, -0.984375, 0.99999994, -0.99999994, 0.7071068, 1.0e-6, -1.0e-6, 3.0e-6, 3.8146973e-6, -3.8146973e-6, 0.9999962, 1.0000038, -1.0000038, 0.78125, 0.7812499, -0.78125, 0.9375, 0.9374999, -0.9375, 0.998046875, 0.9980468, -0.998046875, 0.999755859375, 0.9997558, -0.999755859375, 8192.0, -8192.5, 10000000000.0] },
+]
+traps = "float_to_int"
+notes = "Called by core2/1ECBCC0.c (Euler angles from a rotation matrix: the elements of a matrix, which can lie a few ulps beyond 1) and core2/1ECB0F0.c. The ranges and special values are those of func_80013AA0."
+
+[[function]]
+original = "func_80013A5C"
+rust = "arccos_radians"
+returns = "f32"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 0.25, 0.984375, 0.99999994, -0.99999994, 0.7071068, 1.0e-6, -1.0e-6, 3.8146973e-6, 1.0000038, -1.0000038, 0.78125, 0.7812499, -0.78125, 0.9375, 0.9374999, -0.9375, 0.998046875, 0.9980468, -0.998046875, 0.999755859375, 0.9997558, -0.999755859375, 8192.0, -8192.5, 10000000000.0] },
+]
+traps = "float_to_int"
+notes = "Called by overlays/bs/firstp.c with 1 - h. Quarter turn in radians minus the arcsine."
+
+[[function]]
+original = "func_80013A7C"
+rust = "arccos_degrees"
+returns = "f32"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 0.25, 0.4, 0.984375, 0.99999994, -0.99999994, 0.7071068, 1.0e-6, -1.0e-6, 3.8146973e-6, 1.0000038, -1.0000038, 0.78125, 0.7812499, -0.78125, 0.9375, 0.9374999, -0.9375, 0.998046875, 0.9980468, -0.998046875, 0.999755859375, 0.9997558, -0.999755859375, 8192.0, -8192.5, 10000000000.0] },
+]
+traps = "float_to_int"
+notes = "Called by core2/1ECBCC0.c, core2/1EEEF00.c (the slope angle from the floor normal) and core2/1E7F6A0.c (0.4). 90 minus the arcsine in degrees. One caller (core2/1ECBCC0.c) declares it with a second argument, which the function ignores."
+
+# ---- the angle of a vector --------------------------------------------------
+
+[[function]]
+original = "func_80013B70"
+rust = "atan2_degrees_with_hypot"
+returns = "f32"
+inputs = [
+  { name = "y", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.9999999, 0.1, -0.7071068] },
+  { name = "x", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 0.001] },
+  { name = "hypot", type = "f32", range = [1.0, 1.5], special = [1.0, 1.4142135, 1.5, 0.0, 1.0e-30] },
+]
+traps = "float_to_int"
+b10 = "for a y just above the smallest normal float the arcsine is subnormal and the console flushes it to -0.0, so the angle stays -0.0 where the port adds 360 to a tiny negative number and returns 360 (B-10, docs/DEVIATIONS.md §5). No caller passes a y that small: the callers pass stick values and components of direction vectors."
+notes = "atan2? in the header; (y, x, amplitude). The callers pass the length of the vector (the stick's distance, the length of a direction), so y / hypot is a sine in [-1, 1]; the third argument is generated at 1 or more and y at 1 or less in magnitude to keep to that domain. The special hypot values 0 and 1e-30 make y / hypot infinite or huge, which ends in the float-to-int trap on both sides. A hypot below |y| otherwise takes the arcsine out of the table's domain, where the original reads past the index (the port panics with a message about the index); not tested. The third float argument travels in a2."
+
+[[function]]
+original = "func_80013B7C"
+rust = "atan2_degrees"
+returns = "f32"
+inputs = [
+  { name = "y", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 0.001, -0.001, 3.0, 0.5, 1.0e-30, -1.0e-30] },
+  { name = "x", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 0.001, -0.001, 4.0, -0.5, 1.0e-30, -1.0e-30] },
+]
+traps = "float_to_int"
+b10 = "for a y just above the smallest normal float the arcsine is subnormal and the console flushes it to -0.0, so the angle stays -0.0 where the port adds 360 to a tiny negative number and returns 360 (B-10, docs/DEVIATIONS.md §5). No caller passes a y that small: the callers pass components of direction vectors and screen sizes."
+notes = "An extra entry point inside func_80013B70 (it computes the vector's length itself), called by its name (see the header). 21 call sites in 5 files (core2/1EEEF00.c, core2/1E9E480.c, core2/1ECB0F0.c)."
+
+[[function]]
+original = "func_80013C48"
+rust = "atan2_radians_times_ten"
+returns = "f32"
+inputs = [
+  { name = "y", type = "f32", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, 100.0, 4000.0, 10000.0, -10000.0, 1.0e-30] },
+  { name = "x", type = "f32", range = [-50000.0, 50000.0], special = [0.0, -0.0, 1.0, 22050.0, 32000.0, 44100.0, -32000.0, 1.0e-30] },
+]
+traps = "float_to_int"
+b10 = "for a y just above the smallest normal float the arcsine is subnormal and the console flushes it to -0.0, so the angle stays -0.0 where the port adds 360 to a tiny negative number and returns 360 times pi/18 (B-10, docs/DEVIATIONS.md §5). The only caller passes the filter cutoff times a constant, never that small."
+notes = "The only caller (core1/1E3EDE0.c, the low-pass filter coefficients) passes the cutoff times a constant and the sample rate, both positive; the negative values are tested because the function is total. It calls func_80013B7C for real, which makes this the oracle's other check of that entry point."

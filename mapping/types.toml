@@ -6592,3 +6592,114 @@ rust_type = "Vec<u32>"
 meaning = "the words of bits"
 confidence = "high"
 evidence = "core2/1EB3750.c func_800DAAF8, func_800DAB54; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_core::math::trig (ported, wave 1a)
+# Hand-written assembly unit core1/1E2B200.s: it has no C declarations, so the
+# types gather globals (R-4.1) and have no `origin`.
+
+[[type]]
+name = "SineTable"
+module = "bt_core::math"
+kind = "struct"
+size = 0x2000
+origin = []
+globals = ["asm/data/core1/1E2B200.data.s:D_8003D3A0"]
+source = "local-matches"
+confidence = "high"
+summary = "The sine table: 2,048 f32 values for one full period, the sine of k times 2*pi/2048 for k in 0..2048. It is not sin(): the values are the game's own, so it is ROM content (R-1.1, R-1.10) that the port reads from the ROM and installs once at start-up as one read-only global (D-18). The functions of bt_core::math::trig interpolate linearly between a cell and the next one; after the last cell the original reads the padding word that follows the table, and the port wraps to cell 0 (the two are the same bits in the build, checked by the oracle test)."
+fields_note = "The table is one array; the type has no named fields in the original. D-18 describes it as 1,024 values over half a period; the index mask of the lookup (11 bits) and the 0x2000 bytes between D_8003D3A0 and the next data show 2,048 over a full period."
+
+[[type.field]]
+offset = 0x0
+name = "values"
+c_name = "D_8003D3A0"
+c_type = "f32[2048]"
+rust_type = "Box<[f32; 2048]>"
+meaning = "the sine of k * 2*pi / 2048 at index k, in the game's own values"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013818, func_8001395C, func_800138BC (the lookup, index mask 11 bits, cosine a quarter period on); compared against the original in the runner"
+
+[[type]]
+name = "ArcsineIndex"
+module = "bt_core::math"
+kind = "struct"
+size = 0x700
+origin = []
+globals = ["asm/data/core1/1E2B200.data.s:D_8003CCA0"]
+source = "local-matches"
+confidence = "high"
+summary = "The index of the arcsine: 1,792 bytes that map an argument scaled by 2^18 to the sine-table cell it falls in. The code indexes it at run time, so it is ROM content (R-1.10) that the port parses into typed parts and installs once at start-up, like the sine table (a second use of the pattern of D-18, flagged for review). Parts: a byte per 1/64 of the argument (65) naming a range, or saying to ask a finer map for the last two steps; the finer map (65 bytes); seven ranges of 16 bytes (a start, a first cell, a shift and a word that is not used); and 774 16-bit cells."
+fields_note = "The four parts are consecutive in the 0x700 bytes: buckets at 0x0, the finer map at 0x41, the ranges at 0x84 (16 bytes each, the last ends at 0xF4) and the cells at 0xF4 (the last cell is padding)."
+
+[[type.field]]
+offset = 0x0
+name = "buckets"
+c_name = "D_8003CCA0"
+c_type = "s8[65]"
+rust_type = "[Option<u8>; 65]"
+meaning = "for each 1/64 step of the scaled argument: the range number (stored as the byte offset of its 16-byte record), or negative for the finer map"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013ABC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x41
+name = "refined"
+c_name = "D_8003CCA0+0x41"
+c_type = "s8[65]"
+rust_type = "[u8; 65]"
+meaning = "the range number for each 1/4096 step of the argument in the last two 1/64 steps"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013ABC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x84
+name = "ranges"
+c_name = "D_8003CCA0+0x84"
+c_type = "{u32 start; u32 first_cell; u32 shift; u32 unused}[7]"
+rust_type = "[IndexRange; 7]"
+meaning = "the ranges: cell index = ((magnitude - start) >> shift) + first_cell"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013ABC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xF4
+name = "cells"
+c_name = "D_8003CCA0+0xF4"
+c_type = "s16[774]"
+rust_type = "[u16; 774]"
+meaning = "the sine-table cell (0 to 511) for each index the ranges produce"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013ABC; compared against the original in the runner"
+
+[[type]]
+name = "SinCos"
+module = "bt_core::math"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["asm/data/core1/1E2B200.data.s:D_8003CC90"]
+source = "local-matches"
+confidence = "high"
+summary = "A sine and a cosine of the same angle. The original leaves the pair in two words after each call of its shared sine-and-cosine routine (cosine at D_8003CC90, sine at D_8003CC94) and the callers fetch the one they were not returned with func_80013788 (cosine) or func_800137C4 (sine). The port returns the pair from sin_cos_radians and sin_cos_degrees and has no global. The block has two more words (360 and 1/360) that nothing reads or writes."
+fields_note = "The words start at 1.0 and 0.0 in the original's data; the port has no initial value because nothing reads them before a call."
+
+[[type.field]]
+offset = 0x0
+name = "cos"
+c_name = "D_8003CC90"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the cosine left by the last call of func_80013818"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013818, func_80013788; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "sin"
+c_name = "D_8003CC94"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the sine left by the last call of func_80013818"
+confidence = "high"
+evidence = "core1/1E2B200.s func_80013818, func_800137C4; compared against the original in the runner"

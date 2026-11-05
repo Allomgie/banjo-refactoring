@@ -180,6 +180,12 @@ the same order: a reallocation is the allocation of the new block, then
 the free of the old one. Pointer fields inside a new block are compared as
 raw bytes for now.
 
+**Entry points** (infrastructure step I13). Hand-written assembly has
+entry points that are labels inside another function, with symbols of
+size 0 (`func_800136E4`, mlNormalizeAngle, inside `func_800136D0`). A
+specification names them like functions: the run starts at the label,
+and the allowed code is that of the function holding it.
+
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block
@@ -241,8 +247,8 @@ subnormal results, trap on invalid operations):
 | Case | Console | Unicorn alone | Runner | Rust side |
 |---|---|---|---|---|
 | Float-to-int conversion (`trunc`, `cvt`, `round`, `floor`, `ceil` to `.w`) of a value ≥ 2^31 or < −2^31, of infinity, NaN or a subnormal | *Unimplemented operation*, which cannot be masked: the game stops | traps as an invalid operation, but returns 0 for subnormals and does not trap when FCSR is cleared, as in IDO's `unsigned` cast | as the console | `truncate_to_i32` panics |
-| Arithmetic with a subnormal operand, or with a NaN whose quiet bit is clear (the VR4300's own NaN) | Unimplemented operation: stops | computes | as the console | cannot occur in a running game (see below) |
-| Invalid operation (0 · ∞, ∞ − ∞, 0 / 0, √−1, a NaN with the quiet bit set, an ordered compare with NaN) | trap (EV): stops | the same | the same | Rust yields NaN or `false`; equivalent only where the trap is unreachable |
+| Arithmetic with a subnormal operand, or with a NaN whose top mantissa bit is clear (the VR4300's own NaN, quiet in the MIPS encoding) | Unimplemented operation: stops | computes | as the console | cannot occur in a running game (see below) |
+| Invalid operation (0 · ∞, ∞ − ∞, 0 / 0, √−1, a NaN with the top mantissa bit set (signaling in the MIPS encoding), an ordered compare with NaN) | trap (EV): stops | the same | the same | Rust yields NaN or `false`; equivalent only where the trap is unreachable |
 | Subnormal result | flushed to ±0 (round to nearest), U and I flags set | flushed the same way, also at the rounding limit; the flags are not set | as Unicorn (the flags are still missing) | **not flushed** by x86 or ARM by default: B-10 |
 | Float overflow, float division by zero | ±∞ with flags, no trap | the same | the same | the same |
 | Integer division by zero, `INT_MIN / -1` | the C code is guarded by IDO's `break 7` and `break 6`, so the game stops; unguarded: LO = −1 (1 for a negative dividend), HI = dividend | other LO and HI values | as the console | Rust's `/` panics, like the guarded case |

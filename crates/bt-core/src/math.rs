@@ -2,11 +2,15 @@
 //! splines and the random number generator (ARCHITECTURE §3, §4.11).
 //!
 //! Ported so far: the RNG ([`rng`]), the float-to-int conversion the
-//! original uses ([`float`]) and the scalar helpers ([`scalar`]: clamp,
+//! original uses ([`float`]), the scalar helpers ([`scalar`]: clamp,
 //! minimum and maximum, angle wrapping, remaps, smoothstep, power,
 //! approach, and the float helpers of the assembly unit `core2/1ECB9F0`:
-//! absolute value, sign, dead zones, NaN test and classification).
+//! absolute value, sign, dead zones, NaN test and classification) and the
+//! angle helpers ([`trig`]: normalising angles, sine and cosine from the
+//! game's sine table, tangent, arcsine, arccosine and the angle of a
+//! vector).
 
 pub mod float;
 pub mod rng;
 pub mod scalar;
+pub mod trig;
