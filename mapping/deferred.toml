@@ -105,33 +105,3 @@ waits_for_step = ["the platform interface for rumble (D-13): motor access, the S
 where = "libultra (__osMotorAccess, osMotorInit, osPfsInit, threads) and bt_platform (func_80016934 SI lock, func_80016928, func_80014F64 VI events, func_8001DCB0)"
 wave = 1
 reason = "Motor access, its thread and its start-up; in the port they become a rumble backend and a per-frame tick (mapping rust_notes), whose interface is not decided yet (pilot P2, 2026-11-04)."
-
-[[deferred]]
-module = "bt_core::collections"
-tu = "core2/freelist.c"
-functions = ["freelist_new", "freelist_free", "freelist_next"]
-waits_for = []
-waits_for_step = ["I11: a heap served by the runner, so that functions that allocate can be compared"]
-where = "the game heap core1/heap.c (heap_alloc, heap_realloc, heap_free; bt_core::memory), which the port replaces by Rust allocation"
-wave = 1
-reason = "They allocate, grow (by 10 slots) or free the pool through the game heap, which the runner cannot run in a test; the slot order they produce is observable, so they are ported faithfully once I11 exists (pilot P3, 2026-11-05)."
-
-[[deferred]]
-module = "bt_core::collections"
-tu = "core2/1E8D2C0.c"
-functions = ["func_800B3C40", "func_800B3CDC", "func_800B3EDC", "func_800B3FD0", "func_800B422C", "func_800B42DC", "func_800B42FC", "func_800B4354"]
-waits_for = []
-waits_for_step = ["I11: a heap served by the runner, so that functions that allocate can be compared"]
-where = "the game heap core1/heap.c (heap_alloc, heap_realloc, heap_free; bt_core::memory), which the port replaces by Rust allocation"
-wave = 1
-reason = "They create, grow, shrink or free the run pool through the game heap, which the runner cannot run in a test (pilot P3, 2026-11-05)."
-
-[[deferred]]
-module = "bt_core::collections"
-tu = "core2/1EB3750.c"
-functions = ["func_800DAA34", "func_800DAA6C"]
-waits_for = []
-waits_for_step = ["I11: a heap served by the runner, so that functions that allocate can be compared"]
-where = "the game heap core1/heap.c (heap_alloc, heap_free; bt_core::memory), which the port replaces by Rust allocation"
-wave = 1
-reason = "They allocate and free the bit-field buffer through the game heap, which the runner cannot run in a test (pilot P3, 2026-11-05)."

@@ -1,27 +1,31 @@
 ## Findings: bt_core::collections (from core1/1E38970.c, core2/1E8D2C0.c, core2/1EB3750.c, core2/freelist.c; core2/vector.c is replaced)
 
-Ported: 27 functions in `crates/bt-core/src/collections.rs`, every item with
-its `#[doc(alias)]`: the intrusive list (`link_insert_after`, `link_remove`),
-the run pool (`RunPool`, `RunHandle`, 10 functions), the bit helpers
-(`bit_array_*`, `BitFieldBuffer`, 8 functions) and the free list
-(`FreeListPool`, 7 functions). 13 functions that allocate, grow, shrink or
-free through the game heap are deferred to I11 (`mapping/deferred.toml`, three
-entries, unchanged). `core2/vector.c` (19 functions) is replaced by `Vec<T>`
-as a whole: the module doc has the equivalence table and the specification has
-no entries for it.
+Ported: 40 functions in `crates/bt-core/src/collections.rs`, every item with
+its `#[doc(alias)]`: 27 in P3 (the intrusive list, the run pool's 10, the bit
+helpers' 8, the free list's 7) and 13 in P3b (the functions that create, grow,
+shrink or free their container through the game heap; section "P3b" below).
+`mapping/deferred.toml` has no entry for this module any more. `core2/vector.c`
+(19 functions) is replaced by `Vec<T>` as a whole: the module doc has the
+equivalence table and the specification has no entries for it.
 
-Status: the specification covers 26 of the 27 ported functions with 36 entries
-(decomp `dd255b2`, as built locally): 18,348 cases, 0 traps, 0 mismatches.
-`func_800B3A40` has no entry of its own (below); it runs for real in two
-compared functions. Mapping:
+Status: the specification covers 39 of the 40 ported functions with 122 entries
+(decomp `dd255b2`, as built locally): 61,522 cases, 0 traps, 0 mismatches (P3:
+36 entries, 18,348 cases; P3b: 86 entries, 43,174 cases, of which 45 entries
+and 22,563 cases repeat the free list at other element sizes, see the end of
+the P3b results). `func_800B3A40` has no
+entry of its own (below); it runs for real in four compared functions.
+Mapping:
 
 | TU | Status | Why |
 |---|---|---|
 | `core1/1E38970.c` | `verified` | both functions ported and compared |
-| `core2/freelist.c` | `in_progress` | 3 functions deferred (I11) |
-| `core2/1E8D2C0.c` | `in_progress` | 8 functions deferred (I11) |
-| `core2/1EB3750.c` | `in_progress` | 2 functions deferred (I11); the other 27 functions belong to `bt_game::subsystems::progress` |
+| `core2/freelist.c` | `verified` | all 10 functions ported and compared |
+| `core2/1E8D2C0.c` | `verified` | all 18 functions ported; 17 compared directly, `func_800B3A40` through its four callers (`func_800B3B08`, `func_800B4134`, `func_800B3CDC`, `func_800B3FD0`) |
+| `core2/1EB3750.c` | `in_progress` | the 10 functions of this module are ported and compared; the other 27 functions belong to `bt_game::subsystems::progress` |
 | `core2/vector.c` | `ported`, `verification = "manual"` | replaced by the standard library, checked through its callers (below) |
+
+The table that follows is the P3 result; the P3b functions are in their own
+section at the end.
 
 | Original | Rust | Cases | Traps | Mismatches |
 |---|---|---:|---:|---:|
@@ -37,7 +41,7 @@ compared functions. Mapping:
 | `freelist_erase` | `FreeListPool::erase` (random chain, fresh chain) | 1,004 | 0 | 0 |
 | `func_800B39D0` | `RunPool::element_offset` | 503 | 0 | 0 |
 | `func_800B39E8` | `RunPool::reset_free_list` (and zero capacity) | 1,000 | 0 | 0 |
-| `func_800B3A40` | `RunPool::insert_free_run` | via `func_800B3B08`, `func_800B4134` | | |
+| `func_800B3A40` | `RunPool::insert_free_run` | via `func_800B3B08`, `func_800B4134`, `func_800B3CDC`, `func_800B3FD0` | | |
 | `func_800B3B08` | `RunPool::free_elements` (random list, packed list) | 1,012 | 0 | 0 |
 | `func_800B3B8C` | `RunPool::split_run` | 530 | 0 | 0 |
 | `func_800B3BDC` | `RunPool::take_first_element` | 502 | 0 | 0 |
@@ -247,7 +251,7 @@ make them common.
   one word of bits, `D_8012B020`). The note in `core2/1EB3750.c` should be
   corrected.
 - **[D]** `vector_new` and `func_800DAA34` have no `return` statement; their
-  callers use the pointer that is left in `$v0` (`func_800DAA34` is deferred).
+  callers use the pointer that is left in `$v0` (`func_800DAA34` is compared in P3b: the pointer it returns is the block).
 - **[D]** `LocalHeap` (`func_800B3CDC` etc.) is `{element_size, capacity,
   free_head}` with `free_head` at byte 4. Byte 4 is also the first halfword of
   element 0, the head link; the head link's size (byte 6) is always 0. The
@@ -304,3 +308,259 @@ make them common.
   the scalar and controller ports).
 - Q items about the TUs: `open_questions` of `core2/freelist.c` and
   `core2/1E8D2C0.c` in `mapping/core.toml`.
+
+## P3b: the functions that use the game heap
+
+Thirteen functions that the P3 port left out because they allocate through
+`heap_alloc`, `heap_realloc` and `heap_free`. The runner serves these since
+infrastructure step I11; the specification names them in its `[heap]` table.
+
+### What was ported
+
+| Original | Rust | What it does |
+|---|---|---|
+| `freelist_new` | `FreeListPool::<T>::new(capacity)` | `capacity + 1` slots, all free; the element size is `size_of::<T>()` |
+| `freelist_next` | `FreeListPool::take_slot` | the slot at the head of the chain, and its index; with an empty chain the pool first grows by `FREE_LIST_GROWTH` (10) slots chained in front, so the first new slot comes out (R-4.10) |
+| `freelist_free` | `FreeListPool::free(self)` | drops the pool |
+| `func_800B42FC` | `RunPool::new(element_size, count)` | `count + 1` elements, the free list reset |
+| `func_800B42DC` | `RunPool::free(self)` | drops the pool |
+| `func_800B3C40` | `RunPool::grow(prev, count)` | adds `count` elements, links them as a free run behind element `prev`, returns `prev` (the link the caller carries on with) |
+| `func_800B3CDC` | `RunPool::push_element(&mut handle)` | appends an element to a run: the first free element for an empty handle, in place if a free run follows the run, else the run moves into the first free run that fits it and one more; grows by `RUN_POOL_GROWTH` (10) with no free run, by length + `RUN_POOL_GROWTH_MARGIN` (5) with none that fits |
+| `func_800B3EDC` | `RunPool::shrink_tail(amount)` | gives back `amount` (0: all) of the last free run if it ends at the capacity; returns the cut-off elements |
+| `func_800B4354` | `RunPool::release_tail()` | `shrink_tail(0)` |
+| `func_800B3FD0` | `RunPool::remove_element(&mut handle, index)` | removes an element of a run (moves the handle up when a free run ends where it begins), frees the last, then shrinks by `RUN_POOL_SHRINK_STEP` (10) |
+| `func_800B422C` | `RunPool::free_handle(&mut handle)` | frees a run, shrinks by 10, clears the handle |
+| `func_800DAA34` | `BitFieldBuffer::new(num_bits)` | `(num_bits + 31) >> 5` zero words and the count |
+| `func_800DAA6C` | `BitFieldBuffer::free(self)` | drops the buffer |
+
+The growth steps are named constants (R-4.11). Allocation is ownership: the
+`new` functions return the container, growth and shrinking resize its `Vec`,
+and the `free` methods take `self`.
+
+### Results
+
+| Original | Rust | Entries | Cases | Traps | Mismatches |
+|---|---|---:|---:|---:|---:|
+| `freelist_new` | `FreeListPool::new` | 1 | 505 | 0 | 0 |
+| `freelist_next` | `FreeListPool::take_slot` (random chain, fresh chain, growth) | 3 | 1,503 | 0 | 0 |
+| `freelist_free` | `FreeListPool::free` | 1 | 500 | 0 | 0 |
+| `func_800B42FC` | `RunPool::new` | 1 | 520 | 0 | 0 |
+| `func_800B42DC` | `RunPool::free` | 1 | 500 | 0 | 0 |
+| `func_800B3C40` | `RunPool::grow` | 1 | 506 | 0 | 0 |
+| `func_800B3CDC` | `RunPool::push_element` (full pool, two stretches of a used pool, two of a tail pool, pools of 10 and 20 elements) | 7 | 3,500 | 0 | 0 |
+| `func_800B3EDC` | `RunPool::shrink_tail` (tail run, all free, 20 elements, full, packed, random) | 6 | 3,048 | 0 | 0 |
+| `func_800B4354` | `RunPool::release_tail` (tail run, all free, packed, random) | 4 | 2,000 | 0 | 0 |
+| `func_800B3FD0` | `RunPool::remove_element` (seven pool and handle shapes) | 7 | 3,521 | 0 | 0 |
+| `func_800B422C` | `RunPool::free_handle` (seven pool and handle shapes) | 7 | 3,500 | 0 | 0 |
+| `func_800DAA34` | `BitFieldBuffer::new` | 1 | 508 | 0 | 0 |
+| `func_800DAA6C` | `BitFieldBuffer::free` | 1 | 500 | 0 | 0 |
+
+**Free list at other element sizes (revision).** The callers use elements of
+8 to 0x70 bytes, so every function of the free list (`clear`, `at`, `capacity`,
+`slots`, `is_element_alive`, `used_count`, `erase` with their fresh-chain
+entries, and `new`, `take_slot` with growth, `free`) is also compared with
+8, 0x18 and 0x50-byte elements: 15 entries per size, 45 entries, 22,563
+cases, 0 mismatches. The adapter is generic over the payload size
+(`Payload<const N: usize>`, chosen from the element size in the block header);
+the layouts are those of the 6-byte list with the stride changed. The 6-byte
+entries are unchanged.
+
+No function traps and no real divergence turned up: every comparison (return
+value, objects, new blocks, frees in order) matched the first time. What that
+is worth is shown by the mutation check below, not by the first green run.
+
+### How the heap is compared
+
+- The adapter uses the full `Call`. A new block is `call.alloc` of the bytes
+  the original's block has at the end (header and elements, in the original's
+  layout); a free is `call.free` of the block's reference; a reallocation is
+  the alloc of the new block, then the free of the old one, with the holder of
+  the pool pointer set to the new block (the pool is reached through a
+  `PoolRef` or `ListRef` object, as the callers hold it in a global or a
+  struct).
+- **Growth** leaves the old block as it was (the original reallocates before
+  it writes) and the new block is the Rust pool.
+- **Shrinking** changes the old block before the reallocation (the link that
+  ends the list, the smaller size, and for a removal everything it did before
+  the shrinking, including the header of a merged free run that lies in the
+  part that is cut off). The old block is therefore the Rust pool plus the
+  elements the port cut off. For that the shrinking functions return the cut-off
+  bytes (`shrink_tail`, `release_tail`, `remove_element`, `free_handle`); callers
+  ignore them. Without them the old block could not be rebuilt. The case that
+  needs it is a removal that frees the last used element of a pool: the merged
+  free run's header is written into the part that is then cut off.
+- The specification builds the pools on purpose. With the random forward list
+  of the P3 entries a push or a removal would write past the object (the sizes
+  it draws do not have to fit between the links) and the branches would be rare.
+  The new pool layouts have fixed free lists (a full pool, a used one, a tail
+  pool whose last run ends at the end, a pool with one used element, a pool of
+  20 elements, a pool that is all free), and the handles lie in stretches of
+  used elements of their pool, so that pool and handle agree and every list
+  stays finite.
+- Uninitialised memory: a block of the served heap is zero, so every byte a
+  function does not write is zero in the oracle and in the port (the payload of
+  free-list slots, the elements of a new run pool, the words of a bit-field
+  buffer, the tail a growth adds). The game has stale bytes there; no caller
+  reads them before it writes them (the allocation hands out a slot or an
+  element to be filled in). The port invents nothing: `Default` payloads and
+  zeros.
+
+### Mutation check (P3b)
+
+51 deliberate changes (script `claude-workspace/p3b/agent/mutate.py`): 46 of
+the new port code and 5 of the adapter. Each was applied alone, only the
+original it should show in was run (a second run of the whole specification for
+survivors was not needed), and both files were restored and their hashes
+checked. 49 were caught by the entries they belong to; 2 survive and are
+equivalent:
+
+- **Caught:** the growth step of the free list (9 for 10), no growth, the
+  growth loop in the wrong order, the head link left at 0 after a take, a
+  creation with one slot too many or no clear; the run pool's capacity at
+  creation, both growth constants, the link or size of the new tail run, the
+  size of the resized storage; in the push: the first growth dropped, the
+  adjacency test (`+ 1`), the fit test (`>` for `>=`), the length needed, the
+  index of the previous run, the start of the handle, the source of the
+  copy, the free of the old place, the count, and the write-back of a link
+  after a take or a split; in the shrinking: `>` for `>=`, the tail test, the
+  all-or-part test, the new size, the new capacity, the unlink of the last run,
+  and the return of the cut-off bytes (caught by the adapter's own length
+  check, which panics, not by a mismatch); for the whole tail `release` with
+  amount 1; in the removal: the shrink step, the merge test, the merge for
+  index 1 too, the move of the start, the length of the move, the source of the
+  copy, the freed element, the clearing of the emptied handle; in the release of
+  a handle: the clear, the empty guard, the count; in the bit-field buffer: the
+  word count and the stored count; in the adapter: the free of the old block
+  dropped, the free before the alloc (the order is compared), the old block of a
+  shrinking not rebuilt, the free of `freelist_free` dropped, the holder not
+  moved to the new block.
+- **Not caught, equivalent (2):**
+  - `RunPool::grow` without the store of 0 into the new tail run's `next`: the
+    served heap is zero, so a store of 0 into a new block cannot be told from no
+    store (the blind spot below). The same store matters in the game, where the
+    block has stale bytes.
+  - `remove_element` without its `next_of(0) != 0` guard: with an empty free
+    list the search loop ends at once in both versions (the head's size is 0,
+    handles start at 1 or more), so the guard is redundant.
+
+The mutations that need the heap records to work were the point of the adapter
+ones: a missing free, a free in the wrong place in the order and a holder that
+is not updated are all caught, so the heap comparison is live.
+
+### Choices to check in the review
+
+- **Names (R-5.1), all mine:** `FreeListPool::{new, take_slot, free}` (`take_slot`
+  and not `next`, which clippy reads as an iterator method),
+  `RunPool::{new, free, grow, push_element, shrink_tail, release_tail,
+  remove_element, free_handle}`, `BitFieldBuffer::{new, free}`, and the
+  constants `FREE_LIST_GROWTH`, `RUN_POOL_GROWTH`, `RUN_POOL_GROWTH_MARGIN`,
+  `RUN_POOL_SHRINK_STEP`. `push_element` is the least certain: the function
+  appends one element to the handle's run, and it is the only one that hands an
+  element out for the caller to fill in.
+- **`take_slot` returns `(index, &mut T)`**: the original returns the pointer
+  to the slot and the index through `index_out`. There is no `at_mut`; the
+  users will need one when they are ported (`freelist_at` hands out the
+  pointer for reading and writing).
+- **The `free` methods take `self`** and only drop it. A function that does
+  nothing is the port of `freelist_free`, `func_800B42DC` and `func_800DAA6C`; it
+  keeps an entry point for the oracle (guide §6.8), and the oracle checks the
+  free as a heap record.
+- **The shrinking functions return the cut-off bytes** (above). The alternative
+  is to rebuild the old block in the adapter from the pre-call bytes, which is
+  wrong whenever the removal writes into the part that is cut off.
+- **`RunPool::grow` returns its `prev`**, the link the original's caller
+  carries on with (`s16 *`); in the port the link is the element whose `next`
+  it is.
+- **Links inside the pool are element indices, written back.** `push_element`
+  calls `take_first_element` and `split_run`, which take a `&mut i16`, on a copy
+  of the link and writes it back (`take_first_at`, `split_at`). The original
+  stores the link before it writes the remainder of the split; the copy stores
+  it after. The two writes go to different elements (the link's element lies
+  before the run, the remainder behind it, because free runs only link
+  forward), so the result is the same; the same argument as for the separate
+  `link` in P3.
+- **Element size of the free list.** The element size of the original is
+  `size_of::<T>()` in the port. The adapter builds the Rust pool with a payload
+  of 6, 8, 0x18 or 0x50 bytes by the element size of the block and compares
+  all free-list functions at each (the callers use 8 to 0x70; sizes above
+  0x50 are not built).
+- **Ranges** follow the callers: pools of 10 elements of 0xC (also 4 to 24 for
+  the creation), `freelist_new` capacities 0 to 40 (the callers pass 0 to 0x20),
+  handles of 1 to 5 elements.
+
+### Findings (P3b)
+
+- **[G, unknown]** `func_800B3C40` (via `func_800B3CDC`): growing the pool does
+  not merge the new tail run with a last free run that ends at the old
+  capacity, so two adjacent free runs stay. A later search for a long enough
+  run does not see their sum and may grow again; `func_800B3EDC` gives back
+  only the new part. Reproduced; the oracle compares a growth behind a last run
+  that touches the end (the used pool, grow after the run at 9). Reachability not
+  measured.
+- **[G, latent]** `freelist_new`, `func_800B42FC`, `func_800DAA34`: the size
+  arguments are not checked; a negative capacity, a count of 0 or below, or a
+  negative bit count gives a block too small for what the function writes first
+  (for `func_800B42FC` this is the earlier `func_800B39E8` finding). The callers
+  pass constants. The port panics.
+- **[G, latent]** `freelist_next`: the capacity and the links are `s16`; past
+  32,767 slots they wrap. The users create lists of 1 to 33 slots and grow by 10.
+  The port truncates `capacity()` and the links alike, but the growth loop
+  starts at the length of the `Vec`.
+- **[D]** `func_800B42FC` passes a second, dead argument to `heap_alloc`.
+- **[D]** `func_800B3C40` is typed to return a `BlockLink *`; it returns the
+  address of the `next` halfword of element `prev`, which `func_800B3CDC` carries
+  on as its `link`. `func_800B3CDC`, `func_800B3EDC` and `func_800B3C40` keep
+  `s16 *` pointers into the pool block.
+- **[D]** `core2/1EC2FD0.c` passes `func_800B3CDC` and `func_800B3FD0` a
+  dead extra argument (the pointer the handle is derived from).
+- **[D, confirmed]** `func_800DAA34` has no `return`; the pointer left in `$v0`
+  is the block (the oracle compares the returned pointer with the new block
+  in 508 cases).
+- **[Q]** `func_800B3CDC` grows the pool twice in one call when a run of 10 or
+  more elements has to move and no free run fits. The oracle shows one new block
+  per growth through `Call::alloc`; the block of the first growth would be a third
+  block that the Rust pool does not hold, so the adapter refuses runs of 10 and
+  more and the specification keeps runs to 1 to 5. The longest run the game
+  builds is unknown (the callers are `core2/1EC2FD0.c` and `gc/boundDll`); if a
+  run of 10 can occur, the port is still right (the `Vec` just grows twice) but
+  not compared.
+- **[Q]** The run pool's users and the free list's users will need typed
+  elements: `push_element` and `take_slot` hand out an element to fill in. The
+  typed layer comes with the users (as in P3).
+- **[A]** The served heap is zero, so a store of 0 into a new block cannot be
+  told from no store (the tail run's `next` in `func_800B3C40`, the end of the
+  chain in `freelist_new`; the second is covered by the `clear` entries on random
+  memory). Unwritten bytes of a new block are zero here and stale in the game;
+  nothing reads them before it writes them (the callers fill a handed-out slot or
+  element in). Check when the ten free-list users and the run pool's two users
+  are ported.
+- **[E]** The game heap becomes ownership (module doc): `new` returns the
+  container, growth and shrinking resize the `Vec`, `free` drops. A
+  reallocation that moves the block in the original is the same value in the
+  port; the oracle sees the move as the alloc of the new block and the free of
+  the old.
+- **[E]** The pointer the original returns into a pool (`func_800B3CDC`,
+  `func_800B3C40`, `freelist_next`, `func_800B42FC`, `func_800DAA34`) becomes an
+  index or the container itself; the adapter turns it back into "object k at
+  offset o" for the block the pool lives in after the call.
+- **[Q] Functions without a caller** (search of `src` and `include` of the
+  decomp at `dd255b2`): `func_800DAA34` and `func_800DAA6C`. The game's one
+  bit-field buffer is the static buffer of two words in `core2/1EA78C0.c`, so
+  nothing allocates or frees one. Both are ported and compared, with "No caller
+  in the game" in their doc comments (guide §6.6). The other eleven have
+  callers: `func_800B3C40`, `func_800B3EDC` inside their TU (`func_800B3CDC`,
+  `func_800B3FD0`, `func_800B422C`), the rest from `core2/1EC2FD0.c`,
+  `gc/boundDll` and the ten users of the free list.
+
+### Where the P3b findings went
+
+- G findings: `docs/DEVIATIONS.md` §1 (three rows).
+- D findings: `docs/DECOMP_NOTES.md` (three rows, and the `func_800DAA34` row
+  extended).
+- Q items: `open_questions` of `core2/freelist.c` and `core2/1E8D2C0.c` in
+  `mapping/core.toml` (and the one for `core2/1EB3750.c`: the two functions without a caller).
+- Mapping: `core2/freelist.c` and `core2/1E8D2C0.c` are `verified`;
+  `core2/1EB3750.c` stays `in_progress` (27 other functions). The three entries of
+  `mapping/deferred.toml` are removed. The `fields_note` of two catalogue
+  entries (`FreeListPool`, `BitFieldBuffer`) said the functions were deferred; they
+  now name the Rust functions. No type was added.

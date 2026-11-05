@@ -5,37 +5,65 @@
 //!
 //! # What is ported
 //!
-//! 27 functions from four translation units (decomp `dd255b2`):
+//! All 40 functions of the four translation units that belong here (decomp
+//! `dd255b2`); 27 were ported first (P3) and the 13 that use the game heap
+//! followed once the runner could serve it (P3b):
 //!
 //! - `core1/1E38970.c` (the audio library's `alLink`/`alUnlink`), 2 functions:
 //!   [`link_insert_after`] and [`link_remove`].
-//! - `core2/1E8D2C0.c` (the run pool), 10 functions, as methods of [`RunPool`]
+//! - `core2/1E8D2C0.c` (the run pool), 18 functions, as methods of [`RunPool`]
 //!   and [`RunHandle`]: the element address, the reset of the free list, the
 //!   insertion and release of free runs, the split of a run, the take of its
 //!   first element, the compaction of a handle, the handle clear, the first
-//!   element of a handle, and the free-list head.
+//!   element of a handle, and the free-list head; and, with the heap, the
+//!   creation ([`RunPool::new`]), the growth ([`RunPool::grow`]), the append
+//!   of an element to a handle ([`RunPool::push_element`]), the shrinking of
+//!   the tail ([`RunPool::shrink_tail`], [`RunPool::release_tail`]), the
+//!   removal of an element ([`RunPool::remove_element`]), the release of a
+//!   handle ([`RunPool::free_handle`]) and the freeing of the pool
+//!   ([`RunPool::free`]).
 //! - `core2/1EB3750.c` (the bit helpers; its flag API belongs to
-//!   `bt_game::subsystems::progress`), 8 functions: the four byte-array
+//!   `bt_game::subsystems::progress`), 10 functions: the four byte-array
 //!   helpers [`bit_array_get`], [`bit_array_get_bits`], [`bit_array_set`] and
-//!   [`bit_array_set_bits`], and four methods of [`BitFieldBuffer`].
-//! - `core2/freelist.c` (the free list), 7 functions, as methods of
-//!   [`FreeListPool`].
+//!   [`bit_array_set_bits`], and six methods of [`BitFieldBuffer`] (the
+//!   creation and freeing among them).
+//! - `core2/freelist.c` (the free list), 10 functions, as methods of
+//!   [`FreeListPool`] (the creation, the growth by 10 slots and the freeing
+//!   among them).
 //!
-//! # What is deferred
+//! # The game heap becomes ownership
 //!
-//! 13 functions that allocate, grow, shrink or free through the game heap
-//! wait for infrastructure step I11 (a heap served by the runner, so that
-//! they can be compared): `freelist_new`, `freelist_next` (growth by 10
-//! slots) and `freelist_free`; the run pool's `func_800B3C40`,
-//! `func_800B3CDC`, `func_800B3EDC`, `func_800B3FD0`, `func_800B422C`,
-//! `func_800B42DC`, `func_800B42FC` and `func_800B4354`; and the bit-field
-//! buffer's `func_800DAA34` and `func_800DAA6C`. They are in
-//! `mapping/deferred.toml`. The types below are built so that they fit: the
-//! free list and the run pool own `Vec` storage that can grow and shrink, and
-//! the link of a new tail is written with the accessors that exist already.
-//! The capacities stay named in the deferred code (R-4.11): the free list
-//! grows by 10 slots when its chain is empty; the run pool grows by 10
-//! elements, or by the length of the run it needs plus 5.
+//! The original allocates its containers with `heap_alloc`, grows them with
+//! `heap_realloc` and returns them with `heap_free`. In Rust a container owns
+//! its storage: the creating functions return a new value, growth extends the
+//! `Vec`, shrinking truncates it, and freeing drops the value (the `free`
+//! methods exist so that every original function has an entry point; they take
+//! `self`). What stays observable is kept: the capacities, the growth steps
+//! (named constants, R-4.11: [`FREE_LIST_GROWTH`], [`RUN_POOL_GROWTH`],
+//! [`RUN_POOL_GROWTH_MARGIN`], [`RUN_POOL_SHRINK_STEP`]), which slot or run a
+//! request gets, and the order of the chain after a growth (R-4.10).
+//!
+//! - **Reallocation moves the block** in the original; a container that grows
+//!   or shrinks is the same value here. The harness sees the move as the
+//!   allocation of the new block followed by the free of the old one.
+//! - **Shrinking returns what it gives back.** [`RunPool::shrink_tail`] (and
+//!   the functions that end with it) return the elements that were cut off.
+//!   The original writes into the old block until it reallocates, and the
+//!   old block's bytes are part of what the harness compares; the returned
+//!   elements let the test adapter rebuild them. Callers ignore the value.
+//! - **Uninitialised memory.** A block from `heap_alloc` holds whatever was
+//!   in the heap. The creating functions and the growth leave the bytes they
+//!   do not write at zero (payload of free-list slots, elements of the run
+//!   pool, words of the bit-field buffer, and the tail added by a growth); the
+//!   game has stale bytes there. Nothing reads them before writing them: a slot
+//!   or element is handed out for the caller to fill in.
+//! - **Links inside the pool.** The original passes `s16 *link` pointing into
+//!   the pool to the run pool's helpers; the port names such a link by the
+//!   element whose `next` halfword it is (the head is element 0). The helpers
+//!   that take a link read it, call the existing function on a copy, and
+//!   write it back. That is the same as the original while the link, the run
+//!   it names and the remainder written by a split are three different
+//!   places, which holds because free runs only ever link forward.
 //!
 //! # `core2/vector.c` is replaced by `Vec<T>`
 //!
@@ -150,6 +178,20 @@
 //! - **Functions without a caller.** [`FreeListPool::slots`]
 //!   (`freelist_data`) has no caller in the game (decomp `dd255b2`).
 
+/// Slots a [`FreeListPool`] adds when its chain of free slots is empty.
+pub const FREE_LIST_GROWTH: usize = 10;
+
+/// Elements a [`RunPool`] adds when no run is free.
+pub const RUN_POOL_GROWTH: i32 = 10;
+
+/// Elements a [`RunPool`] adds on top of the length of the run it needs, when
+/// no free run is long enough for a run that has to move.
+pub const RUN_POOL_GROWTH_MARGIN: i32 = 5;
+
+/// Elements the tail of a [`RunPool`] must have free before a removal gives
+/// them back to the heap (and the most it gives back).
+pub const RUN_POOL_SHRINK_STEP: i32 = 10;
+
 /// A node of an intrusive doubly linked list.
 ///
 /// The original's `next` and `prev` are pointers to other nodes (or null);
@@ -244,6 +286,37 @@ pub struct BitFieldBuffer {
 }
 
 impl BitFieldBuffer {
+    /// Creates a buffer for `num_bits` bits: the words that hold them,
+    /// `(num_bits + 31) >> 5` of them.
+    ///
+    /// The original returns the block it allocated although its C has no
+    /// `return` (the pointer is left in `$v0`). The words are zero here; in
+    /// the game they hold what the heap block held before, until
+    /// [`BitFieldBuffer::reinit`] clears them.
+    ///
+    /// # Panics
+    ///
+    /// For a negative size, where the original allocates a block too small
+    /// for the count.
+    ///
+    /// No caller in the game (decomp `dd255b2`): its one buffer is static.
+    #[doc(alias = "func_800DAA34")]
+    pub fn new(num_bits: i32) -> Self {
+        let words = usize::try_from(num_bits.wrapping_add(31) >> 5).expect("negative bit count");
+        BitFieldBuffer {
+            num_bits,
+            words: vec![0; words],
+        }
+    }
+
+    /// Frees the buffer (drops it).
+    ///
+    /// No caller in the game (decomp `dd255b2`).
+    #[doc(alias = "func_800DAA6C")]
+    pub fn free(self) {
+        drop(self);
+    }
+
     /// Stores the bit count and clears the first `length - 1` words.
     ///
     /// `length` is the size of the whole buffer in 32-bit words, including
@@ -301,8 +374,7 @@ pub struct FreeListSlot<T> {
 /// so the capacity includes it and usable indices start at 1. An allocation
 /// takes the slot the head points to; an erase puts the slot at the front of
 /// the chain, so the most recently erased slot is handed out next (R-4.10).
-/// The pool grows by 10 slots when the chain is empty; that step is deferred
-/// with `freelist_next`.
+/// The pool grows by [`FREE_LIST_GROWTH`] slots when the chain is empty.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FreeListPool<T> {
     /// The slots, head first. The length is the original's `capacity`.
@@ -378,6 +450,63 @@ impl<T> FreeListPool<T> {
         self.slots[index as usize].next_free = head;
         self.slots[0].next_free = index as i16;
     }
+
+    /// Frees the pool (drops it).
+    #[doc(alias = "freelist_free")]
+    pub fn free(self) {
+        drop(self);
+    }
+}
+
+impl<T: Default> FreeListPool<T> {
+    /// Creates a pool for `capacity` elements: `capacity + 1` slots, the head
+    /// included, all free and chained in order.
+    ///
+    /// The element size of the original is the size of `T`. The payload of
+    /// every slot is `T::default()`; in the game it holds what the heap block
+    /// held before, which no caller reads before it fills the slot in.
+    ///
+    /// # Panics
+    ///
+    /// For a capacity below 0, where the original links a slot beyond its
+    /// block.
+    #[doc(alias = "freelist_new")]
+    pub fn new(capacity: i32) -> Self {
+        let slots = usize::try_from(capacity.wrapping_add(1)).expect("negative capacity");
+        let mut pool = FreeListPool {
+            slots: std::iter::repeat_with(FreeListSlot::default)
+                .take(slots)
+                .collect(),
+        };
+        pool.clear();
+        pool
+    }
+
+    /// Takes the slot at the front of the chain and returns its index and
+    /// the slot's element.
+    ///
+    /// With an empty chain the pool first grows by [`FREE_LIST_GROWTH`]
+    /// slots, which are chained in increasing order in front of the (empty)
+    /// chain, so the first new slot is the one handed out (R-4.10). The
+    /// element is `T::default()` for a new slot and keeps its old value for a
+    /// slot that was erased.
+    #[doc(alias = "freelist_next")]
+    pub fn take_slot(&mut self) -> (i32, &mut T) {
+        if self.slots[0].next_free == 0 {
+            let previous = self.slots.len();
+            let new_count = previous + FREE_LIST_GROWTH;
+            self.slots.resize_with(new_count, FreeListSlot::default);
+            // Walk backwards from the end and link every new slot in front of
+            // the chain.
+            for i in (previous..new_count).rev() {
+                self.slots[i].next_free = self.slots[0].next_free;
+                self.slots[0].next_free = i as i16;
+            }
+        }
+        let index = self.slots[0].next_free as usize;
+        self.slots[0].next_free = self.slots[index].next_free;
+        (index as i32, &mut self.slots[index].value)
+    }
 }
 
 /// The header of a free run of a [`RunPool`], written into the first four
@@ -419,8 +548,10 @@ impl RunHandle {
 /// multiple of four, at least four) and the links are stored big-endian, as
 /// in the original.
 ///
-/// Creating the pool, growing and shrinking its tail and freeing it are
-/// deferred (they use the game heap).
+/// The pool grows by [`RUN_POOL_GROWTH`] elements when no run is free, or by
+/// the length of the run that has to move plus [`RUN_POOL_GROWTH_MARGIN`]
+/// when no free run is long enough, and gives its free tail back in steps of
+/// at most [`RUN_POOL_SHRINK_STEP`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RunPool {
     /// Bytes per element.
@@ -646,6 +777,251 @@ impl RunPool {
     pub fn free_head(&self) -> i16 {
         self.next_of(0)
     }
+
+    /// Creates a pool of `count` elements of `element_size` bytes: `count + 1`
+    /// elements, the head included, with all but the head free.
+    ///
+    /// The elements are zero apart from the head's link and the first run's
+    /// link; in the game they hold what the heap block held before.
+    ///
+    /// # Panics
+    ///
+    /// For `count` 0 or below, where the original links an element beyond its
+    /// block ([`RunPool::reset_free_list`]).
+    #[doc(alias = "func_800B42FC")]
+    pub fn new(element_size: i32, count: i32) -> Self {
+        let capacity = count.wrapping_add(1);
+        let bytes = usize::try_from(element_size.wrapping_mul(capacity)).expect("negative size");
+        let mut pool = RunPool {
+            element_size: element_size as i16,
+            capacity: capacity as i16,
+            elements: vec![0; bytes],
+        };
+        pool.reset_free_list();
+        pool
+    }
+
+    /// Frees the pool (drops it).
+    #[doc(alias = "func_800B42DC")]
+    pub fn free(self) {
+        drop(self);
+    }
+
+    /// Resizes the element storage to `capacity` elements (the heap
+    /// reallocation) and returns the bytes that were cut off.
+    fn resize_elements(&mut self, capacity: i32) -> Vec<u8> {
+        let bytes = i32::from(self.element_size).wrapping_mul(capacity);
+        let bytes = usize::try_from(bytes).expect("negative size");
+        self.capacity = capacity as i16;
+        if bytes < self.elements.len() {
+            self.elements.split_off(bytes)
+        } else {
+            self.elements.resize(bytes, 0);
+            Vec::new()
+        }
+    }
+
+    /// Takes the first element of the free run that the link at element `at`
+    /// holds (the head is element 0), and returns its index.
+    ///
+    /// [`RunPool::take_first_element`] on a copy of the link, written back.
+    fn take_first_at(&mut self, at: i32) -> i32 {
+        let mut link = self.next_of(at);
+        let index = self.take_first_element(&mut link);
+        self.set_next(at, link);
+        index
+    }
+
+    /// Splits the free run that the link at element `at` holds
+    /// ([`RunPool::split_run`] on a copy of the link, written back).
+    fn split_at(&mut self, at: i32, count: i32) {
+        let mut link = self.next_of(at);
+        let run = self.link(i32::from(link));
+        self.split_run(run, &mut link, count);
+        self.set_next(at, link);
+    }
+
+    /// Grows the pool by `count` elements; the new tail becomes a free run,
+    /// which the link at element `prev` is made to point to. Returns `prev`,
+    /// the element whose link the caller carries on with.
+    ///
+    /// The old link of `prev` is overwritten: the caller passes the last run
+    /// (or the head if there is none), whose link is 0. The new run is not
+    /// merged with a free run that ends at the old capacity.
+    #[doc(alias = "func_800B3C40")]
+    pub fn grow(&mut self, prev: i32, count: i32) -> i32 {
+        let old_capacity = i32::from(self.capacity);
+        self.resize_elements(old_capacity.wrapping_add(count));
+        self.set_next(prev, old_capacity as i16);
+        let tail = i32::from(self.next_of(prev));
+        self.set_next(tail, 0);
+        self.set_size(tail, count as i16);
+        prev
+    }
+
+    /// Appends one element to the run of `handle` and returns its index.
+    ///
+    /// An empty handle gets the first free element. Otherwise the run grows
+    /// in place if a free run starts right behind it; if not, the whole run
+    /// moves into the first free run that is long enough for it and one more
+    /// element, and its old place is freed. Without a free run at all the
+    /// pool first grows by [`RUN_POOL_GROWTH`] elements; without a long
+    /// enough one it grows by the length needed plus
+    /// [`RUN_POOL_GROWTH_MARGIN`], behind the last run (and the new run is
+    /// not merged with a last run that ends there).
+    ///
+    /// The caller fills the element in.
+    #[doc(alias = "func_800B3CDC")]
+    pub fn push_element(&mut self, handle: &mut RunHandle) -> i32 {
+        // The element whose `next` halfword is the link being followed.
+        let mut link = 0;
+        if self.next_of(0) == 0 {
+            link = self.grow(0, RUN_POOL_GROWTH);
+        }
+        let result = if handle.start == 0 {
+            handle.start = self.next_of(link);
+            self.take_first_at(link)
+        } else {
+            let end = i32::from(handle.start) + i32::from(handle.count);
+            while self.next_of(link) != 0 {
+                if i32::from(self.next_of(link)) == end {
+                    break;
+                }
+                link = i32::from(self.next_of(link));
+            }
+            if self.next_of(link) != 0 {
+                self.take_first_at(link)
+            } else {
+                let needed = i32::from(handle.count) + 1;
+                let old_start = i32::from(handle.start);
+                let mut prev_index = 0;
+                let mut fits = false;
+                link = 0;
+                while self.next_of(link) != 0 {
+                    let run = i32::from(self.next_of(link));
+                    fits = i32::from(self.size_of(run)) >= needed;
+                    if fits {
+                        break;
+                    }
+                    prev_index = run;
+                    link = run;
+                }
+                if !fits {
+                    link = self.grow(prev_index, needed + RUN_POOL_GROWTH_MARGIN);
+                }
+                let new_run = i32::from(self.next_of(link));
+                handle.start = self.next_of(link);
+                self.split_at(link, i32::from(handle.count));
+                let length = i32::from(handle.count).wrapping_mul(i32::from(self.element_size));
+                let (dst, src) = (self.at(new_run), self.at(old_start));
+                self.copy_words(dst, src, length);
+                let moved = self.take_first_at(link);
+                self.free_elements(old_start, i32::from(handle.count));
+                moved
+            }
+        };
+        handle.count = handle.count.wrapping_add(1);
+        result
+    }
+
+    /// Gives the free run at the end of the pool back to the heap, `amount`
+    /// elements of it (0: all of it). Does nothing unless the last run of the
+    /// list ends at the capacity and has at least `amount` elements. Returns
+    /// the elements that were cut off (empty if nothing was).
+    ///
+    /// # Panics
+    ///
+    /// Where the original stores through a null pointer: a pool without free
+    /// runs whose head claims to be a tail run.
+    #[doc(alias = "func_800B3EDC")]
+    pub fn shrink_tail(&mut self, amount: i32) -> Vec<u8> {
+        let mut last = 0;
+        let mut prev_link: Option<i32> = None;
+        while self.next_of(last) != 0 {
+            prev_link = Some(last);
+            last = i32::from(self.next_of(last));
+        }
+        let size = i32::from(self.size_of(last));
+        let capacity = i32::from(self.capacity);
+        if capacity == size + last && size >= amount {
+            let new_capacity = capacity.wrapping_sub(if amount > 0 { amount } else { size });
+            if amount == 0 || amount == size {
+                let prev_link = prev_link.expect("null free-list link");
+                self.set_next(prev_link, 0);
+            } else {
+                self.set_size(last, size.wrapping_sub(amount) as i16);
+            }
+            return self.resize_elements(new_capacity);
+        }
+        Vec::new()
+    }
+
+    /// Gives the whole free run at the end of the pool back to the heap
+    /// ([`RunPool::shrink_tail`] with 0).
+    #[doc(alias = "func_800B4354")]
+    pub fn release_tail(&mut self) -> Vec<u8> {
+        self.shrink_tail(0)
+    }
+
+    /// Removes element `index` of the run of `handle`: the later elements move
+    /// down by one and the last element of the run is freed. Then the pool
+    /// gives back its free tail, up to [`RUN_POOL_SHRINK_STEP`] elements, and
+    /// returns what it cut off (see [`RunPool::shrink_tail`]).
+    ///
+    /// When the first element goes and a free run ends where the handle
+    /// begins (the last run of the list is not looked at), the handle moves
+    /// up by one instead and the first element is freed, with no copy. A run
+    /// that becomes empty leaves the handle empty.
+    #[doc(alias = "func_800B3FD0")]
+    pub fn remove_element(&mut self, handle: &mut RunHandle, index: i32) -> Vec<u8> {
+        let mut merged = false;
+        if index == 0 && self.next_of(0) != 0 {
+            let mut run = 0;
+            loop {
+                let start = handle.start;
+                if i32::from(start) == i32::from(self.size_of(run)) + run {
+                    self.free_elements(i32::from(start), 1);
+                    handle.start = start.wrapping_add(1);
+                    merged = true;
+                    break;
+                }
+                run = i32::from(self.next_of(run));
+                if self.next_of(run) == 0 {
+                    break;
+                }
+            }
+        }
+        if !merged {
+            let remaining = i32::from(handle.count) - index - 1;
+            if remaining > 0 {
+                let first = i32::from(handle.start) + index;
+                let (dst, src) = (self.at(first), self.at(first + 1));
+                let length = i32::from(self.element_size).wrapping_mul(remaining);
+                self.copy_words(dst, src, length);
+            }
+            self.free_elements(i32::from(handle.start) + i32::from(handle.count) - 1, 1);
+        }
+        let released = self.shrink_tail(RUN_POOL_SHRINK_STEP);
+        handle.count = handle.count.wrapping_sub(1);
+        if handle.count == 0 {
+            handle.start = 0;
+        }
+        released
+    }
+
+    /// Frees all elements of `handle` (nothing for an empty handle), gives the
+    /// free tail back as [`RunPool::remove_element`] does, and clears the
+    /// handle. Returns what the shrinking cut off.
+    #[doc(alias = "func_800B422C")]
+    pub fn free_handle(&mut self, handle: &mut RunHandle) -> Vec<u8> {
+        if handle.start == 0 {
+            return Vec::new();
+        }
+        self.free_elements(i32::from(handle.start), i32::from(handle.count));
+        let released = self.shrink_tail(RUN_POOL_SHRINK_STEP);
+        handle.clear();
+        released
+    }
 }
 
 #[cfg(test)]
@@ -807,6 +1183,109 @@ mod tests {
         assert_eq!(pool.link(3), RunLink { next: 0, size: 5 });
         // nothing is left to move
         assert!(!pool.compact_handle(&mut handle));
+    }
+
+    #[test]
+    fn a_new_free_list_chains_every_slot_and_grows_by_ten() {
+        let mut pool = FreeListPool::<u32>::new(2);
+        assert_eq!(pool.capacity(), 3);
+        assert_eq!(pool.used_count(), 0);
+        let (first, slot) = pool.take_slot();
+        *slot = 5;
+        assert_eq!(first, 1);
+        assert_eq!(pool.take_slot().0, 2);
+        // the chain is empty: the pool grows, and the first new slot is handed out
+        let (third, _) = pool.take_slot();
+        assert_eq!(third, 3);
+        assert_eq!(pool.capacity(), 3 + FREE_LIST_GROWTH as i16);
+        assert_eq!(pool.slots[0].next_free, 4);
+        assert_eq!(pool.slots[12].next_free, 0);
+        assert_eq!(*pool.at(1), 5);
+        pool.erase(2);
+        assert_eq!(pool.take_slot().0, 2);
+        pool.free();
+    }
+
+    #[test]
+    fn a_new_run_pool_is_one_free_run_of_the_given_size() {
+        let pool = RunPool::new(8, 4);
+        assert_eq!((pool.capacity, pool.elements.len()), (5, 40));
+        assert_eq!(pool.link(1), RunLink { next: 0, size: 4 });
+        pool.free();
+    }
+
+    #[test]
+    fn a_full_pool_grows_for_a_push() {
+        let mut pool = RunPool::new(8, 2);
+        let mut handle = RunHandle::default();
+        assert_eq!(pool.push_element(&mut handle), 1);
+        assert_eq!(pool.push_element(&mut handle), 2);
+        assert_eq!(handle, RunHandle { start: 1, count: 2 });
+        assert_eq!(pool.free_head(), 0);
+        // no free run: the pool grows by 10 and the run grows in place
+        assert_eq!(pool.push_element(&mut handle), 3);
+        assert_eq!(pool.capacity, 3 + RUN_POOL_GROWTH as i16);
+        assert_eq!(handle, RunHandle { start: 1, count: 3 });
+        assert_eq!(pool.link(4), RunLink { next: 0, size: 9 });
+    }
+
+    #[test]
+    fn a_run_that_cannot_grow_in_place_moves() {
+        let mut pool = RunPool::new(8, 6);
+        let mut first = RunHandle::default();
+        let mut second = RunHandle::default();
+        pool.push_element(&mut first);
+        pool.push_element(&mut second);
+        pool.elements[8] = 0x11;
+        // the element after the first run is taken: it moves behind the second
+        pool.push_element(&mut first);
+        assert_eq!(first, RunHandle { start: 3, count: 2 });
+        assert_eq!(pool.elements[24], 0x11);
+        assert_eq!(pool.link(1), RunLink { next: 5, size: 1 });
+    }
+
+    #[test]
+    fn removing_the_only_element_gives_the_pool_back() {
+        let mut pool = RunPool::new(8, 3);
+        let mut handle = RunHandle::default();
+        pool.push_element(&mut handle);
+        let released = pool.remove_element(&mut handle, 0);
+        assert_eq!(handle, RunHandle::default());
+        // only 3 elements are free: too few to give back
+        assert!(released.is_empty());
+        let mut pool = RunPool::new(8, 10);
+        let mut handle = RunHandle::default();
+        pool.push_element(&mut handle);
+        let released = pool.remove_element(&mut handle, 0);
+        assert_eq!((pool.capacity, released.len()), (1, 80));
+        assert_eq!(pool.free_head(), 0);
+    }
+
+    #[test]
+    fn shrinking_gives_back_part_or_all_of_the_last_run() {
+        let mut pool = RunPool::new(8, 10);
+        assert_eq!(pool.shrink_tail(4).len(), 32);
+        assert_eq!((pool.capacity, pool.link(1).size), (7, 6));
+        assert!(pool.shrink_tail(7).is_empty());
+        assert_eq!(pool.release_tail().len(), 48);
+        assert_eq!((pool.capacity, pool.free_head()), (1, 0));
+        let mut handle = RunHandle { start: 1, count: 1 };
+        // an empty handle frees nothing
+        assert!(pool.free_handle(&mut RunHandle::default()).is_empty());
+        let mut pool = RunPool::new(8, 10);
+        pool.set_next(0, 2);
+        pool.set_next(2, 0);
+        pool.set_size(2, 9);
+        assert_eq!(pool.free_handle(&mut handle).len(), 80);
+        assert_eq!(handle, RunHandle::default());
+    }
+
+    #[test]
+    fn a_bit_field_buffer_has_a_word_per_32_bits() {
+        let buffer = BitFieldBuffer::new(33);
+        assert_eq!((buffer.num_bits, buffer.words.len()), (33, 2));
+        BitFieldBuffer::new(0).free();
+        assert!(BitFieldBuffer::new(0).words.is_empty());
     }
 
     #[test]

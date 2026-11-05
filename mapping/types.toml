@@ -6423,7 +6423,7 @@ origin = ["include/freelist.h:FreeList"]
 source = "decomp"
 confidence = "high"
 summary = "A pool of slots addressed by a stable index. Slot 0 is the head of the chain of free slots, so the capacity includes it and usable indices start at 1. An allocation takes the slot the head points to (growing the pool by 10 slots when the chain is empty); an erase puts the slot at the front of the chain, so the last erased slot is handed out next. In Rust the header disappears: the slot size is the size of T and the capacity is the length of the `Vec` of slots (`FreeListPool<T>`)."
-fields_note = "The C header is {s16 element_size, s16 capacity} followed by the slots; the heap block holds both. The deferred functions (freelist_new, freelist_next, freelist_free) create, grow and free it."
+fields_note = "The C header is {s16 element_size, s16 capacity} followed by the slots; the heap block holds both. freelist_new, freelist_next (growth by 10 slots) and freelist_free create, grow and free it; in Rust they are `FreeListPool::new`, `take_slot` and `free`."
 
 [[type.field]]
 offset = 0x0
@@ -6571,7 +6571,7 @@ origin = ["src/core2/1EB3750.c:BitFieldBuffer"]
 source = "decomp"
 confidence = "high"
 summary = "A bit count followed by the words that hold the bits (bit i is bit i % 32 of word i / 32). The only user, the trigger-type set of the timers in core2/1EA78C0.c, keeps it in a static buffer of two words (the count and one word of bits). The Rust type owns the words in a `Vec<u32>`."
-fields_note = "The C type has a flexible array of words; its size depends on the bit count (func_800DAA34, deferred, allocates (num_bits + 31) / 32 words)."
+fields_note = "The C type has a flexible array of words; its size depends on the bit count (func_800DAA34, `BitFieldBuffer::new`, allocates (num_bits + 31) / 32 words)."
 
 [[type.field]]
 offset = 0x0
