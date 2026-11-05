@@ -4,7 +4,8 @@
 //! Ported so far: the RNG ([`rng`]), the float-to-int conversion the
 //! original uses ([`float`]) and the scalar helpers ([`scalar`]: clamp,
 //! minimum and maximum, angle wrapping, remaps, smoothstep, power,
-//! approach).
+//! approach, and the float helpers of the assembly unit `core2/1ECB9F0`:
+//! absolute value, sign, dead zones, NaN test and classification).
 
 pub mod float;
 pub mod rng;

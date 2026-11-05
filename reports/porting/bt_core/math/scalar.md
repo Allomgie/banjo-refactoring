@@ -39,12 +39,14 @@ yet (porting guide §1, O-8).
 | `func_800F1660` | `is_magnitude_greater` | 644 | 0 | 0 |
 
 Not ported, not in the specification:
-- **Deferred** (`mapping/deferred.toml`, 12 functions in three entries):
+- **Deferred** (`mapping/deferred.toml`, 12 functions in three entries at
+  the first port, 11 in two after the second section below):
   `func_800F0FC4`, `func_800F101C`,
   `func_800F1074`, `func_800F1274`, `func_800F12D4`, `func_800F130C`,
   `func_800F1434`, `func_800F1480`, `func_800F14AC` wait for the assembly
   trig helpers (`func_80013970`, `func_800138D0`, `func_8001395C`);
-  `func_800F122C` waits for `func_800F2108`; `func_800F16AC` and
+  `func_800F122C` waited for `func_800F2108` and is ported in the second
+  section below; `func_800F16AC` and
   `func_800F1738` wait for the angle difference `func_800F1DCC`.
 - `func_800F1574` (the countdown) belongs to `bt_core::time`.
 
@@ -199,3 +201,172 @@ Not ported, not in the specification:
   more than 15 minutes), so the specification keeps the special-value lists
   of those short; with the B-10 values off for them the whole oracle test
   runs in about 18 seconds.
+
+---
+
+## Findings: bt_core::math::scalar, part 2 (assembly unit core2/1ECB9F0, and func_800F122C of core2/1ECA640.c)
+
+Ported: the seven functions of the hand-written assembly unit `core2/1ECB9F0`
+(`non_c`, kind `hasm`, target `bt_core::math`), from the assembly, which was
+read instruction by instruction (nothing of it is in the repository), and
+`func_800F122C`, which waited for the first of them. They are in
+`crates/bt-core/src/math/scalar.rs`; the module doc and the specification
+`verification/specs/bt_core/math/scalar.toml` say so. Placed in `scalar` and not
+in `float` because the unit is the scalar helper set of the same mapping target
+(`bt_core::math`), its callers are the callers of this module, and `float` holds
+only the float-to-int conversion.
+
+| Original | Rust | What it does | Callers |
+|---|---|---|---|
+| `mlAbsF` | `abs_f32` | absolute value (one `abs.s`) | more than 250 |
+| `func_800F2108` | `sign_or_zero` | `+1.0` or `-1.0` by the sign bit, `+0.0` for zero of either sign; bit work, no FPU arithmetic | `overlays/bs/firstp.c`, `func_800F122C` |
+| `func_800F212C` | `smaller_magnitude` | `a` if `abs(a) < abs(b)`, else `b` (limits a step to the distance left) | `core2/yaw.c`, `1E75710.c`, `1EE9AB0.c`, `bs/firstp.c` |
+| `func_800F214C` | `zero_if_small` | `0.0` if `abs(value) < threshold`, else `value` | `core2/1E9E480.c`, `ba/invisible.c` |
+| `func_800F2168` | `zero_small_components` | zeroes the components of a three-float vector below a threshold | `core2/baphysics.c`, `ba/move/spline.c` |
+| `func_800F219C` | `is_nan_f32` | NaN test on the bits | none |
+| `func_800F21C4` | `classify_f32` | ten-way classification by the bits, returns `FloatClass` | `overlays/gz/reg.c` |
+| `func_800F122C` (`1ECA640.c`) | `lerp_mirrored` | `sign(t) * ((max - min) * abs(t) + min)` | `overlays/bs/firstp.c` (four) |
+
+Compared in the MIPS runner (decomp `dd255b2`): the specification now has 30
+functions (the 22 of the first port, the 7 of the unit and `lerp_mirrored`),
+19,285 cases in all, 105 of them traps (the old float-to-int ones; none of the
+new functions traps in its ranges), 0 mismatches. `callees = "tu"`: the
+assembly functions run in their own TU and call nothing; `func_800F122C` runs
+`func_800F2108` for real (`allow`). The three bit helpers also run in two more
+tests of the oracle test file: a 30,000-case random sweep each (the 500 random
+cases meet only about two NaNs) and 14,848 boundary patterns (every exponent,
+every single mantissa bit, empty and full mantissa, both signs) called directly
+in the runner and compared bit for bit with the Rust functions.
+
+| Original | Rust | Cases | Traps | Mismatches |
+|---|---|---:|---:|---:|
+| `mlAbsF` | `abs_f32` | 514 | 0 | 0 |
+| `func_800F2108` | `sign_or_zero` | 512 (+30,012 sweep, +14,848 patterns) | 0 | 0 |
+| `func_800F212C` | `smaller_magnitude` | 696 | 0 | 0 |
+| `func_800F214C` | `zero_if_small` | 692 | 0 | 0 |
+| `func_800F2168` | `zero_small_components` | 591 | 0 | 0 |
+| `func_800F219C` | `is_nan_f32` | 510 (+30,010 sweep, +14,848 patterns) | 0 | 0 |
+| `func_800F21C4` | `classify_f32` | 512 (+30,012 sweep, +14,848 patterns) | 0 | 0 |
+| `func_800F122C` | `lerp_mirrored` | 572 | 0 | 0 |
+
+The TU entry `core2/1ECA640.c` stays `in_progress` (eleven functions are still
+deferred). `check_mapping.py deferred` reports `func_800F122C` as "ported,
+remove the entry" until the fragment `integration/deferred.toml` is applied.
+
+**Mutation check** (73 single changes to the new code: every comparison
+(`<`, `<=`, `>`, `==`, `!=`), every operand and sign, order of operands and
+branches, `abs` removed or added, `signum` for the sign function, each constant
+and mask, each loop bound of the vector, and each arm of the classification; the
+script is `workers/w1/scripts/mutate.py`, not part of the repository). Each was
+run against the whole oracle test file. 70 were caught, each by the entry of
+the changed function itself (several also by `lerp_mirrored`, which calls the
+sign function, and by the sweeps); 3 survived; none failed to build. The three
+survivors are equivalent:
+- `sign_or_zero`: `bits << 1 == 0` instead of `bits == sign` (a pattern equals
+  its sign bit exactly when the other 31 bits are zero);
+- `zero_small_components`: iterating the three components in reverse (they are
+  independent);
+- `is_nan_f32`: `bits & !SIGN_BIT > EXPONENT_MASK` instead of "exponent all
+  ones and mantissa not zero" (the same set of bit patterns).
+
+The first run had one more survivor that was a gap and is closed:
+`lerp_mirrored` with `t.abs()` instead of `t * sign`. The two differ only for
+`t = -0.0` with `min = -0.0` (the sign of a zero result), so `-0.0` is now a
+special value of `min`. A second gap was seen before the run: the specification
+cannot express a NaN with a given payload (a TOML NaN always has the top
+mantissa bit set), and the random cases meet the NaN with only the lowest
+mantissa bit set about once in 2^23 NaNs, so a mask that drops that bit would
+survive; the boundary-pattern test closes it (those mutants are caught there).
+
+### Findings
+
+- **[D]** `func_800F122C`: the C calls `func_800F2108()` without an argument.
+  It works because `$f12` still holds the first argument when the call is made
+  (the assembly of the callee reads `$f12`; the callers in
+  `overlays/bs/firstp.c` declare it with one `f32`). The local that takes the
+  result is called `rnd`, and the mapping note says "assumed random 0..1"; the
+  callee is the sign function (`+1.0`/`-1.0`, `0.0` for zero), not a random
+  number. The port passes the argument explicitly (porting guide §6.5). The
+  formula that the mapping called odd was checked against the machine code of
+  `func_800F122C` in the build, and the C matches it: sign of `t`, `abs(t)` as
+  `t * sign`, then `sign * ((max - min) * abs(t) + min)`, in that order of
+  operations. It is the odd extension of `lerp`, used with `min = 0` to map a
+  stick position in `-1..1` onto `-limit..limit`. Rows for `DECOMP_NOTES.md`
+  and the mapping notes are in the fragments.
+- **[D]** `include/core2/1ECB9F0.h` declares two of the seven functions; the
+  callers declare the others with local `extern`s of differing shape
+  (`func_800F2108` with an `f32` argument in `firstp.c`, none in
+  `1ECA640.c`; `func_800F2168` as `void`). The mapping evidence put
+  `func_800F2108` into core1 with the trig and random primitives; it is in
+  `core2/1ECB9F0`.
+- **[D]** `overlays/gz/reg.c` prints `func_800F21C4`'s code 0 as `S.NaN` and 1
+  as `Q.NaN`. The codes follow the MIPS NaN encoding: a NaN with the top
+  mantissa bit **set** is signaling (code 0) and one with it clear is quiet
+  (code 1), the reverse of IEEE 754-2008. I first read it the other way round;
+  the oracle caught it (1,328 of 30,012 cases in the first sweep). The
+  `FloatClass` enum documents the MIPS meaning. The wording "quiet bit clear"
+  for the VR4300's own NaN in `docs/VERIFICATION.md` §3 is the same fact seen
+  from the IEEE side.
+- **[A]** NaN and subnormal operands (B-7): `abs_f32`, `smaller_magnitude`,
+  `zero_if_small` and `zero_small_components` compute with the FPU (`abs.s`,
+  `c.lt.s`), and the console stops the game for a NaN or a subnormal operand;
+  the Rust functions return a value there. Checked in the runner by a
+  temporary probe (not kept): with NaN and `1e-45` among the special values the
+  runner ends the original with a floating-point trap and the Rust side returns
+  a value, 8 of 516 cases for `mlAbsF`, 46 of 724 for `func_800F212C`, 20 of
+  724 for `func_800F214C` and 31 of 617 for `func_800F2168`. The runner thus
+  models the console's trap for these instructions, and the compared ranges
+  stay clear of them. Unreachable in a running game: NaN and subnormals do not
+  arise from arithmetic, and the inputs of the callers are arithmetic results
+  and constants. Infinities, which do arise from an overflow without a trap,
+  are among the special values and agree. `-0.0` agrees everywhere: `abs`
+  clears the sign bit, and `smaller_magnitude` and `zero_if_small` return the
+  operand as it is. `f32::abs` equals `abs.s` for every non-NaN operand.
+- **[A]** The three bit helpers use no FPU instruction and agree for every bit
+  pattern, NaNs and subnormals included (they are total). `func_800F2108` is
+  not `f32::signum` (which gives `1.0` for `+0.0` and `-1.0` for `-0.0`): it
+  gives `+0.0` for both zeros, and `+/-1.0` for a NaN, an infinity or a
+  subnormal by the sign bit. Verified for all of those.
+- **[E]** `func_800F219C` returns `bool` (the original returns `s32` 0 or 1) and
+  `func_800F21C4` returns the enum `FloatClass`, whose discriminants are the
+  original's codes; the adapter compares them as `i32`. `func_800F2168` takes
+  `&mut [f32; 3]` (the original a pointer to three floats; there is no `Vec3`
+  type in the Rust tree yet, and the callers pass the velocity vector of the
+  player's physics). It returns nothing in the original too (the callers
+  declare it `void`).
+- **[E]** `sign_or_zero`, `is_nan_f32` (`f32::is_nan` would be equal) and
+  `classify_f32` are written on the bits like the original, so that the
+  mutation check and the boundary patterns can tell the masks apart.
+- **[Q]** B-10, `func_800F122C`: with `min` or `max` just above the smallest
+  normal float, `(max - min) * abs(t)` or the sum with `min` is subnormal and
+  the console flushes it; 92 of 1,472 cases in the first run (all with such an
+  operand: with the B-10 values off, 0 of 572). The callers pass `0.0`, `5.0`
+  or a configured minimum as `min` and a configured limit as `max`; none
+  decays, so judged unreachable. Switched off in the specification with the
+  reason (`b10 = ...`); a proposed row for `DEVIATIONS.md` §5 is in the
+  fragment `deviations.md`; the author decides, as for the other B-10 cases of
+  the module. The other six functions have no divergence with the B-10 values
+  on (an `abs`, a comparison or a bit operation produces no subnormal).
+- **[Q]** `func_800F219C` (`is_nan_f32`) has no caller in the game (search of
+  the decomp at `dd255b2`). Ported and verified like the others, with "No
+  caller in the game" in its doc comment (porting guide §6.6). The other six
+  have callers.
+- **[Q]** The result of `func_800F122C` is zero for `t = 0` of either sign
+  whatever `min` is (the sign function gives zero), a jump of `min` against
+  the neighbouring values for `min != 0`. The callers use `min = 0` (stick
+  mappings) or `5.0` (one call in `firstp.c`). Kept as in the original and
+  said in the doc comment; whether the `5.0` caller means the jump is for its
+  port to decide.
+- **[Q]** `FloatClass` is a new type, but it models a return code and not
+  original data, so I made no `types.toml` entry (R-5.4); the reviewer may want
+  one. No `types.toml` fragment is written.
+
+### Runner notes
+
+- The oracle test file now has three tests. The two new ones use the runner's
+  public API only (`check` with a larger `cases` for the sweep, `Machine::call`
+  for the boundary patterns); `runner/` is unchanged.
+- Specification special values are floats (a TOML NaN has the top mantissa bit
+  set) and `cases` is per file, so a bit-level function needs a test of its
+  own for the NaNs of the other kind.
+

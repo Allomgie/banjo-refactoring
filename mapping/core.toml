@@ -5000,10 +5000,9 @@ functions = 35
 name = "ml_scalar"
 summary = "Scalar math helpers: float/int clamp, min/max, symmetric clamp, angle wrap (int degrees 0..360, float nearest-angle unwrapping, unwrapping of keyframe angle arrays), fmod, sine/cosine-based periodic waves, linear remap with and without clamping, lerp, random-in-range, ease in/out (cosine), smoothstep, power by squaring, approach-value-by-step and a countdown timer decrement. All ports reuse a core1 trig/random primitive set."
 confidence = "high"
-evidence = "No globals and no game structures. The trig/random primitives func_80013970/func_800138D0/func_8001395C/func_800F2108 are in core1. func_800F16AC/func_800F1738 use the angle-difference func_800F1DCC from 1ECB0F0. func_800F10B4 (clamped remap) is called from more than 40 TUs including core1, ba*/bs*/ch* overlays and baanim/baphysics. func_800F1574 is used by 1EB2840 and overlays/bs/ban/packwhack.c as a timer."
+evidence = "No globals and no game structures. The trig/random primitives func_80013970/func_800138D0/func_8001395C are in core1 (func_800F2108, which an earlier note listed with them, is the sign function of the assembly unit core2/1ECB9F0: +1.0 or -1.0 by the sign bit, 0.0 for zero). func_800F16AC/func_800F1738 use the angle-difference func_800F1DCC from 1ECB0F0. func_800F10B4 (clamped remap) is called from more than 40 TUs including core1, ba*/bs*/ch* overlays and baanim/baphysics. func_800F1574 is used by 1EB2840 and overlays/bs/ban/packwhack.c as a timer."
 merge_with = ["core2/1EC8070.c", "core2/1ECB0F0.c"]
 rust_notes = "Map to f32::clamp/min/max, rem_euclid and the like. Keep exact formulas: func_800F13C4 uses truncation (not floor) and func_800F10B4 clamps in either direction depending on the sign of the range. func_800F1274/func_800F12D4/func_800F130C pass an easing fn pointer, so take a generic Fn(f32)->f32. Several K&R-typed functions silently drop return values (func_800F1274, func_800F14AC, func_800F1480, func_800F1344), which is a decomp artefact: implement them as returning the computed value."
-open_questions = "func_800F122C uses func_800F2108 (assumed random 0..1) in an odd formula. Verify that against the asm."
 status = "in_progress"
 verification = "pure"
 

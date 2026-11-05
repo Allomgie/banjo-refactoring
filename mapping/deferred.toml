@@ -34,15 +34,6 @@ reason = "Periodic waves and the cosine ease call the assembly trig helpers, whi
 [[deferred]]
 module = "bt_core::math::scalar"
 tu = "core2/1ECA640.c"
-functions = ["func_800F122C"]
-waits_for = ["func_800F2108"]
-where = "hand-written assembly core2/1ECB9F0.s (non_c unit 1ECB9F0, bt_core::math): small float helpers"
-wave = 1
-reason = "Calls an assembly float helper that is not ported yet; the mapping also asks to check its formula against the assembly (pilot P1, 2026-11-04)."
-
-[[deferred]]
-module = "bt_core::math::scalar"
-tu = "core2/1ECA640.c"
 functions = ["func_800F16AC", "func_800F1738"]
 waits_for = ["func_800F1DCC"]
 where = "core2/1ECB0F0.c (ml_angles, bt_core::math): the angle difference"

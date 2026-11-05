@@ -1,13 +1,21 @@
 //! Scalar maths: clamp, minimum and maximum, angle wrapping, the remainder
-//! of a division, linear remaps, smoothstep, power by squaring and the
-//! step towards a target.
+//! of a division, linear remaps, smoothstep, power by squaring, the step
+//! towards a target, and the small float helpers of the hand-written
+//! assembly unit `core2/1ECB9F0`: absolute value, sign, the smaller of two
+//! magnitudes, a dead zone for a value and for three components, and the
+//! bit tests `is_nan_f32` and `classify_f32`.
 //!
-//! Ports 22 of the 35 functions of `core2/1ECA640.c`, from `func_800F0D50`
-//! to `func_800F1660`, in the order of the original. The other functions of
-//! the TU are not ported yet: twelve of them wait for the hand-written
-//! trig and random helpers or for the angle difference of `ml_angles`, and
-//! are recorded in `mapping/deferred.toml`; `func_800F1574` (the countdown)
-//! belongs to `bt_core::time`.
+//! Ports 23 of the 35 functions of `core2/1ECA640.c`, from `func_800F0D50`
+//! to `func_800F1660`, in the order of the original, and all seven functions
+//! of `core2/1ECB9F0` (`mlAbsF`, `func_800F2108` to `func_800F21C4`), which
+//! have no C source and are ported from the assembly. The other functions of
+//! the TU `1ECA640` are not ported yet: eleven of them wait for the
+//! hand-written trig and random helpers or for the angle difference of
+//! `ml_angles`, and are recorded in `mapping/deferred.toml`; `func_800F1574`
+//! (the countdown) belongs to `bt_core::time`. The assembly helpers sit here
+//! and not in `float`: that module holds the float-to-int conversion, and
+//! these functions are the scalar helpers that the callers of this module
+//! use (the mapping's target for the unit is `bt_core::math`).
 //!
 //! Angles are in degrees, as everywhere in the game. All arithmetic is
 //! `f32` in the order and grouping of the original (R-4.5a): no `f64`, no
@@ -40,10 +48,35 @@
 //!   [`lerp`], [`approach`] and [`smoothstep`]. Accepted by the author for
 //!   now; `docs/DEVIATIONS.md` §5 lists them with their reachability.
 //! - **Functions without a caller.** [`min_f32_first_on_tie`],
-//!   [`smoothstep`] and [`pow_u32`] have no caller in the game. They are
-//!   ported and verified like the others, and their doc comments say so.
+//!   [`smoothstep`], [`pow_u32`] and [`is_nan_f32`] have no caller in the
+//!   game. They are ported and verified like the others, and their doc
+//!   comments say so.
+//! - **NaN and subnormal operands (B-7).** The assembly helpers that do
+//!   float arithmetic or comparisons ([`abs_f32`], [`smaller_magnitude`],
+//!   [`zero_if_small`], [`zero_small_components`]) stop the game on the
+//!   console for a NaN or subnormal operand; the Rust functions compute a
+//!   value instead (category A of the findings report). Both cannot arise
+//!   from arithmetic in a running game, and the specification keeps them
+//!   out of the ranges. The helpers that only move or test bits
+//!   ([`sign_or_zero`], [`is_nan_f32`], [`classify_f32`]) are total and are
+//!   compared for every kind of operand.
+//! - **A call without its argument.** The C of `func_800F122C` calls
+//!   `func_800F2108` with no argument and relies on the register still
+//!   holding the first argument; [`lerp_mirrored`] passes it explicitly.
 
 use crate::math::float::truncate_to_i32;
+
+/// The sign bit of an `f32`.
+const SIGN_BIT: u32 = 0x8000_0000;
+/// The exponent field of an `f32`; all ones for infinities and NaNs.
+const EXPONENT_MASK: u32 = 0x7F80_0000;
+/// The mantissa field of an `f32`.
+const MANTISSA_MASK: u32 = 0x007F_FFFF;
+/// The top bit of the mantissa. A NaN with it set is signaling in the MIPS
+/// encoding, quiet with it clear (IEEE 754-2008 has it the other way round).
+const TOP_MANTISSA_BIT: u32 = 0x0040_0000;
+/// The bit pattern of `1.0f32`.
+const ONE_BITS: u32 = 0x3F80_0000;
 
 /// Clamps `value` to `[min, max]`: `min` when `value < min`, else `max` when
 /// `max < value`, else `value`. A reversed range (`max < min`) is not
@@ -229,6 +262,25 @@ pub fn lerp(t: f32, min: f32, max: f32) -> f32 {
     (max - min) * t + min
 }
 
+/// [`lerp`] of the magnitude of `t`, mirrored back to the sign of `t`:
+/// `sign(t) * ((max - min) * |t| + min)`, where `sign` is [`sign_or_zero`].
+///
+/// With `min == 0` this is an odd function of `t` that maps a stick
+/// position in `-1..1` onto `-max..max`. For `t == 0` (of either sign) the
+/// sign is zero and so is the result, whatever `min` is: the formula jumps
+/// from `-min` through 0 to `min` there when `min` is not zero. The callers
+/// pass `min` of 0 or a configured minimum.
+///
+/// The C calls the sign function without an argument; the first argument
+/// of the function is still in the register it reads, so the port passes
+/// `t` explicitly (category D of the findings report).
+#[doc(alias = "func_800F122C")]
+pub fn lerp_mirrored(t: f32, min: f32, max: f32) -> f32 {
+    let sign = sign_or_zero(t);
+    let magnitude = t * sign;
+    sign * ((max - min) * magnitude + min)
+}
+
 /// [`remap_clamped`] that mirrors the ranges for a negative `value`: for
 /// `value < 0` all four range bounds are negated before the remap.
 ///
@@ -357,6 +409,164 @@ pub fn is_magnitude_greater(mut a: f32, mut b: f32) -> bool {
         b = -b;
     }
     b < a
+}
+
+/// The absolute value: clears the sign bit, so `-0.0` gives `0.0`.
+///
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`; the original
+/// is one `abs.s` instruction. For a NaN operand the console stops the game
+/// (the VR4300 raises an invalid operation, B-7) where this returns the NaN;
+/// a NaN cannot come from arithmetic in a running game (category A of the
+/// findings report). Called from more than 250 places.
+#[doc(alias = "mlAbsF")]
+pub fn abs_f32(value: f32) -> f32 {
+    value.abs()
+}
+
+/// The sign of `value` as a float: `1.0` for a positive value, `-1.0` for a
+/// negative one, and `0.0` for zero of either sign (`-0.0` gives `+0.0`).
+///
+/// Not `f32::signum`, which gives `1.0` for `+0.0` and `-1.0` for `-0.0`.
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`: the function
+/// works on the bit pattern, takes the sign bit, and returns zero when the
+/// pattern is nothing but the sign bit and otherwise `1.0` with that sign.
+/// It does no float arithmetic, so it never stops the game: a subnormal
+/// gives `±1.0`, and so does a NaN or an infinity (by its sign bit).
+#[doc(alias = "func_800F2108")]
+pub fn sign_or_zero(value: f32) -> f32 {
+    let bits = value.to_bits();
+    let sign = bits & SIGN_BIT;
+    if bits == sign {
+        0.0
+    } else {
+        f32::from_bits(ONE_BITS | sign)
+    }
+}
+
+/// Of two values the one with the smaller magnitude: `a` when `|a| < |b|`,
+/// otherwise `b` (also when the magnitudes are equal). The sign of the
+/// returned value is its own.
+///
+/// The callers use it to limit a step to the remaining distance: the step
+/// is `a` and the distance `b`, and the step is not allowed to go beyond it.
+///
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`. For a NaN or
+/// subnormal operand the console stops the game (B-7); this returns a value
+/// (category A of the findings report).
+#[doc(alias = "func_800F212C")]
+pub fn smaller_magnitude(a: f32, b: f32) -> f32 {
+    if a.abs() < b.abs() { a } else { b }
+}
+
+/// `0.0` when `|value| < threshold`, otherwise `value` unchanged (with its
+/// sign). The callers compare the result with zero to ask "is it close
+/// enough". A zero or negative `threshold` is never above a magnitude, so
+/// `value` comes back as it is (`-0.0` stays `-0.0`).
+///
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`. For a NaN or
+/// subnormal operand the console stops the game (B-7); this returns a value
+/// (category A of the findings report).
+#[doc(alias = "func_800F214C")]
+pub fn zero_if_small(value: f32, threshold: f32) -> f32 {
+    if value.abs() < threshold { 0.0 } else { value }
+}
+
+/// Sets every component of the vector to `0.0` whose magnitude is below
+/// `threshold`; the others stay as they are. The callers clean up a
+/// velocity after integrating it.
+///
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`: three floats
+/// from the pointer, in order. The original returns nothing. For a NaN or
+/// subnormal component or threshold the console stops the game (B-7); this
+/// computes a value (category A of the findings report).
+#[doc(alias = "func_800F2168")]
+pub fn zero_small_components(vector: &mut [f32; 3], threshold: f32) {
+    for component in vector.iter_mut() {
+        if component.abs() < threshold {
+            *component = 0.0;
+        }
+    }
+}
+
+/// Whether `value` is a NaN: all exponent bits set and a non-zero mantissa
+/// (the sign does not matter). The same as `f32::is_nan`, written on the
+/// bits like the original, which does not touch the FPU and so accepts every
+/// bit pattern.
+///
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`; the original
+/// returns `s32` 0 or 1. No caller in the game (decomp `dd255b2`).
+#[doc(alias = "func_800F219C")]
+pub fn is_nan_f32(value: f32) -> bool {
+    let bits = value.to_bits();
+    bits & EXPONENT_MASK == EXPONENT_MASK && bits & MANTISSA_MASK != 0
+}
+
+/// The kind of an `f32`, as [`classify_f32`] tells it. The discriminants are
+/// the codes the original returns; its only caller (the register display of
+/// the debugger overlay `gz/reg`) switches on them to print the value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum FloatClass {
+    /// A NaN with the top mantissa bit set. That is a signaling NaN in the
+    /// MIPS encoding (the opposite of IEEE 754-2008), which the VR4300 uses.
+    SignalingNan = 0,
+    /// A NaN with the top mantissa bit clear: quiet in the MIPS encoding.
+    QuietNan = 1,
+    /// Positive infinity.
+    PositiveInfinity = 2,
+    /// Negative infinity.
+    NegativeInfinity = 3,
+    /// A positive normal number.
+    PositiveNormal = 4,
+    /// A negative normal number.
+    NegativeNormal = 5,
+    /// A positive subnormal number.
+    PositiveSubnormal = 6,
+    /// A negative subnormal number.
+    NegativeSubnormal = 7,
+    /// Positive zero.
+    PositiveZero = 8,
+    /// Negative zero.
+    NegativeZero = 9,
+}
+
+/// Classifies `value` by its bit pattern. For a NaN the sign is ignored; for
+/// every other class it selects between the positive and negative code.
+///
+/// Ported from the hand-written assembly of `core2/1ECB9F0.s`. It does not
+/// touch the FPU and so accepts every bit pattern, which is what it is for:
+/// the debugger overlay prints the float registers of a stopped thread, NaNs
+/// and subnormals included.
+#[doc(alias = "func_800F21C4")]
+pub fn classify_f32(value: f32) -> FloatClass {
+    let bits = value.to_bits();
+    let negative = bits & SIGN_BIT != 0;
+    let exponent = bits & EXPONENT_MASK;
+    let mantissa = bits & MANTISSA_MASK;
+    if exponent == EXPONENT_MASK {
+        if mantissa == 0 {
+            if negative {
+                FloatClass::NegativeInfinity
+            } else {
+                FloatClass::PositiveInfinity
+            }
+        } else if mantissa & TOP_MANTISSA_BIT != 0 {
+            FloatClass::SignalingNan
+        } else {
+            FloatClass::QuietNan
+        }
+    } else if exponent == 0 {
+        match (mantissa == 0, negative) {
+            (true, false) => FloatClass::PositiveZero,
+            (true, true) => FloatClass::NegativeZero,
+            (false, false) => FloatClass::PositiveSubnormal,
+            (false, true) => FloatClass::NegativeSubnormal,
+        }
+    } else if negative {
+        FloatClass::NegativeNormal
+    } else {
+        FloatClass::PositiveNormal
+    }
 }
 
 #[cfg(test)]
@@ -513,5 +723,97 @@ mod tests {
         assert!(is_magnitude_greater(-3.0, 2.0));
         assert!(!is_magnitude_greater(2.0, -3.0));
         assert!(!is_magnitude_greater(2.0, -2.0));
+    }
+
+    #[test]
+    fn mirrored_lerp_takes_the_sign_of_t() {
+        assert_eq!(lerp_mirrored(0.5, 0.0, 10.0), 5.0);
+        assert_eq!(lerp_mirrored(-0.5, 0.0, 10.0), -5.0);
+        assert_eq!(lerp_mirrored(1.0, 2.0, 10.0), 10.0);
+        assert_eq!(lerp_mirrored(-1.0, 2.0, 10.0), -10.0);
+        // Zero has no sign, so the result is zero even for a non-zero min.
+        assert_eq!(lerp_mirrored(0.0, 2.0, 10.0), 0.0);
+        assert_eq!(lerp_mirrored(-0.0, 2.0, 10.0), 0.0);
+    }
+
+    #[test]
+    fn absolute_value_clears_the_sign() {
+        assert_eq!(abs_f32(-3.5), 3.5);
+        assert_eq!(abs_f32(3.5), 3.5);
+        assert!(abs_f32(-0.0).is_sign_positive());
+    }
+
+    #[test]
+    fn sign_is_minus_one_zero_or_one() {
+        assert_eq!(sign_or_zero(2.5), 1.0);
+        assert_eq!(sign_or_zero(-2.5), -1.0);
+        assert_eq!(sign_or_zero(f32::INFINITY), 1.0);
+        assert_eq!(sign_or_zero(f32::NEG_INFINITY), -1.0);
+        // Zero of either sign gives positive zero, unlike `f32::signum`.
+        assert_eq!(sign_or_zero(0.0).to_bits(), 0);
+        assert_eq!(sign_or_zero(-0.0).to_bits(), 0);
+        // Bit work: a subnormal and a NaN have a sign like any other value.
+        assert_eq!(sign_or_zero(f32::from_bits(1)), 1.0);
+        assert_eq!(sign_or_zero(f32::from_bits(0x8000_0001)), -1.0);
+        assert_eq!(sign_or_zero(f32::from_bits(0xFFC0_0000)), -1.0);
+    }
+
+    #[test]
+    fn smaller_magnitude_prefers_the_second_on_a_tie() {
+        assert_eq!(smaller_magnitude(1.0, -3.0), 1.0);
+        assert_eq!(smaller_magnitude(-5.0, 3.0), 3.0);
+        assert_eq!(smaller_magnitude(-2.0, 2.0), 2.0);
+        assert_eq!(smaller_magnitude(2.0, -2.0), -2.0);
+        assert!(smaller_magnitude(0.0, -0.0).is_sign_negative());
+        assert!(smaller_magnitude(-0.0, 0.0).is_sign_positive());
+    }
+
+    #[test]
+    fn small_values_become_zero() {
+        assert_eq!(zero_if_small(0.005, 0.01), 0.0);
+        assert_eq!(zero_if_small(-0.005, 0.01), 0.0);
+        assert_eq!(zero_if_small(0.01, 0.01), 0.01);
+        assert_eq!(zero_if_small(-0.5, 0.01), -0.5);
+        assert!(zero_if_small(-0.0, 0.0).is_sign_negative());
+        assert!(zero_if_small(-0.0, 1.0).is_sign_positive());
+
+        let mut velocity = [0.00005, -3.0, -0.00009];
+        zero_small_components(&mut velocity, 0.0001);
+        assert_eq!(velocity, [0.0, -3.0, 0.0]);
+        let mut at_limit = [0.0001, -0.0001, 0.0];
+        zero_small_components(&mut at_limit, 0.0001);
+        assert_eq!(at_limit, [0.0001, -0.0001, 0.0]);
+    }
+
+    #[test]
+    fn nan_test_works_on_the_bits() {
+        assert!(is_nan_f32(f32::NAN));
+        assert!(is_nan_f32(f32::from_bits(0xFFC0_0000)));
+        assert!(is_nan_f32(f32::from_bits(0x7F80_0001)));
+        assert!(!is_nan_f32(f32::INFINITY));
+        assert!(!is_nan_f32(f32::NEG_INFINITY));
+        assert!(!is_nan_f32(0.0));
+        assert!(!is_nan_f32(f32::MAX));
+    }
+
+    #[test]
+    fn classifies_every_kind() {
+        use FloatClass::*;
+        let class = |bits: u32| classify_f32(f32::from_bits(bits));
+        // MIPS encoding: the top mantissa bit set means signaling.
+        assert_eq!(class(0x7FC0_0000), SignalingNan);
+        assert_eq!(class(0xFFC0_0000), SignalingNan);
+        assert_eq!(class(0x7F80_0001), QuietNan);
+        assert_eq!(class(0xFF80_0001), QuietNan);
+        assert_eq!(class(0x7F80_0000), PositiveInfinity);
+        assert_eq!(class(0xFF80_0000), NegativeInfinity);
+        assert_eq!(class(0x3F80_0000), PositiveNormal);
+        assert_eq!(class(0xBF80_0000), NegativeNormal);
+        assert_eq!(class(0x0000_0001), PositiveSubnormal);
+        assert_eq!(class(0x8000_0001), NegativeSubnormal);
+        assert_eq!(class(0x0000_0000), PositiveZero);
+        assert_eq!(class(0x8000_0000), NegativeZero);
+        assert_eq!(PositiveZero as i32, 8);
+        assert_eq!(NegativeZero as i32, 9);
     }
 }

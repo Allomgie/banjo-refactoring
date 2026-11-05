@@ -1,13 +1,16 @@
 # Harness specification for bt_core::math::scalar (docs/VERIFICATION.md §4).
 #
-# 22 of the 35 functions of core2/1ECA640.c. The twelve that wait for other
-# functions (trig and random assembly helpers, the angle difference) are in
-# mapping/deferred.toml, and func_800F1574 belongs to bt_core::time; none of
-# them is in this file. Ranges and special values come from the decompiled C
-# and its callers (R-7.3). No ROM data is written here (R-1.1).
+# 23 of the 35 functions of core2/1ECA640.c, and the seven functions of the
+# hand-written assembly unit core2/1ECB9F0 (no C source; the runner finds
+# them by their ELF symbols, and each runs in its own TU). The eleven
+# functions of 1ECA640 that wait for other functions (trig and random
+# assembly helpers, the angle difference) are in mapping/deferred.toml, and
+# func_800F1574 belongs to bt_core::time; none of them is in this file.
+# Ranges and special values come from the decompiled C and its callers
+# (R-7.3). No ROM data is written here (R-1.1).
 #
-# The TU has no globals, so there are no [[state]] and no [[rom]] words: a
-# case is the inputs alone.
+# The two units have no globals, so there are no [[state]] and no [[rom]]
+# words: a case is the inputs alone.
 #
 # Special values: every combination of the special values of the inputs is
 # run first, then `cases` random cases. Float inputs with bounds also get the
@@ -18,6 +21,14 @@
 # Float-to-int traps (R-4.5b): func_800F13C4 and func_800F0F9C truncate a
 # quotient. Their divisor ranges include zero and tiny values, so the cases
 # where the original stops the game are compared too.
+#
+# NaN and subnormal operands (B-7): the assembly helpers that compute with
+# floats (mlAbsF, func_800F212C, func_800F214C, func_800F2168) stop the game
+# on such an operand, where the Rust side returns a value. Their ranges and
+# special values keep these operands out; infinities, which overflow can
+# produce without a trap, are in. The helpers that only move or test bits
+# (func_800F2108, func_800F219C, func_800F21C4) take every bit pattern: their
+# input range is "any" and NaNs and subnormals are among the special values.
 
 module = "bt_core::math::scalar"
 tu = "core2/1ECA640.c"
@@ -175,6 +186,21 @@ b10 = "Diverges for min or max just above the smallest normal float: (max - min)
 notes = "Callers pass t in 0..1 from stick positions and timers, but also eased and unclamped values; the min and max arguments are sometimes swapped (max < min)."
 
 [[function]]
+original = "func_800F122C"
+rust = "lerp_mirrored"
+returns = "f32"
+# Calls func_800F2108 of the assembly unit 1ECB9F0, which runs for real on
+# both sides.
+allow = ["func_800F2108"]
+b10 = "Diverges when min or max is just above the smallest normal float: (max - min) * |t| or the sum with min is subnormal, which the console flushes to zero and the host keeps (first run: 92 of 1,472 cases, all with such an operand). Unreachable through the callers: min is 0.0, 5.0 or a configured minimum, and max a configured limit, none a decaying value (findings report)."
+inputs = [
+  { name = "t", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5] },
+  { name = "min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, 5.0] },
+  { name = "max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, 100.0] },
+]
+notes = "Callers (overlays/bs/firstp.c) pass a stick position or a state field as t (about -1..1), 0.0 or 5.0 or a configured minimum as min, and a configured limit as max. t of zero of either sign is in the special values: the sign function gives zero there, so the result is zero whatever min is (its sign can still depend on the sign of the zero of t and of min, hence the -0.0 of min). The C calls the sign function without an argument; its first argument is still in the register it reads (findings report, D)."
+
+[[function]]
 original = "func_800F1344"
 rust = "remap_clamped_mirrored"
 returns = "f32"
@@ -272,3 +298,70 @@ inputs = [
   { name = "b", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0, -5.0] },
 ]
 notes = "The original returns s32 0 or 1; the Rust function returns bool."
+
+# --- core2/1ECB9F0 (hand-written assembly, no C source) ---
+
+[[function]]
+original = "mlAbsF"
+rust = "abs_f32"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 3.0e38, -3.0e38, inf, -inf] },
+]
+notes = "One abs.s instruction; more than 250 callers pass computed floats. No NaN or subnormal operand (the console stops the game on them, B-7, so a running game never passes one); the infinities stand for an overflow, which does not trap."
+
+[[function]]
+original = "func_800F2108"
+rust = "sign_or_zero"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = "any", special = [0.0, -0.0, 1.0, -1.0, 1.0e-45, -1.0e-45, 1.17549435e-38, -1.17549435e-38, inf, -inf, nan, -nan] },
+]
+notes = "Works on the bit pattern, no float arithmetic, so every bit pattern is a valid operand. The random cases (range any) draw raw bit patterns, which include quiet and signaling NaNs and subnormals; the NaNs with the top mantissa bit clear are not among the special values (a TOML NaN has it set), so the oracle test also runs a larger random sweep of the bit helpers. Callers (overlays/bs/firstp.c, and func_800F122C) pass a difference or a stick value. The C of func_800F122C calls it without an argument and relies on the register still holding the first argument (findings report, D)."
+
+[[function]]
+original = "func_800F212C"
+rust = "smaller_magnitude"
+returns = "f32"
+inputs = [
+  { name = "step", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0, 2.0, -2.0, inf, -inf] },
+  { name = "distance", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0, 2.0, -2.0, inf, -inf] },
+]
+notes = "Callers (core2/yaw.c, 1E75710.c, 1EE9AB0.c, overlays/bs/firstp.c) pass a step (a speed times the frame time) and the remaining distance or angle difference (an angle in degrees, or a position difference). Equal magnitudes with opposite signs are among the special-value combinations, which shows which operand comes back on a tie. No NaN or subnormal operand (B-7)."
+
+[[function]]
+original = "func_800F214C"
+rust = "zero_if_small"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 0.0001, -0.0001, 0.01, -0.01, 1.0e-5, 5.0, inf, -inf] },
+  { name = "threshold", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 0.0001, 0.01, 1.0e-5, -0.01] },
+]
+notes = "Callers (core2/1E9E480.c, overlays/ba/invisible.c) pass a computed value and the constants 1e-05 and 0.01, and compare the result with zero. Values equal to the threshold in magnitude are among the special-value combinations (the comparison is strict); negative thresholds are tested because the function is total. No NaN or subnormal operand (B-7)."
+
+[[function]]
+original = "func_800F2168"
+rust = "zero_small_components"
+inputs = [
+  { name = "vector", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 0.0001, -0.0001, 0.00005, -0.00005, 1.0] },
+  { name = "threshold", type = "f32", range = [0.0, 1.0], special = [0.0, 0.0001, 0.00005, 1.0e-5] },
+]
+notes = "Callers (core2/baphysics.c, overlays/ba/move/spline.c) pass the velocity vector of the player's physics and the constant 0.0001. The function returns nothing (the callers declare it void); the vector is compared after the call. An array takes one special value in all its elements, so the random cases mix the values of one vector. No NaN or subnormal operand (B-7)."
+
+[[function]]
+original = "func_800F219C"
+rust = "is_nan_f32"
+returns = "bool"
+inputs = [
+  { name = "value", type = "f32", range = "any", special = [0.0, -0.0, 1.0, -1.0, 1.0e-45, 3.0e38, inf, -inf, nan, -nan] },
+]
+notes = "Bit test, no float arithmetic: every bit pattern is a valid operand (the random cases include NaNs of both kinds, see func_800F2108). The original returns s32 0 or 1; the Rust function returns bool. No caller in the game (found by a search of the decomp, decomp dd255b2); the range is the whole domain."
+
+[[function]]
+original = "func_800F21C4"
+rust = "classify_f32"
+returns = "i32"
+inputs = [
+  { name = "value", type = "f32", range = "any", special = [0.0, -0.0, 1.0, -1.0, 1.0e-45, -1.0e-45, 1.17549435e-38, -1.17549435e-38, inf, -inf, nan, -nan] },
+]
+notes = "Bit classification, no float arithmetic: every bit pattern is a valid operand. The only caller (overlays/gz/reg.c) prints the float registers of a stopped thread, so NaNs and subnormals are the point. The Rust function returns the enum FloatClass, whose discriminants are the codes of the original; the adapter compares them as i32."
