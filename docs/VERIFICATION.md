@@ -208,9 +208,15 @@ for a fuzz engine (§8).
   that differ from the pristine image before each call and, only after an
   exception, replays the call with a hook on every instruction.
 - A hook on memory writes lost stores in the delay slot of `jr ra`, like
-  the virtual TLB mode. So the runner does not track the guest's stores;
-  after a call it finds the changed pages by comparing with the pristine
-  image, and a reset restores only those (infrastructure step I5).
+  the virtual TLB mode. So the runner does not hook memory writes. The
+  instruction hook, which runs before every instruction (delay slots
+  included) to judge the FPU and divisions, also decodes the address of
+  every store and marks its page; a reset restores only the marked pages
+  (infrastructure steps I5 and I12). At first the runner compared all
+  memory with the pristine image after every call instead, which took
+  four fifths of a test's time. Once per function, after its last case,
+  the harness still compares all memory, and a changed page that was not
+  marked is an error.
 - Its virtual TLB mode lost the store in the delay slot of `jr ra` on
   every second call. The runner uses the CPU's own MMU instead (see
   "Memory and addresses").
