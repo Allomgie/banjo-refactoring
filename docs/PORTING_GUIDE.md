@@ -189,6 +189,13 @@ The code itself:
 - every function of the module is ported or has an entry in
   `mapping/deferred.toml`, and `python3 tools/check_mapping.py deferred`
   passes ([section 1](#1-the-unit-of-work-one-rust-module));
+- `python3 tools/gen_tu_map.py --check` passes after the status changes,
+  and `python3 tools/types_classify.py <checkout> --check` after the
+  catalogue entries;
+- the findings are carried to where [section 9](#9-the-findings-report)
+  sends them: bugs of the game (G) into `DEVIATIONS.md`, decomp artefacts
+  (D) into `DECOMP_NOTES.md`, open questions (Q) into the TU's
+  `open_questions`;
 - `python3 tools/lint_port.py` passes: it flags placeholder names, long literal
   runs that look like copied data, `unsafe`, `f64`, `mul_add`, `HashMap`
   iteration and bare float-to-int casts. A line may opt out of one check with
@@ -310,7 +317,10 @@ Anti-tamper *results* the game uses are never dropped; they are computed
 **Functions without a caller** are not dropped either. They are ported and
 verified like the others, and their doc comment ends with "No caller in the
 game (decomp `<commit>`)", so a later clean-up can find them. The findings
-report lists them.
+report lists them. The one exception is a TU that the port replaces as a
+whole by the standard library, such as `core2/vector.c` by `Vec<T>`: its
+functions go with it, and the module doc gives the equivalence table
+instead.
 
 ### 6.7 Merging and simplifying
 
