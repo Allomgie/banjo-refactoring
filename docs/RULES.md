@@ -74,7 +74,11 @@ project) keeps its own rules.
   code and is ported as code, even where the compiler stores it in a data
   section. What it declares as initialised data (global variables, arrays and
   tables with initial values) is ROM content: it is read from the ROM at run
-  time, however small it is (R-1.1, R-4.8).
+  time, however small it is (R-1.1, R-4.8). For hand-written assembly, which
+  has no C source, the access decides: a value the code loads from a fixed
+  address as a single operand is the counterpart of a C literal and is code;
+  memory it indexes at run time (a table) is ROM content. A value at a fixed
+  address that the code also writes is state, not a constant.
 - **R-1.10a** Narrow exception to R-1.10, case by case. Initialised data may be
   written as code only if all of these hold:
   - its value follows completely from a public standard, such as an IEEE 754
@@ -159,7 +163,9 @@ project) keeps its own rules.
 - **R-4.1** No `static mut`. Global state from the original becomes fields of
   explicit structs, for example `GameState` or `World`, passed by reference.
   Where a true global is unavoidable it is a single, documented item behind a
-  safe interface.
+  safe interface. An immutable table from the ROM that code everywhere reads
+  (the sine table, for example) is such an item: it is set once at start-up
+  from the ROM, and reading it before is an error (D-18).
 - **R-4.2** `unsafe` is allowed only in `bt_platform` and, where it is needed for
   speed, in `bt_rom` and `bt_assets` parsing. Every `unsafe` block has a
   `// SAFETY:` comment. `bt_core`, `bt_render` and the game crates use
@@ -311,3 +317,4 @@ How verification works in detail is described in
 | 2026-11-04 | New R-1.10a: narrow, case-by-case exception for initialised data whose value follows from a public standard (IEEE 754 and the like); each case needs the author's approval and is listed in `docs/ROM_CONTENT_EXCEPTIONS.md`. R-6.5: the porter confirms or changes an automatic verification kind, with the reason in the findings report; the author accepts it in the review. Both decided by the author after the RNG port. |
 | 2026-11-04 | R-8.2: every commit has one author, the person responsible for it; that the project is built with AI tools is stated once in the README instead of in every commit. Decided by the author. |
 | 2026-11-04 | R-7.4 accepted and made precise: callees run for real by default; stubs only for hardware and OS, and where a call crosses an interface of the architecture; the specification names the stubs, and their call log is compared. |
+| 2026-11-05 | R-1.10 extended to hand-written assembly: a value loaded from a fixed address as a single operand is code, memory indexed at run time is ROM content, a value the code also writes is state. Decided by the author in wave 1a (the angle helpers of core1/1E2B200). |
