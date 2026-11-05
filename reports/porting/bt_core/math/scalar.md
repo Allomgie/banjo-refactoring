@@ -370,3 +370,192 @@ survive; the boundary-pattern test closes it (those mutants are caught there).
   set) and `cases` is per file, so a bit-level function needs a test of its
   own for the NaNs of the other kind.
 
+
+---
+
+## Findings: bt_core::math::scalar, part 3 (the waves, the cosine ease and the eased remaps of core2/1ECA640.c)
+
+Ported: nine functions of `core2/1ECA640.c` that waited for the assembly trig
+helpers of `core1/1E2B200` (now `bt_core::math::trig`), in
+`crates/bt-core/src/math/scalar.rs` in the order of the original. With them the
+module has 32 of the 35 functions of the TU; `func_800F16AC` and
+`func_800F1738` stay deferred (angle difference of `ml_angles`), and
+`func_800F1574` belongs to `bt_core::time`. The nine entries leave
+`mapping/deferred.toml` through the fragment `integration/deferred.toml`;
+`check_mapping.py deferred` reports them as "ported, remove the entry" until it
+is applied. The TU entry stays `in_progress`.
+
+| Original | Rust | What it does | Callers |
+|---|---|---|---|
+| `func_800F0FC4` | `sine_wave_unit` | `(sin(360 * phase) + 1) * 0.5`, phase = `fmod(time, period) / period` | none |
+| `func_800F101C` | `cosine_wave_unit` | the same with the cosine | `overlays/ba/wobble.c` (period 0.2) |
+| `func_800F1074` | `sine_wave` | `sin(360 * phase)` | `overlays/bs/drone/xform.c` (period 0.5) |
+| `func_800F1274` | `remap_eased` | clamped remap to 0..1, `ease`, clamped remap to the output range | `func_800F12D4`, `func_800F130C` only |
+| `func_800F12D4` | `remap_cosine_eased` | `remap_eased` with `cosine_ease` | more than 40 files |
+| `func_800F130C` | `remap_cosine_eased_twice` | `remap_eased` with `cosine_ease_twice` | `overlays/nc/ba/1p.c` (four) |
+| `func_800F1434` | `cosine_ease` | `(sin(t * pi - pi / 2) + 1) * 0.5`, sine in radians | `func_800F12D4` (as the ease), `func_800F14AC` |
+| `func_800F1480` | `sine_ease_quarter` | `sin(t * 90 degrees)` | `overlays/gc/transitionDll.c` (one) |
+| `func_800F14AC` | `cosine_ease_twice` | `cosine_ease(cosine_ease(t))` | `func_800F130C` (as the ease) |
+
+### Verification
+
+Compared in the MIPS runner (decomp `dd255b2`): the specification now has 38 entries
+(`func_800F1274` has none, see below), 23,948 cases in all
+(19,285 before), 367 traps (105 before), 0 mismatches. The sine table of the
+build is installed into the port once, before the first case, with
+`port_tests::trig::install_tables`, as the trig test does. The three trig
+helpers run for real on both sides (R-7.4). The `jal` instructions of the build
+target `0x80013970` (a label inside `func_8001395C`), `0x800138D0` (a label
+inside `func_800138BC`) and `0x8001395C`. The runner's `allow` takes functions
+with a size in the ELF and not entry labels, so the specification names the
+holders `func_8001395C` and `func_800138BC`, whose code contains the labels
+(`allow = ["func_80013970"]` fails with "no symbol").
+
+| Original | Rust | Cases | Traps | Mismatches |
+|---|---|---:|---:|---:|
+| `func_800F0FC4` | `sine_wave_unit` | 563 | 65 | 0 |
+| `func_800F101C` | `cosine_wave_unit` | 563 | 55 | 0 |
+| `func_800F1074` | `sine_wave` | 563 | 77 | 0 |
+| `func_800F1274` | `remap_eased` | through the next two | | 0 |
+| `func_800F12D4` | `remap_cosine_eased` | 716 | 0 | 0 |
+| `func_800F130C` | `remap_cosine_eased_twice` | 716 | 0 | 0 |
+| `func_800F1434` | `cosine_ease` | 516 | 14 | 0 |
+| `func_800F1480` | `sine_ease_quarter` | 510 | 36 | 0 |
+| `func_800F14AC` | `cosine_ease_twice` | 516 | 15 | 0 |
+
+The traps are the original's float-to-int stop in the sine (an angle out of the
+`i32` range of turns) and in `func_800F13C4`; the Rust functions panic there and
+the runner compares the kind and the address of the trap. The remaps have none.
+
+**The function pointer.** `func_800F1274` takes its ease as a function pointer
+(the sixth argument, on the stack), which the specification format cannot pass.
+It has no entry of its own: it runs for real inside `func_800F12D4` and
+`func_800F130C`, its only two callers, and the Rust function `remap_eased` is
+compared through `remap_cosine_eased` and `remap_cosine_eased_twice`, which
+call it with `cosine_ease` and `cosine_ease_twice`. A change to `remap_eased`
+that skips the ease, applies it twice, uses the wrong remap or swaps a bound is
+caught through them (see the mutation check). What is not compared is
+`remap_eased` with an ease other than these two; no other caller exists. The
+Rust function takes a generic `impl Fn(f32) -> f32`, which the module's unit
+test also calls with the identity and with a halving closure.
+
+**The B-10 values stay on** for `cosine_ease` and `cosine_ease_twice` (0 of 516
+cases differ). They are switched off, each with a reason in the specification,
+for the three waves, the two eased remaps and `sine_ease_quarter`. With them on
+the counts are 62, 42 and 44 of 695 cases for the waves (`func_800F0FC4`,
+`func_800F101C`, `func_800F1074`), 46 of 516 for `func_800F1480`, and 8,266 and
+8,175 of 58,820 for `func_800F12D4` and `func_800F130C`; with them off all
+agree, so the B-10 values alone cause every difference. The reasons:
+- the waves: a period just above the smallest normal float makes the remainder
+  `(q - trunc(q)) * period` subnormal, which the console flushes and the PC
+  keeps (and with a time just above it and a period above 1 the quotient is
+  subnormal, where the port's truncation panics and the console goes on). The
+  callers pass the constant periods 0.2 and 0.5 and a running time;
+- `func_800F1480`: `t * 90` is normal, but the sine in degrees multiplies it by
+  1/360, which is subnormal for `t` just above the smallest normal float. The
+  one caller passes a counter divided by a duration, which is zero or a whole
+  step above it;
+- the eased remaps: the two clamped remaps inside have the effect of
+  `func_800F10B4` (same open reachability, accepted for it by the author on
+  2026-11-04). The cosine ease between them adds none: its argument is in 0..1.
+
+The rows for `DEVIATIONS.md` section 5 are in the fragment `deviations_sec5.md`.
+
+### Mutation check
+
+123 single changes to the nine functions (`workers/w1/scripts/mutate.py`, not
+part of the repository), each run against the oracle test of the module:
+- every function name (sine for cosine and back, radians for degrees);
+- every constant (360, 90, pi, pi/2, the 1.0 and 0.5 of the wave and of the
+  ease), replaced by a neighbour and by a wrong value;
+- the grouping (`(x + 1) * 0.5` against `x + 1 * 0.5`, `t * pi - pi/2` against
+  `(t - pi/2) * pi` and `t * (pi - pi/2)`);
+- the order of `time` and `period`; `fmod` and `%` instead of
+  `fraction_of_period` (no trap, other behaviour); `abs` of time or period;
+- `remap` and `remap_unchecked` for each of the two remaps of `remap_eased`;
+  each bound of both remaps changed or swapped;
+- the ease skipped, applied twice, given the wrong value (`value` instead of
+  `t`) or inverted;
+- the two callers with the other ease, the identity, a three-fold ease, swapped
+  input or output bounds and swapped first arguments;
+- the second ease of `cosine_ease_twice` removed, repeated, given `t`, inverted
+  or replaced.
+
+123 were caught, each by the entry of the changed function and in most cases by
+the entries of the callers that use it (the 20 changes to `cosine_ease` fail
+four entries); 0 survived. The first run had one change that did not build (a
+closure without its closing parenthesis, a typo in my mutation list); corrected
+and caught on the second run. Nothing was left to close.
+
+### Findings
+
+- **[D]** `func_800F1274`, `func_800F14AC`, `func_800F1480`: declared `f32`,
+  `void` and `int` with no `return`, but each ends with a call whose float
+  result stays in `$f0` (machine code of the build: `func_800F1274` ends with
+  the call of `func_800F10B4`, `func_800F14AC` with the second call of
+  `func_800F1434`, `func_800F1480` with the call of `func_80013970`; nothing
+  touches `$f0` after the call). The users take `$f0`: `func_800F12D4` and
+  `func_800F130C` leave the result of `func_800F1274` in `$f0`, and their
+  callers use it as `f32`; `func_800F130C` hands `func_800F14AC` to
+  `func_800F1274` as the ease, and its result becomes the argument of the
+  second remap; `overlays/gc/transitionDll.c` declares `func_800F1480` as
+  `f32 (f32)` and uses the value (a `sub.s` on `$f0` after the call). The port
+  returns the value in all three. The forward declaration of `func_800F14AC` as
+  `void` is passed where `f32 (*)(f32)` is expected; the code is right, the
+  type is not. Rows for `DECOMP_NOTES.md` are in the fragment.
+- **[D]** `func_800F1480` has no name or comment in the decomp. It is
+  `sin(t * 90 degrees)`, a quarter-wave ease from 0 to 1, and its only caller is
+  the screen transition (`overlays/gc/transitionDll.c`, case 0xA). I named it
+  `sine_ease_quarter`.
+- **[D]** The mapping entry of the TU says "random-in-range" and "all ports
+  reuse a core1 trig/random primitive set". The TU has no random function; the
+  functions it calls are the sine and cosine of `core1/1E2B200` and the sign
+  function of `core2/1ECB9F0`. Corrected in the fragment `mapping.toml`
+  (`summary` and `rust_notes`).
+- **[D]** The `jal` targets `func_80013970` and `func_800138D0` are labels of
+  size 0 inside `func_8001395C` and `func_800138BC` (known from the trig
+  report); a specification's `allow` must name the holders. Row in the fragment
+  `decomp_notes.md`.
+- **[G, latent]** The waves have no guard for a zero period or a quotient out
+  of range: the float-to-int conversion of `func_800F13C4` stops the game, as
+  for `func_800F0F9C`. The callers pass 0.2 and 0.5. The eases stop the game for
+  an argument far outside 0..1 (about 4.3e9 for the cosine ease, 8.6e9 for the
+  quarter sine); the callers pass a progress in 0..1. Both reproduced; the
+  runner compares the 262 traps. Rows in the fragment `deviations.md`.
+- **[Q]** B-10 for the nine functions, as above; the author decides together
+  with the other remap functions (`DEVIATIONS.md` section 5). `func_800F12D4`
+  has more than 40 callers, which I did not trace one by one, so the
+  reachability of a decaying input stays open, as for `func_800F10B4`.
+- **[Q]** `func_800F0FC4` (`sine_wave_unit`) has no caller in the game (search
+  of the decomp at `dd255b2`; its twin `func_800F101C` has one). Ported and
+  verified like the others, with "No caller in the game" in its doc comment.
+  Its specification ranges are those of the twins.
+- **[A]** The trig functions that these call leave the global words of the
+  sine-and-cosine pair alone (`func_80013970`, `func_800138D0` and
+  `func_8001395C` do not write them), so the specification needs no state
+  words. The runner compares all memory after the last case of each function and
+  found no difference.
+- **[A]** The sine table the port reads is the one the oracle test installs from
+  the build (D-18). The module's own unit tests install a synthetic table (the
+  same one as the trig tests, so the two never conflict in one process); they
+  test the structure, the oracle tests the numbers.
+- **[E]** `remap_eased` takes `impl Fn(f32) -> f32` for the function pointer. The
+  original calls the pointer unconditionally; so does the port (no `Option`).
+  The two callers pass free functions.
+- **[E]** The waves call `fraction_of_period` for `fmod(time, period) / period`
+  and multiply by 360 after the division, as the machine code does (`div.s`
+  then `mul.s`); `(sin + 1.0) * 0.5` is an add and then a multiply.
+- **[E]** The two C literals of `func_800F1434`, `3.1415927f` and `-1.5707964f`,
+  are `core::f32::consts::PI` and `-FRAC_PI_2`; the oracle confirms them bit for
+  bit. They are literals of the C source, so they are code (R-1.10). The
+  addition of the negative literal is written as a subtraction, which gives the
+  same float. The decimal literal `3.1415927` would trigger clippy's
+  `approx_constant`.
+- **[E]** No `types.toml` entry and no `lib_rs` or `cargo_deps` fragment: the
+  module and the adapter exist already, and the new code adds no type.
+
+### Decisions to check
+
+- The B-10 treatment of the nine functions (above, and the section 5 rows).
+- The names of the nine functions.
+- That `remap_eased` is compared only through its two callers.

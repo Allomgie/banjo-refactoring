@@ -1,10 +1,10 @@
 # Harness specification for bt_core::math::scalar (docs/VERIFICATION.md §4).
 #
-# 23 of the 35 functions of core2/1ECA640.c, and the seven functions of the
-# hand-written assembly unit core2/1ECB9F0 (no C source; the runner finds
-# them by their ELF symbols, and each runs in its own TU). The eleven
-# functions of 1ECA640 that wait for other functions (trig and random
-# assembly helpers, the angle difference) are in mapping/deferred.toml, and
+# 32 of the 35 functions of core2/1ECA640.c (func_800F1274 through its two
+# callers, see below), and the seven functions of the hand-written assembly
+# unit core2/1ECB9F0 (no C source; the runner finds them by their ELF symbols,
+# and each runs in its own TU). func_800F16AC and func_800F1738 wait for the
+# angle difference of ml_angles and are in mapping/deferred.toml, and
 # func_800F1574 belongs to bt_core::time; none of them is in this file.
 # Ranges and special values come from the decompiled C and its callers
 # (R-7.3). No ROM data is written here (R-1.1).
@@ -20,7 +20,20 @@
 #
 # Float-to-int traps (R-4.5b): func_800F13C4 and func_800F0F9C truncate a
 # quotient. Their divisor ranges include zero and tiny values, so the cases
-# where the original stops the game are compared too.
+# where the original stops the game are compared too. The waves and the eases
+# reach the same trap through the sine functions of the trig unit.
+#
+# Trig callees (R-7.4): the waves and the eases call func_80013970 (sine in
+# degrees), func_800138D0 (cosine in degrees) and func_8001395C (sine in
+# radians) of core1/1E2B200, the first two labels inside func_8001395C and
+# func_800138BC. They run for real on both sides (the jal instructions of the
+# build target 0x80013970 and 0x800138D0, the labels, and 0x8001395C). `allow`
+# takes functions with a size in the ELF, so it names the holders func_8001395C
+# and func_800138BC; their code includes the labels.
+# Their sine table is ROM content (D-18): the oracle test reads it from the
+# build and installs it into the port before the first case, as the test of
+# bt_core::math::trig does (port_tests::trig::install_tables). Nothing of it
+# is written here.
 #
 # NaN and subnormal operands (B-7): the assembly helpers that compute with
 # floats (mlAbsF, func_800F212C, func_800F214C, func_800F2168) stop the game
@@ -133,6 +146,49 @@ b10 = "Diverges for time just above the smallest normal float with a period abov
 notes = "Callers pass a time and a positive constant period or a period from game data. The range includes zero and tiny periods and large quotients, where the truncation of the quotient stops the game (R-4.5b); the traps are compared."
 
 [[function]]
+original = "func_800F0FC4"
+rust = "sine_wave_unit"
+returns = "f32"
+# Calls func_800F13C4 (same TU) and the sine in degrees, func_80013970, a label
+# inside func_8001395C of the assembly unit core1/1E2B200; both run for real on
+# both sides (R-7.4). The oracle test installs the sine table of the build into
+# the port first (D-18).
+allow = ["func_8001395C"]
+inputs = [
+  { name = "time", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 0.125, 0.25, 0.5, 1.0, -0.5, 100.0, 1.0e10] },
+  { name = "period", type = "f32", range = [-100.0, 100.0], special = [0.5, 0.2, 1.0, -1.0, 0.25, 0.0, -0.0] },
+]
+traps = "float_to_int"
+b10 = "Diverges when the period is just above the smallest normal float (found by the B-10 values: 62 of 695 cases for func_800F0FC4, 42 of 695 for func_800F101C, 44 of 695 for func_800F1074; with them off all agree): the remainder (q - trunc(q)) * period is subnormal, which the console flushes to zero and the host keeps, so the phase and with it the wave differ. With a time just above the smallest normal float and a period above 1 the quotient is subnormal and the Rust truncation panics on it where the console goes on (as for func_800F0F9C). Unreachable through the callers, which pass a running time and the constant periods 0.2 and 0.5 (findings report)."
+notes = "No caller in the game (found by a search of the decomp, decomp dd255b2); the ranges are those of its twins func_800F101C and func_800F1074, whose callers pass a running time and the constant periods 0.2 and 0.5. The range includes a period of zero (the division gives NaN or infinity and the truncation of the quotient stops the game, R-4.5b) and a time of 1e10, whose quotient is out of the i32 range for each of the special periods (they are at most 1 in magnitude); the traps are compared. Phases that land on a table cell are in the special values (0.125 of 0.5 is 90 degrees)."
+
+[[function]]
+original = "func_800F101C"
+rust = "cosine_wave_unit"
+returns = "f32"
+allow = ["func_800138BC"]
+inputs = [
+  { name = "time", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 0.125, 0.25, 0.5, 1.0, -0.5, 100.0, 1.0e10] },
+  { name = "period", type = "f32", range = [-100.0, 100.0], special = [0.5, 0.2, 1.0, -1.0, 0.25, 0.0, -0.0] },
+]
+traps = "float_to_int"
+b10 = "Diverges when the period is just above the smallest normal float (found by the B-10 values: 62 of 695 cases for func_800F0FC4, 42 of 695 for func_800F101C, 44 of 695 for func_800F1074; with them off all agree): the remainder (q - trunc(q)) * period is subnormal, which the console flushes to zero and the host keeps, so the phase and with it the wave differ. With a time just above the smallest normal float and a period above 1 the quotient is subnormal and the Rust truncation panics on it where the console goes on (as for func_800F0F9C). Unreachable through the callers, which pass a running time and the constant periods 0.2 and 0.5 (findings report)."
+notes = "One caller: overlays/ba/wobble.c passes a wobble time plus 0.2 * i * 0.25 (i the axis) and the period 0.2. Calls func_800138D0 (cosine in degrees, a label inside func_800138BC), which runs for real. Same ranges and the same reasoning as func_800F0FC4."
+
+[[function]]
+original = "func_800F1074"
+rust = "sine_wave"
+returns = "f32"
+allow = ["func_8001395C"]
+inputs = [
+  { name = "time", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 0.125, 0.25, 0.5, 1.0, -0.5, 100.0, 1.0e10] },
+  { name = "period", type = "f32", range = [-100.0, 100.0], special = [0.5, 0.2, 1.0, -1.0, 0.25, 0.0, -0.0] },
+]
+traps = "float_to_int"
+b10 = "Diverges when the period is just above the smallest normal float (found by the B-10 values: 62 of 695 cases for func_800F0FC4, 42 of 695 for func_800F101C, 44 of 695 for func_800F1074; with them off all agree): the remainder (q - trunc(q)) * period is subnormal, which the console flushes to zero and the host keeps, so the phase and with it the wave differ. With a time just above the smallest normal float and a period above 1 the quotient is subnormal and the Rust truncation panics on it where the console goes on (as for func_800F0F9C). Unreachable through the callers, which pass a running time and the constant periods 0.2 and 0.5 (findings report)."
+notes = "One caller: overlays/bs/drone/xform.c passes the elapsed time plus (i / 3) * 0.5 and the period 0.5. Same ranges and the same reasoning as func_800F0FC4."
+
+[[function]]
 original = "func_800F10B4"
 rust = "remap_clamped"
 returns = "f32"
@@ -200,6 +256,46 @@ inputs = [
 ]
 notes = "Callers (overlays/bs/firstp.c) pass a stick position or a state field as t (about -1..1), 0.0 or 5.0 or a configured minimum as min, and a configured limit as max. t of zero of either sign is in the special values: the sign function gives zero there, so the result is zero whatever min is (its sign can still depend on the sign of the zero of t and of min, hence the -0.0 of min). The C calls the sign function without an argument; its first argument is still in the register it reads (findings report, D)."
 
+# func_800F1274 (remap_eased) is not an entry of its own: the specification
+# format cannot pass a function pointer (its sixth argument is the ease). It
+# runs for real inside func_800F12D4 and func_800F130C, the only two callers,
+# which pass the cosine ease and the doubled cosine ease; the Rust function is
+# compared through them (the adapter calls remap_cosine_eased and
+# remap_cosine_eased_twice, which call remap_eased).
+
+[[function]]
+original = "func_800F12D4"
+rust = "remap_cosine_eased"
+returns = "f32"
+# Runs func_800F1274 and func_800F1434 (same TU) and func_8001395C, the sine in
+# radians (an entry of the assembly unit core1/1E2B200), for real.
+allow = ["func_8001395C"]
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 0.5, 1.0, -1.0] },
+  { name = "in_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "in_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, 2.0] },
+  { name = "out_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, 255.0] },
+]
+b10 = "Diverges when an operand is just above the smallest normal float: the two clamped remaps inside (func_800F10B4) have a subnormal difference, quotient or product, which the console flushes to zero and the host keeps, and a flushed zero range divides by zero where the host does not (the console may stop on 0/0, the host returns a number); with the values on, 8,266 of 58,820 cases differ for func_800F12D4 and 8,175 of 58,820 for func_800F130C. The cosine ease in between adds no divergence of its own: its argument is in 0..1. The same effect as func_800F10B4, with the same open reachability; the callers pass actor timers and progress values, durations and constants, none evidently a value that decays towards 1e-38 (findings report). Accepted as a deviation with the other remaps, proposed in docs/DEVIATIONS.md §5."
+notes = "More than 40 callers (overlays ch/*, bs/tnt.c and others) pass an actor timer or progress as the value, input ranges such as 0..1, 0..6, 4..(a time) and reversed ones (8 to 7, 1 to 0), and output ranges such as 0..255, 1..0 and -2000..0; reversed input and output ranges both occur and are in the special values, with the zero-width input range. Declared f32 in the C and returns the second func_800F10B4; the value is compared."
+
+[[function]]
+original = "func_800F130C"
+rust = "remap_cosine_eased_twice"
+returns = "f32"
+# Runs func_800F1274, func_800F14AC, func_800F1434 (same TU) and func_8001395C.
+allow = ["func_8001395C"]
+inputs = [
+  { name = "value", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 0.5, 1.0, -1.0] },
+  { name = "in_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "in_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, 2.0] },
+  { name = "out_min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+  { name = "out_max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, 255.0] },
+]
+b10 = "Diverges when an operand is just above the smallest normal float: the two clamped remaps inside (func_800F10B4) have a subnormal difference, quotient or product, which the console flushes to zero and the host keeps, and a flushed zero range divides by zero where the host does not (the console may stop on 0/0, the host returns a number); with the values on, 8,266 of 58,820 cases differ for func_800F12D4 and 8,175 of 58,820 for func_800F130C. The cosine ease in between adds no divergence of its own: its argument is in 0..1. The same effect as func_800F10B4, with the same open reachability; the callers pass actor timers and progress values, durations and constants, none evidently a value that decays towards 1e-38 (findings report). Accepted as a deviation with the other remaps, proposed in docs/DEVIATIONS.md §5."
+notes = "Four callers in overlays/nc/ba/1p.c (the camera's blend between two positions, with the time in 0..1 as the value, the input range 1 to 0 or 1 to 0.5, and position components as output). The ease is func_800F14AC, which the C declares void; its result is left in the float result register and passed on, and the value is compared."
+
 [[function]]
 original = "func_800F1344"
 rust = "remap_clamped_mirrored"
@@ -244,6 +340,42 @@ inputs = [
   { name = "a", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
   { name = "b", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
 ]
+
+[[function]]
+original = "func_800F1434"
+rust = "cosine_ease"
+returns = "f32"
+# Calls func_8001395C (the sine in radians, of the assembly unit
+# core1/1E2B200) for real.
+allow = ["func_8001395C"]
+inputs = [
+  { name = "t", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 0.25, 0.5, 0.75, 1.0, -1.0, 2.0, 1.0e10, -1.0e10] },
+]
+traps = "float_to_int"
+notes = "Callers pass a progress in 0..1 (the remaps clamp their input to it); the range goes beyond it because the function is total. 1e10 and -1e10 put the angle out of the range of the sine's float-to-int conversion (about 1.35e10 radians), where the original stops the game; the traps are compared (R-4.5b). Its constants (pi, and minus pi over two) are literals of the C and are written as code (R-1.10)."
+
+[[function]]
+original = "func_800F1480"
+rust = "sine_ease_quarter"
+returns = "f32"
+allow = ["func_8001395C"]
+inputs = [
+  { name = "t", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 0.25, 0.5, 0.75, 1.0, -1.0, 2.0, 1.0e10, -1.0e10] },
+]
+traps = "float_to_int"
+b10 = "Diverges for t just above the smallest normal float (46 of 516 cases with the values on, none with them off): t * 90 is normal, but the sine in degrees multiplies it by 1/360, which is subnormal; the console flushes it to zero and goes on, the port's truncation panics on it (as for func_80013970, docs/DEVIATIONS.md §5). The one caller (overlays/gc/transitionDll.c) passes a transition's progress, a counter divided by a duration, which is zero or a whole step above it, never a value near 1e-38 (findings report)."
+notes = "Declared int in the C with no return; the sine is left in the float result register and the caller (overlays/gc/transitionDll.c, one call) declares f32 and uses it, so the float result is compared. 1e10 puts the angle out of the range of the sine's float-to-int conversion (about 7.7e11 degrees); the trap is compared."
+
+[[function]]
+original = "func_800F14AC"
+rust = "cosine_ease_twice"
+returns = "f32"
+allow = ["func_8001395C"]
+inputs = [
+  { name = "t", type = "f32", range = [-10.0, 10.0], special = [0.0, -0.0, 0.25, 0.5, 0.75, 1.0, -1.0, 2.0, 1.0e10, -1.0e10] },
+]
+traps = "float_to_int"
+notes = "Declared void in the C with no return; the result of the second func_800F1434 is left in the float result register, and func_800F130C passes it on (its only user, through a function pointer). The float result is compared. The second ease sees a value in 0..1 only when the first does not trap; the traps (1e10 and -1e10 in the first ease) are compared."
 
 [[function]]
 original = "func_800F14D4"

@@ -5,13 +5,17 @@
 //! magnitudes, a dead zone for a value and for three components, and the
 //! bit tests `is_nan_f32` and `classify_f32`.
 //!
-//! Ports 23 of the 35 functions of `core2/1ECA640.c`, from `func_800F0D50`
+//! Ports 32 of the 35 functions of `core2/1ECA640.c`, from `func_800F0D50`
 //! to `func_800F1660`, in the order of the original, and all seven functions
 //! of `core2/1ECB9F0` (`mlAbsF`, `func_800F2108` to `func_800F21C4`), which
-//! have no C source and are ported from the assembly. The other functions of
-//! the TU `1ECA640` are not ported yet: eleven of them wait for the
-//! hand-written trig and random helpers or for the angle difference of
-//! `ml_angles`, and are recorded in `mapping/deferred.toml`; `func_800F1574`
+//! have no C source and are ported from the assembly. Among them are the
+//! periodic waves ([`sine_wave`], [`sine_wave_unit`], [`cosine_wave_unit`]),
+//! the cosine ease and its relatives ([`cosine_ease`], [`cosine_ease_twice`],
+//! [`sine_ease_quarter`]) and the eased remaps ([`remap_eased`],
+//! [`remap_cosine_eased`], [`remap_cosine_eased_twice`]), which call the trig
+//! helpers of [`crate::math::trig`]. Two functions of the TU are not ported
+//! yet: `func_800F16AC` and `func_800F1738` wait for the angle difference of
+//! `ml_angles` and are recorded in `mapping/deferred.toml`; `func_800F1574`
 //! (the countdown) belongs to `bt_core::time`. The assembly helpers sit here
 //! and not in `float`: that module holds the float-to-int conversion, and
 //! these functions are the scalar helpers that the callers of this module
@@ -36,7 +40,19 @@
 //! - **Return values.** Several functions the original declares `int` or
 //!   `void` do return a value that the callers use ([`remap_clamped_mirrored`]
 //!   returns the result of [`remap_clamped`]); they return it here. The
-//!   `s32` truth value of [`is_magnitude_greater`] is a `bool`.
+//!   `s32` truth value of [`is_magnitude_greater`] is a `bool`. Three more
+//!   functions have no `return` in the C and leave the result of their last
+//!   call in the float result register, which the callers use:
+//!   [`remap_eased`] (the second [`remap_clamped`]), [`sine_ease_quarter`]
+//!   (the sine) and [`cosine_ease_twice`] (the second [`cosine_ease`]).
+//! - **The ease is a parameter.** The original passes the ease of
+//!   [`remap_eased`] as a function pointer; here it is a generic
+//!   `Fn(f32) -> f32`, and the two callers pass [`cosine_ease`] and
+//!   [`cosine_ease_twice`]. The original calls the pointer unconditionally,
+//!   and so does the port.
+//! - **Trig tables.** The waves and the eases call the sine functions of
+//!   [`crate::math::trig`], which read the installed sine table (D-18); they
+//!   panic without it.
 //! - **A loop that never ends.** [`pow_u32`] shifts the exponent right with
 //!   a sign-extending shift, so an exponent with the top bit set never
 //!   reaches zero and the original loops for ever. The port panics instead
@@ -45,8 +61,10 @@
 //!   subnormal result to zero, the PC keeps it. With operands just above
 //!   the smallest normal float, nine functions here therefore return a
 //!   different value: the four remaps, [`fraction_of_period`], [`fmod`],
-//!   [`lerp`], [`approach`] and [`smoothstep`]. Accepted by the author for
-//!   now; `docs/DEVIATIONS.md` §5 lists them with their reachability.
+//!   [`lerp`], [`approach`] and [`smoothstep`]. The two eased remaps inherit
+//!   the effect of [`remap_clamped`], and [`sine_ease_quarter`] that of
+//!   [`sin_degrees`] for a tiny argument. Accepted by the author for now;
+//!   `docs/DEVIATIONS.md` §5 lists them with their reachability.
 //! - **Functions without a caller.** [`min_f32_first_on_tie`],
 //!   [`smoothstep`], [`pow_u32`] and [`is_nan_f32`] have no caller in the
 //!   game. They are ported and verified like the others, and their doc
@@ -64,7 +82,10 @@
 //!   `func_800F2108` with no argument and relies on the register still
 //!   holding the first argument; [`lerp_mirrored`] passes it explicitly.
 
+use core::f32::consts::{FRAC_PI_2, PI};
+
 use crate::math::float::truncate_to_i32;
+use crate::math::trig::{cos_degrees, sin_degrees, sin_radians};
 
 /// The sign bit of an `f32`.
 const SIGN_BIT: u32 = 0x8000_0000;
@@ -206,6 +227,48 @@ pub fn fraction_of_period(time: f32, period: f32) -> f32 {
     fmod(time, period) / period
 }
 
+/// A sine wave of the given `period` over `time`, scaled to `0..1`:
+/// `(sin(360 * phase) + 1) * 0.5` with `phase` as in [`fraction_of_period`],
+/// and the sine in degrees from [`sin_degrees`]. It starts at 0.5 and rises.
+///
+/// The phase is divided as `fmod / period * 360`, in that order.
+///
+/// No caller in the game (decomp `dd255b2`).
+///
+/// # Panics
+///
+/// Where [`fraction_of_period`] does (a zero period, for example), and if no
+/// sine table is installed.
+#[doc(alias = "func_800F0FC4")]
+pub fn sine_wave_unit(time: f32, period: f32) -> f32 {
+    (sin_degrees(fraction_of_period(time, period) * 360.0) + 1.0) * 0.5
+}
+
+/// The cosine twin of [`sine_wave_unit`]: a cosine wave of the given
+/// `period` over `time`, scaled to `0..1`. It starts at 1 and falls. The one
+/// caller (`overlays/ba/wobble.c`) takes one scale factor per axis from it,
+/// with the period 0.2.
+///
+/// # Panics
+///
+/// As [`sine_wave_unit`].
+#[doc(alias = "func_800F101C")]
+pub fn cosine_wave_unit(time: f32, period: f32) -> f32 {
+    (cos_degrees(fraction_of_period(time, period) * 360.0) + 1.0) * 0.5
+}
+
+/// A sine wave of the given `period` over `time`, in `-1..1`: the sine in
+/// degrees of the phase times 360. The one caller
+/// (`overlays/bs/drone/xform.c`) uses it with the period 0.5.
+///
+/// # Panics
+///
+/// As [`sine_wave_unit`].
+#[doc(alias = "func_800F1074")]
+pub fn sine_wave(time: f32, period: f32) -> f32 {
+    sin_degrees(fraction_of_period(time, period) * 360.0)
+}
+
 /// Linear remap of `value` from `[in_min, in_max]` to `[out_min, out_max]`,
 /// clamped to the output range; an input range of zero width gives `out_max`.
 ///
@@ -281,6 +344,53 @@ pub fn lerp_mirrored(t: f32, min: f32, max: f32) -> f32 {
     sign * ((max - min) * magnitude + min)
 }
 
+/// Remaps `value` from `[in_min, in_max]` to `0..1` with [`remap_clamped`],
+/// passes the result through `ease`, and remaps that from `0..1` to
+/// `[out_min, out_max]` with [`remap_clamped`] again.
+///
+/// The original takes the ease as a function pointer and calls it without a
+/// null check; the two callers pass [`cosine_ease`] ([`remap_cosine_eased`])
+/// and [`cosine_ease_twice`] ([`remap_cosine_eased_twice`]). No other caller
+/// exists, and the specification of the module compares this function
+/// through those two (the specification format cannot pass a function
+/// pointer).
+///
+/// The C declares `f32` but has no `return`; the value is the result of the
+/// second remap, which the compiled code leaves in the float result
+/// register, and both callers return it (category D of the findings report).
+#[doc(alias = "func_800F1274")]
+pub fn remap_eased(
+    value: f32,
+    in_min: f32,
+    in_max: f32,
+    out_min: f32,
+    out_max: f32,
+    ease: impl Fn(f32) -> f32,
+) -> f32 {
+    let t = remap_clamped(value, in_min, in_max, 0.0, 1.0);
+    let eased = ease(t);
+    remap_clamped(eased, 0.0, 1.0, out_min, out_max)
+}
+
+/// [`remap_eased`] with the cosine ease [`cosine_ease`]: a clamped remap that
+/// starts and ends slowly. Called from more than 40 files.
+#[doc(alias = "func_800F12D4")]
+pub fn remap_cosine_eased(value: f32, in_min: f32, in_max: f32, out_min: f32, out_max: f32) -> f32 {
+    remap_eased(value, in_min, in_max, out_min, out_max, cosine_ease)
+}
+
+/// [`remap_eased`] with the cosine ease applied twice, [`cosine_ease_twice`].
+#[doc(alias = "func_800F130C")]
+pub fn remap_cosine_eased_twice(
+    value: f32,
+    in_min: f32,
+    in_max: f32,
+    out_min: f32,
+    out_max: f32,
+) -> f32 {
+    remap_eased(value, in_min, in_max, out_min, out_max, cosine_ease_twice)
+}
+
 /// [`remap_clamped`] that mirrors the ranges for a negative `value`: for
 /// `value < 0` all four range bounds are negated before the remap.
 ///
@@ -327,6 +437,53 @@ pub fn min_f32(a: f32, b: f32) -> f32 {
 #[doc(alias = "func_800F1418")]
 pub fn min_i32(a: i32, b: i32) -> i32 {
     if a < b { a } else { b }
+}
+
+/// Cosine ease in and out for `t` in `0..1`: `(sin(t * pi - pi / 2) + 1) *
+/// 0.5`, with the sine in radians from [`sin_radians`]. It is 0 at `t = 0`,
+/// 0.5 at `t = 0.5` and 1 at `t = 1`, with a flat start and end. Outside
+/// `0..1` the wave continues.
+///
+/// # Panics
+///
+/// Where [`sin_radians`] does (the angle `t * pi - pi / 2` does not fit the
+/// range of the float-to-int conversion), and if no sine table is installed.
+#[doc(alias = "func_800F1434")]
+pub fn cosine_ease(t: f32) -> f32 {
+    (sin_radians(t * PI - FRAC_PI_2) + 1.0) * 0.5
+}
+
+/// The sine of `t * 90` degrees: a quarter wave, 0 at `t = 0` and 1 at
+/// `t = 1`, steep at the start and flat at the end. The one caller
+/// (`overlays/gc/transitionDll.c`) eases a transition's progress with it.
+///
+/// The C declares `int` and has no `return`; the value is the result of the
+/// sine, which the compiled code leaves in the float result register, and the
+/// caller declares `f32` and uses it (category D of the findings report).
+///
+/// # Panics
+///
+/// As [`sin_degrees`].
+#[doc(alias = "func_800F1480")]
+pub fn sine_ease_quarter(t: f32) -> f32 {
+    sin_degrees(t * 90.0)
+}
+
+/// The cosine ease applied twice: `cosine_ease(cosine_ease(t))`, a steeper
+/// version of [`cosine_ease`]. Only [`remap_cosine_eased_twice`] uses it.
+///
+/// The C declares `void` and has no `return`; the value is the result of
+/// the second ease, which the compiled code leaves in the float result
+/// register, and [`remap_cosine_eased_twice`] passes it on (category D of the
+/// findings report).
+///
+/// # Panics
+///
+/// As [`cosine_ease`].
+#[doc(alias = "func_800F14AC")]
+pub fn cosine_ease_twice(t: f32) -> f32 {
+    let eased = cosine_ease(t);
+    cosine_ease(eased)
 }
 
 /// The smaller of two floats; `a` when they compare equal. The twin of
@@ -815,5 +972,84 @@ mod tests {
         assert_eq!(class(0x8000_0000), NegativeZero);
         assert_eq!(PositiveZero as i32, 8);
         assert_eq!(NegativeZero as i32, 9);
+    }
+
+    /// Installs the sine table of the tests: `f32::sin`, with the quarter
+    /// points exact. The same table as the tests of `trig` install (a second,
+    /// different table would be refused); not the game's table.
+    fn install_synthetic_sine() {
+        use crate::math::trig::{SINE_TABLE_LEN, SineTable, TWO_PI};
+        let words: Vec<u32> = (0..SINE_TABLE_LEN)
+            .map(|k| {
+                let exact = match k {
+                    0 | 1024 => Some(0.0),
+                    512 => Some(1.0),
+                    1536 => Some(-1.0),
+                    _ => None,
+                };
+                exact
+                    .unwrap_or_else(|| (k as f32 * TWO_PI / SINE_TABLE_LEN as f32).sin())
+                    .to_bits()
+            })
+            .collect();
+        SineTable::from_words(&words).unwrap().install();
+    }
+
+    #[test]
+    fn waves_follow_the_phase_of_the_period() {
+        install_synthetic_sine();
+        // A quarter of the period in: the sine is at its peak.
+        assert_eq!(sine_wave(0.125, 0.5), 1.0);
+        assert_eq!(sine_wave(0.0, 0.5), 0.0);
+        assert_eq!(sine_wave(0.375, 0.5), -1.0);
+        // The same phase one period later.
+        assert_eq!(sine_wave(0.625, 0.5), 1.0);
+        assert_eq!(sine_wave_unit(0.125, 0.5), 1.0);
+        assert_eq!(sine_wave_unit(0.0, 0.5), 0.5);
+        assert_eq!(sine_wave_unit(0.375, 0.5), 0.0);
+        assert_eq!(cosine_wave_unit(0.0, 0.5), 1.0);
+        assert_eq!(cosine_wave_unit(0.125, 0.5), 0.5);
+        assert_eq!(cosine_wave_unit(0.25, 0.5), 0.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "out of range")]
+    fn a_wave_with_period_zero_traps() {
+        install_synthetic_sine();
+        sine_wave(1.0, 0.0);
+    }
+
+    #[test]
+    fn eases_run_from_zero_to_one() {
+        install_synthetic_sine();
+        assert_eq!(cosine_ease(0.0), 0.0);
+        assert_eq!(cosine_ease(0.5), 0.5);
+        assert_eq!(cosine_ease(1.0), 1.0);
+        assert_eq!(sine_ease_quarter(0.0), 0.0);
+        assert_eq!(sine_ease_quarter(1.0), 1.0);
+        // The double ease is the ease of the ease.
+        assert_eq!(cosine_ease_twice(0.5), 0.5);
+        assert_eq!(cosine_ease_twice(0.25), cosine_ease(cosine_ease(0.25)));
+        // Below the middle it is flatter than the single ease.
+        assert!(cosine_ease_twice(0.25) < cosine_ease(0.25));
+    }
+
+    #[test]
+    fn eased_remaps_clamp_and_ease() {
+        install_synthetic_sine();
+        assert_eq!(remap_cosine_eased(5.0, 0.0, 10.0, 0.0, 100.0), 50.0);
+        assert_eq!(remap_cosine_eased(-5.0, 0.0, 10.0, 0.0, 100.0), 0.0);
+        assert_eq!(remap_cosine_eased(15.0, 0.0, 10.0, 0.0, 100.0), 100.0);
+        // A reversed output range runs backwards.
+        assert_eq!(remap_cosine_eased(0.0, 0.0, 10.0, 100.0, 0.0), 100.0);
+        assert_eq!(remap_cosine_eased(10.0, 0.0, 10.0, 100.0, 0.0), 0.0);
+        assert_eq!(remap_cosine_eased_twice(5.0, 0.0, 10.0, 0.0, 100.0), 50.0);
+        // The ease is a parameter: the identity makes a plain clamped remap.
+        assert_eq!(
+            remap_eased(2.5, 0.0, 10.0, 0.0, 100.0, |t| t),
+            remap_clamped(2.5, 0.0, 10.0, 0.0, 100.0)
+        );
+        // The ease sees the remapped value in 0..1 and its result is remapped.
+        assert_eq!(remap_eased(5.0, 0.0, 10.0, 10.0, 20.0, |t| t * 0.5), 12.5);
     }
 }
