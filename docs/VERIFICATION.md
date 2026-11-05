@@ -159,6 +159,27 @@ state of the four controller pads, is a block state word (infrastructure
 step I10): an object of `count` structs of a layout, placed at the
 global's own address instead of the test arena, and compared the same way.
 
+**The served heap** (infrastructure step I11). The game's allocator
+(`heap_alloc`, `heap_realloc`, `heap_free` in core1) needs the heap that
+the game sets up at boot, which a test does not have, and the port replaces
+it by Rust allocation anyway. A specification that names these functions
+in `[heap]` has the runner serve them itself from a region after the test
+arena:
+- an allocation returns a fresh block, zeroed (in the game it holds
+  whatever was there, so a function that reads it before writing it is a
+  finding);
+- a reallocation always moves the block and copies the old contents;
+- a free only records the block.
+
+What the heap did is compared like a result, in order: every allocation
+with the block's bytes at the end of the call, every free as a
+reference. A new block is an object after the case's objects, so pointers
+to it are normalised like any other. The adapter reports the Rust side's
+allocations and frees through the call (`Call::alloc`, `Call::free`), in
+the same order: a reallocation is the allocation of the new block, then
+the free of the old one. Pointer fields inside a new block are compared as
+raw bytes for now.
+
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block
@@ -315,6 +336,14 @@ notes = "..."
   values just above the smallest normal float, positive and negative. A
   function whose divergence there is known and judged unreachable switches
   them off with `b10 = "<reason>"`; the reason goes to the findings report.
+- `[heap]` names the allocator functions the runner serves (I11, §3):
+
+  ```toml
+  [heap]
+  alloc = "heap_alloc"
+  realloc = "heap_realloc"
+  free = "heap_free"
+  ```
 - `allow` lists functions outside the TU that run for real on both sides
   (R-7.4), for example `allow = ["sqrtf"]`.
 - `stubs` replaces callees (R-7.4):
