@@ -1,0 +1,689 @@
+# Harness specification for bt_core::collections (docs/VERIFICATION.md §4).
+#
+# Covers the 27 ported functions: the intrusive list of core1/1E38970.c (2),
+# the run pool of core2/1E8D2C0.c (9 of its 10 ported functions; see below),
+# the bit helpers of core2/1EB3750.c (8) and the free list of core2/freelist.c
+# (7). The 13 functions that allocate, grow or free through the game heap are
+# deferred (mapping/deferred.toml) and have no entry. core2/vector.c is replaced
+# by Vec<T> as a whole and has no entry either (the equivalence table is in the
+# module doc). Ranges and special values come from the decompiled C and its
+# callers (R-7.3); no ROM data is written here (R-1.1).
+#
+# func_800B3A40 (insert a free run after a link of the pool) has no entry of
+# its own: its `prev` argument points into the pool, and this format can only
+# give a pointer to a separate object, so the branch that tests `prev` against
+# an element of the pool could never be taken. It runs for real inside
+# func_800B3B08 and func_800B4134, which are compared (callees = "tu"); the
+# report records this.
+#
+# The pools of the original are heap blocks: a header followed by the
+# elements. Here they are struct inputs built from a layout, and each layout
+# is consistent: the capacity and the element size in the header are fixed
+# (range = [n, n]) and match the size of the object. The free-run links and
+# the free-list links are the only fields the functions interpret; their
+# ranges keep every chain finite (a link only points forward in a run pool and
+# only backwards in a free list), because the functions walk the chain and the
+# original would loop for ever on a cycle, which the Rust port does too.
+
+module = "bt_core::collections"
+tu = "core1/1E38970.c, core2/1E8D2C0.c, core2/1EB3750.c, core2/freelist.c"
+# Every function reads or writes the defined contents of a list, a pool or a
+# buffer that the caller built: snapshot (R-6.5), confirmed. The bit helpers on
+# byte arrays would pass as pure on their own, but their TU (1EB3750.c) holds
+# global state, and the kind is per TU.
+verification = "snapshot"
+# Callee boundary (R-7.4): the functions call only each other inside their TU
+# and run for real on both sides; func_800B4134 also runs aligned4_memcpy
+# (core1/memory.c), a leaf that copies words, through `allow`. Nothing is
+# stubbed: the ported functions touch no hardware.
+callees = "tu"
+cases = 500
+
+# ---- core1/1E38970.c: the intrusive list ----
+
+# A node is 8 bytes: next, prev. The pointers of a node point to other
+# objects of the case (a leaf has none), so the list is a short chain of
+# separate objects. Each of the four combinations of null and non-null links
+# has a layout, because a pointer field with a target is never null.
+[[layout]]
+name = "LinkLeaf"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+]
+
+[[layout]]
+name = "LinkBoth"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "LinkLeaf" },
+  { offset = 0x4, type = "ptr", name = "prev", points_to = "LinkLeaf" },
+]
+
+[[layout]]
+name = "LinkNext"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "LinkLeaf" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+]
+
+[[layout]]
+name = "LinkPrev"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev", points_to = "LinkLeaf" },
+]
+
+[[function]]
+original = "func_80020E40"
+rust = "link_insert_after"
+inputs = [
+  { name = "node", type = "LinkBoth*" },
+  { name = "after", type = "LinkNext*" },
+]
+notes = "The node after `after` is a separate object (after->next->prev is written). node and after are distinct objects (callers never pass the same node twice)."
+
+[[function]]
+original = "func_80020E40"
+rust = "link_insert_after (last)"
+inputs = [
+  { name = "node", type = "LinkBoth*" },
+  { name = "after", type = "LinkLeaf*" },
+]
+notes = "`after` is the last node of its list: after->next is null and nothing is back-linked. node and after are distinct objects (callers never pass the same node twice)."
+
+[[function]]
+original = "func_80020E74"
+rust = "link_remove"
+inputs = [
+  { name = "node", type = "LinkBoth*" },
+]
+notes = "A node in the middle of a list."
+
+[[function]]
+original = "func_80020E74"
+rust = "link_remove (first)"
+inputs = [
+  { name = "node", type = "LinkNext*" },
+]
+notes = "The first node: prev is null."
+
+[[function]]
+original = "func_80020E74"
+rust = "link_remove (last)"
+inputs = [
+  { name = "node", type = "LinkPrev*" },
+]
+notes = "The last node: next is null."
+
+[[function]]
+original = "func_80020E74"
+rust = "link_remove (alone)"
+inputs = [
+  { name = "node", type = "LinkLeaf*" },
+]
+notes = "A node on its own: both links are null."
+
+# ---- core2/freelist.c: the free list ----
+
+# FreeList: s16 element_size, s16 capacity, then `capacity` elements of
+# `element_size` bytes. The header is fixed: 6-byte elements (odd multiples of
+# two exercise the stride; the links stay 2-byte aligned) and 8 slots, the head
+# included, so the object is 52 bytes. Each element starts with its
+# next_free link; the rest of the element is random payload.
+#
+# "FreeListPool": a chain that only goes down, element k links to an element
+# below k (or ends at 0), so every chain from the head ends. "FreeListFresh":
+# the chain the clear builds (1, 2, ..., last, then 0), which the allocation
+# path starts from.
+[[layout]]
+name = "FreeListPool"
+size = 52
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [6.0, 6.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [8.0, 8.0] },
+  { offset = 0x4, type = "i16", name = "next_free_0", range = [0.0, 7.0], special = [0] },
+  { offset = 0xa, type = "i16", name = "next_free_1", range = [0.0, 0.0], special = [0] },
+  { offset = 0x10, type = "i16", name = "next_free_2", range = [0.0, 1.0], special = [0] },
+  { offset = 0x16, type = "i16", name = "next_free_3", range = [0.0, 2.0], special = [0] },
+  { offset = 0x1c, type = "i16", name = "next_free_4", range = [0.0, 3.0], special = [0] },
+  { offset = 0x22, type = "i16", name = "next_free_5", range = [0.0, 4.0], special = [0] },
+  { offset = 0x28, type = "i16", name = "next_free_6", range = [0.0, 5.0], special = [0] },
+  { offset = 0x2e, type = "i16", name = "next_free_7", range = [0.0, 6.0], special = [0] },
+]
+
+[[layout]]
+name = "FreeListFresh"
+size = 52
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [6.0, 6.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [8.0, 8.0] },
+  { offset = 0x4, type = "i16", name = "next_free_0", range = [1.0, 1.0] },
+  { offset = 0xa, type = "i16", name = "next_free_1", range = [2.0, 2.0] },
+  { offset = 0x10, type = "i16", name = "next_free_2", range = [3.0, 3.0] },
+  { offset = 0x16, type = "i16", name = "next_free_3", range = [4.0, 4.0] },
+  { offset = 0x1c, type = "i16", name = "next_free_4", range = [5.0, 5.0] },
+  { offset = 0x22, type = "i16", name = "next_free_5", range = [6.0, 6.0] },
+  { offset = 0x28, type = "i16", name = "next_free_6", range = [7.0, 7.0] },
+  { offset = 0x2e, type = "i16", name = "next_free_7", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "freelist_clear"
+rust = "FreeListPool::clear"
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+]
+notes = "Random links before the call: the clear must overwrite all of them."
+
+[[function]]
+original = "freelist_at"
+rust = "FreeListPool::at"
+returns = "ptr"
+# The callers pass indices from the allocation (1 to capacity - 1); the pointer
+# is data + index * element_size, which stays inside the object up to
+# capacity - 1.
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+  { name = "index", type = "i32", range = [0.0, 7.0], special = [0, 1, 7] },
+]
+
+[[function]]
+original = "freelist_capacity"
+rust = "FreeListPool::capacity"
+# The original returns an s16, sign-extended; compared as a word.
+returns = "i32"
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+]
+
+[[function]]
+original = "freelist_data"
+rust = "FreeListPool::slots"
+returns = "ptr"
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "freelist_is_element_alive"
+rust = "FreeListPool::is_element_alive"
+returns = "i32"
+# The index is only compared with the links, never used as an address, so it
+# also covers values just outside 1..capacity-1.
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+  { name = "index", type = "i32", range = [-1.0, 9.0], special = [0, 1, 7] },
+]
+notes = "A random descending chain."
+
+[[function]]
+original = "freelist_is_element_alive"
+rust = "FreeListPool::is_element_alive (fresh)"
+returns = "i32"
+# The index is only compared with the links, never used as an address, so it
+# also covers values just outside 1..capacity-1.
+inputs = [
+  { name = "list", type = "FreeListFresh*" },
+  { name = "index", type = "i32", range = [-1.0, 9.0], special = [0, 1, 7] },
+]
+notes = "The chain the clear builds: every slot is free."
+
+[[function]]
+original = "freelist_used_count"
+rust = "FreeListPool::used_count"
+returns = "i32"
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+]
+notes = "A random descending chain."
+
+[[function]]
+original = "freelist_used_count"
+rust = "FreeListPool::used_count (fresh)"
+returns = "i32"
+inputs = [
+  { name = "list", type = "FreeListFresh*" },
+]
+notes = "The chain the clear builds: every slot is free."
+
+[[function]]
+original = "freelist_erase"
+rust = "FreeListPool::erase"
+# The callers erase slots they allocated (1 to capacity - 1). The head is not
+# erased.
+inputs = [
+  { name = "list", type = "FreeListPool*" },
+  { name = "index", type = "i32", range = [1.0, 7.0], special = [1, 7] },
+]
+notes = "A random descending chain. Erasing a slot that is already free chains it twice; the function only writes, so it is compared too."
+
+[[function]]
+original = "freelist_erase"
+rust = "FreeListPool::erase (fresh)"
+# The callers erase slots they allocated (1 to capacity - 1). The head is not
+# erased.
+inputs = [
+  { name = "list", type = "FreeListFresh*" },
+  { name = "index", type = "i32", range = [1.0, 7.0], special = [1, 7] },
+]
+notes = "The chain the clear builds. Erasing a slot that is already free chains it twice; the function only writes, so it is compared too."
+
+# ---- core2/1E8D2C0.c: the run pool ----
+
+# Run pool: s16 element_size, s16 capacity, then `capacity` elements of
+# `element_size` bytes; element 0 is the head of the free list. A free run
+# starts with a link {s16 next, s16 size} in its first element. Elements are
+# 12 bytes (the games' pools use 0xC, 0x14 and 0x18: multiples of four, as the
+# word copy needs) and the capacity is 11 (a pool created for 10, as every
+# caller does, plus the head), so the object is 136 bytes. Indices below
+# stay in 0..10, so no function reads or writes beyond the object.
+#
+# "RunPool": the head's size is 0 as the reset leaves it; the free list only
+# goes forward (the link of element k is above k, or 0), which keeps the walk
+# finite. The sizes are small and random, they do not have to fit between the
+# links. "RunPoolPacked": a fixed list 0 -> 2 (1 element) -> 5 (2) -> 9 (1),
+# so that the cases where a freed or moved range touches a run (merge with
+# the next run, with the one before, compaction) come up often instead of by
+# chance; the other elements are random bytes.
+#
+# "RunPoolDirty" and "RunPoolNoCapacity" are the random list with a random
+# size in the head's link, for the reset, which has to overwrite it (a pool
+# in use has 0 there, so the other layouts cannot tell whether the reset
+# writes it). "PoolHeader" is just the header and the head's link, with all fields random,
+# for the function that returns the head's `next`.
+[[layout]]
+name = "RunPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x10, type = "i16", name = "next_1", range = [2.0, 10.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "size_1", range = [1.0, 3.0], special = [1] },
+  { offset = 0x1c, type = "i16", name = "next_2", range = [3.0, 10.0], special = [0] },
+  { offset = 0x1e, type = "i16", name = "size_2", range = [1.0, 3.0], special = [1] },
+  { offset = 0x28, type = "i16", name = "next_3", range = [4.0, 10.0], special = [0] },
+  { offset = 0x2a, type = "i16", name = "size_3", range = [1.0, 3.0], special = [1] },
+  { offset = 0x34, type = "i16", name = "next_4", range = [5.0, 10.0], special = [0] },
+  { offset = 0x36, type = "i16", name = "size_4", range = [1.0, 3.0], special = [1] },
+  { offset = 0x40, type = "i16", name = "next_5", range = [6.0, 10.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "size_5", range = [1.0, 3.0], special = [1] },
+  { offset = 0x4c, type = "i16", name = "next_6", range = [7.0, 10.0], special = [0] },
+  { offset = 0x4e, type = "i16", name = "size_6", range = [1.0, 3.0], special = [1] },
+  { offset = 0x58, type = "i16", name = "next_7", range = [8.0, 10.0], special = [0] },
+  { offset = 0x5a, type = "i16", name = "size_7", range = [1.0, 3.0], special = [1] },
+  { offset = 0x64, type = "i16", name = "next_8", range = [9.0, 10.0], special = [0] },
+  { offset = 0x66, type = "i16", name = "size_8", range = [1.0, 3.0], special = [1] },
+  { offset = 0x70, type = "i16", name = "next_9", range = [10.0, 10.0], special = [0] },
+  { offset = 0x72, type = "i16", name = "size_9", range = [1.0, 3.0], special = [1] },
+  { offset = 0x7c, type = "i16", name = "next_10", range = [0.0, 0.0] },
+  { offset = 0x7e, type = "i16", name = "size_10", range = [1.0, 3.0], special = [1] },
+]
+
+[[layout]]
+name = "RunPoolPacked"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [2.0, 2.0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = [0.0, 0.0] },
+  { offset = 0x1c, type = "i16", name = "next_2", range = [5.0, 5.0] },
+  { offset = 0x1e, type = "i16", name = "size_2", range = [1.0, 1.0] },
+  { offset = 0x40, type = "i16", name = "next_5", range = [9.0, 9.0] },
+  { offset = 0x42, type = "i16", name = "size_5", range = [2.0, 2.0] },
+  { offset = 0x70, type = "i16", name = "next_9", range = [0.0, 0.0] },
+  { offset = 0x72, type = "i16", name = "size_9", range = [1.0, 1.0] },
+]
+
+[[layout]]
+name = "RunPoolDirty"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = "any" },
+  { offset = 0x10, type = "i16", name = "next_1", range = [2.0, 10.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "size_1", range = [1.0, 3.0], special = [1] },
+  { offset = 0x1c, type = "i16", name = "next_2", range = [3.0, 10.0], special = [0] },
+  { offset = 0x1e, type = "i16", name = "size_2", range = [1.0, 3.0], special = [1] },
+  { offset = 0x28, type = "i16", name = "next_3", range = [4.0, 10.0], special = [0] },
+  { offset = 0x2a, type = "i16", name = "size_3", range = [1.0, 3.0], special = [1] },
+  { offset = 0x34, type = "i16", name = "next_4", range = [5.0, 10.0], special = [0] },
+  { offset = 0x36, type = "i16", name = "size_4", range = [1.0, 3.0], special = [1] },
+  { offset = 0x40, type = "i16", name = "next_5", range = [6.0, 10.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "size_5", range = [1.0, 3.0], special = [1] },
+  { offset = 0x4c, type = "i16", name = "next_6", range = [7.0, 10.0], special = [0] },
+  { offset = 0x4e, type = "i16", name = "size_6", range = [1.0, 3.0], special = [1] },
+  { offset = 0x58, type = "i16", name = "next_7", range = [8.0, 10.0], special = [0] },
+  { offset = 0x5a, type = "i16", name = "size_7", range = [1.0, 3.0], special = [1] },
+  { offset = 0x64, type = "i16", name = "next_8", range = [9.0, 10.0], special = [0] },
+  { offset = 0x66, type = "i16", name = "size_8", range = [1.0, 3.0], special = [1] },
+  { offset = 0x70, type = "i16", name = "next_9", range = [10.0, 10.0], special = [0] },
+  { offset = 0x72, type = "i16", name = "size_9", range = [1.0, 3.0], special = [1] },
+  { offset = 0x7c, type = "i16", name = "next_10", range = [0.0, 0.0] },
+  { offset = 0x7e, type = "i16", name = "size_10", range = [1.0, 3.0], special = [1] },
+]
+
+[[layout]]
+name = "RunPoolNoCapacity"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [0.0, 0.0] },
+  { offset = 0x4, type = "i16", name = "next_0", range = [0.0, 10.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "size_0", range = "any" },
+  { offset = 0x10, type = "i16", name = "next_1", range = [2.0, 10.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "size_1", range = [1.0, 3.0], special = [1] },
+  { offset = 0x1c, type = "i16", name = "next_2", range = [3.0, 10.0], special = [0] },
+  { offset = 0x1e, type = "i16", name = "size_2", range = [1.0, 3.0], special = [1] },
+  { offset = 0x28, type = "i16", name = "next_3", range = [4.0, 10.0], special = [0] },
+  { offset = 0x2a, type = "i16", name = "size_3", range = [1.0, 3.0], special = [1] },
+  { offset = 0x34, type = "i16", name = "next_4", range = [5.0, 10.0], special = [0] },
+  { offset = 0x36, type = "i16", name = "size_4", range = [1.0, 3.0], special = [1] },
+  { offset = 0x40, type = "i16", name = "next_5", range = [6.0, 10.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "size_5", range = [1.0, 3.0], special = [1] },
+  { offset = 0x4c, type = "i16", name = "next_6", range = [7.0, 10.0], special = [0] },
+  { offset = 0x4e, type = "i16", name = "size_6", range = [1.0, 3.0], special = [1] },
+  { offset = 0x58, type = "i16", name = "next_7", range = [8.0, 10.0], special = [0] },
+  { offset = 0x5a, type = "i16", name = "size_7", range = [1.0, 3.0], special = [1] },
+  { offset = 0x64, type = "i16", name = "next_8", range = [9.0, 10.0], special = [0] },
+  { offset = 0x66, type = "i16", name = "size_8", range = [1.0, 3.0], special = [1] },
+  { offset = 0x70, type = "i16", name = "next_9", range = [10.0, 10.0], special = [0] },
+  { offset = 0x72, type = "i16", name = "size_9", range = [1.0, 3.0], special = [1] },
+  { offset = 0x7c, type = "i16", name = "next_10", range = [0.0, 0.0] },
+  { offset = 0x7e, type = "i16", name = "size_10", range = [1.0, 3.0], special = [1] },
+]
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size" },
+  { offset = 0x2, type = "i16", name = "capacity" },
+  { offset = 0x4, type = "i16", name = "free_head" },
+  { offset = 0x6, type = "i16", name = "head_size" },
+]
+
+# A pointer to a pool, as the callers hold it (the pool block may move when it
+# grows, so the functions that can grow it take the address of the pointer).
+[[layout]]
+name = "PoolRef"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RunPool" },
+]
+
+[[layout]]
+name = "PoolRefPacked"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "RunPoolPacked" },
+]
+
+# A handle {s16 start, s16 count}. The ranges keep start + count within the
+# 10 usable elements, because a compaction copies count elements from start.
+[[layout]]
+name = "RunHandle"
+size = 4
+fields = [
+  { offset = 0x0, type = "i16", name = "start", range = [1.0, 5.0], special = [1, 3, 5] },
+  { offset = 0x2, type = "i16", name = "count", range = [0.0, 5.0], special = [0, 1] },
+]
+
+# For the packed list: the free runs end at 3 and 7 (the last run, at 9, ends
+# at 10 and is not looked at, see the notes of func_800B4134), so a start of 3
+# or 7 moves and a start of 10 does not. A start above 8 never matches, so the
+# copy of count elements from there is never made.
+[[layout]]
+name = "RunHandlePacked"
+size = 4
+fields = [
+  { offset = 0x0, type = "i16", name = "start", range = [3.0, 10.0], special = [3, 7, 10] },
+  { offset = 0x2, type = "i16", name = "count", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+
+# For the first-element query: any count, start in the pool or 0 (empty).
+[[layout]]
+name = "RunHandleQuery"
+size = 4
+fields = [
+  { offset = 0x0, type = "i16", name = "start", range = [0.0, 10.0], special = [0, 1, 10] },
+  { offset = 0x2, type = "i16", name = "count" },
+]
+
+[[function]]
+original = "func_800B39D0"
+rust = "RunPool::element_offset"
+returns = "ptr"
+inputs = [
+  { name = "pool", type = "RunPool*" },
+  { name = "index", type = "i32", range = [0.0, 10.0], special = [0, 1, 10] },
+]
+
+[[function]]
+original = "func_800B39E8"
+rust = "RunPool::reset_free_list"
+inputs = [
+  { name = "pool", type = "RunPoolDirty*" },
+]
+notes = "Writes the head's size, the head's link and the link of element 1; the head's size is random before the call."
+
+[[function]]
+original = "func_800B39E8"
+rust = "RunPool::reset_free_list (zero capacity)"
+# A header with capacity 0 is not what the creation makes (it adds the head to
+# the count), but the function has the branch, so it is compared; the head's
+# link is still written.
+inputs = [
+  { name = "pool", type = "RunPoolNoCapacity*" },
+]
+
+[[function]]
+original = "func_800B3B08"
+rust = "RunPool::free_elements"
+# start is a used element (1 to 10); count up to 5 elements. The sum may go
+# past the pool: it is only compared with the links.
+inputs = [
+  { name = "pool", type = "RunPool*" },
+  { name = "start", type = "i32", range = [1.0, 10.0], special = [1, 10] },
+  { name = "count", type = "i32", range = [1.0, 5.0], special = [1] },
+]
+notes = "Runs func_800B3A40 for real. A random forward list."
+
+[[function]]
+original = "func_800B3B08"
+rust = "RunPool::free_elements (packed)"
+inputs = [
+  { name = "pool", type = "RunPoolPacked*" },
+  { name = "start", type = "i32", range = [1.0, 10.0], special = [1, 3, 4, 7, 8] },
+  { name = "count", type = "i32", range = [1.0, 5.0], special = [1, 2] },
+]
+notes = "Runs func_800B3A40 for real, on the fixed list 0 -> 2 -> 5 -> 9: ranges that end at a run or begin where one ends."
+
+[[function]]
+original = "func_800B3B8C"
+rust = "RunPool::split_run"
+# run is the link of the run being split ({next, size}, 2 halfwords) and link
+# the halfword that holds its index: separate objects here, which the function
+# cannot tell from elements of the pool. link + count stays at most 10, the
+# last element, where the remainder is written.
+inputs = [
+  { name = "pool", type = "RunPool*" },
+  { name = "run", type = "i16[2]", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "link", type = "i16[1]", range = [0.0, 5.0], special = [0, 5] },
+  { name = "count", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+
+[[function]]
+original = "func_800B3BDC"
+rust = "RunPool::take_first_element"
+returns = "ptr"
+# The pool is passed as a word (s32) in the C; it is the address of the pool.
+# link holds the index of a free run (1 to 9: the split writes at link + 1).
+# Run sizes in the layout are 1 to 3, so both the unlink (size 1) and the
+# split branch come up.
+inputs = [
+  { name = "pool", type = "RunPool*" },
+  { name = "link", type = "i16[1]", range = [1.0, 9.0], special = [1, 9] },
+]
+
+[[function]]
+original = "func_800B4134"
+rust = "RunPool::compact_handle"
+returns = "i32"
+allow = ["aligned4_memcpy"]
+# The pool is reached through a pointer to the pointer, as the caller holds it
+# (builder + 0xE0). The head's size is 0 and handle.start is at least 1, so
+# the first link is never taken (the original would then dereference a null
+# pointer, which the harness does not compare as a trap).
+inputs = [
+  { name = "pool_ref", type = "PoolRef*" },
+  { name = "handle", type = "RunHandle*" },
+]
+notes = "Runs func_800B3B08, func_800B3A40 and func_800B39D0 for real, and aligned4_memcpy (allow)."
+
+[[function]]
+original = "func_800B4134"
+rust = "RunPool::compact_handle (packed)"
+returns = "i32"
+allow = ["aligned4_memcpy"]
+inputs = [
+  { name = "pool_ref", type = "PoolRefPacked*" },
+  { name = "handle", type = "RunHandlePacked*" },
+]
+notes = "On the fixed list 0 -> 2 -> 5 -> 9: a handle starting at 3 or 7 moves down into the run before it; the run at 9, the last one, is never looked at."
+
+[[function]]
+original = "func_800B4290"
+rust = "RunHandle::clear"
+# Declared s32 with no return statement; the callers ignore the value, so it
+# is not compared.
+inputs = [
+  { name = "handle", type = "i16[2]", range = "any", special = [0, 1, -1] },
+]
+notes = "The return value is undefined in the original (no return statement); not compared."
+
+[[function]]
+original = "func_800B42A0"
+rust = "RunPool::first_element"
+returns = "ptr"
+inputs = [
+  { name = "pool", type = "RunPool*" },
+  { name = "handle", type = "RunHandleQuery*" },
+]
+notes = "A pointer to element start, or 0 for the empty handle."
+
+[[function]]
+original = "func_800B4374"
+rust = "RunPool::free_head"
+# Declared with no type (int), returns pool[2], an s16 sign-extended.
+returns = "i32"
+inputs = [
+  { name = "pool", type = "PoolHeader*" },
+]
+
+# ---- core2/1EB3750.c: bit helpers ----
+
+# The byte arrays are 10 bytes (80 bits). The callers' arrays are the flag
+# blocks of the game (up to 176 bytes) and the indices are the flag numbers
+# relative to the block; here the start is 0 to 31 and the length up to 36, so
+# the last bit read or written is below 80. Lengths above 32 are not what the
+# callers pass: they are in to compare the shift by the loop counter, which the
+# hardware takes modulo 32.
+[[function]]
+original = "bitfield_get_bit"
+rust = "bit_array_get"
+returns = "i32"
+inputs = [
+  { name = "array", type = "u8[10]", range = "any", special = [0, 255] },
+  { name = "index", type = "i32", range = [0.0, 79.0], special = [0, 7, 8, 79] },
+]
+
+[[function]]
+original = "bitfield_get_n_bits"
+rust = "bit_array_get_bits"
+returns = "i32"
+inputs = [
+  { name = "array", type = "u8[10]", range = "any", special = [0, 255] },
+  { name = "start_index", type = "i32", range = [0.0, 31.0], special = [0, 7, 8] },
+  { name = "length", type = "i32", range = [0.0, 36.0], special = [0, 1, 31, 32, 33] },
+]
+
+[[function]]
+original = "bitfield_set_bit"
+rust = "bit_array_set"
+# set is tested for non-zero; the callers pass 0 or 1, the others are in to
+# compare that truthiness.
+inputs = [
+  { name = "array", type = "u8[10]", range = "any", special = [0, 255] },
+  { name = "index", type = "i32", range = [0.0, 79.0], special = [0, 7, 8, 79] },
+  { name = "set", type = "i32", range = "any", special = [0, 1, -1, 2, 256, -2147483648] },
+]
+
+[[function]]
+original = "bitfield_set_n_bits"
+rust = "bit_array_set_bits"
+inputs = [
+  { name = "array", type = "u8[10]", range = "any", special = [0, 255] },
+  { name = "start_index", type = "i32", range = [0.0, 31.0], special = [0, 7, 8] },
+  { name = "set", type = "i32", range = "any", special = [0, -1, 1, 2147483647, -2147483648] },
+  { name = "length", type = "i32", range = [0.0, 36.0], special = [0, 1, 31, 32, 33] },
+]
+
+# The bit-field buffer: s32 num_bits, then the words of bits. Three words
+# (96 bits); num_bits stays within them (a few negative values are drawn too,
+# for which the fill does nothing), so no function leaves the object.
+[[layout]]
+name = "BitFieldBuffer"
+size = 16
+fields = [
+  { offset = 0x0, type = "i32", name = "num_bits", range = [-4.0, 96.0], special = [0, 1, 31, 32, 33, 64, 95, 96] },
+  { offset = 0x4, type = "u32[3]", name = "words", range = "any", special = [0, 4294967295] },
+]
+
+[[function]]
+original = "func_800DAA8C"
+rust = "BitFieldBuffer::reinit"
+# length is the size of the whole buffer in words, count included (the caller
+# passes 2); 4 clears all three words.
+inputs = [
+  { name = "bitfield", type = "BitFieldBuffer*" },
+  { name = "num_bits", type = "i32", range = "any", special = [0, 7, 96, -1] },
+  { name = "length", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 4] },
+]
+
+[[function]]
+original = "func_800DAAF8"
+rust = "BitFieldBuffer::set_bit"
+inputs = [
+  { name = "bitfield", type = "BitFieldBuffer*" },
+  { name = "index", type = "i32", range = [0.0, 95.0], special = [0, 31, 32, 95] },
+  { name = "set", type = "i32", range = "any", special = [0, 1, -1, 2, 256, -2147483648] },
+]
+
+[[function]]
+original = "func_800DAB54"
+rust = "BitFieldBuffer::get_bit"
+returns = "i32"
+inputs = [
+  { name = "bitfield", type = "BitFieldBuffer*" },
+  { name = "index", type = "i32", range = [0.0, 95.0], special = [0, 31, 32, 95] },
+]
+
+[[function]]
+original = "func_800DAB8C"
+rust = "BitFieldBuffer::fill"
+inputs = [
+  { name = "bitfield", type = "BitFieldBuffer*" },
+  { name = "set", type = "i32", range = "any", special = [0, 1, -1, 2, 256] },
+]
+notes = "Runs func_800DAAF8 for real once per bit."
+

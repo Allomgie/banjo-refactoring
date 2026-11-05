@@ -277,7 +277,7 @@ confidence = "high"
 evidence = "osContInit/osContStartReadData/osContGetReadData/osSetEventMesg(OS_EVENT_SI). Button masks 0x8000 A, 0x4000 B, 0x2000 Z, 0x20 L, 0x10 R, 0x1000 START, C/D-pad bits. func_80015D60 clamps between 7 and 0x3B/0x3D and scales to +-80 by a float built from a magic constant (1/80 only if D_8007DB54 == 0xAD090010; overlays/gl/reflight.c also reads D_8007DB54 ^ 0xACC903EE). func_800166DC: osEepromProbe < EEPROM_TYPE_16K -> D_80079B90[0].errno = 8, so func_800165F0 never reads pad data. The SI lock functions are called by overlays/gl/eeprom.c and core1/1E2F380.c (rumble) as func_80016934(4)/(0). Getters are used by many core2 TUs and overlays (newpause, warppad, handcart, clockworkmouse, baddie dialog)."
 merge_with = ["core1/1E2F380.c"]
 rust_notes = "Hold-counters, pressed/released masks and stick normalisation are pure logic: port them as an InputState struct updated from a backend pad snapshot. The joy thread, SI events and the SI mutex disappear (backend polling). Anti-tamper: the stick scale must be the constant 1/80 (0.0125), and the EEPROM-probe kill switch must be removed. Otherwise sticks or controller 0 silently break. Demo record/playback (_glrecord_entrypoint_0, func_800A9CAC) overrides the pad 0 data and belongs as an input source in the input layer."
-open_questions = "Meaning of D_80079B93 and D_80079D69 gating func_80015FA0 (START-hold query). func_80013B70 (atan2-like, asm) is outside this TU."
+open_questions = "Who computes the stick-scale key D_8007DB54 (the anti-tamper start-up code; no writer by name in the decomp), and so who sets InputState::stick_scale_key. The button order of the hold counters is taken from the masks in the deferred func_8001608C and is checked again when it is ported. (Answered by the P2 port: D_80079B93 is the error byte of controller 0, D_80079D69 is set after the first pad update.)"
 status = "in_progress"
 verification = "snapshot"
 
@@ -732,11 +732,10 @@ summary = "libultra alLink/alUnlink: insert a node after another and unlink a no
 confidence = "high"
 evidence = "Exact alLink/alUnlink bodies; callers are only audio TUs (1E2A0E0, 1E36640, 1E38AA0, 1E39CE0, 1E3DEF0, 1E411A0)."
 merge_with = []
-rust_notes = "Intrusive raw-pointer lists; in Rust replaced by Vec/VecDeque/slab indices (effectively none::replaced_by_std). Only kept if the audio engine is transliterated with unsafe pointers."
-open_questions = "Could also be classified none::replaced_by_std; kept under collections because it shapes the audio data structures."
-status = "planned"
+rust_notes = "Ported as link_insert_after and link_remove over a slice of LinkNode with index links (bt_core::collections, P3), not replaced by std: the audio engine is ported faithfully and needs the list as it is."
+open_questions = ""
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::collections"
@@ -3017,11 +3016,10 @@ summary = "Rare's generic growable array (Vector {begin, end, mem_end, element_s
 confidence = "high"
 evidence = "Named functions and vector.h; heap_realloc/aligned4_memcpy; handle variants use func_8001B668/B710/B754/B798 (core1/1E32FE0.c). Used across core2 and overlays (an/seq, su/fade, text printer 1E8F430.c, lights 1EA1DA0.c)."
 merge_with = ["core2/freelist.c", "core2/1E8D2C0.c"]
-rust_notes = "Fully replaced by Vec<T>; the type-erased element_size API becomes generic. func_800B2C1C has a documented use-after-realloc bug and no caller; port it with the note (porting guide §6.6). Handle-id variants exist only because of the defragmenting heap."
+rust_notes = "Fully replaced by Vec<T>; the type-erased element_size API becomes generic. func_800B2C1C has a documented use-after-realloc bug and no caller; it goes with the rest of vector.c (author, 2026-11-05: vector.c is replaced by Vec<T>, with an equivalence table instead of a port per function). Handle-id variants exist only because of the defragmenting heap."
 open_questions = ""
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
 module = "bt_core::collections"
@@ -3044,11 +3042,10 @@ summary = "Rare's free-list pool (FreeList {element_size, capacity, data[]} wher
 confidence = "high"
 evidence = "Named functions and freelist.h; heap_alloc/heap_realloc. Used by ten core2 TUs (1EB2130, 1EB52C0, 1EC1AD0, 1EC2350, 1ED4E30, 1ED9D70, 1EDDA60, 1EDDC40, 1EDED00, 1EE06E0)."
 merge_with = ["core2/vector.c", "core2/1E8D2C0.c"]
-rust_notes = "Replace with a slab/generational arena (Vec<Option<T>> + free list). Index 0 is reserved as head, so valid indices start at 1; callers store these indices, so keep 1-based ids if indices are persisted."
-open_questions = ""
-status = "planned"
+rust_notes = "Ported as FreeListPool<T>: owned slots with the original stable indices (slot 0 is the head, usable indices start at 1) and the original chain order, because the next slot a request gets is observable (R-4.10). Vec storage instead of a heap block. new, next (growth by 10) and free are deferred to I11."
+open_questions = "The link of a free slot is a field beside the payload in Rust, not an overlay on its first two bytes; a user that reads a freed element would see the old payload (check when the ten users are ported). freelist_data has no caller in the game."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::collections"
@@ -3098,11 +3095,10 @@ summary = "A pooled storage for many small variable-length arrays: one heap bloc
 confidence = "high"
 evidence = "func_800B39D0 = base + 4 + index*element_size; free-run coalescing in func_800B3A40/func_800B3B08; growth by heap_realloc in func_800B3C40 (+10 or needed+5 elements); element moves with aligned4_memcpy. Only users: core2/1EC2FD0.c (create/free pool, push, remove, reset, get) and core2/1EA5180.c (func_800B42A0 get pointer)."
 merge_with = ["core2/vector.c", "core2/freelist.c"]
-rust_notes = "Replace with Vec<Vec<T>> or SmallVec per owner; the pool exists to avoid heap fragmentation on N64. Handles become owned Vecs; index 0 is reserved as 'empty'. func_800B3A40 is typed with OSMesgQueue/OSIoMesgHdr by a decompiler mistake; it is plain run bookkeeping."
-open_questions = "What 1EC2FD0.c stores in it (looks like per-object lists in a core2 subsystem) was not checked in depth."
-status = "planned"
+rust_notes = "Ported as RunPool (element bytes in a Vec<u8>, free-run links inside the elements) with RunHandle, keeping the original handle and free-run semantics (R-4.10); not replaced by Vec<Vec<T>>. func_800B3A40 is plain run bookkeeping (the decompiler types it with OSMesgQueue/OSIoMesgHdr); it is compared through func_800B3B08 and func_800B4134. Creation, growth, shrinking and freeing are deferred to I11."
+open_questions = "What 1EC2FD0.c stores in it (looks like per-object lists in a core2 subsystem) was not checked in depth. func_800B3A40 has no entry of its own in the harness specification (its prev argument points into the pool, which the spec format cannot express). A typed layer for the pool users (func_800B3CDC hands out an element to fill in) comes with the users."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::collections"
@@ -4319,11 +4315,10 @@ summary = "Game-flag storage: generic byte-array bitfield helpers, the global fl
 confidence = "high"
 evidence = "Header core2/1EB3750.h uses GameFlag from gameflags.h; ranges 0..0x20 (D_8011B990), 0x29..0x5A4, 0x641..0x6EC, 0x9C5..0xAC3, 0xBB9..0xC15 (sets FLAG5_D54_IF_GLOBALFLAGS_CHANGED on change), 0xD49..0xD74. func_800DA298 called from ~60 TUs/overlays (su/jiggy, ch/warppad, gc/game ...). func_800DAC10/DAC50 copy block 0 for save; func_800DAC78 reads a flag from a save image via _glgamedata_entrypoint_3. BitFieldBuffer only used by 1EA78C0."
 merge_with = ["core2/1EB45C0.c", "overlays/gl/gamedata.c", "overlays/gl/savegame.c"]
-rust_notes = "Index-range dispatch -> enum FlagBlock + typed GameFlag newtype; blocks -> fixed [u8;N] in a Progress struct (no heap_alloc_sided/defrag). func_800DAA34 has a missing return (UB in C) - port as returning the buffer; func_800DAA8C overwrites num_bits and clears length-1 words (looks buggy, keep semantics). Bitset helpers -> bitvec or a small own BitSet."
+rust_notes = "Index-range dispatch -> enum FlagBlock + typed GameFlag newtype; blocks -> fixed [u8;N] in a Progress struct (no heap_alloc_sided/defrag). func_800DAA34 has a missing return (UB in C) - port as returning the buffer; func_800DAA8C is not buggy: length is the size of the whole buffer in words including the count (the only caller passes 2 for 7 bits). The byte-array helpers and BitFieldBuffer are ported as bit_array_* and BitFieldBuffer in bt_core::collections."
 open_questions = "func_800DA130 calls _gldbDll_entrypoint_2/1 every 1024/2048 frames and on block init; gldb's role (validation/anti-tamper checksum of flag blocks?) is unknown. D_8011B994=0x6C9 is a single flag cleared by func_800D9FFC (reset-on-something list)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress"

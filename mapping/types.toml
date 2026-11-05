@@ -2407,61 +2407,6 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "FreeListSlot"
-module = "bt_core::collections"
-kind = "struct"
-size = "unknown"
-origin = ["include/freelist.h:FreeListElement"]
-source = "decomp"
-confidence = "medium"
-summary = "One slot of a free-list pool: a 16-bit link to the next free slot, followed by the element payload. While a slot is free its link forms the chain; once allocated, the first two bytes belong to the payload. Slot 0 is the chain head and never holds data. Slots are addressed by byte offset (index times the pool's element size), not by C array indexing. Evidence: Usages in the freelist TU (allocation, erase and alive checks walk the chain through next_free) and in the pool users (model anim textures, occlusion probes, music track requests, scratch and model instance pools). The freelist TU is mapped in the dossier to be replaced by a std collection in the port, so this record may not need its own Rust type. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "next_free"
-meaning = "Index of the next free slot in the chain. Zero ends the chain; slot 0 is the head."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x02
-name = "payload"
-meaning = "Start of the element's own data; the size is the pool's element size minus the link."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
-name = "FreeListPool"
-module = "bt_core::collections"
-kind = "struct"
-size = "unknown"
-origin = ["include/freelist.h:FreeList"]
-source = "decomp"
-confidence = "medium"
-summary = "A pool of fixed-size slots handed out by index: a four-byte header with the slot stride and the capacity, followed by the slots. Slot 0 is reserved as the free-chain head, so the capacity includes it. Allocation takes the first free slot and grows the pool by ten slots when it runs out. Users keep indices rather than pointers, because the pool may move when it grows. Evidence: Usages in model_anim_textures (block list of seven entries), zbuffer_occlusion_probe (created with four probes, handles returned as indices), music_track_manager (per-owner volume requests), and scratch_buffers_and_model_vtx_instances (model instance pool). Module bt_core::collections confirmed by the freelist TU. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "element_size"
-meaning = "Byte stride of each slot, stored as a signed 16-bit value."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x02
-name = "capacity"
-meaning = "Number of slots including the reserved head slot 0. Allocation grows it by ten."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x04
-name = "slots"
-meaning = "Start of the slot array; slot i begins at i times element_size bytes from here."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
 name = "OptionMenuState"
 module = "bt_game::subsystems::ui::option_menu"
 kind = "struct"
@@ -6395,3 +6340,255 @@ rust_type = "[RumbleChannel; 4]"
 meaning = "the four rumble channels, one per controller port"
 confidence = "high"
 evidence = "core1/1E2F380.c; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_core::collections (ported, P3)
+#
+# Replaces the agent-pass entries FreeListSlot and FreeListPool (same names,
+# same origins); GrowableArray stays as it was: it has no Rust type, because
+# core2/vector.c is replaced by Vec<T> (module doc of bt_core::collections).
+
+[[type]]
+name = "LinkNode"
+module = "bt_core::collections"
+kind = "struct"
+size = 0x8
+origin = ["src/core1/1E38970.c:TTLink"]
+aliases = [
+  "src/core1/1E38AA0.c:TTLink", "src/core1/1E3DEF0.c:TTLink",
+  "src/core1/1E36640.c:TTLinkS", "src/core1/1E39CE0.c:TTLinkQ",
+]
+aliases_note = "The same two pointers, defined again in each audio TU that embeds a node (the voice allocator, the sound player, the sequence player, the event queue). In the original a node is embedded in a larger audio structure and points to other nodes; in Rust the nodes of one list live in a slice and a link is the index of a node (`Option<usize>`)."
+source = "decomp"
+confidence = "high"
+summary = "A node of the audio library's intrusive doubly linked list (libultra's ALLink): the next and the previous node, or null. Inserting after a node and removing a node are the two operations of core1/1E38970.c; callers keep their own head nodes."
+
+[[type.field]]
+offset = 0x0
+name = "next"
+c_name = "next"
+c_type = "struct TTLink_s *"
+rust_type = "Option<usize>"
+meaning = "the node after this one, or none at the end of the list"
+confidence = "high"
+evidence = "core1/1E38970.c func_80020E40 and func_80020E74; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "prev"
+c_name = "prev"
+c_type = "struct TTLink_s *"
+rust_type = "Option<usize>"
+meaning = "the node before this one, or none at the start of the list"
+confidence = "high"
+evidence = "core1/1E38970.c func_80020E40 and func_80020E74; compared against the original in the runner"
+
+[[type]]
+name = "FreeListSlot"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["include/freelist.h:FreeListElement"]
+source = "decomp"
+confidence = "high"
+summary = "One slot of a free-list pool: a 16-bit link to the next free slot, and the element. In the original the link occupies the first two bytes of the element and is only valid while the slot is free; in Rust it is a field next to the payload (`FreeListSlot<T>`), so a freed element keeps its old payload. Slot 0 is the head of the chain and never holds an element."
+fields_note = "In the original the element is element_size bytes and starts at the link; the Rust slot is the link plus a payload of type T."
+
+[[type.field]]
+offset = 0x0
+name = "next_free"
+c_name = "next_free"
+c_type = "s16"
+rust_type = "i16"
+meaning = "index of the next free slot; 0 ends the chain"
+confidence = "high"
+evidence = "core2/freelist.c freelist_clear, freelist_erase, freelist_is_element_alive, freelist_used_count; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0
+name = "value"
+c_name = "data"
+c_type = "u8[]"
+rust_type = "T"
+meaning = "the element, element_size bytes in the original (the first two bytes overlay the link while the slot is free)"
+confidence = "high"
+evidence = "core2/freelist.c freelist_at; the layout of include/freelist.h"
+
+[[type]]
+name = "FreeListPool"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["include/freelist.h:FreeList"]
+source = "decomp"
+confidence = "high"
+summary = "A pool of slots addressed by a stable index. Slot 0 is the head of the chain of free slots, so the capacity includes it and usable indices start at 1. An allocation takes the slot the head points to (growing the pool by 10 slots when the chain is empty); an erase puts the slot at the front of the chain, so the last erased slot is handed out next. In Rust the header disappears: the slot size is the size of T and the capacity is the length of the `Vec` of slots (`FreeListPool<T>`)."
+fields_note = "The C header is {s16 element_size, s16 capacity} followed by the slots; the heap block holds both. The deferred functions (freelist_new, freelist_next, freelist_free) create, grow and free it."
+
+[[type.field]]
+offset = 0x0
+name = "element_size"
+c_name = "element_size"
+c_type = "s16"
+rust_type = "size_of::<T>() (no field)"
+meaning = "bytes per slot, the stride of the slots"
+confidence = "high"
+evidence = "core2/freelist.c freelist_at, freelist_clear; the specification fixes it to 6"
+
+[[type.field]]
+offset = 0x2
+name = "capacity"
+c_name = "capacity"
+c_type = "s16"
+rust_type = "slots.len()"
+meaning = "number of slots, the head included"
+confidence = "high"
+evidence = "core2/freelist.c freelist_capacity, freelist_used_count; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "slots"
+c_name = "data"
+c_type = "FreeListElement[]"
+rust_type = "Vec<FreeListSlot<T>>"
+meaning = "the slots, head first; slot i starts i * element_size bytes after the header"
+confidence = "high"
+evidence = "core2/freelist.c; compared against the original in the runner"
+
+[[type]]
+name = "RunPool"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1E8D2C0.c:LocalHeap"]
+aliases = ["src/core2/1E8D2C0.c:BlockLink"]
+aliases_note = "LocalHeap is the header seen as three halfwords (element size, capacity, free head); BlockLink is its first two halfwords. Other TUs have 6-byte structs of the same shape (group 1E64F00.c:LocalEntry); they are not views of this pool."
+source = "decomp"
+confidence = "high"
+summary = "A block of fixed-size elements shared by many variable-length runs, one pool per owner. Element 0 is the head of the list of free runs. A free run begins with a link (next free run, size) in its first element; the free runs are kept in increasing order and merged when elements are returned. A run in use is owned by a handle (start, count). The Rust type keeps the element bytes in a `Vec<u8>` with the links written into them, because the pool moves runs with a word copy and keeps the links inside the elements."
+fields_note = "Header: s16 element_size, s16 capacity, then capacity elements. The first four bytes of element 0 are the head link, so the free list head is the halfword at byte 4. Element sizes are multiples of four. Creating the pool, growing and shrinking its tail, and freeing it are deferred."
+
+[[type.field]]
+offset = 0x0
+name = "element_size"
+c_name = "element_size"
+c_type = "s16"
+rust_type = "i16"
+meaning = "bytes per element (a multiple of four, at least four)"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B39D0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "capacity"
+c_name = "capacity"
+c_type = "s16"
+rust_type = "i16"
+meaning = "number of elements, the head included"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B39E8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "elements"
+c_name = "free_head"
+c_type = "s16 (then the elements)"
+rust_type = "Vec<u8>"
+meaning = "the element storage; its first halfword is the head of the free list (func_800B4374 returns it), the next one is the head's size, always 0"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B39E8, func_800B4374; compared against the original in the runner"
+
+[[type]]
+name = "RunLink"
+module = "bt_core::collections"
+kind = "struct"
+size = 0x4
+origin = ["src/core2/1E8D2C0.c:LocalBlock"]
+aliases = ["src/core2/1E8D2C0.c:OSIoMesgHdr"]
+aliases_note = "OSIoMesgHdr is the decompiler's type for the same link in func_800B3A40 (next, size, and a pointer field after them that the function never touches); it is not libultra's message header."
+source = "decomp"
+confidence = "high"
+summary = "The header of a free run of a run pool, written into the first four bytes of the run's first element: the index of the next free run and the number of elements in this run."
+
+[[type.field]]
+offset = 0x0
+name = "next"
+c_name = "next"
+c_type = "s16"
+rust_type = "i16"
+meaning = "index of the next free run (above this one), or 0 at the end of the list"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B3A40, func_800B3B08; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "size"
+c_name = "size"
+c_type = "s16"
+rust_type = "i16"
+meaning = "number of elements in the run"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B3A40, func_800B3B8C; compared against the original in the runner"
+
+[[type]]
+name = "RunHandle"
+module = "bt_core::collections"
+kind = "struct"
+size = 0x4
+origin = ["src/core2/1E8D2C0.c:LocalHandle"]
+aliases = ["src/core2/1E8D2C0.c:local_9"]
+aliases_note = "Both are the same two halfwords; the callers embed the handle in their own structures (a cube, a bound group) and pass its address."
+source = "decomp"
+confidence = "high"
+summary = "The place of one run of elements of a run pool: the index of its first element and its length. A start of 0 is the empty handle."
+
+[[type.field]]
+offset = 0x0
+name = "start"
+c_name = "start"
+c_type = "s16"
+rust_type = "i16"
+meaning = "index of the first element, or 0 for an empty run"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B4134, func_800B4290, func_800B42A0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "count"
+c_name = "count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "number of elements in the run"
+confidence = "high"
+evidence = "core2/1E8D2C0.c func_800B4134, func_800B4290; compared against the original in the runner"
+
+[[type]]
+name = "BitFieldBuffer"
+module = "bt_core::collections"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1EB3750.c:BitFieldBuffer"]
+source = "decomp"
+confidence = "high"
+summary = "A bit count followed by the words that hold the bits (bit i is bit i % 32 of word i / 32). The only user, the trigger-type set of the timers in core2/1EA78C0.c, keeps it in a static buffer of two words (the count and one word of bits). The Rust type owns the words in a `Vec<u32>`."
+fields_note = "The C type has a flexible array of words; its size depends on the bit count (func_800DAA34, deferred, allocates (num_bits + 31) / 32 words)."
+
+[[type.field]]
+offset = 0x0
+name = "num_bits"
+c_name = "num_bits"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of bits that the fill touches"
+confidence = "high"
+evidence = "core2/1EB3750.c func_800DAA8C, func_800DAB8C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "words"
+c_name = "words"
+c_type = "u32[]"
+rust_type = "Vec<u32>"
+meaning = "the words of bits"
+confidence = "high"
+evidence = "core2/1EB3750.c func_800DAAF8, func_800DAB54; compared against the original in the runner"
