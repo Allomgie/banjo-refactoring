@@ -41,7 +41,7 @@
 //! then `func_80013788` (the cosine), and `func_800137AC` (**returns the
 //! cosine**) then `func_800137C4` (the sine), each pair left in two global
 //! words by the first call. The port takes both from one
-//! [`SinCos`] ([`sin_cos_degrees`]), as the trig port documents. The C's
+//! [`SinCos`](crate::math::trig::SinCos) ([`sin_cos_degrees`]), as the trig port documents. The C's
 //! local names are swapped in the functions that start with the second pair
 //! (`func_800EF7B0`, `func_800EF8BC`, `func_800EF934`, `func_800EF9A8` and
 //! `func_800EFD60`: a variable called `sine` holds the cosine): the port names
@@ -51,7 +51,7 @@
 //! The original also leaves the last pair in the two global words after each
 //! of these functions. The port has no such words; the callers always read
 //! the cosine or the sine from a call straight after the sine function (the
-//! trig port assumes the same, [A] of its report).
+//! trig port assumes the same, \[A\] of its report).
 //!
 //! # Equivalence decisions
 //!

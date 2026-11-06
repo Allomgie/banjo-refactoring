@@ -85,7 +85,7 @@
 //! [`sin_cos_radians`] and [`sin_cos_degrees`] return both values as a
 //! [`SinCos`], and a caller reads the field it needs. The same words are
 //! written by [`tan_degrees`] (it calls the shared routine); no caller reads
-//! them after a tangent, which the port assumes (porting report, [A]). The
+//! them after a tangent, which the port assumes (porting report, \[A\]). The
 //! words start at 1.0 and 0.0 in the original's data (the cosine and sine of
 //! zero); the port has no initial value because nothing reads them before a
 //! call.
@@ -110,7 +110,7 @@
 //!   arguments when the scaled argument is 0 as well as when it is below 0.
 //!   An argument of magnitude below 2^-18 therefore gives minus its
 //!   magnitude (about), whatever its sign, and -0.0 for zero, where a test
-//!   for non-negative would give the right sign. Kept (porting report, [G]).
+//!   for non-negative would give the right sign. Kept (porting report, \[G\]).
 
 use std::fmt;
 use std::sync::OnceLock;
