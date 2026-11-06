@@ -64,17 +64,17 @@ module = "bt_input::controller"
 tu = "core1/1E2D890.c"
 functions = ["func_800165F0", "func_8001662C", "func_800166DC", "func_80016734", "func_80016810", "func_80016BDC"]
 waits_for = []
-waits_for_step = ["the platform interface for pads (D-13): reading the pads, the SI lock and the joy thread"]
+waits_for_step = ["wave 1c: record as replaced by the pad snapshot of bt_platform (ARCHITECTURE D-19, decided 2026-11-06); a function that game code calls keeps its name in bt_input"]
 where = "libultra (osCont*, osSetEventMesg, threads) and bt_platform::os (func_80016934 SI lock, func_80014DC4, func_8001DCB0)"
 wave = 1
-reason = "Thread and SI glue around the pad reads; in the port the joy thread, the SI events and the SI lock become the platform backend (mapping rust_notes), whose interface is not decided yet (pilot P2, 2026-11-04)."
+reason = "Thread and SI glue around the pad reads; in the port the joy thread, the SI events and the SI lock become the platform backend (mapping rust_notes); the interface is decided as D-19 (pilot P2, 2026-11-04; 2026-11-06)."
 
 [[deferred]]
 module = "bt_input::controller"
 tu = "core1/1E2F380.c"
 functions = ["func_80017FC0", "func_80018028", "func_80018090", "func_80018108", "func_8001817C", "func_800184E8", "func_80018634"]
 waits_for = []
-waits_for_step = ["the platform interface for rumble (D-13): motor access, the SI lock and the motor thread"]
+waits_for_step = ["wave 1c: record as replaced by the rumble commands that bt_platform carries out (ARCHITECTURE D-19, decided 2026-11-06); a function that game code calls keeps its name in bt_input"]
 where = "libultra (__osMotorAccess, osMotorInit, osPfsInit, threads) and bt_platform (func_80016934 SI lock, func_80016928, func_80014F64 VI events, func_8001DCB0)"
 wave = 1
-reason = "Motor access, its thread and its start-up; in the port they become a rumble backend and a per-frame tick (mapping rust_notes), whose interface is not decided yet (pilot P2, 2026-11-04)."
+reason = "Motor access, its thread and its start-up; in the port they become a rumble backend and a per-frame tick (mapping rust_notes); the interface is decided as D-19 (pilot P2, 2026-11-04; 2026-11-06)."

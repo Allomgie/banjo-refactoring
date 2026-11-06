@@ -14,12 +14,41 @@
 //!   `func_80018704`, `func_800187B4`, `func_800187E8` and `func_80018820`.
 //!   The music part of the TU belongs to `bt_audio::music`.
 //!
-//! The other 18 functions of the module wait for callees that are not ported
-//! (the frame time, the demo playback, the session queries, the timed-callback
-//! queue) or for the platform interface of pads and rumble; they are recorded
-//! in `mapping/deferred.toml`. They are the per-frame update that fills the
-//! counters, the joy thread and the SI events, the stick angle, and the motor
-//! start-up, access and thread.
+//! The other 18 functions of the module are recorded in
+//! `mapping/deferred.toml`. Five wait for callees that are not ported yet (the
+//! frame time, the demo playback, the session queries, the timed-callback
+//! queue, the angle helper): the per-frame update that fills the counters, the
+//! stick angle, the rumble update and the two rumble envelopes. The other 13
+//! are the OS glue around the pads and the motors (the joy thread and its SI
+//! events, the motor start-up, access and thread), which the platform layer
+//! replaces; see the platform interface below.
+//!
+//! # Platform interface
+//!
+//! The pads and the rumble motors are hardware, and `bt_input` does not touch
+//! them (ARCHITECTURE D-19, R-3.3). The interface has two directions:
+//!
+//! - **Pads in.** Once per frame `bt_platform` reads the pads and passes a
+//!   snapshot: per pad whether it answered, its button mask and its raw
+//!   stick. The per-frame update (`func_8001608C`) takes the snapshot where
+//!   the original reads the controllers through libultra under the SI lock.
+//!   Everything after the read stays here: the hold counters, the edges, the
+//!   stick normalisation and [`InputState`] as a whole. The oracle test runs
+//!   the original update with stubs for the libultra calls, whose results are
+//!   the snapshot.
+//! - **Rumble out.** [`Rumble`] decides when a motor runs: the requests, the
+//!   replacement of a running effect and, once ported, the envelopes. Where
+//!   the original switches a motor through `__osMotorAccess` on its motor
+//!   thread, the port returns a rumble command per channel (start or stop),
+//!   which `bt_platform` carries out.
+//! - **Not ported.** The OS glue: the joy thread and its SI events
+//!   (`func_800165F0`, `func_8001662C`, `func_800166DC`, `func_80016734`,
+//!   `func_80016810`, `func_80016BDC`), the motor start-up, access and thread
+//!   (`func_80017FC0`, `func_80018028`, `func_80018090`, `func_80018108`,
+//!   `func_8001817C`, `func_800184E8`, `func_80018634`), and the SI lock. When
+//!   they are taken up (wave 1c), the mapping records them as replaced by the
+//!   platform. A glue function that game code calls directly keeps its name
+//!   here, as a function that returns the matching rumble command.
 //!
 //! # State
 //!

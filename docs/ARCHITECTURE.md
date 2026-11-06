@@ -73,7 +73,7 @@ graph BT
     game --> gcore
     platform[bt_platform] -. implements traits of .-> render
     platform -. implements traits of .-> audio
-    platform -. implements traits of .-> input
+    platform -. pad snapshots in, rumble commands out .-> input
     platform -. implements traits of .-> rom
     exe[bt_main executable] --> game
     exe --> platform
@@ -83,6 +83,14 @@ The platform layer reads the ROM file from disk. `bt_rom` defines a trait for
 that (for example `RomSource`), so `bt_rom` stays free of file-system code and
 testable ([R-1.3](RULES.md#1-legal-boundary-the-rom),
 [R-3.3](RULES.md#3-architecture)).
+
+Input goes the other way round ([D-19](#decision-log)). `bt_input` does not
+call the hardware: once per frame `bt_platform` reads the pads and passes
+`bt_input` a snapshot (per pad whether it answered, its buttons and its raw
+stick), and the rumble logic in `bt_input` returns rumble commands per
+channel, which `bt_platform` carries out on the motors. The OS glue of the
+original around both (the joy and motor threads, their SI events, the SI
+lock, `osCont*`, `__osMotorAccess`) is not ported (§5).
 
 | Crate | Role | Core TUs | Core functions | Overlay TUs | Overlay functions |
 |---|---|---:|---:|---:|---:|
@@ -165,7 +173,7 @@ without numbers are expected to be filled by the overlays.
 ```text
 bt_core
 ├── math            20 / 254   vectors, matrices, matrix stack, angles, quaternions, geometry, splines (pure), RNG
-├── memory          10 /  68   heap, handle tables, defrag (mostly dropped, see §5)
+├── memory          10 /  68   heap, handle tables, defrag (replaced by Rust ownership, D-20, §5)
 ├── collections      5 /  59   Rare's vector, freelist, run pool, bitfields → Vec / slab
 ├── time             6 /  40   frame timing, delta time, countdowns
 └── util             2 /  18   printing, formatting, small helpers
@@ -730,6 +738,8 @@ recorded in the mapping, but have no Rust target or become trivial:
 |---|---|---|
 | Overlay loading, relocation, syscall trampolines | `core2/overlays.c`, assembly `1E5B6F0`, `overlay_syscalls` | Static linking (R-3.6) |
 | Heap defragmentation and pointer fix-ups | `defrag.c`, `tidy.c`, `1E32FE0`, `1E80A70` (`do_tidy`), `1E8DC70`, and a `*_defrag` function in about 40 TUs | Rust allocations do not move. Every `x = defrag(x)` disappears |
+| The heap allocator and its handle tables | `heap.c` (alloc, realloc, free, the block list and free list), `1E33860` (block search), `1E36310` (heap bounds), `1E32FE0` (movable handles) | Rust owns the memory ([D-20](#decision-log)): callers use `Box` and `Vec`, and a handle becomes a plain reference or index. The module doc of each caller gives the equivalence. A heap query whose answer the game reads (free space, fragmentation) gets a fixed answer, listed in DEVIATIONS.md. The oracle tests of the callers use the runner's served heap (I11), so the allocator is not needed to verify them |
+| OS glue of the pads and the rumble motors | `core1/1E2D890` (joy thread, SI events), `core1/1E2F380` (motor thread, start-up, `__osMotorAccess`), the SI lock | The platform reads the pads and drives the motors ([D-19](#decision-log), §2). A function of that glue that game code calls keeps its name in `bt_input`, as a function that emits the matching rumble command |
 | Memory-pressure handling | `1E83680`, part of `1E837B0` | No 4 MB limit. May return as an optional cache budget |
 | Decompression copies | `boot/1140.c` is a byte copy of `core1/1E33CF0`; `core2/1EF01E0` is a third inflate | One implementation in `bt_rom::compression` |
 | Double buffering of vertex sets, dcache writebacks, fill-rect z-clears | map model, sky, reflection | Backend concerns |
@@ -909,3 +919,5 @@ How the port shows that it behaves like the original is described in
 | D-16 | 2026-11-04 | The MIPS runner (B-1) runs the original functions on Unicorn 2.1.5 and corrects what Unicorn gets wrong against the VR4300 (B-7). It lives in its own repository `mips-runner` next to the port, with the adapters and the oracle tests (`port_tests`), and depends on the port crates by path; the port repository keeps the harness specifications (`verification/specs/`) and needs no build or ROM for its own tests. Unicorn is GPL-2.0, so keeping it out of the port repository keeps the port's licence free of it (VERIFICATION.md §3) | accepted |
 | D-17 | 2026-11-05 | The porting pipeline, decided after the pilot (stage P: `bt_core::math::scalar`, `bt_input::controller`, `bt_core::collections`, 88 functions compared without a mismatch). **Per module:** the coordinator (Claude, Opus) analyses the dependencies, writes the dossier and the spec skeleton, and briefs one porter agent (Sonnet) from a fixed template that points into the porting guide. The porter ports, fills the spec, writes the adapter and the oracle test, runs a mutation check without a limit on the number of changes, and reports. The coordinator reviews first and the author second; only the coordinator commits, only the author pushes. Functions that cannot be ported yet go to `mapping/deferred.toml`; findings go to DEVIATIONS (G), DECOMP_NOTES (D) and the TUs' open questions (Q). **In parallel:** several porters at once, each in its own git worktrees of both repositories with its own build directory, a limit on build jobs and a time limit on every command. Porters do not edit the shared registers (mapping, deferred register, type catalogue, DEVIATIONS, DECOMP_NOTES, the runner's module list and dependencies) but write fragments, which the coordinator applies one module at a time with the full gate. Porters do not change the runner and do not fuzz; a missing runner feature stops the porter at that function and is built by the coordinator. Start with two porters and measure. **Runner work found on the way:** block state globals (I10), scalar state by size and range, the served heap (I11), and store tracking in the instruction hook (I12), which made the oracle about twenty times faster (VERIFICATION.md §3). **Cost in the pilot** (porter only): about 17,000 tokens and 20 minutes of agent time per function, rising with the state a module touches | accepted |
 | D-18 | 2026-11-05 | An immutable table from the ROM that code of every layer reads, such as the sine table of the angle helpers (core1/1E2B200: 2,048 values over a full period that sin() does not reproduce bit for bit) and the arcsine index next to it (1,792 bytes), is one documented global per table, set once at start-up from the user's ROM and never changed. Reading it before it is set is a panic. It is not passed through every call: the values are game data that never change, so a single read-only instance is the clean and the fast form (R-4.1, R-1.10, D-11). The loader (bt_rom) sets it at start-up; the oracle tests set it from the developer's build. Tables that change, or that only one module reads, stay fields of that module's state | accepted |
+| D-19 | 2026-11-06 | The interface between `bt_input` and the platform: once per frame `bt_platform` reads the pads and passes `bt_input` a snapshot (per pad whether it answered, its buttons, its raw stick); the per-frame update of the controller takes it where the original reads the pads through libultra, and everything after the read (hold counters, edges, stick normalisation, the rumble decisions) stays in `bt_input` and is compared against the original, with stubs for the libultra calls. The rumble logic returns commands per channel (start, stop), which the platform carries out. The OS glue around the pads and the motors (threads, SI events, SI lock, `osCont*`, `__osMotorAccess`) is not ported; a glue function that game code calls keeps its name in `bt_input` and emits the matching command. `bt_input` stays free of hardware access (§2, §5, R-3.3) | accepted |
+| D-20 | 2026-11-06 | The original heap is replaced, not ported: the allocator (`heap.c`), its search helpers and the movable-handle table give way to Rust ownership (`Box`, `Vec`, plain references or indices), as `core2/vector.c` gave way to `Vec<T>`; defragmentation was already dropped (§5). The callers' module docs give the equivalence. A heap query whose answer the game reads (free space, fragmentation, the out-of-memory eviction) gets a fixed answer, each listed in DEVIATIONS.md. The callers are verified with the runner's served heap (I11) | accepted |

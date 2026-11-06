@@ -317,7 +317,14 @@ when mods should be able to add variants
 Only mechanisms that nothing in the port can observe: anti-tamper obfuscation
 of storage, heap side-hopping, defragmentation, overlay residency
 ([R-3.6](RULES.md#3-architecture),
-[ARCHITECTURE §5](ARCHITECTURE.md#5-what-is-not-ported)). The module doc states
+[ARCHITECTURE §5](ARCHITECTURE.md#5-what-is-not-ported)). The heap allocator
+itself is replaced by Rust ownership
+([D-20](ARCHITECTURE.md#decision-log)): a caller of `heap_alloc` holds a
+`Box` or a `Vec`, a handle of the movable-handle table becomes a plain
+reference or index, and a heap query whose answer the game reads gets a
+fixed answer, listed in DEVIATIONS.md. The OS glue around the pads and the
+rumble motors is replaced by the platform layer
+([D-19](ARCHITECTURE.md#decision-log)). The module doc states
 the argument, for example "no other TU reads the raw storage", and the report
 lists it as an assumption (category A) until it is checked.
 
