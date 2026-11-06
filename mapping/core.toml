@@ -4979,11 +4979,10 @@ summary = "3D geometry helpers on top of the vec3 library: vec3 lerp, point-in-A
 confidence = "high"
 evidence = "Pure math on f32[3]: only callees are vec helpers in 1EC8070 and sqrtf, with no globals. The functions are used by collision/physics code (1EE5DF0 uses 7 of them, 1EADCF0 uses the closest-point-on-triangle func_800F0410/func_800F0524), by the mesh animator (1EC6180 uses the lerp func_800EFE50) and by overlays/ch/bubbleelevator.c and overlays/ch/heggy.c."
 merge_with = ["core2/1EC8070.c"]
-rust_notes = "Pure functions that port directly. Return counts (0/1/2 roots) become Option/arrays. Some prototypes use s32 for pointer params (K&R style), so treat them as &Vec3. The 0.01 epsilon for degenerate segments must be preserved for identical collision behaviour."
-open_questions = "func_800F0C68 normalises param_1 and returns p2/sqrt(p2^2+p3^2), discarding the vector arguments' result. It may be an incompletely matched decomp, so check against the asm/BK when porting."
-status = "planned"
+rust_notes = "Ported in bt_core::math::geometry: all 19 functions (reports/porting/bt_core/math/geometry.md), each compared against the original in the runner, without a mismatch. Vectors are Vec3 (IntVec3 for func_800F0130, whose local struct V_F0130 is that triple), a triangle is &[Vec3; 3]; the s32 pointer parameters of several prototypes are vectors. The 0.01 epsilon of the degenerate line and segment is kept. func_800F05F8 returns Option<RayCircleHits> for its 0, 1 or 2 roots. func_800F0734 has two entries because three of its four callers pass one array for both outputs, which changes the result (segment_cylinder_intersection and segment_cylinder_intersection_shared_output). func_800F0BD0 calls the zero test without an argument in the C and tests its first parameter; func_800F0C68 is complete (it normalises its second parameter in place and returns x / sqrt(x*x + y*y); its first parameter is never read); func_800F059C is a copy of func_800EFDE8 and is merged into vec3::reflect, which carries both names; func_800F0524 returns nothing."
+open_questions = "B-10: with operands just above the smallest normal float, 13 of the 19 functions differ from the console (it flushes subnormal results, the host does not); judged unreachable or latent through the callers except possibly the lerp func_800EFE50 (44 callers, not all traced), see reports/porting/bt_core/math/geometry.md and DEVIATIONS section 5. Three of the four callers of func_800F0734 pass one array for both outputs, so only the exit point decides the hit (DEVIATIONS section 1). func_800F0AA4 counts collinear segments as crossing even when they are apart; whether a caller (overlays/ch/door.c) can pass exactly collinear segments was not checked."
+status = "verified"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math"

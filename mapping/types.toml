@@ -6781,3 +6781,41 @@ rust_type = "f32"
 meaning = "abs(arcsin(XZ length)) in degrees; for a unit vector the angle between it and the Y axis"
 confidence = "high"
 evidence = "core2/1ECB0F0.c func_800F1988 (the callers overlays/bs/drone/slide.c name the output slope_angle); compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_core::math::geometry (ported, wave 1b)
+# core2/1EC9740.c (ml_geometry). The functions take Vec3 (and IntVec3 for
+# func_800F0130, whose local struct V_F0130 is that triple, class "shared" in
+# types_local.toml) and a triangle is three Vec3 (nine floats in the C); the
+# one type of the module is the result of func_800F05F8.
+
+[[type]]
+name = "RayCircleHits"
+module = "bt_core::math"
+kind = "enum"
+size = 0x8
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "The roots of func_800F05F8 (a ray against a circle in the XZ plane): the original stores up to two ray parameters through its out_t pointer (an f32[2]) and returns how many, 0, 1 or 2. The port returns Option<RayCircleHits>, None for no root; the type is a Rust enum, One(first) for a double root (the ray touches the circle) and Two(first, second) for a crossing, so the count is the variant and the values are the two floats of out_t. For a nonzero direction first is not smaller than second."
+fields_note = "The two fields are the two floats of the f32[2] the caller passes; the original writes out_t[0] for one or two roots and out_t[1] for two only, and leaves the other slot as it was."
+
+[[type.field]]
+offset = 0x0
+name = "first"
+c_name = "out_t[0]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the ray parameter (root - b) / 2a, with b the linear coefficient, root the square root of the discriminant and a the squared horizontal length of the direction"
+confidence = "high"
+evidence = "core2/1EC9740.c func_800F05F8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "second"
+c_name = "out_t[1]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the other ray parameter, -(b + root) / 2a; only present when the discriminant is positive"
+confidence = "high"
+evidence = "core2/1EC9740.c func_800F05F8; compared against the original in the runner"

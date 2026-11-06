@@ -1,0 +1,343 @@
+# Harness specification for bt_core::math::geometry (docs/VERIFICATION.md §4).
+#
+# All 19 functions of core2/1EC9740.c (ml_geometry), plus a second entry of
+# func_800F0734 for the way three of its callers use it. Ranges and special
+# values come from the decompiled C and its callers (R-7.3); no ROM data is
+# written here (R-1.1).
+#
+# The unit has no globals, so there are no [[state]] and no [[rom]] words: a
+# case is the inputs alone. The sine table is not needed (no angle function).
+#
+# Callees (R-7.4). Every function runs the rest of its TU for real
+# (callees = "tu"). The code outside the TU is the vector library ml_vec3
+# (core2/1EC8070.c, ported in bt_core::math::vec3) and libultra's sqrtf; it
+# runs for real on both sides and is named per function in `allow`, including
+# what the TU functions called in turn need (func_800F0410 runs
+# func_800F0274, and so on).
+#
+# Arrays. A vector is f32[3], a triangle f32[9] (three vertices one after the
+# other, as the C walks them with tri + 3 and tri + 6). Several prototypes
+# declare the pointers s32 (func_800EFFB4's siblings, func_800F0008,
+# func_800F0064, func_800F018C, func_800F03AC, func_800F0524, func_800F0BD0,
+# func_800F0C68, func_800F0CB4): they are pointers to f32[3] and the
+# specification gives them the real type. func_800F0130 is the integer
+# version, i32[3]. The coordinates are those of the game's world; the
+# functions are scale-free, so the ranges are a few hundred to a thousand
+# units (the callers pass actor and player positions, a few thousand at the
+# most) and the shapes are of a size to be hit and missed by random draws:
+# radii up to 1,500 against positions within 1,000.
+#
+# Special values. The cases are the combinations of the special values of all
+# inputs, then `cases` random draws, but the combinations run only if every
+# input has special values, so the output arrays carry one (0.0). An array
+# takes one special value in all its elements, so a vector of 0, 1 or -0
+# appears as a whole: a degenerate segment, a point on a boundary (the strict
+# and inclusive comparisons), a zero normal. Mixed vectors come from the
+# random draws and from the explicit cases of the oracle test
+# (port_tests/tests/geometry.rs), which also holds the values the draws
+# cannot reach: points exactly on a boundary, the epsilon 0.01 of the
+# degenerate line and segment, exact ties between the three edges of the
+# triangle, the tangent of a ray and a circle, and the two calls of
+# func_800F0734 that pass one array for both outputs.
+#
+# Outputs. The output arrays (`out`, `dst`, `out_t`, `out_enter`,
+# `out_exit`) have range "any": their contents before the call are random
+# bits (also NaN), so that a case in which a function leaves an output
+# untouched (the early returns; `out_t[1]` for one root) compares the bytes
+# the original did not write. The harness compares every array after the call.
+#
+# Returns the C drops. func_800EFED0 has no `return` and leaves its flag in
+# $v0 (the build does: `inside` is kept in $v0 throughout), so it is declared
+# `s32` and compared. func_800F0524 is declared `int` and has no `return`; its
+# last call returns void, $v0 is a leftover and the callers ignore it, so the
+# specification declares no return value and the port returns nothing.
+#
+# Float-to-int traps: there are no float-to-int conversions in the unit.
+# Invalid operations (B-7): the tests that compare with a NaN, and 0 / 0 in
+# func_800F0BD0 and func_800F0C68, would stop the game; the ranges keep them
+# out (see the notes of those functions).
+#
+# B-10: see the `b10` fields.
+
+module = "bt_core::math::geometry"
+tu = "core2/1EC9740.c"
+# Confirmed `pure` (R-6.5): the TU defines no global and no function reads or
+# writes memory other than through its own arguments.
+verification = "pure"
+callees = "tu"
+cases = 1500
+
+# A vertex-and-height output of func_800F0734 for the entries that share one
+# array between the two outputs (see the second entry of func_800F0734).
+[[layout]]
+name = "HitPoint"
+size = 12
+fields = [
+  { offset = 0, type = "f32", range = "any" },
+  { offset = 4, type = "f32", range = "any" },
+  { offset = 8, type = "f32", range = "any" },
+]
+
+[[function]]
+original = "func_800EFE50"
+rust = "lerp"
+b10 = "Diverges when an operand is just above the smallest normal float (about 1.2e-38): a difference of two such points or the product of t with it is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 114 of 2,076 cases differ; with them off none, and every differing case holds such a value. Unknown: 44 TUs call it; the mesh animator passes a fraction of an animation, the others positions and blend fractions that were not all traced, and a fraction that decays towards zero could reach the range."
+inputs = [
+  { name = "dst", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "start", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, 1.0] },
+  { name = "end", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, 1.0] },
+  { name = "t", type = "f32", range = [-2.0, 3.0], special = [0.0, 1.0, 0.5] },
+]
+notes = "Callers: 44 TUs, among them the mesh animator (core2/1EC6180.c, t in 0..1) and many actors (positions of the world). The destination is a separate array in the harness; some callers pass a source as the destination, which the component-wise reads make equivalent (module documentation). The implicit-int return is void."
+
+[[function]]
+original = "func_800EFED0"
+rust = "is_point_in_box"
+returns = "i32"
+inputs = [
+  { name = "box_min", type = "f32[3]", range = [-100.0, 10.0], special = [0.0, -0.0, 1.0] },
+  { name = "box_max", type = "f32[3]", range = [-10.0, 100.0], special = [0.0, -0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-110.0, 110.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Callers: core2/1E72180.c, overlays/ch/factory/empspell.c, newmumbo.c, timetable.c, gc/mapsects.c (the map sections of the lagoon: the player's position against a box). The result is the flag the build leaves in $v0. The special values are the same for all three arrays, so the points on the faces of the box (strict bounds) occur; the ranges make min < max and a point inside likely."
+
+[[function]]
+original = "func_800EFFB4"
+rust = "is_point_in_sphere"
+returns = "i32"
+allow = ["func_800EEFD4", "func_800EFB24"]
+inputs = [
+  { name = "center", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "radius", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "22 TUs call it with an actor position, a trigger radius and the player's position."
+
+[[function]]
+original = "func_800F0008"
+rust = "spheres_overlap"
+returns = "i32"
+allow = ["func_800EEFD4", "func_800EFB24"]
+inputs = [
+  { name = "center_a", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "radius_a", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+  { name = "center_b", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "radius_b", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+]
+notes = "Callers: core2/1EE5DF0.c, overlays/ch/biggafoot.c, cablespark.c, weldarboss.c, su/coaster/fly.c, su/deflect.c. The prototype is (s32, f32, s32, f32): the floats travel in $a1 and $a3."
+
+[[function]]
+original = "func_800F0064"
+rust = "is_point_in_circle_xz"
+returns = "i32"
+allow = ["func_800EFC7C"]
+inputs = [
+  { name = "center", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "radius", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "20 TUs call it; func_800F0734 calls it for a vertical segment."
+
+[[function]]
+original = "func_800F00A4"
+rust = "is_point_in_cylinder"
+returns = "i32"
+allow = ["func_800EFC7C"]
+b10 = "Diverges when center.y and y_bottom (or y_top) are just above the smallest normal float with opposite signs: their sum is subnormal, which the console flushes to zero and the host keeps, so the comparison with point.y differs (docs/DEVIATIONS.md section 5). With the values on 1 of 11,104 cases differs; with them off none. Unreachable through the callers: the center is a position and the heights are constants or configured extents of an actor."
+inputs = [
+  { name = "center", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "radius", type = "f32", range = [0.0, 1500.0], special = [0.0] },
+  { name = "y_top", type = "f32", range = [-100.0, 1000.0], special = [0.0] },
+  { name = "y_bottom", type = "f32", range = [-1000.0, 100.0], special = [0.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "Callers: core2/1EE5DF0.c, overlays/ch/factory/robot.c, fantasy/athlete.c, wumbawigwam.c, su/baddie/routeDll.c. The heights are offsets from the center's y; the top is normally above the bottom, and the ranges let both orders occur (an empty height range is a miss)."
+
+[[function]]
+original = "func_800F0130"
+rust = "is_point_in_circle_xz_int"
+returns = "i32"
+inputs = [
+  { name = "center", type = "i32[3]", range = "any", special = [0, 1, -1, 46341, 65536, 2147483647, -2147483648] },
+  { name = "radius", type = "i32", range = "any", special = [0, 1, -1, 46341, 65536, 2147483647, -2147483648] },
+  { name = "point", type = "i32[3]", range = "any", special = [0, 1, -1, 46341, 65536, 2147483647, -2147483648] },
+]
+notes = "No caller in the game (decomp dd255b2). The decomp's V_F0130 is the integer triple (x, y, z). The 32-bit products and sum wrap (the special values are the squares that wrap: 46341, 65536, and the extremes)."
+
+[[function]]
+original = "func_800F018C"
+rust = "closest_point_on_line"
+allow = ["func_800EE7F8", "func_800EEAA4", "func_800EEFD4", "func_800EF04C", "func_800EFA20", "func_800EFB24", "sqrtf"]
+b10 = "Diverges when a point or a difference of two points is just above the smallest normal float (about 1.2e-38): a difference, a squared length or a product is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 196 of 2,012 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: positions in world coordinates (a boss launch point, a point of a path); two points that differ by less than 1.2e-38 but not by zero do not occur."
+inputs = [
+  { name = "out", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "line_start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "line_end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "Callers: overlays/ch/digger/boss.c (launch point), overlays/nc/ba/spline.c (projection onto a path). The line is a point when its squared length is below 0.01; the oracle test holds explicit cases on both sides of that."
+
+[[function]]
+original = "func_800F0274"
+rust = "closest_point_on_segment"
+allow = ["func_800EE7F8", "func_800EEAA4", "func_800EEFD4", "func_800EF04C", "func_800EFA20", "func_800EFB24", "sqrtf"]
+b10 = "Diverges when a point or a difference of two points is just above the smallest normal float (about 1.2e-38): a difference, a squared length or a product is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 98 of 2,012 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: the one user is func_800F0410, which passes the vertices of a triangle of the map and a position."
+inputs = [
+  { name = "out", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "seg_start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "seg_end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "No caller outside the unit (func_800F0410 calls it three times). Explicit cases for the epsilon 0.01 and for points that project exactly onto an endpoint are in the oracle test."
+
+[[function]]
+original = "func_800F03AC"
+rust = "project_onto_plane"
+allow = ["func_800EEAA4", "func_800EFA20", "func_800EFB24"]
+b10 = "Diverges when a point, a difference of two points or a normal component is just above the smallest normal float (about 1.2e-38): the offset, the dot product or the scaled normal is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 15 of 2,012 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: positions in world coordinates and a unit normal."
+inputs = [
+  { name = "out", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "plane_point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "No caller outside the unit (func_800F0524 calls it). The normal is a unit vector in the game; the ranges are the components of one (and a zero normal is a special value). The prototype is (s32 *, s32 *, s32, s32): all four are pointers to f32[3]. The C keeps the offset in an s32 local with a byte array after it; it is a vector of three floats."
+
+[[function]]
+original = "func_800F0410"
+rust = "closest_point_on_triangle_edges"
+allow = ["func_800EE7F8", "func_800EEB40", "func_800EEAA4", "func_800EEFD4", "func_800EF04C", "func_800EFA20", "func_800EFB24", "sqrtf"]
+b10 = "Diverges when a vertex or the point is just above the smallest normal float (about 1.2e-38): a difference, a squared length or a product in the closest-point search is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 137 of 1,564 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: the vertices of a map triangle and a position in world coordinates."
+inputs = [
+  { name = "out", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "tri", type = "f32[9]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "Callers: core2/1E700B0.c (a collision query: the closest point of a triangle's edges to the hit position) and core2/1EADCF0.c (the character collision). `point` is declared f32 (*)[3] and is a pointer to a vector. The oracle test holds explicit cases for exact ties between the three edges."
+
+[[function]]
+original = "func_800F0524"
+rust = "project_onto_triangle_plane"
+allow = ["func_800EFB24", "func_800EE97C", "func_800EF2A0", "func_800EEAA4", "func_800EFA20", "sqrtf"]
+b10 = "Diverges when a vertex or the point is just above the smallest normal float (about 1.2e-38): an edge, the cross product, the normalised normal or the projection is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 22 of 1,564 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: the vertices of the triangle the character stands on and its position."
+inputs = [
+  { name = "out", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "tri", type = "f32[9]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "Caller: core2/1EADCF0.c (the character's collision: the position projected onto the plane of the triangle it stands on; the result is ignored: the function returns nothing). A triangle with a zero cross product (the special values give identical or collinear vertices) has a zero normal and leaves the point unchanged."
+
+[[function]]
+original = "func_800F059C"
+rust = "vec3::reflect"
+allow = ["func_800EEAA4", "func_800EFA20", "func_800EFB24"]
+b10 = "Diverges when a component of the vector or the normal is just above the smallest normal float (about 1.2e-38): the negated vector, the dot product or a product with the normal is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 67 of 1,564 cases differ; with them off none, and every differing case holds such a value. Latent: the two callers reflect the velocity of a projectile (a mine, an egg) whose speed is clamped from below."
+inputs = [
+  { name = "out", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "vec", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+notes = "Callers: overlays/ch/tnt/mineshoot.c and overlays/su/eggmove.c (a velocity reflected on a surface normal), both with the output equal to the input vector, which the harness cannot give (separate arrays); the C reads each component of `vec` before it writes the same component of `out`, and `normal` is a different array, so the separate-array result is the aliased one. The function is a copy of func_800EFDE8 of the vector library; the port merges the two into vec3::reflect, which this entry calls."
+
+[[function]]
+original = "func_800F05F8"
+rust = "ray_circle_intersection_xz"
+returns = "i32"
+allow = ["sqrtf"]
+b10 = "Diverges when an origin, direction or center component is just above the smallest normal float (about 1.2e-38): an offset, a product or the discriminant is subnormal, which the console flushes to zero and the host keeps, so a tangent or a miss is decided differently (docs/DEVIATIONS.md section 5). With the values on 32 of 4,060 cases differ; with them off none, and every differing case holds such a value. Latent: the callers pass a camera ray against a sphere and a step of a route against a zone; none decays towards zero."
+inputs = [
+  { name = "origin", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "dir", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { name = "center", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "radius", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+  { name = "out_t", type = "f32[2]", range = "any", special = [0.0] },
+]
+notes = "Callers: overlays/nc/pod/dialog.c (a camera ray against a sphere) and overlays/su/baddie/routeDll.c (a step against a zone). The return value is the number of roots, 0 to 2: the port returns an Option and the adapter turns it back into the count and the writes of out_t (out_t[0] for one or two roots, out_t[1] for two). The tangent (one root) and the misses near it are in the oracle test."
+
+[[function]]
+original = "func_800F0734"
+rust = "segment_cylinder_intersection"
+returns = "i32"
+allow = ["func_800EE7F8", "func_800EF04C", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFC7C", "sqrtf"]
+b10 = "Diverges when a point, a base or a radius is just above the smallest normal float (about 1.2e-38): a relative position, a squared length or a product is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 343 of 14,300 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: positions of players and eggs in world coordinates and fixed or configured radii and heights."
+inputs = [
+  { name = "seg_start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "seg_end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "base", type = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] },
+  { name = "radius", type = "f32", range = [0.0, 600.0], special = [0.0, 1.0] },
+  { name = "height", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+  { name = "out_enter", type = "f32[3]", range = "any", special = [0.0] },
+  { name = "out_exit", type = "f32[3]", range = "any", special = [0.0] },
+]
+notes = "Callers: core2/1EE5DF0.c (a segment against the players' cylinders: radius 55 + r, height 120 + ...), overlays/ch/stinger.c (55, 120), overlays/su/egg.c, overlays/ch/waspnestgame.c (4000, 5100). The vertical-segment branch (no horizontal extent) is reached by the special values (equal x and z of the two ends). Three of the four callers pass one array for both outputs: that is the second entry below."
+
+[[function]]
+original = "func_800F0734"
+rust = "segment_cylinder_intersection_shared_output"
+returns = "i32"
+allow = ["func_800EE7F8", "func_800EF04C", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFC7C", "sqrtf"]
+b10 = "Diverges when a point, a base or a radius is just above the smallest normal float (about 1.2e-38): a relative position, a squared length or a product is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 343 of 14,300 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: positions of players and eggs in world coordinates and fixed or configured radii and heights."
+inputs = [
+  { name = "seg_start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "seg_end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "base", type = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] },
+  { name = "radius", type = "f32", range = [0.0, 600.0], special = [0.0, 1.0] },
+  { name = "height", type = "f32", range = [0.0, 1500.0], special = [0.0, 1.0] },
+  { name = "out_enter", type = "HitPoint*" },
+  { name = "out_exit", type = "HitPoint*" },
+]
+notes = "The same original, with the outputs as objects, so that a case can give both pointers the same object. The generator makes two objects (different arrays: the adapter calls segment_cylinder_intersection for those); the oracle test (tests/geometry.rs) builds the cases with one object for both outputs, which the adapter sends to segment_cylinder_intersection_shared_output. Those are the calls of core2/1EE5DF0.c, overlays/ch/stinger.c and overlays/su/egg.c."
+
+[[function]]
+original = "func_800F0AA4"
+rust = "segments_intersect_xz"
+returns = "i32"
+inputs = [
+  { name = "a_start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "a_end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "b_start", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "b_end", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+notes = "Caller: overlays/ch/door.c (the player's movement segment against the door's). Degenerate and touching segments (a zero product of the two sides) count as crossing; the special values give them."
+
+[[function]]
+original = "func_800F0BD0"
+rust = "is_in_cone"
+returns = "i32"
+allow = ["func_800EEEA8", "func_800EEAA4", "func_800EEF94", "sqrtf"]
+b10 = "Diverges when the offset has components just above the smallest normal float (about 1.2e-38): its squared length is flushed to zero, the length is zero and the original divides by zero or by a flushed value and may stop on 0/0 where the host computes a value (docs/DEVIATIONS.md section 5). With the values on 1,691 of 4,060 cases differ (1,688 of them end in the original trap); with them off none, and every differing case holds such a value. Unreachable through the callers: the offset from a cone origin to a player or marker in world coordinates."
+inputs = [
+  { name = "dir", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "vec", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "max_dot", type = "f32", range = [0.0, 2000.0], special = [0.0, 1.0] },
+  { name = "min_ratio", type = "f32", range = [-1.0, 1.0], special = [0.0, 0.5] },
+]
+notes = "Callers: core2/1EE5DF0.c and core2/1EE27C0.c (nearest player or marker in a cone). `dir` is the offset from the cone's origin to the target, `vec` the cone's axis (normalised by func_800F0C68 beforehand), `max_dot` the cone's length, `min_ratio` its cosine. func_800EEEA8 is called without an argument in the C and tests the offset (`dir`, still in $a0)."
+
+[[function]]
+original = "func_800F0C68"
+rust = "normalize_axis_and_cone_cosine"
+returns = "f32"
+allow = ["func_800EF2A0", "sqrtf"]
+b10 = "Diverges when a component of the axis is just above the smallest normal float (about 1.2e-38) next to larger ones: the normalised component is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 656 of 1,692 cases differ; with them off none, and every differing case holds such a value. Latent: the callers pass a copy of a facing or aim direction; a component that small next to a larger one was not seen."
+inputs = [
+  { name = "unk_0", type = "i32", range = "any", special = [0, 1] },
+  { name = "vec", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "x", type = "f32", range = [0.01, 5000.0], special = [1.0, 100.0] },
+  { name = "y", type = "f32", range = [0.0, 5000.0], special = [0.0, 1.0, 100.0] },
+]
+notes = "Callers: core2/1EE5DF0.c and core2/1EE27C0.c: func_800F0C68(origin, axis_copy, length, radius) normalises the copy of the axis and returns the cosine of the cone's half angle. unk_0 (the origin) is never read. The mapping suspected an incomplete match; the machine code of the build normalises its second argument and returns x / sqrt(x*x + y*y), which the oracle compares (the normalised vector in the array and the float result). The ranges keep x above zero: with x = y = 0 the original divides 0 by 0 and stops the game."
+
+[[function]]
+original = "func_800F0CB4"
+rust = "ray_plane_intersection"
+returns = "i32"
+allow = ["func_800EEAA4", "func_800EF174"]
+b10 = "Diverges when a component of the origin, the direction, the plane point or the normal is just above the smallest normal float (about 1.2e-38): a dot product or the quotient is subnormal, which the console flushes to zero and the host keeps (docs/DEVIATIONS.md section 5). With the values on 126 of 5,084 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: the one caller passes a probe position, the direction (0, 1, 0) and the plane of a map triangle."
+inputs = [
+  { name = "origin", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "dir", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "plane_point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+notes = "Caller: core2/1EADCF0.c (a vertical probe ray, dir = (0, 1, 0), against the triangle's plane). The origin is moved to the hit point on a 1 result. A ray parallel to the plane (dot = 0) returns 0; the explicit cases of the oracle test hold exactly perpendicular directions."

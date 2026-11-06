@@ -3,7 +3,9 @@
 //! from angles and rotations.
 //!
 //! Ported from `core2/1EC8070.c` (the original's `ml_vec3` library): all 66
-//! functions. About 80 TUs of the game call them. The angles are degrees
+//! functions. About 80 TUs of the game call them. [`reflect`] also stands
+//! for its copy `func_800F059C` in the geometry unit (`core2/1EC9740.c`); the
+//! port merges duplicates of the original. The angles are degrees
 //! (ARCHITECTURE §4.11), the sine and cosine come from [`trig`].
 //!
 //! # Types
@@ -941,7 +943,13 @@ pub fn rotated_box_half_extents(dst: &mut Vec3, src: &Vec3, angle: f32) {
 ///
 /// The destination may be the incident vector in the original; here the
 /// caller copies it first.
-#[doc(alias = "func_800EFDE8")]
+///
+/// The geometry unit of the original (`core2/1EC9740.c`) has a copy of this
+/// function, `func_800F059C`, with the same computation; the port merges the
+/// two, and both names lead here. Its two callers (`overlays/ch/tnt/mineshoot.c`,
+/// `overlays/su/eggmove.c`) reflect a projectile's velocity on a surface
+/// normal, with the velocity as the destination.
+#[doc(alias = "func_800EFDE8", alias = "func_800F059C")]
 pub fn reflect(dst: &mut Vec3, incident: &Vec3, normal: &Vec3) {
     let mut neg_incident = Vec3::ZERO;
     scale_into(&mut neg_incident, incident, -1.0);
