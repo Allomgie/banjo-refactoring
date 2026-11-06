@@ -269,7 +269,7 @@ one of them fails. The changes cover:
   taken from the wrong index (x, y, z), `atan2` and `atan2_with_hypot` with the
   arguments swapped or negated, `to - from` reversed, `current + step`
   against `current - step` and `target + step`;
-- every index of a vector and of a rotation triple (`PITCH`, `YAW`, `ROLL`),
+- every index of a vector and of a rotation triple (then `PITCH`, `YAW`, `ROLL`),
   each store moved to another slot, an extra store, a store left out, and the
   two stores of the three rotation functions in the other order;
 - the length formulas (a component replaced by the height, a minus for the
@@ -389,14 +389,15 @@ Nothing is left to close.
   `YawAndTilt::default()`). The adapter writes them back and the runner compares
   them.
 - **[E]** `pitch_and_yaw_between_points`, `pitch_and_yaw_of_vector` and
-  `rotation_of_vector` write into the caller's rotation triple (`PITCH`,
-  `YAW`, `ROLL` name the indices), because the original writes into an
+  `rotation_of_vector` write into the caller's rotation, a `Vec3` with the
+  pitch in `x`, the yaw in `y` and the roll in `z`, because the original writes into an
   actor's rotation and leaves the third component alone in two of them;
   `blend_angles` returns its three results instead (see the aliasing above).
 - **[E]** `xz_sine_between` writes the chain of assignments of the C as a
   maximum.
-- **[E]** Vectors are `[f32; 3]`: the shared `Vec3` of the catalogue does not
-  exist as Rust yet (O-4).
+- **[E]** Vectors were `[f32; 3]` at first, because the shared `Vec3` did not
+  exist as Rust yet (O-4). Since 2026-11-06 the module takes `Vec3` (and
+  `ShortVec3` for the 16-bit points) throughout; the oracle test was rerun.
 - **No caller:** `func_800F1AFC` (`rotation_of_vector`) and `func_800F1E28`
   (`yaw_between_points_i16`), searched in the decomp at `dd255b2`. Both are
   ported and compared like the others.
@@ -450,8 +451,8 @@ Nothing is left to close.
   (see "Second part"); the shipped test never meets it.
 - **[A]** The lengths `func_800F1C98` compares are those of `vec3::length`,
   which the vec3 port verified.
-- **[E]** The three new functions take `Vec3` (the vector library's type), the
-  other 17 `[f32; 3]`: changing the 17 would touch `scalar`, the adapters and
-  the specification of a verified part; decision to check.
+- **[E]** The three new functions take `Vec3` (the vector library's type).
+  The author decided that the whole module does; the other functions were
+  changed in a commit of their own (2026-11-06).
 - **[E]** `slope_pitch_and_roll` returns the truth value as `bool` and writes
   the rotation into a `Vec3` (x pitch, y yaw cleared, z roll).

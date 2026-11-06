@@ -42,13 +42,11 @@
 //!
 //! # Conventions
 //!
-//! - **Vectors** are `[f32; 3]` (x, y, z) in the 17 functions that were ported
-//!   first, and [`Vec3`] in the three that call the vector library
-//!   ([`slope_pitch_and_roll`], [`sine_between`], [`yaw_towards_point`]); the
-//!   components are the same. The yaw is measured in the XZ plane as the
-//!   angle of (x, z), the pitch as the angle of (y, XZ length). A rotation
-//!   triple is (pitch, yaw, roll), indexed by [`PITCH`], [`YAW`] and [`ROLL`]
-//!   (for a `Vec3` rotation: `x`, `y`, `z`).
+//! - **Vectors** are the [`Vec3`] of the vector library (x, y, z); the one
+//!   integer point is a [`ShortVec3`]. The yaw is measured in the XZ plane as
+//!   the angle of (x, z), the pitch as the angle of (y, XZ length). A rotation
+//!   is a `Vec3` too, in the order of the original's triple: the pitch in
+//!   `x`, the yaw in `y` and the roll in `z`.
 //! - **Out-parameters.** Where the original returns a truth value and writes
 //!   its results through pointers, the port returns an [`Option`]. `None`
 //!   stands for the return value 0, and the original has written zero into
@@ -127,14 +125,7 @@ use crate::math::trig::{
     arcsin_degrees, atan2_degrees, atan2_degrees_with_hypot, normalize_degrees,
     normalize_degrees_signed,
 };
-use crate::math::vec3::{self, Vec3};
-
-/// The index of the pitch (the angle about the X axis) in a rotation triple.
-pub const PITCH: usize = 0;
-/// The index of the yaw (the angle in the XZ plane) in a rotation triple.
-pub const YAW: usize = 1;
-/// The index of the roll in a rotation triple.
-pub const ROLL: usize = 2;
+use crate::math::vec3::{self, ShortVec3, Vec3};
 
 /// The yaw of a vector and the arcsine of its XZ length, as
 /// [`yaw_and_tilt_of_vector`] returns them. Both are in degrees.
@@ -168,10 +159,10 @@ pub fn abs_arcsin_degrees(value: f32) -> f32 {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1828")]
-pub fn pitch_between_points(from: &[f32; 3], to: &[f32; 3]) -> f32 {
-    let dx = to[0] - from[0];
-    let dy = to[1] - from[1];
-    let dz = to[2] - from[2];
+pub fn pitch_between_points(from: &Vec3, to: &Vec3) -> f32 {
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let dz = to.z - from.z;
     let xz_dist_sq = (dx * dx) + (dz * dz);
     atan2_degrees(dy, xz_dist_sq.sqrt())
 }
@@ -184,33 +175,33 @@ pub fn pitch_between_points(from: &[f32; 3], to: &[f32; 3]) -> f32 {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1884")]
-pub fn pitch_of_vector(vec: &[f32; 3]) -> Option<f32> {
-    let z = vec[2];
-    let x = vec[0];
+pub fn pitch_of_vector(vec: &Vec3) -> Option<f32> {
+    let z = vec.z;
+    let x = vec.x;
     let xz_len = ((z * z) + (x * x)).sqrt();
     if xz_len == 0.0 {
         return None;
     }
-    Some(atan2_degrees(vec[1], xz_len))
+    Some(atan2_degrees(vec.y, xz_len))
 }
 
-/// Writes the pitch ([`PITCH`]) and the yaw ([`YAW`]) from the point `from`
-/// to the point `to` into `angles`; the roll is left alone. The yaw is stored
+/// Writes the pitch (`angles.x`) and the yaw (`angles.y`) from the point
+/// `from` to the point `to`; the roll (`angles.z`) is left alone. The yaw is stored
 /// first, as in the original.
 ///
 /// # Panics
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F18FC")]
-pub fn pitch_and_yaw_between_points(from: &[f32; 3], to: &[f32; 3], angles: &mut [f32; 3]) {
-    let dx = to[0] - from[0];
-    let dy = to[1] - from[1];
-    let dz = to[2] - from[2];
+pub fn pitch_and_yaw_between_points(from: &Vec3, to: &Vec3, angles: &mut Vec3) {
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let dz = to.z - from.z;
 
     let dist = ((dx * dx) + (dz * dz)).sqrt();
 
-    angles[YAW] = atan2_degrees_with_hypot(dx, dz, dist);
-    angles[PITCH] = atan2_degrees(dy, dist);
+    angles.y = atan2_degrees_with_hypot(dx, dz, dist);
+    angles.x = atan2_degrees(dy, dist);
 }
 
 /// Splits a vector into its yaw and the arcsine of its XZ length. `None`
@@ -226,24 +217,24 @@ pub fn pitch_and_yaw_between_points(from: &[f32; 3], to: &[f32; 3], angles: &mut
 /// As [`abs_arcsin_degrees`], for the XZ length too: a vector with an XZ
 /// length above about 1.0000076 is outside the arcsine table.
 #[doc(alias = "func_800F1988")]
-pub fn yaw_and_tilt_of_vector(vec: &[f32; 3]) -> Option<YawAndTilt> {
-    let xz_len = ((vec[2] * vec[2]) + (vec[0] * vec[0])).sqrt();
+pub fn yaw_and_tilt_of_vector(vec: &Vec3) -> Option<YawAndTilt> {
+    let xz_len = ((vec.z * vec.z) + (vec.x * vec.x)).sqrt();
     if xz_len < 0.01 {
         return None;
     }
-    let mut yaw = abs_arcsin_degrees(vec[0] / xz_len);
-    if vec[2] < 0.0 {
+    let mut yaw = abs_arcsin_degrees(vec.x / xz_len);
+    if vec.z < 0.0 {
         yaw = 180.0 - yaw;
     }
-    if vec[0] < 0.0 {
+    if vec.x < 0.0 {
         yaw = 360.0 - yaw;
     }
     let tilt = abs_arcsin_degrees(xz_len);
     Some(YawAndTilt { yaw, tilt })
 }
 
-/// Writes the pitch ([`PITCH`]) and the yaw ([`YAW`]) of a vector into
-/// `angles`; the roll is left alone. The yaw is stored first, as in the
+/// Writes the pitch (`angles.x`) and the yaw (`angles.y`) of a vector; the
+/// roll (`angles.z`) is left alone. The yaw is stored first, as in the
 /// original. A vertical vector has no yaw: the axis rules of
 /// [`atan2_degrees_with_hypot`] give 0 for it, and the pitch is 90 or 270 (0
 /// for a zero height).
@@ -252,13 +243,13 @@ pub fn yaw_and_tilt_of_vector(vec: &[f32; 3]) -> Option<YawAndTilt> {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1A88")]
-pub fn pitch_and_yaw_of_vector(vec: &[f32; 3], angles: &mut [f32; 3]) {
-    let len = ((vec[0] * vec[0]) + (vec[2] * vec[2])).sqrt();
-    angles[YAW] = atan2_degrees_with_hypot(vec[0], vec[2], len);
-    angles[PITCH] = atan2_degrees(vec[1], len);
+pub fn pitch_and_yaw_of_vector(vec: &Vec3, angles: &mut Vec3) {
+    let len = ((vec.x * vec.x) + (vec.z * vec.z)).sqrt();
+    angles.y = atan2_degrees_with_hypot(vec.x, vec.z, len);
+    angles.x = atan2_degrees(vec.y, len);
 }
 
-/// [`pitch_and_yaw_of_vector`] that also sets the roll ([`ROLL`]) to 0.0.
+/// [`pitch_and_yaw_of_vector`] that also sets the roll (`angles.z`) to 0.0.
 ///
 /// No caller in the game (decomp `dd255b2`).
 ///
@@ -266,11 +257,11 @@ pub fn pitch_and_yaw_of_vector(vec: &[f32; 3], angles: &mut [f32; 3]) {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1AFC")]
-pub fn rotation_of_vector(vec: &[f32; 3], angles: &mut [f32; 3]) {
-    let len = ((vec[0] * vec[0]) + (vec[2] * vec[2])).sqrt();
-    angles[YAW] = atan2_degrees_with_hypot(vec[0], vec[2], len);
-    angles[PITCH] = atan2_degrees(vec[1], len);
-    angles[ROLL] = 0.0;
+pub fn rotation_of_vector(vec: &Vec3, angles: &mut Vec3) {
+    let len = ((vec.x * vec.x) + (vec.z * vec.z)).sqrt();
+    angles.y = atan2_degrees_with_hypot(vec.x, vec.z, len);
+    angles.x = atan2_degrees(vec.y, len);
+    angles.z = 0.0;
 }
 
 /// The pitch and roll that stand an actor on a slope, from the ground's
@@ -303,7 +294,7 @@ pub fn rotation_of_vector(vec: &[f32; 3], angles: &mut [f32; 3]) {
 #[doc(alias = "func_800F1B78")]
 pub fn slope_pitch_and_roll(angles: &mut Vec3, normal: &Vec3, facing_yaw: f32, scale: f32) -> bool {
     vec3::clear(angles);
-    let split = yaw_and_tilt_of_vector(&[normal.x, normal.y, normal.z]);
+    let split = yaw_and_tilt_of_vector(normal);
     let has_direction = split.is_some();
     let split = split.unwrap_or_default();
     let tilt = split.tilt * scale;
@@ -353,12 +344,12 @@ pub fn sine_between(a: &Vec3, b: &Vec3) -> f32 {
 /// `overlays/ch/fantasy/athlete.c`) use it as the progress of a movement
 /// along a direction.
 #[doc(alias = "func_800F1CF0")]
-pub fn xz_sine_between(a: &[f32; 3], b: &[f32; 3]) -> f32 {
-    let len0 = ((a[2] * a[2]) + (a[0] * a[0])).sqrt();
-    let len1 = ((b[0] * b[0]) + (b[2] * b[2])).sqrt();
+pub fn xz_sine_between(a: &Vec3, b: &Vec3) -> f32 {
+    let len0 = ((a.z * a.z) + (a.x * a.x)).sqrt();
+    let len1 = ((b.x * b.x) + (b.z * b.z)).sqrt();
     let prod = len1 * len0;
     if 1e-6_f32 < prod {
-        let cross_z = (a[2] * b[0]) - (a[0] * b[2]);
+        let cross_z = (a.z * b.x) - (a.x * b.z);
         let abs_cross = abs_f32(cross_z);
         let denom = if prod < abs_cross { abs_cross } else { prod };
         return cross_z / denom;
@@ -389,14 +380,14 @@ pub fn signed_angle_difference(to: f32, from: f32) -> f32 {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1DF4")]
-pub fn yaw_between_points(from: &[f32; 3], to: &[f32; 3]) -> f32 {
-    let dx = to[0] - from[0];
-    let dz = to[2] - from[2];
+pub fn yaw_between_points(from: &Vec3, to: &Vec3) -> f32 {
+    let dx = to.x - from.x;
+    let dz = to.z - from.z;
     atan2_degrees(dx, dz)
 }
 
-/// The yaw from the 16-bit point `from` to the 16-bit point `to` (x at index
-/// 0, z at index 2; index 1 is the height and is not read). The differences
+/// The yaw from the 16-bit point `from` to the 16-bit point `to` (the height
+/// `y` is not read). The differences
 /// are taken in 32 bits and converted to floats.
 ///
 /// The C declares `void` and has no `return`; the yaw stays in the float
@@ -408,9 +399,9 @@ pub fn yaw_between_points(from: &[f32; 3], to: &[f32; 3]) -> f32 {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1E28")]
-pub fn yaw_between_points_i16(from: &[i16; 3], to: &[i16; 3]) -> f32 {
-    let dx = i32::from(to[0]) - i32::from(from[0]);
-    let dz = i32::from(to[2]) - i32::from(from[2]);
+pub fn yaw_between_points_i16(from: &ShortVec3, to: &ShortVec3) -> f32 {
+    let dx = i32::from(to.x) - i32::from(from.x);
+    let dz = i32::from(to.z) - i32::from(from.z);
     atan2_degrees(dx as f32, dz as f32)
 }
 
@@ -430,7 +421,7 @@ pub fn yaw_between_points_i16(from: &[i16; 3], to: &[i16; 3]) -> f32 {
 pub fn yaw_towards_point(from: &Vec3, to: &Vec3) -> Option<f32> {
     let mut delta = Vec3::ZERO;
     vec3::subtract(&mut delta, to, from);
-    yaw_of_xz_vector(&[delta.x, delta.y, delta.z])
+    yaw_of_xz_vector(&delta)
 }
 
 /// The yaw of a vector in the XZ plane, from 0 up to 360. `None` when both
@@ -440,9 +431,9 @@ pub fn yaw_towards_point(from: &Vec3, to: &Vec3) -> Option<f32> {
 ///
 /// As [`atan2_degrees`].
 #[doc(alias = "func_800F1EA4")]
-pub fn yaw_of_xz_vector(vec: &[f32; 3]) -> Option<f32> {
-    if vec[0] != 0.0 || vec[2] != 0.0 {
-        Some(atan2_degrees(vec[0], vec[2]))
+pub fn yaw_of_xz_vector(vec: &Vec3) -> Option<f32> {
+    if vec.x != 0.0 || vec.z != 0.0 {
+        Some(atan2_degrees(vec.x, vec.z))
     } else {
         None
     }
@@ -460,7 +451,7 @@ pub fn yaw_of_xz_vector(vec: &[f32; 3]) -> Option<f32> {
 ///
 /// As [`atan2_degrees`] and [`signed_angle_difference`].
 #[doc(alias = "func_800F1F0C")]
-pub fn yaw_offset_to_point(from: &[f32; 3], to: &[f32; 3], reference_yaw: f32) -> f32 {
+pub fn yaw_offset_to_point(from: &Vec3, to: &Vec3, reference_yaw: f32) -> f32 {
     let yaw = yaw_between_points(from, to);
     signed_angle_difference(yaw, reference_yaw)
 }
@@ -593,14 +584,26 @@ mod tests {
     #[test]
     fn the_cross_sine_is_signed_and_clamped() {
         // a along +z, b along +x: cross_z = a.z * b.x - a.x * b.z = 1.
-        assert_eq!(xz_sine_between(&[0.0, 0.0, 1.0], &[1.0, 0.0, 0.0]), 1.0);
-        assert_eq!(xz_sine_between(&[0.0, 0.0, 1.0], &[-1.0, 0.0, 0.0]), -1.0);
-        assert_eq!(xz_sine_between(&[0.0, 0.0, 1.0], &[0.0, 0.0, 2.0]), 0.0);
+        assert_eq!(
+            xz_sine_between(&Vec3::new(0.0, 0.0, 1.0), &Vec3::new(1.0, 0.0, 0.0)),
+            1.0
+        );
+        assert_eq!(
+            xz_sine_between(&Vec3::new(0.0, 0.0, 1.0), &Vec3::new(-1.0, 0.0, 0.0)),
+            -1.0
+        );
+        assert_eq!(
+            xz_sine_between(&Vec3::new(0.0, 0.0, 1.0), &Vec3::new(0.0, 0.0, 2.0)),
+            0.0
+        );
         // The heights are ignored.
-        assert_eq!(xz_sine_between(&[0.0, 9.0, 1.0], &[1.0, -9.0, 0.0]), 1.0);
+        assert_eq!(
+            xz_sine_between(&Vec3::new(0.0, 9.0, 1.0), &Vec3::new(1.0, -9.0, 0.0)),
+            1.0
+        );
         // Short vectors give zero: the product of the lengths is below 1e-6.
         assert_eq!(
-            xz_sine_between(&[0.0, 0.0, 0.0005], &[0.0005, 0.0, 0.0]),
+            xz_sine_between(&Vec3::new(0.0, 0.0, 0.0005), &Vec3::new(0.0005, 0.0, 0.0)),
             0.0
         );
     }
@@ -635,8 +638,8 @@ mod tests {
 
     #[test]
     fn yaw_of_an_xz_vector_is_none_for_zero() {
-        assert_eq!(yaw_of_xz_vector(&[0.0, 5.0, 0.0]), None);
-        assert_eq!(yaw_of_xz_vector(&[-0.0, 5.0, -0.0]), None);
-        assert_eq!(pitch_of_vector(&[0.0, 5.0, 0.0]), None);
+        assert_eq!(yaw_of_xz_vector(&Vec3::new(0.0, 5.0, 0.0)), None);
+        assert_eq!(yaw_of_xz_vector(&Vec3::new(-0.0, 5.0, -0.0)), None);
+        assert_eq!(pitch_of_vector(&Vec3::new(0.0, 5.0, 0.0)), None);
     }
 }
