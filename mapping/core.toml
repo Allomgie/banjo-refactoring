@@ -4958,11 +4958,10 @@ summary = "The core 3D vector library (BK 'ml' vec3 functions). It covers add/su
 confidence = "high"
 evidence = "Source comments already name several functions (ml_vec3f_sum, ml_vec3f_copy, ml_vec3f_cross_product, ml_vec3f_distance, ml_vec3f_set_length, ...). The functions are pure arithmetic with no global state except the constant D_80125EA0 (octagonal-distance factor in func_800EFBFC). The trig wrappers func_800137F4/func_80013788/func_800137AC/func_800137C4 (sin, then cos of the same angle) are in core1. There are callers in more than 80 TUs across core1, core2 and overlays (ba, bs, ch, su, fx, gc, nc)."
 merge_with = ["core2/1EC9740.c", "core2/1ECA640.c", "core2/1ECB0F0.c", "core2/1ECBB80.c", "core2/1ECBCC0.c", "core2/1ECD070.c"]
-rust_notes = "Replace with Vec3/IVec3/I16Vec3 types (glam or a hand-rolled type) with operator overloads. Many functions are typed int and return nothing, which is a K&R artefact. func_800EEFFC is a non-matching fragment that computes sqrt(x^2+z^2) and drops the result; implement it as the XZ length. Watch out for the f32->s32/s16 truncating casts, and for trig helpers that return sin and leave cos in a global (func_800137F4 then func_80013788), which in Rust is sin_cos(). The angle unit is degrees."
-open_questions = ""
-status = "planned"
+rust_notes = "Ported in bt_core::math::vec3: all 66 functions (reports/porting/bt_core/math/vec3.md), compared against the original function by function. Types Vec3, IntVec3 and ShortVec3 (a new catalogue entry) with named components; the destination is a &mut argument, the sources are & arguments (a caller whose destination is also a source copies it first; the C functions that callers alias are written so that the copy gives the same result). func_800EFA6C was missing from the generated skeleton and the dossier. func_800EEFFC is ported as the XZ length (length_xz), returning the value the build leaves in $f0. The sine and cosine pairs (func_800137F4/func_80013788, func_800137AC/func_800137C4) come from trig::sin_cos_degrees as one SinCos; note that func_800137AC returns the cosine and the C locals named sine and cosine are swapped where it is used."
+open_questions = "B-10: with operands just above the smallest normal float, 29 of the 66 functions differ from the console (it flushes subnormal results, the host does not); judged unreachable through the callers except possibly the damped scale and sum functions, see reports/porting/bt_core/math/vec3.md and DEVIATIONS section 5. The spec keeps the angle evaluated after a store inside the table's domain because an optimised Rust build may drop a store that precedes a panic."
+status = "verified"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math"

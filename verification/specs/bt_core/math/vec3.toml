@@ -1,0 +1,773 @@
+# Harness specification for bt_core::math::vec3 (docs/VERIFICATION.md §4).
+#
+# All 66 functions of core2/1EC8070.c (the vec3 library). Ranges and special
+# values come from the decompiled C and its callers (R-7.3); no ROM data is
+# written here (R-1.1).
+#
+# Arrays. The functions take their vectors by pointer; the runner places the
+# arrays in its test arena and compares every array after the call, also
+# when the call traps, so a component stored before a trap counts (the port
+# stores component by component in the original's order). Vector ranges are
+# +-1e6: positions, offsets and velocities of the game are far smaller. Each
+# vector input has the special values 0, -0, 1 and -1 in every component,
+# and the generator also draws them per component in one of four random
+# draws, so mixed vectors occur.
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu").
+# `allow` adds what lies outside it, on both sides: `sqrtf` (libultra, one
+# sqrt.s), `mlAbsF` (the abs.s of core2/1ECB9F0), and for the direction and
+# rotation functions the sine unit of core1/1E2B200, named by the functions
+# that run: func_800137F4 (returns the sine) and func_800137AC (returns the
+# cosine), each leaving the pair in two global words that func_80013788 (the
+# cosine) and func_800137C4 (the sine) read, and the shared routine
+# func_80013818. func_800138D0 and func_800136E4 are labels inside
+# func_800138BC and func_800136D0 (I13), which `allow` names instead. The
+# sine table is ROM content (D-18): the oracle test installs it into the port
+# before the first case (port_tests::trig::install_tables).
+#
+# State. The sine functions write the pair of words at D_8003CC90 and
+# D_8003CC94 as a side effect. They are not state words here: the TU has no
+# global of its own, the port has no such words, and every one of the 39
+# reads of the pair in the game follows a sine call in the same function
+# (porting report, [A]). The pair is what trig.toml compares.
+#
+# Float-to-int traps (R-4.5b): the conversions to int and short, the sum of
+# a float into a short, and every function that calls the sine in degrees
+# (the angle's number of turns is truncated) end in the console's trap for an
+# angle or value out of the i32 range; the Rust side panics and the
+# components stored before it are compared. The angle specials include the
+# limit of the trap (773094113280 degrees = 2^31 turns).
+#
+# Stores before a trap. The original stores each component as it computes
+# it, so a trap in the second or third sine call leaves the earlier
+# components written, and the harness compares them. An optimized Rust
+# build is free to drop a store that precedes a panic (found in this
+# port: with --release the destination of func_800EF214 kept its old y
+# after a trap of the yaw, in the debug build it did not; a debug build
+# agrees with the original on all of these cases). The console stops the
+# game at the trap, so nothing reads the partial result. The angle that a
+# function evaluates after it has stored something therefore stays within
+# the table's domain here (special values up to just below the trap limit,
+# none beyond), and so do the elements of the `angles` arrays, which can be
+# evaluated second or third. The trap itself is compared for the first
+# angle (nothing stored yet) and by trig.toml; the port's unit tests check
+# that a huge second angle panics.
+#
+# B-10: see the `b10` fields.
+
+module = "bt_core::math::vec3"
+tu = "core2/1EC8070.c"
+# Confirmed `pure` (R-6.5): the TU defines no global and no function reads or
+# writes memory other than through its arguments; the sine unit it calls
+# leaves a scratch pair that nothing reads afterwards (see State above).
+verification = "pure"
+# The functions call only each other and the callees named in `allow`.
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800EE780"
+rust = "add"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_sum: 77 TUs call it, often with dst equal to a (the port copies first)."
+
+[[function]]
+original = "func_800EE7B4"
+rust = "add_scaled"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "ml_vec3f_scaled_sum: a + b * scale."
+
+[[function]]
+original = "func_800EE7F8"
+rust = "copy"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_copy: 345 TUs. A copy moves bit patterns, no arithmetic."
+
+[[function]]
+original = "func_800EE814"
+rust = "copy_short"
+inputs = [
+  { name = "dst", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "src", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_800EE830"
+rust = "copy_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "src", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[function]]
+original = "func_800EE84C"
+rust = "int_to_float"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648, 16777217, -16777217] },
+]
+notes = "s32 to f32 (cvt.s.w); 16777217 is not representable and rounds to even."
+
+[[function]]
+original = "func_800EE88C"
+rust = "short_to_float"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_800EE8CC"
+rust = "short_to_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "src", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_800EE8E8"
+rust = "xz_to_vec3"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[2]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Only caller: overlays/ch/waterfall/fx.c."
+
+[[function]]
+original = "func_800EE904"
+rust = "float_to_int"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "src", type = "f32[3]", range = [-3.0e9, 3.0e9], special = [0.0, -0.0, 1.9, -1.9, 32767.0, 32768.0, -32769.0, 65535.5, 2147483520.0, 2147483648.0, -2147483648.0, -2147483904.0, inf, -inf, nan] },
+]
+notes = "f32 to s32 by trunc.w.s. The range reaches beyond 2^31 and the specials hold infinities and a NaN so that the trap is compared, with the components stored before it (the random draws mix special and ordinary components)."
+
+[[function]]
+original = "func_800EE940"
+rust = "float_to_short"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "src", type = "f32[3]", range = [-3.0e9, 3.0e9], special = [0.0, -0.0, 1.9, -1.9, 32767.0, 32768.0, -32769.0, 65535.5, 2147483520.0, 2147483648.0, -2147483648.0, -2147483904.0, inf, -inf, nan] },
+]
+notes = "f32 to s16: truncated to int, then the low 16 bits are stored (a value beyond the s16 range wraps). Traps as func_800EE904."
+
+[[function]]
+original = "func_800EE97C"
+rust = "cross"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_cross_product. With dst equal to a source the C would read half-overwritten components; no caller does that (the scan of the callers finds no aliased call), so the specification does not either."
+
+[[function]]
+original = "func_800EE9EC"
+rust = "cross_int"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "a", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "b", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "Integer cross product (products and difference wrap in 32 bits), converted to f32 at the end. Only caller: core2/1E83B90.c."
+
+[[function]]
+original = "func_800EEAA4"
+rust = "dot"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_dot_product, 29 TUs; also called with both arguments the same vector."
+
+[[function]]
+original = "func_800EEAD4"
+rust = "distance"
+returns = "f32"
+allow = ["sqrtf"]
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_distance: 63 TUs."
+
+[[function]]
+original = "func_800EEB40"
+rust = "distance_squared"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_distance_sq: 73 TUs."
+
+[[function]]
+original = "func_800EEB9C"
+rust = "set_xz_direction"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "XZ direction of a yaw: x = sin * length, y = 0, z = cos * length. The call of func_800137F4 comes first, so a trap writes nothing."
+
+[[function]]
+original = "func_800EEBF0"
+rust = "set_direction_from_angles"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "Clears dst, then adds the direction of angles[0] (pitch) and angles[1] (yaw). Only the first two elements are read; the third is random."
+
+[[function]]
+original = "func_800EEC30"
+rust = "set_direction"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "Clears dst, then adds the direction. A trap leaves dst cleared (or with y added when the yaw traps)."
+
+[[function]]
+original = "func_800EEC70"
+rust = "set_horizontal_direction"
+allow = ["func_800138BC", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "dst is an untyped byte pointer in the C; floats at offsets 0, 4, 8. Horizontal direction scaled by cos(pitch); y is stored as 0 before the yaw is evaluated, so a trap of the yaw leaves y = 0. func_800138D0 is a label inside func_800138BC."
+
+[[function]]
+original = "func_800EECE0"
+rust = "equal"
+returns = "i32"
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Component-wise float equality (-0 equals 0). Partial equalities arise from the random draws of the special values."
+
+[[function]]
+original = "func_800EED58"
+rust = "equal_int"
+returns = "i32"
+inputs = [
+  { name = "a", type = "i32[3]", range = [-2, 2], special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "b", type = "i32[3]", range = [-2, 2], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "No return statement when x or y differs in the C; the oracle compares the result register in those cases. The small range makes the partial equalities frequent. Only caller: core2/1E83B90.c."
+
+[[function]]
+original = "func_800EEDA0"
+rust = "equal_short"
+returns = "i32"
+inputs = [
+  { name = "a", type = "i16[3]", range = [-2, 2], special = [0, 1, -1, 32767, -32768] },
+  { name = "b", type = "i16[3]", range = [-2, 2], special = [0, 1, -1, 32767, -32768] },
+]
+notes = "As func_800EED58 for s16. Only caller: core2/1E93440.c."
+
+[[function]]
+original = "func_800EEDE8"
+rust = "is_near"
+returns = "i32"
+allow = ["mlAbsF"]
+inputs = [
+  { name = "a", type = "f32[3]", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "tolerance", type = "f32", range = [0.0, 10.0], special = [0.0, 0.5, 1.0, 2.0] },
+]
+notes = "Per-axis |a - b| < tolerance, x first. The narrow ranges make near pairs common."
+
+[[function]]
+original = "func_800EEEA8"
+rust = "is_zero"
+returns = "i32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "All three components zero (-0 counts). No NaN operand (the console compares NaN as an invalid operation)."
+
+[[function]]
+original = "func_800EEF24"
+rust = "is_nonzero"
+returns = "i32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The complement of func_800EEEA8, as an s32."
+
+[[function]]
+original = "func_800EEF94"
+rust = "length"
+returns = "f32"
+allow = ["sqrtf"]
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800EEFD4"
+rust = "length_squared"
+returns = "f32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800EEFFC"
+rust = "length_xz"
+returns = "f32"
+allow = ["sqrtf"]
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Declared int and without a return in the C (a non-matching fragment); the root is left in $f0 and every caller declares it f32 and uses it, so the oracle compares $f0 as the XZ length."
+
+[[function]]
+original = "func_800EF030"
+rust = "length_squared_xz"
+returns = "f32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800EF04C"
+rust = "add_assign"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "dst += src, 151 TUs."
+
+[[function]]
+original = "func_800EF080"
+rust = "add_assign_short"
+inputs = [
+  { name = "dst", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "src", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+]
+notes = "s16 sums wrap in 16 bits. No caller in the game."
+
+[[function]]
+original = "func_800EF0B4"
+rust = "add_assign_float_to_short"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "src", type = "f32[3]", range = [-3.0e9, 3.0e9], special = [0.0, -0.0, 1.9, -1.9, 32767.0, 32768.0, -32769.0, 65535.5, 2147483520.0, 2147483648.0, -2147483648.0, -2147483904.0, inf, -inf, nan] },
+]
+notes = "Each s16 plus f32 sum is computed in single precision, truncated and stored in 16 bits; a sum beyond the i32 range traps, with the components before it stored. Only caller: overlays/gl/idmake.c."
+
+[[function]]
+original = "func_800EF11C"
+rust = "add_assign_short_to_float"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+]
+notes = "Only caller: overlays/su/baddie/routeDll.c."
+
+[[function]]
+original = "func_800EF174"
+rust = "add_assign_scaled"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "dst += src * scale."
+
+[[function]]
+original = "func_800EF1B8"
+rust = "add_assign_xz_direction"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "x += length * sin, z += length * cos; y is untouched. 88 TUs."
+
+[[function]]
+original = "func_800EF214"
+rust = "add_assign_direction"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "Adds the direction of a pitch and a yaw: y first (after the pitch), then x and z (after the yaw), so a trap of the yaw leaves y added."
+
+[[function]]
+original = "func_800EF2A0"
+rust = "normalize"
+allow = ["sqrtf"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "A vector of zero squared length is left alone."
+
+[[function]]
+original = "func_800EF334"
+rust = "scale_assign"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "ml_vec3f_apply_scale, 69 TUs; callers call it each frame with a damping factor (findings report, Q on B-10)."
+
+[[function]]
+original = "func_800EF368"
+rust = "set_length"
+allow = ["sqrtf"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "target_length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "ml_vec3f_set_length. A vector of zero squared length is left alone."
+
+[[function]]
+original = "func_800EF3DC"
+rust = "subtract_assign"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_subtract: dst -= src."
+
+[[function]]
+original = "func_800EF410"
+rust = "normalize_into"
+allow = ["sqrtf"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The destination is an s32 holding an address in the C; the array is passed by pointer. A vector of zero squared length is copied."
+
+[[function]]
+original = "func_800EF49C"
+rust = "normalize_angles"
+allow = ["func_800136D0"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0, 359.99, -90.0, -360.0, 7.0e11, 7.7e11, 7.8e11, -7.8e11] },
+]
+notes = "Wraps each component with func_800136E4 (a label inside func_800136D0, I13). The limits 7.7e11 and 7.8e11 bracket the trap at 2^31 turns. No caller in the game."
+
+[[function]]
+original = "func_800EF4E4"
+rust = "rotate_x_then_y"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angle_x", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "angle_y", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "x", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+]
+notes = "Rotates the point (x, y, z) about X, then about Y. The first angle is evaluated and dst.y stored before the second angle, so a trap of the second leaves dst.y written."
+
+[[function]]
+original = "func_800EF5A0"
+rust = "rotate_xyz"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "x", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+]
+notes = "X, then Y, then Z rotation by angles[0], [1], [2]. A trap of the second leaves dst.y written; of the third, dst.x, y and z."
+
+[[function]]
+original = "func_800EF6A8"
+rust = "rotate_zxy"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "x", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+]
+notes = "Z (angles[2]), then X (angles[0]), then Y (angles[1])."
+
+[[function]]
+original = "func_800EF7B0"
+rust = "rotate_yxz"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, -773094047744.0] },
+  { name = "x", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e3, 1.0e3], special = [0.0, 1.0, -1.0] },
+]
+notes = "Y (angles[1]), then X (angles[0]), then Z (angles[2]). Only caller: core2/1E9A960.c."
+
+[[function]]
+original = "func_800EF8BC"
+rust = "rotate_x"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Rotation about the X axis. The C allows dst equal to src (about 20 calls); the port needs a copy, and the result is the same because every source component is read before the same destination component is written."
+
+[[function]]
+original = "func_800EF934"
+rust = "rotate_y"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Rotation about the Y axis, 28 TUs; dst equal to src is common (see func_800EF8BC)."
+
+[[function]]
+original = "func_800EF9A8"
+rust = "rotate_z"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Rotation about the Z axis; dst equal to src in both callers."
+
+[[function]]
+original = "func_800EFA20"
+rust = "scale_into"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "dst = src * scale. K&R int return without a return statement: nothing is compared."
+
+[[function]]
+original = "func_800EFA4C"
+rust = "set"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "x", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "156 TUs. A store of the operands, no arithmetic."
+
+[[function]]
+original = "func_800EFA6C"
+rust = "set_short"
+inputs = [
+  { name = "dst", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "x", type = "i32", range = "any", special = [0, 1, -1, 32767, -32768, 32768, 65535, -65536, 2147483647] },
+  { name = "y", type = "i32", range = "any", special = [0, 1, -1, 32767, -32768, 32768, 65535, -65536, 2147483647] },
+  { name = "z", type = "i32", range = "any", special = [0, 1, -1, 32767, -32768, 32768, 65535, -65536, 2147483647] },
+]
+notes = "K&R function with s16 parameters: the caller passes int, the callee stores the low 16 bits. The inputs are i32 so that the oracle checks that. In the Rust port the parameters are i16 and the adapter truncates. Callers: core2/1E93440.c. It was not in the skeleton or the dossier (the 66th function)."
+
+[[function]]
+original = "func_800EFA88"
+rust = "set_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "x", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "y", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "z", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "The destination is a void pointer written through s32 casts. s32 return type without a return statement: nothing is compared."
+
+[[function]]
+original = "func_800EFA98"
+rust = "set_length_into"
+allow = ["sqrtf"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "dst = src scaled to length, a copy when src has zero squared length."
+
+[[function]]
+original = "func_800EFB24"
+rust = "subtract"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "130 TUs; dst equal to a is common."
+
+[[function]]
+original = "func_800EFB58"
+rust = "subtract_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "a", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "b", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "Wrapping 32-bit differences."
+
+[[function]]
+original = "func_800EFB8C"
+rust = "distance_xz"
+returns = "f32"
+allow = ["sqrtf"]
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800EFBFC"
+rust = "distance_xz_octagon"
+returns = "f32"
+allow = ["mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The callers pass positions, offsets, directions and velocities of the game; see the findings report for the values that decay."
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Octagonal approximation: |dx| + |dz| minus the smaller one times 0.41421357 (a literal in the C; the build keeps it in D_80125EA0)."
+
+[[function]]
+original = "func_800EFC7C"
+rust = "distance_squared_xz"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800EFCD8"
+rust = "set_xz_direction_keep_y"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "length", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "x = sin * length, z = cos * length; y untouched."
+
+[[function]]
+original = "func_800EFD24"
+rust = "clear"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "ml_vec3f_clear, 105 TUs."
+
+[[function]]
+original = "func_800EFD3C"
+rust = "clear_int"
+inputs = [
+  { name = "vec", type = "i32[3]", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+]
+
+[[function]]
+original = "func_800EFD4C"
+rust = "clear_short"
+inputs = [
+  { name = "vec", type = "i16[3]", range = "any", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_800EFD60"
+rust = "rotated_box_half_extents"
+allow = ["mlAbsF", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "the product of the angle with 1/360, or a product of a sine with a length near 1e-38, is subnormal for an input just above the smallest normal float; the console flushes it to zero and the port's truncation panics on it, or a later product differs (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass actor rotations, camera angles, speeds and distances; none decays towards 1e-38."
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "src", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "x |cos| + z |sin|, y copied, z |cos| + x |sin|. No caller in the game."
+
+[[function]]
+original = "func_800EFDE8"
+rust = "reflect"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "incident", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "normal", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Reflection of the incident vector about the normal. dst equal to incident in four callers (the port copies first)."

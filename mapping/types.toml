@@ -6703,3 +6703,41 @@ rust_type = "f32"
 meaning = "the sine left by the last call of func_80013818"
 confidence = "high"
 evidence = "core1/1E2B200.s func_80013818, func_800137C4; compared against the original in the runner"
+
+# bt_core::math::vec3 (core2/1EC8070.c): the two existing entries `Vec3` and
+# `IntVec3` are the types of the module's f32 and s32 vectors, under the same
+# names (module path bt_core::math::vec3::{Vec3, IntVec3}); `Vec3` is a struct
+# with the fields x, y, z in the port (the entry says "union": the array view is
+# not modelled). One entry is new.
+
+[[type]]
+name = "ShortVec3"
+naming = "provisional"
+module = "bt_core::math"
+kind = "struct"
+size = 0x6
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A three-component vector of signed 16-bit integers (x, y, z), the compact form of a position or offset in the game's data. The decomp has no struct for it: the vec3 library takes it as s16[3] (copy, clear, set, sum, conversions to and from the float vector). The name follows IntVec3; the mapping note of the TU called it I16Vec3. Evidence: src/core2/1EC8070.c (func_800EE814, func_800EE88C, func_800EE940, func_800EF080, func_800EFA6C, func_800EFD4C), whose callers in core2/1E93440.c fill actor fields with it."
+
+[[type.field]]
+offset = 0x00
+name = "x"
+meaning = "First component."
+confidence = "medium"
+evidence = "func_800EFA6C stores its first argument here."
+
+[[type.field]]
+offset = 0x02
+name = "y"
+meaning = "Second component."
+confidence = "medium"
+evidence = "func_800EFA6C stores its second argument here."
+
+[[type.field]]
+offset = 0x04
+name = "z"
+meaning = "Third component."
+confidence = "medium"
+evidence = "func_800EFA6C stores its third argument here."

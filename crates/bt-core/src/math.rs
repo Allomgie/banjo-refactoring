@@ -8,9 +8,12 @@
 //! absolute value, sign, dead zones, NaN test and classification) and the
 //! angle helpers ([`trig`]: normalising angles, sine and cosine from the
 //! game's sine table, tangent, arcsine, arccosine and the angle of a
-//! vector).
+//! vector), and the vector library ([`vec3`]: vectors of `f32`, `i32` and
+//! `i16`, their arithmetic and conversions, products, lengths and distances,
+//! normalising, directions from angles and rotations).
 
 pub mod float;
 pub mod rng;
 pub mod scalar;
 pub mod trig;
+pub mod vec3;
