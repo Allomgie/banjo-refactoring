@@ -1,0 +1,288 @@
+# Harness specification for bt_core::math::angle (docs/VERIFICATION.md §4).
+#
+# 17 of the 20 functions of core2/1ECB0F0.c (ml_angles). func_800F1B78,
+# func_800F1C98 and func_800F1E6C call the vector library ml_vec3
+# (core2/1EC8070.c, not ported yet) and are in mapping/deferred.toml; none of
+# them is in this file. Ranges and special values come from the decompiled C
+# and its callers (R-7.3). No ROM data is written here (R-1.1).
+#
+# The unit has no globals, so there are no [[state]] and no [[rom]] words: a
+# case is the inputs alone.
+#
+# Callees (R-7.4). Every function runs the rest of its TU for real
+# (callees = "tu"; func_800F1DCC, func_800F2094 and func_800F1DF4 are called
+# by others). The code outside the TU runs for real too, on both sides, and is
+# named per function in `allow`: the trig helpers of core1/1E2B200
+# (func_80013AAC, func_80013ABC, func_80013B70 with the entry label
+# func_80013B7C inside it, func_80013728, func_800136D0 with the label
+# func_800136E4 inside it), mlAbsF of core2/1ECB9F0, and sqrtf of libultra.
+# The runner's `allow` takes functions with a size in the ELF, not entry
+# labels, so the specification names the holders. The trig unit needs its
+# sine table and arcsine index (ROM content, D-18): the oracle test installs
+# them from the build before the first case (port_tests::trig::install_tables).
+#
+# Arrays. A vector is f32[3]. func_800F1884 and func_800F1E28 are declared
+# `u8 *` in the C and read floats and 16-bit values at fixed offsets: the
+# specification uses the real types, f32[3] and i16[3]. func_800F1F0C
+# declares its two points `s32`; they are pointers to f32[3] (the callers
+# pass actor positions). In the random cases every array element draws its
+# own special value, so mixed vectors (an axis, a zero component) occur. The
+# output arrays (out_*, angles) have the specials 0.0 and 45.0: the harness
+# runs the combinations of special values only when every input has some.
+# The oracle test (port_tests/tests/angle.rs) adds explicit boundary cases
+# for func_800F1CF0 and func_800F1988 that random draws do not reach.
+#
+# Results the C drops. func_800F1DCC, func_800F1E28 and func_800F1F0C have
+# no `return`; the float result register holds the result of their last call,
+# which the callers use. The specification declares what the Rust function
+# returns (f32) and the runner reads the float result register.
+#
+# Float-to-int traps (R-4.5b). The trig helpers truncate with trunc.w.s: an
+# angle whose number of turns leaves the i32 range, or an arcsine argument of
+# about 8,192 and more, stops the game, and the port panics. Inputs of that
+# size are in the special values of the functions that can reach it, and the
+# traps are compared. Tiny vector components (1e-30) make a squared length
+# underflow to zero, so the arcsine argument y / hypot is infinite: the same
+# trap. A trap after a partial store (func_800F1988 stores its yaw before the
+# second arcsine) is not modelled: the ranges of that function keep the XZ
+# length in the arcsine's domain.
+#
+# Arcsine domain. The arcsine table covers -1 to 1 and a sliver beyond (up to
+# about 1.0000076). Beyond that the original reads past its index table and
+# the port panics with a message about the index (see trig.toml). The ranges
+# of func_800F1800 and func_800F1988 stay inside, and the length of every
+# vector given to the atan2 helpers is computed from the same components, so
+# y / hypot never leaves [-1, 1].
+#
+# NaN and subnormal operands (B-7): the console stops the game on such an
+# operand and the Rust code computes a value. They cannot arise from
+# arithmetic in a running game; the ranges keep them out. The values just
+# above the smallest normal float (B-10) are on by default; the functions that
+# diverge on them switch them off with the reason.
+
+module = "bt_core::math::angle"
+tu = "core2/1ECB0F0.c"
+# Confirmed `pure` (R-6.5): the TU has no global state; every function reads
+# and writes only through its own arguments.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800F1800"
+rust = "abs_arcsin_degrees"
+returns = "f32"
+inputs = [
+  { name = "value", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 0.25, 0.0625, 0.0078125, 0.984375, 0.9843749, -0.984375, 0.99999994, -0.99999994, 0.7071068, 1.0e-6, -1.0e-6, 3.0e-6, 3.8146973e-6, -3.8146973e-6, 0.9999962, 1.0000038, -1.0000038, 0.78125, 0.7812499, -0.78125, 0.9375, 0.9374999, -0.9375, 0.998046875, 0.9980468, -0.998046875, 0.999755859375, 0.9997558, -0.999755859375, 8192.0, -8192.5, 10000000000.0] },
+]
+allow = ["func_80013AAC", "func_80013ABC", "mlAbsF"]
+traps = "float_to_int"
+notes = "The one caller is func_800F1988 (x / xz_len, a value in -1..1, and the XZ length of a surface normal). The special values are those of func_80013AAC in trig.toml: the segment boundaries of the arcsine index, the sliver beyond 1 (1.0000038) and the arguments that stop the game (8192, 1e10)."
+
+[[function]]
+original = "func_800F1828"
+rust = "pitch_between_points"
+returns = "f32"
+inputs = [
+  { name = "from", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "to", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+]
+allow = ["func_80013B70", "func_80013ABC", "sqrtf"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 14 of 725 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: they pass positions and differences of positions in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur (findings report)."
+traps = "float_to_int"
+notes = "16 TUs call it with actor and player positions (world coordinates, within a few tens of thousands). Equal points give 0; two points that differ by 1e-30 make the squared lengths underflow to zero, so the arcsine argument is infinite and the original stops the game (compared)."
+
+[[function]]
+original = "func_800F1884"
+rust = "pitch_of_vector"
+returns = "i32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.0001, 1.0e-30, -1.0e-30] },
+  { name = "out_pitch", type = "f32[1]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_80013B70", "func_80013ABC", "sqrtf"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 54 of 612 cases differ; with them off none, and every differing case holds such a value. Unknown: the callers pass direction vectors (a hit direction, a velocity); one that decays towards zero over many frames could reach the range, and the three callers were not all traced (findings report)."
+traps = "float_to_int"
+notes = "Callers (core2/1EEEF00.c, overlays/ch/cablespark.c, overlays/su/baddie/taxi.c) pass direction vectors (taxi.c: the hit direction). The pointer is declared u8* in the C; the vector is read as three floats. The output array is read back: 0.0 where the XZ length is exactly zero. Vectors of 1e-30 underflow the squared XZ length to zero (the zero branch); the cases with mixed elements cover a tiny XZ part with a height."
+
+[[function]]
+original = "func_800F18FC"
+rust = "pitch_and_yaw_between_points"
+inputs = [
+  { name = "from", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "to", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "angles", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_80013B70", "func_80013ABC", "sqrtf"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 79 of 2,300 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: they pass positions and differences of positions in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur (findings report)."
+traps = "float_to_int"
+notes = "37 TUs call it with two positions and an actor's rotation triple. The function writes angles[1] (yaw) and angles[0] (pitch) and leaves angles[2]; the whole array is compared after the call, and also after a trap, which makes the order of the two stores part of the comparison."
+
+[[function]]
+original = "func_800F1988"
+rust = "yaw_and_tilt_of_vector"
+returns = "i32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-0.7, 0.7], special = [0.0, -0.0, 0.5, -0.5, 0.7071068, -0.7071068, 0.005, -0.005, 0.0070710678, 0.007, 0.0072, 0.2] },
+  { name = "out_mag", type = "f32[1]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+  { name = "out_yaw", type = "f32[1]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_80013AAC", "func_80013ABC", "mlAbsF", "sqrtf"]
+notes = "The seven callers (core2/1E7F6A0.c, core2/1EDDC40.c, overlays/bs/drone/slide.c, overlays/ch/bad/shad.c, overlays/ch/klungo/phial.c, overlays/ch/waspnestgame.c, overlays/su/eggmove.c) pass surface normals (unit vectors), and the XZ length of a unit vector is at most 1. The range keeps each of x and z within 0.7, so the length is at most 0.99 (and 1.0000001 for the special 0.7071068 on both, still inside the arcsine table). The threshold of 0.01 is hit by the special 0.0070710678 (an XZ length of 0.01 within a rounding; the oracle test holds the exact boundary cases) and 0.007, 0.0072 on both sides of it. The height (vec[1]) is not read. The outputs are read back: both 0.0 when the length is below the threshold. A longer vector would put the second arcsine out of the table (see the header); the callers pass unit vectors."
+
+[[function]]
+original = "func_800F1A88"
+rust = "pitch_and_yaw_of_vector"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.0001, 1.0e-30, -1.0e-30] },
+  { name = "angles", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_80013B70", "func_80013ABC", "sqrtf"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 67 of 612 cases differ; with them off none, and every differing case holds such a value. Unknown: 29 TUs call it with direction vectors (velocities, normals, offsets); a velocity that decays towards zero could reach the range, and the callers were not all traced (findings report)."
+traps = "float_to_int"
+notes = "29 TUs call it with direction vectors (velocities, normals, offsets) and an actor's rotation triple. The roll (angles[2]) is not written; the whole array is compared."
+
+[[function]]
+original = "func_800F1AFC"
+rust = "rotation_of_vector"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.0001, 1.0e-30, -1.0e-30] },
+  { name = "angles", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_80013B70", "func_80013ABC", "sqrtf"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 60 of 612 cases differ; with them off none, and every differing case holds such a value. No caller in the game (findings report)."
+traps = "float_to_int"
+notes = "No caller in the game (search of the decomp at dd255b2); the ranges are those of its twin func_800F1A88. It also sets angles[2] to 0.0."
+
+[[function]]
+original = "func_800F1CF0"
+rust = "xz_sine_between"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 100.0, 0.001, -0.001, 0.0007, 1.0e-30] },
+  { name = "b", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 100.0, 0.001, -0.001, 0.0007, 1.0e-30] },
+]
+allow = ["mlAbsF", "sqrtf"]
+b10 = "Diverges when an XZ component is just above the smallest normal float: a product in the cross product (a[2] * b[0] or a[0] * b[2]) is subnormal, which the console flushes to zero and the host keeps, so the cross product and with it the quotient differ by a subnormal amount. With the values on 10 of 756 cases differ; with them off none, and every differing case holds such a value. Latent: the two callers pass XZ direction vectors of the first-person state (overlays/bs/firstp.c) and of the athletics code (overlays/ch/fantasy/athlete.c), not values that decay towards zero (findings report)."
+notes = "Two callers: overlays/bs/firstp.c (offsets between positions of the first-person view) and overlays/ch/fantasy/athlete.c (a movement direction). Only the x and z components are read. The threshold on the product of the two XZ lengths is 1e-6: the specials 0.001 (a product of 2e-6 for both) and 0.0007 (9.8e-7) lie on both sides of it. The case where rounding makes the cross product larger than the product of the lengths (the result is then plus or minus 1) arises for parallel vectors, which the equal special values produce."
+
+[[function]]
+original = "func_800F1DCC"
+rust = "signed_angle_difference"
+returns = "f32"
+inputs = [
+  { name = "to", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 90.0, -90.0, 180.0, -180.0, 179.99998, -179.99998, 270.0, 360.0, 359.99997, 720.0, 100000.0, 1.0e12, -1.0e12] },
+  { name = "from", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 90.0, -90.0, 180.0, -180.0, 179.99998, -179.99998, 270.0, 360.0, 359.99997, 720.0, 100000.0, 1.0e12, -1.0e12] },
+]
+allow = ["func_80013728"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_80013728 and func_800136E4) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); the difference of two such angles is subnormal and flushed as well. With the values on 56 of 1,029 cases differ; with them off none, and every differing case holds such a value. Latent: the callers pass yaw angles from the trig helpers and rotation fields that are driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+traps = "float_to_int"
+notes = "Called from 59 TUs with yaw angles (0 to 360 from the trig helpers, rotation fields that accumulate turns, and differences of them). The special values put each pair on both sides of the +-180 boundary, at 360 and at multiples of turns; 1e12 puts the number of turns (about 2.8e9) out of the i32 range, where the original stops the game (compared). The C has no return: the float result register holds the wrapped angle."
+
+[[function]]
+original = "func_800F1DF4"
+rust = "yaw_between_points"
+returns = "f32"
+inputs = [
+  { name = "from", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "to", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+]
+allow = ["func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 13 of 725 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: they pass positions and differences of positions in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur (findings report)."
+traps = "float_to_int"
+notes = "Called from 63 TUs with two positions (actor, player, target). Only x and z are read. Points that differ by 1e-30 make the squared length underflow to zero and stop the game (compared); equal points give 0."
+
+[[function]]
+original = "func_800F1E28"
+rust = "yaw_between_points_i16"
+returns = "f32"
+inputs = [
+  { name = "from", type = "i16[3]", range = "any", special = [0, 1, -1, 100, -100, 32767, -32768] },
+  { name = "to", type = "i16[3]", range = "any", special = [0, 1, -1, 100, -100, 32767, -32768] },
+]
+allow = ["func_80013B70", "func_80013ABC"]
+notes = "No caller in the game (search of the decomp at dd255b2). It reads the 16-bit x at offset 0 and z at offset 4 of two points (the pointer is declared u8*); the differences are taken in 32 bits (up to 65535 in magnitude) and converted to floats. The C is declared void and has no return; the yaw is left in the float result register and compared."
+
+[[function]]
+original = "func_800F1EA4"
+rust = "yaw_of_xz_vector"
+returns = "i32"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.0001, 1.0e-30, -1.0e-30] },
+  { name = "out_yaw", type = "f32[1]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 20 of 612 cases differ; with them off none, and every differing case holds such a value. Unknown: 21 TUs call it with direction vectors (offsets, velocities); a velocity that decays towards zero could reach the range, and the callers were not all traced (findings report)."
+traps = "float_to_int"
+notes = "21 TUs call it with direction vectors; the height is not read. The output array is read back: 0.0 where x and z are both zero (of either sign). A component of 1e-30 with the other zero underflows the squared length and stops the game (compared)."
+
+[[function]]
+original = "func_800F1F0C"
+rust = "yaw_offset_to_point"
+returns = "f32"
+inputs = [
+  { name = "from", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "to", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "ref_yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997] },
+]
+allow = ["func_80013B70", "func_80013ABC", "func_80013728"]
+b10 = "Diverges for the two reasons of func_800F1DF4 (points that differ by a subnormal amount, a y just above the smallest normal float) and func_800F1DCC (an angle just above the smallest normal float). With the values on 208 of 3,425 cases differ; with them off none, and every differing case holds such a value. Unreachable through the two callers, which pass actor and player positions and a yaw (findings report)."
+traps = "float_to_int"
+notes = "Two callers: overlays/ba/duo.c (the side of the player) and overlays/ch/lava/hand.c (an actor position, the player position, the actor's yaw). The points are declared s32 in the C and are pointers to positions. The C is declared void and has no return; both callers use the float result register, which is compared."
+
+[[function]]
+original = "func_800F1F38"
+rust = "turn_towards"
+returns = "f32"
+inputs = [
+  { name = "current", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997, 1.0e12] },
+  { name = "target", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997, -1.0e12] },
+  { name = "max_step", type = "f32", range = [0.0, 720.0], special = [0.0, 1.0, 5.0, 30.0, 90.0, 180.0, 360.0] },
+]
+allow = ["func_80013728", "func_800136D0"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_80013728 and func_800136E4) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); the difference of two such angles is subnormal and flushed as well. With the values on 726 of 2,460 cases differ; with them off none, and every differing case holds such a value. Latent: the callers turn a rotation towards a target with a positive dead zone or a step of a speed times the frame time, so the difference does not decay to 1e-38 (findings report)."
+traps = "float_to_int"
+notes = "Callers (overlays/ch/digger/boss.c, dino/boss.c, dino/coaster.c, humba.c, statueboss.c) pass a rotation, a target angle (0.0 for several) and a step of a speed times the frame time, up to 360 degrees. A negative step does not occur; the function is defined for it and the range stays at zero and above. current equal to target returns target unwrapped; the equal special values cover it. 1e12 puts the number of turns out of the i32 range (compared)."
+
+[[function]]
+original = "func_800F1FF0"
+rust = "turn_towards_damped"
+returns = "f32"
+inputs = [
+  { name = "current", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 360.0, 359.99997, 1.0e12] },
+  { name = "target", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 360.0, 359.99997, -1.0e12] },
+  { name = "factor", type = "f32", range = [0.0, 1.0], special = [0.0, 0.1, 0.5, 1.0] },
+  { name = "dead_zone", type = "f32", range = [0.0, 10.0], special = [0.0, 0.1, 1.0, 5.0] },
+  { name = "max_step", type = "f32", range = [0.0, 720.0], special = [0.0, 3.0, 10.0, 450.0] },
+]
+allow = ["func_80013728", "func_800136D0", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_80013728 and func_800136E4) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); the difference of two such angles is subnormal and flushed as well. With the values on 22,033 of 58,467 cases differ; with them off none, and every differing case holds such a value. Latent: the callers turn a rotation towards a target with a positive dead zone or a step of a speed times the frame time, so the difference does not decay to 1e-38 (findings report). The step (the difference times the factor) and the sum with the angle add subnormal results of their own."
+traps = "float_to_int"
+notes = "Callers (core2/1EDC070.c and eleven overlays) pass factors from 0.1 to 0.2, dead zones from 0.1 to 2 and steps of a few degrees up to 450 times the frame time. The dead zone returns the target unwrapped. 1e12 puts the number of turns out of the i32 range (compared)."
+
+[[function]]
+original = "func_800F2094"
+rust = "angle_difference_magnitude"
+returns = "f32"
+inputs = [
+  { name = "to", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 90.0, -90.0, 180.0, -180.0, 360.0, 1.0e12] },
+  { name = "from", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 90.0, -90.0, 180.0, -180.0, 360.0, -1.0e12] },
+]
+allow = ["func_80013728", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_80013728 and func_800136E4) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); the difference of two such angles is subnormal and flushed as well. With the values on 63 of 696 cases differ; with them off none, and every differing case holds such a value. Latent: the callers pass yaw angles from the trig helpers and rotation fields that are driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+traps = "float_to_int"
+notes = "Called from 12 TUs with yaw angles; the ranges are those of func_800F1DCC."
+
+[[function]]
+original = "func_800F20BC"
+rust = "is_angle_within"
+returns = "i32"
+inputs = [
+  { name = "to", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 90.0, 180.0, 360.0, 359.0, 1.0e12] },
+  { name = "from", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 90.0, 180.0, 360.0, 1.0, -1.0e12] },
+  { name = "tolerance", type = "f32", range = [0.0, 180.0], special = [0.0, 2.0, 4.0, 5.0, 60.0, 180.0] },
+]
+allow = ["func_80013728", "mlAbsF"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_80013728 and func_800136E4) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); the difference of two such angles is subnormal and flushed as well. With the values on 495 of 2,021 cases differ; with them off none, and every differing case holds such a value. Latent: the callers pass yaw angles from the trig helpers and rotation fields that are driven to a target, and none sits within a factor of 4 of 1.2e-38 (findings report)."
+traps = "float_to_int"
+notes = "Called from 13 TUs; the tolerances are constants from 4 to 100 and values from game data. The comparison is strict (the magnitude is below the tolerance): the specials 359 and 1 with the tolerance 2 sit on the boundary. The original returns s32 0 or 1; the Rust function returns bool."

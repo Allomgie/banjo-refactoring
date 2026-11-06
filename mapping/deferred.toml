@@ -23,15 +23,6 @@
 # while an entry of wave n or earlier is left, which is part of closing a wave.
 
 [[deferred]]
-module = "bt_core::math::scalar"
-tu = "core2/1ECA640.c"
-functions = ["func_800F16AC", "func_800F1738"]
-waits_for = ["func_800F1DCC"]
-where = "core2/1ECB0F0.c (ml_angles, bt_core::math): the angle difference"
-wave = 1
-reason = "Approach-angle helpers call the angle difference of ml_angles, which is not ported yet (pilot P1, 2026-11-04)."
-
-[[deferred]]
 module = "bt_input::controller"
 tu = "core1/1E2D890.c"
 functions = ["func_8001608C"]
@@ -87,3 +78,12 @@ waits_for_step = ["the platform interface for rumble (D-13): motor access, the S
 where = "libultra (__osMotorAccess, osMotorInit, osPfsInit, threads) and bt_platform (func_80016934 SI lock, func_80016928, func_80014F64 VI events, func_8001DCB0)"
 wave = 1
 reason = "Motor access, its thread and its start-up; in the port they become a rumble backend and a per-frame tick (mapping rust_notes), whose interface is not decided yet (pilot P2, 2026-11-04)."
+
+[[deferred]]
+module = "bt_core::math::angle"
+tu = "core2/1ECB0F0.c"
+functions = ["func_800F1B78", "func_800F1C98", "func_800F1E6C"]
+waits_for = ["func_800EFD24", "func_800EEF94", "func_800EE97C", "func_800EFB24"]
+where = "core2/1EC8070.c (ml_vec3, bt_core::math): func_800EFD24 clears a vector, func_800EEF94 gives its length, func_800EE97C its cross product and func_800EFB24 the difference of two vectors"
+wave = 1
+reason = "func_800F1B78 clears its output vector with func_800EFD24, func_800F1C98 takes the lengths of two vectors and their cross product, and func_800F1E6C subtracts two vectors before taking the yaw; the vector library is not ported yet (wave 1b, angle port, 2026-11-05). The other 17 functions of the TU are ported and compared with the original, so the TU stays in_progress."

@@ -6741,3 +6741,40 @@ name = "z"
 meaning = "Third component."
 confidence = "medium"
 evidence = "func_800EFA6C stores its third argument here."
+
+# ---------------------------------------------------------------------------
+# bt_core::math::angle (ported, wave 1b)
+# core2/1ECB0F0.c (ml_angles). The functions take and return plain f32
+# vectors, written [f32; 3] until the shared skeleton (O-4) brings Vec3; the
+# only type of the module is the pair of results of func_800F1988.
+
+[[type]]
+name = "YawAndTilt"
+module = "bt_core::math"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "The two results that func_800F1988 writes through its output pointers (out_mag and out_yaw): the yaw of a vector in the XZ plane, from 0 up to 360, and the absolute arcsine of the vector's XZ length in degrees. For a unit vector (a surface normal, which is what the seven callers pass) the second is the angle between the vector and the Y axis, from 0 up to 90, which the callers store as a rotation. The C calls it a magnitude (out_mag); it is not one. The two outputs are separate pointers in the original (the callers pass adjacent floats of a rotation triple or of a shadow record), so the type has no size or layout of its own; the port returns the pair as Option<YawAndTilt>, None for a vector whose XZ length is below 0.01, where the original stores 0.0 in both (the Default of the type)."
+fields_note = "The two fields are the two output parameters. The offsets are those of the Rust struct (yaw, then tilt); the original has no such block."
+
+[[type.field]]
+offset = 0x0
+name = "yaw"
+c_name = "out_yaw"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the yaw of the vector in the XZ plane: abs(arcsin(x / length)), taken to 180 - yaw for a negative z and then to 360 - yaw for a negative x"
+confidence = "high"
+evidence = "core2/1ECB0F0.c func_800F1988; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "tilt"
+c_name = "out_mag"
+c_type = "f32"
+rust_type = "f32"
+meaning = "abs(arcsin(XZ length)) in degrees; for a unit vector the angle between it and the Y axis"
+confidence = "high"
+evidence = "core2/1ECB0F0.c func_800F1988 (the callers overlays/bs/drone/slide.c name the output slope_angle); compared against the original in the runner"

@@ -1,11 +1,12 @@
 # Harness specification for bt_core::math::scalar (docs/VERIFICATION.md §4).
 #
-# 32 of the 35 functions of core2/1ECA640.c (func_800F1274 through its two
+# 34 of the 35 functions of core2/1ECA640.c (func_800F1274 through its two
 # callers, see below), and the seven functions of the hand-written assembly
 # unit core2/1ECB9F0 (no C source; the runner finds them by their ELF symbols,
-# and each runs in its own TU). func_800F16AC and func_800F1738 wait for the
-# angle difference of ml_angles and are in mapping/deferred.toml, and
-# func_800F1574 belongs to bt_core::time; none of them is in this file.
+# and each runs in its own TU). func_800F16AC and func_800F1738 call the angle
+# difference func_800F1DCC of core2/1ECB0F0.c (bt_core::math::angle), which
+# runs for real through `allow`. func_800F1574 belongs to bt_core::time and is
+# not in this file.
 # Ranges and special values come from the decompiled C and its callers
 # (R-7.3). No ROM data is written here (R-1.1).
 #
@@ -430,6 +431,33 @@ inputs = [
   { name = "b", type = "f32", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0, 5.0, -5.0] },
 ]
 notes = "The original returns s32 0 or 1; the Rust function returns bool."
+
+[[function]]
+original = "func_800F16AC"
+rust = "blend_angles"
+inputs = [
+  { name = "out", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 45.0] },
+  { name = "from_angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997] },
+  { name = "to_angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997] },
+  { name = "factor", type = "f32", range = [0.0, 1.0], special = [0.0, 0.3, 0.5, 1.0] },
+]
+allow = ["func_800F1DCC", "func_80013728"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle difference of func_800F1DCC multiplies it by 1/360 in the wrap, which is subnormal; the console flushes it to zero and goes on, the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5), and a difference of two such angles is subnormal and flushed as well. With the values on 3,242 of 9,964 cases differ (three angle pairs per case); with them off none, and every differing case holds such a value. Latent: the callers blend the rotation of an actor or a quiz prop towards a stored rotation, angles that are set to values of whole degrees or driven to a target, not values that decay towards 1e-38 (findings report)."
+notes = "Two callers: overlays/ch/gameselect.c (a rotation blended towards a stored one by a progress in 0..1, and once by 0.3 with the output as the target) and overlays/ch/quiz.c (a rotation between two stored ones by t). The angle difference func_800F1DCC (core2/1ECB0F0.c, bt_core::math::angle) and the wrap func_80013728 of the trig unit run for real on both sides. The output array is written, never read, so it starts random and is compared afterwards. The Rust function returns the three results and the adapter stores them; the aliasing of gameselect.c (output and target the same array) cannot arise in a case and does not change the result, because every component is read before it is written. No trap value is in the ranges: the original has stored the earlier components when the third traps, where the port stores nothing."
+
+[[function]]
+original = "func_800F1738"
+rust = "clamp_angle_to_arc"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997, 1.0e12] },
+  { name = "range_start", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997] },
+  { name = "range_end", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997, -1.0e12] },
+]
+allow = ["func_800F1DCC", "func_80013728"]
+traps = "float_to_int"
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): the angle difference of func_800F1DCC multiplies it by 1/360 in the wrap, which is subnormal; the console flushes it to zero and goes on, the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5), and a difference of two such angles is subnormal and flushed as well. With the values on 1,052 of 3,048 cases differ; with them off none, and every differing case holds such a value. Latent: the one caller passes the yaw of the camera and the limits of a camera mode, angles of whole degrees or from the trig helpers (findings report)."
+notes = "The one caller (core2/1EEC090.c, the camera) clamps a yaw to the limits of a camera mode. The special values put the angle on both sides of each end, at the ends and at the +-180 boundary of the difference (an arc of 180 or 0 degrees comes from equal and opposite specials); 1e12 puts the number of turns out of the i32 range (compared). The function returns the angle itself inside the arc, unwrapped."
 
 # --- core2/1ECB9F0 (hand-written assembly, no C source) ---
 

@@ -5,21 +5,21 @@
 //! magnitudes, a dead zone for a value and for three components, and the
 //! bit tests `is_nan_f32` and `classify_f32`.
 //!
-//! Ports 32 of the 35 functions of `core2/1ECA640.c`, from `func_800F0D50`
-//! to `func_800F1660`, in the order of the original, and all seven functions
+//! Ports 34 of the 35 functions of `core2/1ECA640.c`, from `func_800F0D50`
+//! to `func_800F1738`, in the order of the original, and all seven functions
 //! of `core2/1ECB9F0` (`mlAbsF`, `func_800F2108` to `func_800F21C4`), which
 //! have no C source and are ported from the assembly. Among them are the
 //! periodic waves ([`sine_wave`], [`sine_wave_unit`], [`cosine_wave_unit`]),
 //! the cosine ease and its relatives ([`cosine_ease`], [`cosine_ease_twice`],
 //! [`sine_ease_quarter`]) and the eased remaps ([`remap_eased`],
 //! [`remap_cosine_eased`], [`remap_cosine_eased_twice`]), which call the trig
-//! helpers of [`crate::math::trig`]. Two functions of the TU are not ported
-//! yet: `func_800F16AC` and `func_800F1738` wait for the angle difference of
-//! `ml_angles` and are recorded in `mapping/deferred.toml`; `func_800F1574`
-//! (the countdown) belongs to `bt_core::time`. The assembly helpers sit here
-//! and not in `float`: that module holds the float-to-int conversion, and
-//! these functions are the scalar helpers that the callers of this module
-//! use (the mapping's target for the unit is `bt_core::math`).
+//! helpers of [`crate::math::trig`], and the two angle functions that use the
+//! angle difference of [`crate::math::angle`] ([`blend_angles`],
+//! [`clamp_angle_to_arc`]). One function of the TU is not ported here:
+//! `func_800F1574` (the countdown) belongs to `bt_core::time`. The assembly
+//! helpers sit here and not in `float`: that module holds the float-to-int
+//! conversion, and these functions are the scalar helpers that the callers of
+//! this module use (the mapping's target for the unit is `bt_core::math`).
 //!
 //! Angles are in degrees, as everywhere in the game. All arithmetic is
 //! `f32` in the order and grouping of the original (R-4.5a): no `f64`, no
@@ -84,6 +84,7 @@
 
 use core::f32::consts::{FRAC_PI_2, PI};
 
+use crate::math::angle::signed_angle_difference;
 use crate::math::float::truncate_to_i32;
 use crate::math::trig::{cos_degrees, sin_degrees, sin_radians};
 
@@ -568,6 +569,65 @@ pub fn is_magnitude_greater(mut a: f32, mut b: f32) -> bool {
     b < a
 }
 
+/// Moves each of three angles from `from` towards the same angle of `to` by
+/// the fraction `factor` of the shortest way: `from - difference * factor`
+/// per component, with the difference from
+/// [`signed_angle_difference`]. The results are not wrapped. A `factor` of 0
+/// gives `from` and a `factor` of 1 gives `to` up to a multiple of 360.
+///
+/// The original writes the three results through an output pointer; the port
+/// returns them. The caller `overlays/ch/gameselect.c` passes the same array
+/// as output and as `to`; that is harmless because every component is read
+/// before it is written, and in the port the caller stores the result where
+/// it likes.
+///
+/// # Panics
+///
+/// As [`signed_angle_difference`], for any of the three components. The
+/// original has stored the earlier components by then; the port stores
+/// nothing.
+#[doc(alias = "func_800F16AC")]
+pub fn blend_angles(from: &[f32; 3], to: &[f32; 3], factor: f32) -> [f32; 3] {
+    let mut out = [0.0; 3];
+    for ((out, from), to) in out.iter_mut().zip(from).zip(to) {
+        *out = *from - signed_angle_difference(*from, *to) * factor;
+    }
+    out
+}
+
+/// Clamps `angle` to the arc that runs from `range_start` to `range_end` the
+/// short way. The arc runs towards larger angles when the difference from
+/// `range_start` to `range_end` is positive and towards smaller ones
+/// otherwise. An angle inside the arc is returned as it is, not wrapped; one
+/// beyond the start is replaced by `range_start`, and one beyond the end by
+/// `range_end`.
+///
+/// An arc of exactly 180 degrees runs towards smaller angles, because the
+/// difference maps 180 to -180. A zero-width arc takes the same branch: a
+/// positive offset from `range_start` gives `range_start`, a negative one
+/// `range_end`.
+///
+/// # Panics
+///
+/// As [`signed_angle_difference`].
+#[doc(alias = "func_800F1738")]
+pub fn clamp_angle_to_arc(angle: f32, range_start: f32, range_end: f32) -> f32 {
+    let angle_offset = signed_angle_difference(angle, range_start);
+    let end_offset = signed_angle_difference(range_end, range_start);
+    if end_offset > 0.0 {
+        if angle_offset < 0.0 {
+            return range_start;
+        } else if end_offset < angle_offset {
+            return range_end;
+        }
+    } else if angle_offset > 0.0 {
+        return range_start;
+    } else if angle_offset < end_offset {
+        return range_end;
+    }
+    angle
+}
+
 /// The absolute value: clears the sign bit, so `-0.0` gives `0.0`.
 ///
 /// Ported from the hand-written assembly of `core2/1ECB9F0.s`; the original
@@ -880,6 +940,40 @@ mod tests {
         assert!(is_magnitude_greater(-3.0, 2.0));
         assert!(!is_magnitude_greater(2.0, -3.0));
         assert!(!is_magnitude_greater(2.0, -2.0));
+    }
+
+    #[test]
+    fn blended_angles_move_by_the_short_way() {
+        // Halfway from 10 to 30, from 350 to 10 over the wrap (to 360, not
+        // wrapped), and no movement for an equal angle.
+        assert_eq!(
+            blend_angles(&[10.0, 350.0, 0.0], &[30.0, 10.0, 0.0], 0.5),
+            [20.0, 360.0, 0.0]
+        );
+        let from = [10.0, 100.0, 200.0];
+        let to = [40.0, 90.0, 20.0];
+        assert_eq!(blend_angles(&from, &to, 0.0), from);
+        // A factor of 1 reaches the target up to whole turns: 200 to 20 is
+        // 180 degrees, which the difference reads as -180.
+        assert_eq!(blend_angles(&from, &to, 1.0), [40.0, 90.0, 380.0]);
+    }
+
+    #[test]
+    fn clamping_to_an_arc_keeps_inside_and_snaps_to_the_ends() {
+        // A counterclockwise arc from 10 to 50.
+        assert_eq!(clamp_angle_to_arc(30.0, 10.0, 50.0), 30.0);
+        assert_eq!(clamp_angle_to_arc(0.0, 10.0, 50.0), 10.0);
+        assert_eq!(clamp_angle_to_arc(60.0, 10.0, 50.0), 50.0);
+        // The same over the wrap, from 350 to 30.
+        assert_eq!(clamp_angle_to_arc(10.0, 350.0, 30.0), 10.0);
+        assert_eq!(clamp_angle_to_arc(100.0, 350.0, 30.0), 30.0);
+        assert_eq!(clamp_angle_to_arc(340.0, 350.0, 30.0), 350.0);
+        // A clockwise arc from 50 to 10.
+        assert_eq!(clamp_angle_to_arc(30.0, 50.0, 10.0), 30.0);
+        assert_eq!(clamp_angle_to_arc(60.0, 50.0, 10.0), 50.0);
+        assert_eq!(clamp_angle_to_arc(0.0, 50.0, 10.0), 10.0);
+        // An angle inside the arc comes back unwrapped.
+        assert_eq!(clamp_angle_to_arc(390.0, 10.0, 50.0), 390.0);
     }
 
     #[test]

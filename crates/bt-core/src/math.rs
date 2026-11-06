@@ -11,7 +11,11 @@
 //! vector), and the vector library ([`vec3`]: vectors of `f32`, `i32` and
 //! `i16`, their arithmetic and conversions, products, lengths and distances,
 //! normalising, directions from angles and rotations).
+//!
+//! Also ported: the angle functions ([`angle`]: pitch and yaw of vectors and
+//! between points, angle differences, turning towards a target).
 
+pub mod angle;
 pub mod float;
 pub mod rng;
 pub mod scalar;
