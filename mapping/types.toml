@@ -10,7 +10,10 @@
 #     naming            "provisional" while the name is only derived from the decomp's
 #                       name and the meaning is not worked out yet
 #     module            owning Rust module
-#     kind              struct | union | flags | alias | handle
+#     kind              struct | union | flags | alias | handle | enum
+#                       (enum: a Rust enum with data for an original value whose
+#                       variants decide which fields are set, such as a count and
+#                       the values it governs; C enumerations are [[enum]] below)
 #     size              bytes in the original, or "unknown"
 #     origin            canonical declaration(s) in the decomp, "file:Name"; empty
 #                       for a type that gathers globals

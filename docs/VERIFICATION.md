@@ -343,11 +343,14 @@ notes = "..."
   float bounds `[lo, hi]`; ranges and special values come from the
   blueprint. The cases are every combination of the special values (an
   array takes one special value in all its elements), then `cases` random
-  ones from a fixed seed.
+  ones from a fixed seed. A specification may raise `cases` above the
+  default of 500 when a comment says why, for example many array inputs or
+  branches that random inputs rarely reach (author, 2026-11-06).
 - **B-10 by default:** every float input with bounds also gets special
   values just above the smallest normal float, positive and negative. A
-  function whose divergence there is known and judged unreachable switches
-  them off with `b10 = "<reason>"`; the reason goes to the findings report.
+  function whose divergence there is known and accepted (the standing
+  B-10 rule of the porting guide, §6.1) switches them off with
+  `b10 = "<reason>"`; the reason goes to the findings report.
 - `[heap]` names the allocator functions the runner serves (I11, §3):
 
   ```toml

@@ -246,6 +246,16 @@ what the code computes.
   note it (category A). Values that decay towards zero over many frames are
   affected by B-10 (flush to zero on the host): report them (category Q)
   until B-10 is decided.
+- **B-10 cases until the global decision** (author, 2026-11-06). A function
+  whose result differs from the console only where a subnormal result
+  arises (the harness finds it with its B-10 special values) is a
+  deviation, listed in [DEVIATIONS §5](DEVIATIONS.md#5-subnormal-results-b-10)
+  with its reachability. For the reachability "unreachable", "latent" or
+  "unknown" the author's standing decision applies: the deviation is
+  accepted, with the tendency to emulate the flush once a module shows a
+  reachable case (as in pilot P1); an "unknown" also goes into the TU's
+  open questions. Only a case judged "reachable" is put to the author on
+  its own.
 - **Bit tricks** (for example building a float from mantissa bits) are kept and
   explained with named constants.
 - **Random numbers:** generators and their seed handling are ported exactly,
@@ -324,8 +334,26 @@ instead.
 
 ### 6.7 Merging and simplifying
 
-- Duplicated functions (for example the same code per RNG stream) become one
-  implementation only with a written equivalence argument.
+- **Duplicates are merged** (author, 2026-11-06). Two or more original
+  functions with the same computation, in one TU or in several, become one
+  Rust function, in the module where the computation belongs (usually the
+  library one). It carries every original name as a doc alias, and its doc
+  names the copies. Each original stays in the specification of its own TU
+  and is compared against that one function, which is the equivalence
+  argument. Examples: the same code per RNG stream; `func_800F059C` of the
+  geometry unit, a copy of the reflection `func_800EFDE8`, is
+  `bt_core::math::vec3::reflect`.
+- **A function is split where its uses behave differently** (author,
+  2026-11-06). When some callers use an original function in a way that
+  takes it out of its own logic, so that the console gives other results
+  for them (two output pointers to one array, an argument that turns a
+  hardware effect on), the port has one Rust function per behaviour, each
+  named and documented for it. Each is compared against the original under
+  that use, as its own entry of the specification with the same `original`.
+  Example: `func_800F0734`, a segment against a cylinder, is
+  `segment_cylinder_intersection` for two output arrays and
+  `segment_cylinder_intersection_shared_output` for the three callers that
+  pass one array.
 - Thin wrappers (`add(-1)`, `add(0)`, `add(+1)`) become calls with parameters;
   their names survive as doc aliases.
 - Never merge where the copies differ, however slightly, unless the difference
