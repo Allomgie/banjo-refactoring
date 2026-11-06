@@ -103,6 +103,7 @@
 use crate::math::float::truncate_to_i32;
 use crate::math::scalar::abs_f32;
 use crate::math::trig::{cos_degrees, normalize_degrees, sin_cos_degrees};
+use crate::math::vec2::Vec2;
 
 /// A vector of three `f32`: a position, an offset, a velocity or a direction.
 ///
@@ -296,13 +297,14 @@ pub fn short_to_int(dst: &mut IntVec3, src: &ShortVec3) {
     dst.z = i32::from(src.z);
 }
 
-/// Makes a vector from a point of the XZ plane: `(x, 0, z)` from `(x, z)`.
+/// Makes a vector from a point of the XZ plane: `(x, 0, z)` from the
+/// [`Vec2`] `(x, z)`, whose second component is the depth here.
 #[doc(alias = "func_800EE8E8")]
 #[doc(alias = "ml_vec2f_to_vec3f")]
-pub fn xz_to_vec3(dst: &mut Vec3, src: &[f32; 2]) {
-    dst.x = src[0];
+pub fn xz_to_vec3(dst: &mut Vec3, src: &Vec2) {
+    dst.x = src.x;
     dst.y = 0.0;
-    dst.z = src[1];
+    dst.z = src.y;
 }
 
 /// Converts a vector of `f32` to `i32`, truncating towards zero.

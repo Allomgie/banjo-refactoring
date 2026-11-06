@@ -13,10 +13,13 @@
 //! normalising, directions from angles and rotations).
 //!
 //! Also ported: the angle functions ([`angle`]: pitch and yaw of vectors and
-//! between points, angle differences, turning towards a target) and the
-//! geometry helpers ([`geometry`]: lerp, containment tests of boxes, spheres,
-//! circles and cylinders, closest points on lines, segments and triangles,
-//! projection onto a plane, ray and segment intersections, a cone test).
+//! between points, angle differences, turning towards a target, the pitch and
+//! roll on a slope), the geometry helpers ([`geometry`]: lerp, containment
+//! tests of boxes, spheres, circles and cylinders, closest points on lines,
+//! segments and triangles, projection onto a plane, ray and segment
+//! intersections, a cone test) and the vectors of two components ([`vec2`]:
+//! cross product, unit vector from an angle, length and its octagonal
+//! approximation, difference, perpendicular).
 
 pub mod angle;
 pub mod float;
@@ -24,4 +27,5 @@ pub mod geometry;
 pub mod rng;
 pub mod scalar;
 pub mod trig;
+pub mod vec2;
 pub mod vec3;

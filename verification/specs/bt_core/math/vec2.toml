@@ -1,0 +1,109 @@
+# Harness specification for bt_core::math::vec2 (docs/VERIFICATION.md §4).
+#
+# All 6 functions of core2/1ECBB80.c (ml_vec2, the 2D vectors). Ranges and
+# special values come from the decompiled C and its callers (R-7.3); no ROM
+# data is written here (R-1.1).
+#
+# Arrays. A 2D vector is f32[2]: x at offset 0, y at offset 4. Three of the
+# functions are declared with `u8 *` or `f32[3]` parameters in the C and read
+# two floats; the specification uses the real size, so the arrays compared
+# after the call are the two floats (the runner compares every array, also
+# when the call traps). In the random cases every array element draws its own
+# special value, so mixed vectors (an axis, a zero component) occur. The
+# output arrays (out) have the specials 0.0 and 45.0: the harness runs the
+# combinations of special values only when every input has some.
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu"). The
+# code outside it runs for real too, on both sides, and is named per function
+# in `allow`: sqrtf of libultra (one sqrt.s), mlAbsF of core2/1ECB9F0, and for
+# func_800F22B4 the sine unit of core1/1E2B200, named by the functions that
+# run: func_800137F4 (returns the sine) leaving the pair in two global words
+# that func_80013788 (the cosine) reads, and the shared routine func_80013818
+# (func_800137AC and func_800137C4 are its twins, as in vec3.toml). The sine
+# table is ROM content (D-18): the oracle test installs it into the port
+# before the first case (port_tests::trig::install_tables). The pair of
+# global words is a side effect that nothing in this TU reads afterwards and
+# the port has no such words; it is compared by trig.toml (see vec3.toml).
+#
+# Float-to-int traps (R-4.5b). func_800F22B4 calls the sine in degrees, which
+# truncates the angle's number of turns: an angle of 2^31 turns (about
+# 7.7e11 degrees) or more stops the game, and the port panics. The call comes
+# before the two stores, so a trap writes nothing (compared with the array).
+#
+# NaN and subnormal operands (B-7): the console stops the game on such an
+# operand and the Rust code computes a value. They cannot arise from
+# arithmetic in a running game; the ranges keep them out. The values just
+# above the smallest normal float (B-10) are on by default; the functions
+# that diverge on them switch them off with the reason.
+
+module = "bt_core::math::vec2"
+tu = "core2/1ECBB80.c"
+# Confirmed `pure` (R-6.5): the TU defines no global and no function reads or
+# writes memory other than through its arguments; the sine unit it calls
+# leaves a scratch pair that nothing reads afterwards.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800F2290"
+rust = "cross"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0] },
+  { name = "b", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0] },
+]
+notes = "The one caller is overlays/db/shift.c (the S and T coordinates of a vertex along two axes): the axes and the offset of a point are coordinates of a model, within a few thousand. The pointers are declared u8* in the C and read two floats at +0 and +4. The pairs of equal and opposite special values give a cross product of exactly zero."
+
+[[function]]
+original = "func_800F22B4"
+rust = "set_direction_from_angle"
+inputs = [
+  { name = "out", type = "f32[2]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+b10 = "Diverges when the angle is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 89 of 644 cases differ; with them off none, and every differing case holds such a value in the angle (49 of them also in the output array, which the function overwrites). Latent: the one caller passes an actor's yaw, a rotation field that the game keeps in 0 to 360 (findings report)."
+notes = "The one caller is overlays/ch/waterfall/fx.c, which passes an actor's yaw (0 to 360) to get the direction of a line. out[0] is the sine (the value of func_800137F4) and out[1] the cosine (func_80013788, which reads the word the first call left). The specials run up to just below the limit of the float-to-int trap (773094113280 degrees is 2^31 turns, which stops the game: compared, with nothing written to the array)."
+
+[[function]]
+original = "func_800F22EC"
+rust = "length"
+returns = "f32"
+inputs = [
+  { name = "vec", type = "f32[2]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.0001, 1.0e-30, -1.0e-30] },
+]
+allow = ["sqrtf"]
+notes = "The one caller is core2/1EEF790.c (the 2D spring approach: the distance between the target and the value, which it compares with 0.01). The C is declared void and drops the root; the caller declares it f32 and reads $f0, which holds sqrt((y * y) + (x * x)): the specification declares f32 and the runner reads the float result register. 1e-30 underflows the squares to zero (both sides give 0)."
+
+[[function]]
+original = "func_800F2320"
+rust = "octagon_length"
+returns = "f32"
+inputs = [
+  { name = "vec", type = "f32[2]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.0001, 1.0e-30, -1.0e-30] },
+]
+allow = ["mlAbsF"]
+b10 = "Diverges when both components are just above the smallest normal float (about 1.2e-38): the smaller magnitude times 0.4142 is subnormal, which the console flushes to zero and the host keeps, so the sum minus it differs in the last place. With the values on 8 of 514 cases differ; with them off none, and every differing case holds such a value. No caller in the game (findings report)."
+notes = "No caller in the game (search of the decomp at dd255b2); the ranges are those of func_800F22EC. The parameter is declared f32[3] in the C and only the first two floats are read: the specification has two. The comparison of the two magnitudes sits on its boundary when both components have the same magnitude (the equal special values give it)."
+
+[[function]]
+original = "func_800F2388"
+rust = "subtract"
+inputs = [
+  { name = "out", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, 45.0] },
+  { name = "a", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0] },
+  { name = "b", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0] },
+]
+b10 = "A difference of two operands just above the smallest normal float (1.25 times it minus it, for example) is subnormal, which the console flushes to zero and the host keeps. With the values on 66 of 1,852 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: they pass 2D positions, model coordinates and a spring target and value, and two values that differ by less than 1.2e-38 without being equal do not occur (the spring leaves its value alone below a distance of 0.01) (findings report)."
+notes = "Two callers: core2/1EEF790.c (the 2D spring) and overlays/db/shift.c (a point relative to an entry). The result is declared with the implicit int and is not a value (nothing is returned or compared); the arrays are. a and b are declared f32[3] in the C and two floats are read; the output has two."
+
+[[function]]
+original = "func_800F23AC"
+rust = "set_perpendicular"
+inputs = [
+  { name = "out", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, 45.0] },
+  { name = "vec", type = "f32[2]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0] },
+]
+notes = "The one caller is overlays/ch/waterfall/fx.c (the perpendicular of a direction in the XZ plane). out = (y, -x): the negation of a zero gives the other sign of zero, which the comparison sees bit for bit (the special -0.0 and 0.0). The result is declared with the implicit int and is not a value."

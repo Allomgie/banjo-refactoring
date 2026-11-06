@@ -2,12 +2,13 @@
 //! signed shortest difference between two angles, and turning an angle
 //! towards a target.
 //!
-//! Ports 17 of the 20 functions of `core2/1ECB0F0.c` (the mapping calls the
-//! unit `ml_angles`), from `func_800F1800` to `func_800F20BC`, in the order of
-//! the original. All angles are degrees, as everywhere in the game. The
-//! module has no state: every function reads its arguments and the trig
-//! helpers of [`crate::math::trig`] (which read the installed sine table,
-//! D-18) and returns a value.
+//! Ports all 20 functions of `core2/1ECB0F0.c` (the mapping calls the unit
+//! `ml_angles`), from `func_800F1800` to `func_800F20BC`, in the order of the
+//! original. All angles are degrees, as everywhere in the game. The module
+//! has no state: every function reads its arguments, the trig helpers of
+//! [`crate::math::trig`] (which read the installed sine table, D-18) and, in
+//! three functions, the vector library [`crate::math::vec3`]; it returns a
+//! value or writes into the caller's output.
 //!
 //! | Original | Rust |
 //! |---|---|
@@ -17,10 +18,13 @@
 //! | `func_800F18FC` | [`pitch_and_yaw_between_points`] |
 //! | `func_800F1988` | [`yaw_and_tilt_of_vector`] |
 //! | `func_800F1A88`, `func_800F1AFC` | [`pitch_and_yaw_of_vector`], [`rotation_of_vector`] |
+//! | `func_800F1B78` | [`slope_pitch_and_roll`] |
+//! | `func_800F1C98` | [`sine_between`] |
 //! | `func_800F1CF0` | [`xz_sine_between`] |
 //! | `func_800F1DCC` | [`signed_angle_difference`] |
 //! | `func_800F1DF4` | [`yaw_between_points`] |
 //! | `func_800F1E28` | [`yaw_between_points_i16`] |
+//! | `func_800F1E6C` | [`yaw_towards_point`] |
 //! | `func_800F1EA4` | [`yaw_of_xz_vector`] |
 //! | `func_800F1F0C` | [`yaw_offset_to_point`] |
 //! | `func_800F1F38` | [`turn_towards`] |
@@ -31,28 +35,29 @@
 //! `func_800F1DCC` was the last thing that `func_800F16AC` and
 //! `func_800F1738` of `core2/1ECA640.c` waited for; they are now
 //! `blend_angles` and `clamp_angle_to_arc` in [`crate::math::scalar`].
-//!
-//! # Deferred
-//!
-//! Three functions of the TU call the vector library `ml_vec3`
-//! (`core2/1EC8070.c`), which is not ported yet, and are recorded in
-//! `mapping/deferred.toml`: `func_800F1B78` (needs `func_800EFD24`),
-//! `func_800F1C98` (`func_800EEF94`, `func_800EE97C`) and `func_800F1E6C`
-//! (`func_800EFB24`). The TU entry therefore stays `in_progress`.
+//! `func_800F1B78`, `func_800F1C98` and `func_800F1E6C` waited for the
+//! vector library and were ported after it: they call [`vec3::clear`]
+//! (`func_800EFD24`), [`vec3::length`] (`func_800EEF94`), [`vec3::cross`]
+//! (`func_800EE97C`) and [`vec3::subtract`] (`func_800EFB24`).
 //!
 //! # Conventions
 //!
-//! - **Vectors** are `[f32; 3]` (x, y, z); the yaw is measured in the XZ
-//!   plane as the angle of (x, z), the pitch as the angle of (y, XZ length).
-//!   A rotation triple is (pitch, yaw, roll), indexed by [`PITCH`], [`YAW`]
-//!   and [`ROLL`].
+//! - **Vectors** are `[f32; 3]` (x, y, z) in the 17 functions that were ported
+//!   first, and [`Vec3`] in the three that call the vector library
+//!   ([`slope_pitch_and_roll`], [`sine_between`], [`yaw_towards_point`]); the
+//!   components are the same. The yaw is measured in the XZ plane as the
+//!   angle of (x, z), the pitch as the angle of (y, XZ length). A rotation
+//!   triple is (pitch, yaw, roll), indexed by [`PITCH`], [`YAW`] and [`ROLL`]
+//!   (for a `Vec3` rotation: `x`, `y`, `z`).
 //! - **Out-parameters.** Where the original returns a truth value and writes
 //!   its results through pointers, the port returns an [`Option`]. `None`
 //!   stands for the return value 0, and the original has written zero into
-//!   its outputs then: [`pitch_of_vector`] and [`yaw_of_xz_vector`] (pitch
-//!   and yaw 0.0) and [`yaw_and_tilt_of_vector`] (both fields 0.0, which is
-//!   what [`YawAndTilt::default`] gives). A caller that wants the original's
-//!   outputs uses `unwrap_or_default()` or `unwrap_or(0.0)`.
+//!   its outputs then: [`pitch_of_vector`], [`yaw_of_xz_vector`] and
+//!   [`yaw_towards_point`] (pitch and yaw 0.0) and [`yaw_and_tilt_of_vector`]
+//!   (both fields 0.0, which is what [`YawAndTilt::default`] gives). A caller
+//!   that wants the original's outputs uses `unwrap_or_default()` or
+//!   `unwrap_or(0.0)`. [`slope_pitch_and_roll`] writes several outputs in
+//!   both cases and returns the truth value as a `bool`.
 //! - **Float order.** Every operation is `f32`, in the order and grouping of
 //!   the original (R-4.5a). `sqrtf` is the square root of the build, a
 //!   correctly rounded `sqrt.s`, as [`f32::sqrt`].
@@ -96,15 +101,33 @@
 //!   Rust code computes a value. They cannot arise from arithmetic in a
 //!   running game, and the specification keeps them out of the ranges
 //!   (category A of the findings report).
+//! - **The slope function.** The C describes `func_800F1B78` as mapping a
+//!   stick into a velocity (parameters `out_vel` and `stick`). Its seven
+//!   callers pass the normal of the ground under an actor and write the
+//!   result into the actor's rotation (pitch at index 0, roll at index 2), so
+//!   [`slope_pitch_and_roll`] is named for that, and its `normal` is a
+//!   surface normal. The clear of the output comes first, before the trap
+//!   that [`yaw_and_tilt_of_vector`] or the angle difference may end in, and
+//!   the port keeps that order (the output is compared after a trap). The
+//!   scaled value is the arcsine of the normal's XZ length (see
+//!   [`YawAndTilt::tilt`]), scaled before the branch on the direction, as in
+//!   the C; for a normal without a direction it is not read.
+//! - **A zero denominator.** [`sine_between`] divides by the product of the
+//!   two lengths. A zero vector makes the quotient 0/0, an invalid operation
+//!   that stops the game on the console (B-7) and gives NaN in Rust; the
+//!   specification keeps zero vectors out of its ranges, and the callers pass
+//!   a normal, an axis and a position offset (category G of the findings
+//!   report).
 //! - **Functions without a caller.** [`rotation_of_vector`] and
 //!   [`yaw_between_points_i16`] have no caller in the game; their doc
 //!   comments say so.
 
-use crate::math::scalar::abs_f32;
+use crate::math::scalar::{abs_f32, remap_clamped};
 use crate::math::trig::{
     arcsin_degrees, atan2_degrees, atan2_degrees_with_hypot, normalize_degrees,
     normalize_degrees_signed,
 };
+use crate::math::vec3::{self, Vec3};
 
 /// The index of the pitch (the angle about the X axis) in a rotation triple.
 pub const PITCH: usize = 0;
@@ -250,6 +273,76 @@ pub fn rotation_of_vector(vec: &[f32; 3], angles: &mut [f32; 3]) {
     angles[ROLL] = 0.0;
 }
 
+/// The pitch and roll that stand an actor on a slope, from the ground's
+/// normal and the actor's facing yaw. Writes the pitch into `angles.x` and
+/// the roll into `angles.z`, and returns whether the normal has a direction;
+/// all three components are cleared first, so the yaw (`angles.y`) is 0.0.
+///
+/// The normal is split into a yaw and the arcsine of its XZ length, `tilt`
+/// ([`yaw_and_tilt_of_vector`]); the tilt is multiplied by `scale`. A normal
+/// whose XZ length is below 0.01 (flat ground) has no direction: the
+/// function returns `false` and leaves `angles` cleared. Otherwise `d` is the
+/// magnitude of the angle between `facing_yaw` and the normal's yaw
+/// ([`signed_angle_difference`]), and
+///
+/// - the pitch is `d` remapped from 0..180 to `tilt..-tilt` (full tilt when
+///   facing along the normal's horizontal direction, none at 90 degrees, the
+///   opposite when facing against it), and
+/// - the roll is `d` remapped from 0..90 to `0..tilt` for `d` below 90 and
+///   from 90..180 to `tilt..0` from there on, negated when the signed
+///   difference of the facing yaw and the normal's yaw is negative.
+///
+/// The callers pass the scale 1.0 or 0.5 (`func_8009D2F0` passes it on from
+/// its own callers), the ground normal found under the actor, and store the
+/// results as the actor's pitch and roll.
+///
+/// # Panics
+///
+/// As [`yaw_and_tilt_of_vector`] and [`signed_angle_difference`]. The output
+/// has been cleared by then.
+#[doc(alias = "func_800F1B78")]
+pub fn slope_pitch_and_roll(angles: &mut Vec3, normal: &Vec3, facing_yaw: f32, scale: f32) -> bool {
+    vec3::clear(angles);
+    let split = yaw_and_tilt_of_vector(&[normal.x, normal.y, normal.z]);
+    let has_direction = split.is_some();
+    let split = split.unwrap_or_default();
+    let tilt = split.tilt * scale;
+    if has_direction {
+        let yaw_difference = signed_angle_difference(facing_yaw, split.yaw);
+        let magnitude = abs_f32(yaw_difference);
+        angles.x = remap_clamped(magnitude, 0.0, 180.0, tilt, -tilt);
+        if magnitude < 90.0 {
+            angles.z = remap_clamped(magnitude, 0.0, 90.0, 0.0, tilt);
+        } else {
+            angles.z = remap_clamped(magnitude, 90.0, 180.0, tilt, 0.0);
+        }
+        if yaw_difference < 0.0 {
+            angles.z = -angles.z;
+        }
+    }
+    has_direction
+}
+
+/// The sine of the angle between two vectors in space: the length of their
+/// cross product divided by the product of their lengths, from 0 up to 1
+/// (a little above 1 by rounding is possible). It is not signed: the cross
+/// product's length is taken.
+///
+/// The one caller (`overlays/ba/shoessuck.c`) takes the arcsine of it to get
+/// the angle between the up axis and a wall normal, and between an offset and
+/// an axis.
+///
+/// Zero for parallel vectors; a zero vector divides 0 by 0, which stops the
+/// game on the console and gives NaN here (see the module documentation).
+#[doc(alias = "func_800F1C98")]
+pub fn sine_between(a: &Vec3, b: &Vec3) -> f32 {
+    let length_a = vec3::length(a);
+    let length_b = vec3::length(b);
+    let mut cross_product = Vec3::ZERO;
+    vec3::cross(&mut cross_product, a, b);
+    vec3::length(&cross_product) / (length_a * length_b)
+}
+
 /// The signed sine of the angle between two vectors in the XZ plane: the
 /// cross product of their XZ parts divided by the product of their XZ
 /// lengths, which is the cross product's own magnitude when rounding makes it
@@ -319,6 +412,25 @@ pub fn yaw_between_points_i16(from: &[i16; 3], to: &[i16; 3]) -> f32 {
     let dx = i32::from(to[0]) - i32::from(from[0]);
     let dz = i32::from(to[2]) - i32::from(from[2]);
     atan2_degrees(dx as f32, dz as f32)
+}
+
+/// The yaw from the point `from` to the point `to`, from 0 up to 360: the
+/// yaw of their difference in the XZ plane ([`yaw_of_xz_vector`]). `None`
+/// when the two points have the same x and z; the original stores a yaw of
+/// 0.0 then and returns 0. 31 TUs call it with two positions; several test
+/// the truth value to skip a heading that does not exist.
+///
+/// The C has no `return`; the truth value of [`yaw_of_xz_vector`] stays in
+/// the result register, and the callers test it.
+///
+/// # Panics
+///
+/// As [`atan2_degrees`].
+#[doc(alias = "func_800F1E6C")]
+pub fn yaw_towards_point(from: &Vec3, to: &Vec3) -> Option<f32> {
+    let mut delta = Vec3::ZERO;
+    vec3::subtract(&mut delta, to, from);
+    yaw_of_xz_vector(&[delta.x, delta.y, delta.z])
 }
 
 /// The yaw of a vector in the XZ plane, from 0 up to 360. `None` when both
@@ -491,6 +603,34 @@ mod tests {
             xz_sine_between(&[0.0, 0.0, 0.0005], &[0.0005, 0.0, 0.0]),
             0.0
         );
+    }
+
+    #[test]
+    fn flat_ground_has_no_slope_direction() {
+        // An XZ length below 0.01 needs no arcsine table; the output is
+        // cleared, whatever it held.
+        let mut angles = Vec3::new(1.0, 2.0, 3.0);
+        let flat = Vec3::new(0.005, 1.0, -0.005);
+        assert!(!slope_pitch_and_roll(&mut angles, &flat, 90.0, 1.0));
+        assert_eq!(angles, Vec3::ZERO);
+    }
+
+    #[test]
+    fn sine_between_is_the_unsigned_sine() {
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let y = Vec3::new(0.0, 2.0, 0.0);
+        assert_eq!(sine_between(&x, &y), 1.0);
+        assert_eq!(sine_between(&y, &x), 1.0);
+        assert_eq!(sine_between(&x, &Vec3::new(3.0, 0.0, 0.0)), 0.0);
+        assert_eq!(sine_between(&x, &Vec3::new(-3.0, 0.0, 0.0)), 0.0);
+        // A zero vector divides 0 by 0.
+        assert!(sine_between(&x, &Vec3::ZERO).is_nan());
+    }
+
+    #[test]
+    fn yaw_towards_a_point_above_is_none() {
+        let from = Vec3::new(1.0, 2.0, 3.0);
+        assert_eq!(yaw_towards_point(&from, &Vec3::new(1.0, 50.0, 3.0)), None);
     }
 
     #[test]

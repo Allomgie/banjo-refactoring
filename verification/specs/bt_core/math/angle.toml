@@ -1,10 +1,12 @@
 # Harness specification for bt_core::math::angle (docs/VERIFICATION.md §4).
 #
-# 17 of the 20 functions of core2/1ECB0F0.c (ml_angles). func_800F1B78,
+# All 20 functions of core2/1ECB0F0.c (ml_angles). func_800F1B78,
 # func_800F1C98 and func_800F1E6C call the vector library ml_vec3
-# (core2/1EC8070.c, not ported yet) and are in mapping/deferred.toml; none of
-# them is in this file. Ranges and special values come from the decompiled C
-# and its callers (R-7.3). No ROM data is written here (R-1.1).
+# (core2/1EC8070.c, ported in bt_core::math::vec3): they run its functions for
+# real, named in their `allow` (func_800EFD24 clear, func_800EEF94 length,
+# func_800EE97C cross product, func_800EFB24 difference). Ranges and special
+# values come from the decompiled C and its callers (R-7.3). No ROM data is
+# written here (R-1.1).
 #
 # The unit has no globals, so there are no [[state]] and no [[rom]] words: a
 # case is the inputs alone.
@@ -155,6 +157,33 @@ traps = "float_to_int"
 notes = "No caller in the game (search of the decomp at dd255b2); the ranges are those of its twin func_800F1A88. It also sets angles[2] to 0.0."
 
 [[function]]
+original = "func_800F1B78"
+rust = "slope_pitch_and_roll"
+returns = "i32"
+inputs = [
+  { name = "out_vel", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+  { name = "stick", type = "f32[3]", range = [-0.7, 0.7], special = [0.0, -0.0, 0.5, -0.5, 0.7071068, -0.7071068, 0.005, -0.005, 0.0070710678, 0.007, 0.0072, 0.2, 10000.0, -10000.0] },
+  { name = "facing_yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99997, 1.0e12, -1.0e12] },
+  { name = "scale", type = "f32", range = [0.0, 1.0], special = [0.0, 0.5, 1.0] },
+]
+allow = ["func_800EFD24", "func_80013AAC", "func_80013ABC", "func_80013728", "func_800F10B4", "mlAbsF", "sqrtf"]
+b10 = "Diverges when the scale is just above the smallest normal float (about 1.2e-38): the tilt times the scale, and the remaps of it, are subnormal, which the console flushes to zero and the host keeps. With the values on 631 of 14,900 cases differ; with them off none, and every differing case holds such a value, in the scale in all 631 (the combinations put one in the facing yaw too in 290, in a component of the normal in 2, and in the output array, which the function overwrites, in 471; none of those isolates its own effect). A facing yaw or a normal component that small would add effects of its own: the wrap inside the angle difference multiplies the yaw by 1/360, which the console flushes and the port's truncation panics on (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5), and the arcsine of a tiny ratio is flushed to -0.0 (the effect listed for func_80013B7C). Unreachable for the scale: the callers pass 1.0 or 0.5, two calls writing them as hex bit patterns in the decomp. Latent for the facing yaw (the player's yaw or an actor's rotation, which the game wraps and turns towards targets) and the normal (the ground normal of a collision query has components that are zero or far above 1e-38) (findings report)."
+traps = "float_to_int"
+notes = "Seven callers (core2/1E76880.c, core2/1EDC070.c, core2/1EDDC40.c, overlays/bs/firstp.c, overlays/ch/dino/coaster.c, overlays/ch/evilmumbo.c, overlays/su/baddie/sect.c). `stick` is the normal of the ground under an actor (the callers fill it from a floor query or the player's floor normal) and out_vel is the actor's rotation: index 0 is the pitch and 2 the roll, index 1 is cleared. The scale is 1.0 or 0.5 (func_8009D2F0 passes its own). The ranges of the normal are those of func_800F1988, whose arcsine it calls: x and z within 0.7 keep the XZ length inside the arcsine table, and the specials around 0.01 put the direction test on both sides of its threshold (the oracle test holds the exact boundary cases of that function). The specials 10000 and -10000 put the XZ length beyond 8192, where the arcsine of the length stops the game (the float-to-int trap) in the second step of func_800F1988; out_vel is cleared by then and compared after the trap (a vector between 1.0000076 and 8192 reads past the arcsine index in the original and is left out). The facing yaw is a yaw (0 to 360) or a rotation field; 1e12 puts the number of turns out of the i32 range in the angle difference, where the original stops the game after it has cleared out_vel (compared, with the array). The whole out_vel is compared: 1 is always 0.0, 0 and 2 are 0.0 where the normal has no direction. The tilt is scaled before the branch on the direction; with no direction it is not read."
+
+[[function]]
+original = "func_800F1C98"
+rust = "sine_between"
+returns = "f32"
+inputs = [
+  { name = "a", type = "f32[3]", range = [-20000.0, 20000.0], special = [1.0, -1.0, 0.5, 100.0, -100.0, 5000.0] },
+  { name = "b", type = "f32[3]", range = [-20000.0, 20000.0], special = [1.0, -1.0, 0.5, 100.0, -100.0, 5000.0] },
+]
+allow = ["func_800EEF94", "func_800EE97C", "sqrtf"]
+b10 = "Two effects, both from an operand just above the smallest normal float (about 1.2e-38). A vector whose components are all that small has a squared length that underflows to zero on both sides, so the quotient is 0/0, an invalid operation that stops the game on the console (B-7) and gives NaN in Rust; and a product in the cross product with a component of that size and a factor below 1 is subnormal, which the console flushes to zero and the host keeps. With the values on 110 of 644 cases differ; with them off none (536 cases). 109 of the 110 hold such a value; the 110th is a runner artefact (the first call after a division trap returns 0.0, see the findings report). Unreachable through the one caller (overlays/ba/shoessuck.c): it passes the up axis, a unit wall normal and an offset or cross product of those, none of which has a component near 1e-38 without being zero."
+notes = "The one caller is overlays/ba/shoessuck.c: the up axis against a wall normal, and a position offset against the cross product of the up axis and the flattened normal. The declared types (s32 a, s32 *b) are pointers to f32[3]. The ranges are positions and offsets in world coordinates; the special values have no zero, because a zero vector (all components zero) divides 0 by 0, an invalid operation that stops the game on the console and gives NaN in Rust (B-7; the callers pass a unit normal, the axis and a nonzero offset). They put parallel and antiparallel vectors (equal specials in all elements) and unequal lengths into the combinations; the oracle test holds the axes."
+
+[[function]]
 original = "func_800F1CF0"
 rust = "xz_sine_between"
 returns = "f32"
@@ -202,6 +231,20 @@ inputs = [
 ]
 allow = ["func_80013B70", "func_80013ABC"]
 notes = "No caller in the game (search of the decomp at dd255b2). It reads the 16-bit x at offset 0 and z at offset 4 of two points (the pointer is declared u8*); the differences are taken in 32 bits (up to 65535 in magnitude) and converted to floats. The C is declared void and has no return; the yaw is left in the float result register and compared."
+
+[[function]]
+original = "func_800F1E6C"
+rust = "yaw_towards_point"
+returns = "i32"
+inputs = [
+  { name = "from", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "to", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "out_yaw", type = "f32[1]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+allow = ["func_800EFB24", "func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper sees differs; and for a y just above that value the arcsine inside is subnormal and flushed to -0.0, where the port adds 360 and returns 360 (the effect listed for func_80013B7C in docs/DEVIATIONS.md section 5). With the values on 67 of 2,300 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: they pass positions and differences of positions in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur (findings report)."
+traps = "float_to_int"
+notes = "Called from 31 TUs with two positions (actor, player, marker, camera). The difference to - from goes through func_800EFB24, and func_800F1EA4 takes the yaw of its x and z. The C has no return; the truth value of func_800F1EA4 stays in $v0 and the callers test it (compared). The output array is read back: 0.0 where the two points have the same x and z (of either sign of zero). Points that differ by 1e-30 make the squared length underflow and stop the game (compared)."
 
 [[function]]
 original = "func_800F1EA4"

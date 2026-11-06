@@ -6819,3 +6819,40 @@ rust_type = "f32"
 meaning = "the other ray parameter, -(b + root) / 2a; only present when the discriminant is positive"
 confidence = "high"
 evidence = "core2/1EC9740.c func_800F05F8; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_core::math::vec2 (ported, wave 1b)
+# core2/1ECBB80.c (ml_vec2). The original has no 2D vector type: the six
+# functions take f32 arrays (two floats at +0 and +4, the pointers declared
+# u8 * or f32 * and in three places f32[3]). The port names the pair.
+
+[[type]]
+name = "Vec2"
+module = "bt_core::math"
+kind = "struct"
+size = 0x8
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "A two-component vector of f32 (x, y): an offset or a point in a plane, or a direction in the XZ plane. The decomp has no struct for it: the six functions of src/core2/1ECBB80.c take f32 arrays (the pointers are typed u8 *, f32 * or f32[3] and only two floats are read), and the callers pass local f32[2] arrays (the 2D spring of core2/1EEF790.c, the texture-plane coordinates of overlays/db/shift.c, the XZ direction of overlays/ch/waterfall/fx.c). The mapping note of the TU calls it vec2f. The twin of Vec3 (module bt_core::math::vec3), with the module bt_core::math::vec2."
+fields_note = "Two floats at +0 and +4; no padding. The f32[2] of core2/1EC8070.c func_800EE8E8 (xz_to_vec3) is the same pair; the vec3 port still takes it as &[f32; 2]."
+
+[[type.field]]
+offset = 0x0
+name = "x"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "first component (offset 0): the sine of the angle in func_800F22B4, the first axis in the cross product"
+confidence = "high"
+evidence = "core2/1ECBB80.c func_800F2290, func_800F22B4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "y"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "second component (offset 4): the cosine of the angle in func_800F22B4, the second axis in the cross product"
+confidence = "high"
+evidence = "core2/1ECBB80.c func_800F2290, func_800F22B4; compared against the original in the runner"

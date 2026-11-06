@@ -1,35 +1,45 @@
 ## Findings: bt_core::math::angle (from core2/1ECB0F0.c), and func_800F16AC and func_800F1738 of core2/1ECA640.c
 
-Ported: 17 of the 20 functions of `core2/1ECB0F0.c` (`ml_angles`) as free
+Ported: all 20 functions of `core2/1ECB0F0.c` (`ml_angles`) as free
 functions in `crates/bt-core/src/math/angle.rs`, in the order of the original,
 and the two functions of `core2/1ECA640.c` that waited for the angle
 difference `func_800F1DCC`, in `crates/bt-core/src/math/scalar.rs`
 (`blend_angles`, `clamp_angle_to_arc`). Every item carries its
 `#[doc(alias)]`. The specifications are
-`verification/specs/bt_core/math/angle.toml` (new) and `scalar.toml` (two
-entries added); the adapters and the oracle tests are `port_tests/src/angle.rs`
-with `tests/angle.rs`, and the extended `src/scalar.rs` with `tests/scalar.rs`.
+`verification/specs/bt_core/math/angle.toml` and `scalar.toml`; the adapters
+and the oracle tests are `port_tests/src/angle.rs` with `tests/angle.rs`, and
+`src/scalar.rs` with `tests/scalar.rs`.
 
-Status `ported`, compared in the MIPS runner (2026-11-05, decomp `dd255b2` as
-pinned in the runner's build): the 17 functions of the angle module and the two
-of `scalar` each against the original, driven by the specification, without a
-mismatch. The angle test runs 15,031 cases, 1,383 of them ending in the
-original's float-to-int trap, and 41 explicit boundary cases; the scalar test
-now runs 25,788 cases, 511 traps (the two new entries add 1,840 cases and 144
-traps). Both TU entries stay `in_progress`:
+The port came in two parts. The first (wave 1b, 2026-11-05) ported 17 functions
+and left three, which call the vector library `ml_vec3` (`core2/1EC8070.c`), in
+`mapping/deferred.toml`. The second (2026-11-06) ports those three now that
+`bt_core::math::vec3` exists: `func_800F1B78` (`slope_pitch_and_roll`),
+`func_800F1C98` (`sine_between`) and `func_800F1E6C` (`yaw_towards_point`).
+They call the Rust `vec3::clear` (`func_800EFD24`), `vec3::length`
+(`func_800EEF94`), `vec3::cross` (`func_800EE97C`) and `vec3::subtract`
+(`func_800EFB24`); in the specification the vector functions run for real on
+both sides, named in `allow`, and the rest of the TU runs for real through
+`callees = "tu"`. The text below is about both parts; the sections "Second
+part" say what only the last three functions are about.
 
-- `core2/1ECB0F0.c`: three functions call the vector library `ml_vec3`
-  (`core2/1EC8070.c`), which is not ported. They are in
-  `mapping/deferred.toml` (fragment `integration/deferred.toml`):
-  `func_800F1B78` (needs `func_800EFD24`, the clear), `func_800F1C98`
-  (`func_800EEF94`, the length, and `func_800EE97C`, the cross product) and
-  `func_800F1E6C` (`func_800EFB24`, the difference of two vectors). The brief
-  asks for `verified` if all 20 functions are compared; 17 are, so the entry
-  is `in_progress` (decision to check below).
-- `core2/1ECA640.c`: `func_800F1574` belongs to `bt_core::time`.
+Status `verified`, compared in the MIPS runner (decomp `dd255b2` as pinned in
+the runner's build): the 20 functions of the angle module and the two of
+`scalar` each against the original, driven by the specification, without a
+mismatch. After the second part the angle test runs 17,485 cases, 1,669 of them
+ending in the original's float-to-int trap, and 570 explicit boundary cases
+(41 of the first part, 21 for `func_800F1CF0` and 20 for `func_800F1988`, and 529
+of the second: 450 for `func_800F1B78`, 66 for `func_800F1C98` and 13 for
+`func_800F1E6C`); the scalar test runs 25,788 cases, 511 traps (the two entries
+of the first part add 1,840 cases and 144 traps). The two TU entries:
 
-The fragment also removes the deferred entry of `func_800F16AC` and
-`func_800F1738` (exactly these two functions of `core2/1ECA640.c`).
+- `core2/1ECB0F0.c` becomes `verified` (all 20 functions compared); the
+  fragment `integration/mapping.toml` sets it and removes the deferred entry
+  (`integration/deferred.toml`: exactly the three functions).
+- `core2/1ECA640.c`: `func_800F1574` belongs to `bt_core::time`; its entry is
+  not changed here.
+
+The first part's fragment also removed the deferred entry of `func_800F16AC`
+and `func_800F1738` (exactly these two functions of `core2/1ECA640.c`).
 
 ### Names
 
@@ -42,10 +52,13 @@ The fragment also removes the deferred entry of `func_800F16AC` and
 | `func_800F1988` | `yaw_and_tilt_of_vector` | yaw of a vector and the arcsine of its XZ length; `None` below 0.01 |
 | `func_800F1A88` | `pitch_and_yaw_of_vector` | writes pitch and yaw of a vector into a rotation triple |
 | `func_800F1AFC` | `rotation_of_vector` | the same, and the roll set to 0 (no caller) |
+| `func_800F1B78` | `slope_pitch_and_roll` | pitch and roll that stand an actor on the ground, from the ground normal and the facing yaw; `false` for flat ground |
+| `func_800F1C98` | `sine_between` | unsigned sine of the angle between two vectors in space |
 | `func_800F1CF0` | `xz_sine_between` | signed sine of the angle between two vectors in the XZ plane |
 | `func_800F1DCC` | `signed_angle_difference` | `to - from` wrapped into `[-180, 180)` |
 | `func_800F1DF4` | `yaw_between_points` | yaw from one point to another |
 | `func_800F1E28` | `yaw_between_points_i16` | the same for 16-bit points (no caller) |
+| `func_800F1E6C` | `yaw_towards_point` | yaw from one point to another; `None` when they have the same x and z |
 | `func_800F1EA4` | `yaw_of_xz_vector` | yaw of a vector; `None` for a zero XZ part |
 | `func_800F1F0C` | `yaw_offset_to_point` | signed angle from a reference yaw to the yaw towards a point |
 | `func_800F1F38` | `turn_towards` | turn an angle towards a target by at most a step |
@@ -59,7 +72,7 @@ The fragment also removes the deferred entry of `func_800F16AC` and
 
 The unit has no state and no ROM words. The code outside the TU runs for real
 on both sides (R-7.4), named per function in `allow`: the trig helpers
-`func_80013AAC`, `func_80013ABC` (the shared arcsine), `func_80013B70` (holds
+`func_80013AAC`, `func_80013ABC` (the shared arcsine), `func_800EFD24`, `func_800EEF94`, `func_800EE97C` and `func_800EFB24` (the vector library, for the three functions of the second part), `func_800F10B4` (the clamped remap of `scalar`, for `func_800F1B78`), `func_80013B70` (holds
 the label `func_80013B7C`), `func_80013728` and `func_800136D0` (holds the label
 `func_800136E4`), `mlAbsF` and libultra's `sqrtf`. The sine table and the
 arcsine index are ROM content (D-18): the oracle test installs them from the
@@ -76,10 +89,13 @@ arguments) and `verification_source` is removed in the mapping fragment.
 | `func_800F1988` | `yaw_and_tilt_of_vector` | 1,652 (+20 explicit) | 0 | 0 |
 | `func_800F1A88` | `pitch_and_yaw_of_vector` | 516 | 6 | 0 |
 | `func_800F1AFC` | `rotation_of_vector` | 516 | 4 | 0 |
+| `func_800F1B78` | `slope_pitch_and_roll` | 1,256 (+450 explicit) | 266 | 0 |
+| `func_800F1C98` | `sine_between` | 536 (+66 explicit) | 0 | 0 |
 | `func_800F1CF0` | `xz_sine_between` | 600 (+21 explicit) | 0 | 0 |
 | `func_800F1DCC` | `signed_angle_difference` | 789 | 96 | 0 |
 | `func_800F1DF4` | `yaw_between_points` | 581 | 10 | 0 |
 | `func_800F1E28` | `yaw_between_points_i16` | 549 | 0 | 0 |
+| `func_800F1E6C` | `yaw_towards_point` | 662 (+13 explicit) | 20 | 0 |
 | `func_800F1EA4` | `yaw_of_xz_vector` | 516 | 4 | 0 |
 | `func_800F1F0C` | `yaw_offset_to_point` | 1,067 | 70 | 0 |
 | `func_800F1F38` | `turn_towards` | 948 | 146 | 0 |
@@ -120,7 +136,7 @@ harness's own functions (`run_original`, `run_candidate`):
   the quarter turns come from the arcsine of exactly 1.
 
 **The B-10 values** (just above the smallest normal float) are on by default
-and switched off, each with a reason in the specification, for 14 of the 17
+and switched off, each with a reason in the specification, for 14 of the first 17
 functions: the three that do not need it are `func_800F1800`,
 `func_800F1988` and `func_800F1E28` (0 of 544, 1,652 and 549 cases differ with
 them on). With the switches removed the cases that differ are counted by the
@@ -135,9 +151,12 @@ alone cause every difference, not a hidden bug):
 | `func_800F18FC` | 79 / 2,300 |
 | `func_800F1A88` | 67 / 612 |
 | `func_800F1AFC` | 60 / 612 |
+| `func_800F1B78` (second part) | 631 / 14,900 |
+| `func_800F1C98` (second part) | 109 / 644, and 1 runner artefact (see below) |
 | `func_800F1CF0` | 10 / 756 |
 | `func_800F1DCC` | 56 / 1,029 |
 | `func_800F1DF4` | 13 / 725 |
+| `func_800F1E6C` (second part) | 67 / 2,300 |
 | `func_800F1EA4` | 20 / 612 |
 | `func_800F1F0C` | 208 / 3,425 |
 | `func_800F1F38` | 726 / 2,460 |
@@ -161,9 +180,84 @@ angle. The
 reachability and the rows for `DEVIATIONS.md` §5 are in the fragment
 `deviations_sec5.md`; the author decides, as for the other B-10 cases.
 
+### Second part: the three vector functions
+
+**`func_800F1B78` checked against the code.** The first part's report said,
+from reading the code, that it clears the output, splits the stick into a yaw
+and the arcsine of its length, scales the latter, and fills `out_vel[0]` and
+`out_vel[2]` from the angle difference. That is right, and the oracle agrees
+(1,256 cases, 266 traps, 450 explicit cases, no mismatch). Two things were
+wrong or missing. The mapping calls it a stick-to-velocity map: all seven
+callers pass the normal of the ground under an actor and store `out_vel[0]` and
+`out_vel[2]` as its pitch and roll, so it is `slope_pitch_and_roll` and
+`out_vel` is a rotation. And the order matters for a trap: the output is
+cleared before `func_800F1988` and the angle difference run, so a trap in
+either leaves a cleared array. The stick specials 10000 and -10000 (an XZ
+length beyond 8,192, where the second arcsine stops the game) test that order;
+the first run of the mutation check kept a change that cleared after the split
+alive, which is why they exist.
+
+**Ranges.** `stick` is within 0.7 per component (XZ length at most 1.0000001,
+inside the arcsine table) with the threshold specials of `func_800F1988`; the
+scale is 0 to 1 (callers: 1.0 and 0.5); the facing yaw is a yaw with the
+1e12 trap values. `func_800F1C98` has no zero in its specials (a zero vector
+gives 0/0, a trap on the console and NaN in Rust); the oracle test holds the
+axes and the uses of the caller. `func_800F1E6C` has the ranges of
+`func_800F1DF4`.
+
+**Explicit cases:** `func_800F1B78`: 10 normals (axes, diagonals, flat) x 15
+facing yaws (differences of exactly 0, 90 and 180 on both sides) x 3 scales;
+`func_800F1C98`: pairs of axes, parallel and antiparallel vectors, the up axis
+against wall normals; `func_800F1E6C`: equal points, points above each other
+(both signs of zero), single-axis differences.
+
+**Runner artefact (not a finding about the port).** When the original ends in
+the 0/0 trap of `div.s` (the vectors of tiny components of `func_800F1C98`), the
+first call after it returns 0.0 for this function, also after `Machine::reset`;
+the second call is right (reproduced with a hand-built sequence). It showed in
+the B-10 count as one differing case without a B-10 value, and the count test
+treats a mismatch with an original result of 0.0 for this function as that
+artefact and counts it apart. The shipped specification keeps such vectors out
+(its `b10` switch is on), so the main test never meets it. This belongs to the
+runner (`runner/` is not changed here).
+
+**B-10.** `func_800F1B78`: 631 of 14,900 cases differ with the values on, all
+with one in the scale; `func_800F1C98`: 109 of 644 (plus the artefact);
+`func_800F1E6C`: 67 of 2,300. Rows for `DEVIATIONS.md` §5 are in
+`deviations_sec5.md`.
+
+### Mutation check, second part
+
+178 single changes (`workers/w1/scripts/mutate.py`, not part of the repository),
+each built and run against the oracle tests of its module: 104 to the three new
+functions of `angle.rs` and 74 to `vec2.rs` (see `vec2.md`). The changes for the
+three functions cover the clear and its place (removed, after the split, partial),
+every permutation or repeat of the normal's components, the scale (dropped, added,
+divided, squared, yaw instead of tilt), the arguments of the angle difference,
+the absolute value, every bound and the end values of the three remaps, the
+branch at 90 (`<=`, `>`, 89, 91, always), the sign test of the roll (`<=`, `>`,
+`>=`, on the magnitude, never, on the pitch), every store moved to another slot,
+the direction test and the return value; in `sine_between` the lengths (swapped,
+summed, divided, squared), the cross product (of the wrong pair, left out), the
+numerator and the product; in `yaw_towards_point` the difference (reversed, of
+the wrong pair, added, left out), every component permutation and the `Some`
+branch.
+
+**Result for `angle.rs`: 101 caught, 3 survive, 0 did not build.** The survivors
+are equivalent:
+- `slope_pitch_and_roll`, `remap` for `remap_clamped` in the pitch: the magnitude
+  is in 0 to 180, so the clamp never acts;
+- `slope_pitch_and_roll`, `<=` for `<` at 90: both remaps give the tilt at
+  exactly 90;
+- `sine_between`, the cross product of `b` and `a`: the length of the negated
+  vector is the same value.
+
+The first run of this check kept the change that clears the output after the
+split alive (the trap in the split was out of the ranges); the two stick
+specials of ±10000 closed it. Nothing else is left to close.
 ### Mutation check
 
-254 single changes to the 17 functions of `angle` and the two of `scalar`
+First part: 254 single changes to the 17 functions of `angle` and the two of `scalar`
 (`workers/w1/scripts/mutate.py`, not part of the repository). Each change is
 built and run against the oracle tests of its module; a change is caught if
 one of them fails. The changes cover:
@@ -309,9 +403,9 @@ Nothing is left to close.
 
 ### Decisions to check
 
-1. **Status of the TU.** The brief says `core2/1ECB0F0.c` becomes `verified`
-   if all 20 functions are compared. Three are deferred (they need `ml_vec3`),
-   so the fragment sets `in_progress`, with `verification = "pure"` confirmed.
+1. **Status of the TU.** All 20 functions are compared, so `core2/1ECB0F0.c` becomes `verified`
+   (fragment `mapping.toml`); the deferred entry is removed
+   (`deferred.toml`). `verification = "pure"` stays confirmed.
 2. **Return types.** `Option<YawAndTilt>` for `func_800F1988` needs a catalogue
    entry (R-5.4), which the fragment `types.toml` adds (`YawAndTilt`, size
    unknown because the two outputs are separate pointers). The other functions
@@ -333,13 +427,31 @@ Nothing is left to close.
 - **[Q]** Whether the callers of `func_800F1988` always pass unit vectors, in
   particular `overlays/ch/waspnestgame.c` (the collision query that fills
   `hit_pos`). Recorded in the TU's `open_questions`.
-- **[Q]** `func_800F1B78` (deferred): "the exact semantics ... is not fully
-  clear" (mapping). From the code: it clears the output vector, splits the stick
-  into a yaw and the arcsine of its length (`func_800F1988`), scales the latter
-  by `scale`, and with the difference between the facing yaw and the stick yaw
-  (`func_800F1DCC`, magnitude `d`) sets `out_vel[0]` to a clamped remap of `d`
-  over 0..180 from the value to its negative, and `out_vel[2]` to a clamped
-  remap over 0..90 from 0 to the value, or over 90..180 from the value back to
-  0, negated for a negative difference. The "magnitude" it scales is the
-  arcsine of the stick's length in degrees, not the length (see the [D] finding
-  above).
+- **[Q]** `func_800F1B78`: the mapping's open question ("exact semantics not
+  clear") is answered in "Second part": it is the pitch and roll of an actor on
+  sloping ground. The mapping fragment drops the question.
+- **[Q]** `func_800F1C98`: whether its one caller (`overlays/ba/shoessuck.c`)
+  can pass a zero offset (0/0, a trap on the console, NaN in Rust). Row in the
+  fragment `deviations.md`.
+
+### Findings of the second part
+
+- **[D]** `func_800F1B78`: described as a stick-to-velocity map; it is a
+  pitch and roll from a ground normal (see "Second part"). The scale is written
+  as a hex bit pattern in two calls of the decomp. Row in `decomp_notes.md`.
+- **[D]** `func_800F1C98`: `(s32 a, s32 *b)` are pointers to `f32[3]`; the
+  `s32 cross` with the padding is a vector. `func_800F1E6C`: no `return`, the
+  caller tests the value left in `$v0`.
+- **[G, unknown]** `func_800F1C98`: no check for a zero vector (0/0).
+- **[G, latent]** `func_800F1B78`: inherits the unchecked arcsine of the XZ
+  length of `func_800F1988` (wrong beyond 1.0000038, reads past the index beyond
+  1.0000076, stops the game at 8,192). The callers pass floor normals.
+- **[A]** The runner returns 0.0 for the first call after a `div.s` 0/0 trap
+  (see "Second part"); the shipped test never meets it.
+- **[A]** The lengths `func_800F1C98` compares are those of `vec3::length`,
+  which the vec3 port verified.
+- **[E]** The three new functions take `Vec3` (the vector library's type), the
+  other 17 `[f32; 3]`: changing the 17 would touch `scalar`, the adapters and
+  the specification of a verified part; decision to check.
+- **[E]** `slope_pitch_and_roll` returns the truth value as `bool` and writes
+  the rotation into a `Vec3` (x pitch, y yaw cleared, z roll).
