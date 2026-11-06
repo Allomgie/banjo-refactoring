@@ -99,6 +99,17 @@ it is computed.
 |---|---|---|
 | *(none yet)* | | |
 
+The checks themselves no longer run during play, and what the original does
+when a check fails is not ported ([D-21](ARCHITECTURE.md#decision-log)). With
+the supported ROM (NTSC-U, [R-1.4](RULES.md#1-legal-boundary-the-rom)) every
+check passes, so a player of an unmodified game sees no difference; a
+modified ROM no longer triggers the penalties. Each dropped check is listed
+here and in the module doc of the module that holds its code.
+
+| Check | Where | What the original does when it fails | Status |
+|---|---|---|---|
+| *(none yet)* | | | |
+
 ## 4. Other deviations
 
 Deviations that do not fit the sections above, for example a raised capacity

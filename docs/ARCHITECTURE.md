@@ -510,11 +510,21 @@ There are two different things here ([D-11](#decision-log)):
   top byte of the `gleeprom` word, the flags `0x648`–`0x6A7`) are computed from
   the ROM with the original checksum algorithms when the ROM is loaded. The N64
   computes them over code in RAM, and that code comes 1:1 from the ROM. Tests
-  assert the known values per supported ROM version, so the constants live only
-  in the tests, not in the game code ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
+  assert the known values for the supported ROM (NTSC-U,
+  [R-1.4](RULES.md#1-legal-boundary-the-rom)), so the constants live only in
+  the tests, not in the game code ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
+  Where the checksummed code lies in the ROM (the RAM range of each check and
+  its ROM offset in the supported version) is layout knowledge: a code
+  constant, like the offsets R-1.1 allows ([D-21](#decision-log)).
   Two values are not understood yet (`D_80079D70+0x1EC`, the `gleeprom` word).
   Until they are, they may be temporary constants marked `TODO(Q-10)` and listed
   in [`DEVIATIONS.md`](DEVIATIONS.md).
+- **The checks themselves** no longer run during play, and what the original
+  does when a check fails (the penalty effects) is not ported, not even as dead
+  code ([D-21](#decision-log)). Each dropped check is a deviation: the module
+  doc of the module that holds its code lists it under its equivalence
+  decisions, and [`DEVIATIONS.md` §3](DEVIATIONS.md) lists it with what the
+  original does on a failure.
 - **Hidden game data** (warp destinations, the Jiggywiggy piece codes, the
   `su/jiggy` world table) is ROM content. It is read from the ROM at run time
   into typed tables, for example `WarpDestinations`. Hard-coding it would put ROM
@@ -743,7 +753,7 @@ recorded in the mapping, but have no Rust target or become trivial:
 | Memory-pressure handling | `1E83680`, part of `1E837B0` | No 4 MB limit. May return as an optional cache budget |
 | Decompression copies | `boot/1140.c` is a byte copy of `core1/1E33CF0`; `core2/1EF01E0` is a third inflate | One implementation in `bt_rom::compression` |
 | Double buffering of vertex sets, dcache writebacks, fill-rect z-clears | map model, sky, reflection | Backend concerns |
-| Anti-tamper checks | see §4.9 | The checks no longer run during play. The results the game uses are game data and stay: they are computed from the ROM when it is loaded (D-11, R-1.8) |
+| Anti-tamper checks and their penalty effects | see §4.9 | The checks no longer run during play, and their penalty effects are not ported (D-21); each is listed in the module doc and in DEVIATIONS.md §3. The results the game uses are game data and stay: they are computed from the ROM when it is loaded (D-11, R-1.8) |
 | BSS placement units, padding | `core1bss*`, `core2bss*`, `core1bss2.c` | Byte-matching artefacts |
 
 ## 6. Open questions
@@ -764,7 +774,7 @@ they are not tied to single TUs.
 | Q-7 | Frame layout and split-screen viewports | `bt_render::gfx` (as now) or `bt_render::frame` | Open. `frame`, if `gfx` keeps growing |
 | Q-8 | Game mode 2 (`1EAD060`) | — | **Answered:** the Replay menu (§4.18) |
 | Q-9 | How are type-10 assets decrypted in the port? | Port the CIC key derivation, store the keys as constants, or take them from an emulator | **Answered:** the CIC response and the key derivation of `gldbDll` are reproduced in Rust (`bt_rom::crypt`); keys are derived at run time and never stored (§4.9, R-1.3). Acceptance test for `bt_rom::crypt`: type-10 assets decrypted this way inflate with rarezip without errors. Still to research: where exactly the 14-byte keys come from |
-| Q-10 | Clean-ROM values of the anti-tamper checks | Compute from the ROM, or hard-code per ROM version | **Answered:** computed from the ROM with the original algorithms; tests assert the expected values per supported ROM version; values not yet understood (`D_80079D70+0x1EC`, the `gleeprom` word) may be temporary constants marked `TODO(Q-10)` (R-1.8). Still to work out: which values can be computed and which stay constants for now |
+| Q-10 | Clean-ROM values of the anti-tamper checks | Compute from the ROM, or hard-code per ROM version | **Answered:** computed from the ROM with the original algorithms; tests assert the expected values for the supported ROM (NTSC-U, D-21); values not yet understood (`D_80079D70+0x1EC`, the `gleeprom` word) may be temporary constants marked `TODO(Q-10)` (R-1.8). Still to work out: which values can be computed and which stay constants for now |
 | Q-11 | Where do Mumbo spell targets live? | `interactables::mumbo_pad::spells::*` (as now), the world, or `transformations::mumbo::spells` | Open. Spell casting in `transformations::mumbo`, targets as data rows of one interactable kind |
 | Q-12 | Which state of the screen transition is game logic? | `gc/transitionDll` turns off world update/draw, fades music and locks the player | Open. Split: logic in `world::transit`, drawing in `bt_render::effects` |
 | Q-13 | Does moved map geometry move its collision? | `volcanobits` and others move mesh vertices through `glid` callbacks | Open. Check in the map collision code (`1E97EF0`) |
@@ -921,3 +931,4 @@ How the port shows that it behaves like the original is described in
 | D-18 | 2026-11-05 | An immutable table from the ROM that code of every layer reads, such as the sine table of the angle helpers (core1/1E2B200: 2,048 values over a full period that sin() does not reproduce bit for bit) and the arcsine index next to it (1,792 bytes), is one documented global per table, set once at start-up from the user's ROM and never changed. Reading it before it is set is a panic. It is not passed through every call: the values are game data that never change, so a single read-only instance is the clean and the fast form (R-4.1, R-1.10, D-11). The loader (bt_rom) sets it at start-up; the oracle tests set it from the developer's build. Tables that change, or that only one module reads, stay fields of that module's state | accepted |
 | D-19 | 2026-11-06 | The interface between `bt_input` and the platform: once per frame `bt_platform` reads the pads and passes `bt_input` a snapshot (per pad whether it answered, its buttons, its raw stick); the per-frame update of the controller takes it where the original reads the pads through libultra, and everything after the read (hold counters, edges, stick normalisation, the rumble decisions) stays in `bt_input` and is compared against the original, with stubs for the libultra calls. The rumble logic returns commands per channel (start, stop), which the platform carries out. The OS glue around the pads and the motors (threads, SI events, SI lock, `osCont*`, `__osMotorAccess`) is not ported; a glue function that game code calls keeps its name in `bt_input` and emits the matching command. `bt_input` stays free of hardware access (§2, §5, R-3.3) | accepted |
 | D-20 | 2026-11-06 | The original heap is replaced, not ported: the allocator (`heap.c`), its search helpers and the movable-handle table give way to Rust ownership (`Box`, `Vec`, plain references or indices), as `core2/vector.c` gave way to `Vec<T>`; defragmentation was already dropped (§5). The callers' module docs give the equivalence. A heap query whose answer the game reads (free space, fragmentation, the out-of-memory eviction) gets a fixed answer, each listed in DEVIATIONS.md. The callers are verified with the runner's served heap (I11) | accepted |
+| D-21 | 2026-11-06 | Anti-tamper and ROM versions: the only supported ROM is NTSC-U, the version the decomp builds (R-1.4); language versions may come later by other means. The check results the game uses are computed from that ROM with the original algorithms (D-11); where the checksummed code lies in the ROM is a code constant (layout knowledge, R-1.1, R-1.10). The checks no longer run during play, and their penalty effects are not ported, not even as dead code; each dropped check is listed in the module doc of its module and in DEVIATIONS.md §3 (§4.9, §5) | accepted |

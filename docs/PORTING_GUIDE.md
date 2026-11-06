@@ -329,7 +329,13 @@ the argument, for example "no other TU reads the raw storage", and the report
 lists it as an assumption (category A) until it is checked.
 
 Anti-tamper *results* the game uses are never dropped; they are computed
-([R-1.8](RULES.md#1-legal-boundary-the-rom)).
+([R-1.8](RULES.md#1-legal-boundary-the-rom)). The *checks* that run during
+play and their penalty effects are dropped, without dead code
+([D-21](ARCHITECTURE.md#decision-log)). Each one is a deviation: list it in
+the module doc under the equivalence decisions (which check, what the
+original does when it fails), and add a row to
+[DEVIATIONS §3](DEVIATIONS.md#3-rom-dependent-values-and-anti-tamper-results)
+through the fragment.
 
 **Functions without a caller** are not dropped either. They are ported and
 verified like the others, and their doc comment ends with "No caller in the
@@ -417,7 +423,7 @@ The C source decides ([R-1.10](RULES.md#1-legal-boundary-the-rom)):
   Tests that need ROM content read the developer's ROM
   ([R-1.6](RULES.md#1-legal-boundary-the-rom)). Allowed are offsets, sizes and
   hashes that describe the ROM ([R-1.1](RULES.md#1-legal-boundary-the-rom)),
-  and the expected anti-tamper and checksum values per ROM version in tests
+  and the expected anti-tamper and checksum values of the supported ROM in tests
   ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
 
 ## 9. The findings report

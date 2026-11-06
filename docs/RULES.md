@@ -47,10 +47,13 @@ project) keeps its own rules.
   memory only. The program writes no ROM content to disk in any form: no
   cache, no export, neither in the original format nor in standard formats.
   Mods are patches or own content applied at run time on top of the ROM data.
-- **R-1.4** The first supported version is Banjo-Tooie NTSC-U
-  (SHA-1 `af1a89e12b638b8d82cc4c085c8e01d4cba03fb3`). Other versions are added
-  through `bt_rom::verify` and version tables, never with `#[cfg]` scattered
-  through the game code.
+- **R-1.4** The supported version is Banjo-Tooie NTSC-U
+  (SHA-1 `af1a89e12b638b8d82cc4c085c8e01d4cba03fb3`), the version the
+  decompilation builds. No other ROM version is supported
+  ([D-21](ARCHITECTURE.md#decision-log)); language versions may come later by
+  other means, not as ROM versions. `bt_rom::verify` rejects any other ROM,
+  and nothing version-specific is spread through the game code with
+  `#[cfg]`.
 - **R-1.5** The project ships no tool that converts ROM content into standard
   formats (images, models, audio files, text dumps). Debug viewers may display
   assets at run time, but never write them to disk.
@@ -61,8 +64,8 @@ project) keeps its own rules.
   the matching project. Its inputs are never committed.
 - **R-1.8** Values that depend on the ROM (checksums, anti-tamper results,
   version-specific constants) are computed from the ROM with the original
-  algorithms, not hard-coded. Tests assert the expected values per supported
-  ROM version. A value that is not yet understood may be a temporary
+  algorithms, not hard-coded. Tests assert the expected values for the
+  supported ROM (R-1.4). A value that is not yet understood may be a temporary
   constant marked `TODO(Q-10)` and listed in [`docs/DEVIATIONS.md`](DEVIATIONS.md).
 - **R-1.9** The repository contains no assembly and no decompiled C from the
   decompilation, neither as files nor pasted into code, tests or documents.
@@ -318,3 +321,4 @@ How verification works in detail is described in
 | 2026-11-04 | R-8.2: every commit has one author, the person responsible for it; that the project is built with AI tools is stated once in the README instead of in every commit. Decided by the author. |
 | 2026-11-04 | R-7.4 accepted and made precise: callees run for real by default; stubs only for hardware and OS, and where a call crosses an interface of the architecture; the specification names the stubs, and their call log is compared. |
 | 2026-11-05 | R-1.10 extended to hand-written assembly: a value loaded from a fixed address as a single operand is code, memory indexed at run time is ROM content, a value the code also writes is state. Decided by the author in wave 1a (the angle helpers of core1/1E2B200). |
+| 2026-11-06 | R-1.4: NTSC-U is the only supported ROM version, the one the decomp builds; language versions may come later by other means (D-21). R-1.8: the expected values are those of that ROM. Accepted. |
