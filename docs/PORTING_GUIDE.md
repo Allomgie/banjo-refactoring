@@ -12,6 +12,12 @@ That is [`ARCHITECTURE.md`](ARCHITECTURE.md): the module tree (§3) and the
 patterns found in the code (§4). This guide says how to translate within that
 frame.
 
+Besides Claude, open-weight models run locally (or on a rented GPU) may write
+the first port of each function. That variant is optional and still being
+evaluated (O-9). Its additional instructions are in
+[`PORTING_GUIDE_LOCAL_MODELS.md`](PORTING_GUIDE_LOCAL_MODELS.md); everything
+in this guide applies to it as well.
+
 **Scope of this draft.** The guide is complete enough for modules without
 actor-framework dependencies (for example `bt_core::math`, the RNG,
 decompression, checksums). What depends on decisions not yet made is marked
@@ -494,4 +500,4 @@ A stop is a normal result. It goes into the report as category Q.
 | O-6 | Collecting reports | **Decided:** one report per module under `reports/porting/`; category D findings are collected in `DECOMP_NOTES.md` |
 | O-7 | `verification` field in the mapping | **Done:** every TU has a `verification` kind, first suggested automatically (`verification_source = "auto"`) |
 | O-8 | Status per TU vs. per module | **Open.** Status lives on the TU entry, but the unit of work is the module. For now a split TU is `ported` only when all its modules are; a status per `[[tu.target]]` would be more precise |
-| O-9 | A draft model as an addition to D-17: an open-weight model writes the first port of each function, and the review stays as it is | **Open, optional (2026-11-07).** A local test of Qwen3.8-27B (4-bit quantised, on the author's GPU) brought 12 ported functions to green against the oracle, in an unlimited repair loop with compiler, clippy and oracle output and the model's earlier thinking kept. The code was at the project's level; the docs needed review. The test so far is not a fair comparison with a porter: less context, and drafts without the oracle. Before any decision a fair test on one module: the specification and adapter first (not by the model), then the model with the oracle in the loop and the same context as a porter, compared with the porter's result. If it is adopted: the model runs on a rented GPU (vLLM, many conversations in parallel); checks and the oracle stay on the developer's machine, so nothing produced from the ROM or the build leaves it ([R-1.7](RULES.md#1-legal-boundary-the-rom)); per module the specification comes first, then the model with the oracle in the loop, then the review; design questions the model meets are reported, not decided silently |
+| O-9 | Local models as an addition to D-17: an open-weight model writes the first port of each function, and the review stays as it is | **Open, optional (2026-11-07).** Instructions in [`PORTING_GUIDE_LOCAL_MODELS.md`](PORTING_GUIDE_LOCAL_MODELS.md). A local test of Qwen3.8-27B (4-bit quantised) brought 12 ported functions to green against the oracle, in an unlimited repair loop that kept the model's earlier thinking. The code was at the project's level; the docs needed review. The test is not yet a fair comparison with a porter (less context, drafts without the oracle). Decided after a fair test on one module: the specification and adapter first (not by the model), then the model with the oracle in the loop and the same context as a porter, compared with the porter's result |

@@ -27,6 +27,7 @@ needs your own copy of Banjo-Tooie (NTSC-U) and reads all assets from it. See
 | [`docs/RULES.md`](docs/RULES.md) | Rules for the port (legal boundary, architecture, Rust code, naming, verification), with IDs so they can be cited |
 | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | How the port is verified: the C as blueprint, the IDO-built original as oracle in a MIPS runner, verification kinds, equivalence boundaries, traces |
 | [`docs/PORTING_GUIDE.md`](docs/PORTING_GUIDE.md) | Draft work instructions for porting one Rust module, for people and AI agents: unit of work, patterns per module family, translation pitfalls, findings report, open points |
+| [`docs/PORTING_GUIDE_LOCAL_MODELS.md`](docs/PORTING_GUIDE_LOCAL_MODELS.md) | Optional variant, under evaluation: an open-weight model run locally writes the first port of each function in a loop with the compiler, clippy and the oracle; server settings, prompt, feedback, known weaknesses |
 | [`docs/DECOMP_NOTES.md`](docs/DECOMP_NOTES.md) | Places where the decompiled C matches but misleads (names, types, struct views), collected for the decomp author |
 | [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md) | Every intended difference from the original: bugs reproduced or fixed as options, cut content, ROM-dependent values |
 | [`docs/ROM_CONTENT_EXCEPTIONS.md`](docs/ROM_CONTENT_EXCEPTIONS.md) | Register of the few initialised values written as code because they follow from a public standard (R-1.10a), each approved by the author |
@@ -80,9 +81,12 @@ that the mapping was built from.
 
 The project is developed by Allomgie with the help of Claude, an AI model by
 Anthropic, which works on the whole project: planning, mapping, tooling and
-code. AI-assisted work goes through the same tests and the same review as
-any other. Every commit has one author, the person responsible for it
-([R-8.2](docs/RULES.md#8-way-of-working)).
+code. Besides Claude, open-weight models run locally may write first ports
+of functions, following
+[`docs/PORTING_GUIDE_LOCAL_MODELS.md`](docs/PORTING_GUIDE_LOCAL_MODELS.md)
+(optional, still being evaluated). AI-assisted work goes through the same
+tests and the same review as any other. Every commit has one author, the
+person responsible for it ([R-8.2](docs/RULES.md#8-way-of-working)).
 
 ## Building and testing
 
