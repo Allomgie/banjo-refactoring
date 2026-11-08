@@ -7486,3 +7486,41 @@ rust_type = "f32"
 meaning = "the queue's clock in seconds"
 confidence = "high"
 evidence = "core2/1EA1DA0.c func_800C9750, func_800CA098, func_800CA0A8; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_core::math::matrix_stack (core1/mlmtx.c, ported). The element type is the
+# existing entry `Matrix4F` (Rust `Mat4`). The stack itself is a pair of
+# globals, which the port gathers into one struct (R-4.1).
+
+[[type]]
+name = "MatrixStack"
+naming = "provisional"
+module = "bt_core::math"
+kind = "struct"
+size = 0x7C4
+origin = []
+globals = ["src/core1/mlmtx.c:D_8007B4F0", "src/core1/mlmtx.c:s_mtx_stack"]
+source = "decomp"
+confidence = "high"
+summary = "The float matrix stack of the game's matrix library (mlMtx*): 31 matrices of type Matrix4F and the pointer to the top one. The two globals follow each other in the bss (the pointer lies directly behind the last matrix), and the library has no bounds check. In Rust the pointer is the index of the top matrix, because it only moves by whole matrices. The name is the port's, from the mapping note of core1/mlmtx.c; the decomp calls the array D_8007B4F0 and the pointer s_mtx_stack."
+fields_note = "Offsets are relative to D_8007B4F0, the first global; the pointer is 0x7C0 bytes behind it, which is the address behind the last matrix. The matrices above the top keep their old contents, as in the original, and the port stores all 31."
+
+[[type.field]]
+offset = 0x0
+name = "entries"
+c_name = "D_8007B4F0"
+c_type = "MtxF[0x1F]"
+rust_type = "[Mat4; 31]"
+meaning = "the matrices, bottom first; the top is the one the pointer addresses"
+confidence = "high"
+evidence = "core1/mlmtx.c (the array is declared with 0x1F elements), core1/mtx_asm.s (the assembly entries address it through s_mtx_stack); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x7C0
+name = "top"
+c_name = "s_mtx_stack"
+c_type = "MtxF *"
+rust_type = "usize (index of the top matrix)"
+meaning = "the pointer to the top matrix; a push moves it up by one matrix, a pop down, and the reset functions set it to the first matrix"
+confidence = "high"
+evidence = "core1/mlmtx.c (mlMtxPop, mlMtx_push_*, mlMtxSet), core1/mtx_asm.s (func_80019CD4 sets it to D_8007B4F0); compared against the original in the runner, which also fixes the layout: s_mtx_stack = 0x8007BCB0 is D_8007B4F0 + 0x7C0 in the US build"

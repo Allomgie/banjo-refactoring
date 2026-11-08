@@ -88,3 +88,13 @@ waits_for_step = ["bt_render::camera and the renderer's LookAt light struct"]
 where = "core1/1E2B7B0.c func_80013C80 is the only caller: it builds the matrix, converts it with guMtxF2L and sends the two lights (bt_render)"
 wave = 1
 reason = "The look-at matrix also fills the reflection-mapping LookAt struct (two lights with the direction scaled to 127), a display-list structure of the renderer. The mapping gives the function to bt_render::camera. Its callees (func_800EFB24, func_800EF368, func_800EE97C, func_800EF2A0, func_800EEAA4 in bt_core::math::vec3 and func_800F274C in bt_core::math::matrix) are ported."
+
+[[deferred]]
+module = "bt_render::gfx"
+tu = "core1/mlmtx.c"
+functions = ["mlMtxApply", "func_80018BC4"]
+waits_for = ["mlMtx_get_stack_pointer"]
+waits_for_step = ["bt_render::gfx and the fixed-point Mtx (guMtxF2L, libultra)"]
+where = "mlMtxApply converts the top matrix with guMtxF2L into an RSP Mtx; func_80018BC4 checks whether its translation fits the fixed-point range. Both belong to bt_render::gfx in the mapping; the top matrix is MatrixStack::current in bt_core::math::matrix_stack"
+wave = 1
+reason = "The two functions of core1/mlmtx.c that the mapping gives to the renderer: the conversion to the RSP's fixed-point matrix and its range check. They read the top of the stack, which is ported."

@@ -1,0 +1,611 @@
+# Harness specification for bt_core::math::matrix_stack (docs/VERIFICATION.md §4).
+#
+# The 26 functions of core1/mlmtx.c that the mapping gives to bt_core::math, and
+# the two entries of the hand-written assembly unit core1/mtx_asm.s that work
+# on the same stack (mlMtxTranslate and mlMtxScale_xyz; no C source, the runner
+# finds them by their ELF symbols and each runs in its own TU, as the entries
+# of core2/1ECB9F0 in scalar.toml). mlMtxApply and func_80018BC4 of the C file
+# are the renderer's (bt_render::gfx) and not here. Ranges and special values
+# come from the decompiled C and its callers (R-7.3); no ROM data is written
+# here (R-1.1).
+#
+# State. The original has two globals: the stack, an array of 31 matrices
+# (D_8007B4F0), and the pointer to the top matrix (s_mtx_stack), which is the
+# address after the array (the pointer follows the array in the bss). The array
+# is a block state word (I10) of 31 Matrix4F; the pointer is a scalar word. The
+# adapter builds a MatrixStack from them (the pointer becomes an index) and
+# writes all 31 matrices and the pointer back, so a write to a matrix above the
+# top is compared too.
+#
+# The pointer. A random u32 is no valid pointer: the harness has no way to
+# draw an address in steps of 64 bytes, and the port can only hold a pointer
+# that lies on a matrix. So the range is the single address of the matrix at
+# index 1, which the harness draws for three quarters of the cases, and the
+# special values are the addresses of the matrices at indices 1 to 29, one
+# of which it draws in a quarter of the cases. The ends of the stack are left
+# out on purpose, because the original does not stop there and the port
+# panics (the report lists them as findings): a pop at index 0 moves the
+# pointer in front of the array and func_80018BB4 returns a pointer there
+# without reading it, and a push at index 30 writes the 32nd matrix over
+# s_mtx_stack and the words behind it. The oracle test runs the functions that
+# behave alike at both ends of the stack again, with the pointer at index 0
+# and at index 30 (tests/matrix_stack.rs).
+#
+# The address of D_8007B4F0 in the US build is 0x8007B4F0 and each matrix is 64
+# bytes: index k is at 0x8007B4F0 + 64 * k, so the specials are 0x8007B530
+# (index 1) to 0x8007BC30 (index 29). The adapter knows the base address; an
+# address is not ROM content (R-1.1).
+#
+# Matrices. A stack matrix is 16 floats (Matrix4F, row-major, element [i][j] at
+# offset 4 * (4 * i + j)) of +-1000 with the special values 0, -0, 1 and -1
+# drawn per element. Rotation matrices have elements in +-1 and the model
+# matrices carry translations of the map's size; +-1000 covers both. Points
+# and directions range over +-1e5, translations over +-1e5, angles over +-720
+# degrees (the callers pass angles in degrees, usually normalised to 0..360).
+#
+# Aliasing. Most call sites of func_80019224 and all of func_800192FC pass the
+# same array as input and output; the C reads the input into a local first, so
+# the result is that of separate arrays. The harness passes separate arrays, and
+# the port has one function for both uses (a &mut and a & cannot name the same
+# value): a caller of the port copies the point first. The oracle test
+# in_place_calls_match_the_port (tests/matrix_stack.rs) calls both originals with
+# one array and compares with the port on a copy. func_800193C4 and
+# func_80019480 are the same computation without the local (callers pass
+# separate arrays). func_80018C50 and mlMtxSet take a matrix that never lies on
+# the stack. The Rust entry is one function per computation
+# (MatrixStack::transform_point for the three points).
+#
+# NULL parts. func_80019750 and func_8001980C skip a part whose pointer is
+# NULL: the game passes NULL for the pivot in most calls, and for the position
+# in three. The specification cannot give an array input a NULL value, so each
+# of the two functions has eight entries, one per choice of NULL or an array for
+# the position, the rotation and the pivot; a NULL is an input `u32` fixed at 0.
+# All eight call the same Rust function, which takes Option<&Vec3>; the adapter
+# reads which parts are NULL from the kind of input.
+#
+# Callees (R-7.4). The functions of the TU run for real (callees = "tu"), and
+# `allow` adds what lies outside it on both sides: the two assembly entries,
+# and for the rotations the sine unit of core1/1E2B200 (func_800137F4 returns
+# the sine and leaves the pair in two global words that func_80013788 reads,
+# with the shared routine func_80013818). The sine table is ROM content (D-18):
+# the oracle test installs it into the port before the first case
+# (port_tests::trig::install_tables). The sine unit writes the pair of words
+# D_8003CC90 and D_8003CC94 as a side effect; they are not state words here,
+# for the reason matrix.toml gives (the only reader reads them straight after
+# the call that wrote them).
+#
+# Float-to-int traps (R-4.5b): a rotation turns its angle into a number of
+# turns, which traps for an angle beyond about 7.7e11 degrees (the angle
+# specials include both sides of the limit), and func_8001953C truncates the
+# transformed corners (the integer specials reach the limit of the s32 range).
+# The Rust side panics there. A composite function that traps part-way leaves
+# the parts before it applied; the port does the same.
+#
+# B-10: the special values just above the smallest normal float stay on where
+# the oracle shows no divergence: mlMtxGet, the two pointer functions,
+# func_80018C50 and mlMtxSet (their matrices are struct inputs, so the values
+# are not among their inputs: the exposure is the same in principle, not
+# exercised), the push, pop and reset functions, func_800191F8, func_80019224,
+# func_800193C4 and func_8001953C (0 of 504 to 570 cases differ). They are
+# switched off, with the reason, in the 15 other functions, where a case with
+# such a value differs (with the values on, in the run with the pointer in the
+# middle of the stack: mlMtxRotPitch 55 of 519 cases, mlMtxRotYaw 43 of 519,
+# mlMtxRotRoll 50 of 519, mlMtxRotatePYR 1,248 of 1,952, mlMtxScale 1 of 512,
+# mlMtxScale_xyz 2 of 2,228, func_80019480 8 of 7,500, func_800198D4 254 of
+# 599, func_80019924 228 of 599, func_80019994 244 of 599, func_80019A10 243
+# of 599, the eight entries of func_80019750 together 7,367 of 17,200 and
+# those of func_8001980C 6,777 of 16,000; at the two ends of the stack
+# mlMtxTranslate differs in 2 of 3,000 and func_800192FC in 1 of 1,140). With
+# the values off, none of the cases differs, so every differing case holds
+# such a value.
+
+module = "bt_core::math::matrix_stack"
+tu = "core1/mlmtx.c"
+# Confirmed `snapshot` (R-6.5): the TU has global state (the stack and its
+# pointer), so it is not `pure`; the state is set from the specification and
+# compared after each call.
+verification = "snapshot"
+# The functions call only each other, the two assembly entries and the sine
+# unit, which `allow` names.
+callees = "tu"
+cases = 500
+
+# D_8007B4F0: the stack of 31 matrices, placed at its global.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+# s_mtx_stack: the pointer to the top matrix (see "The pointer" above).
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "mlMtxGet"
+rust = "MatrixStack::get"
+inputs = [
+  { name = "dst", type = "Matrix4F*" },
+]
+notes = "Copies the top matrix to dst, element by element. Callers: the bone and model matrices of core2/1E875C0.c and core2/1E6B900.c, the exploders of the overlays."
+
+[[function]]
+original = "mlMtx_get_stack_pointer"
+rust = "MatrixStack::current"
+returns = "ptr"
+notes = "The pointer to the top matrix, compared as a reference into the stack block (object and offset). The one caller (core2/1EB5E70.c) passes it to render callbacks."
+
+[[function]]
+original = "func_80018BB4"
+rust = "MatrixStack::previous"
+returns = "ptr"
+notes = "The pointer to the matrix below the top. The state keeps the top above index 0 (see The pointer above); at index 0 the original returns a pointer in front of the array and the port panics. The one caller (core2/1EB5E70.c) passes it to render callbacks."
+
+[[function]]
+original = "func_80018C50"
+rust = "MatrixStack::premultiply"
+inputs = [
+  { name = "mtx", type = "Matrix4F*" },
+]
+notes = "Stores mtx * top on top: the sum over k of mtx[row][k] * top[k][col], from 0.0, in k order. Callers: core2/1EB5E70.c and core2/1EBCFC0.c, with a matrix of their own."
+
+[[function]]
+original = "mlMtxPop"
+rust = "MatrixStack::pop"
+notes = "Moves the pointer down by one matrix. The state keeps the top at index 1 or above, so the pop does not go in front of the array (the port panics there, see The pointer)."
+
+[[function]]
+original = "mlMtx_push_duplicate"
+rust = "MatrixStack::push_duplicate"
+notes = "Copies the top matrix to the next slot and moves the pointer up. No caller in the game (decomp dd255b2). The state keeps the top at index 29 or below, so the push stays inside the array."
+
+[[function]]
+original = "mlMtx_push_translation"
+rust = "MatrixStack::push_translation"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Moves the pointer up and writes the identity with (x, y, z) in the translation row into the new top. Caller: core2/1EB5E70.c, with (0, 0, 0), to start a fresh frame on the stack. The state keeps the top at index 29 or below."
+
+[[function]]
+original = "mlMtx_set_translation"
+rust = "MatrixStack::reset_to_translation"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Sets the pointer to the bottom of the stack and writes the identity with (x, y, z) in the translation row there. Caller: core2/1E91790.c."
+
+[[function]]
+original = "mlMtxSet"
+rust = "MatrixStack::reset_to"
+inputs = [
+  { name = "src", type = "Matrix4F*" },
+]
+notes = "Sets the pointer to the bottom of the stack and copies src there. Callers: the camera and bone code (core2/1EA3AA0.c, 1E875C0.c, 1EBB4F0.c, 1EEC780.c) with a matrix of their own."
+
+[[function]]
+original = "mlMtxRotPitch"
+rust = "MatrixStack::rotate_pitch"
+allow = ["func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass actor rotations, heading fields and camera angles, none a value that decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 66.42182, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Turns rows 1 and 2 of the top matrix on the first three columns by angle degrees; an angle of 0 (of either sign) leaves the matrix alone and does not look up the sine. The angle specials put the number of turns on both sides of the i32 limit (the trap leaves the matrix alone)."
+
+[[function]]
+original = "mlMtxRotYaw"
+rust = "MatrixStack::rotate_yaw"
+allow = ["func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass actor rotations, heading fields and camera angles, none a value that decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 66.42182, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Turns rows 0 and 2 of the top matrix on the first three columns by angle degrees; an angle of 0 (of either sign) leaves the matrix alone and does not look up the sine. The angle specials put the number of turns on both sides of the i32 limit (the trap leaves the matrix alone)."
+
+[[function]]
+original = "mlMtxRotRoll"
+rust = "MatrixStack::rotate_roll"
+allow = ["func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass actor rotations, heading fields and camera angles, none a value that decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 66.42182, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Turns rows 0 and 1 of the top matrix on the first three columns by angle degrees; an angle of 0 (of either sign) leaves the matrix alone and does not look up the sine. The angle specials put the number of turns on both sides of the i32 limit (the trap leaves the matrix alone)."
+
+[[function]]
+original = "mlMtxRotatePYR"
+rust = "MatrixStack::rotate_yaw_pitch_roll"
+allow = ["func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The callers pass actor rotations and the angles of a particle, none a value that decays towards 1e-38 (latent, findings report)."
+inputs = [
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 360.0, 1.0e9, 773094113280.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "roll", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Yaw, then pitch, then roll. The trap in the pitch or the roll leaves the rotations before it applied."
+
+[[function]]
+original = "mlMtxScale"
+rust = "MatrixStack::scale_uniform"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5). The one caller (core2/1EB5E70.c) passes the scale of a model; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown, findings report)."
+inputs = [
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0] },
+]
+notes = "Multiplies the upper-left 3x3 part of the top matrix by scale. Caller: core2/1EB5E70.c, with the scale of a model."
+
+[[function]]
+original = "func_800191F8"
+rust = "MatrixStack::set_translation"
+inputs = [
+  { name = "x", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Writes (x, y, z) into the translation row of the top matrix and leaves the rest. Callers: core2/1EBB4F0.c and overlays/ch/bubble.c."
+
+[[function]]
+original = "func_80019224"
+rust = "MatrixStack::transform_point"
+inputs = [
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0] },
+  { name = "in", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Point times the top matrix, with the translation row added. The C copies the input first so that out may be in (most call sites do that); the oracle passes separate arrays and the port has one function for the three copies, see Aliasing above. Eleven TUs call it."
+
+[[function]]
+original = "func_800192FC"
+rust = "MatrixStack::transform_direction_column_vector"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5). The callers pass light and texture-plane directions (unit vectors), none with a component near 1e-38 without being zero (unreachable, findings report)."
+inputs = [
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0] },
+  { name = "in", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Direction times the transpose of the upper-left 3x3 part (the inverse rotation for a rotation matrix), without the translation. The C copies the input first so that out may be in (core2/1EE7960.c and 1EE8860.c do that), see Aliasing above."
+
+[[function]]
+original = "func_800193C4"
+rust = "MatrixStack::transform_point"
+inputs = [
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0] },
+  { name = "in", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The same computation as func_80019224 without the local copy. Seven TUs call it with separate arrays."
+
+[[function]]
+original = "func_80019480"
+rust = "MatrixStack::transform_point"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5). The callers pass the corners and normals of the view volume, none near 1e-38 without being zero (unreachable, findings report)."
+inputs = [
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0] },
+  { name = "x", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The same computation as func_80019224 with the point given as three numbers (core2/1E8A670.c and 1EA3AA0.c, the view planes); the adapter builds the vector."
+
+[[function]]
+original = "func_8001953C"
+rust = "MatrixStack::transform_box_bounds"
+traps = "float_to_int"
+inputs = [
+  { name = "out_min", type = "i32[3]", range = [-2147483648.0, 2147483647.0], special = [0] },
+  { name = "out_max", type = "i32[3]", range = [-2147483648.0, 2147483647.0], special = [0] },
+  { name = "in_min", type = "i32[3]", range = [-30000.0, 30000.0], special = [0, 1, -1, -2147483648, 2147483647] },
+  { name = "in_max", type = "i32[3]", range = [-30000.0, 30000.0], special = [0, 1, -1, -2147483648, 2147483647] },
+]
+notes = "The bounds of the eight corners of a box, transformed by the top matrix; the minimum and maximum are compared as floats against the truncated values so far. No caller in the game (decomp dd255b2). The box corners are s16-sized in a game (positions of the map); the specials reach the s32 limits to cover the trap. Initial out arrays are random: the function writes them before it reads them."
+
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position array, rotation array, pivot NULL
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+# position array, rotation NULL, pivot array
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position array, rotation NULL, pivot NULL
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+# position NULL, rotation array, pivot array
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position NULL, rotation array, pivot NULL
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+# position NULL, rotation NULL, pivot array
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position NULL, rotation NULL, pivot NULL
+[[function]]
+original = "func_80019750"
+rust = "MatrixStack::apply_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, 0.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position array, rotation array, pivot NULL
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+# position array, rotation NULL, pivot array
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position array, rotation NULL, pivot NULL
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+# position NULL, rotation array, pivot array
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position NULL, rotation array, pivot NULL
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+# position NULL, rotation NULL, pivot array
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+]
+
+# position NULL, rotation NULL, pivot NULL
+[[function]]
+original = "func_8001980C"
+rust = "MatrixStack::apply_inverse_transform"
+allow = ["mlMtxTranslate", "mlMtxScale_xyz", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5); the reciprocal of a scale just above the smallest normal float is about 8.5e37, and its products with the matrix overflow or multiply zero by infinity (an invalid operation, which stops the console); with a rotation also the angle effect (an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5)). The callers pass actor positions, rotations and scales; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown for the scale, latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "rotation", type = "u32", range = [0.0, 0.0], special = [0] },
+  { name = "scale", type = "f32", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5, 2.0] },
+  { name = "pivot", type = "u32", range = [0.0, 0.0], special = [0] },
+]
+
+[[function]]
+original = "func_800198D4"
+rust = "MatrixStack::translate_then_rotate"
+allow = ["mlMtxTranslate", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); a product of a position just above the smallest normal float with a matrix element below 1 is subnormal too. The callers pass volume centres and rotations of the collision volumes (latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Translates by the position, then rotates by roll, pitch, yaw. Callers: core2/1E8A670.c and overlays/su/baddie/volume.c (cylinder volumes)."
+
+[[function]]
+original = "func_80019924"
+rust = "MatrixStack::inverse_translate_then_rotate"
+allow = ["mlMtxTranslate", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); a product of a position just above the smallest normal float with a matrix element below 1 is subnormal too. The callers pass volume centres and rotations of the collision volumes (latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+]
+notes = "The inverse of func_800198D4: yaw, pitch, roll of the negated angles, then the negated translation. Caller: core2/1E8A670.c (cylinder volumes)."
+
+[[function]]
+original = "func_80019994"
+rust = "MatrixStack::rotate_about_point"
+allow = ["mlMtxTranslate", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); a product of a position just above the smallest normal float with a matrix element below 1 is subnormal too. The callers pass volume centres and rotations of the collision volumes (latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Rotates about the position: translate, roll, pitch, yaw, translate back. Callers: core2/1E8A670.c and overlays/su/baddie/volume.c (box volumes)."
+
+[[function]]
+original = "func_80019A10"
+rust = "MatrixStack::inverse_rotate_about_point"
+allow = ["mlMtxTranslate", "func_800137F4", "func_80013788", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); a product of a position just above the smallest normal float with a matrix element below 1 is subnormal too. The callers pass volume centres and rotations of the collision volumes (latent for the angles, unreachable for the positions; findings report)."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+]
+notes = "The inverse rotation about the position: translate, yaw, pitch, roll of the negated angles, translate back. Caller: core2/1E8A670.c (box volumes)."
+
+# --- core1/mtx_asm.s (hand-written assembly, no C source) ---
+
+[[function]]
+original = "mlMtxTranslate"
+rust = "MatrixStack::translate"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5) (the translation is multiplied by matrix elements, which are table sines or scales, and added to the translation row). The callers pass positions and pivots in world coordinates, none near 1e-38 without being zero (unreachable, findings report)."
+inputs = [
+  { name = "x", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The translation row m[3][i] becomes ((m[3][i] + m[0][i] * x) + m[1][i] * y) + m[2][i] * z for i = 0 to 2: a translation in the local frame of the top matrix. The third argument is in $a2 (the first two in $f12 and $f14). Called by the composite placement functions."
+
+[[function]]
+original = "mlMtxScale_xyz"
+rust = "MatrixStack::scale_xyz"
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so the results differ (B-10, docs/DEVIATIONS.md section 5). The callers are the placement functions, with the scale of an actor or a model; whether a scale that shrinks towards zero can reach 1e-38 is not checked (unknown, findings report)."
+inputs = [
+  { name = "x", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0] },
+  { name = "y", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0] },
+  { name = "z", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0] },
+]
+notes = "Multiplies m[0][i] by x, m[1][i] by y and m[2][i] by z for i = 0 to 2. mlMtxScale is the same with one factor three times (the port has it as a thin wrapper)."
+

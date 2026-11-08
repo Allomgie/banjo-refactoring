@@ -32,12 +32,19 @@
 //! product, conversion to rotation matrices and from Euler angles in degrees,
 //! spherical interpolation, and the library's hand-written assembly unit
 //! `core2/1EB2C90`).
+//!
+//! The matrix stack ([`matrix_stack`]: the stack of 4×4 matrices of
+//! `core1/mlmtx.c` with its push, pop, reset, translation, rotation and scale
+//! operations, the transforms of points, directions and boxes by the top
+//! matrix, and the composite placement helpers, and the two entries of the
+//! hand-written assembly unit `core1/mtx_asm.s` that work on it).
 
 pub mod angle;
 pub mod color;
 pub mod float;
 pub mod geometry;
 pub mod matrix;
+pub mod matrix_stack;
 pub mod quaternion;
 pub mod rng;
 pub mod scalar;
