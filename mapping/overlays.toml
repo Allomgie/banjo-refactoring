@@ -18315,12 +18315,11 @@ summary = "Demo input playback for the attract mode: loads a recorded input stre
 confidence = "high"
 evidence = "Only callers: core1/1E2D890 (controller update, entrypoint_0 per frame) and core2/1E831D0 (special sequence: 3 = start demo, 4 = stop). Uses func_800D5B34/func_800D56C4 (core2/1EAED30 asset get/release), _gcsectionDll_entrypoint_4. Count = asset size/6."
 merge_with = ["core1/1E2D890.c"]
-rust_notes = "A `DemoPlayback { records: Vec<InputRecord>, cursor }` implementing an `InputSource` trait that the controller layer reads instead of the pad; record format stays byte-exact (demo assets come from the ROM)."
+rust_notes = "Ported as bt_input::playback::DemoPlayback (owned decoded records, cursor, fallback record, held asset handle). The asset cache and the section lookup (func_800D5B24, _gcsectionDll_entrypoint_4, func_800D5B34, func_800D56C4) are the trait DemoAssets, which the owner implements (bt_input depends only on bt_core); the oracle test stubs the four calls. The per-frame update of bt_input::controller (func_8001608C, deferred) calls DemoPlayback::next_input where it calls _glrecord_entrypoint_0."
 asm_only = []
-open_questions = "Nothing records demos in the retail build (only playback); is the 'state' byte (*param_1) a camera/game-state cue?"
-status = "planned"
+open_questions = "Answered: the state byte of a record is the frame's length in VI retraces, which the caller hands to the frame timer (func_800D8FA0); the fallback record has 2. Open: the last record of every demo is never played (the end test runs after the cursor moves), whether by design (a terminator record) or an off-by-one; nothing records demos in the retail build (only playback)."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_input::playback"

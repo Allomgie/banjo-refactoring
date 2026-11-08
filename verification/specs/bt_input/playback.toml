@@ -1,0 +1,157 @@
+# Harness specification for bt_input::playback (docs/VERIFICATION.md §4).
+#
+# Covers all five functions of the overlay overlays/gl/record.c (the demo
+# input playback). The overlay is loaded at its link address (I4); its state is
+# the one global D_8012D5B0. Ranges and special values come from the
+# decompiled C and its callers (R-7.3); no ROM data is written here (R-1.1).
+#
+# The records of a demo are a pointer to the asset's memory in the original
+# (the asset cache hands the asset out); the test gives the state a pointer to
+# an object of 6 records (a state block's pointer field refers to another
+# object of the case), and the count of the state is at most 6.
+#
+# The asset cache and the section lookup are outside the module (R-7.4): the
+# overlay's calls to func_800D5B24, _gcsectionDll_entrypoint_4, func_800D5B34
+# and func_800D56C4 are stubs on both sides, their calls compared. The asset
+# that func_800D5B34 hands out is a state block at an unrelated global
+# (D_8012D960), whose address the stub returns.
+
+module = "bt_input::playback"
+tu = "overlays/gl/record.c"
+overlay = "glrecord"
+# Reads and writes a defined state, the playback global (R-6.5): confirmed. The
+# auto-suggested kind was already snapshot.
+verification = "snapshot"
+# Callee boundary (R-7.4): the five functions call each other (the start calls
+# the stop and the loader) and run for real on both sides; the asset cache and
+# the section lookup are stubbed where a function calls them.
+callees = "tu"
+cases = 500
+
+[[layout]]
+# Six records of the demo asset, 6 bytes each (stick x, stick y, button mask
+# as a big-endian halfword, retrace count, a spare byte): all random. Records
+# are ROM data in the game.
+name = "DemoRecords"
+size = 0x24
+fields = [
+  { offset = 0x0, type = "u8[36]", name = "bytes", range = "any" },
+]
+
+[[layout]]
+# The playback state D_8012D5B0 (0x18 bytes; the 0x16 bytes of the C struct
+# and two bytes of padding).
+#
+# - records: a pointer to a demo's records. NULL (before the first demo) is not
+#   drawn: with a count of 0 nothing is read through it.
+# - asset: the handle of the asset the records came from, or 0. It is only
+#   compared with 0 and passed to the cache's release, so any number will do;
+#   0 and 1 are drawn most.
+# - cursor: the index of the next record. Up to 9 passes the count (at most 6)
+#   by several frames, as the callers call on until the session ends the demo.
+# - count: at most the 6 records of the object.
+# - the fallback record: stick x at +0x10, stick y at +0x11, the button mask at
+#   +0x12 and the retrace count at +0x14; +0x15 is the spare byte.
+name = "DemoPlaybackState"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "ptr", name = "records", points_to = "DemoRecords" },
+  { offset = 0x4, type = "u32", name = "asset", range = [0.0, 1.0], special = [0, 2148718944, 4294967295] },
+  { offset = 0x8, type = "i32", name = "cursor", range = [0.0, 9.0], special = [0, 4, 5, 6] },
+  { offset = 0xC, type = "i32", name = "count", range = [0.0, 6.0], special = [0, 1, 6] },
+  { offset = 0x10, type = "u8", name = "stick_x", range = "any" },
+  { offset = 0x11, type = "u8", name = "stick_y", range = "any" },
+  { offset = 0x12, type = "u16", name = "buttons", range = "any" },
+  { offset = 0x14, type = "u8", name = "frame_retraces", range = "any", special = [0, 2] },
+]
+
+[[layout]]
+# A demo asset as func_800D5B34 hands it out: the size of the records in bytes
+# (a word, at most the 36 bytes of 6 records) and the records. Real assets have
+# a size that is a multiple of 6; the others are drawn too, as the original
+# takes size / 6 records (unsigned).
+name = "DemoAsset"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "i32", name = "size", range = [0.0, 36.0], special = [0, 6, 12, 18, 36] },
+  { offset = 0x4, type = "u8[36]", name = "records", range = "any" },
+]
+
+[[layout]]
+# The pad the demo writes to (OSContPad: the button mask, the stick, an error
+# byte the function never writes, a padding byte).
+name = "ContPad"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "u16", name = "buttons", range = "any" },
+  { offset = 0x2, type = "i8", name = "stick_x", range = "any" },
+  { offset = 0x3, type = "i8", name = "stick_y", range = "any" },
+  { offset = 0x4, type = "u8", name = "error", range = "any" },
+]
+
+[[state]]
+name = "playback"
+global = "D_8012D5B0"
+layout = "DemoPlaybackState"
+count = 1
+
+# The asset func_800D5B34 hands out (its stub returns this block's address).
+# The block lies in the bss, behind the playback state, where nothing of the
+# overlay reads or writes.
+[[state]]
+name = "demo_asset"
+global = "D_8012D960"
+layout = "DemoAsset"
+count = 1
+
+[[function]]
+original = "glrecord_entrypoint_0"
+rust = "DemoPlayback::next_input"
+returns = "i32"
+inputs = [
+  { name = "out_input", type = "ContPad*" },
+  { name = "out_state", type = "i32[1]", range = "any" },
+]
+notes = "The cursor moves on, then the record at the old cursor is used if the new cursor is below the count, the fallback otherwise. The return value is whether the records have not run out. The last record is never used: the check is made after the cursor has moved on."
+
+[[function]]
+original = "glrecord_entrypoint_1"
+rust = "DemoPlayback::load_records"
+inputs = [
+  { name = "records", type = "DemoRecords*" },
+  { name = "size", type = "u32", range = [0.0, 36.0], special = [0, 5, 6, 11, 12, 35, 36] },
+  { name = "unused", type = "i32", range = "any", special = [0] },
+]
+notes = "The count is size / 6 (unsigned), the cursor is rewound. Callers: only glrecord_entrypoint_3. The third parameter is not read."
+
+[[function]]
+original = "glrecord_entrypoint_2"
+rust = "DemoPlayback::position_in_bytes"
+returns = "i32"
+notes = "No caller in the game. The cursor times 6."
+
+[[function]]
+original = "glrecord_entrypoint_3"
+rust = "DemoPlayback::start_demo"
+# The callers pass the map and the demo index as halfwords (s16 values from
+# D_80127760+6 and +8). The full range of both reaches the wrapping of
+# section + demo_index * 13 + 0xC57.
+inputs = [
+  { name = "map", type = "i32", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { name = "demo_index", type = "i32", range = "any", special = [0, 1, 2, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "func_800D56C4", args = ["u32"] },
+  { callee = "func_800D5B24" },
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800D5B34", args = ["i32"], returns = "u32", value = 2148718944 },
+]
+notes = "Releases the asset that is held, if any (func_800D56C4), sets the fallback record's retrace count to 2, flags the cache (func_800D5B24), asks for the map's section and gets the asset section + 13 * demo_index + 0xC57 (func_800D5B34, which returns the block D_8012D960), then loads its records."
+
+[[function]]
+original = "glrecord_entrypoint_4"
+rust = "DemoPlayback::stop_demo"
+stubs = [
+  { callee = "func_800D56C4", args = ["u32"] },
+]
+notes = "Releases the asset that is held, if any (func_800D56C4), and forgets its handle; the records and the cursor stay. The return value is undefined in the original (no return statement); not compared."

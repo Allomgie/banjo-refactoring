@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 373, anonymous = 187, canonical = 165, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2493, shared = 228 }
+counts = { alias = 374, anonymous = 187, canonical = 169, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2488, shared = 228 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -710,8 +710,8 @@ local = [
   { file = "src/core2/1E95650.c", line = 57, name = "StateBF", kind = "struct", size = 0x94, class = "private", module = "bt_render::particles", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E95F80.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x20, class = "private", module = "bt_render::effects", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E95F80.c", line = 9, name = "LocalState_800BC690", kind = "struct", size = 0x128, class = "private", module = "bt_render::effects", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E965B0.c", line = 7, name = "ButtonState", kind = "struct", size = 0x4, class = "private", module = "bt_input::mapping", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E965B0.c", line = 12, name = "ButtonData", kind = "struct", class = "private", module = "bt_input::mapping", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E965B0.c", line = 7, name = "ButtonState", kind = "struct", size = 0x4, class = "canonical", of = "ButtonState", module = "bt_input::mapping", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E965B0.c", line = 12, name = "ButtonData", kind = "struct", class = "canonical", of = "ButtonSnapshot", module = "bt_input::mapping", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E96E60.c", line = 8, name = "StructBD708", kind = "struct", size = 0x44, class = "private", module = "bt_game::world::spatial", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E96E60.c", line = 15, name = "GridCell", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::spatial", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E96E60.c", line = 18, name = "GridState", kind = "struct", size = 0x3C, class = "private", module = "bt_game::world::spatial", basis = "no evidence that it views a shared type" },
@@ -3041,9 +3041,9 @@ local = [
   { file = "src/overlays/gl/introsyncDll.c", line = 27, name = "IntroSyncCtx", kind = "struct", size = 0xC, class = "shared", group = "1E80A70.c:unk_D_80127688", module = "bt_game::subsystems::cutscene::intro_sync", basis = "same layout in 2 TUs" },
   { file = "src/overlays/gl/introsyncDll.c", line = 34, name = "IntroSync78", kind = "struct", size = 0x10, class = "shared", group = "dialog.c:PodDialogRotation", module = "bt_game::subsystems::cutscene::intro_sync", basis = "same layout in 3 TUs" },
   { file = "src/overlays/gl/packvtx.c", line = 7, name = "Mass44PackedVertex", kind = "struct", size = 0xA, class = "alias", of = "PackedVertex", module = "bt_render::model::vertex_instances", basis = "types.toml" },
-  { file = "src/overlays/gl/record.c", line = 4, name = "RecordedInput", kind = "struct", size = 0x6, class = "private", module = "bt_input::playback", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gl/record.c", line = 11, name = "RecordPlaybackState", kind = "struct", size = 0x16, class = "private", module = "bt_input::playback", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gl/record.c", line = 18, name = "PlaybackInput", kind = "struct", size = 0x4, class = "private", module = "bt_input::playback", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gl/record.c", line = 4, name = "RecordedInput", kind = "struct", size = 0x6, class = "canonical", of = "InputRecord", module = "bt_input::playback", basis = "types.toml" },
+  { file = "src/overlays/gl/record.c", line = 11, name = "RecordPlaybackState", kind = "struct", size = 0x16, class = "canonical", of = "DemoPlayback", module = "bt_input::playback", basis = "types.toml" },
+  { file = "src/overlays/gl/record.c", line = 18, name = "PlaybackInput", kind = "struct", size = 0x4, class = "alias", of = "PadData", module = "bt_input::playback", basis = "types.toml" },
   { file = "src/overlays/gl/record.c", line = 23, name = "glrecord_entrypoint", kind = "struct", size = 0xC, class = "shared", group = "record.c:glrecord_entrypoint", module = "bt_input::playback", basis = "same layout in 2 TUs" },
   { file = "src/overlays/gl/rtc.c", line = 136, kind = "union", size = 0x8, class = "anonymous", module = "bt_assets::texture::block_codec", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/gl/savegame.c", line = 10, name = "SaveGameBuffers_glsavegame_entrypoint_1", kind = "struct", size = 0x15, class = "private", module = "bt_game::subsystems::progress::save_slots", basis = "no evidence that it views a shared type" },

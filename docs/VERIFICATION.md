@@ -190,7 +190,9 @@ and the allowed code is that of the function holding it.
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block
 must lie in an allowed function; anything else ends the call with the
-callee's name. Stubs follow R-7.4: callees run for real by default, and a
+callee's name. The whole TU is its `.text` input sections in the linker map,
+so its `static` functions, which have no symbol in the ELF, may run too
+(found with `bt_input::mapping`, 2026-11-08). Stubs follow R-7.4: callees run for real by default, and a
 stub replaces a call only for hardware and OS, or where the call crosses an
 interface of the architecture. The specification names each stub and its
 return values; the log of the stub calls is compared like a result. In the

@@ -1,0 +1,257 @@
+# Harness specification for bt_input::mapping (docs/VERIFICATION.md §4).
+#
+# Covers the 15 ported functions of core2/1E965B0.c (the button history). The
+# 16th, func_800BD0BC, is the wrapper that calls the heap's defrag on the
+# block; the port has no such heap (ARCHITECTURE D-20) and it has no entry
+# here. Ranges and special values come from the decompiled C and its callers
+# (R-7.3); no ROM data is written here (R-1.1).
+#
+# The history is a heap object of variable size: a 36-byte header, a ring of
+# `ring_len` entries of 14 words (56 bytes), then the two stick floats. The
+# layout below covers the largest ring the test uses (4 entries); a history with
+# a shorter ring uses the front of the ring words, and its stick floats lie
+# inside the ring words of the layout. All three callers create the history
+# with a ring of 2; the 3 and 4 make the modulus of the ring index matter.
+
+module = "bt_input::mapping"
+tu = "core2/1E965B0.c"
+# Reads and writes a defined state, the history object and the pad snapshot
+# (R-6.5): confirmed. The auto-suggested kind was already snapshot.
+verification = "snapshot"
+# Callee boundary (R-7.4): the functions of the TU call each other (the
+# constructor calls the reset) and run for real; the per-frame update also
+# runs five getters of core1/1E2D890.c for real (`allow`), which are ported in
+# bt_input::controller. The heap functions the constructor and the destructor
+# call are served by the runner (I11). Nothing is stubbed.
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+# The history object for a ring of up to 4 entries (0x24 + 4 * 0x38 + 8 =
+# 0x10C bytes). Every field is written by the callers' functions or read by
+# them, except the byte at +7 (padding) and the bytes behind the live ring.
+#
+# - counter: starts at 100 and counts frames. The stored timestamps are
+#   copies of it, so the ring words are drawn from the same small range and
+#   "counter - timestamp == 1" (the edge queries) comes up often. The special
+#   values are the start value, the top of the 31-bit timestamp, and a
+#   counter that has passed it.
+# - ring_len: the callers use 2. 3 and 4 are added for the modulus.
+# - mode: 0 idle, 1 countdown, 2 live; the only values the game produces.
+# - controller_index: the pads, 0 to 3 (the update indexes the pad arrays
+#   unchecked, 0xFF is the unattached value and is not drawn).
+# - newest: the ring index per button; 0 or 1 is inside every ring above.
+# - countdown: nothing in the game sets it; small values reach the flip.
+# - ring: the words are (timestamp << 1) | pressed.
+# - stick: behind a ring of 4 entries.
+name = "ButtonHistory"
+size = 0x10C
+fields = [
+  { offset = 0x0, type = "u32", name = "counter", range = [0.0, 8.0], special = [0, 1, 2, 100, 2147483647, 2147483648, 2147483649, 4294967295] },
+  { offset = 0x4, type = "u8", name = "ring_len", range = [2.0, 4.0], special = [2, 2, 3, 4] },
+  { offset = 0x5, type = "u8", name = "mode", range = [0.0, 2.0], special = [2, 1, 0] },
+  { offset = 0x6, type = "u8", name = "controller_index", range = [0.0, 3.0], special = [0, 3] },
+  { offset = 0x8, type = "u8[14]", name = "newest", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8[14]", name = "countdown", range = [0.0, 3.0], special = [0, 0, 1] },
+  { offset = 0x24, type = "u32[56]", name = "ring", range = [0.0, 13.0], special = [0, 1] },
+  { offset = 0x104, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+# The hold counters of one pad, as in bt_input::controller. The update reads
+# them for "is the button down" (non-zero). Zero is drawn often, the others
+# are small, negative or the largest.
+name = "HoldFrames"
+size = 0x38
+fields = [
+  { offset = 0x0, type = "i32[14]", name = "frames", range = [0.0, 2.0], special = [0, 0, -1, 2147483647] },
+]
+
+[[layout]]
+# Button masks and normalised stick of one pad, as in bt_input::controller.
+# The update copies the stick (80 steps of 1/80 in the game: -1 to 1).
+name = "PadState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u16", name = "current" },
+  { offset = 0x2, type = "u16", name = "previous" },
+  { offset = 0x4, type = "u16", name = "pressed" },
+  { offset = 0x6, type = "u16", name = "released" },
+  { offset = 0x8, type = "f32[2]", name = "stick", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The pad snapshot the live update reads, through the controller getters
+# (func_80015E80, func_80015F28, func_80015F84, func_80015FFC, func_80016068).
+# The arrays are read, never written, by the update.
+[[state]]
+name = "hold_frames"
+global = "D_800799E0"
+layout = "HoldFrames"
+count = 4
+
+[[state]]
+name = "pads"
+global = "D_80079AF8"
+layout = "PadState"
+count = 4
+
+# ---- queries ----
+
+[[function]]
+original = "func_800BCCF4"
+rust = "ButtonHistory::controller_index"
+returns = "u8"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+]
+notes = "The controller index is a byte of the object (drawn 0 to 3; the byte is copied)."
+
+[[function]]
+original = "func_800BCCFC"
+rust = "ButtonHistory::pressed_states_ago"
+returns = "i32"
+# The ring entry is (ring_len - states_ago + newest) % ring_len. For 2 or less
+# the sum cannot go negative (ring_len >= 2), so no entry outside the ring is
+# read; below zero the entry runs on past the newest, round the ring.
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+  { name = "states_ago", type = "i32", range = [-4.0, 2.0], special = [0, 1, 2, -1] },
+]
+notes = "No caller in the game: bakey_func_8009191C discards the value and is never called. The result is the pressed bit (0 or 1)."
+
+[[function]]
+original = "func_800BCD78"
+rust = "ButtonHistory::state_duration"
+returns = "u32"
+# The callers ask for 1 (Z in collballcontrol and stoneballcontrol, the R
+# button in bainput, 1 in stonehead). 0 is the current state, which lasts until
+# the counter; 2 and the negative numbers reach the other entries of the ring.
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+  { name = "states_ago", type = "i32", range = [-4.0, 2.0], special = [0, 1, 1, 2, -1] },
+]
+
+[[function]]
+original = "func_800BCE84"
+rust = "ButtonHistory::is_pressed"
+returns = "i32"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+
+[[function]]
+original = "func_800BCEC0"
+rust = "ButtonHistory::frames_since_released"
+returns = "i32"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+notes = "No caller in the game (bakey_releaseCount is never called). The original returns an s32; the port returns the same bits as a u32 (the adapter reads it as an i32)."
+
+[[function]]
+original = "func_800BCF28"
+rust = "ButtonHistory::frames_since_pressed"
+returns = "i32"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+notes = "The original returns an s32; the port returns the same bits as a u32."
+
+[[function]]
+original = "func_800BCF90"
+rust = "ButtonHistory::stick"
+# The stick is copied through the FPU registers, as it is stored behind the
+# ring: any bit pattern, including NaN, is moved unchanged. The output array
+# starts with any bits and both elements are written.
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "joystick_values_out", type = "f32[2]", range = "any" },
+]
+notes = "A plain copy through the FPU registers: no arithmetic, nothing to flush (the float inputs have no bounds, so no B-10 values are added)."
+
+[[function]]
+original = "func_800BCFC4"
+rust = "ButtonHistory::just_released"
+returns = "i32"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+
+[[function]]
+original = "func_800BD030"
+rust = "ButtonHistory::just_pressed"
+returns = "i32"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "button", type = "i32", range = [0.0, 13.0], special = [0, 13, 1, 8] },
+]
+
+# ---- creation and destruction ----
+
+[[function]]
+original = "func_800BD09C"
+rust = "ButtonHistory::free"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+]
+notes = "Returns the block to the heap (heap_free, served by the runner): compared as the free of the block; the block is not changed."
+
+[[function]]
+original = "func_800BD0DC"
+rust = "ButtonHistory::new"
+returns = "ptr"
+# The callers pass 2. The ring length is a byte in the object, so the port
+# takes a u8; 255 is the largest block it can describe, 0 an empty ring.
+inputs = [
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 2, 3, 4, 255] },
+]
+notes = "Allocates 0x2C + 0x38 * count bytes (heap_alloc, served by the runner: zeroed, the game's holds stale bytes there, which makes the padding byte at +7 differ) and sets the header; the block is compared as the new object with its final bytes: counter 100, no pad (0xFF), idle, everything else cleared."
+
+[[function]]
+original = "func_800BD138"
+rust = "ButtonHistory::reset"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+]
+notes = "Called only by func_800BD0DC in the game. Clears the ring indices, the countdowns, the ring entries and the stick; the counter, the mode and the pad stay."
+
+# ---- setters and the update ----
+
+[[function]]
+original = "func_800BD268"
+rust = "ButtonHistory::set_controller"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "controller", type = "i32", range = [0.0, 255.0], special = [0, 3, 255] },
+]
+notes = "Stores the pad number (a byte; the callers pass 0 to 3) and sets the mode to live."
+
+[[function]]
+original = "func_800BD28C"
+rust = "ButtonHistory::set_mode"
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+  { name = "mode", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "Sets the mode; the countdown mode (1) clears the countdowns. The callers pass 2."
+
+[[function]]
+original = "func_800BD2D0"
+rust = "ButtonHistory::update"
+# The five getters of bt_input::controller run for real, on the pad snapshot
+# of the state words (hold counters and sticks of the four pads).
+allow = ["func_80015E80", "func_80015F28", "func_80015F84", "func_80015FFC", "func_80016068"]
+inputs = [
+  { name = "history", type = "ButtonHistory*" },
+]
+notes = "Live: compares each button's hold counter (non-zero: down) with its newest entry and pushes a new entry on a change, then copies the stick; countdown: ticks the countdowns and flips a state when one reaches 0; idle: nothing; then the counter advances."

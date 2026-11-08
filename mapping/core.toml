@@ -3376,16 +3376,20 @@ summary = "Per-controller button history buffer: a heap object with a frame coun
 confidence = "high"
 evidence = "Header core2/1E965B0.h + comments in source (time since released/pressed, get joystick values, update). func_800BD2D0 calls core1/1E2D890.c func_80015F84/func_80015F28/func_80015FFC/func_80015E80/func_80016068 (pfsManager copy start/shoulder/dpad/face buttons and stick). All queries are called from core2/bakey.c (player button wrapper). Ring-buffer index modulo arg0->unk4."
 merge_with = ["core2/bakey.c"]
-rust_notes = "Flexible trailing arrays (ButtonData[N] then 2 floats after the struct) -> struct with Vec<[ButtonState; BUTTON_COUNT]> ring and [f32;2] stick. Bitfield timestamp:31/pressed:1 -> plain struct. defrag wrapper func_800BD0BC and heap_free wrapper disappear. Mode 1 (countdown toggling in unk16) looks like scripted/forced input and should become an enum."
-open_questions = "Mode 1 (per-button countdown that flips the pressed state) semantics: probably autofire/scripted input for cutscenes; not confirmed."
-status = "planned"
+rust_notes = "Ported as bt_input::mapping::ButtonHistory (owned value, no heap): the header fields are counter, mode (HistoryMode), controller_index, newest (per button: ring index of the newest change) and countdown; the ring is Vec<ButtonSnapshot> with ButtonState (31-bit timestamp, pressed bit) per button, and the two floats behind it are the stick field. The two static helpers (ring entry address, stick address) are the field accesses. func_800BD09C (heap_free wrapper) is ButtonHistory::free, a consuming no-op; func_800BD0BC (defrag wrapper) is not ported: it belongs in none::replaced_by_std, so the single 'all' target of this entry should be split into the 17 other names and func_800BD0BC. The update takes the controller state (bt_input::controller::InputState) and calls its getters. Mode 1 (countdown) is ported but no caller ever sets it."
+open_questions = "Mode 1 (per-button countdown that flips the pressed state) is dead code: no caller passes it to func_800BD28C (only 2), and nothing writes a non-zero unk16 countdown. Probably an unfinished scripted-input feature; ported and verified like the rest. The second argument of func_800BCCFC and func_800BCD78 (named frames_ago/idx) counts changes (ring entries) back from the newest, not frames."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_input::mapping"
-functions = "all"
+functions = ["__get_button_data_ptr", "__get_stick_data_ptr", "func_800BCCF4", "func_800BCCFC", "func_800BCD78", "func_800BCE84", "func_800BCEC0", "func_800BCF28", "func_800BCF90", "func_800BCFC4", "func_800BD030", "func_800BD09C", "func_800BD0DC", "func_800BD138", "func_800BD268", "func_800BD28C", "func_800BD2D0"]
 what = "button press/release timestamp history and stick snapshot with edge/duration queries"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_800BD0BC"]
+what = "defrag wrapper: nothing moves a Rust value"
 
 [[tu]]
 path = "core2/1E96E60.c"

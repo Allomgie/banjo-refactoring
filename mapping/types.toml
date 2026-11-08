@@ -2089,42 +2089,57 @@ size = "unknown"
 origin = ["include/core2/1E965B0.h:unkfunc_800BCE84"]
 source = "decomp"
 confidence = "high"
+fields_note = "The block is 0x24 + 0x38 * ring_len + 8 bytes: the header, the ring of ButtonSnapshot entries from +0x24, then the stick (two floats). In Rust the ring is a Vec and the stick a field."
 summary = "Per-controller button history: a heap-allocated buffer that keeps, for each button, a ring of timestamped press and release snapshots, plus the frame counter, the controller it reads from and a mode. Two analog stick floats follow the ring. Queries answer whether a button is pressed now, the time since it was pressed or released, whether it changed this frame, and history lookups; a per-frame update polls the controller. Evidence: Single usage in button_history (bt_input::mapping). Snapshots encode a timestamp as the frame counter shifted left by one, with the pressed bit in the lowest bit. The 'pressed now', 'time since' and 'just pressed or released' helpers all read the ring through the per-button index. (agent pass S3b)."
 
 [[type.field]]
 offset = 0x00
-name = "frame_counter"
-meaning = "Counts up once per frame and starts at 100 on creation. Stored timestamps are copies of this value, so differences give durations in frames."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+name = "counter"
+meaning = "Frames since creation plus 100 (starts at 100); every update adds one. Stored timestamps are copies of it, so differences give durations in frames."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
 
 [[type.field]]
 offset = 0x04
-name = "history_len"
-meaning = "Number of snapshots in the ring. Ring indices wrap modulo this value, and the allocation is sized from it."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+name = "ring_len"
+meaning = "The ring length (history_len, a byte); in Rust `ring.len()`. Ring indices wrap modulo it, and the allocation is sized from it."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
 
 [[type.field]]
 offset = 0x05
 name = "mode"
-meaning = "Operating mode. Attaching a controller sets it to 2 (live); setting it to 1 clears the per-button flags for the replay countdown mode."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+meaning = "HistoryMode: idle (0), countdown (1, never set by the game) or live (2)."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
 
 [[type.field]]
 offset = 0x06
 name = "controller_index"
-meaning = "Index of the controller this history reads; 0xFF means none attached."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+meaning = "The pad the live update reads; 0xFF before one is set."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
 
 [[type.field]]
 offset = 0x08
-name = "ring_head"
-meaning = "One byte per button: the ring slot holding the newest snapshot for that button. Lookups add the requested age to it and wrap around the ring."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
+name = "newest"
+meaning = "Per button (14 bytes): the ring index of the button's newest change (ring_head)."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
+
+[[type.field]]
+offset = 0x16
+name = "countdown"
+meaning = "Per button (14 bytes): frames until the countdown mode flips the button's state."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
+
+[[type.field]]
+offset = 0x24
+name = "ring"
+meaning = "The ring: ring_len ButtonSnapshot entries of 0x38 bytes. The stick (two floats) follows it."
+confidence = "high"
+evidence = "core2/1E965B0.c; compared against the original in the runner (bt_input::mapping)"
 
 [[type]]
 name = "SplinePath"
@@ -6219,7 +6234,7 @@ module = "bt_input::controller"
 kind = "struct"
 size = 0x6
 origin = []
-aliases = ["src/core1/1E2D890.c:ContPad1608C"]
+aliases = ["src/core1/1E2D890.c:ContPad1608C", "src/overlays/gl/record.c:PlaybackInput"]
 source = "decomp"
 confidence = "high"
 summary = "Raw data of one controller as libultra reports it (OSContPad, declared in lib/ultralib/include/PR/os_cont.h, which types_collect does not read, so there is no origin to check): button mask, stick bytes and the error byte. Padded to 8 bytes where it sits in the bss (D_80079B58)."
@@ -7110,3 +7125,163 @@ rust_type = "f32"
 meaning = "the scalar part, the cosine of half the angle; 1.0 in the identity"
 confidence = "high"
 evidence = "func_800D9C34 writes the bits of 1.0f here; func_800D9C4C tests it against 1.0; func_800D965C multiplies it into the w-products of the matrix"
+
+# ---------------------------------------------------------------------------
+# bt_input::mapping and bt_input::playback (ported, w6)
+#
+# Also for the coordinator, changes to existing entries that an append cannot
+# make:
+# - `ButtonHistory` (bt_input::mapping): size is 0x24 + 0x38 * ring_len + 8
+#   (a block of variable size); the Rust fields are `counter` (frame_counter,
+#   +0), `ring.len()` (history_len, +4), `mode` (+5, a HistoryMode),
+#   `controller_index` (+6), `newest` (ring_head, +8), `countdown` (+0x16),
+#   `ring` (+0x24, a Vec of ButtonSnapshot) and `stick` (behind the ring).
+# - `PadData` (bt_input::controller): add the alias
+#   "src/overlays/gl/record.c:PlaybackInput" (its first four bytes: button
+#   mask, stick x, stick y).
+
+[[type]]
+name = "ButtonState"
+module = "bt_input::mapping"
+kind = "struct"
+size = 0x4
+origin = ["src/core2/1E965B0.c:ButtonState"]
+source = "decomp"
+confidence = "high"
+summary = "One button in one ring entry of a ButtonHistory: the frame counter at which it entered its state (31 bits) and whether it is down. In the original a word with the timestamp in the upper 31 bits and the pressed flag in bit 0 (IDO, big-endian); in Rust two fields, with `to_word` and `from_word` for the original's layout."
+
+[[type.field]]
+offset = 0x0
+bit_offset = 1
+bit_width = 31
+name = "timestamp"
+c_name = "timestamp"
+c_type = "u32:31"
+rust_type = "u32"
+meaning = "the history's frame counter when the button entered this state; the counter's top bit is dropped on the store"
+confidence = "high"
+evidence = "core2/1E965B0.c func_800BD2D0 (the store), func_800BCEC0 and func_800BCF28 (counter minus timestamp); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0
+bit_offset = 0
+bit_width = 1
+name = "pressed"
+c_name = "pressed"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "whether the button was down in this state"
+confidence = "high"
+evidence = "core2/1E965B0.c func_800BCE84; compared against the original in the runner"
+
+[[type]]
+name = "ButtonSnapshot"
+module = "bt_input::mapping"
+kind = "alias"
+size = 0x38
+origin = ["src/core2/1E965B0.c:ButtonData"]
+source = "decomp"
+confidence = "high"
+summary = "One entry of a button history's ring: a ButtonState for each of the 14 buttons, as a plain array `[ButtonState; 14]`, in the order of ControllerButton."
+
+[[type]]
+name = "HistoryMode"
+module = "bt_input::mapping"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What the update of a ButtonHistory does: Idle (0, the state of a new history: only the counter advances), Countdown (1: per-button countdowns that flip the pressed state; no caller ever enters it) or Live (2: read the pad whose number was set). The original keeps the mode in a byte (`unk5`); other values would behave like Idle and do not occur."
+
+[[type]]
+name = "InputRecord"
+module = "bt_input::playback"
+kind = "struct"
+size = 0x6
+origin = ["src/overlays/gl/record.c:RecordedInput"]
+source = "decomp"
+confidence = "high"
+summary = "One frame of recorded controller input in a demo asset (ROM data, big-endian): the stick x and y as signed bytes, the button mask as a halfword, the length of the frame in VI retraces and a spare byte that nothing reads. The original's field names (`buttons`, `stick`, `held`, `state`) are the x, the y, the mask and the retrace count."
+
+[[type.field]]
+offset = 0x0
+name = "stick_x"
+c_name = "buttons"
+c_type = "u8"
+rust_type = "i8"
+meaning = "the stick's x axis, copied into the stick x of the pad"
+confidence = "high"
+evidence = "overlays/gl/record.c glrecord_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "stick_y"
+c_name = "stick"
+c_type = "u8"
+rust_type = "i8"
+meaning = "the stick's y axis, copied into the stick y of the pad"
+confidence = "high"
+evidence = "overlays/gl/record.c glrecord_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "buttons"
+c_name = "held"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the button mask of the pad"
+confidence = "high"
+evidence = "overlays/gl/record.c glrecord_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "frame_retraces"
+c_name = "state"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the length of the frame in VI retraces; core1/1E2D890.c hands it to the frame timer (func_800D8FA0), which clamps it to 1 to 15. The fallback record has 2"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C, core2/1EB2840.c func_800D8FA0; compared against the original in the runner"
+
+[[type]]
+name = "DemoPlayback"
+module = "bt_input::playback"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/gl/record.c:RecordPlaybackState"]
+globals = ["src/overlays/gl/record.c:D_8012D5B0"]
+source = "decomp"
+confidence = "high"
+summary = "The playback of a demo: the records of the demo, the handle of the asset they came from, the index of the next record and the fallback record that replaces the real ones after the end. The original keeps a pointer to the asset's memory and a count; in Rust the playback owns the decoded records and the count is their number."
+fields_note = "Offsets in the original: records pointer +0, asset handle +4, cursor +8, count +0xC, fallback record +0x10 (6 bytes), padding to 0x18. D_8012D5B0 is declared as a struct of three words in the overlay."
+
+[[type]]
+name = "AssetHandle"
+module = "bt_input::playback"
+kind = "handle"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A reference to an asset that the asset cache has handed out and counted (the original's value is the address of the asset in memory, 0 for none). The owner of the cache gives it out through DemoAssets::acquire and takes it back through DemoAssets::release."
+
+[[type]]
+name = "DemoAsset"
+module = "bt_input::playback"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "An asset as the cache hands it out for a demo: the handle and the asset's bytes. The first four bytes of the asset are the size of the records in bytes (big-endian), the records follow."
+
+[[type]]
+name = "PlaybackStep"
+module = "bt_input::playback"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What glrecord_entrypoint_0 reports besides the pad it fills: the length of the frame in retraces (its out_state) and whether the records have not run out (its return value)."
