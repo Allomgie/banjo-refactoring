@@ -6065,13 +6065,14 @@ origin = []
 globals = [
   "src/core1/1E2D890.c:D_800799C0", "src/core1/1E2D890.c:D_800799E0",
   "src/core1/1E2D890.c:D_80079AC0", "src/core1/1E2D890.c:D_80079AF8",
+  "src/core1/1E2D890.c:D_80079B40",
   "src/core1/1E2D890.c:D_80079B58", "src/core1/1E2D890.c:D_80079B93",
   "src/core1/1E2D890.c:D_80079D69", "src/core1/1E2D890.c:D_80079D6C",
   "src/core1/1E2D890.c:D_8007DB54",
 ]
 source = "decomp"
 confidence = "high"
-summary = "The controller state of the four pads: the L+R+B combo counters, the hold-frame counters of 14 buttons per pad, the same counters for pad 0 as the game sees it after demo playback, the button masks and normalised sticks, the raw data of pad 0, and three flags. The globals are not one object in the original: the first four are adjacent in the bss, the rest lie elsewhere (the stick-scale key far away, in core1's bss). In Rust they are the fields of one struct."
+summary = "The controller state of the four pads: the L+R+B combo counters, the hold-frame counters of 14 buttons per pad, the same counters for the real pad 0 (copied before a demo replaces its readings), the button masks and normalised sticks, the last readings of the four pads and the copy of the real pad 0, and three flags. The globals are not one object in the original: the first four are adjacent in the bss, the rest lie elsewhere (the stick-scale key far away, in core1's bss). In Rust they are the fields of one struct."
 fields_note = "Offsets are relative to D_800799C0, the first global. The aliases the original reaches the same arrays through (D_800799F8, D_80079A04, D_80079A14 inside the hold counters; D_80079AF4 inside D_80079AC0; D_80079AFC inside D_80079AF8; D_80079B90[0].errno is D_80079B93) are not fields of their own. Every field starts at zero, as the bss does."
 
 [[type.field]]
@@ -6082,7 +6083,7 @@ c_type = "s32[4][2]"
 rust_type = "[[i32; 2]; 4]"
 meaning = "per pad: frames of the L+R+B combo; [0] from the pad itself, [1] from pad 0 as the game sees it (declared [256][2] in the C, four rows used)"
 confidence = "medium"
-evidence = "core1/1E2D890.c func_8001608C (read, deferred) and the getter func_80015F0C"
+evidence = "core1/1E2D890.c func_8001608C; compared against the original in the runner and the getter func_80015F0C"
 
 [[type.field]]
 offset = 0x20
@@ -6100,7 +6101,7 @@ name = "game_pad_hold_frames"
 c_name = "D_80079AC0"
 c_type = "s32[13]"
 rust_type = "HoldFrames"
-meaning = "the 14 hold counters of pad 0 as the game sees it (after demo playback); declared 13 words, 14 are used (D_80079AF4 is the 14th)"
+meaning = "the 14 hold counters of the real pad 0 (from the copy taken before the demo playback replaces its readings); declared 13 words, 14 are used (D_80079AF4 is the 14th)"
 confidence = "high"
 evidence = "core1/1E2D890.c func_80015FA0, func_80015ECC; compared against the original in the runner"
 
@@ -6115,14 +6116,24 @@ confidence = "high"
 evidence = "core1/1E2D890.c func_80016068, func_80016B9C, func_80016BBC; compared against the original in the runner"
 
 [[type.field]]
+offset = 0x180
+name = "raw_pads"
+c_name = "D_80079B40"
+c_type = "ContPad1608C[4]"
+rust_type = "[PadData; 4]"
+meaning = "per pad: the last readings, stored by read_pads; the demo playback overwrites those of pad 0"
+confidence = "high"
+evidence = "core1/1E2D890.c func_800165F0, func_8001608C; compared against the original in the runner"
+
+[[type.field]]
 offset = 0x198
 name = "game_pad"
 c_name = "D_80079B58"
 c_type = "ContPad1608C"
 rust_type = "PadData"
-meaning = "pad 0 after demo recording and playback; func_800169A8 returns its address"
-confidence = "medium"
-evidence = "core1/1E2D890.c func_8001608C (copies pad 0, then the demo hook)"
+meaning = "the real pad 0: a copy of its readings taken before the demo playback overwrites them in raw_pads; func_800169A8 returns its address"
+confidence = "high"
+evidence = "core1/1E2D890.c func_8001608C (copies pad 0, then the demo hook); compared against the original in the runner"
 
 [[type.field]]
 offset = 0x1D3
@@ -6195,7 +6206,7 @@ c_type = "u16"
 rust_type = "u16"
 meaning = "buttons down in the frame before"
 confidence = "high"
-evidence = "core1/1E2D890.c func_8001608C (deferred)"
+evidence = "core1/1E2D890.c func_8001608C; compared against the original in the runner"
 
 [[type.field]]
 offset = 0x4
@@ -6215,7 +6226,7 @@ c_type = "u16"
 rust_type = "u16"
 meaning = "buttons that went up in this frame"
 confidence = "high"
-evidence = "core1/1E2D890.c func_8001608C (deferred)"
+evidence = "core1/1E2D890.c func_8001608C; compared against the original in the runner"
 
 [[type.field]]
 offset = 0x8
@@ -6285,7 +6296,7 @@ aliases_note = "All are views of one 0x84-byte element of D_8007B2D0: the union 
 source = "decomp"
 confidence = "medium"
 summary = "One rumble channel (one controller port): whether a pak is present, the running effect (duration, elapsed time, start and end intensity), the motor state and the pak handle."
-fields_note = "Only the fields the ported functions use are listed. +4 (a second pak flag), +8 (motor on) and +0x1C (the OSPfs handle) belong to the deferred motor functions."
+fields_note = "Only the fields the port uses are listed. The OSPfs handle at +0x1C is platform state (D-19)."
 
 [[type.field]]
 offset = 0x0
@@ -6295,7 +6306,27 @@ c_type = "s32"
 rust_type = "bool"
 meaning = "a rumble pak was found in the port (written 0 or 1 by the start-up)"
 confidence = "medium"
-evidence = "core1/1E2F380.c func_800184E8 (deferred) sets it from osPfsInit/osMotorInit; func_80018704 tests it"
+evidence = "core1/1E2F380.c func_800184E8 (platform, D-19) sets it from osPfsInit/osMotorInit; func_80018704 tests it"
+
+[[type.field]]
+offset = 0x4
+name = "motor_ready"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "bool"
+meaning = "the pak's motor answers: set by the platform at start-up, cleared when a motor access fails"
+confidence = "high"
+evidence = "core1/1E2F380.c func_800184E8, func_8001817C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "motor_on"
+c_name = "unk8"
+c_type = "s32"
+rust_type = "bool"
+meaning = "the motor is meant to run in this tick (written by Rumble::motor_tick)"
+confidence = "high"
+evidence = "core1/1E2F380.c func_8001817C (unit tests: the original loops on a message queue)"
 
 [[type.field]]
 offset = 0xC
@@ -6343,11 +6374,11 @@ module = "bt_input::controller"
 kind = "struct"
 size = "unknown"
 origin = []
-globals = ["src/core1/1E2F380.c:D_8007B2D0"]
+globals = ["src/core1/1E2F380.c:D_8007B2D0", "src/core1/1E2F380.c:D_8007B4E0"]
 source = "decomp"
 confidence = "high"
 summary = "The rumble state of the four ports: the table of four channels D_8007B2D0 (0x84 bytes each), plus the replace threshold D_80041730, a rodata word of 0.1 s that is read from the ROM (R-1.10) and is not part of the table."
-fields_note = "channels is D_8007B2D0 at offset 0; replace_threshold is not contiguous with it."
+fields_note = "channels is D_8007B2D0 at offset 0; motor_ticks (D_8007B4E0) follows the table; replace_threshold is not contiguous with it."
 
 [[type.field]]
 offset = 0x0
@@ -6358,6 +6389,16 @@ rust_type = "[RumbleChannel; 4]"
 meaning = "the four rumble channels, one per controller port"
 confidence = "high"
 evidence = "core1/1E2F380.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x210
+name = "motor_ticks"
+c_name = "D_8007B4E0"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the tick counter of the motor thread (a static of func_8001817C)"
+confidence = "high"
+evidence = "core1/1E2F380.c func_8001817C (unit tests)"
 
 # ---------------------------------------------------------------------------
 # bt_core::collections (ported, P3)
@@ -7884,3 +7925,61 @@ rust_type = "u32"
 meaning = "reads started and not waited for"
 confidence = "high"
 evidence = "core1/1E2A0E0.c func_80013224, func_800132BC, func_8001334C; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_input::controller (second round, w10)
+#
+# The existing entries of this module need these changes, which a fragment
+# cannot make (it only appends); the coordinator edits them by hand:
+# - `InputState`: new field `raw_pads` (D_80079B40, c_type `ContPad1608C[4]`,
+#   rust_type `[PadData; 4]`, the last readings of the four pads, stored by
+#   `read_pads` and overwritten for pad 0 by the demo playback); add
+#   `src/core1/1E2D890.c:D_80079B40` to `globals`. Correct the summary and
+#   the meaning of `game_pad` and `game_pad_hold_frames`: they follow the REAL
+#   pad 0 (copied before the demo replaces it), not "pad 0 after demo
+#   playback"; the evidence of `previous`, `pressed`, `released` and the
+#   combo counters no longer says "deferred".
+# - `RumbleChannel`: new fields `motor_ready` (+4, c_name `unk4`, c_type
+#   `s32`, rust_type `bool`: the pak's motor answers; set by the platform,
+#   cleared when an access fails) and `motor_on` (+8, c_name `unk8`, `s32`,
+#   `bool`: the motor is meant to run in this tick, written by
+#   `Rumble::motor_tick`); the pak handle (+0x1C, an OSPfs) stays platform
+#   state; update `fields_note`.
+# - `Rumble`: new field `motor_ticks` (D_8007B4E0, the `static s32` counter
+#   of func_8001817C, c_type `s32`, rust_type `i32`; not contiguous with the
+#   table: it lies right after it).
+
+[[type]]
+name = "RumblePoint"
+module = "bt_input::controller"
+kind = "struct"
+size = 8
+origin = []
+globals = [
+  "src/overlays/ch/masterjiggy.c:D_808016B0_chmasterjiggy",
+  "src/overlays/ch/masterjiggy.c:D_808016E8_chmasterjiggy",
+]
+source = "decomp"
+confidence = "medium"
+summary = "One point of a rumble curve: a time and an intensity, two f32 values. The curves are arrays of such pairs in the data of an overlay (the Master Jiggy's two curves, 7 and 2 points) that func_800189A8 reads as a plain f32 pointer; its count is a separate s16 argument. In Rust a curve is a slice of CurvePoint."
+fields_note = "Not a struct of the C: the original reads the array as f32 values at 2*k and 2*k+1."
+
+[[type.field]]
+offset = 0x0
+name = "time"
+c_name = "p[2*k]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "time of the point, multiplied by the time scale (func_800189A8 param_3)"
+confidence = "high"
+evidence = "core1/1E2F380.c func_800189A8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "intensity"
+c_name = "p[2*k+1]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "intensity at the point, multiplied by the intensity scale (func_800189A8 param_4)"
+confidence = "high"
+evidence = "core1/1E2F380.c func_800189A8; compared against the original in the runner"

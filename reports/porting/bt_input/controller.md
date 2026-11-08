@@ -6,7 +6,7 @@ of `core1/1E2F380.c`) in `crates/bt-input/src/controller.rs`. Every item
 carries its `#[doc(alias)]`. The music part of `core1/1E2F380.c` belongs to
 `bt_audio::music` and is not touched.
 
-Status `ported`, compared in the MIPS runner (2026-11-05, decomp `dd255b2` as
+First round: status `ported`, compared in the MIPS runner (2026-11-05, decomp `dd255b2` as
 pinned in the runner's build): every function against the original, driven by
 `verification/specs/bt_input/controller.toml`. 14,724 cases (27 specification
 entries for 26 functions), 0 traps, 0 mismatches. Both TU entries in the
@@ -54,19 +54,11 @@ equality). The narrow stick entry does not catch the saturating multiply
 specification repeats its special values so that it comes up (one mismatch
 caught by the `<=` change in 1,000 cases).
 
-Not ported, not in the specification:
-- **Deferred** (`mapping/deferred.toml`, 18 functions in six entries):
-  `func_8001608C` (the per-frame update: waits for the frame timer, the demo
-  playback overlay and the two session queries); `func_80016A74` (the stick
-  angle: waits for the assembly angle helper `func_80013B70`); `func_80018444`
-  (frame time); `func_80018854`, `func_800189A8` (the timed-callback queue);
-  `func_800165F0`, `func_8001662C`, `func_800166DC`, `func_80016734`,
-  `func_80016810`, `func_80016BDC` (joy thread and SI glue: platform interface
-  for pads); `func_80017FC0`, `func_80018028`, `func_80018090`,
-  `func_80018108`, `func_8001817C`, `func_800184E8`, `func_80018634` (motor
-  access and thread: platform interface for rumble).
-- The music part of `core1/1E2F380.c` (`bt_audio::music`) and the SI lock
-  functions (`bt_platform::os`).
+Not ported, not in the first specification: the 18 functions that the first
+round deferred. The second round, at the end of this report ("Second round"),
+ports or accounts for all of them. The music part of `core1/1E2F380.c`
+(`bt_audio::music`) and the SI lock functions (`bt_platform::os`) are not part
+of the module.
 
 ### Anti-tamper (R-1.8, D-11)
 
@@ -257,3 +249,264 @@ redundant but harmless.
 - The key range and the repeated special values in the rumble layout.
 - Pads and channels are `usize` and panic out of range (the original reads or
   writes the neighbour).
+
+## Second round: the rest of the module (wave 1b)
+
+The 18 functions that the first round deferred: 11 are ported (10 compared
+against the original in the runner, one checked by unit tests only) and 7 are
+OS glue that the platform replaces. Together with the first round the module
+accounts for all 44 functions: 37 ported, 7 replaced. Changes to the first
+round: the new fields `raw_pads` (`InputState`), `motor_ready`, `motor_on`
+(`RumbleChannel`) and `motor_ticks` (`Rumble`), the descriptions of
+`game_pad` and its counters (see the first finding), and the specification
+(two fields of `RumbleChannel`, one more special value of the combo counters,
+the state words and layouts the new entries need). No existing function or
+test of the first round changed; its 27 entries run as before (0 mismatches).
+
+Files: `crates/bt-input/src/controller.rs` (module doc, code, unit tests),
+`verification/specs/bt_input/controller.toml`, this report; in the runner repo
+`port_tests/src/controller.rs`, the new `port_tests/src/controller/queue.rs`
+and `port_tests/tests/controller.rs` (installs the trig tables).
+
+| Original | Rust | Cases | Traps | Mismatches |
+|---|---|---:|---:|---:|
+| `func_8001608C` | `InputState::update` | 500 | 0 | 0 |
+| `func_800165F0` | `InputState::read_pads` | 500 | 0 | 0 |
+| `func_80016A74` | `InputState::stick_direction` | 508 | 0 | 0 |
+| `func_80016BDC` | `polled_pad_count` | 504 | 0 | 0 |
+| `func_80018444` | `Rumble::advance_elapsed` | 500 | 0 | 0 |
+| `func_80017FC0` | `Rumble::start_motor` | 502 | 0 | 0 |
+| `func_80018028` | `Rumble::stop_motor` | 502 | 0 | 0 |
+| `func_80018634` | `Rumble::stop_all` | 500 | 0 | 0 |
+| `func_80018854` | `Rumble::schedule_envelope` | 45,500 | 6,982 | 0 |
+| `func_800189A8` | `Rumble::schedule_curve` | 620 | 9 | 0 |
+| `func_8001817C` | `Rumble::motor_tick` | unit tests only | | |
+
+All 37 entries of the specification: 64,860 cases, 6,991 traps (the
+original's float-to-int trap, reproduced as a panic), 0 mismatches. The traps
+are the cases of the envelopes with the value 5000 (times 2^19 is beyond the
+`i32` range); the stages queued before the trap are queued on both sides and
+compared. With the B-10 values on, `Rumble::schedule_curve` differs in 21 of
+2,000 cases (a product of a time just above the smallest normal float with a
+scale below 1 is subnormal); they are off for that entry, with the reason in
+the specification, and the row is in `deviations_sec5.md`.
+
+The port repo's unit tests: 59 in `bt_input` (30 before): the readings and the
+update (counters of every button, edges, combos, wrap, the real pad against
+the demo pad, the random draw, the session), the motor decision (periods,
+fades, gating, wrap, trap), and the envelopes with the real timed queue.
+
+### What was decided per function (porting guide 6.6, ARCHITECTURE 5, D-19)
+
+| Function | Decision | Reason |
+|---|---|---|
+| `func_8001608C` | ported, `InputState::update` | game logic; the OS calls (thread priority) are dropped, the demo, frame time, random draw and session queries are explicit |
+| `func_800165F0` | ported, `InputState::read_pads` | the platform's snapshot enters here; it keeps libultra's rule (a pad that did not answer keeps its buttons and stick; nothing is read while controller 0 has an error). Compared with the original, which runs `osContGetReadData` for real on the PIF buffer |
+| `func_8001662C`, `func_800166DC`, `func_80016734` | replaced by the platform | the joy thread's loop, its entry and the start-up (`osContInit`, queues, thread). `func_800166DC` also calls `func_80016864` (`reset_pads`, ported) and holds the EEPROM kill switch: the platform start-up calls `reset_pads` once |
+| `func_80016810` | replaced by the platform | the scheduler's start of the next pad read (`osContStartReadData`) on its controller timer event. The platform reads once per frame |
+| `func_80016A74` | ported, `InputState::stick_direction` | game logic on the normalised stick |
+| `func_80016BDC` | ported, `polled_pad_count` | game code calls it (`overlays/ch/gameselect.c`, four calls); it keeps its name and returns the pad count the platform must poll |
+| `func_80017FC0`, `func_80018028` | ported, `Rumble::start_motor`, `stop_motor` | they return the command (`MotorCommand`) for a motor that answers; the SI lock and `__osMotorAccess` are the platform's |
+| `func_80018634` | ported, `Rumble::stop_all` | game code calls it (`overlays/gc/newpause.c`, `overlays/gc/sectionDll.c`, and the scheduler on the pre-NMI event); it returns a stop command per channel whose motor answers |
+| `func_8001817C` | ported, `Rumble::motor_tick` | the loop body without the waiting; the decision of when a motor is on is game logic (the duty cycle of the effect). The thread, the message queue and the retries are the platform's |
+| `func_80018090`, `func_80018108`, `func_800184E8` | replaced by the platform | pak and motor start-up, the retry every 60th tick, and the pak search every 16th tick: hardware detection. The platform sets `pak_present` and `motor_ready` |
+| `func_80018444`, `func_80018854`, `func_800189A8` | ported | game logic |
+
+### The rumble queue check (w2's request)
+
+`bt_core::time` asked whether `TimedQueue::advance` with `pop_due` fits the
+rumble envelope callers. It does, with one small addition on this side.
+
+- The callers are `overlays/ba/motor.c` (`func_80018854`, four stages) and
+  `overlays/ch/masterjiggy.c` (`func_800189A8`, curves of 7 and 2 points). Both
+  only put calls into the queue; the main loop runs them. The envelopes queue
+  `TimedCall::FourArgs` with the callback of `func_800183D4`, and the callback
+  needs the rumble state.
+- The run loop `if queue.advance(delta) { while let Some(call) = queue.pop_due()
+  { call.run(&mut game) } }` works for these callbacks, because a callback does
+  not touch the queue: `Game` owns the queue and the `Rumble`, `pop_due` has
+  taken the call out before it runs, so the borrow of `&mut game` is free. The
+  unit test `the_stages_of_an_envelope_play_one_after_the_other` runs it: with
+  the effect clock (`advance_elapsed`) and the queue advancing by the same time
+  step, each stage replaces the one before it (it has less than 0.1 s left when
+  the next is due) and the release ends at intensity 0. `TimedQueue::run_due`
+  would work as well for a context that does not contain the queue.
+- The addition: the callback `run_scheduled_request::<C>` is generic over a
+  context `C: HasRumble`, and the envelopes take the queue as `impl
+  RequestQueue` (one method, `schedule_request(delay, [u32; 4])`), implemented
+  here for `TimedQueue<C>`. The trait exists so that the oracle test can see
+  each scheduling call in order (the adapter lays the queue out in the
+  original's vector bytes after every call); production code passes its
+  `TimedQueue`.
+- No change to `bt_core::time` is needed. Two things the owner of the frame
+  must keep: the order in the main loop of the effect clock
+  (`Rumble::advance_elapsed`) and the queue run is the original's
+  (`bt_game::session`), and `Rumble` and the queue must be fields of the same
+  context (disjoint field borrows: `game.rumble.schedule_envelope(&mut
+  game.queue, ..)`).
+- A stub of `func_800C9EAC` could not be used for the oracle: the runner logs
+  at most four arguments of a stub, and two of the four words are on the stack.
+  The queue runs for real on both sides instead.
+
+### Findings (second round)
+
+- **[D/E] `game_pad` is the real pad 0.** `func_8001608C` copies
+  `D_80079B40[0]` to `D_80079B58` before the demo playback overwrites
+  `D_80079B40[0]`. The first round called `game_pad` "pad 0 as the game sees
+  it, after demo playback" (module doc, field docs, `mapping/types.toml`),
+  which is the opposite. The getters and their ports were right; the
+  descriptions are corrected in the module doc and the docs of the fields and
+  methods. `mapping/types.toml` still has the old text (a fragment cannot edit
+  it): see the list in `integration/types.toml`. Row in `decomp_notes.md`.
+- **[D] `func_80016810` has a caller**, which the dossier and the caller
+  tables miss: the scheduler (`core1/1E2B840.c`) calls it under the macro name
+  `pfsManager_getStartReadData`. (The "no caller" claims of the first round
+  were searched again for macros: they hold.) Row in `decomp_notes.md`.
+- **[D]** `func_80018108` calls `func_80016800()` without its argument; the
+  channel is still in `$a0`. `D_8007B4E0` is a `static` counter inside
+  `func_8001817C` and, elsewhere, the end pointer of the channel table (one
+  address, two meanings). `func_8001817C` is declared `s32 (OSMesg)` but is a
+  thread entry that never returns. `overlays/ba/motor.c` declares
+  `func_80018854` with `s32` for float parameters. `func_80016BDC` has no
+  `return`. Rows in `decomp_notes.md`.
+- **[G, reachable, harmless]** `func_80018634` (stop all, on pause) leaves the
+  motor-on flag set, and the motor thread only switches a motor when the flag
+  changes: a steady effect stays silent after a pause until it ends. Found by
+  reading, not observed. Reproduced. Row in `deviations.md`.
+- **[G, unknown]** While a special sequence is active the motor thread updates
+  the flag but never switches a motor; a motor that is on when the effect ends
+  in the sequence stays on. Reproduced. Row in `deviations.md`.
+- **[E] Anti-tamper kill switch dropped (D-21).** The joy thread's entry
+  (`func_800166DC`) sets the error byte of controller 0 to 8 if
+  `osEepromProbe` reports less than 16 Kbit, which stops every pad read. The
+  check does not run in the port; `controller_error` is what the platform
+  reports for port 1. Listed in the module doc and as a row for DEVIATIONS
+  section 3 (`deviations_sec3.md`; the integration script has no target for
+  it, apply it by hand). The first round's [Q] (who removes the kill switch) is
+  answered by this.
+- **[E] The platform interface.** `read_pads`, `polled_pad_count` and the
+  `MotorCommand`s are the contract with `bt_platform` (module doc, "Platform
+  interface"): readings in (a slice of `PadData` for the polled pads, with the
+  error code `(status & 0xC0) >> 4` of libultra), commands out, `pak_present`
+  and `motor_ready` set by the platform, `controller_error` set from the
+  status of port 1, `reset_pads` called once at start-up.
+- **[E] The session interface.** `func_800A9CAC` and `func_800A9CDC` are in
+  `core2/1E831D0.c` (`bt_game::session`), above `bt_input`. They are the two
+  methods of the trait `DemoSession`; the oracle test stubs them (R-7.4, an
+  architecture interface). `bt_game::session` implements the trait; the
+  earlier open question (an upward call from `bt_input`) is answered this way,
+  and it follows the pattern of `DemoAssets` in `bt_input::playback`. Flagged
+  for the author, see the decisions.
+- **[E] The queue and the callbacks.** See the queue check above. The point
+  list of `func_800189A8` is a slice of `RumblePoint` (the original's pointer
+  and `s16` count): a count below 2 queues nothing in both; a count larger
+  than the array is not representable. The conversions to fixed point are
+  `truncate_to_i32`.
+- **[E] No thread priority.** The update's `osGetThreadPri`/`osSetThreadPri`
+  pair is dropped (no joy thread); the oracle test replays the two calls on
+  the Rust side so the stub log matches.
+- **[E] The random draw.** The update draws one number from the primary stream
+  per frame and discards it (`func_800DC0C0`); the port does too, from the
+  `Rng` it is given. Without it the stream would run one number behind per
+  frame (R-4.7). A unit test and the oracle (the seed is a state word) check
+  it.
+- **[A]** `Rumble::motor_tick` is not compared with the original:
+  `func_8001817C` is an endless loop on `osRecvMesg` and cannot be called in
+  the runner. It is checked by unit tests against the decision as I read it in
+  the C (period, fade, gating, wrap, trap). To close the gap, the runner would
+  need a way to end a call at a stub (for example a stub that stops the run
+  after n calls) so that one loop pass can be compared. `start_motor` and
+  `stop_motor`, which it calls, are compared.
+- **[A]** The motor and pak detection that the platform does
+  (`func_80018090`, `func_80018108`, `func_800184E8`) happens, in the
+  original, at fixed ticks inside the same loop, before the decision of a
+  tick; in the port it happens whenever the platform likes. A start command can
+  thus come one tick earlier or later than in the original. Not observable
+  through the logic of the module; observable only in the rumble's timing on
+  the hardware.
+- **[A]** The adapter's model of `core2/vector.c` for the envelopes (create
+  with room for 8, push back, shift up, write the entry) is a reduced copy of
+  the adapter of `bt_core::time`; it assumes an empty queue at the start and
+  at most five entries (no growth). The queue's own behaviour with entries and
+  growth is compared in the `bt_core::time` oracle. The generator can only
+  draw a NULL vector.
+- **[A]** The adapter replays the platform's calls (SI lock, `osMotorInit`,
+  `__osMotorAccess`, `osContSetCh`, the thread priority) with the arguments
+  the original has; it checks which channels the port picks, the kind of the
+  command (the access flag is taken from it) and the other writes, not the
+  platform. `D_8007AF0C` (the message queue passed to `osMotorInit`) is NULL
+  in the image, and the stub log shows it as 0.
+- **[A]** `polled_pad_count`: the range is 0 to 4 (the callers pass 1, 2, 4 and
+  the result of `_gcstatusDll_entrypoint_10`); whether IDO narrows a larger
+  argument before the call is not tested.
+- **[Q]** Mapping: the seven replaced functions should move to a platform
+  target (`bt_platform::os`, or a `none::` module for "replaced by the
+  platform"); a fragment cannot change targets. `deferred.toml` keeps two
+  entries for them (transitional, see `integration/deferred.toml`) so that
+  closing the wave does not pass over them.
+- **[Q]** `mapping/types.toml`: the new fields and the corrected `game_pad`
+  text (list in `integration/types.toml`).
+- **[Q]** Whether `bt_platform` takes the `MotorCommand` array of `motor_tick`
+  as it is or wants a callback per motor.
+- **[B-10]** `func_800189A8`: row in `deviations_sec5.md` (unreachable).
+  `func_80018854`: no divergence found with the values on (the sums of
+  durations are not subnormal). `InputState::update` and `stick_direction`:
+  none (the sticks come from 8-bit integers times a normal scale; the stick
+  values of the state range are normal floats or zero).
+- **[done]** Functions without a caller: none new.
+
+### Mutation check (second round)
+
+121 deliberate changes of the new code, one at a time (script
+`scripts/mutate.py` of the worker directory; every comparison, constant,
+sign, operand order, index, mask, write and order of the update, `read_pads`,
+the stick direction, the effect clock, the motor commands, the motor tick and
+both envelopes), each run against the unit tests and, when those passed, the
+oracle test. 119 were caught, 2 survived, both equivalent:
+
+- `motor_tick`: `period < 1` instead of `period < 2`: a period of 1 gives `tick % 1 == 0`,
+  which is always on, the same as the short branch.
+- `motor_tick`: `period != 1` instead of `period != 0` in the short branch: a period of 0
+  needs an intensity above 1, where `0 < intensity` holds anyway.
+
+The unit tests alone caught 84 (those runs did not need the oracle); the oracle
+caught the 35 others, among them every mutation of the stick direction, the
+read, the envelopes and the curve that the unit tests do not cover (the
+stick direction needs the game's sine tables; the envelopes' words and delays
+are compared byte for byte in the vector). Two gaps were real and are closed:
+the first run of the check showed that the adapter chose the access flag of a
+motor command itself, so a start/stop mix-up passed (now taken from the
+command, and stop-all asserts a stop), and that the combo counters never met
+`i32::MAX` in the random data (special value added; a unit test for the wrap).
+`Rumble::motor_tick` (the only function without an oracle entry) was mutated 22
+times and is covered by the unit tests alone.
+Closed by this round: the first round's [Q] about the hold-counter masks
+(`HOLD_MASKS` is compared with the original by the update entry and by a unit
+test per button).
+
+### Decisions to check
+
+- The `DemoSession` trait for the two session queries (named
+  `sequence_active`, `recorded_input_ended`), and where it lives
+  (`bt_input::controller`).
+- The seven replaced functions and the mapping move (see the table above): in
+  particular `func_800165F0` as `read_pads` (kept because its rule is
+  game-visible: stale buttons of a pad that did not answer, and the gate on
+  controller 0), and `func_80016BDC` as `polled_pad_count`.
+- `MotorCommand` and the platform contract; `motor_ready` and `pak_present`
+  set by the platform.
+- `Rumble::motor_tick` takes `sequence_active: bool` (the original's
+  `func_800A9CAC` call) instead of the trait.
+- The envelopes take `impl RequestQueue` (not `&mut TimedQueue<C>`), and the
+  names `schedule_envelope` (attack, decay, sustain, release) and
+  `schedule_curve` (`RumblePoint`).
+- `InputState::update` takes the demo, session, frame time and random state as
+  arguments (not owned by `InputState`).
+- The correction of `game_pad`.
+
+### Open questions
+
+- When is the stick-scale key `stick_scale_key` set (first round, still open)?
+- Which module owns the call order of the frame: `read_pads`, `update`,
+  `advance_elapsed`, the queue run, `motor_tick` per retrace
+  (`bt_game::session` and `bt_platform`)?

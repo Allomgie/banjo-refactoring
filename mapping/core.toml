@@ -274,20 +274,20 @@ summary = "Controller manager. A joy thread on the SI event does osContGetReadDa
 confidence = "high"
 evidence = "osContInit/osContStartReadData/osContGetReadData/osSetEventMesg(OS_EVENT_SI). Button masks 0x8000 A, 0x4000 B, 0x2000 Z, 0x20 L, 0x10 R, 0x1000 START, C/D-pad bits. func_80015D60 clamps between 7 and 0x3B/0x3D and scales to +-80 by a float built from a magic constant (1/80 only if D_8007DB54 == 0xAD090010; overlays/gl/reflight.c also reads D_8007DB54 ^ 0xACC903EE). func_800166DC: osEepromProbe < EEPROM_TYPE_16K -> D_80079B90[0].errno = 8, so func_800165F0 never reads pad data. The SI lock functions are called by overlays/gl/eeprom.c and core1/1E2F380.c (rumble) as func_80016934(4)/(0). Getters are used by many core2 TUs and overlays (newpause, warppad, handcart, clockworkmouse, baddie dialog)."
 merge_with = ["core1/1E2F380.c"]
-rust_notes = "Hold-counters, pressed/released masks and stick normalisation are pure logic: port them as an InputState struct updated from a backend pad snapshot. The joy thread, SI events and the SI mutex disappear (backend polling). Anti-tamper: the stick scale must be the constant 1/80 (0.0125), and the EEPROM-probe kill switch must be removed. Otherwise sticks or controller 0 silently break. Demo record/playback (_glrecord_entrypoint_0, func_800A9CAC) overrides the pad 0 data and belongs as an input source in the input layer."
-open_questions = "Who computes the stick-scale key D_8007DB54 (the anti-tamper start-up code; no writer by name in the decomp), and so who sets InputState::stick_scale_key. The button order of the hold counters is taken from the masks in the deferred func_8001608C and is checked again when it is ported. (Answered by the P2 port: D_80079B93 is the error byte of controller 0, D_80079D69 is set after the first pad update.)"
+rust_notes = "Ported as bt_input::controller::InputState: the hold counters, combo counters, edge masks and normalised sticks of the four pads. The per-frame update (func_8001608C) is InputState::update; it works on the stored readings (raw_pads, D_80079B40) that InputState::read_pads (func_800165F0, the joy thread's osContGetReadData) fills from the platform's snapshot (ARCHITECTURE D-19). The demo playback is bt_input::playback::DemoPlayback, the frame time bt_core::time::FrameTime, the random draw bt_core::math::rng::Rng; the two session queries (func_800A9CAC, func_800A9CDC) are the DemoSession trait that bt_game::session implements. func_80016A74 is InputState::stick_direction, func_80016BDC is polled_pad_count (the number of pads the platform polls). game_pad (D_80079B58) is the REAL pad 0, copied before the demo replaces the readings of pad 0. Replaced by the platform (OS glue, no Rust function): func_8001662C (joy thread loop), func_800166DC (joy thread entry; its EEPROM probe is an anti-tamper kill switch that is dropped, D-21, DEVIATIONS section 3), func_80016734 (joy start-up, osContInit), func_80016810 (the scheduler's pad-read start, called as pfsManager_getStartReadData from core1/1E2B840.c). The SI lock functions stay with bt_platform::os."
+open_questions = "Who computes the stick-scale key D_8007DB54 (the anti-tamper start-up code; no writer by name in the decomp), and so who sets InputState::stick_scale_key. Mapping: func_8001662C, func_800166DC, func_80016734 and func_80016810 are replaced by the platform and should move to a platform target (bt_platform::os, or a none:: replaced-by-platform module); the deferred entry that lists them carries this. Who calls the readings in: the platform layer (InputState::read_pads, once per frame) and the main loop (InputState::update)."
 status = "in_progress"
 verification = "snapshot"
 
 [[tu.target]]
 module = "bt_input::controller"
-functions = ["func_80015D60", "func_80015E80", "func_80015ECC", "func_80015F0C", "func_80015F28", "func_80015F5C", "func_80015F84", "func_80015FA0", "func_80015FFC", "func_80016038", "func_80016068", "func_8001608C", "func_800165F0", "func_8001662C", "func_800166DC", "func_80016734", "func_800167F4", "func_80016800", "func_80016810", "func_80016864", "func_8001690C", "func_800169A8", "func_80016A74", "func_80016B30", "func_80016B54", "func_80016B78", "func_80016B9C", "func_80016BBC", "func_80016BDC"]
+functions = ["func_80015D60", "func_80015E80", "func_80015ECC", "func_80015F0C", "func_80015F28", "func_80015F5C", "func_80015F84", "func_80015FA0", "func_80015FFC", "func_80016038", "func_80016068", "func_8001608C", "func_800165F0", "func_800167F4", "func_80016800", "func_80016864", "func_8001690C", "func_800169A8", "func_80016A74", "func_80016B30", "func_80016B54", "func_80016B78", "func_80016B9C", "func_80016BBC", "func_80016BDC"]
 what = "controller polling thread/init, per-frame button hold counters, edge masks, stick normalisation, getters, demo record/playback hook"
 
 [[tu.target]]
 module = "bt_platform::os"
-functions = ["func_80016928", "func_80016934", "func_800169B4", "func_80016A04", "func_80016A48"]
-what = "SI bus mutex (message-queue semaphore) used by controller, rumble pak and EEPROM code"
+functions = ["func_8001662C", "func_800166DC", "func_80016734", "func_80016810", "func_80016928", "func_80016934", "func_800169B4", "func_80016A04", "func_80016A48"]
+what = "SI bus mutex (message-queue semaphore) used by controller, rumble pak and EEPROM code; joy thread loop, entry and start-up, and the start of the next pad read: OS glue replaced by the platform (D-19); the EEPROM probe of the entry is dropped (D-21)"
 
 [[tu]]
 path = "core1/1E2E730.c"
@@ -322,8 +322,8 @@ summary = "Two parts. (1) Music helpers for the 6 sequence players: per-player c
 confidence = "high"
 evidence = "Music part: it uses func_80017810 (player struct from 1E2E730.c) and func_800262DC/func_80026238 (channel volume), func_800260B0/func_80026330 (get/set parameter) from n_audio. It is called by core1/1E2E730.c and core2/1ED4E30.c. Rumble part: osPfsInit/osMotorInit/__osMotorAccess, each wrapped in func_80016934(4)...(0) (SI lock), a thread on queue D_8007AEF0 registered with func_80014F64 (VI events), and func_800F10B4 (interpolation) for duty cycle. overlays/ba/motor.c calls func_800187B4/func_800187E8/func_80018820/func_80018854. overlays/gc/newpause.c calls func_80018634 (stop all motors). The scheduler PRE-NMI handler calls func_80018634 (rumbleManager_80018634 in 1E2B840.c). Values are in 1/524288 fixed point for the func_800C9EAC timed-callback queue."
 merge_with = ["core1/1E2E730.c", "core1/1E2D890.c"]
-rust_notes = "The rumble state machine (intensity, duration, duty-cycle period) is portable logic. The PFS/motor calls go to a backend rumble trait (SDL haptics, gamepad rumble), and the dedicated thread becomes a per-frame or per-VI tick. Float<->s32 fixed-point packing (x524288) exists only to pass floats through an int-argument callback queue: use closures or typed events. There is also an asm stub func_80017840 (1E2F380_head.inc), which is not ported."
-open_questions = "Whether the ramped player parameter (func_80017D74/func_80017EC0, rate = delta/(seconds*30)) is tempo or volume. The rumble envelope parameters (unkC/unk10/unk14/unk18) are inferred from usage."
+rust_notes = "The rumble part is ported as bt_input::controller::Rumble: the requests (func_80018704 and its three wrappers, func_800183D4), the effect clock (func_80018444, advance_elapsed), the two envelopes (func_80018854 schedule_envelope, func_800189A8 schedule_curve, which queue four-word calls in the timed queue of bt_core::time through the RequestQueue trait and run_scheduled_request), the motor commands (func_80017FC0 start_motor, func_80018028 stop_motor, func_80018634 stop_all) and the motor thread's decision (func_8001817C, Rumble::motor_tick: one tick per video retrace, returns a MotorCommand per channel). Not oracle-verified: motor_tick (an endless loop on a message queue; unit tests only). Replaced by the platform (OS glue, no Rust function): func_800184E8 (osPfsInit/osMotorInit start-up and the motor thread), func_80018090 (motor start-up retry every 60th tick), func_80018108 (pak search, one port every 16th tick); the platform sets RumbleChannel::pak_present and motor_ready. The music part belongs to bt_audio::music."
+open_questions = "Whether the ramped player parameter (func_80017D74/func_80017EC0, rate = delta/(seconds*30)) is tempo or volume. Mapping: func_80018090, func_80018108 and func_800184E8 are replaced by the platform and should move to a platform target; the deferred entry that lists them carries this. Whether bt_platform wants the MotorCommand as an enum per channel (as now) or a callback per motor."
 status = "in_progress"
 verification = "snapshot"
 
@@ -334,13 +334,18 @@ what = "per-player channel mute mask and parameter ramp for sequence players"
 
 [[tu.target]]
 module = "bt_input::controller"
-functions = ["func_80017FC0", "func_80018028", "func_80018090", "func_80018108", "func_8001817C", "func_800183D4", "func_80018444", "func_800184E8", "func_80018634", "func_80018704", "func_800187B4", "func_800187E8", "func_80018820", "func_80018854", "func_800189A8"]
+functions = ["func_80017FC0", "func_80018028", "func_8001817C", "func_800183D4", "func_80018444", "func_80018634", "func_80018704", "func_800187B4", "func_800187E8", "func_80018820", "func_80018854", "func_800189A8"]
 what = "rumble pak: motor init/start/stop, rumble thread with duty-cycle modulation, envelope API"
 
 [[tu.target]]
 module = "none::matching_artifact"
 functions = ["func_8001862C", "func_80017840"]
 what = "empty stub"
+
+[[tu.target]]
+module = "bt_platform::os"
+functions = ["func_80018090", "func_80018108", "func_800184E8"]
+what = "rumble pak and motor start-up, its retry and the pak search: OS glue replaced by the platform (D-19)"
 
 [[tu]]
 path = "core1/mlmtx.c"

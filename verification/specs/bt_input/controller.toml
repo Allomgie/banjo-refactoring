@@ -1,10 +1,23 @@
 # Harness specification for bt_input::controller (docs/VERIFICATION.md §4).
 #
-# Covers 26 of the 44 functions the mapping assigns to the module: 21 of
-# core1/1E2D890.c (the controller manager) and 5 of core1/1E2F380.c (the
-# rumble part). The other 18 are deferred (mapping/deferred.toml) and have no
-# entry here. Ranges and special values come from the decompiled C and its
-# callers (R-7.3); no ROM data is written here (R-1.1).
+# Covers 36 of the 44 functions the mapping assigns to the module: 25 of
+# core1/1E2D890.c (the controller manager) and 11 of core1/1E2F380.c (the
+# rumble part). Of the other eight, seven are OS glue that the platform
+# replaces (thread loops, motor start-up and recovery) and have no entry, and
+# one, the motor thread's loop func_8001817C (Rumble::motor_tick), cannot be
+# called: it is an endless loop on a message queue (see the report). Ranges
+# and special values come from the decompiled C and its callers (R-7.3); no
+# ROM data is written here (R-1.1).
+#
+# The second round (func_8001608C and the rumble control) adds, beyond the
+# first one's blocks: the raw readings of the pads (D_80079B40), the frame time
+# (D_8012C760, D_8012C764), the primary random seed (D_8012C7F0), the demo
+# playback state of the overlay glrecord (D_8012D5B0, loaded as in
+# bt_input::playback) and the queue of timed calls (D_8012AB60, as in
+# bt_core::time; the queue starts empty here, its usual state). The libultra
+# calls of the glue functions and the session queries are stubs (R-7.4); the
+# adapter replays the calls the original makes for the work that the platform
+# does in the port.
 #
 # The original reaches several arrays through more than one symbol (for
 # example the hold counters as D_800799E0, D_800799F8, D_80079A04 and
@@ -27,6 +40,15 @@ verification = "snapshot"
 # both sides. Nothing is stubbed: the ported functions touch no hardware.
 callees = "tu"
 cases = 500
+# The per-frame update calls the demo playback of the overlay glrecord.
+overlay = "glrecord"
+
+# The timed-call queue's vector (core2/vector.c) lives on the heap; the runner
+# serves the allocator (I11) and compares what the vector did with it.
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
 
 [[layout]]
 # The 14 hold counters of a pad (and the counters of the pad as the game sees
@@ -42,7 +64,7 @@ fields = [
 name = "ComboFrames"
 size = 0x8
 fields = [
-  { offset = 0x0, type = "i32[2]", name = "frames", range = "any", special = [0, 1, -1] },
+  { offset = 0x0, type = "i32[2]", name = "frames", range = "any", special = [0, 1, -1, 2147483647] },
 ]
 
 [[layout]]
@@ -71,6 +93,58 @@ fields = [
 ]
 
 [[layout]]
+# The six records of a demo (6 bytes each: stick x, stick y, button mask,
+# retrace count, a spare byte), as in bt_input::playback. ROM data in the game.
+name = "DemoRecords"
+size = 0x24
+fields = [
+  { offset = 0x0, type = "u8[36]", name = "bytes", range = "any" },
+]
+
+[[layout]]
+# The playback state D_8012D5B0 of the overlay glrecord, as in
+# bt_input::playback: the records, the asset, the cursor, the count (at most 6)
+# and the fallback record.
+name = "DemoPlaybackState"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "ptr", name = "records", points_to = "DemoRecords" },
+  { offset = 0x4, type = "u32", name = "asset", range = [0.0, 1.0], special = [0, 2148718944, 4294967295] },
+  { offset = 0x8, type = "i32", name = "cursor", range = [0.0, 9.0], special = [0, 4, 5, 6] },
+  { offset = 0xC, type = "i32", name = "count", range = [0.0, 6.0], special = [0, 1, 6] },
+  { offset = 0x10, type = "u8", name = "stick_x", range = "any" },
+  { offset = 0x11, type = "u8", name = "stick_y", range = "any" },
+  { offset = 0x12, type = "u16", name = "buttons", range = "any" },
+  { offset = 0x14, type = "u8", name = "frame_retraces", range = "any", special = [0, 2] },
+]
+
+[[layout]]
+# One controller's slot of libultra's PIF read buffer, __osContPifRam (8 bytes
+# per port, the first 32 bytes of the 64): the reply that osContGetReadData
+# decodes. Only the fields it reads are described: the reply's status byte
+# (bits 0xC0 give the error code), the button mask and the two stick bytes. The
+# other bytes stay random.
+name = "PifReading"
+size = 0x8
+fields = [
+  { offset = 0x2, type = "u8", name = "rxsize", range = "any" },
+  { offset = 0x4, type = "u16", name = "button", range = "any" },
+  { offset = 0x6, type = "i8", name = "stick_x", range = "any" },
+  { offset = 0x7, type = "i8", name = "stick_y", range = "any" },
+]
+
+[[layout]]
+# D_8012AB60: the vector pointer of the timed-call queue and its clock, as in
+# bt_core::time. The vector is NULL here (the standard generator cannot build
+# one), which is the queue's usual state.
+name = "TimedQueueGlobals"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "f32", name = "elapsed", range = [0.0, 20.0], special = [0.0, 0.25, 1.0] },
+]
+
+[[layout]]
 # One flag byte of D_80079D6C (the controller answered). The update writes
 # 0 or 1 only.
 name = "PadFlag"
@@ -92,6 +166,8 @@ name = "RumbleChannel"
 size = 0x84
 fields = [
   { offset = 0x0, type = "i32", name = "pak_present", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4, type = "i32", name = "motor_ready", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8, type = "i32", name = "motor_on", range = [0.0, 1.0], special = [0, 1] },
   { offset = 0xC, type = "f32", name = "duration", range = [0.0, 20.0], special = [0.1, 0.1, 0.1, 5.0, 0.0] },
   { offset = 0x10, type = "f32", name = "elapsed", range = [0.0, 20.0], special = [0.0, 0.0, 0.0, 5.0, 0.1] },
   { offset = 0x14, type = "f32", name = "start_intensity", range = [0.0, 4.0], special = [0.0, 1.0] },
@@ -154,6 +230,66 @@ count = 4
 name = "pads_updated"
 global = "D_80079D69"
 type = "bool"
+
+# The last readings of the four pads, libultra's OSContPad array (6 bytes per
+# pad: buttons, stick, error byte, a padding byte). The error byte is random
+# (bit 8 means the pad did not answer). It lies right before D_80079B58.
+[[state]]
+name = "raw_pads"
+global = "D_80079B40"
+layout = "GamePad"
+count = 4
+
+# The PIF replies and the number of ports libultra reads (osContSetCh), which
+# osContGetReadData, run for real by the joy thread's read, decodes into raw_pads.
+[[state]]
+name = "pif_readings"
+global = "__osContPifRam"
+layout = "PifReading"
+count = 4
+
+[[state]]
+name = "polled_pads"
+global = "__osMaxControllers"
+type = "u8"
+range = [0.0, 4.0]
+special = [0, 1, 2, 4]
+
+# The frame time (core2/1EB2840.c) and the primary random seed
+# (core2/1EB5980.c), as in bt_core::time and bt_core::math::rng: the update
+# sets the first when a demo plays and draws from the second.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "frame_vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 15.0]
+special = [0, 1, 2, 3, 15]
+
+[[state]]
+name = "rng_primary_seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295]
+
+# The demo playback of the overlay glrecord and the timed-call queue.
+[[state]]
+name = "playback"
+global = "D_8012D5B0"
+layout = "DemoPlaybackState"
+count = 1
+
+[[state]]
+name = "timed_queue"
+global = "D_8012AB60"
+layout = "TimedQueueGlobals"
+count = 1
 
 # Error byte of controller 0: D_80079B90[0].errno, the byte at D_80079B93.
 [[state]]
@@ -446,3 +582,145 @@ inputs = [
   { name = "intensity", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0] },
   { name = "duration", type = "f32", range = [0.0, 20.0], special = [0.0, 0.3] },
 ]
+
+# ---- the second round: the per-frame update, the stick direction, the glue ----
+
+[[function]]
+original = "func_8001608C"
+rust = "InputState::update"
+# The update runs the original's own code for the frame time (func_800D8FA0 and
+# the clamp and the delta it calls), the random draw (func_800DC0C0) and the
+# demo playback (the overlay's _glrecord_entrypoint_0, reached through the
+# resident loader stub, I14). The thread priority calls of libultra and the
+# two session queries (core2/1E831D0.c, above the crate) are stubs (R-7.4): the
+# adapter replays the priority calls, which the port drops (the joy thread
+# does not exist), and the session queries are the DemoSession of the adapter.
+# The queries return a random bool, so that both the playback and the
+# plain-pad paths are taken.
+allow = ["func_800D8FA0", "func_800D8F50", "func_800F0D90", "func_800DC0C0", "func_800DC090", "_glrecord_entrypoint_0", "glrecord_entrypoint_0"]
+stubs = [
+  { callee = "osGetThreadPri", returns = "i32", value = 0 },
+  { callee = "osSetThreadPri" },
+  { callee = "func_800A9CAC", returns = "bool", value = "random" },
+  { callee = "func_800A9CDC" },
+]
+notes = "Copies pad 0 to the real-pad block, plays the demo over pad 0 when a sequence is active (frame time from the record, or the end reported to the session), draws one random number, then updates combo and hold counters, masks and sticks of the four pads from the readings. The pad count is the playback state's: cursor up to 9, count up to 6."
+
+[[function]]
+original = "func_800165F0"
+rust = "InputState::read_pads"
+# The joy thread's read: the SI lock is released (a stub, the platform's), and
+# unless controller 0 reports an error, libultra's osContGetReadData decodes
+# the PIF replies into the readings. It is pure computation on the buffer, so it
+# runs for real; the adapter decodes the same buffer into the readings the
+# platform would hand over.
+stubs = [
+  { callee = "func_80016934", args = ["i32"] },
+]
+allow = ["osContGetReadData"]
+notes = "Stores the polled pads' readings: the error byte of each, and the buttons and stick of those that answered; nothing at all while the error byte of controller 0 is set. The error byte of controller 0 is random with 0 and 8 as special values, so both paths are taken."
+
+[[function]]
+original = "func_80016A74"
+rust = "InputState::stick_direction"
+returns = "i32"
+inputs = [
+  { name = "pad", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "magnitude_out", type = "f32[1]", range = [0.0, 2.0], special = [0.0] },
+]
+# func_80013B70 is the angle routine (bt_core::math::trig) with the arcsine
+# helper it calls; sqrtf is libm. All run for real. The oracle test installs
+# the sine and arcsine tables of the game (trig::install_tables).
+allow = ["func_80013B70", "func_80013ABC", "sqrtf"]
+notes = "The callers pass a NULL magnitude pointer or an array; the entry uses an array. The stick is -1..1 in the game (the state's range)."
+
+[[function]]
+original = "func_80016BDC"
+rust = "polled_pad_count"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 4] },
+]
+stubs = [
+  { callee = "osContSetCh", args = ["u32"] },
+]
+notes = "The glue function that game code calls (overlays/ch/gameselect.c). libultra's osContSetCh is a stub; the adapter replays the call with the value the port returns. The callers pass 1, 2, 4 or the result of a status query; the range is 0 to 4."
+
+# ---- core1/1E2F380.c: the rumble control ----
+
+[[function]]
+original = "func_80018444"
+rust = "Rumble::advance_elapsed"
+# The frame time is read through func_800D8FF8, which runs for real.
+allow = ["func_800D8FF8"]
+notes = "Moves the clock of each channel with a pak on by the frame time, capped at the duration."
+
+[[function]]
+original = "func_80017FC0"
+rust = "Rumble::start_motor"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+]
+# The SI lock (core1/1E2D890.c, platform) and __osMotorAccess (libultra) are
+# stubs. The port returns the command; the adapter replays the lock and the
+# access when it is Some, and takes the access result as the new motor_ready.
+stubs = [
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "__osMotorAccess", args = ["ptr", "i32"], returns = "bool", value = "random" },
+]
+notes = "Turns the motor on when the channel's motor answers (+4), and notes whether the access worked. The command is Some exactly then."
+
+[[function]]
+original = "func_80018028"
+rust = "Rumble::stop_motor"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+]
+stubs = [
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "__osMotorAccess", args = ["ptr", "i32"], returns = "bool", value = "random" },
+]
+notes = "Turns the motor off when the channel's motor answers (+4), and notes whether the access worked."
+
+[[function]]
+original = "func_80018634"
+rust = "Rumble::stop_all"
+stubs = [
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "osMotorInit", args = ["ptr", "ptr", "i32"], returns = "bool", value = "random" },
+  { callee = "__osMotorAccess", args = ["ptr", "i32"], returns = "bool", value = "random" },
+]
+notes = "For each channel whose motor answers: restarts the motor, stops it up to three times while it answers, and notes the result in +4. The port gives the stop command for exactly those channels; the adapter replays the platform's calls."
+
+[[function]]
+original = "func_80018854"
+rust = "Rumble::schedule_envelope"
+# The queue of timed calls (core2/1EA1DA0.c, bt_core::time) runs for real on
+# both sides, with its vector and the served heap, as in the time
+# specification; the adapter lays the port's queue out as the vector's bytes.
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "peak", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0, 5000.0] },
+  { name = "sustain_level", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { name = "attack", type = "f32", range = [0.0, 2.0], special = [0.0, 0.5] },
+  { name = "decay", type = "f32", range = [0.0, 2.0], special = [0.0, 0.5] },
+  { name = "sustain", type = "f32", range = [0.0, 3.0], special = [0.0, 0.5] },
+  { name = "release", type = "f32", range = [0.0, 2.0], special = [0.0, 0.5, 5000.0] },
+]
+allow = ["func_800C9EAC", "func_800C9750", "vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+traps = "float_to_int"
+notes = "Queues four stages (ramp up, fall to the sustain level, hold, release) when the channel has a pak. The values are intensities up to about 3 and seconds; 5000 times 2^19 leaves the i32 range and traps in the middle of the sequence, with the earlier stages queued."
+
+[[function]]
+original = "func_800189A8"
+rust = "Rumble::schedule_curve"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+  { name = "points", type = "f32[12]", range = [0.0, 4.0], special = [0.0, 1.0] },
+  { name = "count", type = "i16", range = [-1.0, 6.0], special = [-1, 0, 1, 2, 6] },
+  { name = "time_scale", type = "f32", range = [0.0, 3.0], special = [0.0, 1.0, 5000.0] },
+  { name = "intensity_scale", type = "f32", range = [0.0, 3.0], special = [0.0, 2.0] },
+]
+allow = ["func_800C9EAC", "func_800C9750", "vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+traps = "float_to_int"
+b10 = "A time or an intensity just above the smallest normal float times a scale below 1 is subnormal (the console flushes it to zero, the port keeps it), and so is a difference of two such times; the stage then has another due time or another fixed-point value (21 of 2,000 cases with the values on). Unreachable: the one caller (overlays/ch/masterjiggy.c) passes two curves of the overlay with the time scale of a duration in seconds and an intensity scale of 2.0, and the curve values are times and intensities of the effect, none near 1e-38 (DEVIATIONS section 5)."
+notes = "Queues one stage per pair of consecutive points of a curve (time, intensity pairs; the callers pass 7 and 2 points) when the channel has a pak. Up to six points are read, the most the array holds."
