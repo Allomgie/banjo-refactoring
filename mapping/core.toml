@@ -2566,6 +2566,10 @@ module = "bt_game::subsystems::camera"
 functions = ["func_800A5490"]
 what = "current-player camera wrapper"
 
+[[tu.verify_override]]
+function = "func_800A5430"
+verification = "pure"
+
 [[tu]]
 path = "core2/1E7EDB0.c"
 segment = "core2"
@@ -4683,6 +4687,14 @@ what = "AABB helpers: max signed distance of the box corners along a direction; 
 module = "bt_render::camera"
 functions = ["func_800E3900", "func_800E3928", "func_800E3958", "func_800E3980", "func_800E39A8", "func_800E39D8", "func_800E3A08", "func_800E3A30", "func_800E3A58", "func_800E3A80", "func_800E3AA4", "func_800E3B50", "func_800E3B88", "func_800E3BAC", "func_800E3BD4", "func_800E3BFC", "func_800E3C30", "func_800E3C58", "func_800E3C8C", "func_800E3CB8", "func_800E3CE8", "func_800E3D0C", "func_800E3DC0", "func_800E3E8C", "func_800E3EFC", "func_800E3F8C", "func_800E401C", "func_800E4040", "func_800E4064", "func_800E4088", "func_800E40AC", "func_800E40DC", "func_800E4140", "func_800E4190", "func_800E41CC", "func_800E4208", "func_800E4244", "func_800E4278", "func_800E4290", "func_800E42A8", "func_800E42B4", "func_800E42C0", "func_800E42E4", "func_800E42F0", "func_800E443C", "func_800E44FC", "func_800E4628", "func_800E4640", "func_800E46A4", "func_800E46D4", "func_800E46E0"]
 what = "current-viewport accessors, frustum culling, world-to-screen, projection/ortho matrix setup"
+
+[[tu.verify_override]]
+function = "func_800E36D0"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E37E8"
+verification = "pure"
 
 [[tu]]
 path = "core2/1EBE020.c"
