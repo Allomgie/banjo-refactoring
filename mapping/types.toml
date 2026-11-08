@@ -2967,7 +2967,7 @@ size = 0x10
 origin = ["include/memory.h:HeapHeader"]
 source = "decomp"
 confidence = "medium"
-summary = "The 16-byte header in front of every heap block. Blocks form a doubly linked list in address order. The fourth word packs the block bookkeeping: the slack bytes left after the requested size, the block state (empty, used or permanent), a two-bit allocation side and two per-block flags. The third word is not described by the excerpts. Evidence: src/core1/heap.c heap_alloc_sided (lines 202-243) sets slack, state, side and flags and relinks neighbours; heap_init_empty_block (lines 51-62) clears the same bits; src/core1/defrag.c defrag_next (lines 45-101) and defrag_prev (lines 113-150) move blocks and rewrite prev/next. The bit positions follow the least-significant-first numbering, which the field names unkC_26, unkC_28, unkC_29 and unkC_30 also use. (agent pass S3b). Checked by the verifier (corrected)."
+summary = "The 16-byte header in front of every heap block. Blocks form a doubly linked list in address order. The fourth word packs the block bookkeeping: the slack bytes left after the requested size, the block state (empty, used or permanent), a two-bit allocation side and two per-block flags. The third word is not described by the excerpts. Evidence: src/core1/heap.c heap_alloc_sided (lines 202-243) sets slack, state, side and flags and relinks neighbours; heap_init_empty_block (lines 51-62) clears the same bits; src/core1/defrag.c defrag_next (lines 45-101) and defrag_prev (lines 113-150) move blocks and rewrite prev/next. The bit positions follow the least-significant-first numbering, which the field names unkC_26, unkC_28, unkC_29 and unkC_30 also use. (agent pass S3b). Checked by the verifier (corrected). Replaced, no Rust type: Rust ownership takes the place of the heap's block list (D-20, module doc of bt_core::memory)."
 
 [[type.field]]
 offset = 0x00
@@ -3052,7 +3052,7 @@ size = 0x20
 origin = ["include/memory.h:EmptyHeapBlock"]
 source = "decomp"
 confidence = "high"
-summary = "A free heap block: the common block header followed by links into the size-sorted free list (previous and next free block) and eight bytes of padding that make the record 32 bytes. Only free blocks carry these links; the allocator and the defragmenter both rewrite them when blocks move or merge. Evidence: src/core1/heap.c heap_update_empty_block (lines 18-48), heap_merge_free_block (lines 246-269) and heap_alloc_sided (lines 216-219) use the free-list links; src/core1/defrag.c defrag_next (lines 81-85) and defrag_prev (lines 132-150) rewrite prev_free and next_free. (agent pass S3b)."
+summary = "A free heap block: the common block header followed by links into the size-sorted free list (previous and next free block) and eight bytes of padding that make the record 32 bytes. Only free blocks carry these links; the allocator and the defragmenter both rewrite them when blocks move or merge. Evidence: src/core1/heap.c heap_update_empty_block (lines 18-48), heap_merge_free_block (lines 246-269) and heap_alloc_sided (lines 216-219) use the free-list links; src/core1/defrag.c defrag_next (lines 81-85) and defrag_prev (lines 132-150) rewrite prev_free and next_free. (agent pass S3b). Replaced, no Rust type: Rust ownership takes the place of the heap's block list (D-20, module doc of bt_core::memory)."
 
 [[type.field]]
 offset = 0x00
@@ -4470,7 +4470,7 @@ module = "bt_core::memory"
 origin = "include/memory.h:HeapBlockState"
 repr = "u32"
 values = "header"
-note = "Enumerates the states a heap block can be in: empty (free), in use, and permanent (not released by ordinary frees, as the name suggests). Evidence: Only the definition is present (memory.h). The member names are explicit. (agent pass S3b)."
+note = "Enumerates the states a heap block can be in: empty (free), in use, and permanent (not released by ordinary frees, as the name suggests). Evidence: Only the definition is present (memory.h). The member names are explicit. (agent pass S3b). Replaced, no Rust type: Rust ownership takes the place of the heap's block list (D-20, module doc of bt_core::memory)."
 
 [[enum]]
 name = "PlayerAnimUpdateMode"

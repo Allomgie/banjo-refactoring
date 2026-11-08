@@ -146,16 +146,15 @@ summary = "'Tidy' background thread: when signalled, it calls do_tidy (func_800A
 confidence = "medium"
 evidence = "func_80013544 loops: osRecvMesg(start) -> D_800773E0 = 1 -> for i<2 && no stop message: func_800A7FD4() -> wait for stop. func_800A7FD4 (core2/1E80A70.c) calls func_8001B84C/func_8001B840 (defrag.c state reset), defragment_overlays() and func_8001B518(0) (incremental handle defrag in 1E32FE0.c). core1/1E2C940.c func_800151BC sends start (func_80013488) before waiting for VI and stop (func_800134C4) after, and adjusts priority via func_80013500. Created/destroyed from core2/1E80A70.c."
 merge_with = ["core1/defrag.c", "core1/1E32FE0.c", "core1/heap.c"]
-rust_notes = "Likely dropped entirely: Rust allocations do not need compaction, and a background thread that moves memory would be unsafe. If kept for behavioural fidelity, it becomes an optional 'idle work' callback run during frame pacing, not a thread. Global state: the is_tidying flag D_800773E0."
-open_questions = "Could also be placed in bt_platform::os, since it is a thread wrapper. I placed it by purpose. Whether any gameplay-visible behaviour depends on tidy timing is unknown."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Dropped entirely (D-20, ARCHITECTURE section 5): the thread only ran do_tidy, which only defragments. Equivalence table in the module doc of bt_core::memory. The one function whose answer a caller reads is func_80013474 (is a stop message still pending): func_800151BC of core1/1E2C940.c waits while it is, and no message is ever sent, so that wait loop does not run. The calls of func_800133A0/func_80013430 (start-up and shutdown of the game core), func_80013488/func_800134C4/func_80013500 (frame swap) go."
+open_questions = ""
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
-module = "bt_core::memory"
+module = "none::replaced_by_std"
 functions = "all"
-what = "background incremental heap/overlay defragmentation scheduling"
+what = "background incremental heap/overlay defragmentation scheduling; Rust allocations do not move (D-20)"
 
 [[tu]]
 path = "core1/idle.c"
@@ -440,16 +439,20 @@ summary = "The game's general-purpose heap allocator: doubly linked block list w
 confidence = "high"
 evidence = "Named functions (heap_setup, heap_alloc, heap_alloc_sided, heap_free, heap_realloc, heap_bytes_free, heap_largest_free) and memory.h block macros. It is called from about 40 core2 TUs and many overlays. func_8001A6C0 -> func_8001E5DC(5) (fault/debug report). func_800A9D90 (core2/1E83680.c) frees asset/model/overlay caches until has_free_block_after succeeds. heap_realloc pins the block via func_8001B864 (defrag.c). func_8001B3A0/func_8001B3B0 set header flags unkC_29/unkC_28 (used by the movable-handle table and core2/overlays.c)."
 merge_with = ["core1/defrag.c", "core1/1E32FE0.c", "core1/tidy.c", "core1/1E33860.c"]
-rust_notes = "Replaced by the Rust allocator (Box/Vec). Keep only behaviour that gameplay can observe: the out-of-memory path that triggers cache eviction (func_800A9D90) and any heap_bytes_free based decisions (core1/1E33860.c stats, used e.g. to decide what to load). These may need an emulated memory budget for fidelity. Side 1 (top-of-heap) allocations are long-lived (framebuffers); side 2 is the movable/handle allocator. Both distinctions vanish."
-open_questions = "Whether any game logic decides behaviour from free-heap size (would need a virtual budget in the port). This must be checked in callers of heap_bytes_free/has_free_block_after."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Replaced by Rust ownership (D-20): a caller of heap_alloc holds a Box or Vec, heap_free is a drop, heap_realloc is Vec::resize, heap_get_allocation_size is Vec::len (the header keeps the slack, so it returns the size asked for). The free list, the sides (0 bottom, 1 top, 2 movable), the splits and merges and fault 5 are dropped. heap_bytes_free and heap_largest_free are read by game code and get fixed answers (bt_core::memory::heap_bytes_free, largest_free_block = MAIN_HEAP_SIZE), listed in DEVIATIONS.md section 4; the author decides the value. Callers are verified with the runner's served heap (I11). Equivalence table in the module doc of bt_core::memory."
+open_questions = "The fixed value of the free-space answers (see bt_core::memory, Fixed answers): the high-detail player model of core2/1E6B900.c func_800942D0 and the cache trim of core2/1EAF950.c func_800D6E54 depend on it."
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
 module = "bt_core::memory"
-functions = "all"
-what = "heap allocator: alloc/alloc_sided/free/realloc/stats, free-list maintenance"
+functions = ["heap_alloc", "heap_alloc_sided", "heap_free", "heap_realloc", "heap_get_allocation_size", "heap_bytes_free", "heap_bytes_allocated"]
+what = "allocation API and size queries: Box/Vec in the caller, fixed answers (D-20)"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_8001A6C0", "heap_update_empty_block", "heap_init_empty_block", "heap_setup", "heap_bytes_used", "find_free_block", "has_free_block_after", "heap_merge_free_block", "heap_resize_block_internal", "heap_resize_block", "func_8001B3A0", "func_8001B3B0", "heap_largest_free"]
+what = "free-list maintenance, block search and block flags: no counterpart (D-20)"
 
 [[tu]]
 path = "core1/1E32FE0.c"
@@ -462,16 +465,20 @@ summary = "Movable-allocation handle table: up to 249 handles (s16 index into D_
 confidence = "high"
 evidence = "func_8001B668 uses heap_alloc_sided(size, 2) and func_8001B3A0 (flag). func_8001B518 calls defrag() and dispatches on the stored type. It is called from do_tidy (core2/1E80A70.c). Users: core2/vector.c, core2/1E875C0.c, core2/1ED8C80.c, core2/1EAD060.c, core2/1EB93C0.c, core2/1EBA250.c, overlays/an/seq.c (all via func_8001B668/func_8001B798/func_8001B754). func_8001B4B0 is called from heap_setup."
 merge_with = ["core1/heap.c", "core1/defrag.c", "core1/tidy.c"]
-rust_notes = "Handles map naturally onto a slotmap/arena (typed handle -> Vec<u8> or typed object). Fixup callbacks by type are an enum dispatch that is no longer needed because Rust never moves the memory behind a handle. func_8001B4E8 is an empty counting loop (no effect). D_8007C6E0 is a 'defrag already ran this frame' flag reset by core2/1EC3810.c."
-open_questions = "What object kinds types 1 and 3 are (func_800E0040 / func_800E0AC0 in core2), and whether types 2/4 exist without fixups."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "The handle table exists for the defragmenter, so a handle becomes the owned value itself or an index into its owner's Vec; the type-specific fix-ups (types 1, 3, 5) and the incremental pass func_8001B518 are dropped. The limit of 249 handles is not kept (raised capacity, DEVIATIONS.md section 4). func_8001B7B8 has no return statement but its callers (core2/1ED8C80.c, overlays/su/baddie/store.c) read the allocation size it leaves in $v0; it is Vec::len. Equivalence table in the module doc of bt_core::memory."
+open_questions = ""
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
 module = "bt_core::memory"
-functions = "all"
-what = "handle-based movable allocations + incremental defrag with relocation fixups"
+functions = ["func_8001B668", "func_8001B710", "func_8001B754", "func_8001B798", "func_8001B7B8", "func_8001B7F0"]
+what = "handle allocations: a Vec owned by the user (D-20)"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_8001B4B0", "func_8001B4E8", "func_8001B50C", "func_8001B518"]
+what = "handle table set-up and incremental defragmentation: no counterpart (D-20)"
 
 [[tu]]
 path = "core1/defrag.c"
@@ -484,16 +491,15 @@ summary = "Heap block defragmentation: moves a used block into an adjacent free 
 confidence = "high"
 evidence = "Comments (defragged_bytes, pinned_memory, did_defrag). It uses heap_update_empty_block and the memory.h macros. defrag() is called by about 40 core2 TUs, each of which compacts its own allocations (callers re-store the returned pointer). The state reset functions are called from core2/1E80A70.c do_tidy."
 merge_with = ["core1/heap.c", "core1/1E32FE0.c", "core1/tidy.c"]
-rust_notes = "Not needed in Rust (no compaction). Every 'x = defrag(x)' call site in core2 becomes a no-op and should be deleted during porting. The concept to keep is 'nothing'. Port it only if bit-exact memory emulation is a goal."
+rust_notes = "Dropped (ARCHITECTURE section 5): every x = defrag(x) at a call site is deleted. is_prev_free has one caller, the overlay loader (core2/overlays.c), which static linking removes. Equivalence table in the module doc of bt_core::memory."
 open_questions = ""
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
-module = "bt_core::memory"
+module = "none::replaced_by_std"
 functions = "all"
-what = "compaction of individual heap blocks + defrag state"
+what = "compaction of individual heap blocks + defrag state; Rust allocations do not move (D-20)"
 
 [[tu]]
 path = "core1/memory.c"
@@ -528,16 +534,20 @@ summary = "Heap inspection and free-block search helpers for the main heap in co
 confidence = "high"
 evidence = "All functions dereference block headers relative to D_8007E990 (heap start, set in 1E36310.c) and heap_bytes_allocated()/heap_bytes_free()/heap_largest_free() from core1/heap.c; header struct has prev/next pointers, 24-bit size + 2-bit state bitfield; func_8001BD30 is round_up_16; callers are heap.c (func_8001BD30, func_8001C0A0), core2/1E80A70.c (func_8001BD50 fragmentation check) and core2/1E6B900.c / 1E837B0.c (func_8001BDAC block iteration)."
 merge_with = ["core1/heap.c", "core1/defrag.c", "core1/memory.c", "core1/1E36310.c"]
-rust_notes = "Pure pointer arithmetic over an in-place block-header heap with a global base (D_8007E990). In Rust the heap becomes an arena/Vec; these helpers only survive if the original allocator semantics (defrag, block iteration used by core2) must be reproduced. func_8001C070 calls func_8001BF80 with no argument (UB in C, an original bug)."
-open_questions = "Exact purpose of the core2 callers of func_8001BDAC (debug heap viewer vs. defrag driver) not checked."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Block search helpers of the allocator, dropped with it (D-20). func_8001BD30 (round up to 16) is used only by the search. func_8001BD50 (fragmentation) has one caller, the draw function func_800A7840 of core2/1E80A70.c, which runs do_tidy on a true answer: the whole if is dropped, and the answer is 'not fragmented'. func_8001BDAC (size of the largest free block, count = 1 in both callers core2/1E6B900.c and core2/1E837B0.c) is bt_core::memory::largest_free_block, a fixed answer. func_8001C070 calls func_8001BF80 without its argument (bug, no caller). Equivalence table in the module doc of bt_core::memory."
+open_questions = "The fixed value of func_8001BDAC; see core1/heap.c."
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
 module = "bt_core::memory"
-functions = "all"
-what = "heap block header walking, first-fit search, fragmentation check, size rounding"
+functions = ["func_8001BDAC"]
+what = "the largest free block: a fixed answer (D-20)"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_8001BD30", "func_8001BD50", "func_8001BE94", "func_8001BF80", "func_8001C070", "func_8001C0A0"]
+what = "block search, size rounding and fragmentation test: no counterpart (D-20)"
 
 [[tu]]
 path = "core1/1E33CF0.c"
@@ -660,16 +670,20 @@ summary = "Computes the main heap bounds at boot: heap end = 0x80400000, heap si
 confidence = "high"
 evidence = "func_8001E7E8 is called from boot code 1E29B60.c right before heap_setup(1); func_8001E830 also called from heap.c; D_8007E990 is the heap base used throughout 1E33860.c and heap.c."
 merge_with = ["core1/heap.c", "core1/1E33860.c", "core1/defrag.c", "core1/memory.c"]
-rust_notes = "Hard-coded RDRAM addresses vanish; becomes a configurable arena capacity (0x2C8800 bytes) if original out-of-memory behaviour is to be preserved."
+rust_notes = "The RDRAM addresses vanish; the size survives as bt_core::memory::MAIN_HEAP_SIZE (0x2C8800), the start of the fixed answers. The only other reader of func_8001E830 is a dead computation in core1/1E29B60.c func_800121D0. Equivalence table in the module doc of bt_core::memory."
 open_questions = ""
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
 module = "bt_core::memory"
-functions = "all"
-what = "heap region start/end/size constants"
+functions = ["func_8001E830"]
+what = "the heap size: MAIN_HEAP_SIZE"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_8001E7E0", "func_8001E7E8"]
+what = "heap bounds in RDRAM: no counterpart (D-20)"
 
 [[tu]]
 path = "core1/crc.c"
@@ -751,11 +765,10 @@ summary = "libultra alHeapInit / alHeapDBAlloc: a bump allocator for the audio h
 confidence = "high"
 evidence = "Signature (file, line, heap, num, size) matches alHeapDBAlloc; all callers are audio TUs (1E2A0E0, 1E36640, 1E38AA0, 1E39740, 1E39CE0, 1E3EDE0) allocating sound states, voices, event items and reverb buffers."
 merge_with = []
-rust_notes = "Replace with Vec/Box allocations at audio init (or a typed arena); the 16-byte alignment matters only for RSP DMA buffers."
-open_questions = ""
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "libultra's alHeapInit/alHeapDBAlloc: a bump allocator for the audio engine's start-up allocations (six audio TUs). By content it belongs to the audio port, where each allocation becomes a Vec (the 16-byte rounding matters only for DMA alignment); it stays in the table of bt_core::memory. The NULL of an exhausted heap is not modelled."
+open_questions = "Whether the audio heap can run out for the original's fixed sequence of allocations was not checked."
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
 module = "bt_core::memory"
@@ -2697,7 +2710,7 @@ summary = "The in-game core ('gamecore'): global game state D_80127630 (game mod
 confidence = "medium"
 evidence = "core1/1E29B60 main loop calls func_800A7D84 (update) then func_800A7840 (draw) each frame, func_800A7BB8 at game start and func_800A7B24 at shutdown; func_800A72A4/7380/76F4 call _gcsectionDll/_gclevel/_gcgame entrypoints and func_800EA0CC/func_800EA0A8 (map load/unload); func_800A759C switches on mode 2/3/4/5 calling pause code (func_800C08F8/0920/0948 in 1E99980) and special-sequence code (func_800A9998/9AF8 in 1E831D0); func_800A7B18 commented 'Set Warp Bit To On', used by gc/goto, gl/cutDll, su/jiggy via 1E831D0; func_800A7FD4 commented 'do_tidy' calls ~40 *_defrag functions incl. defragment_overlays and is triggered when func_8001BD50(0.4f) reports fragmentation; func_800A8278 matches controller input (func_80015E80/F28/FFC/F84 in core1/1E2D890) against sequence D_8011A3F8 and sets D_8011A3F0, which core1/1E35DD0 func_8001E5DC checks before running the crash handler; viewport functions call core1 viewport pool func_8001592C/func_800158E4/func_80015CE8 and 1E9E480 func_800C54CC/54F0/5668, layout halves from func_800A8D00(304,228)."
 merge_with = ["core2/1E82660.c", "core2/1E9E480.c", "core2/1E831D0.c", "core2/1E83680.c"]
-rust_notes = "One big global union D_80127630 accessed through three overlapping struct views -> a single GameCore struct with named fields. Game mode int -> enum with explicit transitions. Gfx buffer heads + osWritebackDCache disappear behind the renderer. Viewport table is a fixed [5] array (4 players + fullscreen) with handles into a core1 pool -> Vec/array of Viewport. do_tidy/func_800A71E0 (15x defrag loop) have no Rust equivalent and become no-ops. Secret debug combo can be kept as a debug feature flag."
+rust_notes = "One big global union D_80127630 accessed through three overlapping struct views -> a single GameCore struct with named fields. Game mode int -> enum with explicit transitions. Gfx buffer heads + osWritebackDCache disappear behind the renderer. Viewport table is a fixed [5] array (4 players + fullscreen) with handles into a core1 pool -> Vec/array of Viewport. do_tidy (func_800A7FD4) and func_800A71E0 (15x defrag loop) have no Rust equivalent and are dropped, with the if on func_8001BD50(0.4f) in the draw function and the flag D_80127650; func_800A71E0 begins with func_800D58CC (the deferred asset release), which is not a defragmentation and stays as a call at its two call sites (the map unload and the game start, both in this TU). func_800A8168 (the 'memory purged' word) has no caller left. Secret debug combo can be kept as a debug feature flag."
 open_questions = "Whether the viewport layout code should live in render (gfx) or game (multiplayer split-screen policy) is a design choice; func_800A71E0's first calls (func_800D58CC, func_8001A570) not identified. func_800A73F4 draw order would be cleaner as its own bt_render::frame module."
 status = "planned"
 verification = "snapshot"
@@ -2724,9 +2737,9 @@ functions = ["func_800A7180", "func_800A73F4", "func_800A7840", "func_800A8380",
 what = "frame draw orchestration + gfx buffer heads, split-screen viewport layout/pool, per-viewport iteration and scissor/camera binding"
 
 [[tu.target]]
-module = "bt_core::memory"
+module = "none::replaced_by_std"
 functions = ["func_800A71E0", "func_800A7FD4"]
-what = "global defragment/flush of all subsystem heaps (do_tidy)"
+what = "global defragment/flush of all subsystem heaps (do_tidy): dropped (D-20); the deferred asset release of func_800A71E0 stays with its caller"
 
 [[tu.target]]
 module = "bt_platform::debug"
@@ -2793,16 +2806,15 @@ summary = "Out-of-memory handler called by the heap allocator: progressively evi
 confidence = "high"
 evidence = "Only caller is core1/heap.c; loops on has_free_block_after(arg0) and calls func_8008160C(2) (overlays.c), func_800BFCC4/func_800D6E54 with levels 2 and 3 (1EAF950 asset cache trim by age/type), func_8008B6E0, func_800FFD10, func_80100670, func_800B59E0; func_800A8168 sets D_80127630.unk4 = 1 in 1E80A70."
 merge_with = ["core2/1E80A70.c", "core2/1E837B0.c"]
-rust_notes = "Pure N64 memory-pressure policy; with a normal allocator this becomes a no-op or an optional 'trim caches' hook. Callback from heap into game code is a layering inversion -> trait/hook registered by the game if kept."
-open_questions = "Identity of several evicted caches (func_8008B6E0, func_800FFD10, func_80100670, func_800B59E0)."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "The out-of-memory eviction never runs: the PC allocator does not fail (fixed answer, DEVIATIONS.md section 4). The 'memory was purged' word that its second stage sets (func_800A8168) is never set, so func_800A8178 (read by core2/1E99980.c) always returns 0. Equivalence table in the module doc of bt_core::memory."
+open_questions = "Identity of several evicted caches (func_8008B6E0, func_800FFD10, func_800B59E0) is not needed any more."
+status = "ported"
+verification = "manual"
 
 [[tu.target]]
-module = "bt_core::memory"
+module = "none::replaced_by_std"
 functions = "all"
-what = "allocation-failure fallback: staged cache eviction"
+what = "allocation-failure fallback: staged cache eviction; never runs (D-20, DEVIATIONS §4)"
 
 [[tu]]
 path = "core2/1E837B0.c"
@@ -5414,7 +5426,7 @@ summary = "Two unrelated parts. The first is a 5-slot cache of grow-only heap sc
 confidence = "medium"
 evidence = "func_80100534 compares func_8001211C() (the core1 global frame counter) with the stored frame and frees when the difference is >= 0x1F. func_801005B8 and func_80100E54 call defrag/freelist_defrag and are called from 1E80A70 (global defrag pass). func_80100D24 calls func_800B2840 (model file + offset at 0x10 = vertex section) and func_800B2400 (heap copy of a vertex list, size (n>>1)*16+0x18) into field_0[0..1]. It is called from 1EDCA30 func_80103508 (actor resource setup) with flags from actor bits 0x70/0x71/0x7B. func_801007B8 dedups by (field_4 = model id, field_6 = anim/asset id, rgb) and builds with _glpackvtx_entrypoint_0, and func_80100938 releases with _glpackvtx_entrypoint_1. func_80100A74/func_80100AC4 return the instance vertex buffer or packed buffer and are used by 1EDCA30, 1EE0310, 1EE73D0, 1E6B900 and ba/ckpack.c. func_80100E18 sets a 2-frame release countdown that func_80100C74 consumes."
 merge_with = ["core2/1E8A670.c", "core2/1E8BFE0.c", "overlays/gl/packvtx.c"]
-rust_notes = "Global freelists D_80135A60/D_80135A64 (treated as a LocalPools struct together with key counter D_80135A68 = 0x3667) map to an arena (slotmap) with u16 handles stored in actors. The refcounted packed-vertex cache maps to HashMap<(u16, u16, [u8; 3]), Rc<..>>. Defrag passes (heap compaction) disappear in Rust. The scratch buffer cache can be replaced by a Vec reused per slot, or dropped entirely. The 2-buffer vertex copy exists for frame double-buffering against the RDP and may be unnecessary on a modern backend."
+rust_notes = "Global freelists D_80135A60/D_80135A64 (treated as a LocalPools struct together with key counter D_80135A68 = 0x3667) map to an arena (slotmap) with u16 handles stored in actors. The refcounted packed-vertex cache maps to HashMap<(u16, u16, [u8; 3]), Rc<..>>. Defrag passes (heap compaction) disappear in Rust. The scratch buffer cache (func_80100480 and the five functions that age, defragment and free it) is replaced by a Vec owned by each user (core2/1EE8860.c, overlays/db/anim.c, overlays/db/morph.c) and grown with resize; the users fill a buffer before they read it (bt_core::memory, equivalence table). The 2-buffer vertex copy exists for frame double-buffering against the RDP and may be unnecessary on a modern backend."
 open_questions = "The exact users and meaning of the 5 scratch slots are unclear (only 1EE8860 allocates; 1EC3810 ages them). Why func_80100F0C regenerates entries with field_6 >= 0x3666 (a unique-key counter starting at 0x3667) is unclear. glpackvtx is still asm, so 'tinted packed vertices' is inferred from the rgb parameter (func_800F2F20/func_800F31EC 255,255,255 default)."
 status = "planned"
 verification = "command_list"
@@ -5422,8 +5434,13 @@ verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::memory"
-functions = ["func_80100480", "func_8010052C", "func_80100534", "func_801005B8", "func_80100610", "func_80100670"]
-what = "frame-aged scratch buffer cache (5 slots, heap_alloc/realloc/free, defrag)"
+functions = ["func_80100480"]
+what = "a scratch buffer: a Vec owned by the user (D-20)"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_8010052C", "func_80100534", "func_801005B8", "func_80100610", "func_80100670"]
+what = "the frame-aged slots of the scratch buffer cache: no counterpart (D-20)"
 
 [[tu.target]]
 module = "bt_render::model"

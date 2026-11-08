@@ -109,6 +109,9 @@ The starting list comes from the assembly review
 | `gl/dbDll` `gldbDll_entrypoint_1` | The flag number is `((int)(value & (0xFF << shift)) >> shift) + 0x9C4` on a signed word, so a top byte of 0x80 or more gives a negative byte and a flag below 0x9C4 (down to 0x944). A clean game has the top bytes 0x10 and 0x01 | latent (only with a changed anti-tamper word) | reproduced |
 | `core1/crc.c` `advance_crc_check` | The remaining byte count is decremented by 4 as a `u32`; a count that is not a multiple of 4 wraps below zero and the loop runs far on. The ROM compressor writes multiples of 4 | latent (only with changed build data) | reproduced |
 | `core1/mtx_asm.s` `func_80019D78` (`MatrixStack::rotation_from_pitch_yaw_roll`) | The function builds a rotation matrix into its destination and zeroes `m[3][2]` (offset 0x38) twice, but never writes `m[3][3]` (offset 0x3C): the register that holds 1.0 is loaded and not stored, so the corner keeps whatever the destination held. Source: `reports/porting/bt_core/math/matrix_stack.md` | latent (no caller in the game) | reproduced (the port leaves `m[3][3]` alone; the oracle starts the destination random and compares it) |
+| `core1/1E33860.c` `func_8001C070` | Calls `func_8001BF80()` with no argument (the callee has a K&R declaration `func_8001BF80(size)`), so the size is whatever `$a0` held. The function has no caller | latent (no caller) | not ported (the block search is replaced by Rust ownership, D-20) |
+| `core1/1E32FE0.c` `func_8001B7B8` (called by `core2/1ED8C80.c`, `overlays/su/baddie/store.c` twice) | Declared `void` and has no `return`; the callers read the value that the call to `heap_get_allocation_size` left in `$v0` (the size that was asked for when the block was allocated). It works only because the call is the last statement | reachable (every call), no observable effect | not ported: the caller uses `Vec::len` of the handle's buffer (`bt_core::memory`, equivalence table) |
+| `core1/1E32FE0.c` `func_8001B668` | Looks for a free handle with `do { handle++ } while (ptr[handle] != NULL)` and tests `handle < 0xFA` only after the loop. With all 249 handles taken it reads the word after the 250-entry table (and on, until it meets a zero) before it returns 0 | latent (the table is never known to be full in play) | not ported: the handle table is replaced by owned values, so there is no limit (DEVIATIONS §4) |
 
 ## 2. Cut content
 
@@ -129,7 +132,6 @@ it is computed.
 
 | Value | Where it is used | Status |
 |---|---|---|
-| *(none yet)* | | |
 | `D_8007DB54` (`TamperInputs::reflight_word`): the word 0xAD090010 of the supported game, a stack slot of the thread `func_8001DE64` (`core1/1E35920`) that holds the word at RAM 0x802FB1F4. Temporary constant `TODO(Q-10)` in `bt_rom::verify::TamperInputs::SUPPORTED_ROM`. What lies at that address is not worked out | `glreflight_entrypoint_0` (0x01C003FE for this word): `gc/collectDll`, `su/jiggy` and the `gldbDll` flags 0x648..0x69F; the stick scale of `bt_input::controller` (`stick_scale_key`) | temporary constant |
 | `D_8007DB50` = `D_8007DA60 + 0xF0` (`TamperInputs::eeprom_word`): the word 0xAD170014 of the supported game, the stack slot beside the first, holding the word at RAM 0x802FE1C0. Temporary constant `TODO(Q-10)`, source not worked out | `gleeprom_entrypoint_0` (0x10080402 for this word; the top byte 0x10 is what `ch/nests` tests) and the `gldbDll` flags 0x648..0x69F | temporary constant |
 | `D_80079D70 + 0x1EC` (`TamperInputs::eeprom_probe`): 2, the result of `osEepromProbe` for a 16 Kbit EEPROM, kept in the stack of the joy thread (`func_800166DC`). Temporary constant `TODO(Q-10)` until the storage backend supplies the probe result | `gldbDll_entrypoint_2`: ORed into the word whose bits become the flags 0x648..0x69F | temporary constant |
@@ -143,7 +145,6 @@ here and in the module doc of the module that holds its code.
 
 | Check | Where | What the original does when it fails | Status |
 |---|---|---|---|
-| *(none yet)* | | | |
 | The code checksum of eight regions of core1 and core2 against the values in the ROM's build data: `do_crc_check` with `crc_good` | `core1/crc.c`, called by the main loop of `core1/1E29B60.c`. The checksum is ported as the machine `bt_rom::verify::CodeCrcCheck` and run on demand by `check_code_regions`, not during play | The game hangs in an endless loop (`while (TRUE)`) | dropped (D-21); the checksum itself is ported and compared against the original |
 | The comparison of two RAM words with two expected instruction words, kept as one byte in `D_8007DB79` (the byte after the counter `D_8007DB78` of the seed queue that the CIC thread `func_8001DEE8` works through) | thread entry `func_8001DE64` in the hand-written unit `core1/1E35920`; not part of `bt_rom::verify`, seen while working out the tamper words | The byte is non-zero when a word differs; what that does to the seed queue is not examined | not examined; for the module that holds that unit |
 
@@ -155,7 +156,10 @@ can no longer be reached on the PC.
 
 | What | Where | Reason | Status |
 |---|---|---|---|
-| *(none yet)* | | | |
+| Free heap space: `heap_bytes_free` and the size of the largest free block (`func_8001BDAC`, `heap_largest_free`) | `bt_core::memory::heap_bytes_free` and `largest_free_block`, both `MAIN_HEAP_SIZE` (0x2C8800). Callers: `func_800942D0` (`core2/1E6B900.c`, high-detail player model fits if the largest block plus an allowance is at least 0x32001), `func_800A9F30` (`core2/1E837B0.c`, largest block above the per-map threshold of 256,000 or 358,400 bytes; read by `func_8008160C` of the overlay loader and by `func_800D6E54` of the asset cache), `overlays/gz/reg.c` (a debug print) | The PC has no 4 MB heap. The original answers with the real state of a fragmented heap, which differs from map to map; the port answers "plenty" every time, so the high-detail player model is always chosen and the cache trim in its mode 1 runs only when the cache is over 85 % full. The value is a decision for the author | deviation (value to be confirmed by the author) |
+| Heap fragmentation test `func_8001BD50(0.4)` and `do_tidy` (`func_800A7FD4`), `func_800A71E0`, the tidy thread | `core1/1E33860.c`, `core1/tidy.c`, `core2/1E80A70.c` (draw function `func_800A7840`, map unload, game start) | The original defragments the heap and all subsystem tables when the largest free block is under 40 % of the free bytes, and 15 times after a map change. Rust allocations do not move, so none of it is observable. `func_800A71E0` also calls `func_800D58CC` (deferred asset release), which stays | dropped (ARCHITECTURE §5); the deferred release is kept by the caller |
+| Out-of-memory eviction `func_800A9D90` and fault 5 (`func_8001A6C0`) | `core2/1E83680.c`, `core1/heap.c` (`heap_alloc_sided`) | When no block fits, the original unloads overlays, trims the asset and other caches, frees the scratch buffers, sets the "memory was purged" word (`func_800A8168`, read through `func_800A8178` by `core2/1E99980.c` before the pause screen is drawn) and, if nothing helps, returns NULL and raises the crash screen. The PC allocation does not fail, so none of it runs, and `func_800A8178` always returns 0 | deviation: never runs |
+| Capacity of the movable-handle table: 249 handles (`func_8001B668` returns 0 when it is full) | `core1/1E32FE0.c` | A handle becomes the owned value itself or an index into its owner's `Vec`, so there is no table to fill (R-4.11) | deviation: raised capacity |
 
 ## 5. Subnormal results (B-10)
 
