@@ -1,0 +1,103 @@
+# Harness specification for bt_rom::verify, part 1: the code checksum of
+# core1/crc.c (docs/VERIFICATION.md §4). The other functions of the module
+# lie in three overlays and have a file each (verify_gldb.toml,
+# verify_gleeprom.toml, verify_glreflight.toml): the runner loads one overlay
+# per image.
+#
+# Not here: do_crc_check, the dropped check that hangs the game (D-21; module
+# doc of bt_rom::verify and DEVIATIONS §3).
+#
+# What the oracle sees of the checksum:
+# - The code words come from RAM in the original and from the developer's
+#   decompressed ROM in the adapter. They are the same bytes, which is also
+#   a test of the layout constants of the port.
+# - rom_read_word reaches the cartridge through the PI registers, so it is a
+#   stub (hardware, R-7.4) and writes nothing. The logged address is the
+#   build-data address. Where the original reads a value through it, it
+#   keeps what was there: crc_bytes_remaining stays as the case had it, and
+#   the expected sums, which are stack locals in advance_crc_check, are 0 in
+#   the runner (assumption [A]). The values of the real build data are
+#   checked by the ROM test of the port repository
+#   (crates/bt-rom/tests/verify_rom.rs).
+
+module = "bt_rom::verify"
+tu = "core1/crc.c"
+verification = "snapshot"
+callees = "tu"
+# Many random cases: the compare branch of advance_crc_check needs the bytes
+# left at zero and, to pass, both sums at zero, which the independent random
+# words reach only rarely even with the special values favoured.
+cases = 6000
+
+# The incremental checksum. next_crc_word is the RAM address of the next
+# code word; an unaligned address would be an address error of the original,
+# so the random value is one fixed address (the first region) and the aligned
+# addresses of the edges are special values: the first and last word of core1
+# and core2, and the starts of three regions.
+[[state]]
+name = "next_word"
+global = "next_crc_word"
+type = "u32"
+range = [2147608640.0, 2147608640.0]
+special = [0x8001E840, 0x80012030, 0x8004337C, 0x800815C0, 0x8012672C, 0x800A1364, 0x8001C1C0]
+
+# The two sums (s32 in the C, summed in u32 locals). The edges test the
+# wrap of the sum.
+[[state]]
+name = "crc1"
+global = "calculated_crc1"
+type = "u32"
+special = [0, 0, 1, 0xFFFFFFFF]
+
+[[state]]
+name = "crc2"
+global = "calculated_crc2"
+type = "u32"
+special = [0, 0, 1, 0xFFFFFFFF]
+
+# Bytes left in the region: from the build data, multiples of 4 in the game.
+# 0 compares the sums, the others sum one word; 1 and 3 mod 4 wrap below
+# zero as the original's u32 does.
+[[state]]
+name = "bytes_remaining"
+global = "crc_bytes_remaining"
+type = "u32"
+range = [0.0, 40.0]
+special = [0, 0, 1, 4, 8]
+
+# The region, 0 to 7; 8 means finished. The callers pass nothing else (the
+# original would read beyond its table).
+[[state]]
+name = "region"
+global = "crc_symbol_index"
+type = "i32"
+range = [0.0, 8.0]
+special = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+
+[[function]]
+original = "init_crc_check"
+rust = "CodeCrcCheck::restart"
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "Starts at region 0: set_crc_entry(0) runs for real. The original also sets crc_good, the flag of the dropped do_crc_check; it is not a state word here."
+
+[[function]]
+original = "set_crc_entry"
+rust = "CodeCrcCheck::select_region"
+inputs = [
+  { name = "symbol_index", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "Index 8 is the end and leaves the sums alone. The original takes the region from the caller; the state word region is overwritten."
+
+[[function]]
+original = "advance_crc_check"
+rust = "CodeCrcCheck::advance"
+returns = "i32"
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "Sums one word while bytes remain; at zero compares with the build data and selects the next region (set_crc_entry runs for real). The in_rom branch is unreachable: no region sets it."

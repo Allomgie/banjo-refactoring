@@ -1,0 +1,146 @@
+# Harness specification for bt_rom::crypt (docs/VERIFICATION.md §4): the CIC
+# key stream and the decryption of encrypted assets, overlays/gl/dbDll.c.
+#
+# The CIC exchange reaches hardware (the SI registers), so the runner cannot
+# run it; the PIF chip's answer is not computed by the original at all. What
+# the oracle can compare is everything the game does around it:
+# - The hand-written unit cic_send_challenge and func_8001E170 run for real.
+#   They only move bytes between the challenge and a 0x40-byte block, the PIF
+#   command buffer D_8007D850, and set __osContLastCmd. Their libultra calls
+#   are stubs (hardware and OS, R-7.4). cic_read_response is a stub too, so
+#   the block keeps the challenge: the "response" of every case is the
+#   challenge itself, and the key stream of the original is the challenge
+#   bytes. That compares the challenge bit for bit, which is the part of the
+#   algorithm that lies in the C.
+# - The adapter plays the exchange (its CicLink): it does what those
+#   hand-written functions do to the block and logs the same stub calls.
+# - The chip's answer (bt_rom::crypt::Cic6105) has no counterpart in the
+#   original. Its test is the ROM test of the port repository
+#   (crates/bt-rom/tests/crypt_rom.rs): every type-10 asset decrypts to a
+#   stream that inflates (assumption [A]).
+# - gldbDll_entrypoint_0 is compared through its two parts: the adapter
+#   plays the loader (asset table, ROM read, inflate, heap), the port is
+#   decrypt_asset. Both stored-size cases (odd and even) are entries of their
+#   own with the same original, because the stub of the size returns a fixed
+#   value.
+
+module = "bt_rom::crypt"
+tu = "overlays/gl/dbDll.c"
+overlay = "gldbDll"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# The allocator, served by the runner (I11).
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+# The PIF command buffer: 0x40 bytes, random before the call. The exchange
+# fills the first 0x30 bytes and puts the 16-byte challenge at +0x30.
+[[layout]]
+name = "PifBlock"
+size = 0x40
+
+[[state]]
+name = "pif_block"
+global = "D_8007D850"
+layout = "PifBlock"
+count = 1
+
+# Set to 0xFE by cic_send_challenge and cic_read_response.
+[[state]]
+name = "last_si_command"
+global = "__osContLastCmd"
+type = "u8"
+
+[[function]]
+original = "func_80800000_gldbDll"
+rust = "cic_response"
+allow = ["cic_send_challenge", "func_8001E170"]
+stubs = [
+  { callee = "func_80016928", args = [], returns = "u32", value = "random" },
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "__osSiGetAccess", args = [] },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "__osSiRawStartDma", args = ["i32", "ptr"] },
+  { callee = "__osSiRelAccess", args = [] },
+  { callee = "osRecvMesg", args = ["u32", "u32", "i32"] },
+  { callee = "cic_read_response", args = ["u32"] },
+]
+inputs = [
+  { name = "response", type = "u8[16]" },
+  { name = "seed", type = "i32", special = [0, 1, -1, 160, 255, 256, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Builds the challenge from the seed (a 16-bit rotation per even byte, the odd bytes zero, then the bytes 0 and 2), exchanges it and returns the 16 response bytes. With the stubs the exchange returns the challenge. The seed is any s32: the shifts are arithmetic on s32 and the word is truncated to 16 bits, so negative and large seeds are inputs the port must treat the same (callers pass an asset number minus 0x955)."
+
+[[function]]
+original = "func_808000E8_gldbDll"
+rust = "xor_with_key_stream"
+allow = ["cic_send_challenge", "func_8001E170"]
+stubs = [
+  { callee = "func_80016928", args = [], returns = "u32", value = "random" },
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "__osSiGetAccess", args = [] },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "__osSiRawStartDma", args = ["i32", "ptr"] },
+  { callee = "__osSiRelAccess", args = [] },
+  { callee = "osRecvMesg", args = ["u32", "u32", "i32"] },
+  { callee = "cic_read_response", args = ["u32"] },
+]
+inputs = [
+  { name = "buf", type = "u8[64]" },
+  { name = "seed", type = "i32", special = [0, 1, -1, 160, 255, 0x8000, 0xFFFF, 0x7FFFFFFF, -2147483648] },
+  { name = "size", type = "i32", range = [0.0, 64.0], special = [0, 1, 13, 14, 15, 27, 28, 29, 63, 64] },
+]
+notes = "XORs the first size bytes with the 14-byte key, which repeats. The size is a count of the buffer (the loader passes the size of the block it allocated), so it stays within the 64 bytes; zero and the edges of the repeat are special values. Negative sizes are not drawn: the loop would not run, and the unit tests of the port cover them."
+
+[[function]]
+original = "gldbDll_entrypoint_0"
+rust = "decrypt_asset"
+allow = ["cic_send_challenge", "func_8001E170"]
+stubs = [
+  { callee = "func_800D5DB8", args = ["i32"], returns = "i32", value = 37 },
+  { callee = "func_800D5A6C", args = ["i32"], returns = "i32", value = 12345678 },
+  { callee = "rom_dma_read", args = ["ptr", "i32", "i32"] },
+  { callee = "func_80016928", args = [], returns = "u32", value = "random" },
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "__osSiGetAccess", args = [] },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "__osSiRawStartDma", args = ["i32", "ptr"] },
+  { callee = "__osSiRelAccess", args = [] },
+  { callee = "osRecvMesg", args = ["u32", "u32", "i32"] },
+  { callee = "cic_read_response", args = ["u32"] },
+  { callee = "func_8001C2AC", args = ["ptr", "ptr"] },
+]
+inputs = [
+  { name = "asset_id", type = "i32", range = [2389.0, 2429.0], special = [2389, 2390, 2429] },
+  { name = "out_size", type = "i32[1]" },
+]
+returns = "ptr"
+notes = "The stored size is 37 (odd), so the original reads 38 bytes and decrypts 37. The ROM read and the inflate are stubs that write nothing: the data block is the key stream XORed onto zeros (the challenge), and its first word gives the size of the output block, which the served heap allocates. The asset numbers keep that size below the heap's 256 KB: the first challenge byte is the low byte of the seed, and the size is that byte times 4096, so the seeds 0 to 40 give at most 160 KB. The adapter plays the loader."
+
+[[function]]
+original = "gldbDll_entrypoint_0"
+rust = "decrypt_asset_even_size"
+allow = ["cic_send_challenge", "func_8001E170"]
+stubs = [
+  { callee = "func_800D5DB8", args = ["i32"], returns = "i32", value = 64 },
+  { callee = "func_800D5A6C", args = ["i32"], returns = "i32", value = 12345678 },
+  { callee = "rom_dma_read", args = ["ptr", "i32", "i32"] },
+  { callee = "func_80016928", args = [], returns = "u32", value = "random" },
+  { callee = "func_80016934", args = ["i32"] },
+  { callee = "__osSiGetAccess", args = [] },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "__osSiRawStartDma", args = ["i32", "ptr"] },
+  { callee = "__osSiRelAccess", args = [] },
+  { callee = "osRecvMesg", args = ["u32", "u32", "i32"] },
+  { callee = "cic_read_response", args = ["u32"] },
+  { callee = "func_8001C2AC", args = ["ptr", "ptr"] },
+]
+inputs = [
+  { name = "asset_id", type = "i32", range = [2390.0, 2429.0], special = [2390, 2391, 2429] },
+  { name = "out_size", type = "i32[1]" },
+]
+returns = "ptr"
+notes = "The same with a stored size of 64 (even): the read is 64 bytes and all of them are decrypted, with the key wrapping four times. The seed 0 is left out here: its header is 0, the output block has size 0 and lies right behind the 64-byte data block, which the runner cannot tell apart from the end pointer of the data block when it normalises pointers (a runner limit, not a difference of the port)."

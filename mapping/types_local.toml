@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 375, anonymous = 187, canonical = 172, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2484, shared = 228 }
+counts = { alias = 375, anonymous = 187, canonical = 173, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2483, shared = 228 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -453,7 +453,7 @@ local = [
   { file = "src/core1/1E44F80.c", line = 4, name = "TTAcmd2", kind = "struct", size = 0x8, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E44F80.c", line = 9, name = "TTVoiceD", kind = "struct", size = 0x54, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },
   { file = "src/core1/crc.c", line = 19, name = "CrcValues", kind = "struct", size = 0xC, class = "shared", group = "crc.c:CrcValues", module = "bt_rom::verify", basis = "same layout in 2 TUs" },
-  { file = "src/core1/crc.c", line = 25, name = "CrcEntry", kind = "struct", size = 0x6, class = "private", module = "bt_rom::verify", basis = "no evidence that it views a shared type" },
+  { file = "src/core1/crc.c", line = 25, name = "CrcEntry", kind = "struct", size = 0x6, class = "canonical", of = "CodeRegion", module = "bt_rom::verify", basis = "types.toml" },
   { file = "src/core2/1E64F00.c", line = 8, name = "LocalEntry", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_render::animation", basis = "same layout in 7 TUs" },
   { file = "src/core2/1E64F00.c", line = 11, name = "LocalPool", kind = "struct", size = 0x8, class = "private", module = "bt_render::animation", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E64F00.c", line = 14, name = "Pool80126CC0", kind = "union", size = 0x8, class = "private", module = "bt_render::animation", basis = "no evidence that it views a shared type" },

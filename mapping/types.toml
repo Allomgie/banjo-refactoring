@@ -7673,3 +7673,127 @@ source = "local-matches"
 confidence = "high"
 summary = "The four kinds of spline of the mlspline overlay: Linear (two points), Quadratic (three), CatmullRom (four or more, the path passes through the points) and BSpline (four or more with the path subtype 1, a clamped uniform cubic B-spline). The original has no such type: core2/1EA1270.c picks, by the point count and the subtype byte of the path, the address of an overlay entry point for the position (mlspline_entrypoint_0, _2, _4 or _5) and one for its derivative (_6, _7, _8 or _10), and calls it through a function pointer. The port holds the kind as an enum with position() and derivative(), and select_kind() in bt_core::math::spline_path makes the choice; the integrator and the stepper take the derivative as a closure."
 fields_note = "No fields; the four variants stand for the pairs of entry points above. The original's point count and subtype are the bytes at +2 and +3 of the path object and are not stored in the enum."
+
+# bt_rom::verify (ported, wave 1b worker w7)
+
+[[type]]
+name = "CodeCrcCheck"
+module = "bt_rom::verify"
+kind = "struct"
+size = 0x14
+origin = []
+globals = [
+  "src/core1/crc.c:next_crc_word", "src/core1/crc.c:calculated_crc1",
+  "src/core1/crc.c:calculated_crc2", "src/core1/crc.c:crc_bytes_remaining",
+  "src/core1/crc.c:crc_symbol_index",
+]
+source = "decomp"
+confidence = "high"
+summary = "The state of the incremental code checksum: the address of the next word, the two accumulators, the bytes left in the region and the region index. The globals are adjacent in the bss of core1 (followed by the flag crc_good, which belongs to the dropped check do_crc_check and is not a field)."
+fields_note = "Offsets are relative to next_crc_word. All five start at zero as the bss does. The sums are s32 in the C and u32 here (the arithmetic is done in u32 locals). The region index is a usize; the C keeps an s32."
+
+[[type.field]]
+offset = 0x0
+name = "next_word"
+c_name = "next_crc_word"
+c_type = "u32 *"
+rust_type = "u32"
+meaning = "the RAM (or, with in_rom, ROM) address of the next word to sum"
+confidence = "high"
+evidence = "core1/crc.c advance_crc_check; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "crc1"
+c_name = "calculated_crc1"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the first accumulator: the sum of the bytes so far"
+confidence = "high"
+evidence = "core1/crc.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "crc2"
+c_name = "calculated_crc2"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the second accumulator: XOR of each byte shifted by the sum so far & 0x17"
+confidence = "high"
+evidence = "core1/crc.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "bytes_remaining"
+c_name = "crc_bytes_remaining"
+c_type = "u32"
+rust_type = "u32"
+meaning = "bytes of the current region that are not summed yet; from the build data"
+confidence = "high"
+evidence = "core1/crc.c set_crc_entry, advance_crc_check"
+
+[[type.field]]
+offset = 0x10
+name = "region"
+c_name = "crc_symbol_index"
+c_type = "s32"
+rust_type = "usize"
+meaning = "the current region (index into crc_entries); 8 means all are done"
+confidence = "high"
+evidence = "core1/crc.c; ARRLEN(crc_entries) is 8"
+
+[[type]]
+name = "CodeRegion"
+module = "bt_rom::verify"
+kind = "struct"
+size = 8
+origin = ["src/core1/crc.c:CrcEntry"]
+source = "decomp"
+confidence = "high"
+summary = "One checksummed region: the RAM address of the function it starts at, the index of its entry in the build data (in words) and whether the code is read from the ROM. The table crc_entries is initialised data in the C; the port keeps it as a code constant (D-21: the places of the checksummed code are layout knowledge of the supported ROM)."
+fields_note = "The address is a number here, not a pointer; the other two fields are as in the C."
+
+[[type]]
+name = "TamperInputs"
+module = "bt_rom::verify"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = [
+  "src/overlays/gl/reflight.c:D_8007DB54", "src/overlays/gl/eeprom.c:D_8007DA60",
+  "src/overlays/gl/dbDll.c:D_80079D70",
+]
+source = "decomp"
+confidence = "medium"
+summary = "The three words that the anti-tamper values are derived from: D_8007DB54 and D_8007DA60 + 0xF0 (= D_8007DB50), two stack slots of the thread func_8001DE64 in core1/1E35920 that hold the RAM words at 0x802FB1F4 and 0x802FE1C0, and D_80079D70 + 0x1EC, the osEepromProbe result in the stack of the joy thread. The globals are not one object in the original. D_8007DB54 is also the stick-scale key (bt_input::controller InputState.stick_scale_key)."
+fields_note = "No offsets: the three words lie in different places. SUPPORTED_ROM holds the values of a clean game as temporary constants (TODO(Q-10), DEVIATIONS §3); where the two RAM words come from is not worked out."
+
+[[type.field]]
+offset = 0x0
+name = "reflight_word"
+c_name = "D_8007DB54"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the word at RAM 0x802FB1F4 as func_8001DE64 read it; 0xAD090010 in a clean game; the input of glreflight_entrypoint_0 and of the stick scale"
+confidence = "medium"
+evidence = "core1/1E35920.s func_8001DE64 and the stack layout of func_8001DCB0; the clean value is checked there and in core1/1E2D890.c"
+
+[[type.field]]
+offset = 0x4
+name = "eeprom_word"
+c_name = "D_8007DA60 + 0xF0"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the word at RAM 0x802FE1C0 as func_8001DE64 read it; 0xAD170014 in a clean game; the input of gleeprom_entrypoint_0"
+confidence = "medium"
+evidence = "core1/1E35920.s func_8001DE64; symbol D_8007DB50 is the same address"
+
+[[type.field]]
+offset = 0x8
+name = "eeprom_probe"
+c_name = "D_80079D70 + 0x1EC"
+c_type = "u32"
+rust_type = "u32"
+meaning = "the result of osEepromProbe (1: 4 Kbit, 2: 16 Kbit), the local eeprom_type of the joy thread entry func_800166DC"
+confidence = "medium"
+evidence = "core1/1E2D890.c func_800166DC; the frame offset of the local in the disassembly (28(sp), stack top - 0x14)"

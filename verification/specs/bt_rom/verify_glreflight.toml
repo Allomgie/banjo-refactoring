@@ -1,0 +1,24 @@
+# Harness specification for bt_rom::verify, part 4: the anti-tamper value of
+# overlays/gl/reflight.c (docs/VERIFICATION.md §4).
+
+module = "bt_rom::verify"
+tu = "overlays/gl/reflight.c"
+overlay = "glreflight"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+# D_8007DB54: a stack slot of a thread of core1/1E35920 (see the module doc),
+# also the key of the stick scale of bt_input::controller. The special
+# values are the clean word of the supported game and the edges.
+[[state]]
+name = "reflight_word"
+global = "D_8007DB54"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0xAD090010]
+
+[[function]]
+original = "glreflight_entrypoint_0"
+rust = "reflight_tamper_value"
+returns = "i32"
+notes = "XOR of the word with a constant of the C; 0x01C003FE for the clean word."

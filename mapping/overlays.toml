@@ -17970,13 +17970,12 @@ summary = "Two hidden mechanisms of the 'gldb' overlay. (1) A key stream derived
 confidence = "high"
 evidence = "func_80800000 calls cic_send_challenge/cic_read_response (core1 hasm 1E358F0) under the SI lock func_80016928/func_80016934(5), then func_8001E170. core2/1EAED30 func_800D5B34: asset type==10 -> _gldbDll_entrypoint_0. core2/1EB3750 func_800DA130 calls entrypoint_2 when (frame & 0x3FF)==0x3FF. entrypoint_2 ORs *(D_80079D70+0x1EC), _glreflight_entrypoint_0() and _gleeprom_entrypoint_0() and writes the 32 bits to flags 0x648..0x64F, 0x660..0x667, 0x688..0x68F, 0x6A0..0x6A7. Several of those flags are read by gameplay code (0x64F ch/footwear, 0x65A bs/stonehead, 0x678 ch/fire/gen, 0x679 ch/starspinner, 0x674 co/themedll), so the clean-ROM values matter."
 merge_with = ["core1/crc.c", "overlays/gl/eeprom.c", "overlays/gl/reflight.c"]
-rust_notes = "Do NOT treat the CIC handshake as a no-op here: if type-10 assets exist in the ROM, the port needs the CIC-6105 challenge/response algorithm (it is documented publicly) or a table of precomputed key streams, or the assets must be decrypted once at ROM import (bt_rom). For the tamper flags: compute the clean-ROM value of the OR once (the reflight term is 0x01C003FE for a clean ROM) and write the same bits, or prove the flags are fully overwritten elsewhere; list it in DEVIATIONS.md either way (§4.9)."
+rust_notes = "bt_rom::crypt: cic_challenge/cic_response (func_80800000), xor_with_key_stream (func_808000E8), decrypt_asset (the decrypting part of gldbDll_entrypoint_0, compared in the oracle with the adapter playing the loader). The CIC chip's answer is Cic6105 (the public CIC-NUS-6105 algorithm); the acceptance test of Q-9 passes: all 235 type-10 assets of the ROM decrypt and inflate. bt_rom::verify: tamper_flag_writes (entrypoint_2) and tamper_marker_flag(s) (entrypoint_1); the flag ranges of the C comment are wrong (the code writes 0x648..0x64F, 0x660..0x667, 0x680..0x687, 0x698..0x69F)."
 asm_only = []
-open_questions = "Which assets have type 10 (the seed offset suggests asset indices from 0x955 on) and whether the port ships 14-byte keys per asset or implements the CIC-6105 response. The clean values of D_80079D70+0x1EC and of the gleeprom term must be established to know which flags 0x648..0x6A7 end up set in a legitimate game. gldbDll_entrypoint_1 is unreachable according to the comment in 1EB3750."
+open_questions = "The loader around decrypt_asset (asset size from the table, ROM read, inflate into a block of the returned size) belongs to bt_rom::tables and bt_rom::compression and the asset cache; the status stays in_progress until it exists. Cic6105's two 16-nibble tables are chip-algorithm constants, not game data: confirm that this fits R-1.1/R-1.10 (ROM_CONTENT_EXCEPTIONS)."
 asm_review_note = "entrypoint_0 confirmed: type-10 asset loader = ROM read, XOR with the 14-byte CIC key (seed = asset id - 0x955), then rarezip inflate. The inference in §4.9/Q-9 is now confirmed by the assembly."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_rom::crypt"
@@ -18062,12 +18061,11 @@ summary = "EEPROM access: entrypoint_1/2 write/read whole 8-byte EEPROM blocks (
 confidence = "high"
 evidence = "osEepromLongRead/LongWrite with func_80016928/func_80016934(3) (core1/1E2D890 SI mutex, bt_platform::os). Callers: gl/gamestore (1/2), gl/dbDll and ch/nests (0). ch/nests tests (_gleeprom_entrypoint_0() >> 24) == 0x10 before giving a nest reward, so the clean value's top byte is 0x10."
 merge_with = ["overlays/gl/reflight.c", "overlays/gl/dbDll.c"]
-rust_notes = "Storage backend: a 2048-byte file (16 Kbit) with block-granular read/write; the SI lock disappears. entrypoint_0 becomes a constant (the clean-ROM result) so ch/nests and the gldb flag copy behave as on real hardware; record it in DEVIATIONS.md."
+rust_notes = "gleeprom_entrypoint_0 is bt_rom::verify::eeprom_tamper_value (compared in the runner). entrypoint_1/2 stay with bt_platform::storage::eeprom."
 asm_only = []
-open_questions = "The full clean value of entrypoint_0 (only the top byte 0x10 is pinned down by ch/nests); D_8007DA60 is presumably filled from boot/CIC data in core1."
-status = "planned"
+open_questions = "The word it reads (D_8007DA60 + 0xF0 = D_8007DB50) is the stack slot of the thread func_8001DE64 that holds the RAM word at 0x802FE1C0 (0xAD170014 in a clean game, 0x10080402 after the XOR). Where that RAM word comes from is not worked out: TamperInputs::SUPPORTED_ROM is a temporary constant, TODO(Q-10)."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_platform::storage::eeprom"
@@ -18337,12 +18335,11 @@ summary = "Single function returning an anti-tamper value: D_8007DB54 XOR 0xACC9
 confidence = "high"
 evidence = "core.toml (core1/1E2D890 evidence): stick scale is 1/80 only if D_8007DB54 == 0xAD090010. Callers: gc/collectDll ((v & 0xFF) != 0xFE -> penalty path), su/jiggy (v & mask & 0x7F used as a value), gl/dbDll."
 merge_with = ["overlays/gl/eeprom.c", "overlays/gl/dbDll.c", "core1/crc.c"]
-rust_notes = "Becomes `const TAMPER_B: u32 = 0x01C003FE;` (document in DEVIATIONS.md). Callers must keep their arithmetic on it, because su/jiggy derives a gameplay value from it."
+rust_notes = "bt_rom::verify::reflight_tamper_value, compared in the runner. The value is not a constant: it is the XOR of D_8007DB54 (the stick-scale key of bt_input::controller, the RAM word at 0x802FB1F4 as func_8001DE64 read it, 0xAD090010 in a clean game) with 0xACC903EE. Callers keep their arithmetic on it. The earlier note 'becomes const TAMPER_B' is superseded: the word is an input (TamperInputs) and the clean value a temporary constant TODO(Q-10)."
 asm_only = []
-open_questions = "Confirm 0xAD090010 is the clean value of D_8007DB54 on hardware (it is derived from the check in core1/1E2D890)."
-status = "planned"
+open_questions = "Confirmed: 0xAD090010 decodes as sw $t1, 0x10($t0) and is the clean value of the stack slot; where the RAM word at 0x802FB1F4 comes from is not worked out (TODO(Q-10))."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_rom::verify"

@@ -104,6 +104,10 @@ The starting list comes from the assembly review
 | `overlays/ml/spline.c` `mlspline_entrypoint_13` | For a negative length (stepping backwards) the accuracy test compares the negative integral with the positive absolute value of the length, so it never passes: the stepper runs until the correction is below 0.000001 or for ten rounds, and not until the integral is within 0.01. Source: `reports/porting/bt_core/math/spline.md` | reachable (harmless: the result converges) whenever a path is walked backwards, with a negative speed | reproduced |
 | `overlays/ml/spline.c` `mlspline_entrypoint_13` | A path whose derivative has length zero at the parameter (all control points equal) gives an infinite first step; with a loop parameter below 1 the wrap converts it to an integer and the console stops with the float-to-int trap. Source: `reports/porting/bt_core/math/spline.md` | latent (paths of the game do not stand still; not checked against all assets) | reproduced (the port panics where the console stops) |
 | `overlays/ml/spline.c` `mlspline_entrypoint_4`, `_5`, `_8`, `_10` | Read three control points for the first segment whatever the count, and take no care of a count below 4 (the path API never selects them for fewer): the bytes behind the array are read. Source: `reports/porting/bt_core/math/spline.md` | latent (the callers pass 4 to 10 points) | deviation: the port panics (slice index) |
+| `gl/dbDll` `func_80800000_gldbDll` | The challenge for the CIC is built from a 16-bit rotation of the seed per even byte, but the odd byte stores `word & 0xFF00` into a `u8`, which is always 0 (probably `>> 8` was meant). The keys of the type-10 assets depend on the chip's answer to exactly this challenge, so it is not changed | reachable (every key), without effect | reproduced |
+| `gl/dbDll` `func_808000E8_gldbDll` | The key array holds 14 bytes, but the response copy writes 16, two bytes beyond it. They fall into the padding of the stack frame (no local lies there), so nothing is overwritten | latent (no effect) | deviation: the port returns the 16 bytes and uses the first 14 |
+| `gl/dbDll` `gldbDll_entrypoint_1` | The flag number is `((int)(value & (0xFF << shift)) >> shift) + 0x9C4` on a signed word, so a top byte of 0x80 or more gives a negative byte and a flag below 0x9C4 (down to 0x944). A clean game has the top bytes 0x10 and 0x01 | latent (only with a changed anti-tamper word) | reproduced |
+| `core1/crc.c` `advance_crc_check` | The remaining byte count is decremented by 4 as a `u32`; a count that is not a multiple of 4 wraps below zero and the loop runs far on. The ROM compressor writes multiples of 4 | latent (only with changed build data) | reproduced |
 
 ## 2. Cut content
 
@@ -125,6 +129,9 @@ it is computed.
 | Value | Where it is used | Status |
 |---|---|---|
 | *(none yet)* | | |
+| `D_8007DB54` (`TamperInputs::reflight_word`): the word 0xAD090010 of the supported game, a stack slot of the thread `func_8001DE64` (`core1/1E35920`) that holds the word at RAM 0x802FB1F4. Temporary constant `TODO(Q-10)` in `bt_rom::verify::TamperInputs::SUPPORTED_ROM`. What lies at that address is not worked out | `glreflight_entrypoint_0` (0x01C003FE for this word): `gc/collectDll`, `su/jiggy` and the `gldbDll` flags 0x648..0x69F; the stick scale of `bt_input::controller` (`stick_scale_key`) | temporary constant |
+| `D_8007DB50` = `D_8007DA60 + 0xF0` (`TamperInputs::eeprom_word`): the word 0xAD170014 of the supported game, the stack slot beside the first, holding the word at RAM 0x802FE1C0. Temporary constant `TODO(Q-10)`, source not worked out | `gleeprom_entrypoint_0` (0x10080402 for this word; the top byte 0x10 is what `ch/nests` tests) and the `gldbDll` flags 0x648..0x69F | temporary constant |
+| `D_80079D70 + 0x1EC` (`TamperInputs::eeprom_probe`): 2, the result of `osEepromProbe` for a 16 Kbit EEPROM, kept in the stack of the joy thread (`func_800166DC`). Temporary constant `TODO(Q-10)` until the storage backend supplies the probe result | `gldbDll_entrypoint_2`: ORed into the word whose bits become the flags 0x648..0x69F | temporary constant |
 
 The checks themselves no longer run during play, and what the original does
 when a check fails is not ported ([D-21](ARCHITECTURE.md#decision-log)). With
@@ -136,6 +143,8 @@ here and in the module doc of the module that holds its code.
 | Check | Where | What the original does when it fails | Status |
 |---|---|---|---|
 | *(none yet)* | | | |
+| The code checksum of eight regions of core1 and core2 against the values in the ROM's build data: `do_crc_check` with `crc_good` | `core1/crc.c`, called by the main loop of `core1/1E29B60.c`. The checksum is ported as the machine `bt_rom::verify::CodeCrcCheck` and run on demand by `check_code_regions`, not during play | The game hangs in an endless loop (`while (TRUE)`) | dropped (D-21); the checksum itself is ported and compared against the original |
+| The comparison of two RAM words with two expected instruction words, kept as one byte in `D_8007DB79` (the byte after the counter `D_8007DB78` of the seed queue that the CIC thread `func_8001DEE8` works through) | thread entry `func_8001DE64` in the hand-written unit `core1/1E35920`; not part of `bt_rom::verify`, seen while working out the tamper words | The byte is non-zero when a word differs; what that does to the seed queue is not examined | not examined; for the module that holds that unit |
 
 ## 4. Other deviations
 

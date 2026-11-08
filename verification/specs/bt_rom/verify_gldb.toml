@@ -1,0 +1,52 @@
+# Harness specification for bt_rom::verify, part 2: the two anti-tamper entry
+# points of the gldb overlay (overlays/gl/dbDll.c, docs/VERIFICATION.md §4).
+# The runner loads the overlay at its link address (I4).
+#
+# The callees outside the TU are stubs: the entry points of the other two
+# overlays (_gleeprom_entrypoint_0, _glreflight_entrypoint_0 are resident
+# jump stubs of the overlay manager, an interface of the architecture) and
+# the global flag store of core2/1EB3750.c (func_800DA3B8, func_800DA544;
+# the port returns the writes, the adapter logs them as the calls).
+
+module = "bt_rom::verify"
+tu = "overlays/gl/dbDll.c"
+overlay = "gldbDll"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# The joy thread's stack, 0x200 bytes at D_80079D70. entrypoint_2 reads the
+# word at +0x1EC, where the thread entry keeps the result of osEepromProbe
+# (1 for 4 Kbit, 2 for 16 Kbit). The function only reads the block.
+[[layout]]
+name = "JoyStack"
+size = 0x200
+fields = [
+  { offset = 0x1EC, type = "u32", name = "eeprom_probe", special = [0, 1, 2, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "joy_stack"
+global = "D_80079D70"
+layout = "JoyStack"
+count = 1
+
+[[function]]
+original = "gldbDll_entrypoint_2"
+rust = "tamper_flag_writes"
+stubs = [
+  { callee = "_gleeprom_entrypoint_0", args = [], returns = "i32", value = "random" },
+  { callee = "_glreflight_entrypoint_0", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+]
+notes = "Combines the probe word with the two tamper values and sets 32 flags in four groups of 8. The stubs return random values; the special values of the probe word are the clean ones (2 and 1) and the edges."
+
+[[function]]
+original = "gldbDll_entrypoint_1"
+rust = "tamper_marker_flag"
+stubs = [
+  { callee = "_gleeprom_entrypoint_0", args = [], returns = "i32", value = "random" },
+  { callee = "_glreflight_entrypoint_0", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+notes = "Sets 8 flags: 0x9C4 plus each byte of the two tamper values, the calls interleaved as in the original (one entry point call per byte). The shift is arithmetic on a signed word, so a top byte of 0x80 or more gives a flag below 0x9C4; the random stub values reach it. The C declares int and returns nothing; the caller ignores it, so the return value is not compared."

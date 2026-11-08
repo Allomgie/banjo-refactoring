@@ -682,11 +682,10 @@ summary = "Anti-tamper code-integrity check: incrementally (one word per call) c
 confidence = "high"
 evidence = "Named symbols crc_entries/init_crc_check/advance_crc_check/do_crc_check; expected values read via rom_read_word from build_data_ROM_START + offsetof(CrcValues, ...); infinite while(TRUE) on failure; called from boot/main loop in 1E29B60.c."
 merge_with = []
-rust_notes = "It hashes N64 machine code in RAM, which does not exist in a native port; implement as a no-op (or drop) behind bt_rom::verify. If kept for documentation, the CRC step (crc1 += b; crc2 ^= b << (crc1 & 0x17)) is trivially portable."
-open_questions = "Could arguably be none::matching_artifact since nothing meaningful remains to verify in a native build."
-status = "planned"
+rust_notes = "Ported as bt_rom::verify::CodeCrcCheck (init_crc_check, set_crc_entry, advance_crc_check), compared against the original in the runner (verify.toml) and run over the user's decompressed ROM, where all eight regions match the build data. do_crc_check, the per-frame check that hangs the game on a mismatch, is dropped (D-21; DEVIATIONS §3), as is its flag crc_good. crc_entries is a code constant (CODE_REGIONS) with the RAM places of the core1/core2 code. The earlier note 'implement as a no-op' is superseded: the checksum algorithm is kept and verifiable."
+open_questions = "The check's expected values come from the build_data block of the ROM at 0x50F0 (build_data_ROM_START); the port reads them at run time. One region (func_8009B7C0) has a byte count of 0 in the build data and checks nothing."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_rom::verify"
