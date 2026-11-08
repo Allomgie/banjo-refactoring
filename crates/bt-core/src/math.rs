@@ -27,12 +27,18 @@
 //! ([`color`]: RGB and RGBA colours as bytes and as `i32` channels, with the
 //! copies, conversions, scaling, clamping, blends and comparisons) come from
 //! the two halves of the TU `core2/1ECBCC0.c`.
+//!
+//! The quaternions ([`quaternion`]: copy, conjugate, comparison, identity,
+//! product, conversion to rotation matrices and from Euler angles in degrees,
+//! spherical interpolation, and the library's hand-written assembly unit
+//! `core2/1EB2C90`).
 
 pub mod angle;
 pub mod color;
 pub mod float;
 pub mod geometry;
 pub mod matrix;
+pub mod quaternion;
 pub mod rng;
 pub mod scalar;
 pub mod trig;

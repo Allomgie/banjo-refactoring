@@ -4293,11 +4293,10 @@ summary = "Quaternion math: copy, conjugate, to 4x4 and 3x3 rotation matrix, equ
 confidence = "high"
 evidence = "func_800D965C/func_800D9CE8 are the standard 2/|q|^2 quaternion->matrix formulas (4x4 and 3x3); func_800D9888 is slerp using acos/sin (func_80013A7C/func_80013970) with epsilon D_80125D20 and 90-degree fallback; func_800D9AD4 negates q2 if |q1-q2|>|q1+q2|; func_800D9C34 sets (0,0,0,1). Callers: 1EB93C0 (bone pose blend), 1EBA250, 1E875C0, 1EA3AA0."
 merge_with = []
-rust_notes = "Replace with glam::Quat or own Quat type; keep slerp edge-case behaviour (degree-based sin/acos from core1) for parity."
-open_questions = ""
-status = "planned"
+rust_notes = "Ported in bt_core::math::quaternion: all 9 functions (reports/porting/bt_core/math/quaternion.md), each compared against the original in the runner without a mismatch, together with the three functions of the assembly unit core2/1EB2C90 (the Euler conversions func_800D93A0 and func_800D952C and the product func_800D9470; the unit is a [[non_c]] entry without a status). The quaternion is the struct Quat (x, y, z, w; catalogue entry Quaternion; the local UnkStruct of func_800D9C34 is a view of it), the 4x4 and 3x3 matrices are Mat4 and Mat3 of bt_core::math::matrix. func_800D9600 returns nothing (the implicit int is never used). func_800D965C and func_800D9CE8 share one private helper for the nine rotation elements. func_800D9888 is slerp and func_800D9AD4 slerp_shortest; the threshold 1e-05f (D_80125D20) is the constant SLERP_EPSILON. func_800D9C34 has no caller in the game. The empty if of the two matrix functions (kept for the match in the C) is left out."
+open_questions = "B-10 (flush of subnormal results): the interpolations, the matrices and the Euler conversions differ from the console for a time, angle or component just above the smallest normal float; judged latent or unknown through the callers, see reports/porting/bt_core/math/quaternion.md and docs/DEVIATIONS.md section 5 (unknown for the weight t of the bone rotation entries, core2/1EBA250.c). A zero quaternion stops the console (0 times infinity in the matrices) and gives NaN in Rust; the callers pass unit quaternions. func_800D9888 does not blend the fourth component for about opposite quaternions, and func_800E0CB4 reaches it directly because its test for the shortest path is dead code: whether play can reach that case is not assessed."
+status = "verified"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math"

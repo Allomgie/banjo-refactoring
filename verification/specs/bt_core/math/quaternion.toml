@@ -1,0 +1,202 @@
+# Harness specification for bt_core::math::quaternion (docs/VERIFICATION.md §4).
+#
+# The nine functions of core2/1EB2EF0.c (the quaternion library) and the three
+# functions of the hand-written assembly unit core2/1EB2C90 (no C source; the
+# runner finds them by their ELF symbols and each runs in its own TU):
+# func_800D93A0 and func_800D952C (Euler angles to a quaternion) and
+# func_800D9470 (the product). Ranges and special values come from the
+# decompiled C, the assembly and the callers (R-7.3). No ROM data is written
+# here (R-1.1).
+#
+# Quaternions are f32[4] in the order (x, y, z, w). The functions take them by
+# pointer; the runner places the arrays in its test arena and compares every
+# array after the call, also when the call traps. An array takes one special
+# value in all its elements; each element of a random case takes one of the
+# specials with a chance of one in four, so mixed quaternions occur.
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu"; the
+# library calls no other function of its TU). The interpolation calls the
+# arccosine in degrees (func_80013A7C, which jumps to the shared arcsine
+# routine func_80013ABC) and the sine in degrees (func_80013970, a label of size
+# 0 inside func_8001395C, I13): `allow` names the functions that hold the code.
+# The two Euler conversions of the assembly unit call func_800137AC, which jumps
+# to the shared routine func_80013818: both are named. The sine table and the
+# arcsine index are ROM content (D-18): the oracle test installs them into the
+# port before the first case (port_tests::trig::install_tables).
+#
+# ROM word. D_80125D20 (the start of this TU's read-only data, at 0x80125D20 in
+# the link map; a label of the data file, not a symbol of the build) holds the
+# threshold of the interpolation (1e-05f of the C, a literal and so code,
+# R-1.10). The port writes it as a constant. A specification names ROM words by
+# symbol, so the oracle test reads the word at that address instead and checks
+# that it equals the constant.
+#
+# Float-to-int traps (R-4.5b): the interpolations and the Euler conversions call
+# the sine in degrees, which truncates the angle's number of turns and stops the
+# game outside the i32 range; the Rust side panics and the arrays are compared.
+# The Euler conversions store nothing before their last sine call. The
+# interpolation's last case stores four components before its two sine calls,
+# as the port does (see the findings report).
+#
+# NaN and subnormal operands (B-7): the arithmetic functions stop the game on
+# them on the console, where the Rust side computes. Ranges and special values
+# keep NaN and infinity out (they cannot arise from arithmetic in a running
+# game); the copy, which only moves words, takes every bit pattern. The B-10
+# values are switched off for the arithmetic functions, each with its reason.
+#
+# A zero quaternion. The two matrix functions divide 2 by the squared length;
+# for a quaternion of zero the original gets infinity and stops on the product
+# of zero and infinity, where Rust yields NaN (category A). The callers pass
+# unit quaternions, so the specials of those two functions leave out 0 and
+# the ranges are wide enough that no random case is zero.
+
+module = "bt_core::math::quaternion"
+tu = "core2/1EB2EF0.c"
+# Confirmed `pure` (R-6.5): the TU has no global state and no function reads or
+# writes memory other than through its own arguments (the assembly unit
+# likewise; its functions are in this file for that reason).
+verification = "pure"
+callees = "tu"
+cases = 700
+
+# The local struct of func_800D9C34 (UnkStruct: three words and a float). The
+# function reads none of it, so all four words are random bit patterns.
+[[layout]]
+name = "Quaternion"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = "any" },
+  { offset = 0x4, type = "f32", name = "y", range = "any" },
+  { offset = 0x8, type = "f32", name = "z", range = "any" },
+  { offset = 0xC, type = "f32", name = "w", range = "any" },
+]
+
+[[function]]
+original = "func_800D9600"
+rust = "copy"
+inputs = [
+  { name = "dst", type = "f32[4]", range = "any", special = [0.0, -0.0] },
+  { name = "src", type = "f32[4]", range = "any", special = [0.0, -0.0, 1.0, -1.0, nan, inf, -inf, 1.0e-45] },
+]
+notes = "Called from core2/1EB93C0.c (the bone pose blend: copies a rotation to or from a pose entry). The C has an implicit int return and no return statement; every caller declares it void, so nothing is returned. A copy moves bit patterns and does no arithmetic, so every bit pattern is a valid operand (NaNs, infinities and subnormals are among the special values, and the random cases of range `any` draw raw bit patterns)."
+
+[[function]]
+original = "func_800D9624"
+rust = "conjugate"
+inputs = [
+  { name = "dst", type = "f32[4]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0] },
+  { name = "src", type = "f32[4]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Callers (core2/1EA3AA0.c, overlays/nc/pod/dialog.c) pass the quaternion of a view rotation to get its inverse for the second view matrix, so unit quaternions. The range is wider because the function is total. The negation keeps the sign of zero (-0.0 for a 0.0 component), which the special values show."
+
+[[function]]
+original = "func_800D965C"
+rust = "to_matrix4"
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): a product of it with another component or with the scale is subnormal, which the console flushes to zero and the host keeps, and the sums that follow can then differ (an element that is the flushed product alone). An array of such components squares to zero, so the scale is infinity and the console stops on the invalid product of zero and infinity where Rust gives NaN (category A). Unreachable through the callers: the quaternions are made by the Euler conversion (components are table sines, at least 7e-7 in magnitude when not zero) or are the stored rotations of a view; none is a value that decays towards 1e-38 (findings report)."
+inputs = [
+  { name = "q", type = "f32[4]", range = [-1.0, 1.0], special = [1.0, -1.0, 0.5, -0.5, 0.7071068] },
+  { name = "mtx", type = "f32[16]", range = "any", special = [0.0] },
+]
+notes = "Callers: core2/1EA3AA0.c and overlays/nc/pod/dialog.c (the two view matrices of a camera rotation: the quaternion and its conjugate), both from unit quaternions. The range is wider than the unit sphere because the formulas divide by the squared length and so also hold for any non-zero quaternion; a case of all zeros is left out (see the header). The matrix array is the whole 4x4 (row-major, 16 floats): the function writes all 16 elements, so its random start shows an element the port misses. The empty `if` of the C (a comparison of the four components with zero, kept for the match) has no effect."
+
+[[function]]
+original = "func_800D97E8"
+rust = "equal"
+returns = "i32"
+inputs = [
+  { name = "a", type = "f32[4]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[4]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "One caller, core2/1EB93C0.c (the pose blend: equal rotations of two poses are copied instead of interpolated). Component-wise float equality (-0 equals 0). Partial equalities arise from the random draws of the special values; the oracle test adds directed cases (each component alone different, signed zeros, one ulp apart). NaN is left out: it cannot arise in a running game, and the quiet comparison of a NaN with the top mantissa bit clear (signaling in the MIPS encoding) stops the console. The result is the 0 or 1 that the build leaves in $v0."
+
+[[function]]
+original = "func_800D9888"
+rust = "slerp"
+traps = "float_to_int"
+allow = ["func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "Diverges when t is just above the smallest normal float: t * theta (or t * 90) is a normal float times an angle below 1, so the product is subnormal; the console flushes it to zero and the sine returns zero, the port's sine truncates the subnormal quotient and panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). Also when a component is just above the smallest normal float and a product of it is subnormal. Unknown reachability through the callers: t is the negated weight of a bone rotation entry (a constant or a script value times the list's weight, core2/1EBA250.c); no decaying weight is evident, but the weights were not all traced (findings report)."
+inputs = [
+  { name = "dst", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "q1", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, 0.5, -0.5, 1.0, -1.0, 0.4999949634075165, 0.49999499320983887, 0.49999502301216125, 0.49999505281448364, -0.4999949634075165, -0.49999499320983887, -0.49999502301216125, -0.49999505281448364] },
+  { name = "q2", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, 0.5, -0.5, 1.0, -1.0, 0.4999949634075165, 0.49999499320983887, 0.49999502301216125, 0.49999505281448364, -0.4999949634075165, -0.49999499320983887, -0.49999502301216125, -0.49999505281448364] },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, -0.0, 1.0, 0.5, 0.25, 0.75, 10000000000000.0] },
+]
+notes = "One direct caller, core2/1EBA250.c (a bone's rotation entry with a negative weight: t is the weight's magnitude, from 0 to about 1), and func_800D9AD4. The quaternions are unit quaternions there; the range is the cube of side 2, whose dot product is anywhere in -4..4 so that all three cases occur (dot above 1 - 1e-5: linear weights; between: the sine weights; below -1 + 1e-5: the 90 degree turn). The special values 0.5 and -0.5 in all four elements make a dot product of exactly 1 and -1; the neighbours of 0.49999499 (the f32 values around (1 - 1e-5) / 2) paired with 0.5 put the dot product on both sides of each threshold, to the ulp. The arccosine is only called with a dot product inside (-1, 1), where the table's domain holds. t of 1e13 puts the sine's angle out of the i32 range of turns (about 7.7e11 degrees) in every case, where the original stops; the trap is compared. The fourth component is not blended in the nearly opposite case (dst.w = q1.z)."
+
+[[function]]
+original = "func_800D9AD4"
+rust = "slerp_shortest"
+traps = "float_to_int"
+allow = ["func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "As func_800D9888: diverges when t or a component is just above the smallest normal float (the sine of a subnormal product, the flush of a product). The squared distances add one more case: a component just above the smallest normal float squares to zero on both sides, so it does not change the choice. Same reachability as func_800D9888: unknown for t (findings report); the stored rotations of two poses are not values near 1e-38."
+inputs = [
+  { name = "dst", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "q1", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, 0.5, -0.5, 1.0, -1.0, 0.4999949634075165, 0.49999499320983887, 0.49999502301216125, 0.49999505281448364, -0.4999949634075165, -0.49999499320983887, -0.49999502301216125, -0.49999505281448364] },
+  { name = "q2", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, 0.5, -0.5, 1.0, -1.0, 0.4999949634075165, 0.49999499320983887, 0.49999502301216125, 0.49999505281448364, -0.4999949634075165, -0.49999499320983887, -0.49999502301216125, -0.49999505281448364] },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, -0.0, 1.0, 0.5, 0.25, 0.75, 10000000000000.0] },
+]
+notes = "Callers: core2/1EB93C0.c (the pose blend, t the blend fraction from 0 to 1) and core2/1EBA250.c (a bone rotation entry with a negative weight, t from 0 to about 1). It calls func_800D9888 with the second quaternion or its negation, and so reaches the same three cases. The choice compares the squared distances to q2 and to -q2 with <=, so a tie keeps q2; the oracle test adds directed ties (a dot product of exactly zero, and one a rounding step from it). Ranges and special values as func_800D9888."
+
+[[function]]
+original = "func_800D9C34"
+rust = "set_identity"
+inputs = [
+  { name = "q", type = "Quaternion*", range = "any", special = [] },
+]
+notes = "No caller in the game (found by a search of the decomp, decomp dd255b2). The C writes the three zero components as the integer 0 and the fourth as the word 0x3F800000, so the result is (+0.0, +0.0, +0.0, 1.0). The image of the struct is compared whole."
+
+[[function]]
+original = "func_800D9C4C"
+rust = "is_identity"
+returns = "i32"
+inputs = [
+  { name = "q", type = "f32[4]", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "One caller, core2/1E875C0.c (two sites: a bone's rotation is turned into a matrix only if it is not the identity). The random draws almost never form (0, 0, 0, 1), so the oracle test adds directed cases (the identity, with signed zeros, and each component one ulp off). The result is the 0 or 1 that the build leaves in $v0."
+
+[[function]]
+original = "func_800D9CE8"
+rust = "to_matrix3"
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): a product of it with another component or with the scale is subnormal, which the console flushes to zero and the host keeps, and the sums that follow can then differ; an array of such components squares to zero, so the scale is infinity and the console stops on the invalid product of zero and infinity where Rust gives NaN (category A). Unreachable through the callers: the quaternions are a bone's stored rotation (a pose, the Euler conversion's table sines at least 7e-7 in magnitude when not zero), none a value that decays towards 1e-38 (findings report)."
+inputs = [
+  { name = "q", type = "f32[4]", range = [-1.0, 1.0], special = [1.0, -1.0, 0.5, -0.5, 0.7071068] },
+  { name = "mtx", type = "f32[9]", range = "any", special = [0.0] },
+]
+notes = "One caller, core2/1E875C0.c (two sites, the model's bone matrices from the pose: the quaternion is not the identity). The same formulas as func_800D965C for the upper left 3x3; the matrix array is the nine floats (row-major), all written. Ranges as func_800D965C."
+
+# --- core2/1EB2C90 (hand-written assembly, no C source) ---
+
+[[function]]
+original = "func_800D93A0"
+rust = "from_euler_degrees_yxz"
+traps = "float_to_int"
+allow = ["func_800137AC", "func_80013818"]
+b10 = "Diverges when an angle is just above the smallest normal float (about 1.2e-38): half of it is subnormal, which the console flushes to zero (the sine and cosine of zero) and the port's sine truncates the subnormal quotient and panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5); with one angle at it and the other two normal the products are normal. Latent: the angles are rotations of actors, the camera or a bone in degrees (whole degrees, interpolated or driven to a target), not values that decay towards 1e-38 (findings report)."
+inputs = [
+  { name = "dst", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, -45.0, 90.0, -90.0, 180.0, 360.0, 1546188095488.0, 1546188226560.0, 1546188357632.0] },
+]
+notes = "Callers (core2/1EA3AA0.c: the view's rotation; core2/1EB93C0.c: a pose rotation; overlays ch/newfreezy.c, uffyglow.c, spotlight.c, clockworkmouse.c, evilmumbo.c, weldarboss/fireball.c, factory/robot.c and nc/pod/dialog.c: an actor's or a camera's rotation) pass rotation angles in degrees, wrapped or not, so the range reaches +-720. The three angles are halved, then the sine and cosine of each are taken in the order x, y, z (func_800137AC returns the cosine in $f0 and the sine in $f2). The last three special values are the halves' trap boundary: 2^31 turns is 773094113280 degrees, so 1546188226560 halves onto it and traps, the neighbours do not. Nothing is stored before the last sine call, so a trap leaves the destination as it was. The destination is only written, never read."
+
+[[function]]
+original = "func_800D952C"
+rust = "from_euler_degrees_zyx"
+traps = "float_to_int"
+allow = ["func_800137AC", "func_80013818"]
+b10 = "As func_800D93A0: diverges when an angle is just above the smallest normal float (half of it is subnormal, flushed by the console; the port's sine panics on it). Latent: the angles are bone rotations from the override list (core2/1EBA250.c), set by the actors in degrees (findings report)."
+inputs = [
+  { name = "dst", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, -45.0, 90.0, -90.0, 180.0, 360.0, 1546188095488.0, 1546188226560.0, 1546188357632.0] },
+]
+notes = "One caller, core2/1EBA250.c (func_800E0CB4: the rotation entries of a bone: an entry's Euler angles are turned into a quaternion that replaces, is blended with, or is multiplied onto the bone's rotation), with the angles of a rotation entry in degrees (the entries come from overlays such as bs/firstp.c, small angles of the first-person view, and bs/kaz/torpedo.c, an actor field). The same code as func_800D93A0 with the signs of the first two components exchanged. Ranges as func_800D93A0."
+
+[[function]]
+original = "func_800D9470"
+rust = "multiply"
+b10 = "Diverges when a component is just above the smallest normal float (about 1.2e-38): a product of it with a factor below 1 is subnormal, which the console flushes to zero and the host keeps; when the other terms of the component are zero the results differ. Latent: the operands are unit quaternions made by the Euler conversion (components are table sines, at least 7e-7 in magnitude when not zero) or the bone's stored rotation, not values near 1e-38 (findings report)."
+inputs = [
+  { name = "dst", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "a", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5] },
+  { name = "b", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5] },
+]
+notes = "Callers: core2/1EBA250.c (func_800E0CB4: the bone's rotation times an entry's quaternion, with the destination equal to the first source) and overlays/ch/newfreezy.c (the same shape, twice). The original loads all eight source components into registers before the first store, so it allows the destination to be one of the sources (found in the assembly); the harness passes a separate array, and a caller of the port copies the first source. The sums run in the order of the assembly (the first three terms in order, the w component as aw*bw minus the sum of the rest)."

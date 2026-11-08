@@ -7051,3 +7051,62 @@ rust_type = "i32"
 meaning = "alpha"
 confidence = "high"
 evidence = "core2/1EC0F10.c func_800E7828; core2/1ECBCC0.c func_800F2EFC"
+
+# ---------------------------------------------------------------------------
+# bt_core::math::quaternion (wave 1b)
+# core2/1EB2EF0.c and the assembly unit core2/1EB2C90. The library passes
+# f32[4] arrays; the one function without a caller takes the TU-local struct
+# UnkStruct (three s32 and an f32, src/core2/1EB2EF0.c), which is a view of
+# this type. The port type is bt_core::math::quaternion::Quat.
+
+[[type]]
+name = "Quaternion"
+naming = "provisional"
+module = "bt_core::math"
+kind = "struct"
+size = 0x10
+origin = []
+aliases = ["src/core2/1EB2EF0.c:UnkStruct"]
+source = "decomp"
+confidence = "high"
+summary = "A rotation as a quaternion of four floats in the order (x, y, z, w): the axis scaled by the sine of half the angle, then the cosine of half the angle; the identity is (0, 0, 0, 1). The decomp passes it as f32[4] (the pose bones, the view and the bone override list); the only struct view is the TU-local UnkStruct of core2/1EB2EF0.c, whose function func_800D9C34 writes the identity through three s32 stores and an f32 word. The name is not in the decomp. Evidence: src/core2/1EB2EF0.c (the C comment says the quaternions are stored as x, y, z, w; the conversions to rotation matrices, the product and the interpolation of core2/1EB2C90.s and 1EB2EF0.c treat the fourth element as the scalar part), and its callers core2/1EB93C0.c (a pose bone is 0x28 bytes: a quaternion at +0x0, a scale, a translation), core2/1EBA250.c and core2/1E875C0.c."
+
+[[type.field]]
+offset = 0x0
+name = "x"
+c_name = "unk_0"
+c_type = "s32"
+rust_type = "f32"
+meaning = "first component of the axis part (the local view of func_800D9C34 types it s32 and writes the integer 0)"
+confidence = "high"
+evidence = "func_800D9C34 writes 0 here; func_800D965C reads it as the x of the axis; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "y"
+c_name = "unk_4"
+c_type = "s32"
+rust_type = "f32"
+meaning = "second component of the axis part"
+confidence = "high"
+evidence = "func_800D9C34, func_800D965C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "z"
+c_name = "unk_8"
+c_type = "s32"
+rust_type = "f32"
+meaning = "third component of the axis part"
+confidence = "high"
+evidence = "func_800D9C34, func_800D965C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "w"
+c_name = "unk_C"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scalar part, the cosine of half the angle; 1.0 in the identity"
+confidence = "high"
+evidence = "func_800D9C34 writes the bits of 1.0f here; func_800D9C4C tests it against 1.0; func_800D965C multiplies it into the w-products of the matrix"

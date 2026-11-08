@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 372, anonymous = 187, canonical = 165, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2494, shared = 228 }
+counts = { alias = 373, anonymous = 187, canonical = 165, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2493, shared = 228 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -900,7 +900,7 @@ local = [
   { file = "src/core2/1EB2130.c", line = 39, name = "LocalAttachment", kind = "struct", size = 0x1C, class = "private", module = "bt_game::subsystems::physics", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EB2130.c", line = 44, name = "LocalVertex", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::physics", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EB2130.c", line = 48, name = "LocalVertexList", kind = "struct", size = 0x28, class = "private", module = "bt_game::subsystems::physics", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EB2EF0.c", line = 7, name = "UnkStruct", kind = "struct", size = 0x10, class = "private", module = "bt_core::math", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EB2EF0.c", line = 7, name = "UnkStruct", kind = "struct", size = 0x10, class = "alias", of = "Quaternion", module = "bt_core::math", basis = "types.toml" },
   { file = "src/core2/1EB3750.c", line = 312, name = "BitFieldBuffer", kind = "struct", class = "canonical", of = "BitFieldBuffer", module = "bt_game::subsystems::progress", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EB52C0.c", line = 10, name = "unkfunc_800DB9FC_inner", kind = "struct", size = 0x8, class = "shared", group = "1EB52C0.c:unkfunc_800DB9FC_inner", module = "bt_render::model", basis = "same layout in 6 TUs" },
   { file = "src/core2/1EB52C0.c", line = 16, name = "unkfunc_800DB9FC", kind = "struct", size = 0x54, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },
