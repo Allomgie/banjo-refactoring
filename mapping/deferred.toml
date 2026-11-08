@@ -78,3 +78,13 @@ waits_for_step = ["wave 1c: record as replaced by the rumble commands that bt_pl
 where = "libultra (__osMotorAccess, osMotorInit, osPfsInit, threads) and bt_platform (func_80016934 SI lock, func_80016928, func_80014F64 VI events, func_8001DCB0)"
 wave = 1
 reason = "Motor access, its thread and its start-up; in the port they become a rumble backend and a per-frame tick (mapping rust_notes); the interface is decided as D-19 (pilot P2, 2026-11-04; 2026-11-06)."
+
+[[deferred]]
+module = "bt_render::camera"
+tu = "core2/1ECBCC0.c"
+functions = ["func_800F2984"]
+waits_for = []
+waits_for_step = ["bt_render::camera and the renderer's LookAt light struct"]
+where = "core1/1E2B7B0.c func_80013C80 is the only caller: it builds the matrix, converts it with guMtxF2L and sends the two lights (bt_render)"
+wave = 1
+reason = "The look-at matrix also fills the reflection-mapping LookAt struct (two lights with the direction scaled to 127), a display-list structure of the renderer. The mapping gives the function to bt_render::camera. Its callees (func_800EFB24, func_800EF368, func_800EE97C, func_800EF2A0, func_800EEAA4 in bt_core::math::vec3 and func_800F274C in bt_core::math::matrix) are ported."

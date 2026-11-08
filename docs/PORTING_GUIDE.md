@@ -353,6 +353,13 @@ instead.
 
 ### 6.7 Merging and simplifying
 
+The aim of these rules is natural, readable code (author, 2026-11-08). Merge,
+split or simplify where that makes the code read more naturally, not by the
+rule alone. Example: the colour copies and the colour comparison of
+`core2/1ECBCC0.c` compute what `copy_int` and `equal_int` of
+`bt_core::math::vec3` compute, but they stay functions of
+`bt_core::math::color` on the colour types, because the values are colours.
+
 - **Duplicates are merged** (author, 2026-11-06). Two or more original
   functions with the same computation, in one TU or in several, become one
   Rust function, in the module where the computation belongs (usually the

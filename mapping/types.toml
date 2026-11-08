@@ -6856,3 +6856,198 @@ rust_type = "f32"
 meaning = "second component (offset 4): the cosine of the angle in func_800F22B4, the second axis in the cross product"
 confidence = "high"
 evidence = "core2/1ECBB80.c func_800F2290, func_800F22B4; compared against the original in the runner"
+
+# bt_core::math::matrix (core2/1ECBCC0.c): the existing entry `Matrix4F` is the
+# type of the module's 4x4 matrices, as `bt_core::math::matrix::Mat4` (a struct
+# with `rows: [[f32; 4]; 4]`, the C's m[i][j]; the entry's field "elements" is
+# `rows`). No new entry.
+
+# ---------------------------------------------------------------------------
+# bt_core::math::color (core2/1ECBCC0.c, the original's ml_mtx_color). The
+# original has no colour type: the 20 functions take u8 pointers and s32[3],
+# s32[4] arrays (declared u32[4] at one caller). The port names the four
+# shapes, with named channels; none of them is a vector (R-5.4).
+
+[[type]]
+name = "Rgb8"
+module = "bt_core::math"
+kind = "struct"
+size = 0x3
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "A colour of three bytes (red, green, blue). The decomp has no struct for it: the colour functions of src/core2/1ECBCC0.c take it as u8 * or u8[3] (copy, widening to ints, scaling, the blend, and the narrowing from an int colour), and the callers pass colour fields of actors and render data (overlays/ch/boiler/id.c, ch/powerhutwity.c, ch/coderoombits.c, ch/starspinner/ctrl.c, core2/1ED9D70.c). Three bytes at +0, +1 and +2, no padding."
+fields_note = "Three bytes in the order red, green, blue."
+
+[[type.field]]
+offset = 0x0
+name = "r"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "red"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EA0, func_800F2FD0, func_800F3320; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "g"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "green"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EA0, func_800F2FD0, func_800F3320; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "b"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "blue"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EA0, func_800F2FD0, func_800F3320; compared against the original in the runner"
+
+[[type]]
+name = "Rgba8"
+module = "bt_core::math"
+kind = "struct"
+size = 0x4
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "A colour of four bytes (red, green, blue, alpha). The decomp has no struct for it: func_800F2EBC, func_800F2F3C and func_800F31FC of src/core2/1ECBCC0.c take it as u8 *, and the callers pass actor tints and the prim colour argument of the render-state cache (core2/1EC0F10.c func_800E7828, overlays/su/baddie/fade.c, core2/1EE1510.c). Four bytes at +0 to +3."
+fields_note = "Four bytes in the order red, green, blue, alpha."
+
+[[type.field]]
+offset = 0x0
+name = "r"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "red"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EBC, func_800F31FC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "g"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "green"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EBC, func_800F31FC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "b"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "blue"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EBC, func_800F31FC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3
+name = "a"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "alpha"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2EBC, func_800F31FC; compared against the original in the runner"
+
+[[type]]
+name = "IntRgb"
+module = "bt_core::math"
+kind = "struct"
+size = 0xC
+origin = []
+source = "local-matches"
+confidence = "medium"
+summary = "A colour of three 32-bit integer channels (red, green, blue): the working form of a colour that is blended, scaled or compared before it is narrowed to bytes. The game keeps 0 to 255 in it, but a blend or a scaled colour can leave that range. The decomp has no struct for it: src/core2/1ECBCC0.c takes it as s32 * or s32[3] (copy, widening from bytes, the scale, the blend, the clamp to bytes, the equality), and the callers are the light and fader overlays (overlays/ch/light/fader.c, ch/factory/light.c, ch/starspinner/ctrl.c), the vertex colours of a triangle (core2/1E7B250.c, core2/1EDDC40.c, overlays/bs/firstp.c) and the sprite renderer's current colours (core2/1EBB4F0.c). Not IntVec3: the values are colours, not positions. The use of the three vertex colours is read from the callers; the channel meaning of the light colours is not checked in every caller (overlays/ch/light/fader.c declares f32 * for the same words)."
+fields_note = "Three i32 at +0, +4 and +8 in the order red, green, blue."
+
+[[type.field]]
+offset = 0x0
+name = "r"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "red"
+confidence = "medium"
+evidence = "core2/1ECBCC0.c func_800F2EE0 (widened from the red byte), func_800F35AC (clamped to the red byte); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "g"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "green"
+confidence = "medium"
+evidence = "core2/1ECBCC0.c func_800F2EE0, func_800F35AC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "b"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "blue"
+confidence = "medium"
+evidence = "core2/1ECBCC0.c func_800F2EE0, func_800F35AC; compared against the original in the runner"
+
+[[type]]
+name = "IntRgba"
+module = "bt_core::math"
+kind = "struct"
+size = 0x10
+origin = []
+source = "local-matches"
+confidence = "medium"
+summary = "A colour of four 32-bit integer channels (red, green, blue, alpha). The decomp has no struct for it: src/core2/1ECBCC0.c takes it as s32[4] (copy, widening from bytes, the clamp to bytes, the equality), declared u32[4] by its one caller, the render-state cache of core2/1EC0F10.c, where it is the cached prim colour (RenderState.prim_color) that func_800E7828 compares with a new colour before it emits the GBI command."
+fields_note = "Four i32 at +0, +4, +8 and +12 in the order red, green, blue, alpha."
+
+[[type.field]]
+offset = 0x0
+name = "r"
+c_name = "prim_color[0]"
+c_type = "u32"
+rust_type = "i32"
+meaning = "red"
+confidence = "high"
+evidence = "core2/1EC0F10.c func_800E7828 (gDPSetPrimColor takes the four words in this order); core2/1ECBCC0.c func_800F2EFC"
+
+[[type.field]]
+offset = 0x4
+name = "g"
+c_name = "prim_color[1]"
+c_type = "u32"
+rust_type = "i32"
+meaning = "green"
+confidence = "high"
+evidence = "core2/1EC0F10.c func_800E7828; core2/1ECBCC0.c func_800F2EFC"
+
+[[type.field]]
+offset = 0x8
+name = "b"
+c_name = "prim_color[2]"
+c_type = "u32"
+rust_type = "i32"
+meaning = "blue"
+confidence = "high"
+evidence = "core2/1EC0F10.c func_800E7828; core2/1ECBCC0.c func_800F2EFC"
+
+[[type.field]]
+offset = 0xC
+name = "a"
+c_name = "prim_color[3]"
+c_type = "u32"
+rust_type = "i32"
+meaning = "alpha"
+confidence = "high"
+evidence = "core2/1EC0F10.c func_800E7828; core2/1ECBCC0.c func_800F2EFC"

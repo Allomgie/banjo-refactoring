@@ -20,8 +20,16 @@
 //! intersections, a cone test) and the vectors of two components ([`vec2`]:
 //! cross product, unit vector from an angle, length and its octagonal
 //! approximation, difference, perpendicular).
+//!
+//! The matrices ([`matrix`]: the 4×4 transforms of points, directions and
+//! 4-vectors, the rotation about an axis, scale, translation and identity
+//! matrices, the product, the copy and the Euler angles) and the colours
+//! ([`color`]: RGB and RGBA colours as bytes and as `i32` channels, with the
+//! copies, conversions, scaling, clamping, blends and comparisons) come from
+//! the two halves of the TU `core2/1ECBCC0.c`.
 
 pub mod angle;
+pub mod color;
 pub mod float;
 pub mod geometry;
 pub mod matrix;

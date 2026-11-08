@@ -1,0 +1,190 @@
+# Harness specification for bt_core::math::matrix (docs/VERIFICATION.md §4).
+#
+# The 11 matrix functions of core2/1ECBCC0.c (the original's ml_mtx_color):
+# transforms of points, directions and 4-vectors, the axis-angle rotation,
+# scale, translation and identity matrices, the product, the copy and the
+# Euler angles. func_800F2984 (the look-at matrix with the reflection LookAt
+# struct) is not here: the mapping gives it to bt_render::camera. The 20
+# colour functions of the TU are in color.toml. Ranges and special values come
+# from the decompiled C and its callers (R-7.3); no ROM data is written here
+# (R-1.1).
+#
+# Arrays. A matrix is `f32[16]`, 16 floats in the order of the C's
+# `f32[4][4]` (row-major: element [i][j] at index 4 * i + j), which the port
+# holds as `Mat4 { rows }`. Some C signatures take `u8 *` for what is a float
+# matrix or vector (func_800F2454, func_800F24D0, func_800F2C1C), and the
+# vector arguments of the transforms are `s32` parameters that hold a pointer
+# (the `in` of func_800F23D0, func_800F2454 and func_800F24D0); the
+# specification types them for what they are. The runner places every array in
+# its test arena and compares it after the call, also when the call traps.
+# Matrix elements range over +-1000 (rotation matrices have elements in
+# +-1, the projection of func_800E4640 and the skeleton bone matrices carry
+# translations of the map's size), vectors over +-1e5. Each array has the
+# special values 0, -0, 1 and -1 in all its elements, and the generator draws
+# them per element in one of four random draws, so mixed arrays occur.
+#
+# Aliasing. The callers pass the same array as source and destination:
+# func_800F23D0 with `out == in` (two call sites) and func_800F27D4 with
+# `out == b` (core2/1E7F6A0.c). The C reads the whole input vector into a
+# local first (func_800F23D0) and computes the whole product into a local
+# before it copies (func_800F27D4), so the result is the same as for
+# separate arrays. The runner passes separate arrays, and the port cannot
+# take one array as `&mut` and `&` (the vec3 report has the same case); a
+# caller of the port copies the source first. Recorded as [A] in the report.
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu").
+# `allow` adds what lies outside it, on both sides: func_800EE7F8 (the
+# vector copy of core2/1EC8070.c), func_800EF2A0 (the normalisation) with
+# `sqrtf`, the sine unit of core1/1E2B200 (func_800137F4 returns the sine and
+# leaves the pair in two global words that func_80013788 reads, with the
+# shared routine func_80013818), the cosine, arcsine and arccosine
+# (func_800138BC holds the label func_800138D0, I13; func_80013AAC and
+# func_80013A7C share func_80013ABC) and `mlAbsF`. The sine table and the
+# arcsine index are ROM content (D-18): the oracle test installs them into
+# the port before the first case (port_tests::trig::install_tables).
+#
+# State. The sine functions write the pair of words at D_8003CC90 and
+# D_8003CC94 as a side effect. They are not state words here, for the reason
+# vec3.toml gives: the TU has no global of its own, the port has no such
+# words, and the only reader (func_800F254C) reads the pair straight after
+# the call that wrote it. The pair is what trig.toml compares.
+#
+# Float-to-int traps (R-4.5b): func_800F254C turns its angle into a number of
+# turns, which traps for an angle beyond about 7.7e11 degrees; the Euler
+# angles end in the arcsine, whose scaled argument traps (and whose table
+# lookup panics outside the table). The Rust side panics there.
+#
+# B-10: the special values just above the smallest normal float stay on
+# where the oracle shows no divergence (func_800F23D0, func_800F24D0,
+# func_800F27D4, func_800F2D34: 0 of about 1,100 cases differ, although a
+# product with a subnormal result would differ in principle). They are
+# switched off, with the reason, in func_800F2454 (1 of 1,100 cases differ),
+# func_800F254C (933 of 2,400) and func_800F2C1C (136 of 548).
+
+module = "bt_core::math::matrix"
+tu = "core2/1ECBCC0.c"
+# Confirmed `pure` (R-6.5): the TU defines no global and no function writes
+# memory other than through its arguments; the sine unit it calls leaves a
+# scratch pair that nothing reads afterwards (see State above).
+verification = "pure"
+# The functions call only each other and the callees named in `allow`.
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800F23D0"
+rust = "transform_point_row_vector"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [] },
+  { name = "in", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Point times matrix with the translation row added: out[i] = ((in0 * m[0][i] + in1 * m[1][i]) + in2 * m[2][i]) + m[3][i]. `in` is an s32 parameter that holds a pointer to the vector. Callers: the shadow projection (core2/1E7F6A0.c, also with out == in), the bone and view transforms (core2/1E875C0.c, core2/1E9E480.c, core2/1E95F80.c) and the overlays; see Aliasing above."
+
+[[function]]
+original = "func_800F2454"
+rust = "transform_direction_row_vector"
+allow = ["func_800EE7F8"]
+b10 = "a product of an operand just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it, so a sum with it differs (B-10, docs/DEVIATIONS.md section 5). The callers pass rotation, bone, view and projection matrices and positions of the game; none has an element or coordinate near 1e-38 without being zero."
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [] },
+  { name = "in", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Direction times the 3x3 part: out[i] = (in0 * m[0][i] + in1 * m[1][i]) + in2 * m[2][i]. The decompiled loop walks the matrix with byte offsets 0, 0x10 and 0x20 from a column. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800F24D0"
+rust = "transform_direction_column_vector"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [] },
+  { name = "in", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Direction times the transpose of the 3x3 part: out[i] = (in0 * m[i][0] + in1 * m[i][1]) + in2 * m[i][2]. Callers: core2/1EE8860.c, twice."
+
+[[function]]
+original = "func_800F254C"
+rust = "set_rotation_axis_angle"
+allow = ["func_800137F4", "func_80013788", "func_80013818", "func_800EF2A0", "sqrtf"]
+traps = "float_to_int"
+b10 = "the squared length of the axis, the normalised components and the products with the sine and cosine are subnormal for operands just above the smallest normal float; the console flushes them to zero, the host keeps them (B-10, docs/DEVIATIONS.md section 5). The one caller passes the cross product of two unit vectors and a fixed angle; the cross product of nearly parallel vectors could be tiny, but not near 1e-38 without being zero."
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "axis", type = "f32[3]", range = [-10.0, 10.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "angle", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 66.42182, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Normalises the axis in place (a zero axis stays zero), then fills the matrix from the sine and cosine of the angle in degrees. The only caller (core2/1E7F6A0.c, the shadow tilt) passes the cross product of two unit vectors and the arccosine of 0.4. The identity fill clears the fourth row and column, so the old contents of the matrix do not matter. The angle specials include the limit of the trap: the trap leaves the matrix alone and the axis normalised (the normalisation runs first)."
+
+[[function]]
+original = "func_800F26B0"
+rust = "set_scale"
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-1000.0, 1000.0], special = [] },
+  { name = "sx", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { name = "sy", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+  { name = "sz", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0, 0.5] },
+]
+notes = "Identity with the diagonal replaced; m[3][3] is stored 1 again. Only caller: the sprite renderer (core2/1EBB4F0.c), with sx and sy from sprite sizes and sz = 1."
+
+[[function]]
+original = "func_800F2704"
+rust = "set_translation"
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-1000.0, 1000.0], special = [] },
+  { name = "x", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Declared `int` and has no return statement; the value in $v0 is whatever func_800F274C leaves, which the oracle does not compare. Nothing could read it: there is no caller in the game (decomp dd255b2). The C calls func_800F274C without an argument (needed for the match): $a0 still holds the matrix, so the call is the identity fill of mtx."
+
+[[function]]
+original = "func_800F274C"
+rust = "set_identity"
+inputs = [
+  { name = "mf", type = "f32[16]", range = [-1000.0, 1000.0], special = [] },
+]
+notes = "Declared `s32` with no return statement; the two callers (core2/1E7F6A0.c, core2/1EA3AA0.c) ignore the value, so the oracle does not compare $v0. The C loop stores the int 1 or 0 converted to float."
+
+[[function]]
+original = "func_800F27D4"
+rust = "multiply"
+inputs = [
+  { name = "a", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "b", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "out", type = "f32[16]", range = [-1000.0, 1000.0], special = [] },
+]
+notes = "out = a * b with each element accumulated from 0.0 over k = 0..3 in single precision, then all copied out; see Aliasing above (the only caller, core2/1E7F6A0.c, passes out == b)."
+
+[[function]]
+original = "func_800F293C"
+rust = "copy"
+inputs = [
+  { name = "dst", type = "f32[16]", range = [-1000.0, 1000.0], special = [] },
+  { name = "src", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The C types the matrices as an array of four structs of four floats (R_F293C); it copies the floats one by one. Callers: core2/1E875C0.c and core2/1EB5E70.c."
+
+[[function]]
+original = "func_800F2C1C"
+rust = "euler_angles_degrees"
+allow = ["mlAbsF", "func_800138BC", "func_80013AAC", "func_80013A7C", "func_80013ABC"]
+traps = "float_to_int"
+b10 = "the products of the matrix elements with the reciprocal of the cosine, and the arcsine of a tiny argument, are subnormal for operands just above the smallest normal float; the console flushes them to zero or to -0.0, the host keeps them (B-10, docs/DEVIATIONS.md section 5, as in trig.toml). The callers pass the rotation matrices of skeleton bones and of pieces, whose elements are 0 or of the size of table values."
+inputs = [
+  { name = "mtx", type = "f32[16]", range = [-0.7, 0.7], special = [0.0, -0.0] },
+  { name = "out", type = "f32[3]", range = [-1.0e5, 1.0e5], special = [] },
+]
+notes = "Euler angles in degrees from the elements [2][1], [2][0], [0][1] and [0][0]. The three callers (overlays/ch/exploder.c, newfreezy.c, skeletonexplode.c) pass the rotation matrices of skeleton bones and of the piece's own matrix, whose elements lie in +-1 up to rounding. The random elements stay within +-0.7 so that the quotients m[2][0] / cos and m[0][1] / cos stay inside the arcsine's table: beyond about 1.0000076 the original reads past the index table (a garbage angle) where the port panics (trig.toml, DEVIATIONS section 1), which the oracle cannot compare. The gimbal-lock branch (1 - |m[2][1]| <= 1e-5) and the rotation matrices of known angles are in the grid of the oracle test (euler_angles_of_rotation_matrices_match_the_original), since the uniform special values cannot make m[2][1] = +-1 next to small other elements."
+
+[[function]]
+original = "func_800F2D34"
+rust = "transform_vec4"
+inputs = [
+  { name = "mat", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "out", type = "f32[4]", range = [-1.0e5, 1.0e5], special = [] },
+  { name = "in", type = "f32[4]", range = [-1.0e5, 1.0e5], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Row vector times matrix: out[j] = ((in0 * m[0][j] + in1 * m[1][j]) + in2 * m[2][j]) + in3 * m[3][j]. The C copies `in` first (needed for the match) and has an unused pad word. Only caller: core2/1EBCFC0.c (func_800E46A4, the current projection matrix)."

@@ -1,0 +1,253 @@
+# Harness specification for bt_core::math::color (docs/VERIFICATION.md §4).
+#
+# The 20 colour functions of core2/1ECBCC0.c (the original's ml_mtx_color):
+# copies and conversions between the byte and the int forms of RGB and RGBA
+# colours, scaling, the clamp to 0..255, the one-step and timed linear
+# interpolations with their "reached the end" result, and the comparisons.
+# The 11 matrix functions of the TU are in matrix.toml, and func_800F2984
+# (the look-at matrix) belongs to bt_render::camera. Ranges and special
+# values come from the decompiled C and its callers (R-7.3); no ROM data is
+# written here (R-1.1).
+#
+# Arrays. The functions take their colours by pointer: `u8[3]` and `u8[4]`
+# for the byte colours, `i32[3]` and `i32[4]` for the int colours (the
+# prim colour of core2/1EC0F10.c is declared `u32[4]` for func_800F371C and
+# `s32[4]` for func_800F2E7C; the words are the same). The port holds them as
+# small structs with named channels (Rgb8, Rgba8, IntRgb, IntRgba). Some C
+# signatures take `u8 *` or declare `s32` parameters for what is a pointer
+# (func_800F32D4's dst, from and to, the `s32 dst` of func_800F3214's caller):
+# the specification types them for what they are. The runner places every
+# array in its test arena and compares it after the call, also when the call
+# traps. Every colour array has the special values of its type in all its
+# elements, and the generator draws them per element in one of the random
+# draws, so mixed colours occur.
+#
+# Return values. func_800F2EE0, func_800F2EFC, func_800F2F60, func_800F31DC,
+# func_800F31EC and func_800F31FC are declared `s32` (or have an implicit
+# `int` type) and end without a return statement; no caller reads the value
+# (the oracle does not compare $v0). func_800F36D4 also lacks a return on the
+# unequal paths, but its callers read the value, and the oracle compares $v0
+# for it (a spec `returns`).
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu");
+# func_800F32D4 calls func_800F3214. Nothing outside the TU is called.
+#
+# Float-to-int traps (R-4.5b): the interpolations and the scaling convert a
+# float to an int; the console stops the game for a value outside the i32
+# range or a subnormal one. The Rust side panics there.
+#
+# B-10: see the `b10` fields.
+
+module = "bt_core::math::color"
+tu = "core2/1ECBCC0.c"
+# Confirmed `pure` (R-6.5): the TU defines no global, and none of these
+# functions reads or writes memory other than through its arguments.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "func_800F2E60"
+rust = "copy_int_rgb"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "src", type = "i32[3]", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+]
+notes = "Copy of an int RGB colour; the words are moved, no arithmetic. Callers: the light and fader overlays (overlays/ch/light/fader.c, ch/factory/light.c, ch/starspinner/ctrl.c, ch/hot/waterpoolbits.c). Same computation as vec3's func_800EE830."
+
+[[function]]
+original = "func_800F2E7C"
+rust = "copy_int_rgba"
+inputs = [
+  { name = "dst", type = "i32[4]", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "src", type = "i32[4]", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+]
+notes = "Copy of an int RGBA colour (the prim colour); declared `u32[4]` by its only caller, core2/1EC0F10.c."
+
+[[function]]
+original = "func_800F2EA0"
+rust = "copy_rgb8"
+inputs = [
+  { name = "dst", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "src", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+]
+notes = "Copy of a byte RGB colour. Implicit `int` type without a return; the callers (core2/1E93440.c, overlays/ch/coderoombits.c, ch/newshovel.c) ignore the value."
+
+[[function]]
+original = "func_800F2EBC"
+rust = "copy_rgba8"
+inputs = [
+  { name = "dst", type = "u8[4]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "src", type = "u8[4]", range = "any", special = [0, 1, 127, 128, 255] },
+]
+notes = "Copy of a byte RGBA colour. Callers: core2/1E8F430.c, core2/1E93440.c."
+
+[[function]]
+original = "func_800F2EE0"
+rust = "rgb8_to_int_rgb"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "src", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+]
+notes = "Widens a byte RGB colour to an int RGB colour (zero-extended). Callers: core2/1EA1DA0.c, overlays/su/baddie/fade.c."
+
+[[function]]
+original = "func_800F2EFC"
+rust = "rgba8_to_int_rgba"
+inputs = [
+  { name = "dst", type = "i32[4]", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "src", type = "u8[4]", range = "any", special = [0, 1, 127, 128, 255] },
+]
+notes = "Widens a byte RGBA colour to an int RGBA colour. Callers: core2/1EC0F10.c, overlays/su/baddie/fade.c."
+
+[[function]]
+original = "func_800F2F20"
+rust = "int_rgb_to_rgb8"
+inputs = [
+  { name = "dst", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "src", type = "i32[3]", range = "any", special = [0, 1, -1, 255, 256, 257, -255, -256, 2147483647, -2147483648] },
+]
+notes = "Narrows an int RGB colour to bytes: the low eight bits of each component, with no clamp. Callers: core2/1ED9D70.c, overlays/su/baddie/fade.c."
+
+[[function]]
+original = "func_800F2F3C"
+rust = "int_rgba_to_rgba8"
+inputs = [
+  { name = "dst", type = "u8[4]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "src", type = "i32[4]", range = "any", special = [0, 1, -1, 255, 256, 257, -255, -256, 2147483647, -2147483648] },
+]
+notes = "Narrows an int RGBA colour to bytes (low eight bits). Only caller: overlays/su/baddie/fade.c."
+
+[[function]]
+original = "func_800F2F60"
+rust = "scale_int_rgb"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [] },
+  { name = "src", type = "i32[3]", range = [-1000, 1000], special = [0, 1, -1, 255, -255, 2147483647, -2147483648] },
+  { name = "scale", type = "f32", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.3, 0.8, 1.25] },
+]
+notes = "Each component is converted to float, multiplied by the scale and truncated to an int. The callers (overlays/ch/volcanobits.c, anglerboss.c, fire/fx.c, flamer.c, light/fader.c) scale colours of 0..255 by a factor in 0..1.25 (random in 0.8..1, a fade); the wider range and the extreme specials reach the conversion trap (2147483647 as a float is 2^31). Declared `s32` without a return statement; no caller reads the value."
+
+[[function]]
+original = "func_800F2FD0"
+rust = "scale_rgb8"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "u8[3]", range = "any", special = [] },
+  { name = "src", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "scale", type = "f32", range = [-4.0, 4.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 0.3, 0.8, 1.25, 8.0e6, 8.5e6, 1.7e7, 1.0e10, -8.0e6, -1.0e7] },
+]
+notes = "Each component is converted to float, multiplied by the scale and truncated to an int, then stored as a byte through IDO's conversion to unsigned: a negative product stores 255, a product of 256 or more keeps its low eight bits (the first draft wrapped the negative ones; the oracle found it). The callers (overlays/ch/boiler/id.c, powerhutwity.c, starspinner/ctrl.c) pass a pulse or progress in 0..1."
+
+[[function]]
+original = "func_800F31DC"
+rust = "set_int_rgb"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [] },
+  { name = "r", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "g", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+  { name = "b", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647, -2147483648] },
+]
+notes = "Stores the three components unchanged. Only caller: core2/1EBB4F0.c (the current prim and env colour of the sprite renderer)."
+
+[[function]]
+original = "func_800F31EC"
+rust = "set_rgb8"
+inputs = [
+  { name = "dst", type = "u8[3]", range = "any", special = [] },
+  { name = "r", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 257, -255, 2147483647, -2147483648] },
+  { name = "g", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 257, -255, 2147483647, -2147483648] },
+  { name = "b", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 257, -255, 2147483647, -2147483648] },
+]
+notes = "Stores the low eight bits of each int. Callers: core2/1E93440.c and core2/1ED9D70.c, with components of 0..255."
+
+[[function]]
+original = "func_800F31FC"
+rust = "set_rgba8"
+inputs = [
+  { name = "dst", type = "u8[4]", range = "any", special = [] },
+  { name = "r", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647] },
+  { name = "g", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647] },
+  { name = "b", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647] },
+  { name = "a", type = "i32", range = "any", special = [0, 1, -1, 255, 256, 2147483647] },
+]
+notes = "Stores the low eight bits of each int. Callers: core2/1E93440.c and core2/1EE1510.c."
+
+[[function]]
+original = "func_800F3214"
+rust = "lerp_int_rgb"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [] },
+  { name = "from", type = "i32[3]", range = [-1000, 1000], special = [0, 1, -1, 255, 2147483647, -2147483648] },
+  { name = "to", type = "i32[3]", range = [-1000, 1000], special = [0, 1, -1, 255, 2147483647, -2147483648] },
+  { name = "t", type = "f32", range = [-2.0, 3.0], special = [0.0, -0.0, 1.0, 0.5, 0.25, 0.75, 0.99999994, 1.0000001, 2.0, 8.0e6, -8.0e6, 1.0e7, -1.0e10] },
+]
+returns = "i32"
+notes = "from + (to - from) * t per component, in single precision (the integer difference wraps), truncated to an int; the result is whether t is exactly 1. Sixteen TUs call it with colours of 0..255 and a blend in 0..1. The extreme specials reach the conversion trap."
+
+[[function]]
+original = "func_800F32D4"
+rust = "lerp_int_rgb_over_time"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any", special = [] },
+  { name = "from", type = "i32[3]", range = [-1000, 1000], special = [0, 1, -1, 255, 2147483647, -2147483648] },
+  { name = "to", type = "i32[3]", range = [-1000, 1000], special = [0, 1, -1, 255, 2147483647, -2147483648] },
+  { name = "elapsed", type = "f32", range = [-10.0, 100.0], special = [0.0, -0.0, 1.0, 0.5, 2.0, 10.0] },
+  { name = "duration", type = "f32", range = [0.01, 100.0], special = [1.0, 0.5, 2.0, 10.0] },
+]
+returns = "i32"
+notes = "t = elapsed / duration, capped at 1 from above (a negative t is passed on), then func_800F3214. The duration stays above zero: 0 / 0 is an invalid operation that traps on the console, x / 0 is infinity (capped to 1). The declaration types dst, from and to as `s32` for what are pointers. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800F3320"
+rust = "lerp_rgb8"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "u8[3]", range = "any", special = [] },
+  { name = "from", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "to", type = "u8[3]", range = "any", special = [0, 1, 127, 128, 255] },
+  { name = "t", type = "f32", range = [-2.0, 3.0], special = [0.0, -0.0, 1.0, 0.5, 0.25, 0.75, 0.99999994, 1.0000001, 2.0, -8.0e6, -1.0e7, 1.0e10, -1.0e10] },
+]
+returns = "i32"
+notes = "t is capped at 1 from above first (a negative t is passed on, so a component can leave 0..255 and wrap in the byte store); (to - from) * t + from per component, truncated; the result is whether the capped t is exactly 1. Callers: overlays/ch/boiler/id.c, coderoombits.c, powerhutwity.c."
+
+[[function]]
+original = "func_800F35AC"
+rust = "clamp_int_rgb_to_rgb8"
+inputs = [
+  { name = "dst", type = "u8[3]", range = "any", special = [] },
+  { name = "src", type = "i32[3]", range = [-400, 400], special = [0, 1, -1, 255, 256, 257, -255, 2147483647, -2147483648] },
+]
+notes = "Each component below 0 becomes 0, 256 and above becomes 255, the rest is kept. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800F362C"
+rust = "clamp_int_rgba_to_rgba8"
+inputs = [
+  { name = "dst", type = "u8[4]", range = "any", special = [] },
+  { name = "src", type = "i32[4]", range = [-400, 400], special = [0, 1, -1, 255, 256, 257, -255, 2147483647, -2147483648] },
+]
+notes = "As func_800F35AC for four components. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800F36D4"
+rust = "int_rgb_equal"
+returns = "i32"
+inputs = [
+  { name = "a", type = "i32[3]", range = [-2, 2], special = [0, 1, -1, 255, 2147483647, -2147483648] },
+  { name = "b", type = "i32[3]", range = [-2, 2], special = [0, 1, -1, 255, 2147483647, -2147483648] },
+]
+notes = "No return statement when the first or the second component differs in the C; the oracle compares the result register in those cases. The small range makes the partial equalities frequent. Callers: core2/1E7B250.c, core2/1EDDC40.c, overlays/bs/firstp.c (the vertex colours of a triangle; two calls, the first vertex against the others)."
+
+[[function]]
+original = "func_800F371C"
+rust = "int_rgba_equal"
+returns = "i32"
+inputs = [
+  { name = "a", type = "u32[4]", range = [0, 2], special = [0, 1, 255, 2147483648, 4294967295] },
+  { name = "b", type = "u32[4]", range = [0, 2], special = [0, 1, 255, 2147483648, 4294967295] },
+]
+notes = "Equality of four words, compared as u32. Only caller: core2/1EC0F10.c (the cached prim colour against the colour about to be set). The small range makes the partial equalities frequent."
