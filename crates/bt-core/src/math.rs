@@ -52,6 +52,15 @@
 //! ([`spline_path`]: the evaluator of a path, position and direction angles at
 //! a parameter, lengths and distances along a path, the parameter of a point,
 //! the loop point).
+//!
+//! The helpers from nine translation units that the camera, collision and
+//! world code share: the motion towards a target ([`motion`]: the
+//! trapezoidal motion profile, the damped spring, and the angular, scalar and
+//! 2D approach built on them) and small spatial helpers ([`spatial`]: the
+//! look-at rotation, a point behind a position, point-to-line and
+//! sphere-to-segment tests, the farthest box corner along a direction, the
+//! rounding-down division of integer bounds, the crossing of a segment with a
+//! plane, the zeroing of a vector).
 
 pub mod angle;
 pub mod color;
@@ -60,9 +69,11 @@ pub mod float;
 pub mod geometry;
 pub mod matrix;
 pub mod matrix_stack;
+pub mod motion;
 pub mod quaternion;
 pub mod rng;
 pub mod scalar;
+pub mod spatial;
 pub mod spline;
 pub mod spline_path;
 pub mod trig;

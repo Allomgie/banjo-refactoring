@@ -1,0 +1,157 @@
+# Harness specification for bt_core::math::spatial (docs/VERIFICATION.md §4).
+#
+# Eight functions of six TUs of the decomp: the look-at rotation
+# func_800A516C (core2/1E7E9A0.c), the point behind a position func_800A5430
+# (core2/1E7EC10.c), the point-to-line and sphere-to-segment tests
+# func_800AADEC and func_800AAEF4 (core2/1E83B90.c), the farthest box corner
+# and the rounding-down division of integer bounds func_800E36D0 and
+# func_800E37E8 (core2/1EBCFC0.c), the segment-plane crossing func_801115C8
+# (core2/1EE9AB0.c) and the vector clear func_80115F98 (core2/1EEF790.c).
+# Ranges and special values come from the decompiled C and its callers (R-7.3):
+# core2/1EAF950.c, 1EE9AB0.c and the overlays bs/rest, ch/clockworkmouse,
+# ch/handcart and others (positions of actors and cameras), core2/1EC3810.c
+# (a model's bounding sphere against a segment), core2/1EED8E0.c (the map's
+# bounding box, the camera position and direction) and core2/1E97EF0.c (the map
+# bounds and the cell size). No ROM data is written here (R-1.1).
+#
+# The module has no state. Callees (R-7.4): the code outside the TU runs for
+# real on both sides, named per function in `allow`: the vector helpers of
+# core2/1EC8070.c, sqrtf of libultra, the angle function func_800F18FC with the
+# trig helpers of core1/1E2B200 (func_80013B70 holds the entry label
+# func_80013B7C, func_800136D0 the label func_800136E4: the runner's `allow`
+# takes functions with a size, I13, so the specification names the holders), and
+# the sine unit of func_800EF4E4. The angle and sine functions need the sine
+# table and the arcsine index (ROM content, D-18): the oracle test installs
+# them from the build before the first case (port_tests::trig::install_tables).
+#
+# Arrays. A vector is f32[3] (i32[3] for the integer bounds). Types that the C
+# declares differently, and the port reads as it uses them:
+#  - func_800A5430 declares its angle pair `s32 angles[2]`, its base vector an
+#    `s32` (volatile) and its destination an `unsigned int`; the code passes the
+#    two angle words unchanged to func_800EF4E4 (an f32 function, whose first
+#    argument is a pointer, so the words reach it in the registers it reads its
+#    angles from) and the other two as pointers to vectors. The specification
+#    declares f32[2], f32[3] and f32[3].
+#  - func_800AAEF4 is called with `s32 *` for the segment ends
+#    (core2/1EC3810.c); they are f32 vectors.
+#  - func_800E37E8 and func_80115F98 are K&R functions of the implicit type
+#    int without a return: no value is compared. func_80115F98 returns whatever
+#    $v0 held.
+# Float-to-int traps (R-4.5b): the angle and sine helpers truncate, and so does
+# func_800E36D0; the specials put the inputs beyond the range where the C stops
+# the game, and the traps are compared. Integer division by zero and
+# INT_MIN / -1 stop the game in func_800E37E8 (break 7, break 6) and the port
+# panics, but the harness cannot compare the two (it compares the text of the
+# outcome, and the original's is the exception, the port's the panic message):
+# the divisor starts at 1 here, and the oracle test compares the two ends
+# separately (tests/spatial.rs).
+#
+# Special values: arrays take one special value in all their elements.
+
+module = "bt_core::math::spatial"
+tu = "core2/1E7E9A0.c, core2/1E7EC10.c, core2/1E83B90.c, core2/1EBCFC0.c, core2/1EE9AB0.c, core2/1EEF790.c"
+# `pure`: none of the functions reads or writes a global (R-6.5); the sine
+# helpers that two of them call leave a scratch pair of words, which no function
+# of the module reads.
+verification = "pure"
+callees = "tu"
+cases = 1000
+
+[[function]]
+original = "func_800A516C"
+rust = "look_rotation"
+inputs = [
+  { name = "angles", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+  { name = "from", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+  { name = "to", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0, -100.0, 5000.0, 1.0e-30, -1.0e-30] },
+]
+b10 = "Diverges when a position component is just above the smallest normal float: the difference of two such points, or a squared length, is subnormal, which the console flushes to zero and the host keeps, so the atan2 helper sees another vector (and the arcsine inside it may be flushed to -0.0: the effects listed for func_800F18FC). With the values on 78 of 2,800 cases differ; with them off none, and every differing case holds such a value. Unreachable through the callers: they pass positions in world coordinates (actors, cameras, markers), and two points that differ by less than 1.2e-38 but not by zero do not occur (findings report)."
+allow = ["func_800F18FC", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0"]
+traps = "float_to_int"
+notes = "11 TUs call it with two positions (the camera and its target, an actor and what it looks at) and an actor's or camera's rotation triple. It stores the yaw and the pitch through func_800F18FC, then the pitch wrapped, then the roll 0; the whole array is compared after the call, and also after a trap, which makes the order of the stores part of the comparison. Identical points (a zero direction) give the angles of atan2(0, 0). Vectors of 1e-30 underflow the squared length to zero (the arcsine argument is then infinite: the float-to-int trap of func_800F18FC)."
+
+[[function]]
+original = "func_800A5430"
+rust = "point_behind"
+inputs = [
+  { name = "angles", type = "f32[2]", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 359.99, -90.0, 1.0e9, 773094047744.0, 773094113280.0, -773094178816.0] },
+  { name = "base", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, 1.0, -1.0] },
+  { name = "distance", type = "f32", range = [0.0, 2000.0], special = [0.0, 1.0, 100.0] },
+  { name = "dst", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, 45.0] },
+]
+b10 = "Diverges when an angle, a base component, the distance or the destination holds a value just above the smallest normal float: the angle times 1/360 inside the sine is subnormal (the console flushes it and goes on, the port's truncation panics), or a product of a sine with a length near 1e-38 is flushed (the effects listed for func_800EF4E4). With the values on 3,385 of 8,776 cases differ; with them off none, and every differing case holds such a value. Unreachable: the function has no caller in the decomp (findings report)."
+allow = ["func_800EF4E4", "func_800EE780", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+traps = "float_to_int"
+notes = "No caller in the decomp. The angle pair (pitch, yaw) is f32[2] here, as the code uses it (see the header); the specials put an angle at the number of turns where the sine's float-to-int stops the game (773094113280 degrees and beyond). The rotation is computed into a local, and the destination (the last argument, unk_1) is written whole by the final addition, so a trap leaves it untouched."
+
+[[function]]
+original = "func_800AADEC"
+rust = "is_point_near_line"
+returns = "i32"
+inputs = [
+  { name = "seg_start", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0] },
+  { name = "seg_end", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0] },
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 1.0, -1.0, 100.0] },
+  { name = "radius_sq", type = "f32", range = [0.0, 4.0e6], special = [0.0, 1.0, 4.0, 10000.0] },
+]
+allow = ["func_800EFB24", "func_800EEFD4", "func_800EEB40", "func_800EE97C", "sqrtf"]
+notes = "No caller outside func_800AAEF4, which passes the squared radius of a model's bounding sphere (up to a few thousand units, so a square of a few million). Equal special values for the start and the end give a segment of length 0, the branch that compares the distance to the start. A segment shorter than 0.1 but not empty arises from the random cases rarely; the unit tests hold it. The result is the int 0 or 1."
+
+[[function]]
+original = "func_800AAEF4"
+rust = "sphere_may_touch_segment"
+returns = "i32"
+inputs = [
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 1.0, -1.0, 100.0] },
+  { name = "radius", type = "f32", range = [0.0, 2000.0], special = [0.0, 1.0, 10.0, 100.0] },
+  { name = "seg_start", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0] },
+  { name = "seg_end", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, -1.0, 100.0] },
+]
+allow = ["func_800EEB40", "func_800EFA4C", "func_800EFB24", "func_800EEFD4", "func_800EE97C", "sqrtf"]
+notes = "Called by the collision code (core2/1EC3810.c) with the position of a model or an actor, the radius of its bounding sphere times its scale (up to a few thousand), and the two ends of the query segment. The second test (the distance to the segment's midpoint) fails only for points on the line beyond the segment, which random vectors reach in a fraction of the cases; the oracle test adds a grid for it."
+
+[[function]]
+original = "func_800E36D0"
+rust = "farthest_corner_distance"
+returns = "i32"
+inputs = [
+  { name = "corner_a", type = "i32[3]", range = [-20000, 20000], special = [0, 1, -1, 1000, -1000] },
+  { name = "corner_b", type = "i32[3]", range = [-20000, 20000], special = [0, 1, -1, 1000, -1000] },
+  { name = "origin", type = "f32[3]", range = [-20000.0, 20000.0], special = [0.0, -0.0, 1.0, -1.0, 1000.0] },
+  { name = "dir", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0, 0.70710677] },
+]
+traps = "float_to_int"
+notes = "One caller (core2/1EED8E0.c) passes the map's bounding box (integer corners, grown by the mirror matrix), the camera position and the camera direction (a unit vector), and adds 100 to the result for the far plane. The result is the int conversion of the largest projection, not less than zero; the specials put the direction on the axes and on the diagonal, and the corners on the origin (a projection of zero). The conversion traps only for a result beyond the i32 range, which the ranges do not reach; a result of a subnormal size (the B-10 values) traps in the port and not on the console, which flushes the product (see b10)."
+
+[[function]]
+original = "func_800E37E8"
+rust = "divide_bounds_down"
+inputs = [
+  { name = "lo", type = "i32[3]", range = [-100000, 100000], special = [0, 1, -1, 99, 100, -100, -101, 2147483647, -2147483648] },
+  { name = "hi", type = "i32[3]", range = [-100000, 100000], special = [0, 1, -1, 99, 100, -100, -101, 2147483647, -2147483648] },
+  { name = "divisor", type = "i32", range = [1, 2000], special = [1, 2, 100, 128] },
+]
+notes = "One caller (core2/1E97EF0.c, func_800BEC4C) passes the map bounds after func_800BECE0 and the cell size, a positive number. The C is an implicit-int function without a return; no value is compared, the two arrays are, after the call and after a trap. A zero divisor, and INT_MIN divided by -1, end in the compiler's break 7 and break 6 (the port's division panics; the divisor range starts at 1 because the harness cannot compare the two endings, and tests/spatial.rs compares them on its own); a negative component is divided and then reduced by one (INT_MIN / 1 - 1 wraps; the subtraction is not guarded). The components are stored one at a time, so a trap in a later component leaves the earlier ones written."
+
+[[function]]
+original = "func_801115C8"
+rust = "segment_plane_crossing"
+returns = "i32"
+inputs = [
+  { name = "normal", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "plane_dist", type = "f32", range = [-20000.0, 20000.0], special = [0.0, 3.0, -3.0, 300.0, 100.0] },
+  { name = "start", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 1.0, -1.0, 100.0] },
+  { name = "end", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 1.0, -1.0, 100.0] },
+  { name = "out_t", type = "f32[1]", range = [0.0, 1.0], special = [0.5] },
+]
+b10 = "Diverges when the plane distance, a position or a normal component is just above the smallest normal float: a dot product is subnormal, which the console flushes to zero and the host keeps, so the strict comparisons with the plane distance, or the quotient, differ. With the values on 339 of 40,600 cases differ (315 hold the value in the plane distance, 267 in the start); with them off none, and every differing case holds such a value. Unreachable through the callers: the plane distance is a dot product of a unit normal with a position of a plane, and the positions are in world coordinates (findings report)."
+allow = ["func_800EEAA4"]
+notes = "Called twice per substep by the dynamic camera's position spring (core2/1EE9AB0.c) with the unit normal of the side or front plane, the plane distance (a dot product with a position), and the camera's position before and after the step. The fraction is written through out_t only on a crossing; the array is compared after the call, so a write without a crossing, or a missing write, shows. Equal special values give start and end on the same side (no crossing), a normal of 0 gives a dot of 0 against a plane distance of 0 (the strict comparisons), and (1, 1, 1) with the points (1, 1, 1) and (100, 100, 100) and the plane distances 3 and 300 puts a dot product on the plane exactly."
+
+[[function]]
+original = "func_80115F98"
+rust = "clear_vec3"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "A K&R function declared int without a return: no value is compared. The sway component of the dynamic camera (core2/1EEF790.c) clears its two offset vectors with it. The C stores zero in the third, second and first component, in that order. The same computation as func_800EFD24 (vec3::clear), kept as a wrapper because vec3 is verified and not edited."

@@ -1,0 +1,170 @@
+# Harness specification for bt_core::math::motion (docs/VERIFICATION.md §4).
+#
+# Seven functions of five TUs of the decomp: the trapezoidal motion profile
+# func_800FF060 (core2/1ED68A0.c), the damped spring func_80111E88
+# (core2/1EE9AB0.c), the angular approach helpers func_801127C8 and
+# func_801128D4 (core2/1EEC090.c) and func_801158EC (core2/1EEEF00.c), and the
+# scalar and 2D approaches func_80115EA8 and func_80116120
+# (core2/1EEF790.c). Ranges and special values come from the decompiled C and
+# its callers (R-7.3): the yaw and pitch components of the dynamic camera
+# (core2/1EEC090.c, 1EEEF00.c: 800, 160 and 100), its position approach and
+# its spring (core2/1EE9AB0.c), its sway component (core2/1EEF790.c: 20, 40
+# and -10), the first-person spring (overlays/bs/firstp.c) and the cursor of
+# the game selection (overlays/ch/gameselect.c: 4000, -4000 and 3000). No ROM
+# data is written here (R-1.1).
+#
+# The module belongs to one spec with five TUs; every function calls only the
+# code named in its `allow` besides its own TU.
+#
+# Frame time. Six of the functions read the time step from the getter
+# func_800D8FF8, which returns D_8012C760 (core2/1EB2840.c,
+# bt_core::time::FrameTime::delta); func_800FF060 takes it as an argument.
+# The word is a state word of this file, set in every case and compared
+# afterwards; the Rust functions take it as the argument `dt`, which the
+# adapter reads from the word. Range as in time.toml: 0 to 0.05, the clamp of
+# the frame time.
+#
+# Callees (R-7.4): the code outside the TU runs for real on both sides, named
+# per function in `allow`: func_800FF060 with sqrtf of libultra, the angle
+# difference func_800F1DCC with the wrap func_80013728, the other wrap
+# func_800136D0 (it holds the label func_800136E4, I13: `allow` names the
+# holder), mlAbsF, the mirrored remap func_800F1344 with the clamped remap
+# func_800F10B4, the 2D vector helpers func_800F22EC and func_800F2388, and the
+# frame time getter func_800D8FF8. The angle helpers need the sine table and
+# the arcsine index (ROM content, D-18): the oracle test installs them from the
+# build before the first case (port_tests::trig::install_tables).
+#
+# Invalid operations. The profile divides by (decel - accel), accel, decel and
+# a speed, and takes a square root; with the acceleration positive and the
+# deceleration negative, as every caller has them, none divides zero by zero or
+# takes the root of a negative number (those stop the game on the console,
+# where the port yields a NaN: B-7, category A of the report). The ranges keep
+# accel above zero and decel below it. Likewise the slow range of the angular
+# approach stays above zero: the remap divides by it.
+
+module = "bt_core::math::motion"
+tu = "core2/1ED68A0.c, core2/1EE9AB0.c, core2/1EEC090.c, core2/1EEEF00.c, core2/1EEF790.c"
+# `snapshot`, not `pure` (R-6.5): six of the functions read the frame-time
+# global through the getter.
+verification = "snapshot"
+callees = "tu"
+# 2000 instead of 500: the profile has many branches (braking against the
+# target, the acceleration phase, the cruise, the final braking, two early
+# returns) that need a speed, a distance and a time step in the right
+# proportion.
+cases = 2000
+
+# D_8012C760: the frame time in seconds (as in time.toml and wave.toml). Its
+# Rust side is the argument `dt` of the functions.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "func_800FF060"
+rust = "motion_profile_step"
+returns = "f32"
+inputs = [
+  { name = "distance", type = "f32", range = [-3000.0, 3000.0], special = [0.0, -0.0, 0.01, 1.0, -1.0, 180.0, -180.0] },
+  { name = "velocity", type = "f32[1]", range = [-3000.0, 3000.0], special = [0.0, -0.0, 20.0, -20.0] },
+  { name = "accel", type = "f32", range = [0.5, 5000.0], special = [40.0, 1000.0] },
+  { name = "decel", type = "f32", range = [-5000.0, -0.5], special = [-10.0, -560.0] },
+  { name = "max_speed", type = "f32", range = [0.5, 5000.0], special = [20.0, 75.0] },
+  { name = "dt", type = "f32", range = [0.0, 0.1], special = [0.0, 0.016666668, 0.05] },
+]
+b10 = "Diverges when the distance, the speed or the time step is just above the smallest normal float (about 1.2e-38): a product or quotient in the profile (the speed times the direction, the acceleration times a time, a squared speed, a division by a time) is subnormal, which the console flushes to zero and the host keeps, so a later comparison (the speed after the acceleration against zero, the sign of a time) can take another branch. With the values on 1,793 of 8,240 cases differ (1,676 hold the value in the distance, 1,352 in the speed, 1,144 in the time step); with them off none, and every differing case holds such a value. Unreachable for the yaw, the sway and the camera position (their callers snap or stop at distances of 0.1, 0.001 and 0.01), latent for the game-selection cursor (the distance of two positions, zero handled separately); unknown for the first-person spring (overlays/bs/firstp.c), which passes the difference of a spring value and its target without a snap, and a target of exactly zero lets the difference shrink for many frames (findings report)."
+allow = ["sqrtf"]
+notes = "Callers: the yaw (distance up to 180 degrees, 1000, -560, 75), the camera's sway offset (20, 40, -10), its position approach (the limits from its component), the first-person spring and the game-selection cursor (4000, -4000, 3000; distance up to a few hundred). The speed is read and written through the pointer (an array of one float, compared afterwards). The specials put the distance at 0, at 0.01 (the camera's own threshold) and at the yaw's extremes, and the speed at 0 and at the limits the callers use."
+
+[[function]]
+original = "func_80111E88"
+rust = "damped_spring_step"
+inputs = [
+  { name = "target", type = "f32", range = [-2000.0, 2000.0], special = [0.0, 1.0] },
+  { name = "value", type = "f32[1]", range = [-2000.0, 2000.0], special = [0.0, 1.0] },
+  { name = "velocity", type = "f32[1]", range = [-500.0, 500.0], special = [0.0] },
+  { name = "stiffness", type = "f32", range = [0.0, 100.0], special = [3.0] },
+  { name = "damping", type = "f32", range = [0.0, 100.0], special = [8.0] },
+]
+b10 = "Diverges when the target, the value, the velocity, the stiffness or the damping is just above the smallest normal float: the difference, the wanted velocity, the acceleration times the time step or the step is subnormal, which the console flushes to zero and the host keeps, and the comparisons with the target then differ. With the values on 4,808 of 9,168 cases differ (the stiffness and damping are in the range down to 0, so a product of them with a difference is often subnormal); with them off none, and every differing case holds such a value. Unknown: the target is the player's height; at a height of exactly 0 the camera's value approaches it exponentially, and the difference could reach the subnormal range after some seconds (findings report)."
+allow = ["func_800D8FF8"]
+notes = "Called by the dynamic camera for the height of its position (func_80111F70): the target is the player's height, the value the camera's, the two limits come from the camera's component (+0x30, +0x34; the values are not constants in the code, so the range is wide). The frame time is the state word frame_delta. The specials make target and value equal (the early return that zeroes the velocity) and put the value on both sides of the target; the overshoot branches need a large step and come from the random cases."
+
+[[function]]
+original = "func_801127C8"
+rust = "approach_yaw_by_profile"
+inputs = [
+  { name = "target_yaw", type = "f32", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9, 0.05, 1.0e12] },
+  { name = "yaw", type = "f32[1]", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9] },
+  { name = "speed", type = "f32[1]", range = [-100.0, 100.0], special = [0.0, 75.0, -75.0] },
+  { name = "unk_0", type = "f32", range = [0.0, 100.0], special = [50.0] },
+  { name = "unk_1", type = "f32", range = [0.0, 100.0], special = [3.0] },
+]
+b10 = "Diverges when the target, the yaw, the speed or an unused argument is just above the smallest normal float, or when the sum or product in the profile is subnormal: the angle difference is wrapped through the trig helpers, whose product with 1/360 is subnormal (the port's float-to-int panics on it where the console flushes and goes on, the effect listed for the trig helpers), and the profile's products flush as in func_800FF060. With the values on 1,846 of 11,072 cases differ; with them off none, and every differing case holds such a value. Unreachable: the yaw component snaps to the target within 0.1 degrees, and the angles come from the trig helpers or are driven to a target (findings report)."
+allow = ["func_800FF060", "sqrtf", "func_800D8FF8", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF"]
+traps = "float_to_int"
+notes = "One caller (core2/1EEC090.c, the yaw component with the request mode 1) passes the target and the yaw in 0 to 360, the speed of its state, and 50 and 3 for the two arguments the function never reads. They are inputs of the original's signature; the Rust function leaves them out. The specials put the yaw on the target (the snap branch), within the 0.1 snap distance (0.05 against a yaw of 0), across the wrap (359.9 against 0) and opposite (180 against 0)."
+
+[[function]]
+original = "func_801128D4"
+rust = "approach_angle"
+inputs = [
+  { name = "target_yaw", type = "f32", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9, 1.0e12] },
+  { name = "yaw", type = "f32[1]", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9] },
+  { name = "speed", type = "f32[1]", range = [-300.0, 300.0], special = [0.0, 160.0] },
+  { name = "accel", type = "f32", range = [0.0, 2000.0], special = [800.0] },
+  { name = "max_speed", type = "f32", range = [0.0, 500.0], special = [160.0] },
+  { name = "slow_range", type = "f32", range = [1.0, 500.0], special = [100.0] },
+]
+b10 = "Diverges when the target, the yaw, the speed, the acceleration or the speed limit is just above the smallest normal float: the angle difference wrapped through the trig helpers (the effect listed for func_800F1DCC), the acceleration times the time step and the speed limit clamp are subnormal and flushed on the console, kept on the host. With the values on 2,744 of 9,168 cases differ (2,039 hold the value in the speed, 2,133 in the acceleration, 2,007 in the speed limit); with them off none, and every differing case holds such a value. Unreachable: the one caller passes the constants 800, 160 and 100, and the approach ends exactly on the target (findings report)."
+allow = ["sqrtf", "func_800D8FF8", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF", "func_800F1344", "func_800F10B4"]
+traps = "float_to_int"
+notes = "One caller (core2/1EEC090.c, the yaw component for the other request modes) passes 800, 160 and 100. The C passes the unsigned constant 0x41200000 (the bits of 10.0) as the output minimum of the remap. A byte-for-byte duplicate of func_801158EC; both are compared against approach_angle. The slow range starts at 1: the remap would divide zero by zero for 0 (a trap of the console that the port turns into a NaN)."
+
+[[function]]
+original = "func_801158EC"
+rust = "approach_angle"
+inputs = [
+  { name = "target", type = "f32", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9, 1.0e12] },
+  { name = "current", type = "f32[1]", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9] },
+  { name = "velocity", type = "f32[1]", range = [-300.0, 300.0], special = [0.0, 160.0] },
+  { name = "accel", type = "f32", range = [0.0, 2000.0], special = [800.0] },
+  { name = "max_speed", type = "f32", range = [0.0, 500.0], special = [160.0] },
+  { name = "slow_range", type = "f32", range = [1.0, 500.0], special = [100.0] },
+]
+b10 = "Diverges as func_801128D4, of which it is a copy: with the values on 2,729 of 9,168 cases differ; with them off none, and every differing case holds such a value. Unreachable for the same reason: the one caller passes the constants 800, 160 and 100 (findings report)."
+allow = ["sqrtf", "func_800D8FF8", "func_800F1DCC", "func_80013728", "func_800136D0", "mlAbsF", "func_800F1344", "func_800F10B4"]
+traps = "float_to_int"
+notes = "The one caller (core2/1EEEF00.c, the pitch component) passes 800, 160 and 100. A byte-for-byte duplicate of func_801128D4 in core2/1EEC090.c; the same Rust function."
+
+[[function]]
+original = "func_80115EA8"
+rust = "approach_value_by_profile"
+inputs = [
+  { name = "target", type = "f32", range = [-100.0, 100.0], special = [0.0, 1.0, -1.0] },
+  { name = "value", type = "f32[1]", range = [-100.0, 100.0], special = [0.0, 0.0005, 1.0] },
+  { name = "velocity", type = "f32[1]", range = [-50.0, 50.0], special = [0.0, 20.0] },
+  { name = "max_speed", type = "f32", range = [0.5, 100.0], special = [20.0] },
+  { name = "accel", type = "f32", range = [0.5, 200.0], special = [40.0] },
+  { name = "decel", type = "f32", range = [-200.0, -0.5], special = [-10.0] },
+]
+allow = ["func_800FF060", "sqrtf", "func_800D8FF8", "mlAbsF"]
+notes = "One caller (core2/1EEF790.c, the sway offset) passes 20, 40 and -10 for the three limits, the C names them unk_3 (speed), unk_4 (acceleration) and unk_5 (deceleration). The specials put the value on the target (0.0 against 0.0), within the 0.001 snap distance (0.0005 against 0.0) and a unit away."
+
+[[function]]
+original = "func_80116120"
+rust = "approach_point_by_profile"
+inputs = [
+  { name = "target", type = "f32[2]", range = [-100.0, 100.0], special = [0.0, 1.0] },
+  { name = "value", type = "f32[2]", range = [-100.0, 100.0], special = [0.0, 0.005, 1.0] },
+  { name = "velocity", type = "f32[1]", range = [-50.0, 50.0], special = [0.0, 20.0] },
+  { name = "max_speed", type = "f32", range = [0.5, 100.0], special = [20.0] },
+  { name = "accel", type = "f32", range = [0.5, 200.0], special = [40.0] },
+  { name = "decel", type = "f32", range = [-200.0, -0.5], special = [-10.0] },
+]
+b10 = "Diverges when a coordinate of the target or the value, or the speed, is just above the smallest normal float: the difference of two such coordinates, or the squared length, is subnormal, which the console flushes to zero and the host keeps, so the distance and with it the ratio differ. With the values on 132 of 2,576 cases differ; with them off none, and every differing case holds such a value. Unreachable: the point moves along a line to the target, stops within 0.01 and ends on the target exactly, so no coordinate of the difference sits just above the minimum except by chance (findings report)."
+allow = ["func_800FF060", "sqrtf", "func_800D8FF8", "func_800F22EC", "func_800F2388"]
+notes = "One caller (core2/1EEF790.c, the sway's 2D offset) passes 20, 40 and -10, as for func_80115EA8. The vectors are two floats (the C declares f32 pointers). The point is moved only when its distance to the target exceeds 0.01 (0.005 against 0 is inside: the distance 0.00707); the velocity is zeroed inside."
