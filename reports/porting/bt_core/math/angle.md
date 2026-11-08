@@ -152,7 +152,7 @@ alone cause every difference, not a hidden bug):
 | `func_800F1A88` | 67 / 612 |
 | `func_800F1AFC` | 60 / 612 |
 | `func_800F1B78` (second part) | 631 / 14,900 |
-| `func_800F1C98` (second part) | 109 / 644, and 1 runner artefact (see below) |
+| `func_800F1C98` (second part) | 109 / 644 |
 | `func_800F1CF0` | 10 / 756 |
 | `func_800F1DCC` | 56 / 1,029 |
 | `func_800F1DF4` | 13 / 725 |
@@ -211,18 +211,16 @@ facing yaws (differences of exactly 0, 90 and 180 on both sides) x 3 scales;
 against wall normals; `func_800F1E6C`: equal points, points above each other
 (both signs of zero), single-axis differences.
 
-**Runner artefact (not a finding about the port).** When the original ends in
-the 0/0 trap of `div.s` (the vectors of tiny components of `func_800F1C98`), the
-first call after it returns 0.0 for this function, also after `Machine::reset`;
-the second call is right (reproduced with a hand-built sequence). It showed in
-the B-10 count as one differing case without a B-10 value, and the count test
-treats a mismatch with an original result of 0.0 for this function as that
-artefact and counts it apart. The shipped specification keeps such vectors out
-(its `b10` switch is on), so the main test never meets it. This belongs to the
-runner (`runner/` is not changed here).
+**Runner artefact (not a finding about the port; fixed 2026-11-08).** When the
+original ended in the 0/0 trap of `div.s` (the vectors of tiny components of
+`func_800F1C98`), the next call returned 0.0 for this function, also after
+`Machine::reset`. The trap sits in the delay slot of `jr ra`, and Unicorn kept
+the branch pending. The runner now restores a clean CPU context after such a
+call (VERIFICATION.md §3, regression test `delay_slot_trap`), and the B-10
+count holds no case apart any more.
 
 **B-10.** `func_800F1B78`: 631 of 14,900 cases differ with the values on, all
-with one in the scale; `func_800F1C98`: 109 of 644 (plus the artefact);
+with one in the scale; `func_800F1C98`: 109 of 644;
 `func_800F1E6C`: 67 of 2,300. Rows for `DEVIATIONS.md` §5 are in
 `deviations_sec5.md`.
 

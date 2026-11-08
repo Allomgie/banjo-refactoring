@@ -233,6 +233,12 @@ for a fuzz engine (§8).
   runs and reproduces the console.
 - Exceptions are not delivered to a guest exception vector. A call ends at
   the exception, which is enough, because libultra stops the game there.
+- A call that ends inside a branch delay slot (a `div.s` trap in the delay
+  slot of `jr ra`) leaves QEMU's branch pending: the next call jumped to
+  the old branch target first and returned 0.0, also after a reset. The
+  runner keeps a clean CPU context from its start and restores it after
+  every call that did not return to the sentinel (regression test
+  `delay_slot_trap`, found by the B-10 count of `bt_core::math::angle`).
 
 **libultra and hardware.** Functions that touch hardware directly (RSP,
 RDP, caches, COP0 beyond the above) are not candidates for the runner;
@@ -267,7 +273,8 @@ Consequences:
   - divisions: 238 `div` and 6 `divu`. All divisions of the C code carry
     IDO's checks, except about a dozen in the audio library in core1,
     which are checked when it is ported.
-- **Open:** B-10 (flushing on the host). Not modelled yet: a subnormal
+- **B-10** (flushing on the host) is decided per module, with exceptions
+  where they make sense (ARCHITECTURE §6). Not modelled yet: a subnormal
   result while FS is clear, which is an unimplemented operation on the
   console (only possible inside IDO's `unsigned` cast sequence, whose
   subtraction cannot produce one).
@@ -335,8 +342,8 @@ notes = "..."
 
   A block is generated from its layout like a struct input and compared as
   a byte image. In the adapter its slot in the state words holds a
-  reference to its object (`harness::state_block`). Fuzz campaigns over
-  blocks are not supported yet.
+  reference to its object (`harness::state_block`). The fuzz codec builds
+  blocks the same way (§8).
 - `rom` names ROM content by its symbol, never by its value (R-1.1). The
   harness reads it from the developer's build.
 - `inputs` describe what the generators produce. Ranges are `"any"` or
@@ -389,7 +396,7 @@ notes = "..."
 
   Fields are scalars, arrays or `ptr`. Ranges may bound integers too. A
   function may return `"ptr"`. Struct state (B-6) starts from random values
-  per field. Fuzz campaigns over struct inputs are not supported yet.
+  per field. The fuzz codec builds struct inputs the same way (§8).
 
 The Rust side is reached through an **adapter** per module (in the
 runner's `port_tests` crate). It builds the Rust state from the state words
@@ -515,9 +522,77 @@ See also [`DEVIATIONS.md`](DEVIATIONS.md).
   SanitizerCoverage, so the target maps the shared memory a second time
   for the guest bitmap; a small upstream hook would remove that.
 
-  **Trial on the RNG:**
+  **The target** runs any entry of any ported module: `--module` names the
+  module (the registry `port_tests::MODULES` gives its specification and
+  adapter), `--function` the original and `--rust` the Rust function where
+  the port splits one by use. Other sides of the same binary list the
+  entries, write the special-value cases as seeds, print the input size,
+  and replay a finding with both observations.
+
+  **The codec** (`harness::decode_case` and `encode_case`) reads the
+  engine's bytes as 32-bit words in the order of the specification: state
+  first, then inputs. Struct inputs and state blocks are built from their
+  layouts as for the oracle test, nested objects included. A word becomes
+  a value inside the blueprint: a value inside its range is taken as it
+  is, a word with the bits of a special value is that value, and anything
+  else is mapped into the range. So every input lies in the domain the
+  oracle test covers, and the special-value cases are the seeds. Every
+  seed of every module survives encoding and decoding unchanged (test
+  `fuzz_codec`).
+
+  **B-10 in campaigns.** The oracle test already proves and counts each
+  module's B-10 divergences, and DEVIATIONS §5 judges them (§4, the `b10`
+  switch). A campaign looks past them in two ways:
+  - The Rust side runs with flush-to-zero set on the host (side
+    `rust-ftz`), a measurement aid, not a design of the port.
+    Denormals-are-zero stays off: the console reads a subnormal operand
+    as it is where it does not stop on it (a compare), and with it a
+    campaign found `sign_or_zero` to differ where it agrees.
+  - For a function whose B-10 divergence is accepted (`b10` switch on), the
+    codec keeps nonzero floats below 2⁻³⁰ out of the inputs, as random
+    cases never produce them. A function without the switch gets them, so
+    a campaign still finds new B-10 cases; side `rust` (no flush) looks for
+    them on purpose.
+
+  Without the second rule, the calibration on `bt_core::math::geometry`
+  (60 seconds per entry) found eight inputs, all of known classes:
+  results flushed at the rounding limit (the console flushes before
+  rounding, the host after) and a 0/0 trap after a flushed length. With
+  it, all 20 entries agree.
+
+  **When it is used** ([D-22](ARCHITECTURE.md#decision-log)). The review
+  of a module stays as it is: the oracle test and the mutation check.
+  Crossfuzz is a polish phase at the end of the project, once every wave is
+  done: one campaign per specification entry of every module (one worker
+  each, 60 seconds or more, several at a time, at a low priority). During
+  the waves a single campaign is run only where a review needs it, for
+  example to search around a finding. Each finding is replayed and sorted:
+  - a class already accepted in DEVIATIONS: noted there if it is new;
+  - a runner artefact: fixed in the runner, with a regression test;
+  - a port bug: fixed, and the input becomes a case of the oracle test
+    ([R-7.7](RULES.md#7-verification)).
+
+  The codec round trip (`fuzz_codec`) runs with the runner's tests and the
+  fuzz registry grows with every adapter, so the tools stay ready for that
+  phase. Porters do not fuzz.
+
+  **Catch-up of 2026-11-08** over every module ported by then (stage P and
+  wave 1 packages 1 and 2: 9 modules, 355 entries, 60 seconds each, about
+  14 million executions). It decided D-22:
+  - No port bug. The oracle tests had found everything that is not B-10
+    or a trap.
+  - Two inputs of zeros reach a 0/0 trap that the port turns into NaN,
+    both known and listed in DEVIATIONS §1 (`remap_unchecked`,
+    `sine_between`).
+  - One new B-10 case: `vec3::dot`, a product of a value near 10⁻³⁸ and a
+    factor below 1, which the special values do not combine (DEVIATIONS
+    §5).
+  - Two findings of the tooling, both fixed: a runner artefact after a trap
+    in a delay slot (§3) and denormals-are-zero on the Rust side (above).
+
+  **Trial on the RNG** (2026-11-04, the first campaign):
   - About 350 executions per second per worker; copying memory per call
-    dominates.
+    dominates. With store tracking (I12) a campaign now runs 600 to 830.
   - A deliberately injected off-by-one was found within seconds, with a
     minimised input and both outputs.
   - Against the port as it is, crossfuzz found a divergence that the 500
@@ -550,4 +625,4 @@ verification:
 | B-5 | Tool for recording traces |
 | B-6 | How is the state for `snapshot` tests produced: random from the type catalogue, or from real dumps? |
 | B-7 | What the original does on float-to-int overflow and on integer division by zero on the target hardware. **Answered**, see §3 "Hardware behaviour" |
-| B-10 | Flush to zero on the host for subnormal float results, as the console's FS bit does |
+| B-10 | Flush to zero on the host for subnormal float results, as the console's FS bit does. **Decided:** per module, with exceptions where they make sense (ARCHITECTURE §6) |

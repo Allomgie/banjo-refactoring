@@ -200,7 +200,9 @@ them on for the other 37.
   the values on (dot and cross products, lengths and distances, the
   comparisons, copies and conversions: a product of two values near 1e-38
   underflows to zero on both sides, and no result lands in the subnormal
-  range). With the values off every function agrees, which shows that they alone
+  range). Clean means clean for these special values, which hold no factor
+  below 1 next to a value near 1e-38: a crossfuzz campaign (2026-11-08) found
+  `dot` to differ with such a pair, now a row of DEVIATIONS.md §5. With the values off every function agrees, which shows that they alone
   cause the differences. Reachability: the angle functions are **latent**
   (callers pass rotations, headings and speeds; the argument of
   `bt_core::math::trig`). For the sums and scalings it is **unknown**: the

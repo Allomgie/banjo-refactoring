@@ -13,8 +13,8 @@ patterns found in the code (§4). This guide says how to translate within that
 frame.
 
 Besides Claude, open-weight models run locally (or on a rented GPU) may write
-the first port of each function. That variant is optional and still being
-evaluated (O-9). Its additional instructions are in
+the first port of each function. That variant is optional and set aside for
+now, to be tested again with a newer model (O-9). Its instructions are in
 [`PORTING_GUIDE_LOCAL_MODELS.md`](PORTING_GUIDE_LOCAL_MODELS.md); everything
 in this guide applies to it as well.
 
@@ -250,9 +250,9 @@ what the code computes.
   (invalid operations trap, subnormal results are flushed). Do not add code
   for them; where the Rust code could produce one where the original traps,
   note it (category A). Values that decay towards zero over many frames are
-  affected by B-10 (flush to zero on the host): report them (category Q)
-  until B-10 is decided.
-- **B-10 cases until the global decision** (author, 2026-11-06). A function
+  affected by B-10 (flush to zero on the host): report them (category Q).
+- **B-10 cases** (author, 2026-11-06; B-10 is decided per module, with
+  exceptions where they make sense, 2026-11-08). A function
   whose result differs from the console only where a subnormal result
   arises (the harness finds it with its B-10 special values) is a
   deviation, listed in [DEVIATIONS §5](DEVIATIONS.md#5-subnormal-results-b-10)
@@ -500,4 +500,4 @@ A stop is a normal result. It goes into the report as category Q.
 | O-6 | Collecting reports | **Decided:** one report per module under `reports/porting/`; category D findings are collected in `DECOMP_NOTES.md` |
 | O-7 | `verification` field in the mapping | **Done:** every TU has a `verification` kind, first suggested automatically (`verification_source = "auto"`) |
 | O-8 | Status per TU vs. per module | **Open.** Status lives on the TU entry, but the unit of work is the module. For now a split TU is `ported` only when all its modules are; a status per `[[tu.target]]` would be more precise |
-| O-9 | Local models as an addition to D-17: an open-weight model writes the first port of each function, and the review stays as it is | **Open, optional (2026-11-07).** Instructions in [`PORTING_GUIDE_LOCAL_MODELS.md`](PORTING_GUIDE_LOCAL_MODELS.md). A local test of Qwen3.8-27B (4-bit quantised) brought 12 ported functions to green against the oracle, in an unlimited repair loop that kept the model's earlier thinking. The code was at the project's level; the docs needed review. The test is not yet a fair comparison with a porter (less context, drafts without the oracle). Decided after a fair test on one module: the specification and adapter first (not by the model), then the model with the oracle in the loop and the same context as a porter, compared with the porter's result |
+| O-9 | Local models as an addition to D-17: an open-weight model writes the first port of each function, and the review stays as it is | **Tested, set aside for now (author, 2026-11-08):** the porters stay Sonnet; the test is to be repeated with a newer Qwen model. The 31 drafts of the test () are assembled, verified and reviewed like any port (wave 1, package 3). Earlier state (2026-11-07): Instructions in [`PORTING_GUIDE_LOCAL_MODELS.md`](PORTING_GUIDE_LOCAL_MODELS.md). A local test of Qwen3.8-27B (4-bit quantised) brought 12 ported functions to green against the oracle, in an unlimited repair loop that kept the model's earlier thinking. The code was at the project's level; the docs needed review. The test is not yet a fair comparison with a porter (less context, drafts without the oracle). Decided after a fair test on one module: the specification and adapter first (not by the model), then the model with the oracle in the loop and the same context as a porter, compared with the porter's result |
