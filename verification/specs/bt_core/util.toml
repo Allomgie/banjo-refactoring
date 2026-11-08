@@ -1,0 +1,521 @@
+# Harness specification for bt_core::util (docs/VERIFICATION.md §4).
+#
+# The 17 functions the mapping gives to bt_core::util: the number formatting,
+# the mini sprintf and the delimiter helpers of core2/1EC0300.c, and
+# func_800DB8BC of core2/1EB45C0.c (seconds as h:mm:ss). The other eight
+# functions of 1EC0300.c are replaced by the standard library (mapping target
+# none::replaced_by_std) and run for real inside the original here. Ranges and
+# special values come from the decompiled C and its callers (R-7.3); no ROM data
+# is written here (R-1.1).
+#
+# Strings and buffers. The original writes into caller buffers of bytes, ends
+# the string with a zero and starts every append at the first zero. The port
+# works on `Vec<u8>` strings (see the module doc). The adapter builds the Vec
+# from the bytes before the first zero of the buffer, calls the port and
+# writes the result back behind those bytes with a zero, so the comparison of
+# the whole buffer checks the original's writes byte for byte: nothing before
+# the first zero, nothing after the terminator it writes.
+#
+# A destination is the layout `Buffer` (96 bytes). Its first 24 bytes are
+# drawn from 0 to 3 with some printable and high bytes, the next 72 from 0 to
+# 1, so the string in front of the append is short, a zero comes early and
+# the longest output (a float of ten digits and two decimals twice, a full
+# word in binary) fits with a margin: the original does not check lengths, and
+# a buffer without room would run into the next object of the case (the
+# probability of 70 non-zero bytes in a row is below 1e-8).
+#
+# Source strings are the layouts Text16 (a zero at offset 8 and random bytes
+# behind it), Bytes8 (a zero at offset 7) and the pair EndA8 and EndB8 (no
+# zero; the last bytes differ, so the comparison of func_800E71EC stops in the
+# object). The delimiter is passed as `u8[2]`: the original reads the first
+# byte of a string, the port takes that byte.
+#
+# Reading behind the terminator. func_800E71EC compares the first bytes
+# without asking whether they end the string, and func_800E7254 steps over
+# the terminator when the delimiter is zero. The strings in these layouts have
+# random bytes behind their zero, and the port reads them as the original
+# does; the layouts keep every read inside the object.
+#
+# The format functions. A format is a layout of two directives with literals
+# between, ended by a zero at offset 7 and followed by random bytes. The
+# arguments are the layout ArgsInt (four words), ArgsFloat (two doubles) or
+# ArgsText (two pointers to Text16): one layout per kind of directive, because
+# a random word cannot be both an integer and a valid pointer or a valid
+# double. FmtInt takes the directive d with b, p, x, an unknown letter,
+# `%%` and a control byte as special values; FmtChar takes c (with ArgsChar,
+# words whose low byte is not zero); FmtFloat takes f and FmtText s, each with
+# an unknown letter as special value. The integer words never take the special
+# value 0x80000000: %d of the smallest i32 never returns in the original
+# (func_800E6DD8, see func_800E6DB4), and the port panics. A %c whose
+# character is zero is left to the oracle test: func_800E6A58 writes that zero
+# and then another one behind it, a difference behind the terminator that
+# the port (whose string is a Vec) does not make; see the module doc. The
+# mixed formats of three
+# kinds (`%d %s %f` and the like) and the doubles after an odd number of
+# words are explicit cases of the oracle test. func_800E7428 and
+# func_800E73DC receive the argument words as scalar inputs after the format
+# (the registers a2 and a3, then the stack): the original takes the address of
+# the saved a2 as the start of its list, and the adapter builds the words in
+# the same order. func_800E73DC's third parameter is the short `first_arg` in
+# the C; the callee saves the whole register and reads a word from it, so the
+# specification passes a 32-bit word.
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu"),
+# among them the string helpers that the port replaces with the standard
+# library (func_800E6A10, func_800E6A58, func_800E73D4). func_800DB8BC is in
+# another TU and names the three functions of 1EC0300.c it calls in `allow`.
+#
+# Float-to-int traps (R-4.5b). func_800E6BAC and func_800E6CA8 convert the
+# value to an integer, and so do the %f directives that use func_800E6BAC: a
+# value of 2^31 or more in magnitude stops the game, and the port panics.
+# Characters written before the stop (the minus sign) stay in the buffer and
+# are compared.
+#
+# NaN and subnormal operands (B-7) cannot arise from arithmetic in a running
+# game; the ranges keep them out. The B-10 values just above the smallest
+# normal float are on: no function of this module has a subnormal result for
+# them (a tiny value truncates to zero), which the oracle confirms.
+
+module = "bt_core::util"
+tu = "core2/1EB45C0.c, core2/1EC0300.c"
+# Confirmed `pure` (R-6.5): the TU 1EC0300.c defines no global, and no function
+# of this part (including func_800DB8BC) reads or writes memory other than
+# through its arguments.
+verification = "pure"
+callees = "tu"
+cases = 1000
+
+# ---- layouts ---------------------------------------------------------------
+
+# A destination string: some bytes of a string, a zero, more bytes.
+[[layout]]
+name = "Buffer"
+size = 96
+fields = [
+  { offset = 0, type = "u8[24]", range = [0, 3], special = [0x41, 0x80, 0xFF, 0x10] },
+  { offset = 24, type = "u8[72]", range = [0, 1] },
+]
+
+# A string source with a zero at offset 8 and bytes behind it.
+[[layout]]
+name = "Text16"
+size = 16
+fields = [
+  { offset = 0, type = "u8[8]", range = [0, 3], special = [0x3B, 0x41, 0xFF] },
+  { offset = 8, type = "u8", range = [0, 0] },
+  { offset = 9, type = "u8[7]", range = [0, 3], special = [0x3B, 0x41] },
+]
+
+# Bytes for the hex dump: any value, a zero at offset 7.
+[[layout]]
+name = "Bytes8"
+size = 8
+fields = [
+  { offset = 0, type = "u8[7]", range = [0, 255], special = [0] },
+  { offset = 7, type = "u8", range = [0, 0] },
+]
+
+# The two strings of func_800E71EC: no zero at the end, the last bytes differ.
+[[layout]]
+name = "EndA8"
+size = 8
+fields = [
+  { offset = 0, type = "u8[7]", range = [0, 3], special = [0x3B] },
+  { offset = 7, type = "u8", range = [1, 1] },
+]
+
+[[layout]]
+name = "EndB8"
+size = 8
+fields = [
+  { offset = 0, type = "u8[7]", range = [0, 3], special = [0x3B] },
+  { offset = 7, type = "u8", range = [2, 2] },
+]
+
+# A format of two directives with literals between, ended by a zero; random
+# bytes behind the zero. The literal bytes are 1 to 0x24 (mostly control
+# bytes, which the formatter skips), with printable and high bytes as special
+# values; the directive byte differs per layout (see the header).
+[[layout]]
+name = "FmtInt"
+size = 16
+fields = [
+  { offset = 0, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 1, type = "u8", range = [37, 37] },
+  { offset = 2, type = "u8", range = [100, 100], special = [98, 0x70, 0x78, 0x65, 0x25, 0x21, 0x01, 0xFF, 100, 100] },
+  { offset = 3, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 4, type = "u8", range = [37, 37] },
+  { offset = 5, type = "u8", range = [100, 100], special = [98, 0x70, 0x78, 0x65, 0x25, 0x21, 0x01, 0xFF, 100, 100] },
+  { offset = 6, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 7, type = "u8", range = [0, 0] },
+  { offset = 8, type = "u8[8]" },
+]
+
+[[layout]]
+name = "FmtChar"
+size = 16
+fields = [
+  { offset = 0, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 1, type = "u8", range = [37, 37] },
+  { offset = 2, type = "u8", range = [99, 99], special = [0x64, 0x65] },
+  { offset = 3, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 4, type = "u8", range = [37, 37] },
+  { offset = 5, type = "u8", range = [99, 99], special = [0x64, 0x65] },
+  { offset = 6, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 7, type = "u8", range = [0, 0] },
+  { offset = 8, type = "u8[8]" },
+]
+
+[[layout]]
+name = "FmtFloat"
+size = 16
+fields = [
+  { offset = 0, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 1, type = "u8", range = [37, 37] },
+  { offset = 2, type = "u8", range = [102, 102], special = [0x65, 0x25] },
+  { offset = 3, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 4, type = "u8", range = [37, 37] },
+  { offset = 5, type = "u8", range = [102, 102], special = [0x65, 0x25] },
+  { offset = 6, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 7, type = "u8", range = [0, 0] },
+  { offset = 8, type = "u8[8]" },
+]
+
+[[layout]]
+name = "FmtText"
+size = 16
+fields = [
+  { offset = 0, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 1, type = "u8", range = [37, 37] },
+  { offset = 2, type = "u8", range = [115, 115], special = [0x65, 0x25] },
+  { offset = 3, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 4, type = "u8", range = [37, 37] },
+  { offset = 5, type = "u8", range = [115, 115], special = [0x65, 0x25] },
+  { offset = 6, type = "u8", range = [1, 36], special = [0x41, 0x7E, 0x80, 0xFF, 0x2D, 0x3A] },
+  { offset = 7, type = "u8", range = [0, 0] },
+  { offset = 8, type = "u8[8]" },
+]
+
+# The argument list of func_800E7480: words, doubles or pointers to strings.
+# The high word of a double is drawn from 1.0 / 32768 up to 524288 in either
+# sign through the special values (the low word is any value), so every
+# double is a normal number below 2^31 in magnitude, except for the special
+# values 0x41E00000 and 0xC1E00000 (2^31 and -2^31, the float-to-int trap).
+[[layout]]
+name = "ArgsInt"
+size = 16
+fields = [
+  { offset = 0, type = "u32", special = [0, 0x41, 0x100, 0xFFFFFF00, 0x7FFFFFFF, 0x80000001, 0xFFFFFFFF] },
+  { offset = 4, type = "u32", special = [0, 0x41, 0x100, 0xFFFFFF00, 0x7FFFFFFF, 0x80000001, 0xFFFFFFFF] },
+  { offset = 8, type = "u32" },
+  { offset = 12, type = "u32" },
+]
+
+# Four words whose low byte is not zero: the argument of a %c is the low byte,
+# and a character of zero is a special case (see the oracle test).
+[[layout]]
+name = "ArgsChar"
+size = 16
+fields = [
+  { offset = 0, type = "u8[3]", special = [0, 0xFF] },
+  { offset = 3, type = "u8", range = [1, 255] },
+  { offset = 4, type = "u8[3]", special = [0, 0xFF] },
+  { offset = 7, type = "u8", range = [1, 255] },
+  { offset = 8, type = "u8[3]" },
+  { offset = 11, type = "u8", range = [1, 255] },
+  { offset = 12, type = "u8[3]" },
+  { offset = 15, type = "u8", range = [1, 255] },
+]
+
+[[layout]]
+name = "ArgsFloat"
+size = 16
+fields = [
+  { offset = 0, type = "u32", range = [0x3F000000, 0x41200000], special = [0x3FF00000, 0x3FE00000, 0xBFF00000, 0xC0590000, 0x40590000, 0x41D00000, 0x41E00000, 0xC1E00000] },
+  { offset = 4, type = "u32" },
+  { offset = 8, type = "u32", range = [0x3F000000, 0x41200000], special = [0x3FF00000, 0x3FE00000, 0xBFF00000, 0xC0590000, 0x40590000, 0x41D00000, 0x41E00000, 0xC1E00000] },
+  { offset = 12, type = "u32" },
+]
+
+[[layout]]
+name = "ArgsText"
+size = 8
+fields = [
+  { offset = 0, type = "ptr", points_to = "Text16" },
+  { offset = 4, type = "ptr", points_to = "Text16" },
+]
+
+# Layouts for the explicit cases of the oracle test (mixed formats of up to
+# eight words, with pointers to strings among them); the random cases do not
+# use them. The argument slots are pointer fields without a target, so the
+# test puts a reference to a string object into a slot that a %s reads and
+# plain words into the others.
+[[layout]]
+name = "FmtLong"
+size = 32
+
+[[layout]]
+name = "ArgsMixed"
+size = 32
+fields = [
+  { offset = 0, type = "ptr" },
+  { offset = 4, type = "ptr" },
+  { offset = 8, type = "ptr" },
+  { offset = 12, type = "ptr" },
+  { offset = 16, type = "ptr" },
+  { offset = 20, type = "ptr" },
+  { offset = 24, type = "ptr" },
+  { offset = 28, type = "ptr" },
+]
+
+# ---- func_800DB8BC (core2/1EB45C0.c) -----------------------------------------
+
+[[function]]
+original = "func_800DB8BC"
+rust = "append_clock_time"
+allow = ["func_800E6A10", "func_800E6DB4", "func_800E6DD8"]
+inputs = [
+  { name = "out", type = "Buffer*" },
+  { name = "time", type = "i32", range = "any", special = [0, 1, 9, 10, 59, 60, 61, 599, 600, 3599, 3600, 3601, 3661, 36000, 86399, 359999, 917490, 2147483647, -2147483648, -1, -59, -60, -3600, -3661] },
+]
+notes = "Callers: overlays/sc/custom.c (the info bar passes a play time, a count of seconds from the per-level counters: at most 14 * 65535 = 917490) and overlays/ch/gameselect.c (the saved play time of a file). The range is the whole i32: a negative time gives negative parts and a part can be -(something) with the padding zero in front, which the port reproduces; the smallest i32 does not hang here because the parts are cut by 3600, 60 and 60 first."
+
+# ---- hex and binary appenders ------------------------------------------------
+
+[[function]]
+original = "func_800E6A90"
+rust = "append_hex_bytes"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "bytes", type = "Bytes8*" },
+]
+notes = "No caller. Appends 0xNN and a space per byte up to the zero (up to seven bytes here; the buffer holds a prefix of at most a few bytes)."
+
+[[function]]
+original = "func_800E6AFC"
+rust = "append_hex_byte"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "num", type = "u8", range = "any", special = [0, 1, 9, 10, 15, 16, 0x7F, 0x80, 0xA5, 0xFF] },
+]
+notes = "Called only by func_800E6A90. The parameter is u8 in the ANSI prototype: the full range."
+
+[[function]]
+original = "func_800E705C"
+rust = "append_hex_byte_upper"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "num", type = "u8", range = "any", special = [0, 1, 9, 10, 15, 16, 0x7F, 0x80, 0xA5, 0xFF] },
+]
+notes = "No caller. The uppercase twin of func_800E6AFC."
+
+[[function]]
+original = "func_800E6F7C"
+rust = "append_hex_word"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "num", type = "u32", range = "any", special = [0, 1, 9, 10, 15, 16, 0xFF, 0x100, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xDEADBEEF, 0xFFFFFFFF, 0x0A0B0C0D] },
+]
+notes = "Called by func_800E7480 for %p and %x: any 32-bit word."
+
+[[function]]
+original = "func_800E6FEC"
+rust = "append_dotted_hex_word_upper"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "num", type = "u32", range = "any", special = [0, 1, 9, 10, 15, 16, 0xFF, 0x100, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xDEADBEEF, 0xFFFFFFFF, 0x0A0B0C0D] },
+]
+notes = "No caller. Prefix '0.' and uppercase digits."
+
+[[function]]
+original = "func_800E7368"
+rust = "append_binary"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "value", type = "u32", range = "any", special = [0, 1, 2, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xAAAAAAAA, 0x55555555, 0x0000FFFF, 0xFFFF0000] },
+]
+notes = "Called by func_800E7480 for %b: any word. The C declares the function int and returns no value (K&R): the caller ignores it, so the port returns nothing and the specification has no result."
+
+# ---- integers ----------------------------------------------------------------
+
+[[function]]
+original = "func_800E6DB4"
+rust = "append_int"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "value", type = "i32", range = [-2147483647, 2147483647], special = [0, 1, -1, 9, 10, 11, 99, 100, 101, 999, 1000, 9999, 10000, 99999, 100000, 999999, 1000000, 9999999, 10000000, 99999999, 100000000, 999999999, 1000000000, 1000000001, 2147483647, -2147483647, -10, -1000000000] },
+]
+notes = "16 calls in the game (info bars and counters of overlays/sc and the clock): counts, scores and times, far below 2^31. The smallest i32 is left out: the original never returns for it (its negation stays negative and the divisor loop does not end), the port panics, and no caller reaches it. The special values are the neighbours of every power of ten."
+
+[[function]]
+original = "func_800E6DD8"
+rust = "append_int_styled"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "value", type = "i32", range = [-2147483647, 2147483647], special = [0, 1, -1, 9, 10, 11, 99, 100, 101, 999, 1000, 9999, 10000, 99999, 100000, 999999, 1000000, 9999999, 10000000, 99999999, 100000000, 999999999, 1000000000, 1000000001, 2147483647, -2147483647, -10, -1000000000] },
+  { name = "prefix", type = "u8", range = "any", special = [0, 0, 0x2B, 0x20, 0xFF] },
+  { name = "use_glyphs", type = "i32", range = "any", special = [0, 0, 1, 2, -1, 0x10, -2147483648] },
+]
+notes = "Called by the dialog executor (overlays/gc/dialog/exec.c) with prefix 0 and the dialog entry's glyph flag; func_800E6DB4 calls it with 0 and 0. The prefix and the flag are K&R parameters, promoted to int in the call; any nonzero flag selects the glyph digits. Same value range as func_800E6DB4."
+
+# ---- floats ------------------------------------------------------------------
+
+[[function]]
+original = "func_800E6B7C"
+rust = "sign_of"
+returns = "i32"
+inputs = [
+  { name = "unk_0", type = "f32[1]", range = [0.0, 1.0] },
+  { name = "value", type = "f32", range = [-3.0e38, 3.0e38], special = [0.0, -0.0, 1.0, -1.0, 1.0e-30, -1.0e-30] },
+]
+notes = "Called by the two float formatters, which pass an uninitialised pointer that this function ignores. NaN, infinity and subnormals are out of range (B-7)."
+
+[[function]]
+original = "func_800E6BAC"
+rust = "append_float_two_decimals"
+traps = "float_to_int"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "value", type = "f32", range = [-1000000.0, 1000000.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 0.01, 0.05, 0.07, 0.09, 0.1, 0.99, 1.01, 1.1, 9.99, 99.99, 100.5, 0.001, 123.456, 2147483520.0, -2147483520.0, 2147483648.0, -2147483648.0, 3.0e9, -3.0e9] },
+]
+notes = "Called by func_800E7480 for %f. The value comes from a double of the caller; there is no caller, so the range is wide (a million in magnitude) with the limits of the i32 conversion as special values: 2147483520.0 is the largest float below 2^31 (no trap), 2147483648.0 and -2147483648.0 trap in the conversion of the magnitude, and so does 3e9 (the minus sign is written first). The values of the form n.01 and n.1 show the truncation of the fraction."
+
+[[function]]
+original = "func_800E6CA8"
+rust = "append_float"
+traps = "float_to_int"
+inputs = [
+  { name = "str", type = "Buffer*" },
+  { name = "value", type = "f32", range = [-1000000.0, 1000000.0], special = [0.0, -0.0, 0.5, -0.5, 1.0, -1.0, 0.01, 0.1, 0.99, 1.1, 9.99, 123.456, 2147483520.0, -2147483520.0, 2147483648.0, -3.0e9, 0.001, 1.0e-5] },
+  { name = "decimals", type = "i32", range = [0, 12], special = [0, 1, 2, 3, 12] },
+]
+notes = "No caller. `decimals` is an s32 in the C; a negative value loops about 2^32 times and writes that many digits, so the range is 0 to 12 (the port takes a u32). The conversion of the running value traps like the one of func_800E6BAC."
+
+# ---- delimiter helpers -------------------------------------------------------
+
+[[function]]
+original = "func_800E71EC"
+rust = "delimited_strings_equal"
+returns = "i32"
+inputs = [
+  { name = "delim", type = "u8[2]", range = [0, 3], special = [0x3B, 0] },
+  { name = "str_a", type = "EndA8*" },
+  { name = "str_b", type = "EndB8*" },
+]
+notes = "No caller. The strings have no zero at the end and differ in their last byte, so the loop stops inside the objects (the original reads behind the terminator of two empty strings; the layouts keep that read in the object). The first byte of delim is the delimiter."
+
+[[function]]
+original = "func_800E7254"
+rust = "skip_past_delimiter"
+returns = "ptr"
+inputs = [
+  { name = "delim", type = "u8[2]", range = [0, 3], special = [0x3B, 0] },
+  { name = "str", type = "Text16*" },
+]
+notes = "No caller. The result is a pointer into the string, compared as the object and offset. A delimiter of zero steps over the terminator (offset up to 9)."
+
+[[function]]
+original = "func_800E729C"
+rust = "token_before_delimiter"
+inputs = [
+  { name = "delim", type = "u8[2]", range = [0, 3], special = [0x3B, 0] },
+  { name = "dst", type = "Buffer*" },
+  { name = "src", type = "Text16*" },
+]
+notes = "No caller. The port returns the token as a slice of the source; the adapter writes it and the terminator over the start of the destination."
+
+# ---- the format functions ----------------------------------------------------
+# func_800E7480 (the engine, with a va_list), func_800E7428 and func_800E73DC
+# (the two that build the list from their own parameters). All three have the
+# same shape per layout of format and arguments; see the header.
+
+[[function]]
+original = "func_800E7480"
+rust = "format_append"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtInt*" },
+  { name = "args", type = "ArgsInt*" },
+]
+notes = "No caller of its own; called by func_800E7428 and func_800E73DC. Directives that read one word: %d with %b, %p and %x as special values, and an unknown letter that reads none."
+
+[[function]]
+original = "func_800E7480"
+rust = "format_append"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtChar*" },
+  { name = "args", type = "ArgsChar*" },
+]
+notes = "%c twice (the low byte of a word, which is not zero here), or a %d and an unknown letter among them."
+
+[[function]]
+original = "func_800E7480"
+rust = "format_append"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtFloat*" },
+  { name = "args", type = "ArgsFloat*" },
+]
+notes = "%f twice (a double each, 8-byte aligned in the list), or an unknown letter before one; the doubles trap in the float conversion at +-2^31."
+
+[[function]]
+original = "func_800E7480"
+rust = "format_append"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtText*" },
+  { name = "args", type = "ArgsText*" },
+]
+notes = "%s twice: the arguments are pointers to strings of the case."
+
+[[function]]
+original = "func_800E7428"
+rust = "format_append"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtInt*" },
+  { name = "a2", type = "u32", range = "any", special = [0, 0x41, 0x100, 0xFFFFFF00, 0x7FFFFFFF, 0x80000001, 0xFFFFFFFF] },
+  { name = "a3", type = "u32", range = "any", special = [0, 0x41, 0x100, 0xFFFFFF00, 0x7FFFFFFF, 0x80000001, 0xFFFFFFFF] },
+]
+notes = "No caller. The variadic arguments start in the saved register a2: the first two words are a2 and a3."
+
+[[function]]
+original = "func_800E7428"
+rust = "format_append"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtFloat*" },
+  { name = "a2", type = "u32", range = [0x3F000000, 0x41200000], special = [0x3FF00000, 0x3FE00000, 0xBFF00000, 0xC0590000, 0x40590000, 0x41D00000, 0x41E00000, 0xC1E00000] },
+  { name = "a3", type = "u32", range = "any" },
+  { name = "w4", type = "u32", range = [0x3F000000, 0x41200000], special = [0x3FF00000, 0x3FE00000, 0xBFF00000, 0xC0590000, 0x40590000, 0x41D00000, 0x41E00000, 0xC1E00000] },
+  { name = "w5", type = "u32", range = "any" },
+]
+notes = "Doubles in a2:a3 and in the first two stack words."
+
+[[function]]
+original = "func_800E73DC"
+rust = "format_replace"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtInt*" },
+  { name = "first_arg", type = "u32", range = "any", special = [0, 0x41, 0x100, 0xFFFFFF00, 0x7FFFFFFF, 0x80000001, 0xFFFFFFFF] },
+  { name = "param_3", type = "u32", range = "any", special = [0, 0x41, 0x100, 0xFFFFFF00, 0x7FFFFFFF, 0x80000001, 0xFFFFFFFF] },
+]
+notes = "No caller. Clears the destination, then formats; `first_arg` is a short in the C but the callee saves the whole register a2 and reads a word from it. The C declares the function int and returns no value."
+
+[[function]]
+original = "func_800E73DC"
+rust = "format_replace"
+traps = "float_to_int"
+inputs = [
+  { name = "dst", type = "Buffer*" },
+  { name = "fmt", type = "FmtFloat*" },
+  { name = "first_arg", type = "u32", range = [0x3F000000, 0x41200000], special = [0x3FF00000, 0x3FE00000, 0xBFF00000, 0xC0590000, 0x40590000, 0x41D00000, 0x41E00000, 0xC1E00000] },
+  { name = "param_3", type = "u32", range = "any" },
+  { name = "w4", type = "u32", range = [0x3F000000, 0x41200000], special = [0x3FF00000, 0x3FE00000, 0xBFF00000, 0xC0590000, 0x40590000, 0x41D00000, 0x41E00000, 0xC1E00000] },
+  { name = "w5", type = "u32", range = "any" },
+]
+notes = "Doubles in a2:a3 and in the first two stack words."

@@ -4403,9 +4403,9 @@ summary = "Per-level play-time statistics (14 float second counters for level id
 confidence = "high"
 evidence = "D_8012C7A0[14] floats; func_800DAE9C (called from 1EC3810 per frame) adds func_800D9004() (elapsed seconds) when level D_8012762C in 0xF..0x1B (not 0x11), game state func_800A8184()!=4 and func_80090128(), capped at 65535. func_800DADEC indexes D_8012C768 which is D_8012C7A0-14 floats, i.e. lookup by raw level id; used by gc/newpause. func_800DAFC4 returns 0x1C = 14*2 save bytes; func_800DB7C0/DB83C read section 3 of a save via _glgamedata_entrypoint_3. func_800DB8BC builds 'h:mm:ss' with strcat/itoa (1EC0300). func_800DB9B0 used by ~14 TUs."
 merge_with = ["core2/1EB3750.c"]
-rust_notes = "Static float array -> field of Progress/SaveData; the D_8012C768 negative-offset alias must become an explicit level_id-14 index. Save encoding is big-endian u16 truncation of the float. Formatter -> format!(\"{}:{:02}:{:02}\")."
+rust_notes = "Static float array -> field of Progress/SaveData; the D_8012C768 negative-offset alias must become an explicit level_id-14 index. Save encoding is big-endian u16 truncation of the float. The formatter func_800DB8BC is ported as bt_core::util::append_clock_time (appends h:mm:ss to a Vec<u8> with the original's integer division, remainder and zero padding; verified in the runner); the rest of the TU goes to bt_game::subsystems::progress and bt_game::subsystems::cutscene."
 open_questions = "Which game state func_800A8184()==4 represents (pause?) and what func_80090128 checks."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -4713,11 +4713,10 @@ summary = "Rare's string library: strcat/strcatc/strcpy/strcmp/strlen/toupper/to
 confidence = "high"
 evidence = "The bodies are textbook C string functions; func_800E7480 switches on 'b','c','d','f','p','s','x'; the string literals are \"-\", \".\", \"0\" and \" \". func_800E6DD8 has a flag that emits digits as value+0x10 instead of '0'+value (glyph indices for the game font). Callers: 1EB45C0 (func_800E6A10, func_800E6DB4) and 1E8F430/1E91790/1EAC810/gc/zoombox.c (func_800E7188 = strlen). This corresponds to Banjo-Kazooie's strings.c."
 merge_with = []
-rust_notes = "Use String/&str/format! for nearly everything. Keep the exact float formatting (two decimals with manual zero padding, and the always-positive path of func_800E6B7C, whose case 0 is dead), the 0x10 digit-glyph quirk and the '0.'-prefixed uppercase hex of func_800E6FEC wherever the output reaches the screen. The hand-rolled va_list macro and the K&R stack-address tricks (func_800E73DC) disappear. Game text may not be ASCII/UTF-8: operate on byte strings (Vec<u8>) where text comes from ROM."
+rust_notes = "Ported to bt_core::util (17 functions) as Vec<u8> string builders; the eight string primitives are the standard library (none::replaced_by_std). Float formatting keeps the original's f32 arithmetic and truncation (not Rust's formatter); the 0x10 digit-glyph flag of func_800E6DD8 is a bool; the three sprintf functions are format_append (func_800E7428 and func_800E7480, the same computation) and format_replace (func_800E73DC) over a slice of typed FormatArg. func_800E71B8 stays with bt_assets::text, so the TU is in_progress until that module is ported."
 open_questions = "What _gldialog_entrypoint_1 reports (probably a non-English/alternate text set) and what kind of index func_800E71B8 shifts; it has no decompiled callers."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "in_progress"
+verification = "pure"
 
 [[tu.target]]
 module = "none::replaced_by_std"

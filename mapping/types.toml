@@ -7639,3 +7639,20 @@ rust_type = "f32"
 meaning = "the value of the curve at x"
 confidence = "high"
 evidence = "core2/1ECD070.c func_800F3780; compared against the original in the runner"
+
+# bt_core::util (ported)
+#
+# The one type of the module is the typed form of the original's argument
+# list for its small sprintf. The original passes a char pointer into the saved
+# argument registers and the stack and reads words from it per directive.
+
+[[type]]
+name = "FormatArg"
+module = "bt_core::util"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "One argument of the original's minimal sprintf (func_800E7480, func_800E7428, func_800E73DC). The original has a va_list, a char pointer that walks the saved argument registers a2 and a3 and the stack; va_arg reads a word for %b %c %d %p %x (a char takes the low byte of its word), a double on an 8-byte boundary for %f, and a pointer to a NUL-terminated string for %s. The port gives each kind a variant: Int(i32), Char(u8), Double(f64) and Text(&[u8]). A call whose arguments do not fit the directives reads whatever the stack holds in the original and panics in the port."
+fields_note = "A Rust enum with data; the alignment rule of va_arg (a double starts on an 8-byte boundary, so one word may be skipped in front of it) is the business of whoever builds the original's memory image, as the oracle adapter does."
