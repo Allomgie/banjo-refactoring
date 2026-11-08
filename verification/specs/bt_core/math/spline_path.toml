@@ -1,0 +1,219 @@
+# Harness specification for bt_core::math::spline_path (docs/VERIFICATION.md §4).
+#
+# The 14 functions of core2/1EA1270.c that the mapping gives to bt_core::math
+# (func_800C7FD4 and func_800C8070 advance a parameter by the frame time and
+# go to bt_game::subsystems::paths). Ranges and special values come from the
+# decompiled C and its callers (R-7.3); no ROM data is written here (R-1.1).
+#
+# The path. Every function reads a path object: the point count (a byte at
+# +2), the subtype (+3) and the control points from +0x14; func_800C7E28 also
+# writes the loop parameter at +0xC. The layout `SplinePath` holds up to ten
+# points (the longest path the oracle needs; the game's paths have two or
+# more), the layout `PathHeader` only the header, for the functions that read
+# the header alone. The count is 2 to 10, the subtype 0 to 2 (the game sets 1
+# for a B-spline, any other value is the Catmull-Rom curve) and the control
+# points are within +-2000 (authored marker positions). The generator draws
+# the special values 0, 100 and the B-10 values per element, so mixed paths
+# occur; a random path never has two equal points, which the functions
+# func_800C7BCC, func_800C7E28 and func_800C82CC test for, so the oracle test
+# holds explicit cases for those (tests/spline_path.rs).
+#
+# The two selectors func_800C7980 and func_800C79EC accept any count from 0:
+# a count below 2 returns a null pointer without calling it.
+#
+# Overlay and function pointers. The TU calls the evaluators of the overlay
+# mlspline through resident stubs (`_mlspline_entrypoint_N`): a syscall that
+# loads the overlay, and a jump. The runner resolves a call of such a stub to
+# the overlay's function (I14, VERIFICATION §3; the architecture interface of
+# R-7.4: overlay entry points become direct calls).
+# The functions that call them run the overlay's code for real on the
+# original side, named in `allow` with the stubs and the callees of the
+# overlay (the vector copy, difference and length, the clamp, mlAbsF, sqrtf)
+# and, for func_800C810C, the angle and normalisation helpers. func_800C7980
+# and func_800C79EC return the address of a stub; the adapter compares it
+# with the stub's address read from the build's symbols.
+#
+# Out-of-domain. A path of fewer than two points has no evaluator: the
+# original calls address 0 (the call stops the game) and the port panics, so
+# the layout `SplinePath` keeps the count at 2 or more.
+#
+# Types of the arguments. func_800C7AE4, func_800C7B28 and func_800C7B7C
+# declare their float parameters as s32 (and func_800C7B28 its path as s32);
+# their callers pass floats, which arrive in the same registers
+# ($a1 to $a3), and the first two return their callee's $f0 although
+# declared void and int. The specification gives the parameters the types the
+# callers use (f32; the path as a struct pointer) and the result f32.
+
+module = "bt_core::math::spline_path"
+tu = "core2/1EA1270.c"
+overlay = "mlspline"
+# Confirmed `pure` (R-6.5): the TU defines no global; every function works
+# through its arguments (the one write is the loop parameter into the path
+# object, which the specification compares).
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "PathHeader"
+size = 0x14
+fields = [
+  { offset = 2, type = "u8", name = "point_count", range = [0, 10], special = [0, 1, 2, 3, 4, 10] },
+  { offset = 3, type = "u8", name = "subtype", range = [0, 2], special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "SplinePath"
+size = 0x8C
+fields = [
+  { offset = 2, type = "u8", name = "point_count", range = [2, 10], special = [2, 3, 4, 5, 10] },
+  { offset = 3, type = "u8", name = "subtype", range = [0, 2], special = [0, 1, 2] },
+  { offset = 0x14, type = "f32[30]", name = "points", range = [-2000.0, 2000.0], special = [0.0, 100.0] },
+]
+
+
+[[function]]
+original = "func_800C7980"
+rust = "select_kind"
+returns = "u32"
+inputs = [
+  { name = "path", type = "PathHeader*" },
+]
+notes = "Returns the address of the derivative evaluator's stub (_mlspline_entrypoint_6, _7, _8 or _10), or 0 for fewer than two points."
+
+[[function]]
+original = "func_800C79EC"
+rust = "select_kind"
+returns = "u32"
+inputs = [
+  { name = "path", type = "PathHeader*" },
+]
+notes = "The same choice for the position evaluators (_0, _2, _4, _5)."
+
+[[function]]
+original = "func_800C7A58"
+rust = "library_init"
+notes = "Empty; called by the world overlay when it starts."
+
+[[function]]
+original = "func_800C7A60"
+rust = "library_free"
+notes = "Empty; called by the world overlay when it ends."
+
+[[function]]
+original = "func_800C7A68"
+rust = "position"
+allow = ["_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800F0D50", "func_800EE7F8"]
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "out_pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "13 TUs call it with a parameter that the function clamps to 0..1; the range goes past both ends."
+
+[[function]]
+original = "func_800C7AE4"
+rust = "arc_length_between"
+returns = "f32"
+allow = ["_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "sqrtf", "mlAbsF", "_mlspline_entrypoint_11", "mlspline_entrypoint_11"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "param_1", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "param_2", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+]
+notes = "Callers: core2/1EAF950.c (the parameter and 1.0), overlays/gl/spline/cs.c and node.c (a parameter and 1.0). Declared void; the result is the $f0 of the length function."
+
+[[function]]
+original = "func_800C7B28"
+rust = "arc_length_between_limited"
+returns = "f32"
+allow = ["_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "sqrtf", "mlAbsF", "_mlspline_entrypoint_12", "mlspline_entrypoint_12"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "param_1", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "param_2", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "param_3", type = "i32", range = [0, 20], special = [0, 1, 15, -1] },
+]
+notes = "Caller: overlays/nc/ba/spline.c, with 0xF (a limit of 30 intervals). Declared int; the result is the $f0 of the length function."
+
+[[function]]
+original = "func_800C7B7C"
+rust = "parameter_after_distance"
+returns = "f32"
+allow = ["_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_8080145C_mlspline", "func_80801488_mlspline", "func_800EEF94", "sqrtf", "mlAbsF", "_mlspline_entrypoint_13", "mlspline_entrypoint_13"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "param_1", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "param_2", type = "f32", range = [-500.0, 500.0], special = [0.005, 10.0, -10.0] },
+  { name = "param_3", type = "f32", range = [0.0, 2.0], special = [1.0] },
+]
+notes = "Caller: overlays/ch/clockworkmouse.c, with a parameter, 250.0 and 1.0. The fourth parameter is not read."
+
+[[function]]
+original = "func_800C7BCC"
+rust = "parameter_of_control_point"
+returns = "f32"
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 100.0] },
+]
+notes = "Only func_800C82CC calls it. A random path never matches; the oracle test holds the matches."
+
+[[function]]
+original = "func_800C7E28"
+rust = "loop_parameter"
+returns = "f32"
+inputs = [
+  { name = "path", type = "SplinePath*" },
+]
+notes = "Caller: core2/1EAF950.c (and func_800C7FD4). Writes the result into the path at +0xC; the object is compared. The oracle test holds the paths that close on themselves."
+
+[[function]]
+original = "func_800C810C"
+rust = "tangent_and_angles"
+allow = ["_mlspline_entrypoint_6", "mlspline_entrypoint_6", "_mlspline_entrypoint_7", "mlspline_entrypoint_7", "_mlspline_entrypoint_8", "mlspline_entrypoint_8", "_mlspline_entrypoint_10", "mlspline_entrypoint_10", "func_800EFB24", "func_800F0D50", "func_800F1A88", "func_80013B70", "func_80013ABC", "sqrtf", "func_800136D0", "func_800EF2A0"]
+traps = "float_to_int"
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.25] },
+  { name = "tangent", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+  { name = "angles", type = "f32[3]", range = [-360.0, 360.0], special = [0.0, 45.0] },
+]
+notes = "Callers: core2/1EAF950.c, 1EDED00.c and overlays/ba/move/spline.c, with the progress of a spline follower (0 to 1). The roll (angles[2]) is set to 0."
+
+[[function]]
+original = "func_800C8198"
+rust = "closest_parameter_in_range"
+returns = "f32"
+allow = ["_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800F0E00", "func_800F13F0", "func_800EEB40"]
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 100.0] },
+  { name = "from", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5] },
+  { name = "to", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "step", type = "f32", range = [0.002, 0.5], special = [0.01, 0.1, 0.5] },
+]
+notes = "Only func_800C82CC calls it, with 0 to 1 and a step of 0.01, then windows of twice the step round the last result with a fifth of the step. The step is positive (a step of zero or less never reaches the end)."
+
+[[function]]
+original = "func_800C82CC"
+rust = "nearest_parameter"
+returns = "f32"
+allow = ["_mlspline_entrypoint_0", "mlspline_entrypoint_0", "_mlspline_entrypoint_2", "mlspline_entrypoint_2", "_mlspline_entrypoint_4", "mlspline_entrypoint_4", "_mlspline_entrypoint_5", "mlspline_entrypoint_5", "func_800F0D50", "func_800EE7F8", "func_800EFB24", "func_800F0E00", "func_800F13F0", "func_800EEB40"]
+inputs = [
+  { name = "path", type = "SplinePath*" },
+  { name = "point", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, 100.0] },
+]
+notes = "Callers: core2/1EE1510.c, overlays/ba/move/spline.c, ba/shoessuck.c and nc/ba/spline.c with a player or camera position. A random point is far from a random path, so the end is often the nearest; the oracle test holds points near and on the path."
+
+[[function]]
+original = "func_800C84A4"
+rust = "set_subtype"
+inputs = [
+  { name = "path", type = "PathHeader*" },
+  { name = "subtype", type = "i32", range = [0, 255], special = [0, 1, 2, 255, 256, -1] },
+]
+notes = "Callers: overlays/gl/spline/Dll.c (1) and cs.c. The byte at +3 keeps the low 8 bits."

@@ -1,0 +1,499 @@
+# Harness specification for bt_core::math::spline (docs/VERIFICATION.md §4).
+#
+# All 16 functions of overlays/ml/spline.c (the overlay mlspline). Ranges and
+# special values come from the decompiled C and its callers (R-7.3); no ROM
+# data is written here (R-1.1).
+#
+# Overlay. The runner loads mlspline at its link address (I4); its functions
+# run for real (callees = "tu"), and `allow` adds what lies outside the TU on
+# both sides: the clamp func_800F0D50, the vector copy func_800EE7F8, the
+# vector difference func_800EFB24, the vector length func_800EEF94 (with
+# libultra's sqrtf) and mlAbsF.
+#
+# Callers. The paths of the game have two or more control points, and the
+# path API (core2/1EA1270.c) picks the evaluator by the count: linear for two,
+# quadratic for three, Catmull-Rom or B-spline for four or more.
+# overlays/su/spline.c and overlays/su/splinet.c call the Catmull-Rom
+# evaluators with four points, overlays/nc/pod/dialog.c with ten. The array
+# inputs hold ten control points (30 floats) for the cubic evaluators; the
+# count is 4 to 10, and the evaluator reads only the first `count` points.
+# The control points are within +-2000 (positions of the game's maps); each
+# array has the special values 0, -0, 1 and 100 in every element (a path of
+# one point repeated: zero derivative), and the generator also draws them per
+# element. The parameter t is within -0.25 to 1.25: the evaluators clamp it,
+# and the callers keep it within 0 to 1.
+#
+# Functions that take a function pointer. func_8080145C_mlspline,
+# func_80801488_mlspline and the entry points 11, 12 and 13 take the
+# derivative evaluator as an address. The callers pass the entry point that
+# fits the count (su/spline.c: _mlspline_entrypoint_6 for two points, _7 for
+# three, _8 for more; core2/1EA1270.c: _10 for the subtype 1). The
+# specification cannot name a function, so each of these functions has four
+# entries with the same `original`, one per derivative evaluator: the `fn`
+# input has the entry point's link address in this build as its only value
+# (range and special value), and the count is the one the callers use with
+# it. The adapter finds the evaluator from the address (it reads the
+# symbols of the build). The addresses are those of the matching build of
+# the decomp commit; a different build fails the test with "unknown
+# evaluator".
+#
+# Out-of-domain counts. The cubic evaluators read three points for the first
+# segment whatever the count, so a count below 3 would read the following
+# bytes; the callers never pass one and the specification keeps count at 4 or
+# more for them.
+#
+# Output arrays are overwritten completely; their special values only make
+# the harness run the combinations of all special values (it skips them when
+# an input has none).
+
+module = "bt_core::math::spline"
+tu = "overlays/ml/spline.c"
+overlay = "mlspline"
+# Confirmed `pure` (R-6.5): the TU defines no global and no function reads or
+# writes memory other than through its arguments.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+
+[[function]]
+original = "mlspline_entrypoint_0"
+rust = "linear_position"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [2, 10], special = [2, 3] },
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Two points; the count is not read. overlays/su/spline.c (2-point vector channels) and the path API (two points)."
+
+[[function]]
+original = "mlspline_entrypoint_1"
+rust = "linear_position_1d"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [2, 10], special = [2, 3] },
+  { name = "points", type = "f32[2]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "One value per control point; the count is not read. overlays/su/spline.c (scalar channels)."
+
+[[function]]
+original = "mlspline_entrypoint_2"
+rust = "quadratic_position"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [3, 10], special = [3, 4] },
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Three points; the count is not read. The path API (three points) and overlays/su/spline.c."
+
+[[function]]
+original = "mlspline_entrypoint_3"
+rust = "quadratic_position_1d"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [3, 10], special = [3, 4] },
+  { name = "points", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "One value per control point (the C declares the pointer u8 *); the count is not read. overlays/su/spline.c."
+
+[[function]]
+original = "mlspline_entrypoint_4"
+rust = "catmull_rom_position"
+allow = ["func_800F0D50", "func_800EE7F8"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Catmull-Rom position of four to ten points: the first segment, the inner ones, the last one before the end and t = 1."
+
+[[function]]
+original = "mlspline_entrypoint_5"
+rust = "b_spline_position"
+allow = ["func_800F0D50", "func_800EE7F8"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "B-spline position of four to ten points (the path API for the subtype 1)."
+
+[[function]]
+original = "mlspline_entrypoint_6"
+rust = "linear_derivative"
+allow = ["func_800EFB24"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [2, 10], special = [2, 3] },
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Declared int with no return: nothing is compared. Neither t nor the count is read."
+
+[[function]]
+original = "mlspline_entrypoint_7"
+rust = "quadratic_derivative"
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [3, 10], special = [3, 4] },
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Derivative of the quadratic. The evaluator does not clamp t."
+
+[[function]]
+original = "mlspline_entrypoint_8"
+rust = "catmull_rom_derivative"
+allow = ["func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Derivative of the Catmull-Rom position. overlays/nc/pod/dialog.c and overlays/su/spline.c pass it to the stepper."
+
+[[function]]
+original = "mlspline_entrypoint_9"
+rust = "catmull_rom_position_1d"
+allow = ["func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[10]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[1]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "One value per control point. overlays/su/spline.c and splinet.c (four points)."
+
+[[function]]
+original = "mlspline_entrypoint_10"
+rust = "b_spline_derivative"
+allow = ["func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -1.0] },
+]
+notes = "Derivative of the B-spline position (the path API for the subtype 1)."
+
+[[function]]
+original = "func_8080145C_mlspline"
+rust = "speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "func_800EFB24"]
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5] },
+  { name = "count", type = "i32", range = [2, 2], special = [2] },
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "fn", type = "u32", range = [0x808008c0, 0x808008c0], special = [0x808008c0] },
+]
+notes = "Speed with mlspline_entrypoint_6 as the derivative: the length of the derivative vector."
+
+[[function]]
+original = "func_8080145C_mlspline"
+rust = "speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf"]
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5] },
+  { name = "count", type = "i32", range = [3, 3], special = [3] },
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "fn", type = "u32", range = [0x808008ec, 0x808008ec], special = [0x808008ec] },
+]
+notes = "Speed with mlspline_entrypoint_7 as the derivative: the length of the derivative vector."
+
+[[function]]
+original = "func_8080145C_mlspline"
+rust = "speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "func_800F0D50"]
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "fn", type = "u32", range = [0x808009ac, 0x808009ac], special = [0x808009ac] },
+]
+notes = "Speed with mlspline_entrypoint_8 as the derivative: the length of the derivative vector."
+
+[[function]]
+original = "func_8080145C_mlspline"
+rust = "speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "func_800F0D50"]
+inputs = [
+  { name = "t", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.5] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "fn", type = "u32", range = [0x8080114c, 0x8080114c], special = [0x8080114c] },
+]
+notes = "Speed with mlspline_entrypoint_10 as the derivative: the length of the derivative vector."
+
+[[function]]
+original = "func_80801488_mlspline"
+rust = "integrate_speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800EFB24"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "count", type = "i32", range = [2, 2], special = [2] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 2, 3, 30, 1024] },
+  { name = "tol", type = "f32", range = [0.001, 0.1], special = [0.001, 0.01] },
+  { name = "fn", type = "u32", range = [0x808008c0, 0x808008c0], special = [0x808008c0] },
+]
+notes = "Simpson integral of the speed with mlspline_entrypoint_6; the callers pass limits of 30 (nc/ba/spline.c), 1024 and 2048 and tolerances of 0.001 and 0.01. A tolerance below 0.001 and a limit above 1024 are out of the callers' range and keep the instruction budget of the oracle."
+
+[[function]]
+original = "func_80801488_mlspline"
+rust = "integrate_speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "count", type = "i32", range = [3, 3], special = [3] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 2, 3, 30, 1024] },
+  { name = "tol", type = "f32", range = [0.001, 0.1], special = [0.001, 0.01] },
+  { name = "fn", type = "u32", range = [0x808008ec, 0x808008ec], special = [0x808008ec] },
+]
+notes = "Simpson integral of the speed with mlspline_entrypoint_7; the callers pass limits of 30 (nc/ba/spline.c), 1024 and 2048 and tolerances of 0.001 and 0.01. A tolerance below 0.001 and a limit above 1024 are out of the callers' range and keep the instruction budget of the oracle."
+
+[[function]]
+original = "func_80801488_mlspline"
+rust = "integrate_speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 2, 3, 30, 1024] },
+  { name = "tol", type = "f32", range = [0.001, 0.1], special = [0.001, 0.01] },
+  { name = "fn", type = "u32", range = [0x808009ac, 0x808009ac], special = [0x808009ac] },
+]
+notes = "Simpson integral of the speed with mlspline_entrypoint_8; the callers pass limits of 30 (nc/ba/spline.c), 1024 and 2048 and tolerances of 0.001 and 0.01. A tolerance below 0.001 and a limit above 1024 are out of the callers' range and keep the instruction budget of the oracle."
+
+[[function]]
+original = "func_80801488_mlspline"
+rust = "integrate_speed"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 2, 3, 30, 1024] },
+  { name = "tol", type = "f32", range = [0.001, 0.1], special = [0.001, 0.01] },
+  { name = "fn", type = "u32", range = [0x8080114c, 0x8080114c], special = [0x8080114c] },
+]
+notes = "Simpson integral of the speed with mlspline_entrypoint_10; the callers pass limits of 30 (nc/ba/spline.c), 1024 and 2048 and tolerances of 0.001 and 0.01. A tolerance below 0.001 and a limit above 1024 are out of the callers' range and keep the instruction budget of the oracle."
+
+[[function]]
+original = "mlspline_entrypoint_11"
+rust = "arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800EFB24"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [2, 2], special = [2] },
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "fn", type = "u32", range = [0x808008c0, 0x808008c0], special = [0x808008c0] },
+]
+notes = "Length between lo and hi with mlspline_entrypoint_6; the limit is 2048 intervals and the tolerance 0.001. Called through func_800C7AE4 of the path API."
+
+[[function]]
+original = "mlspline_entrypoint_11"
+rust = "arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [3, 3], special = [3] },
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "fn", type = "u32", range = [0x808008ec, 0x808008ec], special = [0x808008ec] },
+]
+notes = "Length between lo and hi with mlspline_entrypoint_7; the limit is 2048 intervals and the tolerance 0.001. Called through func_800C7AE4 of the path API."
+
+[[function]]
+original = "mlspline_entrypoint_11"
+rust = "arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "fn", type = "u32", range = [0x808009ac, 0x808009ac], special = [0x808009ac] },
+]
+notes = "Length between lo and hi with mlspline_entrypoint_8; the limit is 2048 intervals and the tolerance 0.001. Called through func_800C7AE4 of the path API."
+
+[[function]]
+original = "mlspline_entrypoint_11"
+rust = "arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "fn", type = "u32", range = [0x8080114c, 0x8080114c], special = [0x8080114c] },
+]
+notes = "Length between lo and hi with mlspline_entrypoint_10; the limit is 2048 intervals and the tolerance 0.001. Called through func_800C7AE4 of the path API."
+
+[[function]]
+original = "mlspline_entrypoint_12"
+rust = "arc_length_limited"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800EFB24"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [2, 2], special = [2] },
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 30, 1024] },
+  { name = "fn", type = "u32", range = [0x808008c0, 0x808008c0], special = [0x808008c0] },
+]
+notes = "Length with mlspline_entrypoint_6 and a limit from the caller (func_800C7B28 passes twice its parameter, 30 in nc/ba/spline.c)."
+
+[[function]]
+original = "mlspline_entrypoint_12"
+rust = "arc_length_limited"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [3, 3], special = [3] },
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 30, 1024] },
+  { name = "fn", type = "u32", range = [0x808008ec, 0x808008ec], special = [0x808008ec] },
+]
+notes = "Length with mlspline_entrypoint_7 and a limit from the caller (func_800C7B28 passes twice its parameter, 30 in nc/ba/spline.c)."
+
+[[function]]
+original = "mlspline_entrypoint_12"
+rust = "arc_length_limited"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 30, 1024] },
+  { name = "fn", type = "u32", range = [0x808009ac, 0x808009ac], special = [0x808009ac] },
+]
+notes = "Length with mlspline_entrypoint_8 and a limit from the caller (func_800C7B28 passes twice its parameter, 30 in nc/ba/spline.c)."
+
+[[function]]
+original = "mlspline_entrypoint_12"
+rust = "arc_length_limited"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+b10 = "a sum, difference or product of operands just above the smallest normal float is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The control points of the paths are authored marker positions and the parameter is a progress within 0 to 1, so neither comes near that size (unreachable); see the findings report."
+inputs = [
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "lo", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.25] },
+  { name = "hi", type = "f32", range = [-0.25, 1.25], special = [0.0, 1.0, 0.75] },
+  { name = "max_iter", type = "i32", range = [1, 1024], special = [-1, 0, 1, 30, 1024] },
+  { name = "fn", type = "u32", range = [0x8080114c, 0x8080114c], special = [0x8080114c] },
+]
+notes = "Length with mlspline_entrypoint_10 and a limit from the caller (func_800C7B28 passes twice its parameter, 30 in nc/ba/spline.c)."
+
+[[function]]
+original = "mlspline_entrypoint_13"
+rust = "parameter_after_arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800EFB24"]
+inputs = [
+  { name = "count", type = "i32", range = [2, 2], special = [2] },
+  { name = "points", type = "f32[6]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "start_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "arc_len", type = "f32", range = [-500.0, 500.0], special = [0.005, 0.01, -0.01, 0.0125, 10.0, -10.0] },
+  { name = "loop_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "fn", type = "u32", range = [0x808008c0, 0x808008c0], special = [0x808008c0] },
+]
+notes = "Newton stepping with mlspline_entrypoint_6. The callers pass a loop parameter of 1.0 (overlays/su/spline.c, nc/pod/dialog.c) or one from func_800C7E28 or 0.0 (core2/1EA1270.c); the length is a speed times a frame time."
+
+[[function]]
+original = "mlspline_entrypoint_13"
+rust = "parameter_after_arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF"]
+inputs = [
+  { name = "count", type = "i32", range = [3, 3], special = [3] },
+  { name = "points", type = "f32[9]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "start_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "arc_len", type = "f32", range = [-500.0, 500.0], special = [0.005, 0.01, -0.01, 0.0125, 10.0, -10.0] },
+  { name = "loop_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "fn", type = "u32", range = [0x808008ec, 0x808008ec], special = [0x808008ec] },
+]
+notes = "Newton stepping with mlspline_entrypoint_7. The callers pass a loop parameter of 1.0 (overlays/su/spline.c, nc/pod/dialog.c) or one from func_800C7E28 or 0.0 (core2/1EA1270.c); the length is a speed times a frame time."
+
+[[function]]
+original = "mlspline_entrypoint_13"
+rust = "parameter_after_arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+inputs = [
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "start_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "arc_len", type = "f32", range = [-500.0, 500.0], special = [0.005, 0.01, -0.01, 0.0125, 10.0, -10.0] },
+  { name = "loop_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "fn", type = "u32", range = [0x808009ac, 0x808009ac], special = [0x808009ac] },
+]
+notes = "Newton stepping with mlspline_entrypoint_8. The callers pass a loop parameter of 1.0 (overlays/su/spline.c, nc/pod/dialog.c) or one from func_800C7E28 or 0.0 (core2/1EA1270.c); the length is a speed times a frame time."
+
+[[function]]
+original = "mlspline_entrypoint_13"
+rust = "parameter_after_arc_length"
+returns = "f32"
+allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
+inputs = [
+  { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
+  { name = "points", type = "f32[30]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { name = "start_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "arc_len", type = "f32", range = [-500.0, 500.0], special = [0.005, 0.01, -0.01, 0.0125, 10.0, -10.0] },
+  { name = "loop_t", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.5] },
+  { name = "fn", type = "u32", range = [0x8080114c, 0x8080114c], special = [0x8080114c] },
+]
+notes = "Newton stepping with mlspline_entrypoint_10. The callers pass a loop parameter of 1.0 (overlays/su/spline.c, nc/pod/dialog.c) or one from func_800C7E28 or 0.0 (core2/1EA1270.c); the length is a speed times a frame time."

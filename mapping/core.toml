@@ -3698,11 +3698,10 @@ summary = "An API over path/spline objects (header: s16, u8 point count at +2, u
 confidence = "medium"
 evidence = "func_800C7980 and func_800C79EC return _mlspline_entrypoint_* function pointers according to point count and subtype. The 0.01 search followed by five refinement passes (step/10*2) is in func_800C82CC. func_800C810C converts a tangent to angles with func_800F1A88 and func_800136E4 (angle normalisation). func_800C7FD4 selects _glintrosyncDll_entrypoint_5 or func_800D8FF8 (frame delta). Callers are 1EAF950 (path assets and spline follower: func_800D7520 path lookup, LocalSpline_800D7948 with yaw/pitch/focus), 1ED4440, 1EDED00, 1EE1510, and ch/clockworkmouse and ch/heggy."
 merge_with = []
-rust_notes = "Pick the evaluator with a match on a SplineKind enum instead of returning overlay function pointers. The mlspline overlay itself is pure math and belongs in bt_core::math. The path struct is ROM data and can be parsed into Vec<[f32;3]> by bt_assets::level. The repeated nearest-search passes become a loop."
-open_questions = "The exact spline kinds (Catmull-Rom vs B-spline, open vs closed for subtype==1) depend on the undecompiled mlspline overlay."
-status = "planned"
+rust_notes = "The 14 functions of bt_core::math are ported as bt_core::math::spline_path and verified in the runner (verification/specs/bt_core/math/spline_path.toml; the runner resolves the overlay's loader stubs, I14); func_800C7980 and func_800C79EC are one Rust function (select_kind). The TU stays in_progress for func_800C7FD4 and func_800C8070, which go to bt_game::subsystems::paths (advance by the frame time). The target module stays bt_core::math, as for the other math TUs."
+open_questions = "func_800C7B7C ignores its fourth parameter: its only caller (overlays/ch/clockworkmouse.c) passes 1.0. The stepper treats a loop parameter of 1.0 as 'do not loop' (overlays/su/spline.c passes it), and func_800C7B7C always passes 0.0 to it, so a path continues at its start. Is the fourth parameter meant to be the loop parameter? The port keeps the behaviour of the original."
+status = "in_progress"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math"

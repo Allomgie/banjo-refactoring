@@ -186,6 +186,15 @@ size 0 (`func_800136E4`, mlNormalizeAngle, inside `func_800136D0`). A
 specification names them like functions: the run starts at the label,
 and the allowed code is that of the function holding it.
 
+**Overlay entries** (infrastructure step I14). Resident code calls an
+overlay through loader stubs (`_mlspline_entrypoint_N`): the stub asks the
+game's loader to load and relocate the overlay, and then jumps to the
+function (`mlspline_entrypoint_N`). The runner has the overlay at its link
+address already, so in an image with an overlay loaded, a call of a stub of
+that overlay goes on in the overlay's function, with the caller's registers
+and return address. The overlay's function must be allowed; the stub itself
+need not be. The loader is not compared.
+
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block

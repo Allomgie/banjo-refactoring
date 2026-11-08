@@ -44,6 +44,14 @@
 //! phase oscillator of the bobbing actors ([`wave`]: a struct with an eased
 //! speed, a sine remap into a range and a test for the phase passing a
 //! fraction of the period, from the overlay `overlays/ml/wave.c`).
+//!
+//! The splines: the evaluators of the overlay `mlspline` ([`spline`]: linear,
+//! quadratic, Catmull-Rom and B-spline positions and their derivatives, the
+//! arc length by Simpson integration and the stepping along a path by an arc
+//! length) and the path API of `core2/1EA1270.c` on top of them
+//! ([`spline_path`]: the evaluator of a path, position and direction angles at
+//! a parameter, lengths and distances along a path, the parameter of a point,
+//! the loop point).
 
 pub mod angle;
 pub mod color;
@@ -55,6 +63,8 @@ pub mod matrix_stack;
 pub mod quaternion;
 pub mod rng;
 pub mod scalar;
+pub mod spline;
+pub mod spline_path;
 pub mod trig;
 pub mod vec2;
 pub mod vec3;

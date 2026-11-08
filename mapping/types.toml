@@ -7656,3 +7656,20 @@ source = "local-matches"
 confidence = "high"
 summary = "One argument of the original's minimal sprintf (func_800E7480, func_800E7428, func_800E73DC). The original has a va_list, a char pointer that walks the saved argument registers a2 and a3 and the stack; va_arg reads a word for %b %c %d %p %x (a char takes the low byte of its word), a double on an 8-byte boundary for %f, and a pointer to a NUL-terminated string for %s. The port gives each kind a variant: Int(i32), Char(u8), Double(f64) and Text(&[u8]). A call whose arguments do not fit the directives reads whatever the stack holds in the original and panics in the port."
 fields_note = "A Rust enum with data; the alignment rule of va_arg (a double starts on an 8-byte boundary, so one word may be skipped in front of it) is the business of whoever builds the original's memory image, as the oracle adapter does."
+
+# bt_core::math::spline (overlays/ml/spline.c) and bt_core::math::spline_path
+# (core2/1EA1270.c): the one type of the two modules that stands for original
+# data. The control points are Vec3 (catalogue entry Vec3); the path object
+# (catalogue entry SplinePath, owned by bt_game::subsystems::paths) is not
+# modelled here: the functions take its subtype byte and its points.
+
+[[type]]
+name = "SplineKind"
+module = "bt_core::math::spline"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "The four kinds of spline of the mlspline overlay: Linear (two points), Quadratic (three), CatmullRom (four or more, the path passes through the points) and BSpline (four or more with the path subtype 1, a clamped uniform cubic B-spline). The original has no such type: core2/1EA1270.c picks, by the point count and the subtype byte of the path, the address of an overlay entry point for the position (mlspline_entrypoint_0, _2, _4 or _5) and one for its derivative (_6, _7, _8 or _10), and calls it through a function pointer. The port holds the kind as an enum with position() and derivative(), and select_kind() in bt_core::math::spline_path makes the choice; the integrator and the stepper take the derivative as a closure."
+fields_note = "No fields; the four variants stand for the pairs of entry points above. The original's point count and subtype are the bytes at +2 and +3 of the path object and are not stored in the enum."

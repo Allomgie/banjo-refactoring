@@ -19428,13 +19428,11 @@ summary = "Pure spline maths library (mlspline): linear (ep0/ep1) and quadratic 
 confidence = "high"
 evidence = "No globals. ep0/1 = lerp of 2 points (3D/1D), ep2/3 = quadratic (3D/1D) evaluation, ep6 = vec sub (linear derivative, func_800EFB24), ep10 = piecewise cubic derivative with clamp func_800F0D50 and 0.5/1.5 Catmull-Rom weights, func_80801488 = adaptive Simpson integration (h/6, tolerance 0.001, max iterations), ep11/12 = |arc length| wrappers. Callers: core2/1EA1270 (ep11/12 direct, the rest as returned function pointers), su/spline (ep1/3), nc/pod/dialog (ep4 position of a 10-point path, ep13 stepping with ep8 as derivative)."
 merge_with = ["core2/1EA1270.c"]
-rust_notes = "Generic over a point type (f32 / Vec3) instead of separate 1D/3D copies; evaluators as a SplineKind enum with eval()/derivative() rather than fn pointers (matches the 1EA1270 note). The fn-pointer parameter of the integrator becomes a closure. Keep the exact Simpson refinement loop and the 0.001 tolerance for parity; ideal for differential fuzzing (§4.11)."
+rust_notes = "Ported as bt_core::math::spline: the evaluators are free functions on &[Vec3] / &[f32] (the 1D versions share the per-value code with the 3D ones), SplineKind::{position, derivative} replaces the function pointers, the integrator and the stepper take the derivative as a closure. All 16 functions are verified against the original in the runner (specification verification/specs/bt_core/math/spline.toml)."
 asm_only = []
-open_questions = "Who calls the 1D Catmull-Rom ep9? It is not core2/1EA1270, so it is presumably an overlay; the fact sheets list su/spline for ep1/3 only."
 asm_review_note = "All six asm-only functions are identified. ep4/ep8 are Catmull-Rom position/derivative, ep5 is B-spline position (ep10 is its derivative), ep7 is the quadratic derivative, ep9 is 1D Catmull-Rom, and ep13 is Newton arc-length stepping with loop wrap."
-status = "planned"
+status = "verified"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math::spline"
