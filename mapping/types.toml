@@ -7524,3 +7524,118 @@ rust_type = "usize (index of the top matrix)"
 meaning = "the pointer to the top matrix; a push moves it up by one matrix, a pop down, and the reset functions set it to the first matrix"
 confidence = "high"
 evidence = "core1/mlmtx.c (mlMtxPop, mlMtx_push_*, mlMtxSet), core1/mtx_asm.s (func_80019CD4 sets it to D_8007B4F0); compared against the original in the runner, which also fixes the layout: s_mtx_stack = 0x8007BCB0 is D_8007B4F0 + 0x7C0 in the US build"
+
+# Types of bt_core::math::wave and bt_core::math::curve_lookup (R-5.4).
+
+[[type]]
+name = "Wave"
+module = "bt_core::math"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A phase oscillator (the mlwave helper of overlays/ml/wave.c): seven f32 that the caller owns, usually a field of an actor's data (offsets such as +0x10, +0x20 and +0x3C in the callers). It advances a phase by an eased speed times the frame time, maps the sine of the phase into a range, and tells whether the normalised phase passed a value. The decomp has no struct for it: the C source documents the layout in a comment, and the ten functions take it as f32 *, as Actor * (mlwave_entrypoint_3), as s32 (_5, _9), as f32[3] (_7), as u8 * (_8) or with no declared type (_6). The port is one struct, bt_core::math::wave::Wave, with the functions as methods."
+fields_note = "Seven floats at +0x00 to +0x18, no padding. The port keeps the field order; the in-memory layout is not modelled."
+aliases_note = "The parameter types listed in the summary are views of this struct, not of other types. The callers keep the wave inside their own data structs (cablecarMemory +0x10, BoilerWave1472 at +0x00, +0x20 and +0x3C), where the wave is not a declared field."
+
+[[type.field]]
+offset = 0x00
+name = "phase"
+c_name = "wave[0]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the phase, in the unit of the period (frames or distance); grows without a wrap"
+confidence = "high"
+evidence = "overlays/ml/wave.c mlwave_entrypoint_1 (wave[0] += speed * dt) and _6; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x04
+name = "radians_per_unit"
+c_name = "wave[1]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "2 pi / period (0 for a period of 0): the factor from the phase to the angle of the sine"
+confidence = "high"
+evidence = "mlwave_entrypoint_0 and _4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x08
+name = "period"
+c_name = "wave[2]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the length of one swing, in units of phase"
+confidence = "high"
+evidence = "mlwave_entrypoint_0, _2, _6, _7; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "speed"
+c_name = "wave[3]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the current speed, in units of phase per second; eases towards the target speed"
+confidence = "high"
+evidence = "mlwave_entrypoint_1 (approach) and _8 (the sign decides the direction); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "target_speed"
+c_name = "wave[4]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the speed the current speed eases towards"
+confidence = "high"
+evidence = "mlwave_entrypoint_0 and _3 (stored through a pointer round trip that the match needs); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "acceleration"
+c_name = "wave[5]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how fast the speed eases towards the target, per second (100 after mlwave_entrypoint_0)"
+confidence = "high"
+evidence = "mlwave_entrypoint_0 and _3; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "fraction"
+c_name = "wave[6]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the position within the period, 0 to 1, as stored by the last update; the crossing test compares it with the current one"
+confidence = "high"
+evidence = "mlwave_entrypoint_1, _2, _7 (writers) and _8 (reader, at +0x18); compared against the original in the runner"
+
+[[type]]
+name = "CurvePoint"
+module = "bt_core::math"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1ECD070.c:LocalEntry"]
+source = "decomp"
+confidence = "high"
+summary = "One point (x, y) of a piecewise-linear curve: the entries of the sorted tables that func_800F3780 searches. The tables are static data of the callers' overlays (ROM content); the port reads them into CurvePoints at run time."
+fields_note = "Two floats at +0 and +4."
+
+[[type.field]]
+offset = 0x0
+name = "x"
+c_name = "x"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the position along the curve; the table is sorted by it"
+confidence = "high"
+evidence = "core2/1ECD070.c func_800F3780; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "y"
+c_name = "y"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the value of the curve at x"
+confidence = "high"
+evidence = "core2/1ECD070.c func_800F3780; compared against the original in the runner"

@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 375, anonymous = 187, canonical = 171, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2485, shared = 228 }
+counts = { alias = 375, anonymous = 187, canonical = 172, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2484, shared = 228 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1036,7 +1036,7 @@ local = [
   { file = "src/core2/1EC9740.c", line = 6, name = "V_F0130", kind = "struct", size = 0xC, class = "shared", group = "1E80A70.c:T8670", module = "bt_core::math", basis = "same layout in 11 TUs" },
   { file = "src/core2/1ECBCC0.c", line = 12, name = "R_F293C", kind = "struct", size = 0x10, class = "private", module = "bt_core::math", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1ECBCC0.c", line = 16, name = "LightF2984", kind = "struct", size = 0x10, class = "private", module = "bt_core::math", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1ECD070.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x8, class = "private", module = "bt_core::math", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1ECD070.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x8, class = "canonical", of = "CurvePoint", module = "bt_core::math", basis = "types.toml" },
   { file = "src/core2/1ECD170.c", line = 19, name = "SizeF", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::player::lifecycle", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1ECE0B0.c", line = 26, name = "LocalPlayer", kind = "struct", size = 0x180, class = "private", module = "bt_game::actors::player::api", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1ECE0B0.c", line = 30, name = "LocalState_800F5008", kind = "struct", size = 0x49, class = "private", module = "bt_game::actors::player::api", split_tu = true, basis = "no evidence that it views a shared type" },

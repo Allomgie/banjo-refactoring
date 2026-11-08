@@ -1,0 +1,243 @@
+# Harness specification for bt_core::math::wave (docs/VERIFICATION.md §4).
+#
+# The ten functions of the overlay overlays/ml/wave.c (mlwave). The runner
+# loads the overlay at its link address (I4, `overlay`); the functions are the
+# symbols mlwave_entrypoint_0 to mlwave_entrypoint_9. Ranges and special values
+# come from the decompiled C and its callers (R-7.3): overlays/ch/floater.c,
+# cactusofstrength.c, weldarboss.c, cablecar.c and boiler/id.c. No ROM data is
+# written here (R-1.1).
+#
+# The wave is seven f32 owned by the caller (the layout `Wave`, 28 bytes, an
+# object of the case); the Rust side is the struct bt_core::math::wave::Wave.
+# Every function that takes the wave takes it as the layout, not as the type of
+# its prototype: mlwave_entrypoint_3 is declared with an Actor*, _5 and _9 with
+# an s32, _7 with an f32[3], _8 with a u8* and _6 with no parameter type, and
+# all of them are this pointer (decomp finding, see the report).
+#
+# Globals outside the TU. Two functions depend on state that lives in core2:
+# mlwave_entrypoint_1 reads the frame time (func_800D8FF8 returns
+# D_8012C760, TU core2/1EB2840.c, bt_core::time) and mlwave_entrypoint_2 draws
+# from the primary random stream (func_800DC178 -> func_800DC0C0 reads and
+# writes D_8012C7F0 and reads the two constants D_8011B9A0 and D_8011B9A4, TU
+# core2/1EB5980.c, bt_core::math::rng). The words are state words of this
+# file, set in every case and compared afterwards, so a write to one of them
+# is seen. The Rust side takes the frame time as an argument and the stream as
+# an Rng, which the adapter fills from the words.
+#
+# Callees (R-7.4): the code outside the TU runs for real on both sides, named
+# per function in `allow`: the scalar helpers func_800F10B4 (clamped remap),
+# func_800F13C4 (remainder), func_800F15F8 (approach, which calls func_800F13F0
+# and func_800F0E00), the sine in radians func_8001395C of core1/1E2B200, and
+# for the random number func_800DC178 with func_800DC0C0, and for the frame
+# time func_800D8FF8. The sine table is ROM content (D-18): the oracle test
+# reads it from the build and installs it into the port before the first case
+# (port_tests::trig::install_tables). Nothing of it is written here.
+#
+# Float-to-int traps (R-4.5b): func_800F13C4 truncates a quotient. The period
+# range of the layout includes 0 (as a special value), so that the cases
+# where the original stops the game are compared too (0 / 0 and x / 0).
+#
+# Special values: a struct field with `special` takes one of them in a quarter
+# of the cases (a struct has no combinations). The scalar inputs also get the
+# values just above the smallest normal float (B-10) unless `b10` switches
+# them off.
+
+module = "bt_core::math::wave"
+tu = "overlays/ml/wave.c"
+overlay = "mlwave"
+# `snapshot`, not `pure` (R-6.5): mlwave_entrypoint_1 reads the frame-time
+# global and mlwave_entrypoint_2 advances the random stream, through their
+# callees. The other eight functions touch only their arguments.
+verification = "snapshot"
+# The functions call each other (_1, _2 and _8 call _6; _5 calls _4; _9 calls
+# _8) and run for real, plus the callees named in `allow`.
+callees = "tu"
+# 1500 instead of 500: mlwave_entrypoint_8 and _9 have eight branches (two
+# directions of the speed, a rising or a wrapped pair of fractions, two
+# comparisons each) that random wave states reach only with 1500 cases; the
+# oracle test adds a grid of exact fractions (tests/wave.rs).
+cases = 1500
+
+# D_8012C760: the frame time in seconds, set by func_800D8F50 (clamped to 0.05)
+# and 1/60 per VI retrace (func_800D8FA0). Its Rust side is the argument `dt`
+# of Wave::update.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+# D_8012C7F0: the seed of the primary random stream (Rng::primary).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+# 0x8975B720 and 0x25D60FE5 are the seeds whose next LCG value is 0x007FFFFF
+# and 0, so the next unit float is the largest below 1 and exactly 0.
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+# Initialised data of the original that bt_core::math::rng writes as code
+# (R-1.10a, approved): the oracle test checks that they equal the Rust
+# constants, as the test of the rng module does.
+[[rom]]
+name = "ONE_BITS"
+global = "D_8011B9A0"
+type = "u32"
+
+[[rom]]
+name = "MANTISSA_MASK"
+global = "D_8011B9A4"
+type = "u32"
+
+# The oscillator: seven f32 (the comment in the C source names the fields).
+# The ranges are those the callers produce: periods 100 to 500 (floater 100,
+# cablecar 100, cactus 100, weldarboss 300, boiler 500, 200 and 300), speeds
+# up to 300 in either direction (the weldarboss passes 300, the boiler tables
+# up to a few hundred), the default acceleration 100, a phase that runs for
+# some periods (it grows without a wrap, by speed * 0.05 at most per frame),
+# the stored fraction in 0..1, and 2 pi / period for the angular rate. The
+# period range reaches 1 and, as a special value, 0: no caller passes 0
+# (the divisor of the remainder), but the trap of the original is compared.
+[[layout]]
+name = "Wave"
+size = 28
+fields = [
+  { offset = 0, type = "f32", name = "phase", range = [-1200.0, 1200.0], special = [0.0, -0.0, 25.0, 75.0, -25.0, -75.0, 100.0] },
+  { offset = 4, type = "f32", name = "radians_per_unit", range = [0.0, 0.2], special = [0.0, 0.062831853, 0.012566371] },
+  { offset = 8, type = "f32", name = "period", range = [1.0, 600.0], special = [100.0, 200.0, 500.0, 0.0] },
+  { offset = 12, type = "f32", name = "speed", range = [-300.0, 300.0], special = [0.0, -0.0, 15.0, 30.0] },
+  { offset = 16, type = "f32", name = "target_speed", range = [-300.0, 300.0], special = [0.0, 15.0, 30.0, 300.0] },
+  { offset = 20, type = "f32", name = "acceleration", range = [0.0, 500.0], special = [100.0, 0.0] },
+  { offset = 24, type = "f32", name = "fraction", range = [0.0, 1.0], special = [0.0, 1.0, 0.25, 0.75, 0.5] },
+]
+
+# A list of fractions that ends with -1.0 (the table D_80800F40_chcablecar of
+# the cable car: three floats, the last the marker). Four values and the
+# marker. A value is -1.0 in about a twelfth of the cases, so lists of every length
+# from 0 to 4 occur; the fifth word is always the marker, so the original
+# never reads past the list.
+[[layout]]
+name = "FractionList"
+size = 20
+fields = [
+  { offset = 0, type = "f32", name = "v0", range = [0.0, 1.0], special = [0.25, 0.75, 0.0, 1.0, -1.0] },
+  { offset = 4, type = "f32", name = "v1", range = [0.0, 1.0], special = [0.25, 0.75, 0.0, 1.0, -1.0, -1.0] },
+  { offset = 8, type = "f32", name = "v2", range = [0.0, 1.0], special = [0.25, 0.75, 0.0, 1.0, -1.0, -1.0] },
+  { offset = 12, type = "f32", name = "v3", range = [0.0, 1.0], special = [0.25, 0.75, 0.0, 1.0, -1.0, -1.0] },
+  { offset = 16, type = "f32", name = "end", range = [-1.0, -1.0] },
+]
+
+[[function]]
+original = "mlwave_entrypoint_0"
+rust = "Wave::new"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "period", type = "f32", range = [0.0, 600.0], special = [0.0, -0.0, 100.0, 200.0, 300.0, 500.0] },
+  { name = "speed", type = "f32", range = [-300.0, 300.0], special = [0.0, 15.0, 20.0, 30.0, 300.0] },
+]
+notes = "Initialises all seven words, so the object's random bytes must all be overwritten (the whole image is compared). Callers: floater (period 100, speeds 30 and 20), cablecar (100, 15), cactusofstrength (100, 80), weldarboss (300, 300), boiler (500, 200, 300 with speeds from its table). The period 0 (not passed by a caller) takes the branch that stores 0 for 2 pi / period."
+
+[[function]]
+original = "mlwave_entrypoint_1"
+rust = "Wave::update"
+inputs = [
+  { name = "wave", type = "Wave*" },
+]
+allow = ["func_800D8FF8", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4"]
+traps = "float_to_int"
+notes = "The frame time is the state word frame_delta (the adapter passes it as dt). Called once per frame by floater, cactusofstrength, weldarboss, cablecar and boiler/id (three waves)."
+
+[[function]]
+original = "mlwave_entrypoint_2"
+rust = "Wave::randomize_phase"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "lo", type = "f32", range = [0.0, 10.0], special = [0.0, 3.0, 5.0, 7.0, 10.0] },
+  { name = "hi", type = "f32", range = [0.0, 10.0], special = [0.0, 3.0, 5.0, 7.0, 10.0] },
+]
+allow = ["func_800DC178", "func_800DC0C0", "func_800F13C4", "func_800F10B4"]
+traps = "float_to_int"
+b10 = "Diverges when lo or hi is just above the smallest normal float: the random number times (hi - lo) is subnormal, which the console flushes to zero and the host keeps (the same effect as Rng::next_float_in, docs/DEVIATIONS.md section 5). Unreachable through the callers, which pass the constants 0, 3, 5, 7 and 10 (findings report)."
+notes = "Callers: floater (0 to 5, 5 to 10, 3 to 7). The random stream is the state word primary.seed; the phase is stored before the fraction is taken, so a trap leaves the new phase in the object, which the whole-image comparison sees."
+
+[[function]]
+original = "mlwave_entrypoint_3"
+rust = "Wave::set_target"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "rate", type = "f32", range = [-300.0, 300.0], special = [0.0, 15.0, 30.0] },
+  { name = "accel", type = "f32", range = [-300.0, 300.0], special = [0.0, 100.0] },
+]
+notes = "Declared with an Actor* in the C; it stores the target speed (+0x10) and the acceleration (+0x14) of the wave at the pointer. The only caller is boiler/id.c, with values from its configuration table."
+
+[[function]]
+original = "mlwave_entrypoint_4"
+rust = "Wave::sample_at"
+returns = "f32"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "time", type = "f32", range = [-100.0, 3000.0], special = [0.0, -0.0] },
+  { name = "lo", type = "f32", range = [-300.0, 300.0], special = [0.0, 1.0, -1.0, 0.6] },
+  { name = "hi", type = "f32", range = [-300.0, 300.0], special = [0.0, 1.0, -1.0, 255.0] },
+]
+allow = ["func_8001395C", "func_800F10B4"]
+b10 = "Diverges when lo or hi is just above the smallest normal float: the clamped remap (func_800F10B4) multiplies by (hi - lo), and a subnormal product is flushed to zero on the console and kept on the host (docs/DEVIATIONS.md section 5, the entry of func_800F10B4). Unreachable through the callers: the ranges are the constants 0.6 to 1.0 and 0 to an s16 amplitude (a whole number, never a value near 1e-38) (findings report)."
+notes = "Called by boiler/id.c with a distance as the time (ranges 0.6 to 1.0 and 0 to an amplitude) and, through mlwave_entrypoint_5, with the time 0. The range is passed in either direction."
+
+[[function]]
+original = "mlwave_entrypoint_5"
+rust = "Wave::sample"
+returns = "f32"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "lo", type = "f32", range = [-300.0, 300.0], special = [0.0, 3.0, -3.0, 7.5, -7.5, 20.0, -20.0, 5.0, -5.0, 255.0] },
+  { name = "hi", type = "f32", range = [-300.0, 300.0], special = [0.0, 3.0, -3.0, 7.5, -7.5, 20.0, -20.0, 5.0, -5.0, 255.0] },
+]
+allow = ["func_8001395C", "func_800F10B4"]
+b10 = "Diverges when lo or hi is just above the smallest normal float, as mlwave_entrypoint_4 (it calls it with the time 0.0). Unreachable through the callers, which pass the constants -3 to 3, -7.5 to 7.5, -20 to 20, 0 to 255 and -5 to 5 (findings report)."
+notes = "Declared with an s32 for the wave; it is the pointer. Callers: floater (-3 to 3, -7.5 to 7.5, -20 to 20), cactusofstrength (-20 to 20), weldarboss (0 to 255), cablecar (-5 to 5). It calls mlwave_entrypoint_4 with the time 0.0; both have an entry."
+
+[[function]]
+original = "mlwave_entrypoint_6"
+rust = "Wave::current_fraction"
+returns = "f32"
+inputs = [
+  { name = "wave", type = "Wave*" },
+]
+allow = ["func_800F13C4", "func_800F10B4"]
+traps = "float_to_int"
+notes = "K&R function with no declared parameter type: the pointer to the wave. No caller outside the TU (it is called by _1, _2 and _8); the resident stub _mlwave_entrypoint_6 exists. The period range includes 0, whose quotient traps."
+
+[[function]]
+original = "mlwave_entrypoint_7"
+rust = "Wave::set_fraction"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "norm", type = "f32", range = [0.0, 1.0], special = [0.0, 0.25, 0.75, 1.0] },
+]
+notes = "Declared int, no return statement; the only caller (weldarboss.c) declares it void, so nothing is compared as a result. Its caller passes 0.25 after mlwave_entrypoint_0 with the period 300."
+
+[[function]]
+original = "mlwave_entrypoint_8"
+rust = "Wave::has_crossed"
+returns = "i32"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "value", type = "f32", range = [0.0, 1.0], special = [0.25, 0.75, 0.0, 1.0] },
+]
+allow = ["func_800F13C4", "func_800F10B4"]
+traps = "float_to_int"
+notes = "Declared with a u8* for the wave. Callers: cactusofstrength (0.75 and 0.25), weldarboss (0.75), and mlwave_entrypoint_9. The result is 0 or 1 (the C ends with crossed | 0 or the comparison itself). The stored fraction (+0x18), the speed (+0x0C) and the phase decide the branch; the layout's special values put the fractions and the phase on the callers' values."
+
+[[function]]
+original = "mlwave_entrypoint_9"
+rust = "Wave::has_crossed_any"
+returns = "i32"
+inputs = [
+  { name = "wave", type = "Wave*" },
+  { name = "values", type = "FractionList*" },
+]
+allow = ["func_800F13C4", "func_800F10B4"]
+traps = "float_to_int"
+notes = "Declared with an s32 for the wave. The one caller (cablecar.c) passes the table D_80800F40_chcablecar, a list of three floats ending in -1.0. A list that is empty (the first word -1.0) does not call mlwave_entrypoint_8, so it ends without a trap even for a period of 0."

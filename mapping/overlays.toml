@@ -19500,13 +19500,12 @@ summary = "Small oscillator (\"wave\") helper (mlwave): a struct {phase, 2pi/per
 confidence = "high"
 evidence = "ep0 init sets speed fields, [5]=100 and [1]=6.2831855/period; ep1 uses func_800D8FF8 (frame delta, 1EB2840) and func_800F15F8 (approach, 1ECA640); ep2 randomises phase with func_800DC178 (rng 1EB5980); ep4 = func_800F10B4(sin(...), -1, 1, lo, hi) remap; ep6 = fmod phase (func_800F13C4) normalised. Callers: ch/boiler/id, ch/cablecar, ch/cactusofstrength, ch/floater, ch/weldarboss."
 merge_with = []
-rust_notes = "A plain struct Wave with methods (new, update(dt), randomize(rng), sample(lo, hi)); dt and Rng passed in explicitly instead of read from globals. ep3/ep7 are K&R-truncated setters (they set speed/target or phase+value)."
+rust_notes = "Ported in bt_core::math::wave (reports/porting/bt_core/math/wave.md): all ten functions as methods of the struct Wave (new, update, randomize_phase, set_target, sample_at, sample, current_fraction, set_fraction, has_crossed, has_crossed_any). The frame time of ep1 is the argument dt (func_800D8FF8 belongs to bt_core::time) and the random stream of ep2 is an &mut Rng. ep3 sets the target speed (+0x10) and the acceleration (+0x14), not the speed; ep7 returns nothing; ep8 is Wave::has_crossed (the asm_review note is confirmed). Verification kind snapshot, not pure: ep1 reads the frame-time global D_8012C760 and ep2 advances the random seed D_8012C7F0, through their callees. Compared against the original in the runner (overlay mlwave) without a mismatch."
 asm_only = []
-open_questions = "mlwave_entrypoint_8 is asm-only; ep9 walks a -1.0-terminated list of values and asks ep8 for each, so ep8 is probably \"did the wave cross value x this frame\". Confirm."
+open_questions = ""
 asm_review_note = "mlwave_entrypoint_8 is confirmed as 'phase crossed value x since the last update', aware of direction and wrap."
-status = "planned"
-verification = "pure"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_core::math::wave"

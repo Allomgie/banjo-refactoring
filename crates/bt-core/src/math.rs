@@ -38,9 +38,16 @@
 //! operations, the transforms of points, directions and boxes by the top
 //! matrix, and the composite placement helpers, and the two entries of the
 //! hand-written assembly unit `core1/mtx_asm.s` that work on it).
+//!
+//! The piecewise-linear curve lookup ([`curve_lookup`]: the value of a table
+//! of points at any position, by a binary search and a clamped remap) and the
+//! phase oscillator of the bobbing actors ([`wave`]: a struct with an eased
+//! speed, a sine remap into a range and a test for the phase passing a
+//! fraction of the period, from the overlay `overlays/ml/wave.c`).
 
 pub mod angle;
 pub mod color;
+pub mod curve_lookup;
 pub mod float;
 pub mod geometry;
 pub mod matrix;
@@ -51,3 +58,4 @@ pub mod scalar;
 pub mod trig;
 pub mod vec2;
 pub mod vec3;
+pub mod wave;

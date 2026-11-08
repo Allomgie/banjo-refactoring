@@ -5156,11 +5156,10 @@ summary = "Piecewise-linear curve evaluation: binary search over a sorted (x,y) 
 confidence = "high"
 evidence = "func_800F3780(x, table, count) does a binary search on entry.x and calls func_800F10B4 (clamped remap) from 1ECA640. It is used by 1EBAA10, 1EC2350, overlays/bs/kaz/wingwhack.c, overlays/ch/glowbo.c and overlays/ch/heggy.c (tuning curves)."
 merge_with = ["core2/1ECA640.c"]
-rust_notes = "A pure fn taking &[(f32, f32)], or a slice of a Curve type. Count is s16."
-open_questions = ""
-status = "planned"
+rust_notes = "Ported in bt_core::math::curve_lookup (reports/porting/bt_core/math/curve_lookup.md): func_800F3780 is evaluate(&[CurvePoint], x); the s16 count is the slice length. New type CurvePoint (the local LocalEntry). A module of its own and not part of scalar, although it calls scalar::remap_clamped; its spec keeps its own file, curve_lookup.toml. Compared against the original in the runner without a mismatch."
+open_questions = "B-10 reachability: the clamped remap inside (func_800F10B4) flushes subnormal products on the console; unknown whether a caller passes an x that decays towards a table x (31 TUs, not all traced)."
+status = "verified"
 verification = "pure"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::math"

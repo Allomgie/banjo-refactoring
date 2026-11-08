@@ -1,0 +1,142 @@
+# Harness specification for bt_core::math::curve_lookup (docs/VERIFICATION.md §4).
+#
+# The one function of core2/1ECD070.c, func_800F3780: the value of a
+# piecewise-linear curve, a binary search over a sorted table of (x, y) f32
+# pairs and a clamped remap (func_800F10B4 of core2/1ECA640.c, which runs for
+# real through `allow`). Ranges and special values come from the decompiled C
+# and its callers (R-7.3). No ROM data is written here (R-1.1): the callers'
+# tables are ROM content, and the cases build their own.
+#
+# The table is the object `CurveTable`: 48 points of 8 bytes. The x of point i
+# lies in [i, i + 0.9] (so the table is sorted, as the callers' tables are, and
+# no two points share an x), its y in -10..10. The grid value i is a
+# special value of x_i, and the same grid is the list of special values of the
+# input `x`, so that the x of a point and the x of the first and the last
+# point occur as inputs. The count takes every length from 1 to 48; the
+# callers pass 2 to 9 (31 TUs) and 44 (overlays/bs/kaz/wingwhack.c, the
+# deepest search). A count of 0 or less reads before the table in the original
+# and is not passed by any caller; the specification excludes it (the port
+# panics for an empty slice).
+
+module = "bt_core::math::curve_lookup"
+tu = "core2/1ECD070.c"
+# Confirmed `pure` (R-6.5): the TU defines no global and the function reads
+# memory only through its table argument.
+verification = "pure"
+# The function calls func_800F10B4 of core2/1ECA640.c, named in `allow`.
+callees = "tu"
+cases = 3000
+
+[[layout]]
+name = "CurveTable"
+size = 384
+fields = [
+  { offset = 0, type = "f32", name = "x0", range = [0.0, 0.9], special = [0.0] },
+  { offset = 4, type = "f32", name = "y0", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 8, type = "f32", name = "x1", range = [1.0, 1.9], special = [1.0] },
+  { offset = 12, type = "f32", name = "y1", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 16, type = "f32", name = "x2", range = [2.0, 2.9], special = [2.0] },
+  { offset = 20, type = "f32", name = "y2", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32", name = "x3", range = [3.0, 3.9], special = [3.0] },
+  { offset = 28, type = "f32", name = "y3", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 32, type = "f32", name = "x4", range = [4.0, 4.9], special = [4.0] },
+  { offset = 36, type = "f32", name = "y4", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 40, type = "f32", name = "x5", range = [5.0, 5.9], special = [5.0] },
+  { offset = 44, type = "f32", name = "y5", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "x6", range = [6.0, 6.9], special = [6.0] },
+  { offset = 52, type = "f32", name = "y6", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 56, type = "f32", name = "x7", range = [7.0, 7.9], special = [7.0] },
+  { offset = 60, type = "f32", name = "y7", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "x8", range = [8.0, 8.9], special = [8.0] },
+  { offset = 68, type = "f32", name = "y8", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 72, type = "f32", name = "x9", range = [9.0, 9.9], special = [9.0] },
+  { offset = 76, type = "f32", name = "y9", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "x10", range = [10.0, 10.9], special = [10.0] },
+  { offset = 84, type = "f32", name = "y10", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 88, type = "f32", name = "x11", range = [11.0, 11.9], special = [11.0] },
+  { offset = 92, type = "f32", name = "y11", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "x12", range = [12.0, 12.9], special = [12.0] },
+  { offset = 100, type = "f32", name = "y12", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 104, type = "f32", name = "x13", range = [13.0, 13.9], special = [13.0] },
+  { offset = 108, type = "f32", name = "y13", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 112, type = "f32", name = "x14", range = [14.0, 14.9], special = [14.0] },
+  { offset = 116, type = "f32", name = "y14", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 120, type = "f32", name = "x15", range = [15.0, 15.9], special = [15.0] },
+  { offset = 124, type = "f32", name = "y15", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 128, type = "f32", name = "x16", range = [16.0, 16.9], special = [16.0] },
+  { offset = 132, type = "f32", name = "y16", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 136, type = "f32", name = "x17", range = [17.0, 17.9], special = [17.0] },
+  { offset = 140, type = "f32", name = "y17", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 144, type = "f32", name = "x18", range = [18.0, 18.9], special = [18.0] },
+  { offset = 148, type = "f32", name = "y18", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 152, type = "f32", name = "x19", range = [19.0, 19.9], special = [19.0] },
+  { offset = 156, type = "f32", name = "y19", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 160, type = "f32", name = "x20", range = [20.0, 20.9], special = [20.0] },
+  { offset = 164, type = "f32", name = "y20", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 168, type = "f32", name = "x21", range = [21.0, 21.9], special = [21.0] },
+  { offset = 172, type = "f32", name = "y21", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 176, type = "f32", name = "x22", range = [22.0, 22.9], special = [22.0] },
+  { offset = 180, type = "f32", name = "y22", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 184, type = "f32", name = "x23", range = [23.0, 23.9], special = [23.0] },
+  { offset = 188, type = "f32", name = "y23", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 192, type = "f32", name = "x24", range = [24.0, 24.9], special = [24.0] },
+  { offset = 196, type = "f32", name = "y24", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 200, type = "f32", name = "x25", range = [25.0, 25.9], special = [25.0] },
+  { offset = 204, type = "f32", name = "y25", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 208, type = "f32", name = "x26", range = [26.0, 26.9], special = [26.0] },
+  { offset = 212, type = "f32", name = "y26", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 216, type = "f32", name = "x27", range = [27.0, 27.9], special = [27.0] },
+  { offset = 220, type = "f32", name = "y27", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 224, type = "f32", name = "x28", range = [28.0, 28.9], special = [28.0] },
+  { offset = 228, type = "f32", name = "y28", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 232, type = "f32", name = "x29", range = [29.0, 29.9], special = [29.0] },
+  { offset = 236, type = "f32", name = "y29", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 240, type = "f32", name = "x30", range = [30.0, 30.9], special = [30.0] },
+  { offset = 244, type = "f32", name = "y30", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 248, type = "f32", name = "x31", range = [31.0, 31.9], special = [31.0] },
+  { offset = 252, type = "f32", name = "y31", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 256, type = "f32", name = "x32", range = [32.0, 32.9], special = [32.0] },
+  { offset = 260, type = "f32", name = "y32", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 264, type = "f32", name = "x33", range = [33.0, 33.9], special = [33.0] },
+  { offset = 268, type = "f32", name = "y33", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32", name = "x34", range = [34.0, 34.9], special = [34.0] },
+  { offset = 276, type = "f32", name = "y34", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 280, type = "f32", name = "x35", range = [35.0, 35.9], special = [35.0] },
+  { offset = 284, type = "f32", name = "y35", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 288, type = "f32", name = "x36", range = [36.0, 36.9], special = [36.0] },
+  { offset = 292, type = "f32", name = "y36", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32", name = "x37", range = [37.0, 37.9], special = [37.0] },
+  { offset = 300, type = "f32", name = "y37", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 304, type = "f32", name = "x38", range = [38.0, 38.9], special = [38.0] },
+  { offset = 308, type = "f32", name = "y38", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 312, type = "f32", name = "x39", range = [39.0, 39.9], special = [39.0] },
+  { offset = 316, type = "f32", name = "y39", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 320, type = "f32", name = "x40", range = [40.0, 40.9], special = [40.0] },
+  { offset = 324, type = "f32", name = "y40", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 328, type = "f32", name = "x41", range = [41.0, 41.9], special = [41.0] },
+  { offset = 332, type = "f32", name = "y41", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 336, type = "f32", name = "x42", range = [42.0, 42.9], special = [42.0] },
+  { offset = 340, type = "f32", name = "y42", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 344, type = "f32", name = "x43", range = [43.0, 43.9], special = [43.0] },
+  { offset = 348, type = "f32", name = "y43", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 352, type = "f32", name = "x44", range = [44.0, 44.9], special = [44.0] },
+  { offset = 356, type = "f32", name = "y44", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 360, type = "f32", name = "x45", range = [45.0, 45.9], special = [45.0] },
+  { offset = 364, type = "f32", name = "y45", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 368, type = "f32", name = "x46", range = [46.0, 46.9], special = [46.0] },
+  { offset = 372, type = "f32", name = "y46", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 376, type = "f32", name = "x47", range = [47.0, 47.9], special = [47.0] },
+  { offset = 380, type = "f32", name = "y47", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800F3780"
+rust = "evaluate"
+returns = "f32"
+allow = ["func_800F10B4"]
+inputs = [
+  { name = "x", type = "f32", range = [-1.0, 50.0], special = [-1.0, -0.0, 0.5, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0] },
+  { name = "table", type = "CurveTable*" },
+  { name = "count", type = "i16", range = [1, 48], special = [1, 2, 3, 4, 5, 6, 7, 9, 44, 48] },
+]
+notes = "Called from 31 TUs with a progress or timer in 0..1 or a distance, a table of 2 to 9 points and, once, 44. The cases scale x to the grid of the table (0 to 48), so that it falls below the first point, on a point, between two points and above the last one. The count 1 (a zero-width segment) is in; a count of 0 is not (no caller). The result is the value func_800F10B4 leaves in $f0."
