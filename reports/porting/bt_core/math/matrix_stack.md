@@ -16,8 +16,7 @@ its `#[doc(alias)]`. The specification is
 Status: compared in the MIPS runner (2026-11-08, decomp `dd255b2`): 75,030
 cases over the three states below, 5,075 of them ending in the original's
 float-to-int trap, without a mismatch (details under Verification). The TU
-stays `in_progress`: the two renderer functions are left, and four more
-functions of the assembly unit are in no mapping entry (Q below).
+stays `in_progress`: the two renderer functions are left (the four more assembly functions that were in Q are ported, see the last section).
 
 Dependencies: only ported code: `matrix::multiply`, `matrix::copy`,
 `matrix::set_translation`, `matrix::transform_point_row_vector`,
@@ -278,3 +277,119 @@ No gap was left to close.
 
 The four assembly functions, the mutable accessor, and the reachability of the
 ends of the stack and of a tiny scale (all in the TU's `open_questions`).
+
+## The four other functions of core1/mtx_asm.s (added 2026-11-08, worker w9)
+
+The author decided (2026-11-08) that the four hand-written functions that no
+mapping entry named belong to `MatrixStack`; they are ported now, so all six
+functions of the unit are in this module. The Q finding above is resolved.
+
+| Original | Rust | What it does |
+|---|---|---|
+| `func_80019AA0` | `MatrixStack::push_product(outer, inner)` | pushes `inner * outer` (inner applied first): three-term sums `(a*x + b*y) + c*z`, the translation row with `outer`'s translation added last, fourth column `(0, 0, 0, 1)`; the fourth columns of the inputs are not read |
+| `func_80019BB8` | `MatrixStack::premultiply_rotation(&Mat3)` | `top[0..3][0..3] = rotation * top[0..3][0..3]` in place; the translation row and fourth column stay |
+| `func_80019CD4` | `MatrixStack::reset_to_identity` | pointer to the bottom, identity there (36 call sites) |
+| `func_80019D78` | `MatrixStack::rotation_from_pitch_yaw_roll(dst, pitch, yaw, roll)` | associated function: rotation matrix of three angles in degrees into `dst`; does not touch the stack; no caller |
+
+Why not `matrix::multiply`: the two products sum three terms without a 0.0
+start (a start of 0.0 changes the sign of a zero result) and never read the
+fourth column or `inner[3][3]`; `multiply` sums four terms from 0.0. They have
+loops of their own in the original's order. `reset_to_identity` is the same
+state as `reset_to_translation(0, 0, 0)` and is a separate method for clarity.
+
+### Check of the runner for the Status.FR write (done first)
+
+`func_80019AA0` and `func_80019BB8` do `mfc0 Status`, set bit 26 (FR), `mtc0`,
+run the loop and clear the bit again. The runner runs both: no
+`Unimplemented`, no reserved-instruction or coprocessor exception, the run
+returns, and the results equal the port bit for bit. A test of its own
+(`the_fpu_mode_switch_of_the_asm_products_runs`, fixed matrices, direct calls)
+fails with a clear message if that ever stops being true. **What the oracle
+cannot see [A]:** the tests cannot read Status, so they do not prove that the
+runner models the FR bit (QEMU/Unicorn may accept the write and ignore it). It
+does not matter for these functions: they use single-precision loads, `mul.s`,
+`add.s` and `swc1` on separate registers only, no double or paired access, so
+the results are the same with FR = 0 or 1. A run that stops inside the FR
+window is covered by the runner's CPU restore (`reset` and the call after a
+run that stopped midway restore the clean context, Status included); nothing
+in these functions can stop midway for the matrices the specification draws.
+Nothing in `runner/` needed a change.
+
+### Specification and verification
+
+Four entries appended to `matrix_stack.toml`. The state is the stack and its
+pointer as before. `func_80019AA0` takes two `Matrix4F*`, whose fourth columns
+are random so that "not read" is compared; `func_80019BB8` takes `f32[9]` in
++-1 (a quaternion's matrix, the two callers in `core2/1E875C0.c`);
+`func_80019D78` takes a `Matrix4F*` destination that starts random (so the
+unwritten `m[3][3]` is compared) and three angles as the rotations do
+(+-720 with the trap specials), `allow = ["func_800137AC", "func_80013818"]`,
+`traps = "float_to_int"`.
+
+| Function | Cases (1-29 / bottom / last) | Traps | Mismatches |
+|---|---|---|---|
+| `func_80019AA0` | 500 / 500 / not run (a push at index 30 overwrites `s_mtx_stack`; the port panics) | 0 | 0 |
+| `func_80019BB8` | 510 / 510 / 510 | 0 | 0 |
+| `func_80019CD4` | 500 / 500 / 500 | 0 | 0 |
+| `func_80019D78` | 843 / 843 / 843 | 315 / 321 / 321 | 0 |
+
+The oracle test of the ends of the stack skips `func_80019AA0` in the "last"
+run. Unit tests (12) cover the products against `matrix::multiply`, the
+summation order with values where the order shows, the sign of a zero sum, the
+unread fourth columns, the full stack, the identity reset, the rotation against
+the three single rotations, the 90-degree case, the unwritten corner and a
+trap leaving `dst` alone.
+
+B-10: the four stay on, except `func_80019D78`, which has the angle effect of
+every rotation (the angle times 1/360 is subnormal for an angle just above
+1.2e-38; the console flushes it, the port's `truncate_to_i32` panics). On a
+copy of the specification with the values on: 1,331 of 2,697 cases differ
+(921 trap in the original) against 0 of 843 with them off. The matrices of
+`func_80019AA0` are struct inputs, whose elements are never tiny (as for
+`premultiply`); the `f32[9]` of `func_80019BB8` gets the tiny values in all
+elements at once and showed no difference (a tiny factor times a stack element
+is still normal). Row in `deviations_sec5.md`, reachability unreachable (no
+caller of `func_80019D78`).
+
+### Mutation check (the four functions)
+
+183 mutants of the code of the four functions (every `+ - *`, comparison,
+literal, assignment operator, deleted statement, plus 24 hand-written ones:
+sum orders, 0.0 start, transposed reads, sine/cosine and angle swaps, the
+corner and fourth column, the capacity check). 6 did not build (an index of 4
+in a `[f32; 4]`). Of the other 177: 170 killed by the oracle, 5 by the unit
+tests (the capacity check of `push_product`, which the oracle cannot reach by
+design), 2 survived:
+
+- "identity at the old top": `reset_to_identity` writing to `entries[self.top]`
+  after `self.top = 0` is the same thing (equivalent);
+- "no-op translation" (`+= x * 1.0 + 0.0`): not equivalent for a negative
+  zero. The oracle's random matrices never made the sum `-0.0` with
+  `outer[3][j]` = `-0.0`; this was a real gap and is closed by the unit test
+  `push_product_keeps_the_sign_of_a_negative_zero_sum`.
+
+### Findings (new)
+
+- **[D]** `func_80019D78` never writes `m[3][3]` (zeroes `m[3][2]` twice and
+  loads a 1.0 it does not store). Reproduced; no caller. Rows in
+  `integration/deviations.md` and `decomp_notes.md`.
+- **[D]** `func_80019AA0` / `func_80019BB8` clear Status.FR unconditionally;
+  `func_80019BB8` takes a packed `f32[3][3]`. `decomp_notes.md`.
+- **[A]** The oracle does not prove that the runner models Status.FR; the
+  results do not depend on it (see above).
+- **[A]** `func_80019AA0` with `outer` or `inner` lying on the new top slot
+  (aliasing) is not covered: the harness passes separate objects, and the
+  callers pass a global copy and a bone matrix.
+- **[B-10]** `func_80019D78`, unreachable (row in `deviations_sec5.md`).
+
+### Notes for the mapping (cannot be a fragment: non_c entry)
+
+`[[non_c]] unit = "mtx_asm"`, new `note`: "The matrix stack of mlmtx.c
+(bt_core::math::matrix_stack), all six functions ported and compared in the
+runner without a mismatch: mlMtxTranslate (translate), mlMtxScale_xyz
+(scale_xyz), func_80019AA0 (push_product), func_80019BB8
+(premultiply_rotation), func_80019CD4 (reset_to_identity), func_80019D78
+(MatrixStack::rotation_from_pitch_yaw_roll; no caller; never writes m[3][3])."
+For `core1/mlmtx.c` the fragment `integration/mapping.toml` has the new
+`rust_notes` and `open_questions` (the question about the four functions is
+removed); the TU stays `in_progress` (the renderer's two functions).

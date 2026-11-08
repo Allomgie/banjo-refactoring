@@ -3,18 +3,16 @@
 //! the top one, and transforms points and directions by it.
 //!
 //! Ported from `core1/mlmtx.c` (the original's `matrix_stack`): 26 of its 28
-//! functions, and from the hand-written assembly unit `core1/mtx_asm.s` the
-//! two entries the mapping names, `mlMtxTranslate` and `mlMtxScale_xyz`, which
-//! work on the same stack. The other two functions of the C file,
+//! functions, and from the hand-written assembly unit `core1/mtx_asm.s` all
+//! six functions, which work on the same stack: `mlMtxTranslate` and
+//! `mlMtxScale_xyz` (the two the mapping names), and four that no C function
+//! names, `func_80019AA0` (pushes the product of two matrices),
+//! `func_80019BB8` (multiplies the top by a 3×3 matrix), `func_80019CD4`
+//! (resets the stack to the identity matrix) and `func_80019D78` (builds a
+//! rotation matrix from three angles). The other two functions of the C file,
 //! `mlMtxApply` (conversion of the top to a fixed-point `Mtx`) and
 //! `func_80018BC4` (the range check of its translation), are the renderer's
-//! (`bt_render::gfx` in the mapping) and are not ported here. Four more
-//! functions of the assembly unit are in no mapping entry: `func_80019AA0`
-//! (pushes the product of two matrices, switching the FPU register mode),
-//! `func_80019BB8` (the same in place), `func_80019CD4` (resets the stack to
-//! an identity matrix) and `func_80019D78` (builds a rotation matrix from
-//! three angles). They belong to this module by what they work on; they are
-//! reported as an open question and not ported (see the report).
+//! (`bt_render::gfx` in the mapping) and are not ported here.
 //!
 //! # State
 //!
@@ -96,6 +94,23 @@
 //!   are invalid operations, which stop the console and give NaN here (B-7;
 //!   no caller passes a zero scale as far as is known).
 //!
+//! - **The assembly products** (`func_80019AA0`, `func_80019BB8`) are not
+//!   [`matrix::multiply`]. They sum three terms (`(a·x + b·y) + c·z`) and do
+//!   not start from 0.0, which differs from the 0.0 start of `multiply` in the
+//!   sign of a zero result, and they never read the fourth column of the
+//!   factors: [`MatrixStack::push_product`] writes 0, 0, 0, 1 there, and
+//!   [`MatrixStack::premultiply_rotation`] leaves the fourth column and the
+//!   translation row alone. Each has its own loop in the original's order.
+//! - **The FPU register mode.** `func_80019AA0` and `func_80019BB8` set the
+//!   FR bit of the Status register (32 floating-point registers of 64 bits)
+//!   with `mtc0` for their loop and clear it before they return. The port has
+//!   no registers and the bit is not observable after the call; the oracle
+//!   runs the code with the bit set (see the report).
+//! - **Unwritten element.** `func_80019D78` leaves `m[3][3]` of its
+//!   destination alone (it zeroes `m[3][2]` twice, and the 1.0 it loads is
+//!   never stored); [`MatrixStack::rotation_from_pitch_yaw_roll`] does the
+//!   same. The function has no caller in the game.
+//!
 //! # Functions without a caller
 //!
 //! `func_8001953C` ([`MatrixStack::transform_box_bounds`]) and
@@ -105,7 +120,7 @@
 //! [`matrix`]: crate::math::matrix
 
 use crate::math::float::truncate_to_i32;
-use crate::math::matrix::{self, Mat4};
+use crate::math::matrix::{self, Mat3, Mat4};
 use crate::math::trig::{self, SinCos};
 use crate::math::vec3::{IntVec3, Vec3};
 
@@ -614,6 +629,110 @@ impl MatrixStack {
         self.rotate_roll(-rotation.z);
         self.translate(-position.x, -position.y, -position.z);
     }
+
+    /// Empties the stack and puts the identity matrix on it.
+    ///
+    /// The same state as [`reset_to_translation`](Self::reset_to_translation)
+    /// with a zero translation. 36 call sites start a matrix hierarchy this
+    /// way. The C function returns nothing (the register `$v0` holds the
+    /// address of the array, which no caller reads).
+    #[doc(alias = "func_80019CD4")]
+    pub fn reset_to_identity(&mut self) {
+        self.top = 0;
+        matrix::set_identity(&mut self.entries[0]);
+    }
+
+    /// Pushes the product `inner * outer`: `inner` is applied first, then
+    /// `outer`. For `j` = 0 to 2 the new top is
+    /// `top[i][j] = (inner[i][0] * outer[0][j] + inner[i][1] * outer[1][j]) +
+    /// inner[i][2] * outer[2][j]` for `i` = 0 to 2, and
+    /// `top[3][j] = ((inner[3][0] * outer[0][j] + inner[3][1] * outer[1][j]) +
+    /// inner[3][2] * outer[2][j]) + outer[3][j]`; the fourth column is
+    /// `(0, 0, 0, 1)`. The fourth columns of `inner` and `outer` and
+    /// `inner[3][3]` are not read, so the factors are affine matrices (as the
+    /// stack's are). The matrix below is not changed.
+    ///
+    /// The callers pass the model matrix (a copy of the top, taken with
+    /// [`get`](Self::get)) as `outer` and the matrix of a bone as `inner`.
+    ///
+    /// # Panics
+    ///
+    /// If the stack is full, see [`STACK_CAPACITY`]. The original sets the
+    /// pointer first and then writes.
+    #[doc(alias = "func_80019AA0")]
+    pub fn push_product(&mut self, outer: &Mat4, inner: &Mat4) {
+        assert!(
+            self.top + 1 < STACK_CAPACITY,
+            "push onto a full matrix stack ({STACK_CAPACITY} matrices)"
+        );
+        self.top += 1;
+        let out = &mut self.entries[self.top].rows;
+        for j in 0..3 {
+            let (x, y, z) = (outer.rows[0][j], outer.rows[1][j], outer.rows[2][j]);
+            for (out_row, row) in out.iter_mut().zip(&inner.rows) {
+                out_row[j] = (row[0] * x + row[1] * y) + row[2] * z;
+            }
+            out[3][j] += outer.rows[3][j];
+        }
+        for (i, row) in out.iter_mut().enumerate() {
+            row[3] = if i == 3 { 1.0 } else { 0.0 };
+        }
+    }
+
+    /// Multiplies the top matrix by the 3×3 matrix `rotation` from the left,
+    /// on the first three rows and columns: for `i` and `j` = 0 to 2,
+    /// `top[i][j] = (rotation[i][0] * top[0][j] + rotation[i][1] * top[1][j]) +
+    /// rotation[i][2] * top[2][j]`. The translation row and the fourth column
+    /// stay. So `rotation` is applied first, as in
+    /// [`premultiply`](Self::premultiply); the caller passes the matrix of a
+    /// quaternion.
+    #[doc(alias = "func_80019BB8")]
+    pub fn premultiply_rotation(&mut self, rotation: &Mat3) {
+        let rows = &mut self.entries[self.top].rows;
+        for j in 0..3 {
+            let (x, y, z) = (rows[0][j], rows[1][j], rows[2][j]);
+            for (row, factors) in rows.iter_mut().zip(&rotation.rows) {
+                row[j] = (factors[0] * x + factors[1] * y) + factors[2] * z;
+            }
+        }
+    }
+
+    /// Builds the rotation matrix of three angles in degrees into `dst`: the
+    /// first about the X axis (as [`rotate_pitch`](Self::rotate_pitch)), the
+    /// second about Y, the third about Z. With `(c1, s1)`, `(c2, s2)` and
+    /// `(c3, s3)` the cosine and sine of the three angles, the rows are
+    /// `(c2·c3, c2·s3, -s2)`, `((s1·c3)·s2 - c1·s3, (s1·s3)·s2 + c1·c3, s1·c2)`
+    /// and `((c1·c3)·s2 + s1·s3, (c1·s3)·s2 - s1·c3, c1·c2)`, and the
+    /// translation row is zero. The fourth column is zero, but `dst[3][3]` is
+    /// not written (the original zeroes `dst[3][2]` twice and never stores the
+    /// 1.0 it loads).
+    ///
+    /// Does not touch the stack; it is here because it builds the matrices
+    /// the stack works with. No caller in the game (decomp `dd255b2`).
+    ///
+    /// # Panics
+    ///
+    /// As [`rotate_pitch`](Self::rotate_pitch); `dst` is not changed then.
+    #[doc(alias = "func_80019D78")]
+    pub fn rotation_from_pitch_yaw_roll(dst: &mut Mat4, pitch: f32, yaw: f32, roll: f32) {
+        let SinCos { sin: s1, cos: c1 } = trig::sin_cos_degrees(pitch);
+        let SinCos { sin: s2, cos: c2 } = trig::sin_cos_degrees(yaw);
+        let SinCos { sin: s3, cos: c3 } = trig::sin_cos_degrees(roll);
+        let rows = &mut dst.rows;
+        rows[0][0] = c2 * c3;
+        rows[0][1] = c2 * s3;
+        rows[0][2] = -s2;
+        rows[1][0] = (s1 * c3) * s2 - c1 * s3;
+        rows[1][1] = (s1 * s3) * s2 + c1 * c3;
+        rows[1][2] = s1 * c2;
+        rows[2][0] = (c1 * c3) * s2 + s1 * s3;
+        rows[2][1] = (c1 * s3) * s2 - s1 * c3;
+        rows[2][2] = c1 * c2;
+        for row in &mut rows[..3] {
+            row[3] = 0.0;
+        }
+        rows[3][..3].fill(0.0);
+    }
 }
 
 /// Component `axis` (0 to 2) of a vector.
@@ -843,5 +962,223 @@ mod tests {
             stack.push_duplicate();
         }
         assert_eq!(stack.top_index(), STACK_CAPACITY - 1);
+    }
+
+    /// An affine matrix of small integers (exact in `f32`): the fourth column
+    /// is `(0, 0, 0, 1)`.
+    fn affine(seed: f32) -> Mat4 {
+        let mut m = Mat4::default();
+        for (i, row) in m.rows.iter_mut().enumerate() {
+            for (j, cell) in row.iter_mut().enumerate() {
+                *cell = if j == 3 {
+                    f32::from(i == 3)
+                } else {
+                    seed + (4 * i + j) as f32 - 3.0 * (i * j) as f32
+                };
+            }
+        }
+        m
+    }
+
+    #[test]
+    fn push_product_is_inner_times_outer() {
+        let (outer, inner) = (affine(1.0), affine(-2.0));
+        let mut stack = MatrixStack::new();
+        stack.reset_to_translation(7.0, 8.0, 9.0);
+        let below = *stack.current();
+        stack.push_product(&outer, &inner);
+        assert_eq!(stack.top_index(), 1);
+        assert_eq!(stack.entries()[0], below);
+        let mut want = Mat4::default();
+        matrix::multiply(&mut want, &inner, &outer);
+        assert_eq!(*stack.current(), want);
+    }
+
+    #[test]
+    fn push_product_ignores_the_fourth_columns_and_writes_its_own() {
+        let (mut outer, mut inner) = (affine(1.0), affine(-2.0));
+        let mut plain = MatrixStack::new();
+        plain.push_product(&outer, &inner);
+        for row in outer.rows.iter_mut().chain(inner.rows.iter_mut()) {
+            row[3] = 99.0;
+        }
+        let mut dirty = MatrixStack::new();
+        dirty.push_product(&outer, &inner);
+        assert_eq!(dirty, plain);
+        let top = dirty.current();
+        assert_eq!(
+            [
+                top.rows[0][3],
+                top.rows[1][3],
+                top.rows[2][3],
+                top.rows[3][3]
+            ],
+            [0.0, 0.0, 0.0, 1.0]
+        );
+    }
+
+    #[test]
+    fn push_product_adds_the_translation_of_outer_last() {
+        // (1e8 + -1e8) + 1.0 is 1.0, but 1e8 + (-1e8 + 1.0) is 0.0 in f32.
+        let mut outer = Mat4::default();
+        outer.rows[0][0] = 1.0;
+        outer.rows[1][0] = 1.0;
+        outer.rows[3][0] = 1.0;
+        let mut inner = Mat4::default();
+        inner.rows[3] = [1.0e8, 0.0, 0.0, 1.0];
+        inner.rows[3][1] = -1.0e8;
+        let mut stack = MatrixStack::new();
+        stack.push_product(&outer, &inner);
+        // top[3][0] = ((1e8 * 1 + -1e8 * 1) + 0 * 0) + 1.0.
+        assert_eq!(stack.current().rows[3][0], 1.0);
+    }
+
+    #[test]
+    fn push_product_keeps_the_sign_of_a_negative_zero_sum() {
+        // Three products of -0.0 sum to -0.0, and -0.0 + -0.0 stays -0.0; a
+        // sum that started from 0.0 or added +0.0 would give +0.0.
+        let mut outer = Mat4::default();
+        outer.rows[0][0] = 1.0;
+        outer.rows[1][0] = 1.0;
+        outer.rows[2][0] = 1.0;
+        outer.rows[3][0] = -0.0;
+        let mut inner = Mat4::default();
+        inner.rows[3] = [-0.0, -0.0, -0.0, 1.0];
+        let mut stack = MatrixStack::new();
+        stack.push_product(&outer, &inner);
+        assert!(stack.current().rows[3][0].is_sign_negative());
+        assert_eq!(stack.current().rows[3][0], 0.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "full matrix stack")]
+    fn push_product_onto_a_full_stack_panics() {
+        let mut stack =
+            MatrixStack::from_parts([Mat4::default(); STACK_CAPACITY], STACK_CAPACITY - 1);
+        stack.push_product(&Mat4::default(), &Mat4::default());
+    }
+
+    #[test]
+    fn premultiply_rotation_is_the_upper_part_of_premultiply() {
+        let top = affine(2.0);
+        let rotation = Mat3 {
+            rows: [[1.0, -2.0, 3.0], [0.0, 4.0, -1.0], [2.0, 1.0, 5.0]],
+        };
+        let mut stack = MatrixStack::new();
+        stack.reset_to(&top);
+        stack.premultiply_rotation(&rotation);
+        // The same product with the rotation as the upper-left part of an
+        // identity: the translation row and the fourth column are kept.
+        let mut wide = Mat4::default();
+        matrix::set_identity(&mut wide);
+        for (wide_row, row) in wide.rows.iter_mut().zip(&rotation.rows) {
+            wide_row[..3].copy_from_slice(row);
+        }
+        let mut want = Mat4::default();
+        matrix::multiply(&mut want, &wide, &top);
+        assert_eq!(*stack.current(), want);
+        assert_eq!(stack.current().rows[3], top.rows[3]);
+        assert_eq!(stack.top_index(), 0);
+    }
+
+    #[test]
+    fn premultiply_rotation_sums_in_the_original_order() {
+        // (a * x + b * y) + c * z: (1e8 - 1e8) + 1.0 is 1.0, but
+        // 1e8 + (-1e8 + 1.0) would be 0.0 in f32.
+        let mut top = Mat4::default();
+        top.rows[0][0] = 1.0;
+        top.rows[1][0] = 1.0;
+        top.rows[2][0] = 1.0;
+        let rotation = Mat3 {
+            rows: [[1.0e8, -1.0e8, 1.0], [0.0; 3], [0.0; 3]],
+        };
+        let mut stack = MatrixStack::new();
+        stack.reset_to(&top);
+        stack.premultiply_rotation(&rotation);
+        assert_eq!(stack.current().rows[0][0], 1.0);
+    }
+
+    #[test]
+    fn reset_to_identity_empties_the_stack() {
+        let mut stack = MatrixStack::new();
+        stack.reset_to_translation(1.0, 2.0, 3.0);
+        stack.push_translation(4.0, 5.0, 6.0);
+        stack.reset_to_identity();
+        assert_eq!(stack.top_index(), 0);
+        let mut identity = Mat4::default();
+        matrix::set_identity(&mut identity);
+        assert_eq!(*stack.current(), identity);
+        // The matrix above stays in the array.
+        assert_eq!(stack.entries()[1], translation(4.0, 5.0, 6.0));
+    }
+
+    #[test]
+    fn rotation_from_pitch_yaw_roll_matches_the_single_rotations() {
+        install_sine_table();
+        let corner = 7.0;
+        for angle in [30.0f32, -75.0, 200.0] {
+            let single = [
+                (
+                    angle,
+                    0.0,
+                    0.0,
+                    MatrixStack::rotate_pitch as fn(&mut MatrixStack, f32),
+                ),
+                (0.0, angle, 0.0, MatrixStack::rotate_yaw),
+                (0.0, 0.0, angle, MatrixStack::rotate_roll),
+            ];
+            for (pitch, yaw, roll, rotate) in single {
+                let mut dst = Mat4::default();
+                dst.rows[3][3] = corner;
+                MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, pitch, yaw, roll);
+                let mut stack = MatrixStack::new();
+                stack.reset_to_identity();
+                rotate(&mut stack, angle);
+                let mut want = *stack.current();
+                want.rows[3][3] = corner;
+                assert_eq!(dst, want, "angle {angle}");
+            }
+        }
+    }
+
+    #[test]
+    fn rotation_from_pitch_yaw_roll_with_all_three_angles() {
+        install_sine_table();
+        let mut dst = Mat4::default();
+        MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, 90.0, 90.0, 90.0);
+        // With the cosines 0 and the sines 1, the elements with one sine
+        // factor and the ones with two remain.
+        let want = [
+            [0.0, 0.0, -1.0, 0.0],
+            [-0.0, 1.0, 0.0, 0.0],
+            [1.0, -0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0],
+        ];
+        assert_eq!(dst.rows, want);
+    }
+
+    #[test]
+    fn rotation_from_pitch_yaw_roll_leaves_the_corner_alone() {
+        install_sine_table();
+        let mut dst = Mat4::default();
+        for row in &mut dst.rows {
+            *row = [9.0; 4];
+        }
+        MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, 10.0, 20.0, 30.0);
+        assert_eq!(dst.rows[3][3], 9.0);
+        assert_eq!(dst.rows[3][..3], [0.0; 3]);
+        assert_eq!([dst.rows[0][3], dst.rows[1][3], dst.rows[2][3]], [0.0; 3]);
+    }
+
+    #[test]
+    fn rotation_from_pitch_yaw_roll_trap_leaves_dst_alone() {
+        install_sine_table();
+        let before = affine(3.0);
+        let mut dst = before;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, 10.0, 20.0, 1.0e13);
+        }));
+        assert!(result.is_err());
+        assert_eq!(dst, before);
     }
 }

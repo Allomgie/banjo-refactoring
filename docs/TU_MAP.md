@@ -1071,7 +1071,7 @@ Hand-written assembly, libultra, RSP microcode and raw data.
 | `assets` | bin | boot | `bt_rom::tables` | The packed asset archive. Read from the user's ROM at run time (R-1). |
 | `unknown2, unknown3` | bin | boot | `bt_rom::tables` | Unidentified ROM blobs; to be identified before porting. |
 | `1E2B200` | hasm | core1 | `bt_core::math` | Angle helpers: mlNormalizeAngle, mlAbsNormalized, sin/cos, an atan2-like func_80013B70. Used by 20+ TUs. |
-| `mtx_asm` | hasm | core1 | `bt_core::math` | The matrix stack of mlmtx.c (bt_core::math::matrix_stack): mlMtxTranslate and mlMtxScale_xyz (ported); func_80019AA0 (pushes the product of two matrices, sets Status.FR), func_80019BB8 (the same product in place), func_80019CD4 (resets the stack to the identity) and func_80019D78 (rotation matrix from three angles), to be ported there (wave 1, layer B). |
+| `mtx_asm` | hasm | core1 | `bt_core::math` | The matrix stack of mlmtx.c (bt_core::math::matrix_stack), all six functions ported and compared in the runner without a mismatch: mlMtxTranslate (translate), mlMtxScale_xyz (scale_xyz), func_80019AA0 (push_product), func_80019BB8 (premultiply_rotation), func_80019CD4 (reset_to_identity), func_80019D78 (MatrixStack::rotation_from_pitch_yaw_roll; no caller; never writes m[3][3]). |
 | `memory_asm` | hasm | core1 | `none::replaced_by_std` | aligned8_memcpy / aligned8_memset. |
 | `1E33E20` | hasm | core1 | `bt_rom::compression` | inflate, inflate_block, huft_build, ...: the rarezip decompressor core. |
 | `1E357D0` | hasm | core1 | `bt_platform::os` | __osGetSR_2. |

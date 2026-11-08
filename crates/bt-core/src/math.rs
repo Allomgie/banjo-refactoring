@@ -36,7 +36,7 @@
 //! The matrix stack ([`matrix_stack`]: the stack of 4×4 matrices of
 //! `core1/mlmtx.c` with its push, pop, reset, translation, rotation and scale
 //! operations, the transforms of points, directions and boxes by the top
-//! matrix, and the composite placement helpers, and the two entries of the
+//! matrix, and the composite placement helpers, and the six functions of the
 //! hand-written assembly unit `core1/mtx_asm.s` that work on it).
 //!
 //! The piecewise-linear curve lookup ([`curve_lookup`]: the value of a table

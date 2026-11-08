@@ -1,8 +1,9 @@
 # Harness specification for bt_core::math::matrix_stack (docs/VERIFICATION.md §4).
 #
 # The 26 functions of core1/mlmtx.c that the mapping gives to bt_core::math, and
-# the two entries of the hand-written assembly unit core1/mtx_asm.s that work
-# on the same stack (mlMtxTranslate and mlMtxScale_xyz; no C source, the runner
+# the six functions of the hand-written assembly unit core1/mtx_asm.s that work
+# on the same stack (mlMtxTranslate, mlMtxScale_xyz, func_80019AA0,
+# func_80019BB8, func_80019CD4 and func_80019D78; no C source, the runner
 # finds them by their ELF symbols and each runs in its own TU, as the entries
 # of core2/1ECB9F0 in scalar.toml). mlMtxApply and func_80018BC4 of the C file
 # are the renderer's (bt_render::gfx) and not here. Ranges and special values
@@ -609,3 +610,43 @@ inputs = [
 ]
 notes = "Multiplies m[0][i] by x, m[1][i] by y and m[2][i] by z for i = 0 to 2. mlMtxScale is the same with one factor three times (the port has it as a thin wrapper)."
 
+
+# The four other functions of the unit, which no mapping entry names by itself
+# (the entry `mtx_asm` lists them from 2026-11-08). They run as the two above,
+# each in its own TU, by their ELF symbols.
+
+[[function]]
+original = "func_80019AA0"
+rust = "MatrixStack::push_product"
+inputs = [
+  { name = "outer", type = "Matrix4F*" },
+  { name = "inner", type = "Matrix4F*" },
+]
+notes = "Moves the pointer up by one matrix and writes inner * outer there (inner applied first): the first three columns as sums of three products in the order (a*x + b*y) + c*z, the translation row with outer's translation added last, the fourth column (0, 0, 0, 1); the fourth columns of both inputs are not read. It sets Status.FR with mtc0 for the loop and clears it before it returns (the oracle test runs the first cases to see that the runner models it). Callers: core2/1EB5E70.c (model drawing, with the bone matrices), core2/1E8A670.c and overlays/su/baddie/volume.c (the volumes of a bone), outer being a copy of the top matrix. The state keeps the top at index 29 or below, so the push stays inside the array; the oracle test runs the function with the pointer at the bottom as well."
+
+[[function]]
+original = "func_80019BB8"
+rust = "MatrixStack::premultiply_rotation"
+inputs = [
+  { name = "rotation", type = "f32[9]", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Replaces the upper-left 3x3 part of the top matrix by rotation * that part (rotation applied first), each element as (a*x + b*y) + c*z; the translation row and the fourth column stay. The argument is a packed f32[3][3] (nine floats, rows of 12 bytes). It sets Status.FR with mtc0 around the loop, as func_80019AA0. Caller: core2/1E875C0.c (two places, with the matrix of a unit quaternion), so the elements are in +-1."
+
+[[function]]
+original = "func_80019CD4"
+rust = "MatrixStack::reset_to_identity"
+notes = "Sets the pointer to the bottom of the stack and writes the identity matrix there. 36 call sites in core2 and the overlays. The C declares it void; $v0 holds the address of the array and nothing reads it."
+
+[[function]]
+original = "func_80019D78"
+rust = "MatrixStack::rotation_from_pitch_yaw_roll"
+allow = ["func_800137AC", "func_80013818"]
+traps = "float_to_int"
+b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The function has no caller in the game (unreachable, findings report)."
+inputs = [
+  { name = "dst", type = "Matrix4F*" },
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+  { name = "roll", type = "f32", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 773094113280.0, -773094178816.0] },
+]
+notes = "Writes the rotation matrix of three angles in degrees (pitch about X, yaw about Y, roll about Z) into dst: nine elements from the sine and cosine of the angles (the original always looks them up, with no shortcut for 0), zero in the fourth column and the translation row, and dst[3][3] not written (the 1.0 the code loads is never stored). The angles are passed in $a1 to $a3 after the pointer in $a0 (o32 puts floats after a pointer into integer registers). Does not touch the stack. No caller in the game (decomp dd255b2). The destination starts random, so the unwritten element is compared."
