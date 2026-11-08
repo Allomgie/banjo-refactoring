@@ -66,7 +66,7 @@ confidence = "high"
 evidence = "buffers.h: 'Only the first element is used, which holds the compressed ROM addresses of core2.' core1/1E319F0.c func_80019EC0 reads D_80012010[overlay_index].rom_start/rom_end."
 merge_with = ["core1/1E319F0.c", "core2/overlays.c"]
 rust_notes = "Ported as bt_rom::tables::OverlayRomTable::seed_core2 (func_80000670), with the two ROM offsets of core2's compressed image as code constants (the linker symbols core2_compressed_ROM_START/END, layout of the supported ROM, D-21). The runner cannot run it: the boot code is not part of its image (VERIFICATION §3), so there is no oracle entry; it is covered by the unit tests and by crates/bt-rom/tests/tables_rom.rs. Nothing reads the table in the port yet (the overlay loader is not ported, ARCHITECTURE §5)."
-open_questions = "The type OverlayRomRange of the catalogue names bt_platform::overlay as its module; the port keeps it in bt_rom::tables, where the seed and the table are."
+open_questions = "func_80000670 is checked by unit and ROM tests only: the runner's image does not load the boot segment, so the oracle cannot run it (a runner follow-up). The catalogue entry OverlayRomRange is in bt_rom::tables (2026-11-08)."
 status = "in_progress"
 verification = "snapshot"
 
@@ -4252,7 +4252,7 @@ evidence = "func_800D5B34: lookup by id in D_8012B6E0, refcount++ else rom_read_
 merge_with = ["core2/1EAF950.c", "core2/1EBE020.c"]
 rust_notes = "Global parallel arrays (ptr/refcount/id) + u8 count -> HashMap<AssetId, Rc<[u8]>> or slab with refcount. Deferred release double-buffer exists because of frame-overlapping DMA/RSP use; in Rust can be a Vec<AssetId> drained after frame. defrag()/vector_defrag disappear. Static 'last loaded size' (D_8012B7E8) is a side-channel return value -> return (ptr,len). rom_read_word per lookup -> parse table once at startup. Bitfield struct of the table word must be decoded explicitly (big-endian)."
 open_questions = "Asset type 10 is loaded through the gldb overlay (_gldbDll_entrypoint_0) - unclear what that type is (possibly debug/streamed data). Exact meaning of the 2-bit 'flags' besides bit0=compressed."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -4865,7 +4865,7 @@ evidence = "Animator: func_800E8B74 gets the frame count from the first s16 of f
 merge_with = []
 rust_notes = "Split into two Rust modules. The animator freelist becomes a slotmap of SpriteAnim. The audio cache exists only because RAM is small: in Rust, parse the whole instrument/wave table from the user's ROM at startup (bt_assets::sound) and keep it resident. The LRU/refcount/DMA logic and the 2 DMA channels (func_80012EE8/EF4/F60/F6C message queues) disappear; the ROM-pointer relocation (+unknown3_ROM_START) becomes offsets into the sample blob. The globals D_8012D690 (a big cache struct accessed through 3 overlapping typedefs), D_80132560 and D_80132650 must become typed fields. func_800E8A60 is an empty function."
 open_questions = "Whether the two pools (param 0/1) are sfx vs music/sequence instruments. What func_800E8F68 is for (it returns &rec[8] if rec[9]!=rec[8]; it has no decompiled callers, so it may be a loop-point check for a wave record). Whether func_800E8A60 is a real (empty) init hook or a leftover."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5444,7 +5444,7 @@ evidence = "func_80100534 compares func_8001211C() (the core1 global frame count
 merge_with = ["core2/1E8A670.c", "core2/1E8BFE0.c", "overlays/gl/packvtx.c"]
 rust_notes = "Global freelists D_80135A60/D_80135A64 (treated as a LocalPools struct together with key counter D_80135A68 = 0x3667) map to an arena (slotmap) with u16 handles stored in actors. The refcounted packed-vertex cache maps to HashMap<(u16, u16, [u8; 3]), Rc<..>>. Defrag passes (heap compaction) disappear in Rust. The scratch buffer cache (func_80100480 and the five functions that age, defragment and free it) is replaced by a Vec owned by each user (core2/1EE8860.c, overlays/db/anim.c, overlays/db/morph.c) and grown with resize; the users fill a buffer before they read it (bt_core::memory, equivalence table). The 2-buffer vertex copy exists for frame double-buffering against the RDP and may be unnecessary on a modern backend."
 open_questions = "The exact users and meaning of the 5 scratch slots are unclear (only 1EE8860 allocates; 1EC3810 ages them). Why func_80100F0C regenerates entries with field_6 >= 0x3666 (a unique-key counter starting at 0x3667) is unclear. glpackvtx is still asm, so 'tinted packed vertices' is inferred from the rgb parameter (func_800F2F20/func_800F31EC 255,255,255 default)."
-status = "planned"
+status = "in_progress"
 verification = "command_list"
 verification_source = "auto"
 
