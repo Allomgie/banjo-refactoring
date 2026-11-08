@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 374, anonymous = 187, canonical = 169, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2488, shared = 228 }
+counts = { alias = 375, anonymous = 187, canonical = 171, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2485, shared = 228 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -779,11 +779,11 @@ local = [
   { file = "src/core2/1EA1270.c", line = 21, name = "LocalSpline", kind = "struct", size = 0x20, class = "private", module = "bt_core::math", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA1DA0.c", line = 8, name = "Vector", kind = "struct", size = 0x4, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA1DA0.c", line = 34, name = "G_C91C8", kind = "struct", size = 0x15, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EA1DA0.c", line = 45, name = "local_entry", kind = "struct", size = 0x70, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EA1DA0.c", line = 55, name = "Struct_D_8012AB60", kind = "struct", size = 0x8, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EA1DA0.c", line = 45, name = "local_entry", kind = "struct", size = 0x70, class = "canonical", of = "TimedEntry", module = "bt_render::lighting", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EA1DA0.c", line = 55, name = "Struct_D_8012AB60", kind = "struct", size = 0x8, class = "canonical", of = "TimedQueue", module = "bt_render::lighting", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EA1DA0.c", line = 61, name = "S_C9C70", kind = "struct", size = 0x20, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA1DA0.c", line = 70, name = "S_C9CD0", kind = "struct", size = 0x1A, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EA1DA0.c", line = 81, name = "local_type_800CA0A8", kind = "struct", size = 0x70, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EA1DA0.c", line = 81, name = "local_type_800CA0A8", kind = "struct", size = 0x70, class = "alias", of = "TimedEntry", module = "bt_render::lighting", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EA3AA0.c", line = 9, name = "S_CA2A8", kind = "struct", size = 0x128, class = "private", module = "bt_render::camera", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA3AA0.c", line = 23, name = "S_CA3A4", kind = "struct", size = 0x20, class = "private", module = "bt_render::camera", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA3AA0.c", line = 30, name = "Actor", kind = "struct", size = 0xF8, class = "private", module = "bt_render::camera", basis = "no evidence that it views a shared type" },

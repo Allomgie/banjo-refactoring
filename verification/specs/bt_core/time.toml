@@ -1,0 +1,746 @@
+# Harness specification for bt_core::time (docs/VERIFICATION.md §4).
+#
+# Covers the 39 ported functions of six translation units: the global frame
+# counter (core1/1E29B60.c, 3), frame pacing (core1/1E2C940.c, 3), the
+# four-channel frame-count throttle (core2/1EA0690.c, 4), the timed-function
+# queue (core2/1EA1DA0.c, 14 of 15; func_800CA174 re-bases the vector after a
+# heap defragmentation and is not ported), the delta time and its timer helpers
+# (core2/1EB2840.c, 14) and the countdown step (core2/1ECA640.c, 1).
+# Ranges and special values come from the decompiled C and its callers (R-7.3);
+# no ROM data is written here (R-1.1).
+#
+# The state words are the globals of the six groups; every case sets all of
+# them and compares all of them afterwards.
+#
+# The timed-function queue. D_8012AB60 is a block of eight bytes: a pointer to
+# the queue's vector (core2/vector.c, replaced by Vec<T> in the port), and the
+# queue's clock at D_8012AB64. The standard generator can only produce a NULL
+# vector (a pointer field without a target is NULL), which is the queue's usual
+# state; a vector holds interior pointers (begin, end, end of room) that the
+# generator cannot build. The oracle test therefore adds cases of its own for
+# the functions that touch the vector: it decodes a case as usual and then
+# replaces the queue by a vector in a block of the layout "TimedQueueVector"
+# (a 16-byte header and room for eight 0x70-byte entries). The layout is only
+# described here; its contents are built by tests/time.rs.
+#
+# The callbacks of the queue are function pointers stored in the entries. The
+# Rust side holds Rust functions, so each arity has two callbacks, given as
+# the address of two functions of the build (the address is the number in the
+# function's name), and the callees are stubs (R-7.4: the call crosses an
+# interface of the module, the game code it calls). The log of the stub calls
+# (callee, arguments, order) is compared. A callee is stubbed with as many
+# arguments as the queue passes, because the registers beyond are not defined;
+# the fifth word of the five-argument call is passed on the stack and cannot be
+# logged by a stub, so the adapter checks it against the entry's word (an
+# assumption of the adapter, category A). The queue passes a block (kind 6) by a
+# pointer: logged in the single dispatch function; not logged in the functions
+# that run the queue, where the pointer is a stack address, so there the adapter
+# checks the block the Rust callback got against the entry's block.
+
+module = "bt_core::time"
+tu = "core1/1E29B60.c, core1/1E2C940.c, core2/1EA0690.c, core2/1EA1DA0.c, core2/1EB2840.c, core2/1ECA640.c"
+# Every function reads or writes the state of its group: snapshot (R-6.5),
+# confirmed. The countdown step of core2/1ECA640.c (func_800F1574) touches no
+# global; the kind is per TU and that TU's other 34 functions are `pure` in
+# bt_core::math, so it is compared here with its callers' ranges.
+verification = "snapshot"
+# Callee boundary (R-7.4): each function runs for real inside its own TU. The
+# functions that call across TUs list the callee in `allow` (the clamp and the
+# countdown step of the maths, the vector library and the memory copies of the
+# queue); the heap is served by the runner (I11), and the callbacks of the
+# queue are stubs.
+callees = "tu"
+# 500 random cases per function after the special values; the populated-queue
+# cases of tests/time.rs come on top for the queue's functions.
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# D_8012AAD0: the frame each of the four channels last fired in. Frames are
+# small in practice; the wide values test the unsigned comparison.
+[[layout]]
+name = "ThrottleSlots"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i32[4]", name = "last_fired", range = [0.0, 30.0], special = [0, -1, 2147483647, -2147483648, 2147483643] },
+]
+
+# D_8012AB60: the vector pointer and the queue's clock. NULL here (see the
+# header); populated by tests/time.rs.
+[[layout]]
+name = "TimedQueueGlobals"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "f32", name = "elapsed", range = [0.0, 20.0], special = [0.0, 0.25, 1.0] },
+]
+
+# The vector (core2/vector.c): element size, begin, end, end of the room, then
+# the entries, here room for eight. The pointers are set by tests/time.rs.
+[[layout]]
+name = "TimedQueueVector"
+size = 0x390
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [112.0, 112.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# The block of 0x50 bytes that func_800C9EF8 copies into an entry.
+[[layout]]
+name = "TimedBlock"
+size = 0x50
+fields = []
+
+# An entry of the queue, count 0 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry0"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2148160804.0, 2148160804.0], special = [0x800A5524, 0x800AA1A0] },
+]
+
+# An entry of the queue, count 1 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry1"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [1.0, 1.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2148309680.0, 2148309680.0], special = [0x800C9AB0, 0x800A54F8] },
+]
+
+# An entry of the queue, count 2 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry2"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [2.0, 2.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2148309364.0, 2148309364.0], special = [0x800C9974, 0x800C9994] },
+]
+
+# An entry of the queue, count 3 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry3"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [3.0, 3.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2148309428.0, 2148309428.0], special = [0x800C99B4, 0x800C9B30] },
+]
+
+# An entry of the queue, count 4 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry4"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [4.0, 4.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2147582932.0, 2147582932.0], special = [0x800183D4, 0x800C3FF0] },
+]
+
+# An entry of the queue, count 5 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry5"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [5.0, 5.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2148287044.0, 2148287044.0], special = [0x800C4244, 0x8010114C] },
+]
+
+# An entry of the queue, count 6 (0x70 bytes: due time, count, callback, five
+# argument words, the 0x50-byte block).
+[[layout]]
+name = "TimedEntry6"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "f32", name = "due", range = [0.0, 20.0] },
+  { offset = 0x4, type = "u8", name = "kind", range = [6.0, 6.0] },
+  { offset = 0x8, type = "u32", name = "callback", range = [2148309488.0, 2148309488.0], special = [0x800C99F0, 0x800C9A38] },
+]
+
+# ---- state ----
+
+# core1/1E29B60.c: the global frame counter.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+special = [0, 1, -1, 2147483647, -2147483648]
+
+# core1/1E2C940.c: retraces of the last frame (a u16 global, read as s16) and
+# the minimum retraces per frame.
+[[state]]
+name = "retraces_last_frame"
+global = "D_80078F64"
+type = "u16"
+special = [0, 1, 2, 3, 32767, 32768, 65535]
+
+[[state]]
+name = "min_retraces"
+global = "D_8007913C"
+type = "i32"
+special = [0, 1, 2, 3, 4]
+
+# core2/1EA0690.c: the throttle.
+[[state]]
+name = "throttle_slots"
+global = "D_8012AAD0"
+layout = "ThrottleSlots"
+
+# Frames count up from zero, so they are small; the special values test the
+# wrap of the counter and the unsigned comparison.
+[[state]]
+name = "throttle_frame"
+global = "D_8012AAE0"
+type = "i32"
+range = [0.0, 30.0]
+special = [-1, 2147483647, -2147483648, 2147483642]
+
+# core2/1EA1DA0.c: the timed-function queue.
+[[state]]
+name = "timed_queue"
+global = "D_8012AB60"
+layout = "TimedQueueGlobals"
+
+# core2/1EB2840.c: the time step in seconds (0.01 after the reset, otherwise
+# the retraces over 60 clamped to 0.05) and the retraces of the last frame
+# (clamped to 1..15, 0 after the reset).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "frame_vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 15.0]
+special = [0, 1, 2, 3, 15]
+
+# ---- core1/1E29B60.c: the global frame counter ----
+
+[[function]]
+original = "func_8001210C"
+rust = "FrameCounter::masked"
+returns = "i32"
+inputs = [
+  { name = "mask", type = "i32", range = "any", special = [0, 1, -1, 15, 2147483647, -2147483648] },
+]
+notes = "The callers pass small masks; the whole range is covered."
+
+[[function]]
+original = "func_8001211C"
+rust = "FrameCounter::frames"
+returns = "i32"
+
+[[function]]
+original = "func_80012128"
+rust = "FrameCounter::reset"
+
+# ---- core1/1E2C940.c: frame pacing ----
+
+[[function]]
+original = "func_80014F4C"
+rust = "FramePacing::retraces_last_frame"
+returns = "i32"
+notes = "Reads the u16 global as a signed halfword."
+
+[[function]]
+original = "func_80015178"
+rust = "FramePacing::set_min_retraces"
+inputs = [
+  { name = "retraces", type = "i32", range = "any", special = [0, 1, 2, 3, 4, -1] },
+]
+notes = "K&R declaration (the argument is an int). The callers pass 2, 3 or 4, or a value they read back with func_80015184."
+
+[[function]]
+original = "func_80015184"
+rust = "FramePacing::min_retraces"
+returns = "i32"
+
+# ---- core2/1EA0690.c: the frame-count throttle ----
+
+[[function]]
+original = "func_800C70F0"
+rust = "FrameThrottle::mark_fired"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "No caller in the game. The channel is an index into an array of four without a check; the zoom box passes 0 to 3 to the neighbouring function."
+
+[[function]]
+original = "func_800C710C"
+rust = "FrameThrottle::try_fire"
+returns = "i32"
+inputs = [
+  { name = "channel", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The only caller (overlays/gc/zoombox.c) passes 0, 1, 2 and 3. The comparison is unsigned."
+
+[[function]]
+original = "func_800C7170"
+rust = "FrameThrottle::reset"
+
+[[function]]
+original = "func_800C718C"
+rust = "FrameThrottle::advance"
+
+# ---- core2/1EA1DA0.c: the timed-function queue ----
+
+# func_800C9750 is the generic insertion: a count (0 to 6) and five words.
+# Its callers are the wrappers (below), which pass zeros for the words beyond
+# the count; the port has one function for all of them, so each count is an
+# entry. The block (count 6) is stored by func_800C9EF8 after the insertion.
+# The return value is the address of the new entry (the C has no return; the
+# value is left in $v0): compared as a pointer into the vector.
+
+[[function]]
+original = "func_800C9750"
+rust = "TimedQueue::schedule (no args)"
+returns = "ptr"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "kind", type = "i32", range = [0.0, 0.0] },
+  { name = "callback", type = "u32", range = [2148160804.0, 2148160804.0], special = [0x800A5524, 0x800AA1A0] },
+  { name = "arg0", type = "u32", range = [0.0, 0.0] },
+  { name = "arg1", type = "u32", range = [0.0, 0.0] },
+  { name = "arg2", type = "u32", range = [0.0, 0.0] },
+  { name = "arg3", type = "u32", range = [0.0, 0.0] },
+  { name = "arg4", type = "u32", range = [0.0, 0.0] },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Only the wrappers call it, with the words beyond the count zero. The vector is created on the first call and grows by five entries when it is full; the heap is served by the runner and compared."
+
+[[function]]
+original = "func_800C9750"
+rust = "TimedQueue::schedule (1 arg)"
+returns = "ptr"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "kind", type = "i32", range = [1.0, 1.0] },
+  { name = "callback", type = "u32", range = [2148309680.0, 2148309680.0], special = [0x800C9AB0, 0x800A54F8] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = [0.0, 0.0] },
+  { name = "arg2", type = "u32", range = [0.0, 0.0] },
+  { name = "arg3", type = "u32", range = [0.0, 0.0] },
+  { name = "arg4", type = "u32", range = [0.0, 0.0] },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Only the wrappers call it, with the words beyond the count zero. The vector is created on the first call and grows by five entries when it is full; the heap is served by the runner and compared."
+
+[[function]]
+original = "func_800C9750"
+rust = "TimedQueue::schedule (2 args)"
+returns = "ptr"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "kind", type = "i32", range = [2.0, 2.0] },
+  { name = "callback", type = "u32", range = [2148309364.0, 2148309364.0], special = [0x800C9974, 0x800C9994] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = "any" },
+  { name = "arg2", type = "u32", range = [0.0, 0.0] },
+  { name = "arg3", type = "u32", range = [0.0, 0.0] },
+  { name = "arg4", type = "u32", range = [0.0, 0.0] },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Only the wrappers call it, with the words beyond the count zero. The vector is created on the first call and grows by five entries when it is full; the heap is served by the runner and compared."
+
+[[function]]
+original = "func_800C9750"
+rust = "TimedQueue::schedule (3 args)"
+returns = "ptr"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "kind", type = "i32", range = [3.0, 3.0] },
+  { name = "callback", type = "u32", range = [2148309428.0, 2148309428.0], special = [0x800C99B4, 0x800C9B30] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = "any" },
+  { name = "arg2", type = "u32", range = "any" },
+  { name = "arg3", type = "u32", range = [0.0, 0.0] },
+  { name = "arg4", type = "u32", range = [0.0, 0.0] },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Only the wrappers call it, with the words beyond the count zero. The vector is created on the first call and grows by five entries when it is full; the heap is served by the runner and compared."
+
+[[function]]
+original = "func_800C9750"
+rust = "TimedQueue::schedule (4 args)"
+returns = "ptr"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "kind", type = "i32", range = [4.0, 4.0] },
+  { name = "callback", type = "u32", range = [2147582932.0, 2147582932.0], special = [0x800183D4, 0x800C3FF0] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = "any" },
+  { name = "arg2", type = "u32", range = "any" },
+  { name = "arg3", type = "u32", range = "any" },
+  { name = "arg4", type = "u32", range = [0.0, 0.0] },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Only the wrappers call it, with the words beyond the count zero. The vector is created on the first call and grows by five entries when it is full; the heap is served by the runner and compared."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (no args)"
+inputs = [
+  { name = "entry", type = "TimedEntry0*" },
+]
+stubs = [
+  { callee = "func_800A5524", args = [] },
+  { callee = "func_800AA1A0", args = [] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (1 arg)"
+inputs = [
+  { name = "entry", type = "TimedEntry1*" },
+]
+stubs = [
+  { callee = "func_800C9AB0", args = ["u32"] },
+  { callee = "func_800A54F8", args = ["u32"] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (2 args)"
+inputs = [
+  { name = "entry", type = "TimedEntry2*" },
+]
+stubs = [
+  { callee = "func_800C9974", args = ["u32", "u32"] },
+  { callee = "func_800C9994", args = ["u32", "u32"] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (3 args)"
+inputs = [
+  { name = "entry", type = "TimedEntry3*" },
+]
+stubs = [
+  { callee = "func_800C99B4", args = ["u32", "u32", "u32"] },
+  { callee = "func_800C9B30", args = ["u32", "u32", "u32"] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (4 args)"
+inputs = [
+  { name = "entry", type = "TimedEntry4*" },
+]
+stubs = [
+  { callee = "func_800183D4", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C3FF0", args = ["u32", "u32", "u32", "u32"] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (5 args)"
+inputs = [
+  { name = "entry", type = "TimedEntry5*" },
+]
+stubs = [
+  { callee = "func_800C4244", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_8010114C", args = ["u32", "u32", "u32", "u32"] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C986C"
+rust = "TimedCall::run (block)"
+inputs = [
+  { name = "entry", type = "TimedEntry6*" },
+]
+stubs = [
+  { callee = "func_800C99F0", args = ["ptr"] },
+  { callee = "func_800C9A38", args = ["ptr"] },
+]
+notes = "Calls the callback with as many of the five words as the count says (kind 6: with a pointer to the block at +0x20 of the entry). No caller outside func_800CA0A8 and func_800C9FD0. The count is 0 to 6 because nothing queues another."
+
+[[function]]
+original = "func_800C9B84"
+rust = "TimedQueue::clear"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Empties the vector but keeps its memory; the port's Vec makes no difference to func_800CA060."
+
+[[function]]
+original = "func_800C9DAC"
+rust = "TimedQueue::schedule (no args)"
+returns = "ptr"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "callback", type = "u32", range = [2148160804.0, 2148160804.0], special = [0x800A5524, 0x800AA1A0] },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Wrapper of func_800C9750 with count 0. The C has no return; $v0 holds the address of the new entry."
+
+[[function]]
+original = "func_800C9DE4"
+rust = "TimedQueue::schedule (1 arg)"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "callback", type = "u32", range = [2148309680.0, 2148309680.0], special = [0x800C9AB0, 0x800A54F8] },
+  { name = "arg", type = "u32", range = "any" },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Wrapper of func_800C9750 with count 1."
+
+[[function]]
+original = "func_800C9E20"
+rust = "TimedQueue::schedule (2 args)"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "callback", type = "u32", range = [2148309364.0, 2148309364.0], special = [0x800C9974, 0x800C9994] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = "any" },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Wrapper of func_800C9750 with count 2."
+
+[[function]]
+original = "func_800C9E64"
+rust = "TimedQueue::schedule (3 args)"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "callback", type = "u32", range = [2148309428.0, 2148309428.0], special = [0x800C99B4, 0x800C9B30] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = "any" },
+  { name = "arg2", type = "u32", range = "any" },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Wrapper of func_800C9750 with count 3."
+
+[[function]]
+original = "func_800C9EAC"
+rust = "TimedQueue::schedule (4 args)"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "callback", type = "u32", range = [2147582932.0, 2147582932.0], special = [0x800183D4, 0x800C3FF0] },
+  { name = "arg0", type = "u32", range = "any" },
+  { name = "arg1", type = "u32", range = "any" },
+  { name = "arg2", type = "u32", range = "any" },
+  { name = "arg3", type = "u32", range = "any" },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Wrapper of func_800C9750 with count 4."
+
+[[function]]
+original = "func_800C9EF8"
+rust = "TimedQueue::schedule (block)"
+inputs = [
+  { name = "delay", type = "f32", range = [0.0, 10.0], special = [0.0, 0.25, 1.0] },
+  { name = "callback", type = "u32", range = [2148309488.0, 2148309488.0], special = [0x800C99F0, 0x800C9A38] },
+  { name = "data", type = "TimedBlock*" },
+]
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Wrapper of func_800C9750 with count 6, then copies 0x50 bytes from data into the entry at +0x20. The callers (the cutscene wrappers) pass a smaller struct, so the copy reads beyond it; the port takes a full block."
+
+[[function]]
+original = "func_800C9F94"
+rust = "TimedQueue::is_empty"
+returns = "i32"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "True for a NULL vector and for an empty one."
+
+[[function]]
+original = "func_800C9FD0"
+rust = "TimedQueue::flush"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+stubs = [
+  { callee = "func_800A5524", args = [] },
+  { callee = "func_800AA1A0", args = [] },
+  { callee = "func_800C9AB0", args = ["u32"] },
+  { callee = "func_800A54F8", args = ["u32"] },
+  { callee = "func_800C9974", args = ["u32", "u32"] },
+  { callee = "func_800C9994", args = ["u32", "u32"] },
+  { callee = "func_800C99B4", args = ["u32", "u32", "u32"] },
+  { callee = "func_800C9B30", args = ["u32", "u32", "u32"] },
+  { callee = "func_800183D4", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C3FF0", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C4244", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_8010114C", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C99F0", args = [] },
+  { callee = "func_800C9A38", args = [] },
+]
+notes = "No caller in the game. Runs every entry in order, then frees the vector. The callbacks are stubs, so none queues another; the port's unit tests cover that."
+
+[[function]]
+original = "func_800CA060"
+rust = "TimedQueue::clear"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy"]
+notes = "Frees the vector without running the entries."
+
+[[function]]
+original = "func_800CA098"
+rust = "TimedQueue::reset_elapsed"
+notes = "Writes D_8012AB64, the second word of the queue block."
+
+[[function]]
+original = "func_800CA0A8"
+rust = "TimedQueue::run_due"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_insert", "vector_push_back", "vector_size", "vector_erase", "vector_free", "vector_clear", "aligned4_memcpy", "rare_memcpy", "func_800D8FF8"]
+stubs = [
+  { callee = "func_800A5524", args = [] },
+  { callee = "func_800AA1A0", args = [] },
+  { callee = "func_800C9AB0", args = ["u32"] },
+  { callee = "func_800A54F8", args = ["u32"] },
+  { callee = "func_800C9974", args = ["u32", "u32"] },
+  { callee = "func_800C9994", args = ["u32", "u32"] },
+  { callee = "func_800C99B4", args = ["u32", "u32", "u32"] },
+  { callee = "func_800C9B30", args = ["u32", "u32", "u32"] },
+  { callee = "func_800183D4", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C3FF0", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C4244", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_8010114C", args = ["u32", "u32", "u32", "u32"] },
+  { callee = "func_800C99F0", args = [] },
+  { callee = "func_800C9A38", args = [] },
+]
+notes = "Reads the time step from D_8012C760. Advances the clock, runs the entries that are due in order, and frees the vector when it is empty. The callbacks are stubs, so none queues another; the port's unit tests cover that."
+
+# ---- core2/1EB2840.c: the delta time and the timer helpers ----
+
+[[function]]
+original = "func_800D8F50"
+rust = "FrameTime::set_delta"
+inputs = [
+  { name = "delta", type = "f32", range = [0.0, 0.25], special = [0.0, 0.016666668, 0.049999997, 0.050000004, 0.05000001, 0.25] },
+]
+notes = "The only caller is func_800D8FA0 (frames over 60, at most 0.25)."
+
+[[function]]
+original = "func_800D8F84"
+rust = "FrameTime::reset"
+
+[[function]]
+original = "func_800D8FA0"
+rust = "FrameTime::update"
+inputs = [
+  { name = "vi_frames", type = "i32", range = "any", special = [0, 1, 2, 3, 4, 15, 16, -1, 2147483647, -2147483648] },
+]
+allow = ["func_800F0D90"]
+notes = "The callers pass 0, the retraces of the last frame (a halfword) or a counter; the clamp makes the whole range safe. func_800F0D90 (clamp_i32) runs for real."
+
+[[function]]
+original = "func_800D8FEC"
+rust = "FrameTime::vi_frames"
+returns = "u32"
+
+[[function]]
+original = "func_800D8FF8"
+rust = "FrameTime::delta"
+returns = "f32"
+
+[[function]]
+original = "func_800D9004"
+rust = "FrameTime::unclamped_delta"
+returns = "f32"
+
+[[function]]
+original = "func_800D902C"
+rust = "FrameTime::delta_in_frames"
+returns = "f32"
+notes = "No caller in the game."
+
+[[function]]
+original = "func_800D9058"
+rust = "seconds_to_frames"
+returns = "i32"
+inputs = [
+  { name = "seconds", type = "f32", range = [0.0, 100.0], special = [0.0, 0.02, 0.5, 2.0, 71582784.0, 71582800.0, -71582784.0, -71582800.0, 10000000000.0] },
+]
+traps = "float_to_int"
+notes = "The callers pass 2.0 and a value in 0.5..0.8; the special values beyond 2^31/30 test the conversion trap (the console stops there, the port panics). Implicit int return."
+
+[[function]]
+original = "func_800D9078"
+rust = "FrameTime::step_timer"
+returns = "u8"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.016666668, 0.05, 0.25, 1.0] },
+]
+allow = ["func_800F1574"]
+notes = "The C has no return; $v0 holds the result of func_800F1574, which the callers use. func_800F1574 runs for real."
+
+[[function]]
+original = "func_800D90A4"
+rust = "FrameTime::step_timer_or_expire"
+returns = "i32"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.016666668, 0.05, 0.25, 1.0] },
+]
+allow = ["func_800F1574"]
+notes = "func_800F1574 runs for real."
+
+[[function]]
+original = "func_800D90F8"
+rust = "FrameTime::count_down_to_limit"
+returns = "i32"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.016666668, 0.05, 0.25, 1.0] },
+  { name = "limit", type = "f32", range = [-0.5, 1.0], special = [0.0, 0.01, 0.25, 0.5] },
+]
+
+[[function]]
+original = "func_800D9154"
+rust = "FrameTime::count_down_repeating"
+returns = "i32"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.016666668, 0.05, 0.25, 1.0] },
+  { name = "period", type = "f32", range = [0.0, 1.0], special = [0.0, 0.25, 0.5, 1.0] },
+]
+
+[[function]]
+original = "func_800D91B8"
+rust = "FrameTime::count_up"
+returns = "f32"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.25, 1.0] },
+]
+notes = "K&R declaration; the timer is a pointer."
+
+[[function]]
+original = "func_800D91EC"
+rust = "FrameTime::count_up_to_limit"
+returns = "i32"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.016666668, 0.05, 0.25, 1.0] },
+  { name = "limit", type = "f32", range = [-0.5, 1.0], special = [0.0, 0.01, 0.25, 0.5] },
+]
+notes = "The C calls func_800D91B8() without its argument and relies on $a0 still holding the timer."
+
+# ---- core2/1ECA640.c: the countdown step ----
+
+[[function]]
+original = "func_800F1574"
+rust = "countdown_step"
+returns = "i32"
+inputs = [
+  { name = "timer", type = "f32[1]", range = [-0.5, 1.0], special = [0.0, 0.01, 0.016666668, 0.05, 0.25, 1.0] },
+  { name = "delta", type = "f32", range = [0.0, 0.25], special = [0.0, 0.01, 0.016666668, 0.05, 0.25] },
+]
+b10 = "With a timer and a step both just above the smallest normal float the difference is subnormal: the console flushes it to zero and reports the timer as run out, the port keeps it. Known and accepted (DEVIATIONS section 5). Unreachable: the step is 0 or at least 0.01 in the running game (func_800D8F84 sets 0.01, func_800D8FA0 sets 1/60 to 0.05), and a difference of two floats that are not tiny is never subnormal."

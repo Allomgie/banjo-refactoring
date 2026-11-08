@@ -87,9 +87,9 @@ summary = "core1 entrypoint and main game thread: clears BSS, starts the idle th
 confidence = "high"
 evidence = "func_80012030 is called from boot (bootproc jumps to it) and calls bzero(core1_BSS) + osInitialize + func_80013620 (create idle thread). func_80012548 calls func_8001DD28 (thread create) with entry func_800124EC = func_80012214(); while(1) func_800123F4(). func_80012214 calls heap_setup, func_80019EC0 (core2 overlay load with core2_* linker symbols), func_80014FE8 (VI init), func_800125B0 (audio), func_80016734 (joy init), func_800184E8 (rumble init), init_crc_check. func_800123F4 polls the controllers (func_8001608C), steps rumble (func_80018444), runs the game frame (func_800123BC -> func_800A5D1C) when D_80043380 == 1, and calls do_crc_check. cosection_entrypoint_0/1 return 0xAF (MAP_AF_SM_SPIRAL_MOUNTAIN) and 0x18B (MAP_18B_CS_STARTUP_INTRO), which are passed to func_8001253C and then to func_800A7BB8 when entering mode 1. func_8001210C/func_8001211C are called from many core2 TUs and bs/* overlays (fly, paddle, shock, mum attack/swim) as a timer mask (BK globalTimer pattern); gc/game.c resets it."
 merge_with = ["core1/idle.c"]
-rust_notes = "Global mutable state (game mode, pending mode, frame counter, start map) belongs in a Session struct. The cosection overlay is just two constants and becomes an enum or constants. The dead computation in func_800121D0 (result is discarded) can be dropped. Init order matters: core2 must be loaded before heap_setup in the original. In Rust only the logical order matters (heap -> assets -> audio -> game). The frame counter does not advance in pause mode 4 (func_800A8184() == 4)."
+rust_notes = "Global mutable state (game mode, pending mode, frame counter, start map) belongs in a Session struct. The cosection overlay is just two constants and becomes an enum or constants. The dead computation in func_800121D0 (result is discarded) can be dropped. Init order matters: core2 must be loaded before heap_setup in the original. In Rust only the logical order matters (heap -> assets -> audio -> game). The frame counter does not advance in pause mode 4 (func_800A8184() == 4). The frame counter itself (func_8001210C, func_8001211C, func_80012128) is ported as bt_core::time::FrameCounter (reports/porting/bt_core/time.md); the increment of the main loop is FrameCounter::advance, called by the session."
 open_questions = "Exact meaning of func_800A8184()==4 (likely a pause/frozen state) and of func_800D9004()<=D_800416A0, which gates do_crc_check (probably a time or random threshold)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -239,9 +239,9 @@ summary = "Video side of the frame loop. It allocates two 304x228x16-bit framebu
 confidence = "high"
 evidence = "func_80014E6C: func_80014E10(0/1, 0x21D80) and (2, 0x10EC0) via heap_alloc_sided(...,1). 0x21D80 = 304*228*2, FRAMEBUFFER_SIZE_BYTES from func_80014EC8. func_80014FE8: osCreateViManager, osViSetMode by osTvType, osViBlack(1), osViSetEvent, thread func_8001546C, which increments D_80079138 per retrace and osSendMesg to the D_80078F90[8] registrations (func_80014F64 is called by the scheduler and rumble init). func_800151BC waits until D_80079138 >= func_80015184() (default 2, set to 3 or other values by overlays/ch/bubbleelevator.c and core2/1EA0AA0.c), calls osViSwapBuffer and copies D_80079138 into D_80078F64, which func_80014F4C returns to core2/1E80A70.c. 0xDC080008 = G_MOVEMEM viewport. D_800797B8 entries are 16-byte Vp (scale = w*2,h*2; trans = centre*4). Clamps 0x130/0xE4 = 304/228. func_80015D14 divides two s16 fields and multiplies by D_80041710 if widescreen_enabled; func_800CA510 (core2/1EA3AA0.c) receives it with a camera vector."
 merge_with = ["core1/1E31B40.c"]
-rust_notes = "Framebuffers, VI registers, the retrace thread and swap all belong to the windowing/present layer (wgpu/SDL). Keep the logical frame-pacing value (target retraces per frame, 2 = 30 fps) and the 'retraces last frame' delta, because the game uses them as its timestep. Reading the framebuffer (func_80014F00 from core2 and gz/public overlay) is used for effects or screenshots and needs a backend readback API. The viewport pool (fixed 32 + 8 slots with 1/0/-1 tri-state) becomes a small Vec or arena. The 0x1FF/0 depth scale is N64 Vp format. func_80015670 pokes VI register values in the mode struct (screen centring option) and may become a no-op or window offset."
+rust_notes = "Framebuffers, VI registers, the retrace thread and swap all belong to the windowing/present layer (wgpu/SDL). Keep the logical frame-pacing value (target retraces per frame, 2 = 30 fps) and the 'retraces last frame' delta, because the game uses them as its timestep. Reading the framebuffer (func_80014F00 from core2 and gz/public overlay) is used for effects or screenshots and needs a backend readback API. The viewport pool (fixed 32 + 8 slots with 1/0/-1 tri-state) becomes a small Vec or arena. The 0x1FF/0 depth scale is N64 Vp format. func_80015670 pokes VI register values in the mode struct (screen centring option) and may become a no-op or window offset. The frame pacing values (func_80015178, func_80015184, func_80014F4C) are ported as bt_core::time::FramePacing (reports/porting/bt_core/time.md); the platform's frame wait records the retraces with FramePacing::set_retraces_last_frame, and the video set-up starts from FramePacing::new() (2 retraces per frame, 1 in the last)."
 open_questions = "Purpose of the third 0x10EC0-byte buffer D_80078F88 (returned to core2/1E7F6A0.c), perhaps a half-size or 8-bit copy for a pause-screen or blur effect. Why the VI thread calls func_8001E5DC(2) after 600 retraces when D_8003F5D0 is set and func_8001E7C0()==0 (a debug/fault-screen trigger?)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3640,9 +3640,9 @@ summary = "Ability (learned move) flags on top of game flags. 'Has ability' is f
 confidence = "high"
 evidence = "func_800C6E38 and func_800C70B0 use FLAG_0ED_ABILITY_BK_BEAK_BARGE, and func_800C70D0 uses FLAG_0EE_ABILITY_BK_BEAK_BOMB (gameflags.h), through func_800DA298/func_800DA3B8 (flag get/set, 1EB3750). Many bs overlays (bflip, bbarge, beggass, fly, jump, shock, twirl, ...) call func_800C6DA0 or func_800C6E38. func_800C7074 also calls func_80101238(0x1A, id). func_800C6DA0 calls func_800FC6B0(0xE) in the music track manager 1ED4E30. func_800C718C (frame counter++) is called from 1EC3810, and func_800C7170 from overlays/gc/game.c."
 merge_with = []
-rust_notes = "Make the abilities an enum Ability with is_learned/has_used/set backed by the GameFlags bitset. The flag offsets 0xED/0xEE are save-format details and should be constants. The throttle is tiny global state that can become a struct inside the frame clock. func_800C6DA0 has a dead debug_call that is only there for matching."
+rust_notes = "Make the abilities an enum Ability with is_learned/has_used/set backed by the GameFlags bitset. The flag offsets 0xED/0xEE are save-format details and should be constants. The throttle is tiny global state that can become a struct inside the frame clock. func_800C6DA0 has a dead debug_call that is only there for matching. The 4-slot throttle (func_800C70F0, func_800C710C, func_800C7170, func_800C718C) is ported as bt_core::time::FrameThrottle (reports/porting/bt_core/time.md)."
 open_questions = "Nothing decompiled calls func_800C70F0 or func_800C710C, so the purpose of the throttle channels is unknown. The 'used' flags at 0xEE+id with id >= 0x3C overlap the learned flags of higher ids; the layout should be checked against gameflags.h."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3726,9 +3726,9 @@ summary = "This TU holds four unrelated subsystems. (a) func_800C84B0 maps colli
 confidence = "medium"
 evidence = "Lights: the vector holds 0x1C-byte entries whose fields (s16 pos at 0, s16 radii at 6/8, RGB at 0xA-0xC, 1/(r2-r1) at 0x10, flags at 0x14-0x19) are set in func_800C8A98, func_800C8CB8, func_800C8D4C and func_800C8E84. func_800C90AC..func_800C9128 call _gclightsDll_entrypoint_0..3. Callers are model/lighting code (1E8CC00, func_800B3494 iterating lights, 1E7F6A0, 1EE8100, 1EE8B70) and light-emitting overlays (ch/glowbo, ch/honeycarrier, bs/mum/attack). Transitions: heap_alloc(0x34) objects go to _gctransitionDll_entrypoint_8; func_800C9358 calls func_800A8BD4/A8CCC (view setup in 1E80A70). 1E99980 and 1ED2190 query func_800C9510/95D4. Timed queue: vector_new(0x70, 8), sorted by time, func_800C986C switches on arity 0-6, and func_800CA0A8 advances by func_800D8FF8 (frame delta). The wrappers call func_800FC63C (music play), func_800C3FF0/func_800C4244 (sfx), _subaddiedialog_entrypoint_11 (dialog) and func_8010114C (actor message); this matches BK timedfunc.c. func_800C84B0 is called from 1E6F080 (compares result to 0x18) and 1EDDC40."
 merge_with = ["core2/1E8CC00.c"]
-rust_notes = "Split into three or four Rust modules. The timed queue becomes a BinaryHeap/Vec of (time, Box<dyn FnOnce(&mut Game)>). The arity dispatch (func_800C986C) and the 0x50-byte arg memcpy disappear with closures. Lights: Vec<PointLight> with dirty flags, and 1-based handle indices become typed ids. Transition objects: a small Vec<Transition> keyed by kind, with a trait for gctransitionDll behaviour. The vector_defrag/defrag calls (func_800C9074, func_800C9484, func_800CA174) only exist for the N64 heap and become no-ops."
+rust_notes = "Split into three or four Rust modules. Lights: Vec<PointLight> with dirty flags, and 1-based handle indices become typed ids. Transition objects: a small Vec<Transition> keyed by kind, with a trait for gctransitionDll behaviour. The vector_defrag/defrag calls (func_800C9074, func_800C9484, func_800CA174) only exist for the N64 heap and become no-ops. The timed queue (14 of its 15 functions) is ported as bt_core::time::TimedQueue with TimedCall (a function pointer with 0 to 5 raw words or a 0x50-byte block) instead of Box<dyn FnOnce>, so that the entries stay comparable with the original's (reports/porting/bt_core/time.md); func_800CA174 is not ported. The delayed-action wrappers (func_800C9974 to func_800C9F48, bt_game::subsystems::cutscene) call TimedQueue::schedule with the TimedCall variant that matches their count; func_800C9EF8 copies 0x50 bytes although func_800C9C70 and func_800C9CD0 pass 0x20 and 0x1A, so they pass a zero-padded block."
 open_questions = "func_800C84B0's table D_8011A930..D_8011A9B8 (what surface types mean, e.g. 0x18) is in .data. Wrapper semantics for func_800C9AB0 (func_80090708 modes 0-3, func_800A51C0) and func_800C9D60/9D88 (func_800A54F8, func_800A5524) are unknown and may be camera or exit related rather than cutscene. Transitions could instead go to bt_game::world::transit if their logic (not just drawing) drives map changes."
-status = "planned"
+status = "in_progress"
 verification = "command_list"
 verification_source = "auto"
 
@@ -3749,8 +3749,69 @@ what = "screen transition objects (gctransitionDll front end): create/find/free,
 
 [[tu.target]]
 module = "bt_core::time"
-functions = ["func_800C9750", "func_800C986C", "func_800C9B84", "func_800C9DAC", "func_800C9DE4", "func_800C9E20", "func_800C9E64", "func_800C9EAC", "func_800C9EF8", "func_800C9F94", "func_800C9FD0", "func_800CA060", "func_800CA098", "func_800CA0A8", "func_800CA174"]
-what = "timed function queue: sorted insert, arity dispatch, per-frame run, flush, clear, defrag"
+functions = ["func_800C9750", "func_800C986C", "func_800C9B84", "func_800C9DAC", "func_800C9DE4", "func_800C9E20", "func_800C9E64", "func_800C9EAC", "func_800C9EF8", "func_800C9F94", "func_800C9FD0", "func_800CA060", "func_800CA098", "func_800CA0A8"]
+what = "timed function queue: sorted insert, arity dispatch, per-frame run, flush, clear"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_800CA174"]
+what = "re-bases the queue vector after a heap defragmentation: nothing moves a Vec"
+
+[[tu.verify_override]]
+function = "func_800C9750"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C986C"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9B84"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9DAC"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9DE4"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9E20"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9E64"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9EAC"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9EF8"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9F94"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800C9FD0"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800CA060"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800CA098"
+verification = "snapshot"
+
+[[tu.verify_override]]
+function = "func_800CA0A8"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_game::subsystems::cutscene"
@@ -4253,11 +4314,10 @@ summary = "Frame delta-time ('game speed'): stores the number of VI frames elaps
 confidence = "high"
 evidence = "func_800D8FA0 (called from core1/1E2D890 main loop): D_8012C764 = clamp(frames,1,15) via func_800F0D90, D_8012C760 = min(frames*1/60, 0.05). func_800D8FF8 'Get Gamespeed' called by >60 TUs/overlays (ba/, bs/, ch/). func_800D90F8/9154/91B8/91EC are countdown/countup/wrap timers using the delta; func_800D9078/90A4 wrap func_800F1574 (timer step in 1ECA640)."
 merge_with = []
-rust_notes = "Two global statics -> a FrameTime resource passed by reference. Fixed 60Hz VI assumption and 0.05s clamp must be kept for gameplay parity; on PC derive 'frames' from real time or run fixed-step."
+rust_notes = "Two global statics -> bt_core::time::FrameTime, owned by whoever runs the frame and passed by reference (or its delta() as a f32 argument). Fixed 60Hz VI assumption and 0.05s clamp are kept for gameplay parity; on PC derive 'frames' from real time or run fixed-step. All 14 functions are ported and compared against the original (reports/porting/bt_core/time.md)."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_core::time"
@@ -5003,10 +5063,10 @@ summary = "Scalar math helpers: float/int clamp, min/max, symmetric clamp, angle
 confidence = "high"
 evidence = "No globals and no game structures. The trig/random primitives func_80013970/func_800138D0/func_8001395C are in core1 (func_800F2108, which an earlier note listed with them, is the sign function of the assembly unit core2/1ECB9F0: +1.0 or -1.0 by the sign bit, 0.0 for zero). func_800F16AC/func_800F1738 use the angle-difference func_800F1DCC from 1ECB0F0. func_800F10B4 (clamped remap) is called from more than 40 TUs including core1, ba*/bs*/ch* overlays and baanim/baphysics. func_800F1574 is used by 1EB2840 and overlays/bs/ban/packwhack.c as a timer."
 merge_with = ["core2/1EC8070.c", "core2/1ECB0F0.c"]
-rust_notes = "Ported in bt_core::math::scalar: 34 of the 35 functions (reports/porting/bt_core/math/scalar.md and, for the last two, reports/porting/bt_core/math/angle.md). Left: func_800F1574 (bt_core::time). func_800F16AC (blend_angles) and func_800F1738 (clamp_angle_to_arc) call the angle difference of bt_core::math::angle. Keep exact formulas: func_800F13C4 uses truncation (not floor) and func_800F10B4 clamps in either direction depending on the sign of the range. func_800F1274 takes its ease as a generic Fn(f32)->f32 (remap_eased); its only callers func_800F12D4 and func_800F130C pass func_800F1434 (cosine ease) and func_800F14AC (the ease applied twice). The K&R-typed functions that drop their return value (func_800F1274, func_800F14AC, func_800F1480, func_800F1344) are ported returning the value they leave in $f0, which their callers use. func_800F1480 is sin(t * 90 degrees), a quarter-wave ease, not a random helper. func_800F0FC4 and func_800F15C4 and the other uncalled functions are ported and verified like the rest."
-status = "in_progress"
+rust_notes = "Ported in bt_core::math::scalar: 34 of the 35 functions (reports/porting/bt_core/math/scalar.md and, for the last two, reports/porting/bt_core/math/angle.md). The last, func_800F1574 (the countdown step), is bt_core::time::countdown_step (reports/porting/bt_core/time.md). func_800F16AC (blend_angles) and func_800F1738 (clamp_angle_to_arc) call the angle difference of bt_core::math::angle. Keep exact formulas: func_800F13C4 uses truncation (not floor) and func_800F10B4 clamps in either direction depending on the sign of the range. func_800F1274 takes its ease as a generic Fn(f32)->f32 (remap_eased); its only callers func_800F12D4 and func_800F130C pass func_800F1434 (cosine ease) and func_800F14AC (the ease applied twice). The K&R-typed functions that drop their return value (func_800F1274, func_800F14AC, func_800F1480, func_800F1344) are ported returning the value they leave in $f0, which their callers use. func_800F1480 is sin(t * 90 degrees), a quarter-wave ease, not a random helper. func_800F0FC4 and func_800F15C4 and the other uncalled functions are ported and verified like the rest."
+status = "verified"
 verification = "pure"
-open_questions = "B-10 (flush of subnormal results) for the remap family and the eases, see docs/DEVIATIONS.md section 5. func_800F0FC4 (sine_wave_unit), func_800F14D4, func_800F14FC, func_800F15C4 have no caller in the game."
+open_questions = "B-10 (flush of subnormal results) for the remap family and the eases and for countdown_step, see docs/DEVIATIONS.md section 5. func_800F0FC4 (sine_wave_unit), func_800F14D4, func_800F14FC, func_800F15C4 have no caller in the game."
 
 [[tu.target]]
 module = "bt_core::math"

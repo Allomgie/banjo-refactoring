@@ -7285,3 +7285,204 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "What glrecord_entrypoint_0 reports besides the pad it fills: the length of the frame in retraces (its out_state) and whether the records have not run out (its return value)."
+
+# ---------------------------------------------------------------------------
+# bt_core::time (ported, wave 1b)
+#
+# The state of six small groups of globals, each an owned struct (R-4.1), and
+# the queue of timed calls. The TU-local views of the queue
+# (src/core2/1EA1DA0.c: local_entry, Struct_D_8012AB60, local_type_800CA0A8)
+# are aliases of TimedEntry and TimedQueue; types_local.toml lists them under
+# bt_render::lighting by the TU's majority and should move to bt_core::time.
+# The vector the queue lives in (core2/vector.c) is replaced by Vec<T>: see the
+# entry GrowableArray and the module doc of bt_core::collections.
+
+[[type]]
+name = "FrameCounter"
+module = "bt_core::time"
+kind = "struct"
+size = 0x4
+origin = []
+globals = ["src/core1/1E29B60.c:D_800459C8"]
+source = "decomp"
+confidence = "high"
+summary = "The frame counter of the whole game: an s32 that the main loop increments once per frame (not in one pause state of the in-game mode) and clears when the game starts. Other code masks it as a cheap timer, so that something flashes or pulses every few frames. The port holds it as one i32 with the three accessors of core1/1E29B60.c."
+
+[[type.field]]
+offset = 0x0
+name = "frames"
+c_name = "D_800459C8"
+c_type = "s32"
+rust_type = "i32"
+meaning = "frames counted since the counter was last cleared"
+confidence = "high"
+evidence = "core1/1E29B60.c func_8001210C, func_8001211C, func_80012128 and the increment in func_800123F4; compared against the original in the runner"
+
+[[type]]
+name = "FramePacing"
+module = "bt_core::time"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["src/core1/1E2C940.c:D_8007913C", "src/core1/1E2C940.c:D_80078F64"]
+aliases_note = "The two globals are not adjacent in the original. D_80078F64 is declared u16 and read through an s16 cast."
+source = "decomp"
+confidence = "high"
+summary = "Frame pacing: the minimum number of video retraces per frame (2 is 30 frames per second; scenes such as the bubble elevator, the cable car and the cannon raise it and restore it afterwards) and the number of retraces the last frame took, which the next frame's time step comes from. The video frame wait writes the second value; the port exposes it through a setter for the platform layer."
+
+[[type.field]]
+offset = 0x0
+name = "min_retraces"
+c_name = "D_8007913C"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the minimum number of retraces a frame takes; set to 2 by the video set-up"
+confidence = "high"
+evidence = "core1/1E2C940.c func_80015178, func_80015184 and the frame wait func_800151BC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "retraces_last_frame"
+c_name = "D_80078F64"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the retraces the last frame took; read as a signed halfword by func_80014F4C"
+confidence = "high"
+evidence = "core1/1E2C940.c func_80014F4C, func_800151BC; compared against the original in the runner"
+
+[[type]]
+name = "FrameTime"
+module = "bt_core::time"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["src/core2/1EB2840.c:D_8012C760", "src/core2/1EB2840.c:D_8012C764"]
+source = "decomp"
+confidence = "high"
+summary = "The delta time of the frame: the retraces of the last frame (clamped to 1..15) and the time step in seconds the game logic runs on (those retraces over 60, at most 0.05). The helpers that count a timer down or up by the step are its methods. 295 translation units read the step."
+
+[[type.field]]
+offset = 0x0
+name = "delta"
+c_name = "D_8012C760"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the time step in seconds; 0.01 after the reset, then frames / 60 clamped to 0.05"
+confidence = "high"
+evidence = "core2/1EB2840.c func_800D8F50, func_800D8F84, func_800D8FA0, func_800D8FF8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "vi_frames"
+c_name = "D_8012C764"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the retraces of the last frame, clamped to 1..15; 0 after the reset"
+confidence = "high"
+evidence = "core2/1EB2840.c func_800D8F84, func_800D8FA0, func_800D8FEC, func_800D9004; compared against the original in the runner"
+
+[[type]]
+name = "FrameThrottle"
+module = "bt_core::time"
+kind = "struct"
+size = 0x14
+origin = []
+globals = ["src/core2/1EA0690.c:D_8012AAD0", "src/core2/1EA0690.c:D_8012AAE0"]
+source = "decomp"
+confidence = "high"
+summary = "Four channels that each allow an action at most once every five frames, on a frame counter of their own (ticked from core2/1EC3810.c, cleared from overlays/gc/game.c). Only the zoom box overlay uses it. The channels' last firing frames are an array of four s32 and the counter is the next word."
+
+[[type.field]]
+offset = 0x0
+name = "last_fired"
+c_name = "D_8012AAD0"
+c_type = "s32[4]"
+rust_type = "[i32; 4]"
+meaning = "the frame each channel last fired in"
+confidence = "high"
+evidence = "core2/1EA0690.c func_800C710C, func_800C7170; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "frame"
+c_name = "D_8012AAE0"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the throttle's own frame counter, one more each frame"
+confidence = "high"
+evidence = "core2/1EA0690.c func_800C718C, func_800C710C; compared against the original in the runner"
+
+[[type]]
+name = "TimedCall"
+module = "bt_core::time"
+kind = "enum"
+size = "unknown"
+origin = []
+aliases_note = "The original stores a count (u8 at +4 of the entry), a callback address (+8) and five argument words (+0xC to +0x1C), or for the count 6 a block of 0x50 bytes at +0x20, and func_800C986C calls the callback with that many words (the block by pointer). The port has one variant per count, holding only the words that are passed."
+source = "decomp"
+confidence = "high"
+summary = "A call into game code with its arguments, as the timed-function queue stores it: a function pointer taking the game context and 0 to 5 raw 32-bit words or a block of 0x50 bytes. Run by func_800C986C. Nothing in the original queues the count 5; the variant exists for the dispatcher."
+
+[[type]]
+name = "TimedEntry"
+module = "bt_core::time"
+kind = "struct"
+size = 0x70
+origin = ["src/core2/1EA1DA0.c:local_entry"]
+aliases = ["src/core2/1EA1DA0.c:local_type_800CA0A8"]
+aliases_note = "local_type_800CA0A8 is the entry as func_800CA0A8 copies it to the stack: the due time and 0x6C bytes."
+source = "decomp"
+confidence = "high"
+summary = "One entry of the timed-function queue: a due time in seconds on the queue's clock (f32 at +0), the count of words (u8 at +4, then three padding bytes), the callback address and five argument words (six words from +8), and a block of 0x50 bytes at +0x20. The Rust entry is the due time and a TimedCall."
+
+[[type.field]]
+offset = 0x0
+name = "due"
+c_name = "local_0"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the due time on the queue's clock"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9750, func_800CA0A8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "call"
+c_name = "local_1"
+c_type = "u8"
+rust_type = "TimedCall"
+meaning = "the count of argument words (0 to 6) selects the TimedCall variant; the callback and the words are the entry's words from +8, the block is at +0x20"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9750, func_800C986C; compared against the original in the runner"
+
+[[type]]
+name = "TimedQueue"
+module = "bt_core::time"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1EA1DA0.c:Struct_D_8012AB60"]
+globals = ["src/core2/1EA1DA0.c:D_8012AB60", "src/core2/1EA1DA0.c:D_8012AB64"]
+aliases_note = "D_8012AB64 is the second word of Struct_D_8012AB60, declared again as a float by the TU."
+source = "decomp"
+confidence = "high"
+summary = "The timed-function queue: a pointer to a vector of TimedEntry (sorted by due time, created with room for 8, grown by 5, freed when empty after a run) and the queue's clock in seconds, which starts at zero when a call is queued into an empty queue and advances only while the queue is not empty. In Rust the vector is a Vec<TimedEntry<C>> and the pointer's NULL/empty difference disappears."
+
+[[type.field]]
+offset = 0x0
+name = "entries"
+c_name = "local_0"
+c_type = "Vector *"
+rust_type = "Vec<TimedEntry<C>>"
+meaning = "the queued calls, the next due first"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9750, func_800C9F94, func_800CA0A8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "elapsed"
+c_name = "local_1"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the queue's clock in seconds"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9750, func_800CA098, func_800CA0A8; compared against the original in the runner"
