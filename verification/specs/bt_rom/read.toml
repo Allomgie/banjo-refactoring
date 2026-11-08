@@ -1,0 +1,210 @@
+# Harness specification for bt_rom::read (docs/VERIFICATION.md §4): the PI DMA
+# reads of core1/1E2A0E0.c and func_800E8E70 of core2/1EC2350.c.
+#
+# What the oracle sees. The reads go through the PI bus (osPiStartDma and the
+# message queue), which the runner cannot run, so the libultra calls are stubs
+# (hardware and OS, R-7.4) and the DMA writes nothing. The port reads the ROM
+# through bt_rom::read::RomSource, with no bus. The comparison is therefore:
+# - the Rust side asks its RomSource for exactly the range (offset, length)
+#   that the original transfers in total (the adapter's source records the
+#   request);
+# - from that request the adapter derives the log of stub calls that the
+#   original makes, with the original's cut into 128 KB transfers, and the
+#   oracle compares it with the log of the real function. That is the test of
+#   the equivalence argument of the module doc: the transfers are one
+#   contiguous range of the offset and the size, and the rest (queues, cache,
+#   priority, chunks) carries no behaviour;
+# - the counter of started reads (D_8003CC70), the one state the port keeps.
+#
+# Not here: func_80012F60 and func_80012F6C (the addresses of the PI queue and
+# handle) and func_800131C0 (creates the queues and the PI manager) are not
+# ported, see the module doc. The first two are compared through the log of
+# func_800E8E70, which passes their results on.
+#
+# The oracle's limit: osPiStartDma has seven arguments, the stub logs the
+# registers a0..a3 (handle, priority, direction, device address). The
+# destination, the size and the queue go on the stack and are not logged; the
+# destination and size are logged by the cache calls around the transfer
+# (osWritebackDCache, osInvalDCache), which are register arguments.
+
+module = "bt_rom::read"
+tu = "core1/1E2A0E0.c, core2/1EC2350.c"
+# Every function reads or writes the PI state (the counter, the stacked reads):
+# snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# ---- layouts ----
+
+# D_80076940: the message block that every transfer passes (an OSIoMesg). Its
+# contents are never read here; the address is logged.
+[[layout]]
+name = "PiIoMessage"
+size = 0x18
+
+# D_8007695C: the queue that every transfer waits on.
+[[layout]]
+name = "PiQueue"
+size = 0x1C
+
+# D_80069568 and D_80069488: the handle and the queue of the second DMA path
+# (the audio cache), used by func_800E8E70 for pool 1.
+[[layout]]
+name = "AudioPiHandle"
+size = 0x18
+
+[[layout]]
+name = "AudioPiQueue"
+size = 0x18
+
+# D_800769CC and D_800769D0: the destination and size of each started read,
+# indexed by the counter from 1. In the bss they are one word and four words
+# long, so together they are one block of five words, and the two arrays
+# overlap (word k of the block is the destination of read k and the size of
+# read k - 1). The block starts at D_800769CC.
+[[layout]]
+name = "StartedReads"
+size = 0x14
+
+# ---- state ----
+
+# The number of reads started and not waited for. The blocking reads move it
+# up and down around each transfer (net zero). The callers never leave it
+# below zero; 0 to 2 keeps the stacked words inside the five-word block (the
+# start writes words d + 1 and d + 2).
+[[state]]
+name = "pending"
+global = "D_8003CC70"
+type = "u32"
+range = [0.0, 2.0]
+special = [0, 1, 2]
+
+[[state]]
+name = "pi_io_message"
+global = "D_80076940"
+layout = "PiIoMessage"
+count = 1
+
+[[state]]
+name = "pi_queue"
+global = "D_8007695C"
+layout = "PiQueue"
+count = 1
+
+[[state]]
+name = "audio_pi_handle"
+global = "D_80069568"
+layout = "AudioPiHandle"
+count = 1
+
+[[state]]
+name = "audio_pi_queue"
+global = "D_80069488"
+layout = "AudioPiQueue"
+count = 1
+
+[[state]]
+name = "started_reads"
+global = "D_800769CC"
+layout = "StartedReads"
+count = 1
+
+# ---- functions ----
+
+[[function]]
+original = "rom_dma_read"
+rust = "RomSource::read"
+inputs = [
+  { name = "vaddr", type = "u32", range = [2147483648.0, 2151677952.0], special = [0, 0x80100000, 0xFFFE0000, 0xFFFFFFFF] },
+  { name = "devaddr", type = "i32", range = [0.0, 33554432.0], special = [0, 0x5188, 0x1E42550, 0x1FFFFFF] },
+  { name = "size", type = "i32", range = [0.0, 393216.0], special = [0, 1, 2, 0x1800, 0x1FFFF, 0x20000, 0x20001, 0x3FFFF, 0x40000, 0x40001, 0x60000] },
+]
+stubs = [
+  { callee = "osWritebackDCache", args = ["u32", "u32"] },
+  { callee = "osPiStartDma", args = ["ptr", "u32", "u32", "u32"] },
+  { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
+  { callee = "osInvalDCache", args = ["u32", "u32"] },
+]
+notes = "Sizes up to three 128 KB blocks (the largest assets and overlays are of that order) and the edges of the cut; callers pass non-negative sizes (assets, overlays, the boot code), so a negative size is out of range. The original invalidates the cache from the advanced destination with the whole size (G); the adapter's log has that, and the oracle confirms it."
+
+[[function]]
+original = "func_8001311C"
+rust = "RomSource::read"
+inputs = [
+  { name = "vaddr", type = "u32", range = [2147483648.0, 2151677952.0], special = [0, 0x80100000, 0xFFFFFFFF] },
+  { name = "devaddr", type = "i32", range = [0.0, 33554432.0], special = [0, 0x5188, 0x1FFE7FF] },
+]
+stubs = [
+  { callee = "osWritebackDCache", args = ["u32", "u32"] },
+  { callee = "osPiStartDma", args = ["ptr", "u32", "u32", "u32"] },
+  { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
+  { callee = "osInvalDCache", args = ["u32", "u32"] },
+]
+notes = "A fixed read of 0x1800 bytes: rom_dma_read with that size, without the loop. The port reads a buffer of that length."
+
+[[function]]
+original = "func_80013224"
+rust = "AsyncRomReads::start"
+inputs = [
+  { name = "devaddr", type = "i32", range = [0.0, 33554432.0], special = [0, 0x5188, 0x1FFFFFF] },
+  { name = "vaddr", type = "u32", range = [2147483648.0, 2151677952.0], special = [0, 0x80100000, 0xFFFFFFFF] },
+  { name = "size", type = "u32", range = [0.0, 196608.0], special = [0, 1, 0x1800, 0x20000, 0x30000] },
+]
+stubs = [
+  { callee = "osWritebackDCache", args = ["u32", "u32"] },
+  { callee = "osPiStartDma", args = ["ptr", "u32", "u32", "u32"] },
+]
+notes = "Starts a read and pushes its destination and size on the stack of started reads. The vaddr and size are pointer-typed parameters in the C that the body uses as numbers. The stack lives in the bss words D_800769CC and D_800769D0; the port does not keep it (cache bookkeeping only), so the adapter writes the two words itself, which is the oracle's check that the counter alone is the port's state. No caller in the game."
+
+[[function]]
+original = "func_800132BC"
+rust = "AsyncRomReads::finish_one"
+stubs = [
+  { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
+  { callee = "osInvalDCache", args = ["u32", "u32"] },
+]
+notes = "Waits for one read and invalidates the range stored at the counter. With the counter at 0 the original would wait for ever; the stub returns, and the port's counter wraps as the original's does. The words invalidated are those of the block, random here. No caller in the game."
+
+[[function]]
+original = "func_80013324"
+rust = "AsyncRomReads::start_and_finish"
+inputs = [
+  { name = "devaddr", type = "i32", range = [0.0, 33554432.0], special = [0, 0x5188, 0x1FFFFFF] },
+  { name = "vaddr", type = "u32", range = [2147483648.0, 2151677952.0], special = [0, 0x80100000, 0xFFFFFFFF] },
+  { name = "size", type = "u32", range = [0.0, 196608.0], special = [0, 1, 0x1800, 0x20000, 0x30000] },
+]
+stubs = [
+  { callee = "osWritebackDCache", args = ["u32", "u32"] },
+  { callee = "osPiStartDma", args = ["ptr", "u32", "u32", "u32"] },
+  { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
+  { callee = "osInvalDCache", args = ["u32", "u32"] },
+]
+notes = "The C declares no parameters and calls func_80013224 through an unprototyped alias, so the three registers of its own caller go through to the start (D, missing arguments). The inputs are those registers. No caller in the game."
+
+[[function]]
+original = "func_8001334C"
+rust = "AsyncRomReads::finish_all"
+stubs = [
+  { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
+  { callee = "osInvalDCache", args = ["u32", "u32"] },
+]
+notes = "Waits while the counter, tested as signed, is above zero: 0 to 2 iterations here. No caller in the game."
+
+[[function]]
+original = "func_800E8E70"
+rust = "RomSource::read"
+allow = ["func_80012F60", "func_80012F6C", "func_80012EE8", "func_80012EF4"]
+inputs = [
+  { name = "dst", type = "u32", range = [2147483648.0, 2151677952.0], special = [0, 0x80100000, 0xFFFFFFFF] },
+  { name = "rom_addr", type = "i32", range = [0.0, 33554432.0], special = [0, 0x1A14580, 0x1A46560, 0x1FFFFFF] },
+  { name = "size", type = "u32", range = [0.0, 196608.0], special = [0, 1, 0xD8, 0x1800, 0x20000, 0x30000] },
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "osWritebackDCache", args = ["u32", "u32"] },
+  { callee = "osPiStartDma", args = ["ptr", "u32", "u32", "u32"] },
+  { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
+  { callee = "osInvalDCache", args = ["u32", "u32"] },
+]
+notes = "One transfer on the PI handle and queue of pool 0 (the main ones) or of any other pool (the second path), at priority 1, with no cut into blocks. The size is a pointer-typed parameter in the C that the body uses as a number. The port has one ROM, so pool disappears; the handle and queue it picks are logged and compared through func_80012F60/F6C/EE8/EF4, which run for real. No caller in the game."

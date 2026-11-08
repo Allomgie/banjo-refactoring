@@ -1494,13 +1494,13 @@ note = "Mumbo spell target: cast flag (ARCHITECTURE §4.14); 0x9DF is the done f
 [[type]]
 name = "OverlayRomRange"
 naming = "provisional"
-module = "bt_platform::overlay"
+module = "bt_rom::tables"
 kind = "struct"
 size = 0x8
 origin = ["include/buffers.h:OverlayEntry"]
 source = "decomp"
 confidence = "low"
-summary = "Pair of ROM addresses that bound one compressed overlay image. The buffer file keeps a two-entry table of these, but only the first entry (core2) is read. Evidence: Single usage in src/buffers.c: global table D_80012010[2] with a comment saying only element 0 is used and holds the compressed ROM addresses of core2. The dossier gives no mapping TU; the module is a low-certainty pick (the placeholder none::matching_artifact suggests the type may exist only to reproduce the original layout). (agent pass S3b). Checked by the verifier (corrected)."
+summary = "Pair of ROM addresses that bound one compressed overlay image. The buffer file keeps a two-entry table of these, but only the first entry (core2) is read. Evidence: Single usage in src/buffers.c: global table D_80012010[2] with a comment saying only element 0 is used and holds the compressed ROM addresses of core2. The dossier gives no mapping TU; the module is a low-certainty pick (the placeholder none::matching_artifact suggests the type may exist only to reproduce the original layout). (agent pass S3b). Checked by the verifier (corrected). Ported as bt_rom::tables::OverlayRomRange (wave 1, layer B; seeded by func_80000670)."
 
 [[type.field]]
 offset = 0x00
@@ -7797,3 +7797,90 @@ rust_type = "u32"
 meaning = "the result of osEepromProbe (1: 4 Kbit, 2: 16 Kbit), the local eeprom_type of the joy thread entry func_800166DC"
 confidence = "medium"
 evidence = "core1/1E2D890.c func_800166DC; the frame offset of the local in the disassembly (28(sp), stack top - 0x14)"
+
+# bt_rom::read and bt_rom::tables (worker w11). OverlayRomRange (include/buffers.h:OverlayEntry)
+# is already in the catalogue under bt_platform::overlay; the port keeps it in bt_rom::tables,
+# see the report.
+
+[[type]]
+name = "AssetTableEntry"
+module = "bt_rom::tables"
+kind = "struct"
+size = 4
+origin = ["src/core2/1EAED30.c:AssetD5B34"]
+aliases = ["src/core2/1EAED30.c:LocalRomEntry", "src/core2/1EAED30.c:Union_D_8012B440"]
+aliases_note = "LocalRomEntry has the same three bit fields; Union_D_8012B440 is the scratch word D_8012B440 with the two views and a raw u32, which the queries read the table word into. Checked against the word operations of func_800D58FC, func_800D5950, func_800D59C0 and func_800D5A6C (compared in the runner)."
+source = "decomp"
+confidence = "high"
+summary = "One word of the ROM asset table, big-endian: the offset of the asset's data (in bytes, relative to the start of the asset data), two flag bits and a four-bit type. The table has one word per asset and one more at the end; the stored size of an asset is the difference between its offset and the next word's. Read from the ROM at run time, never stored in the port (R-1.1)."
+fields_note = "A tuple struct over the raw word; the accessors cut the fields. IDO packs the first declared bit field into the high bits."
+
+[[type.field]]
+offset = 0x0
+bit_offset = 6
+bit_width = 26
+name = "data_offset"
+c_name = "offset"
+c_type = "u32 : 26"
+rust_type = "u32"
+meaning = "the offset of the asset's stored data, relative to the asset data base (assets_ROM_START + 0xD9A4)"
+confidence = "high"
+evidence = "func_800D5A6C and func_800D5950 shift the word right by 6; the ROM test checks that the offsets run back to back from the data base to the end of the table's extra word"
+
+[[type.field]]
+offset = 0x0
+bit_offset = 4
+bit_width = 2
+name = "flags"
+c_name = "flags"
+c_type = "u32 : 2"
+rust_type = "u32"
+meaning = "bit 0 of the field: the data is compressed; bit 1 is not used by the queries (open question of the TU)"
+confidence = "medium"
+evidence = "func_800D59C0 and func_800D5B34 read the lower bit; nothing reads the upper"
+
+[[type.field]]
+offset = 0x0
+bit_offset = 0
+bit_width = 4
+name = "asset_type"
+c_name = "type"
+c_type = "u32 : 4"
+rust_type = "u32"
+meaning = "the type of the asset; 10 means encrypted (bt_rom::crypt), 235 assets of the supported ROM"
+confidence = "high"
+evidence = "func_800D58FC masks with 0xF; func_800D5B34 tests 10; the ROM test counts the type-10 assets"
+
+[[type]]
+name = "OverlayRomTable"
+module = "bt_rom::tables"
+kind = "struct"
+size = 0x10
+origin = []
+globals = ["src/buffers.c:D_80012010"]
+source = "decomp"
+confidence = "high"
+summary = "The two-entry table of the ROM ranges of overlays in the bss (OverlayEntry D_80012010[2]); only entry 0 is used, and boot code seeds it with the compressed range of core2. Zero until seeded, as the bss is."
+fields_note = "One field, the array of OverlayRomRange (the catalogue entry of that name); entry 0 at offset 0, entry 1 at offset 8."
+
+[[type]]
+name = "AsyncRomReads"
+module = "bt_rom::read"
+kind = "struct"
+size = 4
+origin = []
+globals = ["src/core1/1E2A0E0.c:D_8003CC70"]
+source = "decomp"
+confidence = "high"
+summary = "The number of PI DMA reads that were started and not waited for: the counter D_8003CC70, which also indexes the stack of started reads (D_800769CC, D_800769D0) in the original. The blocking reads move it up and down around each transfer, a net change of zero. The port keeps only the counter (the stack was cache bookkeeping)."
+fields_note = "Unsigned in the C and tested as signed by the wait-for-all loop."
+
+[[type.field]]
+offset = 0x0
+name = "pending"
+c_name = "D_8003CC70"
+c_type = "u32"
+rust_type = "u32"
+meaning = "reads started and not waited for"
+confidence = "high"
+evidence = "core1/1E2A0E0.c func_80013224, func_800132BC, func_8001334C; compared against the original in the runner"

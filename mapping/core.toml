@@ -65,11 +65,10 @@ summary = "Writes the compressed ROM start/end of core2 into entry 0 of the over
 confidence = "high"
 evidence = "buffers.h: 'Only the first element is used, which holds the compressed ROM addresses of core2.' core1/1E319F0.c func_80019EC0 reads D_80012010[overlay_index].rom_start/rom_end."
 merge_with = ["core1/1E319F0.c", "core2/overlays.c"]
-rust_notes = "Trivial: a constant ROM range for core2. In a statically linked port it is not needed, except as an entry in the ROM table if core2 data is ever read from the ROM."
-open_questions = ""
-status = "planned"
+rust_notes = "Ported as bt_rom::tables::OverlayRomTable::seed_core2 (func_80000670), with the two ROM offsets of core2's compressed image as code constants (the linker symbols core2_compressed_ROM_START/END, layout of the supported ROM, D-21). The runner cannot run it: the boot code is not part of its image (VERIFICATION §3), so there is no oracle entry; it is covered by the unit tests and by crates/bt-rom/tests/tables_rom.rs. Nothing reads the table in the port yet (the overlay loader is not ported, ARCHITECTURE §5)."
+open_questions = "The type OverlayRomRange of the catalogue names bt_platform::overlay as its module; the port keeps it in bt_rom::tables, where the seed and the table are."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_rom::tables"
@@ -119,9 +118,9 @@ summary = "Two unrelated halves. (1) Audio manager (BK amgr equivalent): 0x22A00
 confidence = "high"
 evidence = "func_800125B0 bzero's 0x22A00 bytes at D_80046A88 as a heap, sets osViClock by osTvType, then calls func_8001268C, which creates message queues, fills an ALSynConfig-like struct (maxVVoices 0x18, maxPVoices 0x18, 0x80 updates, dmaproc = func_80012D4C, heap, osAiSetFrequency(0x5622)) and calls func_80020D80 (n_alInit in 1E36640). It allocates 90 DMA buffers of 0x200 bytes, 2 x 0x4E20 output buffers and 3 command lists, and creates thread func_800128C0 (comment 'audio_thread_entry'). func_800129FC calls osAiGetLength/osAiSetNextBuffer and func_80021574 (alAudioFrame), then func_8001A148 (submit audio task). func_80012BB4 has the classic BK/n64 dmaproc shape: search the cache list by address, else take a free node and osPiStartDma 0x200 bytes. rom_dma_read is called by core1/1E319F0.c, core2/overlays.c and core2/1EAED30.c. func_80012F60/func_80012F6C are used by core2/1EC2350.c for its own osPiStartDma."
 merge_with = []
-rust_notes = "Audio half: the whole libultra/n_audio synth path (heap, DMA cache, AI buffers, adaptive frame size) moves into the audio backend. A native port either emulates the n_audio synth on raw sample banks or replaces it. The sample DMA callback becomes a direct slice into ROM sample data. ROM half: in Rust, rom_dma_read(dst, rom_off, len) is a memcpy from the ROM byte buffer. The D_8003CC70 counter and the async stack disappear. Uses osVirtualToPhysical / cache writeback, which are N64-only."
+rust_notes = "Audio half: the whole libultra/n_audio synth path (heap, DMA cache, AI buffers, adaptive frame size) moves into the audio backend. A native port either emulates the n_audio synth on raw sample banks or replaces it. The sample DMA callback becomes a direct slice into ROM sample data. ROM half, ported as bt_rom::read (compared against the original in the runner, verification/specs/bt_rom/read.toml, kind snapshot confirmed for this half): rom_dma_read and func_8001311C are RomSource::read (a copy from the ROM image; the 128 KB cut, the cache calls and the PI queue disappear); func_80013224, func_800132BC, func_80013324 and func_8001334C are AsyncRomReads (only the counter D_8003CC70 is kept; the stack of started reads, D_800769CC/D_800769D0, was cache bookkeeping); func_80012F60, func_80012F6C (addresses of the PI queue and handle) and func_800131C0 (creates the PI manager) are not ported, see the module doc."
 open_questions = "What func_80012F0C / func_80012F34 control exactly (D_8006A1CC and the two-element D_8006A1CE, passed to func_80021A00/func_80021AD0 in n_audio). Probably master volume and per-channel or stereo mode. func_80012EE8/func_80012EF4 hand the audio DMA queue to core2/1EC2350.c for a second DMA path."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

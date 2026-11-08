@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 375, anonymous = 187, canonical = 173, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2483, shared = 228 }
+counts = { alias = 377, anonymous = 187, canonical = 174, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2480, shared = 228 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -860,9 +860,9 @@ local = [
   { file = "src/core2/1EADCF0.c", line = 24, name = "CollisionRecordD4584", kind = "struct", size = 0x90, class = "private", module = "bt_game::subsystems::collision", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAE6C0.c", line = 8, name = "LocalEntry", kind = "struct", size = 0x3, class = "shared", group = "1EA9160.c:LocalRecord", module = "bt_game::actors::player::vitals", basis = "same layout in 3 TUs" },
   { file = "src/core2/1EAED30.c", line = 7, name = "local_type", kind = "struct", size = 0x8, class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAED30.c", line = 23, name = "AssetD5B34", kind = "struct", size = 0x4, class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAED30.c", line = 31, name = "LocalRomEntry", kind = "struct", size = 0x4, class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAED30.c", line = 32, name = "Union_D_8012B440", kind = "union", size = 0x4, class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EAED30.c", line = 23, name = "AssetD5B34", kind = "struct", size = 0x4, class = "canonical", of = "AssetTableEntry", module = "bt_assets::cache", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EAED30.c", line = 31, name = "LocalRomEntry", kind = "struct", size = 0x4, class = "alias", of = "AssetTableEntry", module = "bt_assets::cache", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EAED30.c", line = 32, name = "Union_D_8012B440", kind = "union", size = 0x4, class = "alias", of = "AssetTableEntry", module = "bt_assets::cache", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EAF950.c", line = 5, name = "EntryD6060", kind = "struct", size = 0xC, class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAF950.c", line = 12, name = "S8012B800", kind = "struct", size = 0x10, class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAF950.c", line = 24, name = "LocalAsset", kind = "struct", class = "private", module = "bt_assets::cache", split_tu = true, basis = "no evidence that it views a shared type" },

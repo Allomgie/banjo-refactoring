@@ -1,0 +1,133 @@
+# Harness specification for bt_rom::tables (docs/VERIFICATION.md §4): the asset
+# table queries of core2/1EAED30.c.
+#
+# What the oracle sees. The queries read the table word of an asset through
+# rom_read_word, which reaches the cartridge through the PI registers: a stub
+# (hardware, R-7.4) that writes nothing. The original is therefore left with
+# what its scratch words D_8012B440 and D_8012B444 held before the call, and the
+# state words give them random values: the oracle compares the arithmetic on a
+# table word (the type, the flag bit, the offset, the difference of two
+# offsets) on random words, and the logged addresses, which are the table
+# address plus 4 * id (plus 4). The adapter's RomSource logs the same call and
+# hands the Rust side those scratch words. What the real table holds is checked
+# by the ROM test of the port repository (crates/bt-rom/tests/tables_rom.rs).
+# [A] The value of the scratch words does not matter to anything else: they
+# are written before they are read in all of core2/1EAED30.c.
+#
+# The table address D_8011B900 is initialised data; the oracle reads it from the
+# build and the adapter compares it to the port's layout constant. The data
+# base D_8012B448 is set at run time by the cache's init (assets_ROM_START +
+# 0xD9A4, func_800D5D70 of core2/1EAED30.c, not in this module): the state
+# word has that one value and the adapter compares it to the port's constant.
+#
+# Not here: func_80000670 (boot/1270.c, the seed of the overlay table). The
+# boot code lies in the place the buffers take after boot, so the runner's image
+# does not contain it and cannot run it (VERIFICATION §3: "except the boot
+# code"). The two constants it writes are the linker symbols
+# core2_compressed_ROM_START and core2_compressed_ROM_END (0x1E42550 and
+# 0x1E899B0 in undefined_syms.us.txt of the decomp); the unit tests of the port
+# and the ROM test (tables_rom.rs) cover the function.
+#
+# Ids. The callers pass asset ids, 0 to 0x3666 (the table has one word more than
+# assets, for the end of the last one). Larger or negative ids read outside
+# the table; that is not reachable and the port would panic outside the ROM.
+
+module = "bt_rom::tables"
+tu = "core2/1EAED30.c"
+# Every function reads or writes global state (the overlay table, the scratch
+# words): snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# The scratch words of the queries (the union Union_D_8012B440 and its neighbour).
+[[state]]
+name = "scratch_word"
+global = "D_8012B440"
+type = "u32"
+
+[[state]]
+name = "scratch_next_word"
+global = "D_8012B444"
+type = "u32"
+
+# assets_ROM_START + 0xD9A4: the start of the asset data in the ROM, as the
+# cache's init sets it.
+[[state]]
+name = "asset_data_base"
+global = "D_8012B448"
+type = "i32"
+range = [76580.0, 76580.0]
+special = [76580]
+
+# The ROM address of the asset table: initialised data, read from the build.
+[[rom]]
+name = "asset_table_address"
+global = "D_8011B900"
+type = "i32"
+
+[[function]]
+original = "func_800D58FC"
+rust = "asset_type"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 13926.0], special = [0, 1, 2548, 2549, 2814, 13925, 13926] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "The low four bits of the table word."
+
+[[function]]
+original = "func_800D593C"
+rust = "asset_count"
+returns = "i32"
+notes = "The constant 0x3666."
+
+[[function]]
+original = "func_800D5950"
+rust = "stored_size"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 13926.0], special = [0, 1, 2548, 2549, 2814, 13925, 13926] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "The difference of the offsets (word >> 6) of this and the next word, as s32. Both words are random here, so negative differences occur. Same function as func_800D5DB8."
+
+[[function]]
+original = "func_800D5DB8"
+rust = "stored_size"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 13926.0], special = [0, 1, 2548, 2549, 2814, 13925, 13926] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "A copy of func_800D5950 (overlay gldbDll's caller); the same Rust function."
+
+[[function]]
+original = "func_800D59C0"
+rust = "is_compressed"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 13926.0], special = [0, 1, 2548, 2549, 2814, 13925, 13926] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "Bit 4 of the table word (the lower flag bit), 0 or 1."
+
+[[function]]
+original = "func_800D5A6C"
+rust = "rom_offset"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 13926.0], special = [0, 1, 2548, 2549, 2814, 13925, 13926] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"] },
+]
+notes = "The data base plus the offset (word >> 6) of the table word."
