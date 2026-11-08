@@ -382,8 +382,7 @@ pub fn approach_angle(
         }
     }
     let mut step = *velocity * dt;
-    let step_length = abs_f32(step);
-    if (abs_f32(difference) < step_length) && ((step * difference) > 0.0) {
+    if abs_f32(difference) < abs_f32(step) && step * difference > 0.0 {
         *velocity = 0.0;
         step = 0.0;
         *current = target;

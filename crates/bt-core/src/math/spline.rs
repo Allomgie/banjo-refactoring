@@ -552,6 +552,16 @@ pub fn arc_length_limited(
 /// (the parameter is 1.0 or 0.0) instead of continuing from `loop_t` on the
 /// other side. `count` is the number of control points, for
 /// [`integrate_speed`] and the scale of the first guess.
+///
+/// The accuracy test compares the signed integral with `|arc_len|`, so a
+/// negative length never passes it and runs until the correction is small or
+/// the rounds are used up (as in the original, DEVIATIONS §1).
+///
+/// # Panics
+///
+/// When a wrap at the loop point converts a parameter outside the `i32` range
+/// ([`truncate_to_i32`]; an infinite first step on a path whose derivative is
+/// zero at `start_t`, DEVIATIONS §1).
 #[doc(alias = "mlspline_entrypoint_13")]
 pub fn parameter_after_arc_length(
     count: i32,
@@ -560,79 +570,142 @@ pub fn parameter_after_arc_length(
     loop_t: f32,
     derivative: &impl Fn(f32) -> Vec3,
 ) -> f32 {
-    let mut done = false;
-    let segments = if count >= 4 { count - 1 } else { 1 };
-    let mut iteration = 0;
     if abs_f32(arc_len) < 0.01 {
         return start_t;
     }
-    let step = arc_len / (speed(start_t, derivative) * segments as f32);
+    let segments = (if count >= 4 { count - 1 } else { 1 }) as f32;
+    // Newton's step for `length` at the parameter `t`: the length divided by
+    // the speed there, scaled to the parameter of the whole path.
+    let newton_step = |length: f32, t: f32| length / (speed(t, derivative) * segments);
+    let integral = |from: f32, to: f32| integrate_speed(count, from, to, 0x400, 0.01, derivative);
+    let first_step = newton_step(arc_len, start_t);
+    let path = ArcPath {
+        start_t,
+        loop_t,
+        arc_len,
+        forward: 0.0 < first_step,
+    };
     let target = abs_f32(arc_len);
-    let mut current = start_t + step;
-    let mut t;
-    loop {
-        t = current;
-        let integral =
-            |from: f32, to: f32| integrate_speed(count, from, to, 0x400, 0.01, derivative);
-        let value;
-        if 0.0 < step {
-            if 1.0 <= t {
-                if loop_t == 1.0 {
-                    t = 1.0;
-                    value = integral(start_t, 1.0);
-                    if value < arc_len {
-                        done = true;
-                    }
-                } else {
-                    t += loop_t;
-                    t -= truncate_to_i32(t) as f32;
-                    let to_end = integral(start_t, 1.0);
-                    value = to_end + integral(loop_t, t);
-                }
-            } else {
-                value = integral(start_t, t);
-            }
-        } else if loop_t == 1.0 {
-            if t < 0.0 {
-                t = 0.0;
-                value = integral(start_t, 0.0);
-                if arc_len < value {
-                    done = true;
-                }
-            } else {
-                value = integral(start_t, t);
-            }
-        } else if t < loop_t {
-            t -= loop_t;
-            t -= truncate_to_i32(t) as f32;
-            t += 1.0;
-            let to_loop = integral(start_t, loop_t);
-            value = to_loop + integral(1.0, t);
-        } else {
-            value = integral(start_t, t);
-        }
-        if !done && abs_f32(value - target) > 0.01 {
-            let correction = (value - arc_len) / (speed(t, derivative) * segments as f32);
-            current = t - correction;
+
+    let mut guess = start_t + first_step;
+    let mut t = guess;
+    for _ in 0..10 {
+        let reach = path.reach(guess, &integral);
+        t = reach.t;
+        if !reach.ran_out && abs_f32(reach.length - target) > 0.01 {
+            let correction = newton_step(reach.length - arc_len, t);
             if abs_f32(correction) < 0.000_001 {
-                done = true;
+                break;
             }
-            if 0.0 < step {
-                if current < start_t {
-                    current += 1.0 - loop_t;
-                }
-            } else if start_t < current {
-                current -= 1.0 - loop_t;
-            }
+            guess = path.unwrap_past_start(t - correction);
         } else {
-            done = true;
-        }
-        iteration += 1;
-        if done || iteration >= 10 {
             break;
         }
     }
     t
+}
+
+/// The direction and the loop of a [`parameter_after_arc_length`] search.
+struct ArcPath {
+    start_t: f32,
+    /// The parameter where the path closes on itself; 1.0 for an open path.
+    loop_t: f32,
+    /// The signed length to go.
+    arc_len: f32,
+    /// Whether the search steps towards larger parameters.
+    forward: bool,
+}
+
+/// A guess of [`ArcPath::reach`], moved onto the path, and the signed path
+/// length from the start to it.
+struct Reach {
+    t: f32,
+    length: f32,
+    /// The guess lay beyond the end of an open path, which is shorter than
+    /// the length to go: the search ends on the end.
+    ran_out: bool,
+}
+
+impl ArcPath {
+    fn is_open(&self) -> bool {
+        self.loop_t == 1.0
+    }
+
+    /// Puts the guess `t` on the path (on the end of an open path, or wrapped
+    /// across the loop point) and measures the signed length from the start
+    /// to it, across the loop point if the guess wrapped.
+    fn reach(&self, t: f32, integral: &impl Fn(f32, f32) -> f32) -> Reach {
+        let (start, loop_t) = (self.start_t, self.loop_t);
+        let plain = |t: f32| Reach {
+            t,
+            length: integral(start, t),
+            ran_out: false,
+        };
+        // On the end of an open path (t is 1.0 or 0.0).
+        let end = |t: f32| {
+            let length = integral(start, t);
+            let ran_out = if self.forward {
+                length < self.arc_len
+            } else {
+                self.arc_len < length
+            };
+            Reach { t, length, ran_out }
+        };
+        if self.forward {
+            if 1.0 <= t {
+                if self.is_open() {
+                    end(1.0)
+                } else {
+                    // Past the end: continue from the loop point.
+                    let t = fraction(t + loop_t);
+                    let to_end = integral(start, 1.0);
+                    Reach {
+                        t,
+                        length: to_end + integral(loop_t, t),
+                        ran_out: false,
+                    }
+                }
+            } else {
+                plain(t)
+            }
+        } else if self.is_open() {
+            if t < 0.0 { end(0.0) } else { plain(t) }
+        } else if t < loop_t {
+            // Before the loop point: continue back from the end.
+            let t = fraction(t - loop_t) + 1.0;
+            let to_loop = integral(start, loop_t);
+            Reach {
+                t,
+                length: to_loop + integral(1.0, t),
+                ran_out: false,
+            }
+        } else {
+            plain(t)
+        }
+    }
+
+    /// A Newton correction that went back past the start moves to the other
+    /// side of the loop by the looped part `1.0 - loop_t` (nothing for an open
+    /// path).
+    fn unwrap_past_start(&self, t: f32) -> f32 {
+        if self.forward {
+            if t < self.start_t {
+                return t + (1.0 - self.loop_t);
+            }
+        } else if self.start_t < t {
+            return t - (1.0 - self.loop_t);
+        }
+        t
+    }
+}
+
+/// The part of `t` after the decimal point, with the sign of `t`.
+///
+/// # Panics
+///
+/// If `t` is outside the `i32` range ([`truncate_to_i32`]).
+fn fraction(t: f32) -> f32 {
+    t - truncate_to_i32(t) as f32
 }
 
 #[cfg(test)]

@@ -311,3 +311,15 @@ computed value equals a constant to the last bit:
 
 **14 did not build**: a deleted line that is part of a larger expression or a
 closing brace, and a swap that mixes `f32` and `i32`.
+
+**Restructured in the author's review (2026-11-09).** The mutation check
+above ran on the first form of `parameter_after_arc_length`: one loop with a
+`done` flag, a round counter and the four cases (direction, open or looped
+path) nested in it. The function now has a `for` loop of ten rounds that ends
+with `break`, Newton's step as one closure, and the private `ArcPath` with
+`reach` (the guess put on the path and the length to it) and
+`unwrap_past_start`; `fraction` is the part after the decimal point. The
+operations, their order and the traps are those of the first form; the
+`done = true` places of the survivor list are now the `break`s, and
+`current <= start_t` is the comparison in `unwrap_past_start`. The oracle test
+was rerun on the new form without a mismatch; the mutation check was not.
