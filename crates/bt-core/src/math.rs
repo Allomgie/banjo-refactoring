@@ -24,6 +24,7 @@
 pub mod angle;
 pub mod float;
 pub mod geometry;
+pub mod matrix;
 pub mod rng;
 pub mod scalar;
 pub mod trig;
