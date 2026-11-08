@@ -204,7 +204,9 @@
 //! they belong to the audio port: they are a bump allocator that the audio
 //! engine's start-up uses for its synthesiser, voices and reverb buffers
 //! (callers `core1/1E2A0E0.c`, `1E36640.c`, `1E38AA0.c`, `1E39740.c`,
-//! `1E39CE0.c`, `1E3EDE0.c`). They stay in this table for the TU map.
+//! `1E39CE0.c`, `1E3EDE0.c`). The mapping puts them with libultra's audio
+//! library in `bt_platform::audio_backend` (author, 2026-11-09); the rows
+//! stay here as a pointer.
 //!
 //! | Original | What it does | Replacement |
 //! |---|---|---|

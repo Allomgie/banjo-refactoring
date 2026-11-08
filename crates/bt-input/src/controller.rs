@@ -55,6 +55,20 @@
 //!   upwards (R-3.2), so the two calls of the original (`func_800A9CAC`,
 //!   `func_800A9CDC` in `core2/1E831D0.c`) are the two methods of a trait.
 //!
+//! # Order within a frame
+//!
+//! In the original the parts run on three threads. The joy thread stores the
+//! readings when the scheduler's controller event arrives (`func_800165F0`,
+//! here [`InputState::read_pads`]). The main loop (`core1/1E29B60.c`) runs
+//! [`InputState::update`] and then [`Rumble::advance_elapsed`] once per
+//! frame; two other places call the update too (`core2/1E80A70.c` in one game
+//! mode, `core2/1E831D0.c`). The rumble envelopes are calls on the timed queue
+//! of `bt_core::time`, which the frame runs, and the motor thread runs
+//! [`Rumble::motor_tick`] once per retrace. In the port the platform reads
+//! the pads and calls `read_pads` before the update. The module that owns
+//! this order is the main loop of `bt_game`, decided when it is ported in
+//! wave 4 (author, 2026-11-09).
+//!
 //! # Not ported
 //!
 //! Seven functions are pure OS glue that the platform replaces (ARCHITECTURE

@@ -289,7 +289,7 @@ functions of the unit are in this module. The Q finding above is resolved.
 | `func_80019AA0` | `MatrixStack::push_product(outer, inner)` | pushes `inner * outer` (inner applied first): three-term sums `(a*x + b*y) + c*z`, the translation row with `outer`'s translation added last, fourth column `(0, 0, 0, 1)`; the fourth columns of the inputs are not read |
 | `func_80019BB8` | `MatrixStack::premultiply_rotation(&Mat3)` | `top[0..3][0..3] = rotation * top[0..3][0..3]` in place; the translation row and fourth column stay |
 | `func_80019CD4` | `MatrixStack::reset_to_identity` | pointer to the bottom, identity there (36 call sites) |
-| `func_80019D78` | `MatrixStack::rotation_from_pitch_yaw_roll(dst, pitch, yaw, roll)` | associated function: rotation matrix of three angles in degrees into `dst`; does not touch the stack; no caller |
+| `func_80019D78` | `rotation_from_pitch_yaw_roll(dst, pitch, yaw, roll)` | associated function: rotation matrix of three angles in degrees into `dst`; does not touch the stack; no caller |
 
 Why not `matrix::multiply`: the two products sum three terms without a 0.0
 start (a start of 0.0 changes the sign of a zero result) and never read the
@@ -389,7 +389,7 @@ design), 2 survived:
 runner without a mismatch: mlMtxTranslate (translate), mlMtxScale_xyz
 (scale_xyz), func_80019AA0 (push_product), func_80019BB8
 (premultiply_rotation), func_80019CD4 (reset_to_identity), func_80019D78
-(MatrixStack::rotation_from_pitch_yaw_roll; no caller; never writes m[3][3])."
+(rotation_from_pitch_yaw_roll; no caller; never writes m[3][3])."
 For `core1/mlmtx.c` the fragment `integration/mapping.toml` has the new
 `rust_notes` and `open_questions` (the question about the four functions is
 removed); the TU stays `in_progress` (the renderer's two functions).

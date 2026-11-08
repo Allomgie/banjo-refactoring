@@ -150,7 +150,7 @@ notes = "Called twice per substep by the dynamic camera's position spring (core2
 
 [[function]]
 original = "func_80115F98"
-rust = "clear_vec3"
+rust = "vec3::clear"
 inputs = [
   { name = "vec", type = "f32[3]", range = [-1.0e6, 1.0e6], special = [0.0, -0.0, 1.0, -1.0] },
 ]

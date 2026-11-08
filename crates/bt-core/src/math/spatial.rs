@@ -14,7 +14,7 @@
 //! | `func_800E36D0` | `core2/1EBCFC0.c` | [`farthest_corner_distance`] |
 //! | `func_800E37E8` | `core2/1EBCFC0.c` | [`divide_bounds_down`] |
 //! | `func_801115C8` | `core2/1EE9AB0.c` | [`segment_plane_crossing`] |
-//! | `func_80115F98` | `core2/1EEF790.c` | [`clear_vec3`] |
+//! | `func_80115F98` | `core2/1EEF790.c` | [`vec3::clear`] (a doc alias there) |
 //!
 //! The other functions of those translation units belong to the camera, the
 //! collision queries, the viewport, the music controller and the dynamic
@@ -44,10 +44,9 @@
 //!   when there is a crossing). `func_800E36D0` returns the `int` conversion
 //!   of a float and is `i32`.
 //! - **Merges.** `func_80115F98` computes what [`vec3::clear`]
-//!   (`func_800EFD24`) computes. The port keeps it as the one-line wrapper
-//!   [`clear_vec3`], because the module of `vec3` is verified and not edited
-//!   here; the alias can move to `vec3::clear` when the modules are next
-//!   touched (listed in the findings report).
+//!   (`func_800EFD24`) computes, so it is that function with one more
+//!   `#[doc(alias)]` (decided by the author, 2026-11-09); the specification
+//!   of this module compares it against `vec3::clear`.
 //! - **Float to int.** [`farthest_corner_distance`] converts a float to
 //!   `i32` with [`truncate_to_i32`], which panics where the console stops the
 //!   game (R-4.5b); [`look_rotation`] reaches the same trap through the angle
@@ -290,18 +289,6 @@ pub fn segment_plane_crossing(
     None
 }
 
-/// Sets the three components of `vec` to zero.
-///
-/// The same computation as [`vec3::clear`] (`func_800EFD24`), which this
-/// wraps; see the module documentation. The original stores the third
-/// component first and the first last, which nothing can observe. The dynamic
-/// camera's sway component clears its two offset vectors with it
-/// (`core2/1EEF790.c`).
-#[doc(alias = "func_80115F98")]
-pub fn clear_vec3(vec: &mut Vec3) {
-    vec3::clear(vec);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -424,12 +411,5 @@ mod tests {
         // Ending on the plane, and beyond it, are not crossings.
         assert_eq!(segment_plane_crossing(&normal, 4.0, &start, &end), None);
         assert_eq!(segment_plane_crossing(&normal, 5.0, &start, &end), None);
-    }
-
-    #[test]
-    fn the_wrapper_clears_all_components() {
-        let mut vec = Vec3::new(1.0, -2.0, 3.0);
-        clear_vec3(&mut vec);
-        assert_eq!(vec, Vec3::ZERO);
     }
 }

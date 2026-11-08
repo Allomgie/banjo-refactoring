@@ -108,7 +108,7 @@
 //!   runs the code with the bit set (see the report).
 //! - **Unwritten element.** `func_80019D78` leaves `m[3][3]` of its
 //!   destination alone (it zeroes `m[3][2]` twice, and the 1.0 it loads is
-//!   never stored); [`MatrixStack::rotation_from_pitch_yaw_roll`] does the
+//!   never stored); [`rotation_from_pitch_yaw_roll`] does the
 //!   same. The function has no caller in the game.
 //!
 //! # Functions without a caller
@@ -696,43 +696,45 @@ impl MatrixStack {
             }
         }
     }
+}
 
-    /// Builds the rotation matrix of three angles in degrees into `dst`: the
-    /// first about the X axis (as [`rotate_pitch`](Self::rotate_pitch)), the
-    /// second about Y, the third about Z. With `(c1, s1)`, `(c2, s2)` and
-    /// `(c3, s3)` the cosine and sine of the three angles, the rows are
-    /// `(c2·c3, c2·s3, -s2)`, `((s1·c3)·s2 - c1·s3, (s1·s3)·s2 + c1·c3, s1·c2)`
-    /// and `((c1·c3)·s2 + s1·s3, (c1·s3)·s2 - s1·c3, c1·c2)`, and the
-    /// translation row is zero. The fourth column is zero, but `dst[3][3]` is
-    /// not written (the original zeroes `dst[3][2]` twice and never stores the
-    /// 1.0 it loads).
-    ///
-    /// Does not touch the stack; it is here because it builds the matrices
-    /// the stack works with. No caller in the game (decomp `dd255b2`).
-    ///
-    /// # Panics
-    ///
-    /// As [`rotate_pitch`](Self::rotate_pitch); `dst` is not changed then.
-    #[doc(alias = "func_80019D78")]
-    pub fn rotation_from_pitch_yaw_roll(dst: &mut Mat4, pitch: f32, yaw: f32, roll: f32) {
-        let SinCos { sin: s1, cos: c1 } = trig::sin_cos_degrees(pitch);
-        let SinCos { sin: s2, cos: c2 } = trig::sin_cos_degrees(yaw);
-        let SinCos { sin: s3, cos: c3 } = trig::sin_cos_degrees(roll);
-        let rows = &mut dst.rows;
-        rows[0][0] = c2 * c3;
-        rows[0][1] = c2 * s3;
-        rows[0][2] = -s2;
-        rows[1][0] = (s1 * c3) * s2 - c1 * s3;
-        rows[1][1] = (s1 * s3) * s2 + c1 * c3;
-        rows[1][2] = s1 * c2;
-        rows[2][0] = (c1 * c3) * s2 + s1 * s3;
-        rows[2][1] = (c1 * s3) * s2 - s1 * c3;
-        rows[2][2] = c1 * c2;
-        for row in &mut rows[..3] {
-            row[3] = 0.0;
-        }
-        rows[3][..3].fill(0.0);
+/// Builds the rotation matrix of three angles in degrees into `dst`: the
+/// first about the X axis (as [`rotate_pitch`](MatrixStack::rotate_pitch)), the
+/// second about Y, the third about Z. With `(c1, s1)`, `(c2, s2)` and
+/// `(c3, s3)` the cosine and sine of the three angles, the rows are
+/// `(c2·c3, c2·s3, -s2)`, `((s1·c3)·s2 - c1·s3, (s1·s3)·s2 + c1·c3, s1·c2)`
+/// and `((c1·c3)·s2 + s1·s3, (c1·s3)·s2 - s1·c3, c1·c2)`, and the
+/// translation row is zero. The fourth column is zero, but `dst[3][3]` is
+/// not written (the original zeroes `dst[3][2]` twice and never stores the
+/// 1.0 it loads).
+///
+/// A free function, as it does not touch the stack (decided by the author,
+/// 2026-11-09); it is in this module because it comes from the stack's
+/// assembly unit and builds the matrices the stack works with. No caller in
+/// the game (decomp `dd255b2`).
+///
+/// # Panics
+///
+/// As [`rotate_pitch`](MatrixStack::rotate_pitch); `dst` is not changed then.
+#[doc(alias = "func_80019D78")]
+pub fn rotation_from_pitch_yaw_roll(dst: &mut Mat4, pitch: f32, yaw: f32, roll: f32) {
+    let SinCos { sin: s1, cos: c1 } = trig::sin_cos_degrees(pitch);
+    let SinCos { sin: s2, cos: c2 } = trig::sin_cos_degrees(yaw);
+    let SinCos { sin: s3, cos: c3 } = trig::sin_cos_degrees(roll);
+    let rows = &mut dst.rows;
+    rows[0][0] = c2 * c3;
+    rows[0][1] = c2 * s3;
+    rows[0][2] = -s2;
+    rows[1][0] = (s1 * c3) * s2 - c1 * s3;
+    rows[1][1] = (s1 * s3) * s2 + c1 * c3;
+    rows[1][2] = s1 * c2;
+    rows[2][0] = (c1 * c3) * s2 + s1 * s3;
+    rows[2][1] = (c1 * s3) * s2 - s1 * c3;
+    rows[2][2] = c1 * c2;
+    for row in &mut rows[..3] {
+        row[3] = 0.0;
     }
+    rows[3][..3].fill(0.0);
 }
 
 /// Component `axis` (0 to 2) of a vector.
@@ -1130,7 +1132,7 @@ mod tests {
             for (pitch, yaw, roll, rotate) in single {
                 let mut dst = Mat4::default();
                 dst.rows[3][3] = corner;
-                MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, pitch, yaw, roll);
+                rotation_from_pitch_yaw_roll(&mut dst, pitch, yaw, roll);
                 let mut stack = MatrixStack::new();
                 stack.reset_to_identity();
                 rotate(&mut stack, angle);
@@ -1145,7 +1147,7 @@ mod tests {
     fn rotation_from_pitch_yaw_roll_with_all_three_angles() {
         install_sine_table();
         let mut dst = Mat4::default();
-        MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, 90.0, 90.0, 90.0);
+        rotation_from_pitch_yaw_roll(&mut dst, 90.0, 90.0, 90.0);
         // With the cosines 0 and the sines 1, the elements with one sine
         // factor and the ones with two remain.
         let want = [
@@ -1164,7 +1166,7 @@ mod tests {
         for row in &mut dst.rows {
             *row = [9.0; 4];
         }
-        MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, 10.0, 20.0, 30.0);
+        rotation_from_pitch_yaw_roll(&mut dst, 10.0, 20.0, 30.0);
         assert_eq!(dst.rows[3][3], 9.0);
         assert_eq!(dst.rows[3][..3], [0.0; 3]);
         assert_eq!([dst.rows[0][3], dst.rows[1][3], dst.rows[2][3]], [0.0; 3]);
@@ -1176,7 +1178,7 @@ mod tests {
         let before = affine(3.0);
         let mut dst = before;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            MatrixStack::rotation_from_pitch_yaw_roll(&mut dst, 10.0, 20.0, 1.0e13);
+            rotation_from_pitch_yaw_roll(&mut dst, 10.0, 20.0, 1.0e13);
         }));
         assert!(result.is_err());
         assert_eq!(dst, before);

@@ -12,13 +12,13 @@ Which crate each TU part goes to; for the game, the crate follows from the modul
 
 | Crate | TU parts | Functions |
 |---|---:|---:|
-| `bt_core` | 39 | 388 |
+| `bt_core` | 38 | 386 |
 | `bt_rom` | 9 | 42 |
 | `bt_assets` | 13 | 136 |
 | `bt_render` | 62 | 850 |
 | `bt_audio` | 25 | 322 |
 | `bt_input` | 3 | 54 |
-| `bt_platform` | 36 | 210 |
+| `bt_platform` | 37 | 212 |
 | `bt_game_core` | 169 | 2970 |
 | `bt_game` | 4 | 70 |
 | `none` | 33 | 97 |
@@ -81,7 +81,6 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | [`core1/1E32FE0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E32FE0.c) | `movable_handle_table` | 6 of 10 | handle allocations: a Vec owned by the user (D-20) | high |
 | [`core1/1E33860.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E33860.c) | `heap_block_search` | 1 of 7 | the largest free block: a fixed answer (D-20) | high |
 | [`core1/1E36310.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E36310.c) | `heap_region_setup` | 1 of 3 | the heap size: MAIN_HEAP_SIZE | high |
-| [`core1/1E389F0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E389F0.c) | `audio_heap` | all | audio bump-arena init and allocate | high |
 | [`core1/heap.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/heap.c) | `heap_allocator` | 7 of 20 | allocation API and size queries: Box/Vec in the caller, fixed answers (D-20) | high |
 | [`core2/1ED9D70.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1ED9D70.c) | `scratch_buffers_and_model_vtx_instances` | 1 of 21 | a scratch buffer: a Vec owned by the user (D-20) | medium |
 
@@ -361,6 +360,7 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 |---|---|---|---|---|
 | [`core1/1E2A0E0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E2A0E0.c) | `audio_manager_and_pi_dma` | 15 of 24 | audio manager: audio heap, synth init, sample DMA cache + callback, audio thread & frame building, accessors, output volume/params | high |
 | [`core1/1E36640.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E36640.c) | `sound_player` | 2 of 22 | n_alInit / n_alClose: install audio globals and create/delete the synthesizer | high |
+| [`core1/1E389F0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E389F0.c) | `audio_heap` | all | libultra audio heap (alHeapInit, alHeapDBAlloc): a bump arena for the audio start-up | high |
 | [`core1/1E38AA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E38AA0.c) | `synth_driver` | all | synth init, audio frame/command-list generation, param pool, pvoice lists, time conversion, output-mode flags | high |
 | [`core1/1E3DEF0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E3DEF0.c) | `audio_evtq_and_voice_alloc` | 5 of 9 | synth client registration, voice allocation/stealing | high |
 | [`core1/1E3E710.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E3E710.c) | `syn_set_vol` | all | voice volume ramp | high |
@@ -836,7 +836,7 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | [`core1/crc.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/crc.c) | 134 | `code_integrity_crc` | Anti-tamper code-integrity check: incrementally (one word per call) checksums 8 code regions in RAM, starting at listed function addresses, with Rare's two-accumulator CRC and compares against expected values stored in the ROM build_data segment; on mismatch the game hangs forever. | `bt_rom::verify` |  | snapshot | high |
 | [`core1/1E36640.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E36640.c) | 1083 | `sound_player` | Rare-modified libultra sound player (n_alSndPlayer): sound-state pool and voice event handling (_handleEvent state machine for play/stop/volume/pan/pitch/fx/release), allocation/free of sound states, chained multi-part sound playback by sound id, stop-by-mask, per-channel-group volume table (32 entries, default 0x7FFF), plus the global n_alInit/n_alClose that create the synthesizer. | `bt_audio::engine::sndplayer`<br>`bt_platform::audio_backend` | `core1/1E3DEF0.c`, `core1/1E3ECA0.c` | snapshot (auto) | high |
 | [`core1/1E38970.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E38970.c) | 27 | `al_link` | libultra alLink/alUnlink: insert a node after another and unlink a node in an intrusive doubly-linked list (next/prev). | `bt_core::collections` |  | snapshot | high |
-| [`core1/1E389F0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E389F0.c) | 39 | `audio_heap` | libultra alHeapInit / alHeapDBAlloc: a bump allocator for the audio heap (base, cur, len, count) that rounds allocations of num*size up to 16 bytes and returns NULL when exhausted. | `bt_core::memory` |  | manual | high |
+| [`core1/1E389F0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E389F0.c) | 39 | `audio_heap` | libultra alHeapInit / alHeapDBAlloc: a bump allocator for the audio heap (base, cur, len, count) that rounds allocations of num*size up to 16 bytes and returns NULL when exhausted. | `bt_platform::audio_backend` |  | manual | high |
 | [`core1/1E38AA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E38AA0.c) | 394 | `synth_driver` | Rare-modified libultra synthesizer driver core: n_alSynNew (allocates aux buses, physical voices, client list, parameter free list, main-bus FX pull), n_alAudioFrame (run client handlers until the next event time, then build RSP audio command lists in chunks), parameter-block alloc/free, physical-voice collection, time-to-samples conversions, next-client-time search, and Rare's audio output-mode flags (per-bus stereo-reverb / mix flags). | `bt_platform::audio_backend` | `core1/1E3E710.c`, `core1/1E3E7E0.c`, `core1/1E3E910.c`, `core1/1E3ED50.c`, `core1/1E3EDE0.c` | snapshot (auto) | high |
 | [`core1/1E39740.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E39740.c) | 174 | `seq_oscillators` | Oscillator callbacks for the sequence player (libultra demo-style initOsc/updateOsc/stopOsc): a free-list pool of 0x2C-byte oscillator states supporting tremolo (type 1, sine on volume) and vibrato (type 0x80, sine on pitch in cents), with a pow-by-squaring helper; setup function installs the three callbacks into the sequence-player config. | `bt_audio::engine::seqplayer` | `core1/1E39CE0.c`, `core1/1E3C9C0.c`, `core1/1E3D9B0.c`, `core1/1E3DAA0.c`, `core1/1E3DBE0.c`, `core1/1E3DC30.c`, `core1/1E3DE60.c` | snapshot (auto) | high |
 | [`core1/1E39CE0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core1/1E39CE0.c) | 1411 | `compact_seq_player` | Rare-modified compact MIDI sequence player (n_alCSPlayer): player init, voice handler/event loop, posting the next sequence event, MIDI message handling (note on/off, controllers incl. Rare custom controllers 0xFC-0xFF/0x5B/0x5C/0x1E..., program change, pitch bend) with game callbacks via osSendMesg, tempo meta handling with re-timing of queued note-off events, and tempo/uspt helpers. | `bt_audio::engine::seqplayer` | `core1/1E39740.c`, `core1/1E3C9C0.c`, `core1/1E3D9B0.c`, `core1/1E3DAA0.c`, `core1/1E3DBE0.c`, `core1/1E3DC30.c`, `core1/1E3DE60.c`, `core1/1E411A0.c`, `core1/1E42660.c`, `core1/1E42810.c` | snapshot (auto) | high |
@@ -1077,7 +1077,7 @@ Hand-written assembly, libultra, RSP microcode and raw data.
 | `assets` | bin | boot | `bt_rom::tables` | The packed asset archive. Read from the user's ROM at run time (R-1). |
 | `unknown2, unknown3` | bin | boot | `bt_rom::tables` | Unidentified ROM blobs; to be identified before porting. |
 | `1E2B200` | hasm | core1 | `bt_core::math` | Angle helpers: mlNormalizeAngle, mlAbsNormalized, sin/cos, an atan2-like func_80013B70. Used by 20+ TUs. |
-| `mtx_asm` | hasm | core1 | `bt_core::math` | The matrix stack of mlmtx.c (bt_core::math::matrix_stack), all six functions ported and compared in the runner without a mismatch: mlMtxTranslate (translate), mlMtxScale_xyz (scale_xyz), func_80019AA0 (push_product), func_80019BB8 (premultiply_rotation), func_80019CD4 (reset_to_identity), func_80019D78 (MatrixStack::rotation_from_pitch_yaw_roll; no caller; never writes m[3][3]). |
+| `mtx_asm` | hasm | core1 | `bt_core::math` | The matrix stack of mlmtx.c (bt_core::math::matrix_stack), all six functions ported and compared in the runner without a mismatch: mlMtxTranslate (translate), mlMtxScale_xyz (scale_xyz), func_80019AA0 (push_product), func_80019BB8 (premultiply_rotation), func_80019CD4 (reset_to_identity), func_80019D78 (rotation_from_pitch_yaw_roll; no caller; never writes m[3][3]). |
 | `memory_asm` | hasm | core1 | `none::replaced_by_std` | aligned8_memcpy / aligned8_memset. |
 | `1E33E20` | hasm | core1 | `bt_rom::compression` | inflate, inflate_block, huft_build, ...: the rarezip decompressor core. |
 | `1E357D0` | hasm | core1 | `bt_platform::os` | __osGetSR_2. |

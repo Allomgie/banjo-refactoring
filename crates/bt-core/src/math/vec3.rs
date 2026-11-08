@@ -240,8 +240,13 @@ pub fn set_int(dst: &mut IntVec3, x: i32, y: i32, z: i32) {
 }
 
 /// Sets all components to zero.
+///
+/// Also `func_80115F98` of `core2/1EEF790.c`, the same computation (it
+/// stores the third component first, which nothing can observe), compared
+/// against the original in the specification of [`spatial`](crate::math::spatial).
 #[doc(alias = "func_800EFD24")]
 #[doc(alias = "ml_vec3f_clear")]
+#[doc(alias = "func_80115F98")]
 pub fn clear(vec: &mut Vec3) {
     vec.x = 0.0;
     vec.y = 0.0;

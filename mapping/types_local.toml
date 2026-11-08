@@ -168,7 +168,7 @@ local = [
   { file = "src/core1/1E36640.c", line = 207, name = "TTSMgrB", kind = "struct", size = 0x40, class = "private", module = "bt_audio::engine::sndplayer", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E36640.c", line = 214, name = "TTWaveC", kind = "struct", size = 0x13, class = "private", module = "bt_audio::engine::sndplayer", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E38970.c", line = 4, name = "TTLink", kind = "struct", size = 0x8, class = "canonical", of = "LinkNode", module = "bt_core::collections", basis = "types.toml" },
-  { file = "src/core1/1E389F0.c", line = 7, name = "TTHeap", kind = "struct", size = 0x10, class = "private", module = "bt_core::memory", basis = "no evidence that it views a shared type" },
+  { file = "src/core1/1E389F0.c", line = 7, name = "TTHeap", kind = "struct", size = 0x10, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E38AA0.c", line = 7, name = "TTItemF", kind = "struct", size = 0x24, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E38AA0.c", line = 11, name = "TTPlyrF", kind = "struct", size = 0xC0, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },
   { file = "src/core1/1E38AA0.c", line = 16, name = "TTVceF", kind = "struct", size = 0x34, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },

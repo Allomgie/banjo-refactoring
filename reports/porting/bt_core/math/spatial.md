@@ -27,7 +27,7 @@ Nothing is deferred. No new types (R-5.4).
 | `func_800E36D0` | `farthest_corner_distance` | largest projection of the vectors to the 8 corners of an integer box onto a direction, at least 0, as `i32` |
 | `func_800E37E8` | `divide_bounds_down` | divides integer bounds by a cell size; negatives are reduced by one |
 | `func_801115C8` | `segment_plane_crossing` | fraction where a segment crosses a plane, as `Option<f32>` |
-| `func_80115F98` | `clear_vec3` | zero a vector; wrapper of `vec3::clear` |
+| `func_80115F98` | `vec3::clear` | zero a vector; a doc alias of `vec3::clear` |
 
 ### Verification
 
@@ -40,7 +40,7 @@ Nothing is deferred. No new types (R-5.4).
 | `func_800E36D0` | `farthest_corner_distance` | 4,025 | 0 | 0 | on, 0 differ |
 | `func_800E37E8` | `divide_bounds_down` | 1,324 | 0 | 0 | integers only |
 | `func_801115C8` | `segment_plane_crossing` | 1,240 | 0 | 0 | off, 339 of 40,600 |
-| `func_80115F98` | `clear_vec3` | 1,010 | 0 | 0 | on, 0 differ |
+| `func_80115F98` | `vec3::clear` | 1,010 | 0 | 0 | on, 0 differ |
 
 Explicit cases (`explicit_cases_match_the_original`): 2,464 sphere cases (five
 segments, points on the line around the bound the function computes, with
@@ -95,8 +95,8 @@ component, which a first version of the grid lacked for `y`). Left: `length_squa
 - **[D]** `func_80115F98` and `func_800E37E8`: K&R / implicit-`int` functions
   without a `return`; nothing is returned or compared.
 - **[E]** `func_80115F98` computes what `vec3::clear` (`func_800EFD24`) computes.
-  It is kept as the wrapper `clear_vec3` because the verified `vec3` module is
-  not edited in this wave.
+  It is `vec3::clear` with one more `#[doc(alias)]` (decided by the author in
+  the review, 2026-11-09; first kept as the wrapper `clear_vec3`).
 - **[E]** `func_800E37E8` subtracts one for a negative component also when it
   is an exact multiple of the divisor (`-4 / 2 - 1 = -3`). Reproduced; whether
   it is intended padding of the bounds is open (open question of
@@ -105,7 +105,6 @@ component, which a first version of the grid lacked for `y`). Left: `length_squa
   the adapter writes the array only for `Some`.
 - **[A]** B-7: NaN and subnormal operands stop the console and are computed
   here; the ranges keep them out. `sqrtf` is `f32::sqrt`.
-- **[Q]** Decision for the author: `clear_vec3` could be dropped and
-  `#[doc(alias = "func_80115F98")]` added to `vec3::clear`. `farthest_corner_distance`
-  and `divide_bounds_down` may belong to the world cube grid
-  (`bt_game::world::spatial`) rather than to `bt_core::math`.
+- **[Q]** Decided by the author (2026-11-09): `farthest_corner_distance`
+  and `divide_bounds_down` stay in `bt_core::math` for now; the world cube
+  grid (`bt_game::world::spatial`, wave 4) takes another look.

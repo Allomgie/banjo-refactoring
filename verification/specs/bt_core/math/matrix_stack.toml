@@ -639,7 +639,7 @@ notes = "Sets the pointer to the bottom of the stack and writes the identity mat
 
 [[function]]
 original = "func_80019D78"
-rust = "MatrixStack::rotation_from_pitch_yaw_roll"
+rust = "rotation_from_pitch_yaw_roll"
 allow = ["func_800137AC", "func_80013818"]
 traps = "float_to_int"
 b10 = "an angle just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the sine is subnormal; the console flushes it to zero and goes on, the port's truncate_to_i32 panics on the subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The function has no caller in the game (unreachable, findings report)."
