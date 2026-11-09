@@ -78,21 +78,26 @@
 //!   unsupported ROM).
 //! * **The asynchronous reads complete at the start.** The original starts the
 //!   DMA and the CPU goes on; the destination holds the data only after the
-//!   wait. Between the two calls nothing in the port reads the destination (the
-//!   functions have no caller in the game), and a Rust function that borrows
-//!   the buffer for the call cannot keep it, so [`AsyncRomReads::start`] reads
-//!   at once. What the port keeps is the number of reads that were started and
+//!   wait. Between the two calls nothing reads the destination: the only
+//!   caller, core2's hand-written loader (`core2/1EF0820`,
+//!   [`crate::compression::load`]), decodes a half of its buffer only after it
+//!   has waited for the read into it. A Rust function that borrows the buffer
+//!   for the call cannot keep it, so [`AsyncRomReads::start`] reads at once. What the port keeps is the number of reads that were started and
 //!   not waited for, because [`AsyncRomReads::finish_all`] loops on it.
 //! * **The stack of started reads is not kept.** The original stores the
 //!   destination and size of each started read (`D_800769CC`/`D_800769D0`) to
 //!   invalidate the cache when it waits. That is the cache, above. The two
 //!   arrays are one word apart in the bss, so the second started read
-//!   overwrites the size of the first (category G, latent: no caller starts
-//!   two reads, and the effect would be a wrong cache invalidation, which the
-//!   port does not have).
+//!   overwrites the size of the first (category G, latent: the loader waits
+//!   for each read before it starts the next, so at most one is pending, and
+//!   the effect would be a wrong cache invalidation, which the port does not
+//!   have).
 //! * **The wait with nothing started.** The original blocks on the queue for
-//!   a message that never comes: the thread hangs (category G, latent: no
-//!   caller). The port has no queue, so [`AsyncRomReads::finish_one`] only
+//!   a message that never comes: the thread hangs (category G, latent: the
+//!   loader waits only for reads it started, unless a corrupt stream runs past
+//!   its stored bytes, where the port's `load` stops with
+//!   [`InflateError::Undefined`](crate::compression::InflateError)). The port
+//!   has no queue, so [`AsyncRomReads::finish_one`] only
 //!   moves the counter, which wraps below zero as the original's does.
 //!
 //! # Findings
@@ -190,7 +195,7 @@ impl AsyncRomReads {
 
     /// Starts a read of `dst.len()` bytes from `devaddr` (`func_80013224`).
     ///
-    /// No caller in the game (decomp `dd255b2`).
+    /// Called by core2's loader (`core2/1EF0820`, [`crate::compression::load`]).
     #[doc(alias = "func_80013224")]
     pub fn start(&mut self, rom: &impl RomSource, devaddr: u32, dst: &mut [u8]) {
         self.pending = self.pending.wrapping_add(1);
@@ -202,7 +207,7 @@ impl AsyncRomReads {
     /// With nothing pending the original would wait for ever on the queue;
     /// here the counter wraps below zero.
     ///
-    /// No caller in the game (decomp `dd255b2`).
+    /// Called by core2's loader (`core2/1EF0820`, [`crate::compression::load`]).
     #[doc(alias = "func_800132BC")]
     pub fn finish_one(&mut self) {
         self.pending = self.pending.wrapping_sub(1);
@@ -213,8 +218,9 @@ impl AsyncRomReads {
     /// The original declares no parameters and calls the starting function
     /// through an unprototyped alias, so it passes on whatever its own caller
     /// left in the argument registers: the three arguments of
-    /// [`start`](AsyncRomReads::start). The function has no caller in the game
-    /// (decomp `dd255b2`), so the port gives them as parameters (category D).
+    /// [`start`](AsyncRomReads::start). Its only caller, core2's loader (`core2/1EF0820`, [`crate::compression::load`]),
+    /// sets the three registers before the call, so the port gives them as
+    /// parameters (category D).
     #[doc(alias = "func_80013324")]
     pub fn start_and_finish(&mut self, rom: &impl RomSource, devaddr: u32, dst: &mut [u8]) {
         self.start(rom, devaddr, dst);
@@ -223,7 +229,7 @@ impl AsyncRomReads {
 
     /// Waits for every started read (`func_8001334C`).
     ///
-    /// No caller in the game (decomp `dd255b2`).
+    /// Called by core2's loader (`core2/1EF0820`, [`crate::compression::load`]) after the last block.
     #[doc(alias = "func_8001334C")]
     pub fn finish_all(&mut self) {
         while (self.pending as i32) > 0 {

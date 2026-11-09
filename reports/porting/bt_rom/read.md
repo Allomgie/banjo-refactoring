@@ -82,12 +82,16 @@ comparison is not "same bytes", it is:
 - **[G, latent]** `func_80013224`/`func_800132BC`: the stack of started reads is
   two arrays one word apart, so with two reads started the second overwrites the
   size of the first; the wait invalidates the newest range though the queue
-  delivers the oldest completion first; a wait with nothing started hangs. No
-  caller starts a read. Row in `deviations.md`.
+  delivers the oldest completion first; a wait with nothing started hangs.
+  The only caller, core2's loader (`core2/1EF0820`), waits for each read before
+  it starts the next, so at most one is pending and the overlap is not
+  reached; it waits for nothing only on a corrupt stream that runs past its
+  stored bytes, where `bt_rom::compression::load` stops as undefined
+  (corrected 2026-11-09). Row in `deviations.md`.
 - **[D]** `func_80013324` has no parameters and calls `func_80013224` through an
   unprototyped alias with no arguments; it works because `$a0..$a2` still hold
-  its caller's. The port gives them as parameters; the oracle passes them as
-  inputs. `func_80013224` and `func_800E8E70` declare the size as a pointer. The
+  its caller's; its only caller, core2's loader, sets them before the call.
+  The port gives them as parameters; the oracle passes them as inputs. `func_80013224` and `func_800E8E70` declare the size as a pointer. The
   comment of `func_800132BC` says "oldest", the code takes the newest. Rows in
   `decomp_notes.md`.
 - **[Q]** How the platform hands over the ROM. `RomSource` is the trait of
@@ -96,10 +100,13 @@ comparison is not "same bytes", it is:
   decompressed one the decomp also builds. Byte-swapped dumps (`.v64`, `.n64`)
   are not handled here. A platform that streams or maps the file implements the
   trait itself.
-- **[Q]** The asynchronous functions have no caller and now no meaning in a port
-  whose reads are synchronous; they are ported because the guide says functions
-  without callers are. If the author prefers them dropped with the other PI
-  glue, only `AsyncRomReads`, its spec entries and the adapter arms go.
+- **[Q, corrected 2026-11-09]** This report said the asynchronous functions
+  have no caller: wave 1 counted only callers in the C. The hand-written loader
+  `core2/1EF0820` calls all four, and its port `bt_rom::compression::load`
+  reads through `AsyncRomReads` (`reports/porting/bt_rom/compression.md`), so
+  they stay. `func_800E8E70` has callers too: the instrument and wave cache of
+  its TU (`bt_assets::sound`, wave 2), first at start through
+  `func_800E9574`.
 
 ## Mutation check (shared with `bt_rom::tables`; driver `scripts/mutate.py`)
 

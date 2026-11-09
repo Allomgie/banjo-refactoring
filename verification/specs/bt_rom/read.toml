@@ -155,7 +155,7 @@ stubs = [
   { callee = "osWritebackDCache", args = ["u32", "u32"] },
   { callee = "osPiStartDma", args = ["ptr", "u32", "u32", "u32"] },
 ]
-notes = "Starts a read and pushes its destination and size on the stack of started reads. The vaddr and size are pointer-typed parameters in the C that the body uses as numbers. The stack lives in the bss words D_800769CC and D_800769D0; the port does not keep it (cache bookkeeping only), so the adapter writes the two words itself, which is the oracle's check that the counter alone is the port's state. No caller in the game."
+notes = "Starts a read and pushes its destination and size on the stack of started reads. The vaddr and size are pointer-typed parameters in the C that the body uses as numbers. The stack lives in the bss words D_800769CC and D_800769D0; the port does not keep it (cache bookkeeping only), so the adapter writes the two words itself, which is the oracle's check that the counter alone is the port's state. Called by core2's hand-written loader (core2/1EF0820, bt_rom::compression::load). It waits for each read before it starts the next, so at most one is pending."
 
 [[function]]
 original = "func_800132BC"
@@ -164,7 +164,7 @@ stubs = [
   { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
   { callee = "osInvalDCache", args = ["u32", "u32"] },
 ]
-notes = "Waits for one read and invalidates the range stored at the counter. With the counter at 0 the original would wait for ever; the stub returns, and the port's counter wraps as the original's does. The words invalidated are those of the block, random here. No caller in the game."
+notes = "Waits for one read and invalidates the range stored at the counter. With the counter at 0 the original would wait for ever; the stub returns, and the port's counter wraps as the original's does. The words invalidated are those of the block, random here. Called by core2's hand-written loader (core2/1EF0820, bt_rom::compression::load)."
 
 [[function]]
 original = "func_80013324"
@@ -180,7 +180,7 @@ stubs = [
   { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
   { callee = "osInvalDCache", args = ["u32", "u32"] },
 ]
-notes = "The C declares no parameters and calls func_80013224 through an unprototyped alias, so the three registers of its own caller go through to the start (D, missing arguments). The inputs are those registers. No caller in the game."
+notes = "The C declares no parameters and calls func_80013224 through an unprototyped alias, so the three registers of its own caller go through to the start (D, missing arguments); its only caller, core2's hand-written loader (core2/1EF0820, bt_rom::compression::load), sets them before the call. The inputs are those registers."
 
 [[function]]
 original = "func_8001334C"
@@ -189,7 +189,7 @@ stubs = [
   { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
   { callee = "osInvalDCache", args = ["u32", "u32"] },
 ]
-notes = "Waits while the counter, tested as signed, is above zero: 0 to 2 iterations here. No caller in the game."
+notes = "Waits while the counter, tested as signed, is above zero: 0 to 2 iterations here. Called by core2's hand-written loader (core2/1EF0820, bt_rom::compression::load)."
 
 [[function]]
 original = "func_800E8E70"
@@ -207,4 +207,4 @@ stubs = [
   { callee = "osRecvMesg", args = ["ptr", "u32", "i32"] },
   { callee = "osInvalDCache", args = ["u32", "u32"] },
 ]
-notes = "One transfer on the PI handle and queue of pool 0 (the main ones) or of any other pool (the second path), at priority 1, with no cut into blocks. The size is a pointer-typed parameter in the C that the body uses as a number. The port has one ROM, so pool disappears; the handle and queue it picks are logged and compared through func_80012F60/F6C/EE8/EF4, which run for real. No caller in the game."
+notes = "One transfer on the PI handle and queue of pool 0 (the main ones) or of any other pool (the second path), at priority 1, with no cut into blocks. The size is a pointer-typed parameter in the C that the body uses as a number. The port has one ROM, so pool disappears; the handle and queue it picks are logged and compared through func_80012F60/F6C/EE8/EF4, which run for real. Called by the instrument and wave cache of the same TU (func_800E8F8C, func_800E9340, func_800E93CC; bt_assets::sound, wave 2), at start through func_800E9574."
