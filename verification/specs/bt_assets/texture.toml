@@ -1,0 +1,327 @@
+# Harness specification for bt_assets::texture (docs/VERIFICATION.md §4): the
+# accessors of sprite and font assets, core2/1E88E90.c (9 of its 10
+# functions; func_800AF614 is bt_render::sprite) and core2/1E8A640.c.
+#
+# Which assets reach the functions (from the callers, R-7.3): the sprite
+# accessors take what the asset cache returns for a sprite id (func_800D674C,
+# core2/1EAF950.c), which is an asset of table type 0 (the cache's type 0 case
+# is the image entry with animation data); the font accessors take the texture
+# of a font (func_800D3524, core2/1EAC810.c), the assets of type 8 (the three
+# font assets). Every asset of those types runs (D1): the sweep is a few
+# thousand cases and takes seconds.
+#
+# The accessors are single loads, so the real assets alone would not reach the
+# sign and range edges of the header fields (the offsets and sizes of real
+# assets are small and positive). Each function therefore also runs on a
+# struct input of random bytes. Where the original returns an address into the
+# input (the offsets and entry functions), the struct's fields are bounded so
+# that the address lies inside the struct, which the harness normalises to
+# "object k at offset o"; for an asset the adapter adds the asset's guest
+# address.
+#
+# Verification kind: pure. The functions read their argument and nothing else
+# (no globals, no calls); this replaces the automatic "snapshot" (R-6.5).
+
+module = "bt_assets::texture"
+tu = "core2/1E88E90.c, core2/1E8A640.c"
+verification = "pure"
+callees = "function"
+cases = 500
+
+# Random header bytes of a sprite and of a font.
+[[layout]]
+name = "SpriteBytes"
+size = 0x60
+
+[[layout]]
+name = "FontBytes"
+size = 0x40
+
+# Headers whose offset fields point inside the struct.
+[[layout]]
+name = "SpriteOffsets"
+size = 0x60
+fields = [
+  { offset = 0x12, name = "segment_2_offset", type = "i16", range = [0.0, 95.0] },
+  { offset = 0x14, name = "segment_1_offset", type = "i32", range = [0.0, 95.0] },
+  { offset = 0x18, name = "display_list_offset", type = "i32", range = [0.0, 95.0] },
+]
+
+[[layout]]
+name = "FontOffsets"
+size = 0x40
+fields = [
+  { offset = 0x8, name = "data_base_offset", type = "i32", range = [0.0, 63.0] },
+]
+
+# ---------------------------------------------------------------------------
+# Sprites
+
+[[function]]
+original = "func_800AF5A0"
+rust = "SpriteHeader::frame_count"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "Frame count, the s16 at +0 (an implicit-int function: the value is sign-extended in v0). Every sprite asset."
+
+[[function]]
+original = "func_800AF5A0"
+rust = "SpriteHeader::frame_count"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "SpriteBytes*" },
+]
+notes = "Random bytes: the sign of the halfword."
+
+[[function]]
+original = "func_800AF5A8"
+rust = "SpriteHeader::format_flags"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "Format flags, the s16 at +2."
+
+[[function]]
+original = "func_800AF5A8"
+rust = "SpriteHeader::format_flags"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "SpriteBytes*" },
+]
+
+# The original returns garbage (a K&R function without a return statement);
+# its one caller ignores the value, so no `returns`: the outputs are compared.
+[[function]]
+original = "func_800AF5B0"
+rust = "SpriteHeader::icon_size"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "width", type = "i32[1]" },
+  { name = "height", type = "i32[1]" },
+]
+notes = "Width at +4 and height at +6, stored through the two pointers. The return value is not compared: the original has no return statement and the caller ignores it."
+
+[[function]]
+original = "func_800AF5B0"
+rust = "SpriteHeader::icon_size"
+inputs = [
+  { name = "sprite", type = "SpriteBytes*" },
+  { name = "width", type = "i32[1]" },
+  { name = "height", type = "i32[1]" },
+]
+
+[[function]]
+original = "func_800AF5C4"
+rust = "SpriteHeader::size_in_quarters"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "width", type = "i32[1]" },
+  { name = "height", type = "i32[1]" },
+]
+notes = "Width at +8 and height at +0xA. No caller in the game, so the assets are those of the other sprite accessors."
+
+[[function]]
+original = "func_800AF5C4"
+rust = "SpriteHeader::size_in_quarters"
+inputs = [
+  { name = "sprite", type = "SpriteBytes*" },
+  { name = "width", type = "i32[1]" },
+  { name = "height", type = "i32[1]" },
+]
+
+[[function]]
+original = "func_800AF5D8"
+rust = "SpriteHeader::segment_2_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The asset's address plus the s16 at +0x12; the port returns the offset, the adapter adds the address (a reference into the asset, or the raw address outside it)."
+
+[[function]]
+original = "func_800AF5D8"
+rust = "SpriteHeader::segment_2_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "SpriteOffsets*" },
+]
+
+[[function]]
+original = "func_800AF5E4"
+rust = "SpriteHeader::segment_1_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The asset's address plus the s32 at +0x14."
+
+[[function]]
+original = "func_800AF5E4"
+rust = "SpriteHeader::segment_1_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "SpriteOffsets*" },
+]
+
+[[function]]
+original = "func_800AF5F0"
+rust = "SpriteHeader::display_list_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The asset's address plus the s32 at +0x18."
+
+[[function]]
+original = "func_800AF5F0"
+rust = "SpriteHeader::display_list_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "SpriteOffsets*" },
+]
+
+# The frame index of the callers is below the frame count; "any" covers the
+# wrap of the 32-bit address arithmetic, the bounded entries stay inside the
+# input and are compared as references.
+[[function]]
+original = "func_800AF5FC"
+rust = "frame_entry_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "frame", type = "i32", range = [-4.0, 20.0], special = [0, 1, -1] },
+]
+notes = "The address of the 12-byte frame entry: asset address + 0x1C + 12 * frame (implicit int in the original)."
+
+[[function]]
+original = "func_800AF5FC"
+rust = "frame_entry_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "frame", type = "i32", range = "any", special = [0x2AAAAAAB, 0x7FFFFFFF, -2147483648, -715827883] },
+]
+notes = "Frame indices far outside the asset, with the 32-bit wrap of the address (the product overflows)."
+
+[[function]]
+original = "func_800AF5FC"
+rust = "frame_entry_offset"
+returns = "ptr"
+inputs = [
+  { name = "sprite", type = "SpriteOffsets*" },
+  { name = "frame", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+]
+
+[[function]]
+original = "func_800B0CFC"
+rust = "billboard_extent"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The larger of the s16 at +0xC and +0xE, at least 1."
+
+[[function]]
+original = "func_800B0CFC"
+rust = "billboard_extent"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "SpriteBytes*" },
+]
+notes = "Random bytes: both extents negative, equal, zero, in either order."
+
+[[function]]
+original = "func_800B0CFC"
+rust = "billboard_extent"
+returns = "i32"
+inputs = [
+  { name = "sprite", type = "i32", range = [0.0, 0.0], special = [0] },
+]
+notes = "The null sprite, which the cache returns for a sprite that is not loaded (func_800EC3E8 returns 0 for a marker without one): 1, without reading memory."
+
+# ---------------------------------------------------------------------------
+# Fonts
+
+[[function]]
+original = "func_800B0D50"
+rust = "FontHeader::first_field"
+returns = "i32"
+inputs = [
+  { name = "font", type = "asset", form = "inflated", select = { type = [8] } },
+]
+notes = "The s16 at +0. No caller in the game; the assets are the fonts of the other accessors."
+
+[[function]]
+original = "func_800B0D50"
+rust = "FontHeader::first_field"
+returns = "i32"
+inputs = [
+  { name = "font", type = "FontBytes*" },
+]
+
+[[function]]
+original = "func_800B0D58"
+rust = "FontHeader::format_flags"
+returns = "i32"
+inputs = [
+  { name = "font", type = "asset", form = "inflated", select = { type = [8] } },
+]
+notes = "Format flags, the s16 at +2."
+
+[[function]]
+original = "func_800B0D58"
+rust = "FontHeader::format_flags"
+returns = "i32"
+inputs = [
+  { name = "font", type = "FontBytes*" },
+]
+
+[[function]]
+original = "func_800B0D60"
+rust = "FontHeader::data_base_offset"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "asset", form = "inflated", select = { type = [8] } },
+]
+notes = "The asset's address plus the s32 at +8 (the original declares the result s32; it is an address)."
+
+[[function]]
+original = "func_800B0D60"
+rust = "FontHeader::data_base_offset"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "FontOffsets*" },
+]
+notes = "The address stays inside the struct, so it is compared as a reference."
+
+[[function]]
+original = "func_800B0D6C"
+rust = "glyph_entry_offset"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "asset", form = "inflated", select = { type = [8] } },
+  { name = "index", type = "i32", range = [-4.0, 200.0], special = [0, 1, -1] },
+]
+notes = "The address of the 8-byte glyph entry: asset address + 0xC + 8 * index."
+
+[[function]]
+original = "func_800B0D6C"
+rust = "glyph_entry_offset"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "asset", form = "inflated", select = { type = [8] } },
+  { name = "index", type = "i32", range = "any", special = [0x1FFFFFFF, 0x20000000, 0x7FFFFFFF, -2147483648] },
+]
+notes = "Indices far outside the asset, with the wrap of the 32-bit address (the product overflows)."
+
+[[function]]
+original = "func_800B0D6C"
+rust = "glyph_entry_offset"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "FontOffsets*" },
+  { name = "index", type = "i32", range = [0.0, 6.0], special = [0, 6] },
+]

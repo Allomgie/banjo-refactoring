@@ -1,0 +1,33 @@
+# Harness specification for bt_assets::anim (docs/VERIFICATION.md §4): the one
+# function of core2/1EBE020.c that belongs to the animation module, the getter
+# func_800E6A00 of the byte D_801275E0. The other functions of that TU are the
+# asset cache and the decompression (bt_assets::cache, bt_rom::compression).
+# A second file because the specification names one TU (anim.toml is
+# core2/1EB9940.c).
+#
+# The byte is a state word of a byte: every case sets it to a random value (the
+# generator draws special values a quarter of the time) and the port's
+# AnimationSettings holds the same value. Nothing in the decompiled C writes it
+# (R-7.3: there is no range to take from a writer), so all 256 values are drawn;
+# the callers only test it against zero. The getter returns it zero-extended.
+
+module = "bt_assets::anim"
+tu = "core2/1EBE020.c"
+# Reads one global and nothing else, so `snapshot` as the TU's auto-suggested kind
+# is right for this function (R-6.5): confirmed.
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+range = [0.0, 255.0]
+special = [0, 1, 2, 127, 128, 255]
+
+[[function]]
+original = "func_800E6A00"
+rust = "AnimationSettings::default_mode_flag"
+returns = "i32"
+notes = "Core2 users: anctrl_reset (flag set gives mode 2, else 0), core2/1EDED00.c; overlays gc/transitionDll.c, gc/zoombox.c, gl/spline/Dll.c, nc/pod/ucam.c. The byte is returned zero-extended, so a value of 128 or more stays positive."

@@ -16371,12 +16371,11 @@ summary = "Reader for a model section of vertex-id groups (records {s16 id, s16 
 confidence = "high"
 evidence = "Only caller overlays/gl/idmake.c (glidmake_entrypoint_2/3/5 call ep2 find-by-id, ep1 total count, ep0 run count to size the glid buffer). gl/idmake is used by core2/1EC6180 (mesh_group_animator) and core2/1EDED00, id/* and many ch actors (Q-5 mesh effects). No core callee."
 merge_with = ["overlays/gl/idmake.c", "core2/1E8BFE0.c"]
-rust_notes = "Parse once into `Vec<VertexGroup { id, indices: Vec<u16> }>` with a lookup by id; runs = contiguous ranges computed from the indices. ep3 (membership test) is unused by known callers."
+rust_notes = "Ported 2026-11-09 (w1) as bt_assets::model::vertex_groups::VertexGroups, parsed from the section: run_count (ep0), total_index_count (ep1), find_group (ep2, with the record's offset), contains_vertex (ep3, no caller). Report reports/porting/bt_assets/model.md."
 asm_only = []
 open_questions = "dbid_entrypoint_3 has no known caller."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::model::vertex_groups"
@@ -16504,12 +16503,11 @@ summary = "Accessors for the model skeleton section: bone count, skeleton scale 
 confidence = "high"
 evidence = "Callers: overlays/ba/translate.c, ch/digger/boss.c, ch/fishshootgame.c, ch/newfreezy.c, ch/skeletonexplode.c, su/baddie/skeleton.c. Callees only maths (func_800EE7F8 copy vec3, func_800EFD24 zero vec3, core2/1EC8070). Joint record = {f32 pos[3], s16 bone_id, s16 parent} (16 bytes)."
 merge_with = ["core2/1E8BFE0.c", "overlays/su/baddie/skeleton.c"]
-rust_notes = "Parse into `Skeleton { scale, joints: Vec<Joint { pos, id, parent }> }` with a lookup by id; return Option<Vec3> instead of zero + bool."
+rust_notes = "Ported 2026-11-09 (w1) as bt_assets::model::skeleton::Skeleton, parsed from the section: bone_count (ep0), scale (ep1), joint_position (ep2, Option instead of output + flag), has_bone (ep3, no caller), joint_bone_id (ep4; reads the joint's bone id, not its parent, see DECOMP_NOTES). Report reports/porting/bt_assets/model.md."
 asm_only = []
 open_questions = ""
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::model::skeleton"
@@ -16550,12 +16548,11 @@ summary = "Reader for the model 'vpl' section (offset table at +0x2C/+0x30 of re
 confidence = "medium"
 evidence = "Callers core2/1E97EF0.c (map_model -> world::scene: _dbvpl_entrypoint_0(..., 0) sets a layer mode 2) and overlays/vp/module.c (ep1). Callee func_800B2324 (vertex range of a model, 1E8A670), aligned8_memcpy. Vertex layout {s16 pos[3], u16 flags (0x8000 + 15-bit index), s16 uv[2], u8 rgba[4]}."
 merge_with = ["overlays/vp/module.c", "core2/1E97EF0.c"]
-rust_notes = "Lookup returns Option<&VplRecord>; the copier is a slice operation. It feeds the map-mesh effects (Q-5), so ep1 may move to world::mesh_fx with vp/module."
+rust_notes = "Ported 2026-11-09 (w1) as bt_assets::model::vpl: find_record (ep0) and copy_vertices_to_map (ep1, on a VertexList and a slice of N64Vertex). The oracle runs ep1 with aligned8_memcpy as a stub (the runner cannot run ld) and ep0 on synthetic models, since no model of the ROM has records. Report reports/porting/bt_assets/model.md."
 asm_only = []
-open_questions = "What 'vpl' stands for is unknown (vertex property list?). The split between data reader (assets) and the vertex copy (mesh fx) should be decided together with the vp/* overlays."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+open_questions = "What 'vpl' stands for is unknown (vertex property list?). No model of the ROM has vpl records (the count at +0x2C is 0, or the word is a section offset), so the feature may be unused in this ROM. The split between data reader (assets) and the vertex copy (mesh fx) should be decided together with the vp/* overlays."
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::model::vpl"
@@ -16573,12 +16570,11 @@ summary = "Model vertex-normal array helpers: index into the normal array (4 byt
 confidence = "high"
 evidence = "Caller overlays/gl/id.c (ep0). Callees func_800B2344 (vertex count, 1E8A670), func_800B27A0/func_800B2840 (model section accessors, core2/1E8BFE0 -> bt_assets::model), heap_alloc, aligned4_memcpy."
 merge_with = ["core2/1E8BFE0.c"]
-rust_notes = "Becomes `Vec<[i8;4]>` (or packed u32) cloned from the model; ep2 calls func_800B2840 without arguments (decomp artefact), check the asm for the real argument."
+rust_notes = "Ported 2026-11-09 (w1) as bt_assets::model::vertex_normals::VertexNormals: entry_offset (ep0), of_model (ep2, the owned copy), dropping the value is ep1. ep1 and ep2 have no caller. Report reports/porting/bt_assets/model.md."
 asm_only = []
 open_questions = ""
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::model::vertex_normals"
@@ -18357,13 +18353,12 @@ summary = "Block texture decompressor ('Rare texture compression'): decodes imag
 confidence = "high"
 evidence = "glrtc_entrypoint_0 reads a 3-byte header (format, tiles across, tiles down) and dispatches per tile; func_808002C8 interpolates channels with masks 0xF800/0x7C0/0x3E (RGBA5551) at 1/3 and 2/3; func_80800170 expands 2-bit indices into a 4x4 block. No caller in the decompiled C; the syscall trampoline _glrtc_entrypoint_0 exists (0x80088870 in syscall_symbol_addrs.us.txt)."
 merge_with = []
-rust_notes = "Pure function `decode(header, data) -> Image`; a good candidate for differential fuzzing (R-7.2). Could alternatively run once at asset import time."
+rust_notes = "bt_assets::texture::block_codec::decode(data, out). BlockFormat is the header byte. Verified against the original on constructed images: reports/porting/bt_assets/texture/block_codec.md."
 asm_only = []
-open_questions = "Who calls _glrtc_entrypoint_0? There is no C caller and no reference outside the syscall table, so it is either called from asm/data or dead in retail."
+open_questions = "Who calls _glrtc_entrypoint_0? There is no C caller and no reference outside the syscall table, so it is either called from asm/data or dead in retail. The port is tested on constructed images because no asset is known to use the format. Format 1 stores the first red endpoint as the alpha of every pixel (the original passes the red plane to the alpha write) instead of 255."
 asm_review_note = "func_80800474 (format 2: 4 channels with 5-bit endpoints and independent index planes) and func_808005B0 (per-channel 1/3-2/3 interpolation and 4x4 write into RGBA8888) are confirmed in place."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::texture::block_codec"

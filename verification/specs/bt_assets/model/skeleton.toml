@@ -1,0 +1,97 @@
+# Harness specification for bt_assets::model::skeleton (docs/VERIFICATION.md
+# §4): the accessors of the skeleton section, overlays/db/skeleton.c, over the
+# models of the developer's ROM (I9).
+#
+# What the oracle sees. Each case is the skeleton section of one real model
+# (the 445 models that have one), handed over from its first byte to the end of
+# the file, which is what the game's callers pass (the section pointer of
+# func_800B27E0). The port_tests asset source cuts the section and lists a model
+# several times where the function also takes an id, so that each listing draws
+# another id (ids from -2 to 64; the bones of a skeleton are small numbers).
+# The oracle reaches both outcomes of the lookups, found and missing.
+#
+# dbskeleton_entrypoint_4 reads the n-th joint without a bound. Its index
+# ranges are matched by the test's asset source: an entry with n in [0, k] runs
+# on the skeletons that have more than k joints (assumption A of the findings
+# report), so the original never reads past the joint list.
+#
+# `mutate` is not used: none of these functions has an error path.
+
+module = "bt_assets::model::skeleton"
+tu = "overlays/db/skeleton.c"
+overlay = "dbskeleton"
+# Pure functions of the section's bytes (R-6.5); the mapping suggested snapshot.
+verification = "pure"
+callees = "tu"
+cases = 0
+
+[[function]]
+original = "dbskeleton_entrypoint_0"
+rust = "Skeleton::bone_count"
+returns = "i32"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "dbskeleton_entrypoint_1"
+rust = "Skeleton::scale"
+returns = "f32"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The float at the start of the section, returned bit for bit."
+
+[[function]]
+original = "dbskeleton_entrypoint_2"
+rust = "Skeleton::joint_position"
+returns = "i32"
+# The vector copy and the vector clear run for real (they are ported in
+# bt_core::math::vec3).
+allow = ["func_800EE7F8", "func_800EFD24"]
+b10 = "the position array is an output: written, never read"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "bone_id", type = "i32", range = [-2.0, 64.0] },
+  { name = "out_pos", type = "f32[3]", range = "any" },
+]
+notes = "Found: the joint's position is copied and 1 returned. Missing: the output is zeroed and 0 returned."
+
+[[function]]
+original = "dbskeleton_entrypoint_3"
+rust = "Skeleton::has_bone"
+returns = "i32"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "bone_id", type = "i32", range = [-2.0, 64.0] },
+]
+notes = "No caller in the game (decomp dd255b2)."
+
+# The bone id of the n-th joint, for three ranges of n (the asset source keeps
+# the skeletons with more joints than the range's upper bound).
+[[function]]
+original = "dbskeleton_entrypoint_4"
+rust = "Skeleton::joint_bone_id"
+returns = "i16"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "n", type = "i32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "dbskeleton_entrypoint_4"
+rust = "Skeleton::joint_bone_id"
+returns = "i16"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "n", type = "i32", range = [0.0, 7.0] },
+]
+
+[[function]]
+original = "dbskeleton_entrypoint_4"
+rust = "Skeleton::joint_bone_id"
+returns = "i16"
+inputs = [
+  { name = "skeleton", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "n", type = "i32", range = [0.0, 40.0] },
+]

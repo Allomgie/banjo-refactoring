@@ -5909,7 +5909,7 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 [[type]]
 name = "N64Vertex"
-module = "bt_render::model"
+module = "bt_assets::model"
 kind = "struct"
 size = 0x10
 origin = ["src/overlays/ch/hot/waterpoolbits.c:HotWaterVertex1805"]
@@ -7983,3 +7983,691 @@ rust_type = "f32"
 meaning = "intensity at the point, multiplied by the intensity scale (func_800189A8 param_4)"
 confidence = "high"
 evidence = "core1/1E2F380.c func_800189A8; compared against the original in the runner"
+
+# bt_assets::texture (worker w2, wave 2): the headers of sprite and font assets,
+# and the block texture format byte. The decomp has no declaration for the asset
+# headers: the accessors read fixed offsets of an untyped pointer.
+
+[[type]]
+name = "SpriteHeader"
+module = "bt_assets::texture"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The header of a sprite asset (a cache entry of type 0), big-endian, read in place by the sprite accessors of core2/1E88E90.c: the frame count, the format flags, three size pairs, and the offsets of three data blocks the renderer binds before it draws a frame (RDP segments 2 and 1, and the display list the frame entries index). The frame directory of 12-byte entries follows at +0x1C. Read from the asset at run time (R-1.1); the port reads the whole header once."
+fields_note = "Only the fields the accessors read. The halfword at +0x10 and the frame entries are not read by this module (the frame loader is bt_render::sprite)."
+
+[[type.field]]
+offset = 0x0
+name = "frame_count"
+c_name = "sprite[0]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "number of frames"
+confidence = "high"
+evidence = "func_800AF5A0; its callers use it as the frame count of particle emitters, animated props and the zoom box"
+
+[[type.field]]
+offset = 0x2
+name = "format_flags"
+c_name = "sprite[1]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "pixel format flags, one bit per format (0x800 RGBA32, 0x400 RGBA16, 0x200 IA16, 4 CI8, 0x100 IA8, 0x40 I8, 1 CI4, 0x80 IA4, 0x20 I4)"
+confidence = "high"
+evidence = "func_800AF5A8; func_800AF614 tests the bits to choose the load commands"
+
+[[type.field]]
+offset = 0x4
+name = "icon_size"
+c_name = "sprite[2], sprite[3]"
+c_type = "s16, s16"
+rust_type = "(i16, i16)"
+meaning = "width and height that the text printer reads to size an inline icon; whether this is the sprite's or the frame's size is open"
+confidence = "medium"
+evidence = "func_800AF5B0, called by core2/1E8F430.c"
+
+[[type.field]]
+offset = 0x8
+name = "size_in_quarters"
+c_name = "unk8, unkA (ImageStruct)"
+c_type = "s16, s16"
+rust_type = "(i16, i16)"
+meaning = "width and height in units of four pixels"
+confidence = "medium"
+evidence = "func_800AF5C4 (no caller); core2/1EBB4F0.c multiplies the same two halfwords of the sprite by 4 for the width and height of a 2D sprite"
+
+[[type.field]]
+offset = 0xC
+name = "extent"
+c_name = "sprite[6], sprite[7]"
+c_type = "s16, s16"
+rust_type = "(i16, i16)"
+meaning = "two extents; the larger one (at least 1) is the billboard size the marker code halves into a radius"
+confidence = "medium"
+evidence = "func_800B0CFC, called by core2/1EC4CC0.c and overlays/gs/propprop.c"
+
+[[type.field]]
+offset = 0x12
+name = "segment_2_offset"
+c_name = "*(s16 *)(sprite + 0x12)"
+c_type = "s16"
+rust_type = "i16"
+meaning = "offset from the start of the asset of the data the renderer binds to RDP segment 2"
+confidence = "medium"
+evidence = "func_800AF5D8; core2/1EBB4F0.c passes the result to a segment move with offset 8 (segment 2)"
+
+[[type.field]]
+offset = 0x14
+name = "segment_1_offset"
+c_name = "*(s32 *)(sprite + 0x14)"
+c_type = "s32"
+rust_type = "i32"
+meaning = "offset from the start of the asset of the data the renderer binds to RDP segment 1"
+confidence = "medium"
+evidence = "func_800AF5E4; core2/1EBB4F0.c passes the result to a segment move with offset 4 (segment 1)"
+
+[[type.field]]
+offset = 0x18
+name = "display_list_offset"
+c_name = "*(s32 *)(sprite + 0x18)"
+c_type = "s32"
+rust_type = "i32"
+meaning = "offset from the start of the asset of the display list; a frame entry's third halfword indexes it in 8-byte commands"
+confidence = "medium"
+evidence = "func_800AF5F0; core2/1EBB4F0.c adds frame->unk_4 to it as a Gfx pointer and calls the display list"
+
+[[type]]
+name = "FontHeader"
+module = "bt_assets::texture"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The header of a font asset (a glyph sheet; the three font assets of the ROM have table type 8), big-endian, read in place by the accessors of core2/1E8A640.c. The glyph table of 8-byte entries (width, height, x, y, and the image offset) follows at +0xC. The text printers form a glyph's image address from the data base and the glyph's own offset."
+fields_note = "Only the fields the accessors read. The glyph entries are read by the text printers (bt_render::sprite), which use glyph_entry_offset."
+
+[[type.field]]
+offset = 0x0
+name = "first_field"
+c_name = "font[0]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "unconfirmed (probably the glyph count)"
+confidence = "low"
+evidence = "func_800B0D50, which has no caller"
+
+[[type.field]]
+offset = 0x2
+name = "format_flags"
+c_name = "font[1]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "pixel format flags, as in a sprite; the text printer loads a 16- or 256-colour palette when bits 0 or 2 are set"
+confidence = "medium"
+evidence = "func_800B0D58, called by core2/1E8F430.c and core2/1E91790.c"
+
+[[type.field]]
+offset = 0x8
+name = "data_base_offset"
+c_name = "*(s32 *)(font + 8)"
+c_type = "s32"
+rust_type = "i32"
+meaning = "offset from the start of the asset of the palette and image data; a glyph's image lies at this plus the glyph entry's own offset"
+confidence = "medium"
+evidence = "func_800B0D60; core2/1E8F430.c and core2/1E91790.c add it to the glyph's image offset and use it as the palette address"
+
+[[type]]
+name = "BlockFormat"
+module = "bt_assets::texture::block_codec"
+kind = "enum"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The format byte of a block-compressed texture (the first byte of its three-byte header): 0 is 16-bit RGBA 5551 pixels with one index plane, 1 is 32-bit pixels from RGBA 5551 endpoints with one index plane per colour channel, 2 is 32-bit pixels from endpoints of four 5-bit channels with one index plane per channel including alpha. Any other value decodes nothing. The values are the cases of the switch in glrtc_entrypoint_0."
+
+# bt_assets::sound (worker w3, wave 2). The audio cache of core2/1EC2350.c: the
+# block D_8012D690 that the decomp types through CacheE90D8, CacheState,
+# Struct800E9438 and local_type, with the instrument table header (D_80131CE0)
+# and entries (D_80131CF6) and the pool counters (D_80132558) inside it, and
+# the tables D_80132560 and D_80132650 behind it. TTInstrI and TTWaveI
+# (core1/1E411A0.c) are the callers' views of an instrument entry and of a
+# wave record.
+
+[[type]]
+name = "SoundBanks"
+module = "bt_assets::sound"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1EC2350.c:CacheE90D8", "src/core2/1EC2350.c:CacheState", "src/core2/1EC2350.c:Struct800E9438"]
+globals = ["src/core2/1EC2350.c:D_8012D690", "src/core2/1EC2350.c:D_80132560", "src/core2/1EC2350.c:D_80132650", "src/core2/1EC2350.c:D_80123510", "src/core2/1EC2350.c:D_80123524"]
+aliases = ["src/core2/1EC2350.c:local_type"]
+aliases_note = "The block D_8012D690 is 0x4ED0 bytes with the pool counters D_80132558 (a static of func_800E94E4 and the used_count of CacheState) at +0x4EC8. CacheE90D8, CacheState, Struct800E9438 and local_type are overlapping views of it. The first-wave table D_80132560 (120 halfwords) and the lookup table D_80132650 (940 pairs of bytes) are separate bss objects. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The instrument table and the wave-record cache of the sound engine: the instruments read from the ROM at start-up (count, 18-byte entries, first wave index per instrument), the 79 cache slots in two pools with reference count, last-use frame and the instrument and wave they hold, the lookup table from a flat wave index and a pool to a slot, and the pool counters. The port holds them as one owned value; the ROM and the frame counter are parameters of the methods."
+fields_note = "Block offsets: refcount +0x0 (79 bytes used of 80), last_used +0x50, slot instrument +0x190, slot wave +0x230, staging area +0x2D0 (not a field of the port), wave slots +0x3A8 (0xD8 bytes each, 79 used), table header +0x4650, instrument entries +0x4658, pool counters +0x4EC8."
+
+[[type.field]]
+offset = 0x4650
+name = "instrument_count"
+c_name = "inst_count"
+seen_as = ["src/core2/1EC2350.c:Struct800E9438.inst_count", "src/core2/1EC2350.c:D_80131CE0"]
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of instruments, the first halfword of the ROM table header; 119 on the supported ROM"
+confidence = "high"
+evidence = "func_800E93CC reads the header into D_80131CE0, which lies at +0x4650 of the block; func_800E9438 loops over it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4EC8
+name = "used_count"
+c_name = "used_count"
+seen_as = ["src/core2/1EC2350.c:CacheE90D8.used_count", "src/core2/1EC2350.c:CacheState.used_count", "src/core2/1EC2350.c:D_80132558"]
+c_type = "s32[2]"
+rust_type = "[i32; 2]"
+meaning = "per pool, the number of slots in use; func_800E94E4 clears it through its static D_80132558"
+confidence = "high"
+evidence = "D_80132558 = D_8012D690 + 0x4EC8 in the linker map; compared against the original in the runner"
+
+[[type]]
+name = "WaveRecord"
+module = "bt_assets::sound"
+kind = "struct"
+size = 0xD8
+origin = ["src/core1/1E411A0.c:TTWaveI"]
+source = "decomp"
+confidence = "medium"
+summary = "One wave record of the sound table in the ROM (unknown2, behind the instrument entries), 0xD8 bytes, big-endian. The cache reads it into a slot and turns the sample address at +0x18 (an offset into unknown3) into a cartridge address. The key map the sequence player searches lies at +0x10. Only the fields the cache reads have accessors; the rest is for bt_audio."
+fields_note = "TTWaveI covers the first 0xE bytes (three words and two bytes the sequence player reads); the fields at +0x18 (sample address) and +0x20, +0x24 (the words func_800E8F68 compares) are the cache's."
+
+[[type.field]]
+offset = 0x18
+name = "sample_address"
+c_name = "-"
+c_type = "u32"
+rust_type = "u32"
+meaning = "in the ROM an offset into the sample blob (unknown3); in the cache the cartridge address, offset plus unknown3_ROM_START"
+confidence = "high"
+evidence = "func_800E8F8C adds unknown3_ROM_START after copying the record; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "descriptor"
+c_name = "-"
+c_type = "s32[2]"
+rust_type = "-"
+meaning = "two words that func_800E8F68 compares; if they differ the function returns the address of the first. The mapping guesses a loop descriptor (start and end); open"
+confidence = "low"
+evidence = "func_800E8F68, which has no caller"
+
+[[type]]
+name = "Instrument"
+module = "bt_assets::sound"
+kind = "struct"
+size = 0x12
+origin = ["src/core1/1E411A0.c:TTInstrI"]
+source = "decomp"
+confidence = "medium"
+summary = "One instrument entry of the sound table in the ROM, 18 bytes, big-endian: the volume, pan and priority the sequence player copies into a channel, other channel defaults, and at +0xE the number of waves the instrument has. Accessors for the known fields; the rest stays bytes."
+fields_note = "TTInstrI covers the first 0xE bytes; the wave count at +0xE is read through D_80131CF6 in func_800E9054 and through a halfword cast in func_800E9438."
+
+[[type.field]]
+offset = 0xE
+name = "wave_count"
+c_name = "-"
+seen_as = ["src/core2/1EC2350.c:struct_func_80131CFC.unk_0"]
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of wave records of the instrument; the first wave index of the next instrument is this much higher"
+confidence = "high"
+evidence = "func_800E9438 sums it into the first-wave table; func_800E9054 returns it; compared against the original in the runner"
+
+[[type]]
+name = "WaveSlot"
+module = "bt_assets::sound"
+kind = "handle"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A slot of the wave cache (0 to 78): the pointer to a cached wave record that func_800E90D8 hands out and that func_800E9070 and func_800E90A4 take back. The original's value is the address D_8012D690 + 0x3A8 + slot * 0xD8; the port holds the index."
+
+[[type]]
+name = "Pool"
+module = "bt_assets::sound"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One of the two pools of the wave cache: 0 for the sound effects of the sound player (slots 47 to 78) and 1 for the instruments of the sequence player (slots 0 to 46). The original passes it as an s32 and indexes its per-pool arrays with it."
+
+# ---------------------------------------------------------------------------
+# bt_assets::anim (ported, wave 2 layer A, w4)
+#
+# The animation file (an asset of type 6, big-endian) and the owned state of
+# the byte D_801275E0. The TU-local views in src/core2/1EB9940.c are aliases:
+# StateE0170 is the file (the 8-byte header and the tracks), AnimTrack and
+# EntryE0170 are the same 4-byte track header. types_local.toml lists the
+# three as private to bt_assets::anim; they become aliases of Animation and
+# Track.
+
+[[type]]
+name = "Animation"
+module = "bt_assets::anim"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1EB9940.c:StateE0170"]
+source = "decomp"
+confidence = "high"
+summary = "An animation file (asset type 6; 1231 assets in the supported ROM): the first and last frame, the number of tracks, and the tracks one after the other. The original walks the file by pointer on every call; Rust parses it once into the frame range and a list of Track."
+fields_note = "File layout, big-endian: first frame s16 at +0, last frame s16 at +2, track count s16 at +4, an s16 at +6 that no ported function reads, the tracks from +8. The Rust Animation keeps the two frames and the tracks; the s16 at +6 and any bytes after the last track are not kept."
+
+[[type.field]]
+offset = 0x0
+name = "start_frame"
+c_name = "start"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the first frame"
+confidence = "high"
+evidence = "core2/1EB9940.c func_800E0414, func_800E0448; compared against the original over every animation asset"
+
+[[type.field]]
+offset = 0x2
+name = "end_frame"
+c_name = "end"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the last frame"
+confidence = "high"
+evidence = "core2/1EB9940.c func_800E0414, func_800E0440, func_800E046C; compared against the original over every animation asset"
+
+[[type.field]]
+offset = 0x4
+name = "tracks"
+c_name = "track_count"
+c_type = "s16"
+rust_type = "Vec<Track>"
+meaning = "the number of tracks; the Rust list has that many entries"
+confidence = "high"
+evidence = "core2/1EB9940.c func_800E0170, func_800E0464; compared against the original over every animation asset"
+
+[[type]]
+name = "Track"
+module = "bt_assets::anim"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1EB9940.c:EntryE0170"]
+aliases = ["src/core2/1EB9940.c:AnimTrack"]
+aliases_note = "AnimTrack and EntryE0170 are the same 4-byte header declared twice in the TU."
+source = "decomp"
+confidence = "high"
+summary = "The keyframes of one channel of one bone: a 4-byte header (a 12-bit bone number in the upper bits and a 4-bit channel code in the lower, then an s16 keyframe count) followed by that many 4-byte keyframes. The tracks of a bone follow each other. Rust keeps the bone, the code, the keyframes and the track's offset in the file, which is the address the original hands the keyframe evaluator (func_800E04C0)."
+
+[[type.field]]
+offset = 0x0
+bit_offset = 4
+bit_width = 12
+name = "bone"
+c_name = "id"
+c_type = "u16:12"
+rust_type = "u16"
+meaning = "the bone the track animates (1 to 108 in the ROM's assets)"
+confidence = "high"
+evidence = "core2/1EB9940.c func_800E0050, func_800E0170, func_800E02F8; compared against the original over every animation asset"
+
+[[type.field]]
+offset = 0x0
+bit_offset = 0
+bit_width = 4
+name = "code"
+c_name = "type"
+c_type = "u16:4"
+rust_type = "u8"
+meaning = "the channel code: 0 to 8 are rotation x y z, scale x y z, translation x y z; 9 to 15 write the channels 0 to 6 (131 tracks of the assets use them); func_800E02F8 collects the code 7, the y translation"
+confidence = "medium"
+evidence = "core2/1EB9940.c func_800E0050 (the subtraction of 9), func_800E02F8; compared against the original over every animation asset (131 tracks use the codes 9 to 15)"
+
+[[type.field]]
+offset = 0x2
+name = "keyframes"
+c_name = "n"
+c_type = "s16"
+rust_type = "Vec<Keyframe>"
+meaning = "the number of keyframes that follow the header"
+confidence = "high"
+evidence = "core2/1EB9940.c func_800E0050 (the step to the next track)"
+
+[[type]]
+name = "Keyframe"
+module = "bt_assets::anim"
+kind = "struct"
+size = 0x4
+origin = []
+source = "mapping-evidence"
+confidence = "medium"
+summary = "One 4-byte keyframe of a track: a halfword with the frame in the lower 14 bits and two flag bits above, and a signed halfword with the value. The layout is what the keyframe evaluator (hand-written assembly, core2/1EB9DB0) reads; the C of this unit only steps over the keyframes. What the flag bits and the value mean is for bt_render::animation."
+
+[[type]]
+name = "BoneTransform"
+module = "bt_assets::anim"
+kind = "struct"
+size = 0x24
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The nine floats of one bone's transform that the evaluation builds: rotation x y z (degrees), scale x y z, translation x y z, in the order of the channel codes 0 to 8. The defaults are no rotation, scale 1, no translation. The original keeps them in a local f32[9] (f32[12] in func_800E0170)."
+
+[[type]]
+name = "AnimationSettings"
+module = "bt_assets::anim"
+kind = "struct"
+size = 0x1
+origin = []
+globals = ["src/core2/1EBE020.c:D_801275E0"]
+source = "decomp"
+confidence = "low"
+summary = "The byte D_801275E0, read by func_800E6A00 and by six users (the animation controller's reset passes 2 instead of 0 as the mode of a new animation when it is set). Nothing in the decompiled C writes it. What it means is open (open question of core2/1EBE020.c). The overlay gl/dialog.c declares the same symbol as a struct with a pointer at +0x20 and an asset id at +0x24 (a decomp view, see DECOMP_NOTES)."
+
+# ---------------------------------------------------------------------------
+# bt_assets::model (worker w1, wave 2)
+#
+# The existing entry `N64Vertex` (module bt_render::model, aliases DbVplVertex
+# and others) needs one change that a fragment cannot make: its module becomes
+# `bt_assets::model`. The type is the vertex of a model's vertex list; the Rust
+# type `bt_assets::model::N64Vertex` lives in the asset crate because bt_render
+# depends on bt_assets (R-3.2) and the vertex lists are asset content. Its
+# fields in Rust: `position: [i16; 3]`, `flags: u16` (15-bit vertex index and a
+# flag in the top bit), `texture: [i16; 2]`, `color: [u8; 4]`.
+
+[[type]]
+name = "Model"
+module = "bt_assets::model"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One inflated model asset (asset type 0): a header of offsets at the start of the file, then the sections the offsets lead to. A section is reached by adding its offset to the address of the file; an offset of 0 means the model has no such section. The port keeps the file's bytes and returns offsets (`Model::section_offset`, `unchecked_section_offset`), never pointers. 1145 models in the supported ROM."
+fields_note = "The header words the accessors of core2/1E8BFE0.c read: a halfword at +0x08 (the offset of the texture section, a signed offset added without a test, passed to the dbtex overlay), a halfword at +0x0A (no caller), the section offsets from +0x0C to +0x40 (one word each), and a float at +0x48 (no caller). The port names a section only where the game's use shows what it is; the others are named by their header offset."
+
+[[type.field]]
+offset = 0x08
+name = "texture_section_offset"
+c_name = "-"
+c_type = "s16"
+rust_type = "i32"
+meaning = "signed offset of the texture section from the start of the file, added without a test for 0"
+confidence = "medium"
+evidence = "core2/1E8BFE0.c func_800B27FC; gc/mapDll passes the result to _dbtex_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "section_0c"
+c_name = "-"
+c_type = "s32"
+rust_type = "u32"
+meaning = "offset of a section whose use is not known; added without a test for 0 (func_800B2714, no caller)"
+confidence = "low"
+evidence = "core2/1E8BFE0.c func_800B2714; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "vertex_list"
+c_name = "-"
+c_type = "s32"
+rust_type = "u32"
+meaning = "offset of the vertex list (VertexList); added without a test for 0, every model of the ROM has one"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B2840; its result is passed to the vertex-list functions of core2/1E8A670.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "section_14"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of a section whose use is not known (func_800B2824; its C parameter is an Actor *), 0 if absent"
+confidence = "low"
+evidence = "core2/1E8BFE0.c func_800B2824; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "skeleton"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the skeleton section (Skeleton), 0 if absent (445 models)"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B27E0; its result is the argument of every dbskeleton entry point; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "collision"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the collision list, 0 if absent"
+confidence = "medium"
+evidence = "core2/1E8BFE0.c func_800B2720; used by gc/water and core2/1EC3810.c next to the collision calls"
+
+[[type.field]]
+offset = 0x20
+name = "section_20"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of a section whose use is not known (func_800B284C; gc/mapDll reads it for a map model), 0 if absent"
+confidence = "low"
+evidence = "core2/1E8BFE0.c func_800B284C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "vertex_groups"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the vertex-group section (VertexGroups), 0 if absent (187 models)"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B274C; the argument of dbid_entrypoint_2 in gl/idmake; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+name = "lights"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the light data of a map model, 0 if absent"
+confidence = "medium"
+evidence = "core2/1E8BFE0.c func_800B27BC; gc/mapDll passes it to the dblight and rtlight overlays"
+
+[[type.field]]
+offset = 0x38
+name = "vertex_normals"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the vertex normals (VertexNormals), 0 if absent (320 models)"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B27A0; copied by dbvtxnormal_entrypoint_2; compared against the original in the runner"
+
+[[type]]
+name = "VertexList"
+module = "bt_assets::model"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A model's vertex list, parsed from the file: a 0x18-byte header (the bounds as two corners of three halfwords, a centre of three halfwords, two radii, and a count word that holds twice the vertex count), then the vertices (N64Vertex, 16 bytes each). The clone of func_800B2400 is a copy of the parsed value; the byte image (`to_bytes`) is what the original's clone holds."
+fields_note = "Every byte of the header is covered by a field."
+
+[[type.field]]
+offset = 0x00
+name = "bounds_min"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the smaller corner of the bounds (func_800B2198, func_800B21CC)"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B2198, func_800B21CC, func_800B2248; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x06
+name = "bounds_max"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the larger corner of the bounds"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B2198, func_800B21CC, func_800B2248; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "center"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the centre of the bounding sphere (func_800B237C)"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B237C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "radius"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the radius around the centre (func_800B237C)"
+confidence = "medium"
+evidence = "core2/1E8A670.c func_800B237C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "draw_radius"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the radius the game culls the model with and scales for sphere tests (func_800B2354, returned as a float)"
+confidence = "medium"
+evidence = "core2/1E8A670.c func_800B2354; callers in core2/1E91790.c (draw.radius), 1E7F6A0.c and 1EC3810.c (times a scale); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x16
+name = "count_word"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "twice the vertex count; the low bit is kept as read"
+confidence = "high"
+evidence = "core2/1E8A670.c func_800B2324, func_800B2344, func_800B2400; compared against the original in the runner"
+
+[[type]]
+name = "Skeleton"
+module = "bt_assets::model::skeleton"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/db/skeleton.c:DbSkeleton"]
+aliases = ["src/overlays/db/skeleton.c:SkHdr"]
+aliases_note = "SkHdr has the same header (count at +4, 16-byte entries from +8) and names the bone id of an entry."
+source = "decomp"
+confidence = "high"
+summary = "A model's skeleton section, parsed: a float scale at +0, a signed joint count at +4, a halfword nothing reads, and the joints from +8 (Joint, 16 bytes each). A negative count has no joints."
+
+[[type.field]]
+offset = 0x00
+name = "scale"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the skeleton's scale"
+confidence = "high"
+evidence = "overlays/db/skeleton.c dbskeleton_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x04
+name = "joint_count"
+c_name = "joint_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of joints, signed; also the bone count"
+confidence = "high"
+evidence = "overlays/db/skeleton.c dbskeleton_entrypoint_0, _2, _3; compared against the original in the runner"
+
+[[type]]
+name = "Joint"
+module = "bt_assets::model::skeleton"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/db/skeleton.c:DbSkeletonJoint"]
+aliases = ["src/overlays/db/skeleton.c:SkEnt"]
+aliases_note = "SkEnt is the same 16 bytes with only the bone id at +0xC named. The classification in types_local.toml puts DbSkeletonJoint in a shared group of four TUs; the other members are not joints."
+source = "decomp"
+confidence = "high"
+summary = "One joint of a skeleton: a position of three floats, the id of the bone, and the bone id of the parent joint."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "[f32; 3]"
+meaning = "the joint's position"
+confidence = "high"
+evidence = "overlays/db/skeleton.c dbskeleton_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "bone_id"
+c_name = "bone_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the id of the bone; the lookups compare with it, and dbskeleton_entrypoint_4 returns it for joint n"
+confidence = "high"
+evidence = "overlays/db/skeleton.c dbskeleton_entrypoint_2, _3, _4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0E
+name = "parent"
+c_name = "parent"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the bone id of the parent joint; nothing in the TU reads it"
+confidence = "medium"
+evidence = "overlays/db/skeleton.c DbSkeletonJoint"
+
+[[type]]
+name = "VertexGroup"
+module = "bt_assets::model::vertex_groups"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/db/id.c:DbIdRecord"]
+source = "decomp"
+confidence = "high"
+summary = "One record of the vertex-group section: a signed id, a signed index count and that many signed vertex indices (halfwords). The port also keeps the byte offset of the record in the section, which the original returns as the record's address."
+
+[[type]]
+name = "VertexGroups"
+module = "bt_assets::model::vertex_groups"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A model's vertex-group section, parsed: a signed halfword that counts the groups, then the records (VertexGroup) one after the other."
+
+[[type]]
+name = "VertexNormals"
+module = "bt_assets::model::vertex_normals"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model's vertex normals: four bytes per vertex, in the order of the vertex list. The owned copy that dbvtxnormal_entrypoint_2 makes is this value; the free is dropping it. The meaning of the four bytes is for the render wave."

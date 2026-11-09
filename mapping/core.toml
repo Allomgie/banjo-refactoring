@@ -2924,11 +2924,10 @@ summary = "Sprite asset accessors (frame count, format flags, sizes, offsets to 
 confidence = "high"
 evidence = "Format flag constants 0x800 RGBA32, 0x400 RGBA16, 0x200 IA16, 4 CI8, 0x100 IA8, 0x40 I8, 1 CI4, 0x80 IA4, 0x20 I4 tested on sprite+2 (same as BK sprite formats); raw G_SETTIMG (0xFD), G_SETTILE (0xF5), G_LOADBLOCK (0xF3), G_SETTILESIZE (0xF2), G_LOADTLUT (0xF0) words. func_800AF5A0 (frame count) feeds the particle emitter's sprite frame count in 1E93440.c; func_800AF5A8 format flags & 0xB00 test in 1E993C0.c; func_800AF5B0 gives width/height for inline icons in the text printer (1E8F430.c); func_800AF614 is called from 1E91790.c; func_800B0CFC radius in 1EC4CC0.c."
 merge_with = ["core2/1E8A640.c"]
-rust_notes = "Accessors become a parsed Sprite { format, frames: Vec<Frame> } with big-endian decoding. func_800AF614 emits N64 GBI words; in the port either keep emitting GBI for the gfx backend or replace with a 'bind texture(frame)' command and decode the texel formats on the CPU once. Mask/shift log2 computation and the CI4-uses-RGBA-format quirk only matter for GBI emulation."
-open_questions = "func_800AF5B0 (reads +4/+6) and func_800AF5C4 (reads +8/+0xA) both return a width/height pair; which is frame vs. sprite size is unconfirmed."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Accessors are SpriteHeader (parsed once from the asset bytes) and its methods; the four functions that return an address into the asset return the offset from the asset start (frame_entry_offset, segment_2_offset, segment_1_offset, display_list_offset). func_800B0CFC is billboard_extent(Option<&SpriteHeader>). Ported and verified against the original: reports/porting/bt_assets/texture.md. func_800AF614 (bt_render::sprite) is still to do."
+open_questions = "func_800AF5B0 (reads +4/+6) and func_800AF5C4 (reads +8/+0xA) both return a width/height pair; which is frame vs. sprite size is unconfirmed. In the callers +8/+0xA are in units of four pixels (the sprite renderer multiplies them by 4); +4/+6 are what the text printer uses for inline icons. The three offsets +0x12 (s16), +0x14 and +0x18 (s32) are the bases the renderer binds to RDP segment 2, segment 1 and the display list that the frame entries index (core2/1EBB4F0.c); the sign of the three 32-bit offsets is not seen by the oracle (reports/porting/bt_assets/texture.md)."
+status = "in_progress"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::texture"
@@ -2939,6 +2938,10 @@ what = "sprite header/frame directory accessors"
 module = "bt_render::sprite"
 functions = ["func_800AF614"]
 what = "build texture-load display list for one sprite frame (hand-expanded gDPLoadMultiBlock / gDPLoadTLUT)"
+
+[[tu.verify_override]]
+function = "func_800AF614"
+verification = "command_list"
 
 [[tu]]
 path = "core2/1E8A640.c"
@@ -2951,11 +2954,10 @@ summary = "Accessors for a font/glyph-sheet texture asset: two header s16s (the 
 confidence = "medium"
 evidence = "Used by the text printers in 1E8F430.c (func_800B5C10: font from func_800D3524, glyph = func_800B0D6C(font, index), image address = glyph+4 offset + func_800B0D60(font); func_800B71F4: format = func_800B0D58, palette = func_800B0D60, TLUT pal16/pal256 when format & 5) and 1E91790.c; 1EAC810.c is the font manager."
 merge_with = ["core2/1E88E90.c", "core2/1EAC810.c"]
-rust_notes = "Pure byte-offset accessors; replace with a parsed Font { format, palette, glyphs: Vec<Glyph> } read from ROM data."
-open_questions = "Meaning of the first header s16 (func_800B0D50, likely glyph count) is unconfirmed; no decompiled caller."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "FontHeader (parsed once from the asset bytes) and glyph_entry_offset; func_800B0D60 and func_800B0D6C return offsets from the asset start. Verified against the original: reports/porting/bt_assets/texture.md."
+open_questions = "Meaning of the first header s16 (func_800B0D50, FontHeader::first_field) is unconfirmed (probably the glyph count); it has no caller."
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::texture"
@@ -2973,9 +2975,9 @@ summary = "Two unrelated model-data units. (1) Model hitbox volumes (BK model un
 confidence = "medium"
 evidence = "Hitbox tests: per-entry hit id (u8, minus one) masked by a caller bitmask, bone index used via func_800ADE2C (anim matrix list) and func_80019AA0 into D_80127EA0; result normal forced to (0,1,0); last sphere index stored in D_80127EE0. Vertex list: func_800B2190 returns +0x18 (used by 1E83B90.c collision as the vertex array), count = u16 at +0x16 >> 1, clone size = count*16+0x18, colors at vertex+0xC modified then osWritebackDCache. Callers: model renderer 1E6B900.c, 1EDCA30.c, overlays/db/vtxnormal.c (func_800B2344)."
 merge_with = ["core2/1E8BFE0.c"]
-rust_notes = "Hitbox volumes: parse into enum Hitbox { Box, Cylinder, Sphere } with optional bone; tests take an explicit Mat4 instead of using the mlmtx stack (func_80019CD4/mlMtxPop) and the D_80127EA0/D_80127EE0 globals. Vertex lists: Vec<Vertex>; osWritebackDCache disappears; the in-place tint mutates GPU vertex data, which in the port should be a per-instance color buffer. func_800B2354 is a mis-decompiled u16->f32 accessor."
-open_questions = "No decompiled caller of the hitbox functions in this checkout (likely undecompiled actor overlays); which model header offset (+0x14 via func_800B2824 or +0x20 via func_800B284C) points to this list is not confirmed."
-status = "planned"
+rust_notes = "Hitbox volumes: parse into enum Hitbox { Box, Cylinder, Sphere } with optional bone; tests take an explicit Mat4 instead of using the mlmtx stack (func_80019CD4/mlMtxPop) and the D_80127EA0/D_80127EE0 globals. Vertex lists: ported 2026-11-09 (w1) as bt_assets::model::VertexList, parsed from the bytes of the list (header and Vec<Vertex>); the clone func_800B2400 is VertexList::clone / to_bytes (the side argument of heap_alloc_sided is dropped, D-20), the free func_800B23E0 is Drop. func_800B2354 returns a float in $f0 (the C declares an unsigned short); func_800B2248 is done in integers (exact). The tint functions are bt_render::model. Report reports/porting/bt_assets/model.md."
+open_questions = "No decompiled caller of the hitbox functions in this checkout (likely undecompiled actor overlays); which model header offset (+0x14 via func_800B2824 or +0x20 via func_800B284C) points to this list is not confirmed. func_800B2354 is the model's draw radius (the callers use it as D_80127128.draw.radius and to scale a sphere test); the second radius of func_800B237C at +0x12 has no named use."
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2999,6 +3001,46 @@ module = "none::replaced_by_std"
 functions = ["func_800B26C8"]
 what = "defrag wrapper"
 
+[[tu.verify_override]]
+function = "func_800B2190"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B2198"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B21CC"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B2248"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B2324"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B2344"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B2354"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B237C"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B23E0"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800B2400"
+verification = "pure"
+
 [[tu]]
 path = "core2/1E8BFE0.c"
 segment = "core2"
@@ -3010,11 +3052,10 @@ summary = "Accessors for the model binary header: each returns model base + sect
 confidence = "high"
 evidence = "Pattern 'return off ? base+off : 0' over header offsets; func_800B2840 (+0x10) result is passed to vertex-list functions (func_800B237C in 1EC4CC0.c, overlays/db/vtxnormal.c); func_800B2720 (+0x1C) used by overlays/gc/water.c and 1EC3810.c next to collision calls; func_800B27A0 (+0x38) copied by db/vtxnormal.c and used by the map model code 1E97EF0.c. Called from many renderers and overlays (ba/ckpack, ba/translate)."
 merge_with = ["core2/1E8A670.c"]
-rust_notes = "Replace with a parsed ModelFile struct with Option<Section> fields decoded once from big-endian ROM bytes; no raw pointer arithmetic."
-open_questions = "Section names for most offsets (+0x14, +0x18, +0x24..+0x40) are not confirmed in this code."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Ported 2026-11-09 (w1) as bt_assets::model::Model: the twelve zero-checked accessors are one method, Model::section_offset(Section); func_800B2840 and func_800B2714 are unchecked_section_offset; func_800B27FC is texture_section_offset (the s16 at +8 goes to the dbtex overlay); func_800B270C and func_800B27D8 are header_halfword_0a and header_float_48 (no caller). Sections return offsets, not pointers. Report reports/porting/bt_assets/model.md."
+open_questions = "Section names: the roles of the sections at +0x0C, +0x14, +0x20, +0x28, +0x2C, +0x34, +0x3C and +0x40 are not known (the port names them by header offset, Section::AtOffset14 and so on), nor are the halfword at +0x0A and the float at +0x48. +0x30 is the light data of a map (gc/mapDll), +0x2C is read as an offset by func_800B2808 and as a count by dbvpl_entrypoint_0."
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::model"
@@ -4582,11 +4623,10 @@ summary = "Animation file evaluation (BK animbin equivalent): maps normalized ti
 confidence = "high"
 evidence = "Header s16 start (+0), end (+2), track count (+4), tracks from +8 with {u16 id:12,type:4; s16 n} and n keyframes of 4 bytes; channel index type (>=9 -> -9) into [rx,ry,rz,sx,sy,sz,tx,ty,tz] with defaults 0/1/0; func_800E0170 is called by 1E64F00 with the anim asset from func_800D674C and a bone pose from func_8008BD1C, storing via func_800E084C. Keyframe interpolation func_800E04C0 and store func_800E084C are in the handwritten-asm segment 1EB9DB0 (splat 'hasm')."
 merge_with = ["core2/1EB93C0.c"]
-rust_notes = "Parse anim file into typed tracks once at load instead of walking variable-length records each frame. Hand-written asm functions func_800E04C0/func_800E084C (segment 0x1EB9DB0) must be reimplemented from the assembly. func_800E04AC is an empty stub."
-open_questions = "func_800E02F8 collects only channel 7 tracks for a bone range - purpose unclear (maybe Y-translation for root motion)."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Ported in bt_assets::anim (2026-11-09): Animation::parse reads the file once into the frame range and a list of Track (bone, channel code, keyframes, offset in the file); the ten functions are methods (bone_transform = func_800E0050, write_pose = func_800E0170, translation_y_values = func_800E02F8, frame_at = func_800E0414, end_frame/start_frame/frame_count/track_count/normalized_time_of_frame = func_800E0440/0448/0450/0464/046C) and unused_hook = func_800E04AC. The two hand-written callees of core2/1EB9DB0 (func_800E04C0, the keyframe evaluator, and func_800E084C, the pose store; both bt_render::animation, a later wave) are the traits KeyframeEvaluator and BonePose; the oracle test stubs the first and runs the second for real with a test double in the adapter. Verified (reports/porting/bt_assets/anim.md) over all 1231 animation assets (type 6)."
+open_questions = "func_800E02F8 collects only the y translation tracks (channel code 7) of a bone range for the lake monster; what it is for is unclear. The flag byte at +0x1E that the controller passes as use_span, and the timer's range, come from the controller (core2/1E64F00.c, anctrl.c)."
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_assets::anim"
@@ -4705,8 +4745,8 @@ summary = "ROM asset decompression. (a) An incremental 'streaming' loader with 4
 confidence = "high"
 evidence = "Classic inflate.c structure: the length/distance base tables D_80123204/D_80123244/D_80123264/D_801232A0, the code-length order table D_801231F0, the mask table D_801232C0, fixed-Huffman lengths 8/9/7/8 for 288 codes and 30 distance codes of 5 bits, 19 code-length codes, and the 257+HLIT/1+HDIST/4+HCLEN fields. Input is refilled through func_8001311C(buffer, rom) in 0x1800 steps. func_800E488C: states 1 (alloc 0x2800 Huffman pool, 0x1800 input, output size = header>>16<<4), 2 (block type), 3 (budgeted decode, limit 0x9C4), 4 (final -> free and writeback the dcache). core2/1EAED30.c (asset cache) calls func_800E4AF0/func_800E4BF4 first (finish the stream if the asset is being streamed), otherwise func_800E6950. 1E6B900 drives func_800E488C. overlays/db/tex.c also uses func_800E6950. func_800E6A00 is used only by core2/anctrl.c (anctrl_reset: func_8008B2E8(ctrl, func_800E6A00() ? 2 : 0)) and 1EDED00."
 merge_with = []
-rust_notes = "The decoder (7 functions) is ported as bt_rom::compression::Stream (2026-11-09): one method per primitive the cache's state machine calls, the code budget a parameter of decode_step, the 0x1800-byte chunk reads kept; no checks in the original, the port keeps core1's (DEVIATIONS). The slots and the state machine (bt_assets::cache) and func_800E6A00 (bt_assets::anim) are still to port; func_800E6950 calls the hand-written loader 1EF0820 (bt_rom::compression::load)."
-open_questions = "Nothing in this C writes D_801275E0 (func_800E6A00), so what the flag means (PAL? reduced framerate? anim interpolation mode?) is unknown. It may belong to bt_core::time or the session settings instead. What the 0x40 block D_8012D570 is for is also unknown."
+rust_notes = "The decoder (7 functions) is ported as bt_rom::compression::Stream (2026-11-09): one method per primitive the cache's state machine calls, the code budget a parameter of decode_step, the 0x1800-byte chunk reads kept; no checks in the original, the port keeps core1's (DEVIATIONS). func_800E6A00 is bt_assets::anim::AnimationSettings::default_mode_flag (2026-11-09, verified in anim_settings.toml): an owned struct holding the byte D_801275E0. The slots and the state machine (bt_assets::cache) are still to port; func_800E6950 calls the hand-written loader 1EF0820 (bt_rom::compression::load)."
+open_questions = "Nothing in this C writes D_801275E0 (func_800E6A00), so what the flag means (PAL? reduced framerate? anim interpolation mode?) is unknown; six users read it (core2/anctrl.c, core2/1EDED00.c, overlays gc/transitionDll.c, gc/zoombox.c, gl/spline/Dll.c, nc/pod/ucam.c). overlays/gl/dialog.c declares the same symbol as a struct with a pointer at +0x20 (DECOMP_NOTES), so the byte may be the first byte of a larger block. It may belong to bt_core::time or the session settings instead. What the 0x40 block D_8012D570 is for is also unknown."
 status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
@@ -4889,11 +4929,10 @@ summary = "Two unrelated parts. (1) A sprite-frame animator: a freelist of 0x50-
 confidence = "high"
 evidence = "Animator: func_800E8B74 gets the frame count from the first s16 of func_800D674C(id), the sprite/ImageStruct asset getter in 1EAF950. gc/newpause.c creates animators for sprites 0xB59/0xB57 (ShowBButton, JoystickIndicator), sets keys with func_800E8D5C and reads func_800E8C58. func_800E8A68 is called from the world update func_800EA170 (1EC3810) with dt from func_800D8FF8. Audio part: core1/1E411A0.c types the results of func_800E93AC and func_800E9300 as TTInstrI* and TTWaveI*. core1/1E36640.c uses pool 0 (func_800E9320) with refcount inc/dec (func_800E9070/func_800E90A4). Boot (core1/1E2E730) calls func_800E9574. Eviction func_800E96B0 runs with an age of 200 frames. ROM symbols unknown2_ROM_START (0x1A14580) and unknown3_ROM_START (0x1A46560) come from baserom.us.yaml."
 merge_with = []
-rust_notes = "Split into two Rust modules. The animator freelist becomes a slotmap of SpriteAnim. The audio cache exists only because RAM is small: in Rust, parse the whole instrument/wave table from the user's ROM at startup (bt_assets::sound) and keep it resident. The LRU/refcount/DMA logic and the 2 DMA channels (func_80012EE8/EF4/F60/F6C message queues) disappear; the ROM-pointer relocation (+unknown3_ROM_START) becomes offsets into the sample blob. The globals D_8012D690 (a big cache struct accessed through 3 overlapping typedefs), D_80132560 and D_80132650 must become typed fields. func_800E8A60 is an empty function."
-open_questions = "Whether the two pools (param 0/1) are sfx vs music/sequence instruments. What func_800E8F68 is for (it returns &rec[8] if rec[9]!=rec[8]; it has no decompiled callers, so it may be a loop-point check for a wave record). Whether func_800E8A60 is a real (empty) init hook or a leftover."
+rust_notes = "Split into two Rust modules. The animator freelist becomes a slotmap of SpriteAnim (bt_render::sprite, not yet ported). The audio part is ported as bt_assets::sound::SoundBanks (D-23: what the game can see is kept): the instrument table (header, 119 entries on the supported ROM, first-wave index per instrument) is read at start-up; the wave-record cache keeps its two pools, refcounts, frame ages and lookup table, because a full pool hands out another wave than the one asked for. Not kept: the PI handles and DMA queues (pool argument of func_800E8E70), the staging area D_8012D960 and the 0x12-byte heap block of func_800E9438 (reads go straight to the slot, D-20). The ROM pointer relocation (+unknown3_ROM_START) is kept as a wrapping add on the sample address of the record. D_8012D690 (the block the decomp types through three views) is the fields of SoundBanks; the instrument table header (D_80131CE0), entries (D_80131CF6) and the pool counters (D_80132558) lie inside that block. func_800E9300 and func_800E9320 return the wave record pointer (a WaveSlot) although declared void. func_800E8A60 is an empty function (bt_render::sprite)."
+open_questions = "Whether the two pools (param 0/1) are sfx vs music/sequence instruments: the callers say pool 0 serves the sound player's sound effects (core1/1E36640.c via func_800E9320) and pool 1 the sequence player's instrument waves (core1/1E411A0.c via func_800E9300); the port names them SoundEffects and Sequences. What func_800E8F68 is for (it has no caller anywhere; it returns the offset 0x20 of a wave record if its words 8 and 9 differ). Whether the pool limits (D_80123514, D_8012351C: the end and first slot of each pool, initialised data of the TU) may be named constants of the port (R-4.11) or must be read as ROM content (R-1.10). Whether func_800E90D8 returning the first slot of a full pool, whatever it holds, ever happens in play (category G, unknown). Whether func_800E8A60 is a real (empty) init hook or a leftover (bt_render::sprite)."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::sprite"

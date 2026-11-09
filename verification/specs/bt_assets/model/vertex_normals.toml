@@ -1,0 +1,59 @@
+# Harness specification for bt_assets::model::vertex_normals
+# (docs/VERIFICATION.md §4): overlays/db/vtxnormal.c, over the models of the
+# developer's ROM (I9).
+#
+# What the oracle sees.
+# - dbvtxnormal_entrypoint_0 is address arithmetic on two integers; no asset.
+# - dbvtxnormal_entrypoint_1 is heap_free of its argument. The runner serves
+#   the free (I11) and records it; the argument is any word, as the free only
+#   records the block.
+# - dbvtxnormal_entrypoint_2 copies the normals of a model: one case per model
+#   that has both a vertex list and a normal section (320 models; the game's
+#   `gl/id` overlay uses a model's normals only when it has them). It calls
+#   func_800B2840, func_800B2344 and func_800B27A0 of core2 (allowed, they run
+#   for real), heap_alloc (served: a fresh zeroed block, compared by its bytes
+#   at the end of the call) and aligned4_memcpy (allowed).
+#
+# `mutate` is not used: none of these functions has an error path.
+
+module = "bt_assets::model::vertex_normals"
+tu = "overlays/db/vtxnormal.c"
+overlay = "dbvtxnormal"
+# Pure functions of the model's bytes (R-6.5); the mapping suggested snapshot.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[function]]
+original = "dbvtxnormal_entrypoint_0"
+rust = "VertexNormals::entry_offset"
+returns = "i32"
+inputs = [
+  { name = "normals", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "index", type = "i32", range = "any", special = [0, 1, -1, 2147483647, -2147483648, 1073741824] },
+]
+notes = "The address of entry `index`: the base plus four times the index, in 32 bits."
+
+[[function]]
+original = "dbvtxnormal_entrypoint_1"
+rust = "VertexNormals::drop"
+inputs = [
+  { name = "normals", type = "u32", range = "any", special = [0] },
+]
+notes = "No caller in the game (decomp dd255b2). heap_free of the argument."
+
+[[function]]
+original = "dbvtxnormal_entrypoint_2"
+rust = "VertexNormals::of_model"
+returns = "ptr"
+allow = ["func_800B2840", "func_800B2344", "func_800B27A0", "aligned4_memcpy"]
+budget = 2_000_000
+budget_per_byte = 30
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "No caller in the game (decomp dd255b2). Returns the new block. The C calls func_800B2840 without an argument; the code passes the model (category D)."

@@ -1,0 +1,77 @@
+# Harness specification for bt_assets::texture::block_codec (docs/VERIFICATION.md
+# §4): the block texture decoder of the glrtc overlay, overlays/gl/rtc.c.
+#
+# No asset input. The decoder has no caller in the game (nothing in the decomp
+# calls _glrtc_entrypoint_0), and none of the ROM's assets is known to be
+# stored in this format, so there are no assets to run it on. It decodes bytes
+# without any check, though, so a constructed image reaches all of it: the
+# header is bounded (format 0 to 2, at most 3 tiles each way, so the image fits
+# the struct) and the tile bytes are random. Values of the header outside the
+# bounds are special values (an unknown format, no tiles).
+#
+# Equal endpoints (a channel without an index word) are rare in random bytes,
+# so each function also runs on tile bytes in a tiny range, where endpoints
+# are equal in some channels and not in others, and the special values 0 and
+# 255 for all bytes (all endpoints equal).
+#
+# The output struct is random before the call: the original and the port must
+# leave every byte they do not write as it was. It is as large as the biggest
+# image (3x3 tiles of 32-bit pixels).
+#
+# Verification kind: pure. It reads its arguments and calls only the other
+# functions of its TU and bcopy (libultra, which copies bytes; the build names it _bcopy).
+
+module = "bt_assets::texture::block_codec"
+tu = "overlays/gl/rtc.c"
+overlay = "glrtc"
+verification = "pure"
+callees = "tu"
+cases = 1500
+
+# Image: the header, then at most 9 tiles of the largest format (5 bytes of
+# endpoints and 4 index words = 21 bytes): 3 + 9 * 21 = 192 bytes.
+[[layout]]
+name = "BlockImage"
+size = 192
+fields = [
+  { offset = 0, name = "format", type = "u8", range = [0.0, 2.0], special = [0, 1, 2, 3, 255] },
+  { offset = 1, name = "tiles_across", type = "u8", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 2, name = "tiles_down", type = "u8", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 3, name = "tiles", type = "u8[189]", range = "any", special = [0, 255] },
+]
+
+# The same with tile bytes of 0 or 1 only.
+[[layout]]
+name = "BlockImageSmallBytes"
+size = 192
+fields = [
+  { offset = 0, name = "format", type = "u8", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 1, name = "tiles_across", type = "u8", range = [1.0, 3.0], special = [1, 3] },
+  { offset = 2, name = "tiles_down", type = "u8", range = [1.0, 3.0], special = [1, 3] },
+  { offset = 3, name = "tiles", type = "u8[189]", range = [0.0, 1.0], special = [] },
+]
+
+# The output: 3 x 3 tiles of 4 x 4 pixels of 4 bytes.
+[[layout]]
+name = "BlockPixels"
+size = 576
+
+[[function]]
+original = "glrtc_entrypoint_0"
+rust = "decode"
+allow = ["_bcopy"]
+inputs = [
+  { name = "data", type = "BlockImage*" },
+  { name = "out", type = "BlockPixels*" },
+]
+notes = "Tile bytes random or all 0 or all 255."
+
+[[function]]
+original = "glrtc_entrypoint_0"
+rust = "decode"
+allow = ["_bcopy"]
+inputs = [
+  { name = "data", type = "BlockImageSmallBytes*" },
+  { name = "out", type = "BlockPixels*" },
+]
+notes = "Tile bytes of 0 or 1: endpoints equal in some channels, not in others."

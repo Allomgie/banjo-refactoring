@@ -1,0 +1,287 @@
+# Harness specification for bt_assets::model (docs/VERIFICATION.md §4): the
+# vertex-list accessors of core2/1E8A670.c and the header accessors of
+# core2/1E8BFE0.c, over the models of the developer's ROM (I9).
+#
+# What the oracle sees. Every function reads the bytes of a model and nothing
+# else, so each case is one real model (asset type 0, 1145 of them), in the
+# form the game's parsers see (`inflated`). The vertex-list functions take a
+# pointer to the list, which the game gets from the model's header; the test's
+# asset source (port_tests/src/assets_model.rs) hands the function the bytes
+# from the list's first byte to the end of the file, so the asset's first byte
+# is the list's header. The header accessors get the whole file. Every model
+# has a vertex list, so every model runs through every function; the header
+# accessors run on all models too, those with and without each section.
+#
+# Not here: the hitbox functions and the vertex colour functions of
+# core2/1E8A670.c (other modules), and the overlays of the `db` family (the
+# specifications under model/).
+#
+# `mutate` is not used: none of these functions has an error path.
+#
+# The heap. func_800B2400 clones the list into a block of heap_alloc_sided and
+# copies it with aligned4_memcpy (which runs for real); func_800B23E0 frees
+# one with heap_free. The runner serves both (I11): the block's bytes at the
+# end of the call and the freed reference are compared. Its second argument,
+# the side of the heap the block comes from, is not compared (assumption A of
+# the findings report).
+
+module = "bt_assets::model"
+tu = "core2/1E8A670.c, core2/1E8BFE0.c"
+# The accessors are pure functions of the asset bytes: pure (R-6.5), where the
+# mapping suggested snapshot for the TU as a whole.
+verification = "pure"
+callees = "tu"
+cases = 0
+
+[heap]
+alloc = "heap_alloc_sided"
+free = "heap_free"
+
+# ---- core2/1E8A670.c: the vertex list ----
+
+[[function]]
+original = "func_800B2190"
+rust = "VertexList::VERTICES_OFFSET"
+returns = "ptr"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "Returns the list's address plus 0x18, a reference at offset 0x18."
+
+[[function]]
+original = "func_800B2198"
+rust = "VertexList::bounds_as_i32"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "out_min", type = "i32[3]", range = "any" },
+  { name = "out_max", type = "i32[3]", range = "any" },
+]
+notes = "The six bound halfwords as words. The arrays are outputs: every element is written."
+
+[[function]]
+original = "func_800B21CC"
+rust = "VertexList::bounds_as_f32"
+b10 = "the float arrays are outputs: written, never read"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "out_min", type = "f32[3]", range = "any" },
+  { name = "out_max", type = "f32[3]", range = "any" },
+]
+notes = "The six bound halfwords as floats (exact)."
+
+[[function]]
+original = "func_800B2248"
+rust = "VertexList::max_horizontal_extent"
+returns = "i32"
+allow = ["mlAbsF"]
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The original converts four halfwords to float, takes mlAbsF, truncates: exact for a halfword, so the port uses integers (module doc)."
+
+[[function]]
+original = "func_800B2324"
+rust = "VertexList::vertex_range"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "out_start", type = "u32[1]", range = "any" },
+  { name = "out_end", type = "u32[1]", range = "any" },
+]
+notes = "The outputs are addresses: the adapter adds the guest address of the asset (Call::address) to the port's offsets."
+
+[[function]]
+original = "func_800B2344"
+rust = "VertexList::vertex_count"
+returns = "i32"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B2354"
+rust = "VertexList::draw_radius"
+# The C declares an unsigned short return; the code returns the halfword at
+# +0x14 converted to a float in $f0, and every caller declares f32 (category D).
+returns = "f32"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B237C"
+rust = "VertexList::center_and_radius"
+b10 = "the float arrays are outputs: written, never read"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "out_center", type = "f32[3]", range = "any" },
+  { name = "out_radius", type = "f32[1]", range = "any" },
+]
+
+[[function]]
+original = "func_800B23E0"
+rust = "VertexList::drop"
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "heap_free of the pointer: the served heap records a free of a reference to the asset."
+
+[[function]]
+original = "func_800B2400"
+rust = "VertexList::to_bytes"
+returns = "ptr"
+allow = ["aligned4_memcpy"]
+budget = 2_000_000
+budget_per_byte = 30
+inputs = [
+  { name = "vtx_list", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "side_flag", type = "u32", range = "any", special = [0, 1] },
+]
+notes = "Returns the new block: its bytes at the end of the call are compared, not the side it was taken from."
+
+# ---- core2/1E8BFE0.c: the header ----
+
+[[function]]
+original = "func_800B26F0"
+rust = "Model::section_offset(AtOffset28)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B270C"
+rust = "Model::header_halfword_0a"
+# Returns model[5] (a signed halfword) from an implicit-int function.
+returns = "i16"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800B2714"
+rust = "Model::unchecked_section_offset(AtOffset0C)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "No caller in the game. Added without a test for 0."
+
+[[function]]
+original = "func_800B2720"
+rust = "Model::section_offset(Collision)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The original returns 0 for a null model first: the asset is never null."
+
+[[function]]
+original = "func_800B274C"
+rust = "Model::section_offset(VertexGroups)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B2768"
+rust = "Model::section_offset(AtOffset40)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B2784"
+rust = "Model::section_offset(AtOffset3C)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "func_800B27A0"
+rust = "Model::section_offset(VertexNormals)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B27BC"
+rust = "Model::section_offset(Lights)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B27D8"
+rust = "Model::header_float_48"
+returns = "f32"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "No caller in the game. The float is returned as it is stored, any bit pattern."
+
+[[function]]
+original = "func_800B27E0"
+rust = "Model::section_offset(Skeleton)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B27FC"
+rust = "Model::texture_section_offset"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "Model plus the signed halfword at +8, added without a test."
+
+[[function]]
+original = "func_800B2808"
+rust = "Model::section_offset(AtOffset2C)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "func_800B2824"
+rust = "Model::section_offset(AtOffset14)"
+returns = "ptr"
+inputs = [
+  { name = "this", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "Declared with an Actor * in the C; the callers pass a model (core2/1EDCA30.c, the boss overlays)."
+
+[[function]]
+original = "func_800B2840"
+rust = "Model::unchecked_section_offset(VertexList)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "Added without a test for 0 (the C reads the word through a volatile pointer)."
+
+[[function]]
+original = "func_800B284C"
+rust = "Model::section_offset(AtOffset20)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "func_800B2868"
+rust = "Model::section_offset(AtOffset34)"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+]

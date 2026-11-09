@@ -1,0 +1,87 @@
+# Harness specification for bt_assets::model::vpl (docs/VERIFICATION.md §4):
+# overlays/db/vpl.c.
+#
+# dbvpl_entrypoint_0 (lookup of a record by id). The record table of a model
+# is a count at +0x2C and offsets from +0x30. No model of the ROM has records:
+# the word at +0x2C is 0 for 1104 of the 1145 models, and for the other 41 it
+# is the offset of a section (func_800B2808), so the lookup cannot be pointed at
+# them. The cases are therefore of two kinds (the test's asset source builds
+# both):
+# - the 1104 real models with a count of 0, and the 41 real sections at +0x2C
+#   (whose own +0x2C word is 0), where the lookup finds nothing; and
+# - synthetic models made up by the test (no ROM content; assumption A of the
+#   findings report), with 1 to 6 records whose ids are 0 to 5, so that the
+#   loop finds, misses, and passes over records. Their asset ids start at
+#   0x80000000 in the reports.
+#
+# dbvpl_entrypoint_1 (tinted copy of a module's vertices into the map vertex
+# buffer). The module is a vertex list: one case per model (all 1145), handed
+# over from the list's first byte. The map buffer is 0x80000 bytes, enough for
+# the 15-bit vertex index. The original scales the module's own vertex colours
+# in place, so the module is compared after the call as well. The vertex flag
+# word of a model's vertices is whatever the display list holds; the vertices
+# whose index is not 0x7FFF are copied, the others skipped. The copy itself is
+# a stub (see the entry).
+#
+# `mutate` is not used: none of these functions has an error path.
+
+module = "bt_assets::model::vpl"
+tu = "overlays/db/vpl.c"
+overlay = "dbvpl"
+# Pure functions of the model's bytes and their arguments (R-6.5); the mapping
+# suggested snapshot.
+verification = "pure"
+callees = "tu"
+cases = 0
+
+[[function]]
+original = "dbvpl_entrypoint_0"
+rust = "vpl::find_record"
+returns = "ptr"
+inputs = [
+  { name = "model", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "id", type = "i32", range = [-1.0, 6.0] },
+]
+notes = "The address of the record, a reference at the record's offset, or 0."
+
+[[function]]
+original = "dbvpl_entrypoint_1"
+rust = "vpl::copy_vertices_to_map"
+allow = ["func_800B2324"]
+# aligned8_memcpy moves eight bytes with ld and sd, and the runner cannot run
+# ld (a reserved-instruction exception, VERIFICATION §3). R-7.4 allows a stub
+# where the original cannot run in the runner: the call is logged (destination,
+# source, size) and moves nothing. The adapter models the stubbed original
+# (the destination slot keeps only the flag word the overlay writes after the
+# copy) and checks that the port's copy is the vertex the module holds
+# (assumption A of the findings report).
+stubs = [
+  { callee = "aligned8_memcpy", args = ["ptr", "ptr", "u32"] },
+]
+budget = 2_000_000
+budget_per_byte = 200
+inputs = [
+  { name = "unk_0", type = "i32", range = "any" },
+  { name = "map_vtx", type = "buffer", size = 0x80000 },
+  { name = "module", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "tint", type = "i32[3]", range = [0.0, 255.0], special = [255, 0, 1, 128] },
+]
+notes = "unk_0 is not used. A tint of 255 in all three channels skips the scaling."
+
+# The all-255 tint skips the scaling; random elements almost never draw it.
+[[function]]
+original = "dbvpl_entrypoint_1"
+rust = "vpl::copy_vertices_to_map"
+allow = ["func_800B2324"]
+stubs = [
+  { callee = "aligned8_memcpy", args = ["ptr", "ptr", "u32"] },
+]
+budget = 2_000_000
+budget_per_byte = 200
+inputs = [
+  { name = "unk_0", type = "i32", range = "any" },
+  { name = "map_vtx", type = "buffer", size = 0x80000 },
+  { name = "module", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "tint", type = "i32[3]", range = [255.0, 255.0] },
+]
+notes = "Tint 255 in all channels: the colours are copied unscaled."

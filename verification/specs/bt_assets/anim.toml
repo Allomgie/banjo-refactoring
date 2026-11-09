@@ -1,0 +1,217 @@
+# Harness specification for bt_assets::anim (docs/VERIFICATION.md §4): the ten
+# functions of core2/1EB9940.c, the evaluation of animation files. The getter
+# func_800E6A00 of core2/1EBE020.c is in anim_settings.toml (one `tu` per file).
+#
+# The data. Every function takes an animation file, an asset of type 6 of the
+# developer's ROM (I9): all 1231 assets of that type parse as animations (a
+# track list that ends exactly at the end of the file), and no other type does,
+# so `select = { type = [6] }` is every animation the game can hand these
+# functions. The callers get the file from the asset cache by the controller's
+# animation index (core2/1E64F00.c via func_800D674C; overlays/ch/lakemonster.c
+# for func_800E02F8; overlays/bs/firstp.c for func_800E0050). No ROM value is
+# written here (R-1.1); the asset ids are the cases the test names.
+#
+# Every selected asset runs once per entry (D1); the other inputs are drawn per
+# asset from their ranges and special values. The sweeps take a fraction of a
+# second each, so nothing is sampled.
+#
+# Callees (R-7.4). The TU's own functions run for real (callees = "tu"):
+# func_800E0414 inside the three evaluators. Two callees are hand-written
+# assembly of another unit (core2/1EB9DB0, mapped to bt_render::animation, a
+# later wave):
+# - func_800E04C0, the keyframe evaluator, is a stub on both sides, its calls
+#   (track address as a reference into the asset, frame, span) compared. Its
+#   value is drawn per case ("random", the same for every call of the case), so
+#   the compared output arrays show which channel each call went to, not which
+#   call produced a value.
+# - func_800E084C, the pose store, runs for real in func_800E0170 (`allow`,
+#   with the two trigonometric routines it calls). It is what makes the values
+#   of func_800E0170 visible: it copies scale and translation into the pose and
+#   turns the rotation into a quaternion. The Rust side's BonePose is a test
+#   double in the adapter that does the same with the ported
+#   quaternion::from_euler_degrees_zyx (the zyx composition matches the
+#   assembly operation for operation). The sine table is installed from the
+#   build before the first case (D-18, port_tests::trig::install_tables).
+#
+# The pose is an array of 1092 words (8 bytes of header and 109 bones of 40
+# bytes: the 0x6D bones the pose buffer is allocated for, core2/1EB93C0.c) that
+# the original receives as a pointer. Its bone numbers in the assets are 1 to
+# 108, which is the last slot. It starts with random words, which both sides
+# must leave alone outside the bones that the animation names.
+#
+# Special values. norm_time is the controller's timer, a fraction of the
+# animation from 0 to 1 (the last frame is 0.999999, func_800E046C); the
+# B-10 values stay on (the product with the frame span is at least the
+# smallest normal float, so no case differs). The flag use_span is a byte of
+# the controller (0 or 1 in practice; every nonzero value counts).
+#
+# Traps. None of the functions converts a float to an integer. The
+# comparisons are on integers; the only float division, func_800E046C of a
+# file whose first frame is its last, divides a nonzero number by zero and gives
+# an infinity (no trap, B-7). Rotation values reach the sine only through the
+# pose store, at most 1e6 degrees.
+
+module = "bt_assets::anim"
+tu = "core2/1EB9940.c"
+# Confirmed `pure` (R-6.5), not the auto-suggested `snapshot`: the TU has no
+# global state; every function reads the animation file and the arrays it is
+# given, and writes only through them (or through the pose it is given).
+verification = "pure"
+callees = "tu"
+# Only func_800E04AC has no asset input; the asset functions have one case per
+# asset.
+cases = 20
+
+[[function]]
+original = "func_800E0050"
+rust = "Animation::bone_transform"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "norm_time", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.999999, 0.5] },
+  { name = "bone_id", type = "i32", range = [0.0, 110.0], special = [0, 1, 3, 108, 109, -1, 4095] },
+  { name = "xform", type = "f32[9]", range = [-100.0, 100.0] },
+]
+stubs = [
+  { callee = "func_800E04C0", args = ["ptr", "f32", "i32"], returns = "f32", value = "random" },
+]
+notes = "overlays/bs/firstp.c calls it with bone 3 and a timer. The bone numbers of the assets are 1 to 108, so the range reaches the last bone (108), one past it (109, 110) and below the first (0); the specials add 3 (the caller's bone), -1 and 4095 (the largest 12-bit number), which no track has. The walk stops at the first track of another bone after the bone's own, which a bone in the middle of the file reaches and the last bone does not. The output is all nine floats, set to the defaults first; the stub's value shows in the channel each call writes."
+
+[[function]]
+original = "func_800E0170"
+rust = "Animation::write_pose"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "norm_time", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.999999, 0.5] },
+  { name = "use_span", type = "i32", range = [0.0, 3.0], special = [0, 1, 255] },
+  { name = "pose", type = "u32[1092]", range = "any" },
+]
+stubs = [
+  { callee = "func_800E04C0", args = ["ptr", "f32", "i32"], returns = "f32", value = "random" },
+]
+allow = ["func_800E084C", "func_800137AC", "func_80013818"]
+notes = "core2/1E64F00.c passes the controller's timer (a float) and the flag byte at +0x1E; the pose is the controller's current pose. The stores of func_800E084C make the nine floats of every bone visible in the pose array, which is compared whole (a store to a wrong slot or a missing store shows). No asset starts with bone number 0 or has no tracks, so the original's read of an uninitialised local array (module doc of the port, DEVIATIONS) is not reached: the adapter maps the port's UninitialisedTransform to an undefined case, which counts as a mismatch on a real asset."
+
+[[function]]
+original = "func_800E02F8"
+rust = "Animation::translation_y_values"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "norm_time", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.999999, 0.5] },
+  { name = "use_span", type = "i32", range = [0.0, 3.0], special = [0, 1, 255] },
+  { name = "min_id", type = "i32", range = [0.0, 110.0], special = [0, 42, 109, -1, 4095] },
+  { name = "max_id", type = "i32", range = [0.0, 110.0], special = [0, 45, 108, -1, 4095] },
+  { name = "out", type = "f32[256]", range = [-100.0, 100.0] },
+]
+stubs = [
+  { callee = "func_800E04C0", args = ["ptr", "f32", "i32"], returns = "f32", value = "random" },
+]
+notes = "overlays/ch/lakemonster.c asks for bones 0x2A to 0x2D (42 and 45 are specials), with the flag 0. The original writes the values one after the other into the caller's array without a bound; 256 floats hold the at most 108 tracks of channel 7 an asset can have (the adapter panics if a case has more). The array is compared whole, so a value past the count (a write too many) shows. The stub's value is the same for every call of a case, so the compared array shows how many values were collected and which calls were made (the log), not which track gave which value."
+
+[[function]]
+original = "func_800E0414"
+rust = "Animation::frame_at"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "norm_time", type = "f32", range = [0.0, 1.0], special = [0.0, 1.0, 0.999999, 0.5] },
+]
+notes = "Called by the three evaluators with the controller's timer. The result is norm_time times the frame span plus the first frame, with the original's rounding."
+
+[[function]]
+original = "func_800E0440"
+rust = "Animation::end_frame"
+returns = "i16"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+]
+notes = "No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800E0448"
+rust = "Animation::start_frame"
+returns = "i16"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+]
+notes = "No caller in the game (decomp dd255b2). The first frame is 0 in most assets and positive in a few."
+
+[[function]]
+original = "func_800E0450"
+rust = "Animation::frame_count"
+returns = "i32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+]
+notes = "No caller in the game (decomp dd255b2). Its declaration has no return type, so it returns an int: the frame range computed in an int, first and last frame included."
+
+[[function]]
+original = "func_800E0464"
+rust = "Animation::track_count"
+returns = "i32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+]
+notes = "No caller in the game (decomp dd255b2). Implicit int return: the track count halfword, sign-extended; the adapter widens the port's i16."
+
+# frame_at the last frame (the equality that gives 0.999999) needs an asset's
+# own last frame, which the specification cannot name, so four windows of
+# different widths each reach it for the assets whose last frame lies in them
+# (the chance per asset is about one in the width of the window); the rest of each
+# window is above, below and next to it.
+[[function]]
+original = "func_800E046C"
+rust = "Animation::normalized_time_of_frame"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "frame", type = "i32", range = [0.0, 16.0], special = [0, 1, -1] },
+]
+notes = "No caller in the game (decomp dd255b2). Window 0 to 16: the assets whose last frame is small, including single-frame assets (18 of the 1231 have equal first and last frame; a frame other than that one then divides by zero)."
+
+[[function]]
+original = "func_800E046C"
+rust = "Animation::normalized_time_of_frame"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "frame", type = "i32", range = [0.0, 64.0], special = [0, 1, -1] },
+]
+notes = "Window 0 to 64."
+
+[[function]]
+original = "func_800E046C"
+rust = "Animation::normalized_time_of_frame"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "frame", type = "i32", range = [0.0, 256.0], special = [0, 1, -1] },
+]
+notes = "Window 0 to 256."
+
+[[function]]
+original = "func_800E046C"
+rust = "Animation::normalized_time_of_frame"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "frame", type = "i32", range = [-800.0, 800.0], special = [0, 1, -1, 746] },
+]
+notes = "Window -800 to 800: below the first frame, and the largest last frame of the assets (746)."
+
+[[function]]
+original = "func_800E046C"
+rust = "Animation::normalized_time_of_frame"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "asset", form = "inflated", select = { type = [6] } },
+  { name = "frame", type = "i32", range = "any", special = [-2147483648, 2147483647, -32768, 32767] },
+]
+notes = "Any frame: the subtraction of the first frame wraps in the original (an addu-style int subtraction) for a frame near the ends of the int range."
+
+[[function]]
+original = "func_800E04AC"
+rust = "unused_hook"
+inputs = [
+  { name = "param_0", type = "u32", range = "any" },
+]
+notes = "No caller in the game (decomp dd255b2). An empty function: nothing is read from its argument, so any word will do; it returns nothing (implicit int, the value in $v0 is whatever the caller left and is not compared)."

@@ -1,0 +1,368 @@
+# Harness specification for bt_assets::sound (docs/VERIFICATION.md §4).
+#
+# Covers the 17 functions of core2/1EC2350.c that are the instrument table and
+# the wave-record cache: func_800E8F68 .. func_800E96B0. The sprite animator
+# of the same TU is bt_render::sprite; func_800E8E70, the blocking ROM read,
+# is bt_rom::read and is a ROM-DMA stub here. Ranges and special values come
+# from the decompiled C and its callers (R-7.3); no ROM data is written here
+# (R-1.1).
+#
+# How the state is set up. The cache lives in one block of RAM, D_8012D690,
+# that the decomp types through three overlapping views. The block is one
+# state word with the layout CacheBlock below, 0x4ED0 bytes: the per-slot
+# arrays (79 of the 80 entries the original declares are used), the staging
+# area (D_8012D960), the wave slots, the instrument table's header
+# (D_80131CE0) and entries (D_80131CF6 is entry 0's wave count), and the two
+# pool counters (D_80132558, a static of func_800E94E4). The first-wave table
+# (D_80132560) and the lookup table (D_80132650) follow in the bss and are
+# state words of their own. Bytes of the block no field describes are random,
+# and the port keeps them as they are or models them (the adapter says which).
+#
+# The random state is the state the game can reach, within what independent
+# fields can say:
+#  - an occupied slot holds an instrument 0..119 (a free one -1) and a wave
+#    0..39 (a free slot's wave number is left as it is; reset sets -1 and the
+#    cache never reads it for a free slot, so it is not drawn);
+#    the first wave index of an instrument is 0..900, so that no key
+#    leaves the 940 entries of the lookup table;
+#  - an entry of the lookup table is a slot 0..78 or 0xFF (none);
+#  - the pool counters are 0..50 around the capacities, 32 for the sound
+#    effects and 47 for the sequences, so that full pools and the eviction in
+#    func_800E90D8 are reached;
+#  - last-use frames and the frame counter are small, so that ages around the
+#    200 frames of func_800E96B0 come up;
+#  - the cartridge offset of the wave records is inside the instrument table's
+#    blob, and the reads are of the supported ROM (the stub serves them from
+#    it). The ROM offsets of the table (unknown2_ROM_START = 0x01A14580) and
+#    of the samples (unknown3_ROM_START = 0x01A46560) are linker symbols the
+#    image does not list; the port has them as constants and the stub log
+#    compares the offsets it reads from (assumption A).
+# A random state can break an invariant that the game's own code keeps (the
+# counter of a pool says there is room but no slot is free). Then the original
+# goes on in memory the port does not have (slot 79 lies on top of the table
+# header) and the port panics with a known message; the adapter reports the
+# case as undefined (VERIFICATION §4). It needs 32 occupied slots in a row.
+
+module = "bt_assets::sound"
+tu = "core2/1EC2350.c"
+# Reads and writes a defined state and has no hardware: snapshot (R-6.5),
+# confirmed. The auto-suggested kind was already snapshot.
+verification = "snapshot"
+# Callee boundary (R-7.4): the functions of the TU call each other and run for
+# real (the loaders call the cache functions, the cache calls the eviction).
+# func_800E8E70 is a ROM read of the PI bus: a stub that copies the range from
+# the developer's ROM. heap_alloc and heap_free are served by the runner (I11).
+# func_8001211C (the frame counter, bt_core::time) and rare_memcpy run for
+# real, by `allow`.
+callees = "tu"
+cases = 1500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+# The cache block D_8012D690 (see above). The offsets are those of the three
+# views in the decomp (CacheE90D8, CacheState, Struct800E9438).
+[[layout]]
+name = "CacheBlock"
+size = 0x4ED0
+fields = [
+  # refcount[79]: held waves. Zero is common (the eviction needs it), the
+  # counts are small, and 255 is the largest (a count is a byte that wraps).
+  { offset = 0x0, type = "u8[79]", name = "refcount", range = [0.0, 3.0], special = [0, 255] },
+  # last_used[79]: the frame a slot was last asked for.
+  { offset = 0x50, type = "i32[79]", name = "last_used", range = [0.0, 600.0], special = [0, 1] },
+  # The instrument and wave number of each slot; -1 marks a free slot.
+  { offset = 0x190, type = "i16[79]", name = "slot_instrument", range = [0.0, 119.0], special = [-1] },
+  { offset = 0x230, type = "i16[79]", name = "slot_wave", range = [0.0, 39.0], special = [0] },
+  # The instrument count (D_80131CE0): the table holds at most 120 entries. A
+# negative count is not in the supported ROM; the loop condition is signed, so
+# it loads nothing, and the specification keeps that edge.
+
+  { offset = 0x4650, type = "i16", name = "instrument_count", range = [-2.0, 120.0], special = [0, 1, 120, -1] },
+  # used_count[2]: slots in use per pool (capacities 32 and 47).
+  { offset = 0x4EC8, type = "i32[2]", name = "used_count", range = [0.0, 50.0], special = [0, 31, 32, 46, 47] },
+]
+
+# The first-wave table D_80132560: 120 halfwords.
+[[layout]]
+name = "FirstWaveTable"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u16[120]", name = "first_wave", range = [0.0, 900.0], special = [0, 900] },
+]
+
+# The lookup table D_80132650: 940 wave indices, a slot per pool (0xFF none).
+[[layout]]
+name = "WaveSlotMap"
+size = 0x758
+fields = [
+  { offset = 0x0, type = "u8[1880]", name = "slot_of", range = [0.0, 78.0], special = [255] },
+]
+
+# A wave record as func_800E8F68 reads it: the two words at +0x20 are drawn
+# from a small range, or are 0 or a single bit above the lowest byte, so that
+# they are often equal and often differ in one byte only.
+
+[[layout]]
+name = "WaveRecord"
+size = 0xD8
+fields = [
+  { offset = 0x20, type = "u32", name = "descriptor_first", range = [0.0, 2.0], special = [0, 256, 65536, 16777216] },
+  { offset = 0x24, type = "u32", name = "descriptor_second", range = [0.0, 2.0], special = [0, 256, 65536, 16777216] },
+]
+
+# The buffer func_800E9340 reads an instrument entry into (a heap block in
+# func_800E9438): 0x12 bytes, all random.
+[[layout]]
+name = "InstrumentEntry"
+size = 0x12
+
+# D_80123514 and D_8012351C are initialised data (the end and the first slot of
+# each pool) that the original never writes: the build's values stay in place.
+# They are ROM words so that the adapter can compare the port's constants for
+# pool 0 with them; those for pool 1 are seen through the results.
+[[rom]]
+name = "pool_end"
+global = "D_80123514"
+type = "i32"
+
+[[rom]]
+name = "pool_first"
+global = "D_8012351C"
+type = "i32"
+
+[[state]]
+name = "cache"
+global = "D_8012D690"
+layout = "CacheBlock"
+
+[[state]]
+name = "first_wave"
+global = "D_80132560"
+layout = "FirstWaveTable"
+
+[[state]]
+name = "slot_of"
+global = "D_80132650"
+layout = "WaveSlotMap"
+
+# The cartridge offset of the wave records: behind the 8-byte header and the
+# instrument entries of unknown2 (0x01A14580 + 8 .. + 0x1200).
+[[state]]
+name = "wave_records_rom"
+global = "D_80123524"
+type = "u32"
+range = [27346312.0, 27350912.0]
+special = [27346312]
+
+# Set to 1 by the start-up code and read by nothing; the game has 0 or 1.
+[[state]]
+name = "ready"
+global = "D_80123510"
+type = "i32"
+range = [0.0, 1.0]
+
+# The frame counter (core1/1E29B60.c, bt_core::time::FrameCounter), which
+# func_8001211C returns. It runs for real, by `allow`.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [-50.0, 800.0]
+special = [0, 1, 200, 201, 400]
+
+# ---- wave records ----
+
+[[function]]
+original = "func_800E8F68"
+rust = "WaveRecord::loop_descriptor_offset"
+returns = "ptr"
+inputs = [
+  { name = "record", type = "WaveRecord*" },
+]
+notes = "K&R function with an implicit int result; the result is the address of the descriptor at +0x20 or NULL. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_800E8F8C"
+rust = "SoundBanks::load_wave_record"
+allow = ["rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # slot 0..78: the slots the pools hand out. 79 would lie on top of the
+  # table header and is never passed (func_800E90D8 stops at 78 or 47).
+  { name = "slot", type = "i32", range = [0.0, 78.0], special = [0, 46, 47, 78] },
+  { name = "bank_id", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+  { name = "item_id", type = "i32", range = [0.0, 39.0], special = [0, 39] },
+  # The pool only picks the PI handle: the stub log compares it.
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Reads a wave record into the staging area and copies it to its slot with the sample address relocated. The staging area is modelled by the adapter, the port reads into the slot (module doc)."
+
+# ---- the instrument table ----
+
+[[function]]
+original = "func_800E9048"
+rust = "SoundBanks::instrument_count"
+returns = "i32"
+
+[[function]]
+original = "func_800E9054"
+rust = "SoundBanks::instrument_wave_count"
+returns = "i16"
+inputs = [
+  # The callers pass an instrument number of the table (0 up to the count;
+  # the table holds 120 entries).
+  { name = "param_0", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+]
+
+[[function]]
+original = "func_800E93AC"
+rust = "SoundBanks::instrument"
+returns = "ptr"
+inputs = [
+  { name = "index", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+]
+notes = "Returns the address of the entry; the original reads no memory. The port returns the entry, the adapter turns its index into the address."
+
+[[function]]
+original = "func_800E9340"
+rust = "SoundBanks::load_instrument"
+allow = ["rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  { name = "buf", type = "InstrumentEntry*" },
+  { name = "index", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+  { name = "pool", type = "u32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Reads one entry through the buffer. The buffer is staging; the adapter writes the bytes read into it."
+
+[[function]]
+original = "func_800E93CC"
+rust = "SoundBanks::read_table_header"
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Reads the 8-byte header of the table (instrument count, six unknown bytes) and works out the offset of the wave records. The cartridge's own count is 0..120, so the offset is inside the blob."
+
+[[function]]
+original = "func_800E9438"
+rust = "SoundBanks::load_instruments"
+allow = ["rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Loops over the instrument count of the block (0..120 here; the table of the supported ROM is below that, which the port repository's ROM test checks). The 0x12-byte heap block is served by the runner; the adapter reports it."
+
+[[function]]
+original = "func_800E94E4"
+rust = "SoundBanks::reset_cache"
+notes = "Resets 79 slots, the pool counters and the lookup table."
+
+[[function]]
+original = "func_800E9574"
+rust = "SoundBanks::init"
+allow = ["rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+notes = "The start-up sequence on the real ROM: the whole instrument table is read. K&R int function without a return; the caller ignores the register, so the spec has no result."
+
+# ---- the wave cache ----
+
+[[function]]
+original = "func_800E9070"
+rust = "SoundBanks::retain_wave"
+inputs = [
+  # The address of a wave record in the cache, as func_800E90D8 hands it out:
+  # D_8012D690 + 0x3A8 + slot * 0xD8. Any byte of a record gives its slot. The
+  # special values are the first and last byte of the first and last slots.
+  { name = "wave", type = "u32", range = [2148719160.0, 2148736223.0], special = [2148719160, 2148719375, 2148736008, 2148736223] },
+  # Declared as a pointer, passed as 0 or 1 by the callers, read by nothing.
+  { name = "unk_0", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_800E90A4"
+rust = "SoundBanks::release_wave"
+inputs = [
+  { name = "wave", type = "u32", range = [2148719160.0, 2148736223.0], special = [2148719160, 2148719375, 2148736008, 2148736223] },
+  { name = "unk_0", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_800E90D8"
+rust = "SoundBanks::wave"
+returns = "ptr"
+allow = ["func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  { name = "bank_id", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+  { name = "item_id", type = "i32", range = [0.0, 39.0], special = [0, 39] },
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Returns the address of the slot's record. Calls func_800E95AC (eviction) and func_800E8F8C (load)."
+
+# func_800E9300 and func_800E9320 are declared void in the C but end with the
+# call to func_800E90D8, whose result stays in $v0 and is used by the callers
+# as the pointer to the wave record: the result is compared.
+[[function]]
+original = "func_800E9300"
+rust = "SoundBanks::wave"
+returns = "ptr"
+allow = ["func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  { name = "bank_id", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+  { name = "item_id", type = "i32", range = [0.0, 39.0], special = [0, 39] },
+]
+notes = "func_800E90D8 with the sequence pool (1)."
+
+[[function]]
+original = "func_800E9320"
+rust = "SoundBanks::wave"
+returns = "ptr"
+allow = ["func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  { name = "bank_id", type = "i32", range = [0.0, 119.0], special = [0, 119] },
+  { name = "item_id", type = "i32", range = [0.0, 39.0], special = [0, 39] },
+]
+notes = "func_800E90D8 with the sound-effect pool (0). One caller (core2/1EB5C70.c) calls it without arguments, so it passes whatever its registers hold (category D)."
+
+[[function]]
+original = "func_800E95AC"
+rust = "SoundBanks::evict_older_than"
+allow = ["func_8001211C"]
+inputs = [
+  # K&R: min_age is an unsigned number. 200 is what func_800E96B0 passes, 0
+  # what func_800E90D8 passes; the others are around the boundary.
+  { name = "min_age", type = "u32", range = [0.0, 700.0], special = [0, 1, 199, 200, 201, 4294967295] },
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_800E96B0"
+rust = "SoundBanks::evict_idle"
+allow = ["func_8001211C"]
+
+inputs = [
+  { name = "pool", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "K&R function without a return that calls func_800E95AC with an age of 200 frames."

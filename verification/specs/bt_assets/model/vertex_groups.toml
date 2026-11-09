@@ -1,0 +1,60 @@
+# Harness specification for bt_assets::model::vertex_groups (docs/VERIFICATION.md
+# §4): the reader of the vertex-group section, overlays/db/id.c, over the
+# models of the developer's ROM (I9).
+#
+# What the oracle sees. Each case is the vertex-group section of one real model
+# (the 187 models that have one), handed over from its first byte to the end of
+# the file, as the section pointer of func_800B274C is passed by gl/idmake. The
+# port_tests asset source lists a model several times where the function also
+# takes an id (virtual ids), so that each listing draws another id, from -2 to 40
+# (group ids are small numbers); the lookups end both ways, found and missing.
+# dbid_entrypoint_3 also takes a vertex number, drawn from 0 to 300.
+#
+# `mutate` is not used: none of these functions has an error path (a count
+# that is negative or runs past the file is outside what a model holds).
+
+module = "bt_assets::model::vertex_groups"
+tu = "overlays/db/id.c"
+overlay = "dbid"
+# Pure functions of the section's bytes (R-6.5); the mapping suggested snapshot.
+verification = "pure"
+callees = "tu"
+cases = 0
+
+[[function]]
+original = "dbid_entrypoint_0"
+rust = "VertexGroups::run_count"
+returns = "i32"
+inputs = [
+  { name = "groups", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "id", type = "i32", range = [-2.0, 40.0] },
+]
+
+[[function]]
+original = "dbid_entrypoint_1"
+rust = "VertexGroups::total_index_count"
+returns = "i32"
+inputs = [
+  { name = "groups", type = "asset", form = "inflated", select = { type = [0] } },
+]
+
+[[function]]
+original = "dbid_entrypoint_2"
+rust = "VertexGroups::find_group"
+returns = "ptr"
+inputs = [
+  { name = "groups", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "id", type = "i32", range = [-2.0, 40.0] },
+]
+notes = "The address of the record, a reference at the record's offset, or 0."
+
+[[function]]
+original = "dbid_entrypoint_3"
+rust = "VertexGroups::contains_vertex"
+returns = "i32"
+inputs = [
+  { name = "groups", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "id", type = "i32", range = [-2.0, 40.0] },
+  { name = "vertex", type = "u16[1]", range = [0.0, 300.0] },
+]
+notes = "No caller in the game (decomp dd255b2). The vertex number is passed by pointer."
