@@ -8765,3 +8765,194 @@ globals = ["src/core2/1E837B0.c:D_80127770", "src/core2/1E837B0.c:D_8011A480"]
 source = "decomp"
 confidence = "high"
 summary = "The memory policy of the asset cache: the free-memory threshold of the map that is loaded (default 256,000 bytes) and the table of per-map thresholds (six rows of a map id and kilobytes, initialised data that the owner reads from the ROM). Compared against the original in the runner."
+
+# bt_assets::level::stream (ported, wave 2 layer C, w2). The level set-up stream
+# of overlays/gs/maker.c: one object of 0x24 bytes (heap_alloc(0x24)) with a mode
+# word, seen through two TU-local views, MakerStream30 and MakerSelectionState.
+# The port has two types for the object: Reader for the modes that read (2: an
+# asset the cache holds, 3: a block of memory) and Writer for the mode that
+# writes (4). types_local.toml lists MakerStream30 as private to
+# bt_assets::level::stream and MakerSelectionState as shared with
+# boundDll.c:BoundRecord ("same layout in 2 TUs"); BoundRecord is another
+# structure with the same shape by coincidence, and MakerSelectionState is the
+# second view of this object, so it becomes an alias of Reader here.
+
+[[type]]
+name = "Reader"
+module = "bt_assets::level::stream"
+kind = "struct"
+size = 0x24
+origin = ["src/overlays/gs/maker.c:MakerStream30"]
+aliases = ["src/overlays/gs/maker.c:MakerSelectionState"]
+aliases_note = "MakerSelectionState is the second view of the same 0x24-byte object (the mode at +0x14 and the waiting tag at +0x18, for the tag match). It does not cover +0x1C or +0x20."
+source = "decomp"
+confidence = "high"
+summary = "A level set-up stream that reads (modes 2 and 3 of the original's stream object): the data (an asset the asset cache holds, or a block of memory), the read position, the tag a failed match left waiting, and the asset id of a stream over an asset. Compared against the original in the runner."
+fields_note = "The original object: +0 the asset pointer (mode 2), +4 the cursor of mode 2, +8 the start, +0xC the cursor of mode 3, +0x10 the end, +0x14 the mode (2 or 3 for a Reader), +0x18 the waiting tag (-1 for none), +0x1C -1 (read by nothing), +0x20 the asset id (a halfword). The Rust Reader keeps the data, one position for both cursors, the waiting tag and the id; the start, the end and the mode are not kept (the type says the mode, and nothing reads the end)."
+
+[[type.field]]
+offset = 0x0
+name = "data"
+c_name = "pad_0"
+seen_as = ["src/overlays/gs/maker.c:MakerStream30.source"]
+c_type = "s32"
+rust_type = "AssetData"
+meaning = "the asset the stream reads (a pointer to the loaded asset in mode 2; in mode 3 the object holds the block at +8 and +0xC instead)"
+confidence = "high"
+evidence = "gsmaker_entrypoint_1 stores the pointer at +0 and +4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "position"
+c_name = "source"
+seen_as = ["src/overlays/gs/maker.c:MakerStream30.source"]
+c_type = "u8 *"
+rust_type = "usize"
+meaning = "the read position of a stream over an asset (mode 2), as a pointer; the Rust position is the offset from the start of the data"
+confidence = "high"
+evidence = "gsmaker_entrypoint_13 reads from it and moves it on; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "position"
+c_name = "current"
+seen_as = ["src/overlays/gs/maker.c:MakerStream30.current"]
+c_type = "u8 *"
+rust_type = "usize"
+meaning = "the read position of a stream over memory (mode 3); the same Rust field as the cursor of mode 2"
+confidence = "high"
+evidence = "gsmaker_entrypoint_13; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "peeked"
+c_name = "peeked_tag"
+seen_as = ["src/overlays/gs/maker.c:MakerSelectionState.peeked_tag"]
+c_type = "s32"
+rust_type = "Option<u8>"
+meaning = "the tag that a failed match read and keeps for the next match (-1 for none)"
+confidence = "high"
+evidence = "gsmaker_entrypoint_16; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "asset_id"
+c_name = "-"
+c_type = "s16"
+rust_type = "Option<i16>"
+meaning = "the id of the asset a stream over an asset holds (the cache is asked to give up its hold and pin on close)"
+confidence = "high"
+evidence = "gsmaker_entrypoint_1 stores the id as a halfword, gsmaker_entrypoint_0 reads it; compared against the original in the runner"
+
+[[type]]
+name = "Writer"
+module = "bt_assets::level::stream"
+kind = "struct"
+size = 0x24
+origin = []
+aliases_note = "The mode 4 view of the object catalogued as Reader (origin MakerStream30)."
+source = "decomp"
+confidence = "high"
+summary = "A level set-up stream that writes (mode 4 of the original's stream object): the bytes written so far, and the size of the buffer the original would hold (0x20 bytes at the start, doubled while the data does not fit). No caller in the game. Compared against the original in the runner."
+fields_note = "The original object: +8 the start of the buffer, +0xC the position (the end of the data), +0x10 the end of the buffer, +0x14 the mode (4). The Rust Writer keeps the bytes (a Vec: the data is start..current) and the size of the buffer (end - start)."
+
+# ---------------------------------------------------------------------------
+# bt_assets::text and bt_assets::texture::model_textures (worker w3, wave 2,
+# layer C)
+
+[[type]]
+name = "DialogState"
+module = "bt_assets::text::dialog"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/gl/dialog.c:DialogAsset59"]
+globals = ["src/overlays/gl/dialog.c:D_80127600"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of the dialog library: the cached asset that is open and its id, the two words behind D_80127600 (an absolute symbol of the link), plus the language index, which the port holds as a setting that starts at 0 (gldialog_entrypoint_0 returns 0 in this build). The decomp declares the two words as a struct at D_801275E0, the animation flag's symbol, with 0x20 bytes of padding; the offsets +0 and +4 here are +0x20 and +0x24 of that view. The words start as zero; a reset writes none and -1. Compared against the original in the runner."
+aliases_note = "DialogAsset59 (src/overlays/gl/dialog.c) is the struct view at D_801275E0 (data at +0x20, asset_id at +0x24); D_80127600[0] and [1] of the same file are the same two words."
+fields_note = "Offsets relative to D_80127600."
+
+[[type.field]]
+offset = 0x0
+name = "asset"
+c_name = "data"
+seen_as = ["src/overlays/gl/dialog.c:D_80127600[0]"]
+c_type = "u8 *"
+rust_type = "Option<AssetData>"
+meaning = "the dialog asset that is open, or none"
+confidence = "high"
+evidence = "gldialog_entrypoint_4 stores the cache's answer here before holding and pinning it; the reset writes 0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "asset_id"
+c_name = "asset_id"
+seen_as = ["src/overlays/gl/dialog.c:D_80127600[1]"]
+c_type = "s32"
+rust_type = "i32"
+meaning = "the id of the open asset, -1 after a reset"
+confidence = "high"
+evidence = "gldialog_entrypoint_4 stores it last, gldialog_entrypoint_5 releases the entry for it; compared against the original in the runner"
+
+[[type]]
+name = "DialogAsset"
+module = "bt_assets::text::dialog"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A text asset (type 3, the dialogs and the string tables of the ids 0x1848 to 0x1C6B share the head): one byte, then one little-endian halfword per language with the offset of that language's block from the start of the asset; then the blocks. A string table's block is a count byte and that many entries of an id byte (the string number plus 0x80), a length byte and the text. The port keeps the cached bytes (AssetData) and reads the offsets with language_block_offset (the halfword is assembled from two single-byte reads, low byte first, in a big-endian game); a block comes back as a TextBlock (the asset and the offset)."
+fields_note = "The head byte is not read."
+
+[[type]]
+name = "StringRef"
+module = "bt_assets::text::strings"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A string found in a string table (gldbstring_entrypoint_1): the offset of its text from the start of the asset and the length byte of its entry. The original returns a pointer to the text, one byte into the asset plus the entry's place."
+
+[[type]]
+name = "TextureEntry"
+module = "bt_assets::texture::model_textures"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One entry of the texture list in a model's texture section: the texture's asset number (the asset is that number plus 0x1EF6) and a second word that dbtex copies and never reads (the model renderer uses it, a later wave)."
+
+[[type.field]]
+offset = 0x0
+name = "asset_number"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the texture's asset number relative to the first texture asset (0x1EF6)"
+confidence = "high"
+evidence = "dbtex_entrypoint_0 adds 0x1EF6 and loads it; compared against the original in the runner over the texture sections of the models of the ROM"
+
+[[type.field]]
+offset = 0x4
+name = "renderer_word"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the second word of the entry, copied into the block and not read here"
+confidence = "low"
+evidence = "dbtex_entrypoint_0 advances over it; the block comparison in the runner shows it is copied unchanged"
+
+[[type]]
+name = "ModelTextures"
+module = "bt_assets::texture::model_textures"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The textures of a model, loaded (dbtex_entrypoint_0): the header of the texture section (the bytes the loaded textures take, the entry count, the flags with 0x100 set), the entries, and one inflated buffer per entry in the order of the entries, each as large as the size the original advances by. The original builds one heap block of the declared size plus the header and entries that holds the header copy and the textures one after the other; packed_block rebuilds it byte for byte for the oracle. The map, the map sections and the sky free it when they unload."
+fields_note = "The section header is 8 bytes (a word, a halfword count, a halfword of flags) and the entries 8 bytes each, big-endian."

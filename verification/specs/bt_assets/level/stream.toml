@@ -1,0 +1,624 @@
+# Harness specification for bt_assets::level::stream, the reader and the writer
+# (overlays/gs/maker.c; docs/VERIFICATION.md §4). The functions that open and close a
+# stream over an asset, and the one over a block of memory, are in stream_open.toml and
+# stream_close.toml (they need the asset cache or an address of the case).
+#
+# One original, two Rust functions. The original is one object with a mode word: modes 2
+# and 3 read, mode 4 writes. The port has a Reader and a Writer, so the specification
+# has an entry per behaviour with the same `original` (porting guide §6.7): the reading
+# entries take a stream of mode 2 or 3, the writing entries a stream of mode 4. Modes 1
+# and 0 and everything else are never created (see the module doc).
+#
+# The stream of the reading entries is a case object of 0x24 bytes. Its two cursors, the
+# one of mode 2 (+4) and the one of mode 3 (+0xC), point to a block of data of the case
+# (0x100 bytes, with a byte in 0..8 first, so that the tags of the callers, which are
+# small numbers, match often). The port is compared on what the original does to the
+# stream (the cursor, the waiting tag), to the variable the caller passes and to the
+# return value.
+#
+# The stream of the writing entries is a case object of 0x24 bytes too, but its buffer
+# is the state block `write_buffer` (the global D_80000800, the graphics output buffer,
+# which nothing here uses): the stream's pointers are addresses in that block, so
+# `used = current - start` and `capacity = end - start` are well defined and the
+# doubling can be reached (the format cannot make a pointer into another object of the
+# case). The pointers are data fields (u32) with absolute ranges. A write that does not
+# fit reallocates (served by the runner, I11): a new block, the old contents copied
+# (the old block is the state block, 0x200 bytes), the old one freed; the adapter
+# reports that from the Rust writer's capacity. A write is at most 0x80 bytes, so the
+# buffer doubles at most once per call.
+
+module = "bt_assets::level::stream"
+tu = "overlays/gs/maker.c"
+overlay = "gsmaker"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc_sided"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "write_buffer"
+global = "D_80000800"
+layout = "WriteBuffer"
+
+[[layout]]
+name = "WriteBuffer"
+size = 512
+fields = []
+
+# The stream object of the original (MakerStream30 and the two words after it), as a
+# reader sees it: mode 2 reads through +4, mode 3 through +0xC; +0 and +8 and +0x10 are
+# not read; the waiting tag is -1 or a byte.
+[[layout]]
+name = "ReadStream"
+size = 0x24
+fields = [
+  { offset = 0, type = "ptr" },
+  { offset = 4, type = "ptr", points_to = "SetupData" },
+  { offset = 8, type = "ptr" },
+  { offset = 12, type = "ptr", points_to = "SetupData" },
+  { offset = 16, type = "ptr" },
+  { offset = 20, type = "i32", range = [2.0, 3.0], special = [2, 3] },
+  { offset = 24, type = "i32", range = [-1.0, 8.0], special = [-1, -1, 0, 1] },
+  { offset = 28, type = "i32", range = [-1.0, -1.0] },
+  { offset = 32, type = "i16", range = [0.0, 3000.0] },
+]
+
+# The same with mode 3 only (the stream over memory, which the close of this file frees).
+[[layout]]
+name = "MemoryStream"
+size = 0x24
+fields = [
+  { offset = 0, type = "ptr" },
+  { offset = 4, type = "ptr" },
+  { offset = 8, type = "ptr" },
+  { offset = 12, type = "ptr", points_to = "SetupData" },
+  { offset = 16, type = "ptr" },
+  { offset = 20, type = "i32", range = [3.0, 3.0] },
+  { offset = 24, type = "i32", range = [-1.0, -1.0] },
+  { offset = 28, type = "i32", range = [-1.0, -1.0] },
+  { offset = 32, type = "i16", range = [0.0, 3000.0] },
+]
+
+[[layout]]
+name = "SetupData"
+size = 0x100
+fields = [
+  { offset = 0, type = "u8", range = [0.0, 8.0] },
+]
+
+# A write stream (mode 4): start is the state block, current within its first 0x20 bytes,
+# end 0x20 to 0x40 bytes in (so that the buffer is sometimes exactly full).
+[[layout]]
+name = "WriteStream"
+size = 0x24
+fields = [
+  { offset = 0, type = "u32", range = [0.0, 0.0] },
+  { offset = 4, type = "u32", range = [0.0, 0.0] },
+  { offset = 8, type = "u32", range = [2147485696.0, 2147485696.0] },
+  { offset = 12, type = "u32", range = [2147485696.0, 2147485728.0], special = [2147485696, 2147485728] },
+  { offset = 16, type = "u32", range = [2147485728.0, 2147485760.0], special = [2147485728, 2147485760] },
+  { offset = 20, type = "i32", range = [4.0, 4.0] },
+  { offset = 24, type = "i32", range = [-1.0, -1.0] },
+  { offset = 28, type = "i32", range = [-1.0, -1.0] },
+  { offset = 32, type = "i16", range = [0.0, 3000.0] },
+]
+
+
+# A write stream whose buffer is full (0x20 bytes of 0x20), for the writes that need several doublings.
+[[layout]]
+name = "FullWriteStream"
+size = 0x24
+fields = [
+  { offset = 0, type = "u32", range = [0.0, 0.0] },
+  { offset = 4, type = "u32", range = [0.0, 0.0] },
+  { offset = 8, type = "u32", range = [2147485696.0, 2147485696.0] },
+  { offset = 12, type = "u32", range = [2147485728.0, 2147485728.0] },
+  { offset = 16, type = "u32", range = [2147485728.0, 2147485728.0] },
+  { offset = 20, type = "i32", range = [4.0, 4.0] },
+  { offset = 24, type = "i32", range = [-1.0, -1.0] },
+  { offset = 28, type = "i32", range = [-1.0, -1.0] },
+  { offset = 32, type = "i16", range = [0.0, 3000.0] },
+]
+
+
+[[function]]
+original = "gsmaker_entrypoint_7"
+rust = "Reader::read_u8"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u8[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_8"
+rust = "Reader::read_bytes"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u8[16]" },
+  { name = "count", type = "i32", range = [-1.0, 16.0], special = [-1, 0, 1, 16] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_9"
+rust = "Reader::read_u32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_10"
+rust = "Reader::read_u32s"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_11"
+rust = "Reader::read_u32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_12"
+rust = "Reader::read_u32s"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_13"
+rust = "Reader::read_bytes"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u8[32]" },
+  { name = "size", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_14"
+rust = "Reader::read_u16"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u16[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_15"
+rust = "Reader::read_u16s"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "buf", type = "u16[8]" },
+  { name = "count", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 8] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_16"
+rust = "Reader::next_tag_is"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_17"
+rust = "Reader::expect_u8"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_18"
+rust = "Reader::expect_bytes"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[16]" },
+  { name = "count", type = "i32", range = [-1.0, 16.0], special = [-1, 0, 1, 16] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_19"
+rust = "Reader::expect_u32"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_20"
+rust = "Reader::expect_u32s"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_21"
+rust = "Reader::expect_u32"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_22"
+rust = "Reader::expect_u32s"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_23"
+rust = "Reader::expect_bytes"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[32]" },
+  { name = "size", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_24"
+rust = "Reader::expect_u16"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u16[1]" },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_25"
+rust = "Reader::expect_u16s"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "ReadStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u16[8]" },
+  { name = "count", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 8] },
+]
+notes = "A stream of mode 2 or 3; the data is a block of the case. The variable of the caller (buf) receives the bytes as the console would hold them (big-endian words and halfwords). A count of 0 or less copies nothing."
+
+[[function]]
+original = "gsmaker_entrypoint_7"
+rust = "Writer::write_u8"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u8[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_8"
+rust = "Writer::write_bytes"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u8[16]" },
+  { name = "count", type = "i32", range = [-1.0, 16.0], special = [-1, 0, 1, 16] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_9"
+rust = "Writer::write_u32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_10"
+rust = "Writer::write_u32s"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_11"
+rust = "Writer::write_u32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_12"
+rust = "Writer::write_u32s"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_13"
+rust = "Writer::write_bytes"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u8[32]" },
+  { name = "size", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_14"
+rust = "Writer::write_u16"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u16[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_15"
+rust = "Writer::write_u16s"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "buf", type = "u16[8]" },
+  { name = "count", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 8] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_16"
+rust = "Writer::write_tag"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_17"
+rust = "Writer::write_tagged_u8"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_18"
+rust = "Writer::write_tagged_bytes"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[16]" },
+  { name = "count", type = "i32", range = [-1.0, 16.0], special = [-1, 0, 1, 16] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_19"
+rust = "Writer::write_tagged_u32"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_20"
+rust = "Writer::write_tagged_u32s"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_21"
+rust = "Writer::write_tagged_u32"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_22"
+rust = "Writer::write_tagged_u32s"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u32[4]" },
+  { name = "count", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 4] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_23"
+rust = "Writer::write_tagged_bytes"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[32]" },
+  { name = "size", type = "i32", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_24"
+rust = "Writer::write_tagged_u16"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u16[1]" },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_25"
+rust = "Writer::write_tagged_u16s"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u16[8]" },
+  { name = "count", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 8] },
+]
+notes = "A stream of mode 4 over the state block; buf is what the caller writes. A write that does not fit doubles the buffer (one realloc, reported from the capacity of the Rust writer)."
+
+[[function]]
+original = "gsmaker_entrypoint_13"
+rust = "Writer::write_bytes"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "FullWriteStream*" },
+  { name = "buf", type = "u8[256]" },
+  { name = "size", type = "i32", range = [32.0, 256.0], special = [32, 33, 64, 65, 96, 97, 224, 256] },
+]
+notes = "A full buffer (0x20 bytes of 0x20) and a block of 0x20 or more bytes: the buffer doubles once or several times, and exactly at the sizes where the data (with the tag, for the tagged write) fills a doubled buffer. The other writing entries start from a buffer with room."
+
+[[function]]
+original = "gsmaker_entrypoint_23"
+rust = "Writer::write_tagged_bytes"
+returns = "i32"
+allow = ["rare_memcpy", "heap_alloc"]
+inputs = [
+  { name = "stream", type = "FullWriteStream*" },
+  { name = "tag", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { name = "buf", type = "u8[223]" },
+  { name = "size", type = "i32", range = [32.0, 223.0], special = [31, 32, 63, 64, 95, 96, 223] },
+]
+notes = "A full buffer (0x20 bytes of 0x20) and a block of 0x20 or more bytes: the buffer doubles once or several times, and exactly at the sizes where the data (with the tag, for the tagged write) fills a doubled buffer. The other writing entries start from a buffer with room."
+
+[[function]]
+original = "gsmaker_entrypoint_0"
+rust = "Reader::close"
+allow = ["rare_memcpy", "heap_alloc", "heap_free"]
+inputs = [
+  { name = "stream", type = "MemoryStream*" },
+]
+notes = "Mode 3: the object is freed, nothing else. (Mode 2 is in stream_close.toml, where the cache is.) Declared int without a return; no caller reads the value."
+
+[[function]]
+original = "gsmaker_entrypoint_0"
+rust = "Writer::discard"
+allow = ["rare_memcpy", "heap_alloc", "heap_free"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+]
+notes = "Mode 4: the object is freed; its buffer stays allocated in the original, which the port does not do (the Vec goes with the writer). No caller reads the value."
+
+[[function]]
+original = "gsmaker_entrypoint_5"
+rust = "Writer::new"
+returns = "ptr"
+allow = ["rare_memcpy", "heap_alloc"]
+notes = "Allocates the object (0x24 bytes) and its buffer (0x20 bytes); the object's pointers are addresses of the served heap (the adapter derives them from the allocation order, assumption A). No caller in the game."
+
+[[function]]
+original = "gsmaker_entrypoint_6"
+rust = "Writer::finish"
+allow = ["rare_memcpy", "heap_alloc", "heap_free"]
+inputs = [
+  { name = "stream", type = "WriteStream*" },
+  { name = "out_data", type = "u32[1]" },
+  { name = "out_size", type = "i32[1]" },
+]
+notes = "Shrinks the buffer to the data (a reallocation to `used` bytes, so a new block holding the first bytes of the old one) and frees the object. out_data receives the address of the new block (served heap, assumption A). No caller in the game."

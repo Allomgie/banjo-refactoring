@@ -1,0 +1,38 @@
+# Harness specification for bt_assets::text (docs/VERIFICATION.md §4): the one function of
+# core2/1EC0300.c that belongs to the text module, func_800E71B8. The rest of the TU is
+# bt_core::util and the standard library; the dialog library and the string tables have
+# their own files (text/dialog.toml, text/strings.toml).
+#
+# func_800E71B8 takes the address of a text (the decomp calls the parameter an index) and
+# calls gldialog_entrypoint_1 through the overlay loader's stub, without passing the address
+# on: the callee reads it from the register. The overlay gl/dialog is loaded (the runner goes
+# on in its function when the stub is called), and the function is allowed. The text is a
+# struct of its first four bytes, with values around the marker 0xFD 0x6A, so that the
+# marker is found often and the near misses are too. The function returns the address of
+# the text proper, which the harness compares as a reference into the text.
+
+module = "bt_assets::text"
+tu = "core2/1EC0300.c"
+overlay = "gldialog"
+# Reads memory it is given and nothing else: pure (R-6.5), as the TU's kind was suggested.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "AlternateTextHead"
+size = 4
+fields = [
+  { offset = 0, type = "u8", range = [252.0, 254.0], special = [253] },
+  { offset = 1, type = "u8", range = [105.0, 107.0], special = [106] },
+]
+
+[[function]]
+original = "func_800E71B8"
+rust = "skip_alternate_marker"
+returns = "ptr"
+allow = ["gldialog_entrypoint_1"]
+inputs = [
+  { name = "text", type = "AlternateTextHead*" },
+]
+notes = "Gives the text, or the text two bytes on if it starts with the marker. Declared s32 with an index as the parameter; both callers pass a text address and use the result as one."

@@ -69,6 +69,7 @@
 //! See `reports/porting/bt_assets/texture.md`.
 
 pub mod block_codec;
+pub mod model_textures;
 
 /// A big-endian `i16` at `offset`.
 fn read_i16(bytes: &[u8], offset: usize) -> i16 {

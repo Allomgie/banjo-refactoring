@@ -1,0 +1,167 @@
+# Harness specification for bt_assets::texture::model_textures (docs/VERIFICATION.md §4): the
+# texture list loader of the map, the map sections and the sky, overlays/db/tex.c.
+#
+# What it does. dbtex_entrypoint_0 takes the texture section of a model (a header of eight
+# bytes, then eight bytes per texture: its asset number and a second word), and, if the flags
+# have 0x100, allocates a block of the declared size plus the header and entries, copies them
+# into it and inflates every listed texture behind them (asset 0x1EF6 plus the number),
+# one after the other. It returns the block. dbtex_entrypoint_1 frees it.
+#
+# Three kinds of input for the loader.
+#  - The real sections: the texture section of every model of the ROM that has one with the
+#    flag set, from its first byte to the end of the model, which is what the callers pass
+#    (the section address func_800B27FC finds). The test supplies the sections
+#    (port_tests/tests/assets_model_textures.rs) the way the model family's tests do; the
+#    models whose block would not fit the 256 KB of the runner's served heap are left out and
+#    counted. Each real section loads its textures through the ROM-DMA stubs.
+#  - Synthetic headers (TextureHeader): up to eight entries with numbers over the whole
+#    range of texture assets, a flag word around 0x100 (the flag set or not), and a declared
+#    size that holds eight of the largest texture (20,480 bytes), so that the original never
+#    writes past its block. The header is made up by the harness; the textures it names are
+#    real assets.
+#  - The null header, which returns NULL.
+#
+# The port returns a list of textures, and the adapter rebuilds the original's block from it
+# (ModelTextures::packed_block) for the comparison: the block's bytes at the end of the call,
+# the allocation, the order of the ROM reads and the cache write-backs. The bytes between an
+# inflated texture and the next (the original leaves what the heap held) are zero on both
+# sides: the served heap clears its blocks (assumption A of the report).
+#
+# The state is what func_800E6950 touches: the size of the last loaded asset (D_8012B7E8, which
+# dbtex reads back after each load) and the ROM offset of the asset data and the table
+# address, which the cache's init sets. The loader's storage set-up that the game runs at boot
+# (func_801168F0) is the set-up function of the file.
+
+module = "bt_assets::texture::model_textures"
+tu = "overlays/db/tex.c, core2/1EAED30.c"
+overlay = "dbtex"
+# Reads and writes a defined state and has no hardware: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+setup = ["func_801168F0"]
+
+[heap]
+alloc = "heap_alloc_sided"
+free = "heap_free"
+
+[[state]]
+name = "last_size"
+global = "D_8012B7E8"
+type = "i32"
+range = [-4.0, 5000.0]
+special = [0]
+
+[[state]]
+name = "asset_data_base"
+global = "D_8012B448"
+type = "i32"
+range = [76580.0, 76580.0]
+special = [76580]
+
+[[rom]]
+name = "asset_table_address"
+global = "D_8011B900"
+type = "i32"
+
+[[layout]]
+name = "TextureHeader"
+size = 72
+fields = [
+  { offset = 0, type = "i32", name = "declared_texture_bytes", range = [163840.0, 180000.0], special = [163840, 180000] },
+  { offset = 4, type = "i16", name = "entry_count", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 6, type = "i16", name = "flags", range = [240.0, 288.0], special = [256, 0, 255, 257] },
+  { offset = 8, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 12, type = "i32" },
+  { offset = 16, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 20, type = "i32" },
+  { offset = 24, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 28, type = "i32" },
+  { offset = 32, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 36, type = "i32" },
+  { offset = 40, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 44, type = "i32" },
+  { offset = 48, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 52, type = "i32" },
+  { offset = 56, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 60, type = "i32" },
+  { offset = 64, type = "i32", range = [0.0, 4912.0], special = [0, 4912] },
+  { offset = 68, type = "i32" },
+]
+
+[[layout]]
+name = "TextureBlock"
+size = 16
+
+[[function]]
+original = "dbtex_entrypoint_0"
+rust = "ModelTextures::load"
+returns = "ptr"
+allow = ["heap_alloc", "rare_memcpy", "func_800D5944", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+budget = 60_000_000
+inputs = [
+  { name = "header", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The texture sections of the models of the ROM (the test supplies them)."
+
+[[function]]
+original = "dbtex_entrypoint_0"
+rust = "ModelTextures::load"
+returns = "ptr"
+allow = ["heap_alloc", "rare_memcpy", "func_800D5944", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+budget = 60_000_000
+inputs = [
+  { name = "header", type = "TextureHeader*" },
+]
+notes = "Made-up headers over the whole range of texture assets: the flag set or not, 0 to 8 entries."
+
+[[function]]
+original = "dbtex_entrypoint_0"
+rust = "ModelTextures::load"
+returns = "ptr"
+allow = ["heap_alloc", "rare_memcpy", "func_800D5944", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "header", type = "u32", range = [0.0, 0.0] },
+]
+notes = "The null header: NULL comes back and nothing is allocated."
+
+[[function]]
+original = "dbtex_entrypoint_1"
+rust = "free"
+inputs = [
+  { name = "texture", type = "TextureBlock*" },
+]
+notes = "Frees the block: the heap record is a free of the pointer. Declared s32 without a return statement."
+
+[[function]]
+original = "dbtex_entrypoint_1"
+rust = "free"
+inputs = [
+  { name = "texture", type = "u32", range = [0.0, 0.0] },
+]
+notes = "NULL is not freed."

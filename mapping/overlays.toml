@@ -16525,12 +16525,11 @@ summary = "Model texture list loader: if the model's texture header has flag 0x1
 confidence = "medium"
 evidence = "Callers overlays/gc/mapDll.c, overlays/gc/mapsects.c, overlays/gc/skyDll.c (ep0 on load, ep1 on free). Callees func_800E6950 (synchronous asset load/decompress, core2/1EBE020 -> bt_assets::cache), func_800D5944 (last loaded size, core2/1EAED30), heap_alloc_sided, rare_memcpy."
 merge_with = ["core2/1EBE020.c", "overlays/gc/mapDll.c"]
-rust_notes = "Return an owned `ModelTextures` (Vec of loaded texture buffers) instead of a hand-packed heap block; asset id offset 0x1EF6 is the texture asset base."
+rust_notes = "Ported 2026-11-09 (w3) as bt_assets::texture::model_textures: ModelTextures::load takes the texture section of a model and returns the header fields, the entries and one inflated buffer per texture (through SlotTable::load_inflated, func_800E6950); packed_block rebuilds the original's heap block for the oracle; free (ep1) drops the value. TEXTURE_ASSET_BASE = 0x1EF6. Compared with the original in the runner (verification/specs/bt_assets/texture/model_textures.toml): the texture sections of the 234 models whose block fits the runner's served heap, made-up headers over all texture assets, null. Report reports/porting/bt_assets/texture/model_textures.md."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "The second word of a texture entry is copied and never read here; the model renderer (bt_render::model, a later wave) uses it."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_assets::texture::model_textures"
@@ -18002,13 +18001,12 @@ summary = "String-asset helper: entrypoint_0 fetches a text asset through the le
 confidence = "high"
 evidence = "Callees func_800D674C/func_800D70D0/func_800D71F4 and func_800D721C/func_800D70F8/func_800D6CEC are the get/lock/release API of core2/1EAF950 (bt_assets::cache). Callers: ch/credits, ch/gameselect, ch/intro/char+text, ch/jiggy/gamenew, ch/quiz, gc/dialog/exec, gc/newoption, gc/newpause."
 merge_with = ["overlays/gl/dialog.c"]
-rust_notes = "In Rust a `TextAsset` handle with Drop replaces the explicit acquire/release pair; the '+1' skips a one-byte header and becomes a slice. entrypoint_2 is K&R (no return)."
+rust_notes = "Ported 2026-11-09 (w3) as bt_assets::text::strings: acquire (ep0, returns the cache's asset; the original's pointer is one byte into it), find_string (ep1, over the asset bytes: offsets are counted from the asset start, the string comes back as offset and length, StringRef) and release (ep2, takes the asset id: the decomp's Actor * is a D finding). The language index is a parameter (the dialog library holds it). Compared with the original in the runner (verification/specs/bt_assets/text/strings.toml): the real tables of 560 text assets, synthetic tables with three languages (the language call is a stub). Report reports/porting/bt_assets/text.md."
 asm_only = []
-open_questions = "None for the code. Note that the language index is hard-wired to 0 (gldialog ep0), so only the first language block is ever used in this build."
+open_questions = "None for the code. The language index is 0 in this build (gldialog_entrypoint_0), so only the first language block is ever used; the port reads the others when a caller passes another index."
 asm_review_note = "gldbstring_entrypoint_1 is the string lookup (language block, then entry with tag id+0x80). It is correctly placed."
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_assets::text::strings"
@@ -18034,12 +18032,11 @@ summary = "Dialog-asset front end: loads a dialog text asset through the asset c
 confidence = "high"
 evidence = "entrypoint_4: func_800D674C(asset) then skips 1 + language*2 bytes and reads a little-endian u16 offset. Callers: gc/dialog/exec (1/4/5), gc/newoption (0 = language), gc/zoombox and core2/1EC0300 func_800E71B8 (entrypoint_1), gs/worldDll (2 on world init, 3 on world free)."
 merge_with = ["overlays/gl/dbstring.c"]
-rust_notes = "Language becomes a parameter (or a setting) instead of a function that returns 0; the asset becomes a typed `DialogAsset` with a `block(lang)` accessor. Note the little-endian u16 read in a big-endian game: keep it explicit in the parser."
+rust_notes = "Ported 2026-11-09 (w3) as bt_assets::text::dialog: DialogState holds the two words behind D_80127600 (the open asset and its id; the decomp's struct view at D_801275E0 only borrows that name) and the language index as a setting that starts at 0 (ep0). open = ep4 (cache get, hold, pin, block offset from the little-endian halfword at +1), close = ep5 (unpin, unhold, free_entry, reset), reset = ep2, has_alternate_marker = ep1, on_world_free = ep3 (empty). The cache's frees are returned to the caller (Eviction). Compared with the original in the runner (verification/specs/bt_assets/text/dialog.toml). Report reports/porting/bt_assets/text.md."
 asm_only = []
-open_questions = "Is the 0xFD 0x6A marker the escape code for an inline control sequence rather than a file magic? (func_800E71B8 in 1EC0300 adds 2 to an index when it is true, which suggests a 2-byte control code.)"
-status = "planned"
+open_questions = "The marker 0xFD 0x6A starts a text in the alternate form: the dialog box then counts and replaces the placeholder 0xAE instead of 0x7E (core2/1EC0300.c skips it with func_800E71B8). Which texts carry it is open: none of the 3,469 strings that the 560 text assets (ids 0x1848 to 0x1C6B) give for language 0 begins with it (crates/bt-assets/tests/text_rom.rs), so it is on texts built at run time or in another language, or unused in this build."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_assets::text::dialog"
@@ -18620,12 +18617,11 @@ summary = "Binary stream reader/writer used to parse level setup files ('maker')
 confidence = "high"
 evidence = "gsworldDll_entrypoint_0 opens the stream with _gsmaker_entrypoint_2(map) and dispatches on tags 1 (cubes, func_800BDC68), 4 (lights, func_800C90F4), 6 (camera db, _cadbio_entrypoint_0), 7 (func_800BDC90). Other callers: gc/cubeDll, gc/lightsDll, ca/dbio. Asset access via func_800D674C/func_800D6CEC (bt_assets::cache)."
 merge_with = []
-rust_notes = "A `Reader<'a>` over `&[u8]` with `u8()/u16()/u32()/expect_tag()` and a `Writer(Vec<u8>)` replace the three-mode object; the growable buffer realloc logic disappears. Keep big-endian reads."
+rust_notes = "Ported as bt_assets::level::stream: Reader (modes 2 and 3: an asset the cache holds, or a block of memory; hold and pin on the cache entry while open) and Writer (mode 4; its Vec replaces the doubling realloc, the capacity of the original's buffer is kept for the oracle). All 26 functions; the copies are merged (gsmaker_entrypoint_9/11, 10/12, 8/13, 19/21, 20/22, 18/23) and every original stays in the specifications. Compared against the original in the runner (verification/specs/bt_assets/level/stream.toml, stream_open.toml, stream_close.toml): the reading and writing functions on a stream object of the case, the open of the set-up asset of every map through the cache, the close. tests/level_stream_rom.rs opens the set-up asset of every map with the ROM."
 asm_only = []
-open_questions = "The write mode (4) suggests the setup format was also written by a dev tool path in the game (map editor/debug); check whether any retail code writes."
-status = "planned"
+open_questions = "Answered (decomp dd255b2): no retail code writes through the stream. gsworldDll_entrypoint_0 opens the set-up of the map (gsmaker_entrypoint_2), the cube, light and camera-database parsers (gc/cubeDll, gc/lightsDll, ca/dbio) read through entries 16 to 25 and 7 to 15, and gsmaker_entrypoint_0 closes it; entries 3, 4, 5 and 6 and mode 4 have no caller, and nothing creates mode 1. The write side is ported and compared all the same (porting guide 6.6). Open: the set-up assets are encrypted (type 10), so the oracle cannot read their bytes (the gldb overlay that decrypts them is a stub until it is ported); whether the parsers ever read past the end of a set-up asset is for the wave that ports them."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_assets::level::stream"

@@ -4815,9 +4815,9 @@ summary = "Rare's string library: strcat/strcatc/strcpy/strcmp/strlen/toupper/to
 confidence = "high"
 evidence = "The bodies are textbook C string functions; func_800E7480 switches on 'b','c','d','f','p','s','x'; the string literals are \"-\", \".\", \"0\" and \" \". func_800E6DD8 has a flag that emits digits as value+0x10 instead of '0'+value (glyph indices for the game font). Callers: 1EB45C0 (func_800E6A10, func_800E6DB4) and 1E8F430/1E91790/1EAC810/gc/zoombox.c (func_800E7188 = strlen). This corresponds to Banjo-Kazooie's strings.c."
 merge_with = []
-rust_notes = "Ported to bt_core::util (17 functions) as Vec<u8> string builders; the eight string primitives are the standard library (none::replaced_by_std). Float formatting keeps the original's f32 arithmetic and truncation (not Rust's formatter); the 0x10 digit-glyph flag of func_800E6DD8 is a bool; the three sprintf functions are format_append (func_800E7428 and func_800E7480, the same computation) and format_replace (func_800E73DC) over a slice of typed FormatArg. func_800E71B8 stays with bt_assets::text, so the TU is in_progress until that module is ported."
-open_questions = "What _gldialog_entrypoint_1 reports (probably a non-English/alternate text set) and what kind of index func_800E71B8 shifts; it has no decompiled callers."
-status = "in_progress"
+rust_notes = "Ported to bt_core::util (17 functions) as Vec<u8> string builders; the eight string primitives are the standard library (none::replaced_by_std). Float formatting keeps the original's f32 arithmetic and truncation (not Rust's formatter); the 0x10 digit-glyph flag of func_800E6DD8 is a bool; the three sprintf functions are format_append (func_800E7428 and func_800E7480, the same computation) and format_replace (func_800E73DC) over a slice of typed FormatArg. func_800E71B8 is bt_assets::text::skip_alternate_marker (2026-11-09, w3): it gives the offset where a text proper starts, 2 if the text begins with the alternate-text marker 0xFD 0x6A (gldialog_entrypoint_1), else 0. Its parameter is a text address, not an index. Compared with the original in the runner (verification/specs/bt_assets/text.toml, 500 cases). Report reports/porting/bt_assets/text.md."
+open_questions = ""
+status = "verified"
 verification = "pure"
 
 [[tu.target]]

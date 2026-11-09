@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 392, anonymous = 187, canonical = 188, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2454, shared = 225 }
+counts = { alias = 393, anonymous = 187, canonical = 190, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2453, shared = 223 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2833,7 +2833,7 @@ local = [
   { file = "src/overlays/gc/boundDll.c", line = 61, name = "BoundHistory", kind = "struct", size = 0x18, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/boundDll.c", line = 67, name = "BoundHistoryRecord", kind = "struct", size = 0x1C, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/boundDll.c", line = 74, name = "GcBoundElem", kind = "struct", size = 0x1C, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/boundDll.c", line = 86, name = "BoundRecord", kind = "struct", size = 0x1C, class = "shared", group = "boundDll.c:BoundRecord", module = "bt_game::world::spatial::zone_bounds", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/gc/boundDll.c", line = 86, name = "BoundRecord", kind = "struct", size = 0x1C, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/boundDll.c", line = 91, name = "BoundaryCircle", kind = "struct", size = 0x18, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/cubeDll.c", line = 5, name = "CubeListView", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::spatial::cube_grid", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/cubeDll.c", line = 15, name = "GCCube", kind = "struct", size = 0x48, class = "private", module = "bt_game::world::spatial::cube_grid", basis = "no evidence that it views a shared type" },
@@ -3016,7 +3016,7 @@ local = [
   { file = "src/overlays/gc/zoomboxdata.c", line = 6, name = "ZoomPt", kind = "struct", size = 0x8, class = "shared", group = "1EB52C0.c:unkfunc_800DB9FC_inner", module = "bt_game::subsystems::dialog::zoombox_data", basis = "same layout in 6 TUs" },
   { file = "src/overlays/gc/zoomboxdata.c", line = 12, name = "ZoomEntry", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::dialog::zoombox_data", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/cutDll.c", line = 8, name = "CutsceneInformation", kind = "struct", size = 0x11, class = "private", module = "bt_game::subsystems::cutscene::director", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gl/dialog.c", line = 7, name = "DialogAsset59", kind = "struct", size = 0x28, class = "private", module = "bt_assets::text::dialog", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gl/dialog.c", line = 7, name = "DialogAsset59", kind = "struct", size = 0x28, class = "canonical", of = "DialogState", module = "bt_assets::text::dialog", basis = "types.toml" },
   { file = "src/overlays/gl/gamedata.c", line = 6, name = "GameDataLength1446", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::progress::save_data", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/gamedata.c", line = 11, name = "GameDataCodec1627", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::progress::save_data", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/gamedata.c", line = 16, name = "GameDataRecord60", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::progress::save_data", basis = "no evidence that it views a shared type" },
@@ -3097,8 +3097,8 @@ local = [
   { file = "src/overlays/gs/attract.c", line = 53, name = "AttractState_808002A4_gsattract", kind = "struct", size = 0x2, class = "private", module = "bt_game::session::attract", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gs/attract.c", line = 57, name = "AttractEntry_gsattract_entrypoint_5", kind = "struct", size = 0x6, class = "private", module = "bt_game::session::attract", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gs/attract.c", line = 64, name = "AttractMode_gsattract_entrypoint_5", kind = "struct", size = 0xC, class = "private", module = "bt_game::session::attract", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gs/maker.c", line = 6, name = "MakerStream30", kind = "struct", size = 0x18, class = "private", module = "bt_assets::level::stream", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gs/maker.c", line = 16, name = "MakerSelectionState", kind = "struct", size = 0x1C, class = "shared", group = "boundDll.c:BoundRecord", module = "bt_assets::level::stream", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/gs/maker.c", line = 6, name = "MakerStream30", kind = "struct", size = 0x18, class = "canonical", of = "Reader", module = "bt_assets::level::stream", basis = "types.toml" },
+  { file = "src/overlays/gs/maker.c", line = 16, name = "MakerSelectionState", kind = "struct", size = 0x1C, class = "alias", of = "Reader", module = "bt_assets::level::stream", basis = "types.toml" },
   { file = "src/overlays/gs/propmarker.c", line = 5, name = "PropMarkerRecord", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::spatial::prop_search", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gs/propmarker.c", line = 19, name = "PropMarkerRecord32", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::spatial::prop_search", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gs/propprop.c", line = 6, name = "GsSprite", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::scene::props", basis = "no evidence that it views a shared type" },
