@@ -1,0 +1,78 @@
+# Harness specification for bt_rom::compression (docs/VERIFICATION.md §4): the
+# C front-end of the core1 inflate, func_8001C2AC of core1/1E33CF0.c, over ROM
+# assets (I9).
+#
+# This is the first specification with ROM content as input, and it doubles as
+# the example of the I9 fields: an asset input, a buffer of the asset's
+# inflated size, a set-up function and a budget per byte. The full comparison
+# of the three inflates (every compressed asset, mutated assets, own streams,
+# core2's two decoders) is the oracle test port_tests/tests/compression.rs and
+# compression_core2.rs of the runner (reports/porting/bt_rom/compression.md);
+# this specification takes a sample of it.
+#
+# What the oracle compares: the destination buffer, the return value (always
+# 0), and the four globals the call leaves behind: the size, the two
+# checksums and the end of the stream. The destination lies above the source
+# in the asset area and the work buffer lies in RDRAM below both, so the
+# original's destination limit is its starting value (NO_LIMIT); the adapter
+# derives it from the two addresses as the original does.
+
+module = "bt_rom::compression"
+tu = "core1/1E33CF0.c"
+verification = "pure"
+callees = "tu"
+cases = 0
+
+# The fixed Huffman tables, which the boot init builds once (func_8001C1C0
+# calls it). Without them every fixed-Huffman block fails.
+setup = ["func_8001D1E0"]
+
+[[state]]
+name = "size"
+global = "D_8007C700"
+type = "i32"
+
+[[state]]
+name = "sum"
+global = "D_8003F760"
+type = "u32"
+
+[[state]]
+name = "mix"
+global = "D_8003F764"
+type = "u32"
+
+# The end of the stream, an address in the source: the adapter computes it
+# from the source's address (Call::address). After a failure the original
+# keeps the value of the previous call, here the random value of the case.
+[[state]]
+name = "end"
+global = "D_8007D158"
+type = "u32"
+
+# The hand-written core the front-end calls (hasm 1E33E20) and its getters.
+[[function]]
+original = "func_8001C2AC"
+rust = "inflate"
+returns = "i32"
+allow = ["func_8001C324", "inflate", "inflate_block", "inflate_dynamic", "inflate_stored", "inflate_fixed", "huft_build", "inflate_codes", "func_8001D30C", "func_8001D31C", "func_8001D32C"]
+inputs = [
+  { name = "src", type = "asset", form = "stored", select = { compressed = true, encrypted = false }, sample = 300 },
+  { name = "dst", type = "buffer", size = "inflated" },
+]
+budget = 2_000_000
+budget_per_byte = 500
+notes = "A sample of the compressed assets (the oracle test of the runner takes every one); the smallest and largest of each type are always in it."
+
+[[function]]
+original = "func_8001C2AC"
+rust = "inflate"
+returns = "i32"
+allow = ["func_8001C324", "inflate", "inflate_block", "inflate_dynamic", "inflate_stored", "inflate_fixed", "huft_build", "inflate_codes", "func_8001D30C", "func_8001D31C", "func_8001D32C"]
+inputs = [
+  { name = "src", type = "asset", form = "decrypted", select = { encrypted = true }, sample = 40 },
+  { name = "dst", type = "buffer", size = "inflated" },
+]
+budget = 2_000_000
+budget_per_byte = 500
+notes = "The encrypted assets (type 10), decrypted by bt_rom::crypt as the loader does before it inflates them."

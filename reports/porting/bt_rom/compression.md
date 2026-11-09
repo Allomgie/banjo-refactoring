@@ -18,7 +18,10 @@ From the three decoders of the game:
 
 Module: `crates/bt-rom/src/compression.rs`. Oracle tests in the runner
 repository: `port_tests/tests/compression.rs` (core1) and
-`port_tests/tests/compression_core2.rs` (core2). Acceptance test against the
+`port_tests/tests/compression_core2.rs` (core2), and through the harness
+specifications `verification/specs/bt_rom/compression.toml` (core1, a sample)
+and `compression_boot.toml` (the boot copy, with the boot segment loaded) in
+`port_tests/tests/compression_spec.rs`. Acceptance test against the
 developer's ROM: `crates/bt-rom/tests/compression_rom.rs`. The six DEFLATE
 tables are derived from RFC 1951 in code (R-1.10b, approved 2026-11-09;
 `docs/ROM_CONTENT_EXCEPTIONS.md`).
@@ -38,7 +41,9 @@ stores ROM bytes (D5).
 | `func_8001C1E0` (the cursor variant) | `inflate`, `Inflated::input_len`, `Inflated::aligned_len` | 646 assets | 0 |
 | `func_8001C26C`, `func_8001C28C`, `func_8001C2D8` and the accessors `func_8001D30C`, `func_8001D31C`, `func_8001D32C` | `Inflated::checksums`, `Inflated::len` (and `InflateFailure`) | 646 assets | 0 |
 | `func_8001C1C0`, `func_8001D1E0` (the fixed tables, built once at boot) | none: built in every call | – | – |
-| The boot copy (`func_80000540` … `func_80000658`, hasm `0x12A0`) | the same items, aliases | not run (the runner does not load the boot segment yet) | – |
+| The boot copy: `func_8000062C` and its core (hasm `0x12A0`) | `inflate` | 1,000 compressed assets (a sample), 235 encrypted assets | 0 |
+| The boot copy's getters `func_80000658`, `func_800005EC`, `func_8000060C` | `Inflated::len`, `Inflated::checksums` | 50 each | 0 |
+| The boot copy's `func_80000560` (cursor variant) and `func_80000540` (the fixed tables) | `inflate`; none | not run: the bodies of `func_8001C1E0` and `func_8001C1C0`, above | – |
 | `func_800E4D28` | `Stream::block_header` | 10,095 assets, every block | 0 |
 | `func_800E5EC0`, `func_800E589C` | `Stream::prepare_dynamic` | every dynamic block | 0 |
 | `func_800E4E54` | `Stream::decode_step` | every step of every dynamic block | 0 |
@@ -122,11 +127,12 @@ own streams 30 s; streaming decoder 166 s; loader 153 s.
   The note of `1EF0820` said it is called by the streaming decoder; its caller
   is `func_800E6950`, the synchronous load by asset id. Both corrected in the
   mapping.
-- **[A]** The boot copy is verified only through the core1 copy: the two
-  cores have the same mnemonic sequence, and the C front-ends the same bodies
-  (apart from the missing `return`, which compiles the same). Once the runner
-  loads the boot segment (stage 2.0 item), the core1 oracle runs against the
-  boot functions too.
+- **[A]** The boot copy: the two cores have the same mnemonic sequence, and
+  the C front-ends the same bodies (apart from the missing `return`, which
+  compiles the same). Since the runner loads the boot segment
+  (`Image::load_boot`, stage 2.0), `compression_boot.toml` runs the port
+  against the boot copy itself; the cursor variant and the init are covered
+  through their core1 bodies.
 - **[A]** `func_80117248` returns the end of its output in the destination,
   not the destination; its only caller ignores it. `load` returns the output.
 - **[Q]** `Stream::position` is public so that the oracle can compare the

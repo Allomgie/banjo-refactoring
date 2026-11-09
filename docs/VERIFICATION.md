@@ -103,7 +103,11 @@ Without it, the oracle tests are skipped and pass.
 **Image.** Every allocated section inside the 4 MB of RDRAM is loaded at its
 link address, except the boot code, whose place the buffers take after boot.
 Symbols come from the ELF, and the TU of each function from the `.text`
-lines of the map.
+lines of the map. A specification with `segment = "boot"` (§4) runs against
+the boot image instead (`Image::load_boot`): the boot segment (`.boot`,
+`.boot_bss`) in place of the sections it overlaps, as RDRAM is while the game
+boots. The boot copies of core1's code run there (first used by
+`compression_boot.toml`, the boot copy of the inflate).
 
 **Overlays** (infrastructure step I4). All overlays are linked to one
 window at `0x80800000`; the game copies one to the heap and relocates it.
@@ -127,9 +131,11 @@ KSEG0 and KSEG1. The CPU runs in kernel mode with Status.ERL and EXL clear,
 so KUSEG goes through the TLB. The TLB is empty, as the game's code expects
 no mapping there, so a NULL pointer raises a TLB exception as on the
 console and the call ends as `BadAddress`. A separate runner region outside
-RDRAM holds the stack and the return sentinel. RDRAM, the overlay window
-(when an overlay is loaded) and the runner region are the only memory
-mapped; the reset tracks all three by pages.
+RDRAM holds the stack and the return sentinel, and a second one, the asset
+area (4 MB at `0x81000000`, I9), the ROM assets and output buffers a test
+passes by pointer. RDRAM, the overlay window (when an overlay is loaded) and
+the two runner regions are the only memory mapped; the reset tracks all of
+them by pages.
 
 **CPU state.** All registers zero, FCSR as libultra sets it for every thread
 (FS | EV).
@@ -229,9 +235,11 @@ for the decompressed form the decomp builds) or from `rom` and
 checks the SHA-1 of the file before anything reads it and refuses any other
 ROM (R-1.4); the hash is computed by the runner's own SHA-1 (FIPS 180-4,
 tested with the standard's examples), not a dependency. Without a ROM such a
-test is skipped with a message; the gate scripts set both paths, so a gate
-never shows a skipped ROM test as green. A failing case names asset ids,
-offsets, lengths and hashes, never bytes.
+test is skipped with a message. The gate scripts set both paths and
+`BT_REQUIRE_ROM=1`, under which a test whose specification needs the ROM
+fails instead of skipping, so a gate never shows it green (decision D4 of
+I9). A failing case names asset ids, offsets, lengths and hashes, never bytes
+(`harness::describe`, decision D5).
 
 **Outcomes.** Every way a call ends is a value that is compared:
 - `Returned`, with the result registers;
@@ -376,7 +384,8 @@ notes = "..."
 - `overlay` names the overlay of a TU in `src/overlays`, by its section in
   the ELF, which is also the suffix of its `func_` names: `overlay =
   "glhittableDll"` for `overlays/gl/hittableDll.c`. The runner loads it at
-  its link address (§3).
+  its link address (§3). `segment = "boot"` loads the boot segment instead,
+  for a TU of `src/boot` (§3, Image).
 - `state` lists every global the functions read or write. Every case sets
   all of them (random or special values) and compares all of them
   afterwards, so an unintended write is caught too. A word is a scalar
@@ -450,6 +459,85 @@ notes = "..."
   Fields are scalars, arrays or `ptr`. Ranges may bound integers too. A
   function may return `"ptr"`. Struct state (B-6) starts from random values
   per field. The fuzz codec builds struct inputs the same way (§8).
+- **ROM content (I9).** Parsers and decompression need real assets: random
+  bytes stop at a parser's first check. An `asset` input gives the function
+  one asset of the developer's ROM per case, a `buffer` input a zeroed
+  output area. The reference is
+  [`verification/specs/bt_rom/compression.toml`](../verification/specs/bt_rom/compression.toml):
+
+  ```toml
+  setup = ["func_8001D1E0"]   # run after each reset, before every case
+
+  [[function]]
+  original = "func_8001C2AC"
+  rust = "inflate"
+  inputs = [
+    { name = "src", type = "asset", form = "stored", select = { compressed = true, encrypted = false }, sample = 300 },
+    { name = "dst", type = "buffer", size = "inflated" },
+  ]
+  budget = 2_000_000          # instructions per call, plus
+  budget_per_byte = 500       # this many per byte of the case's assets and buffers
+  ```
+
+  - `form`: `stored` (the bytes as the cartridge holds them), `decrypted`
+    (type 10 decrypted, still compressed; any other asset as stored),
+    `inflated` (the bytes the game's parsers see), or `id` (no bytes: the
+    function gets the asset id as a `u32`, for code that loads the asset
+    itself through a ROM-DMA stub).
+  - `select`: `type = [..]` (the asset types), `compressed` and `encrypted`
+    (the table's flag and type 10; encrypted assets are flagged compressed
+    too), `ids = [..]`. Without it every nonempty asset. A function has at
+    most one asset input; it gets one case per selected asset, its other
+    inputs and the state drawn as in random cases (`cases` does not apply).
+  - `sample = N`: a fixed-seed sample of N assets that always holds the
+    smallest and the largest of each selected type. By default every
+    selected asset runs (decision D1); a function whose sweep becomes a
+    bottleneck samples, with a comment why. `BT_ORACLE_FULL=1` runs every
+    asset anyway; `BT_ORACLE_STEP=n` takes every n-th (for mutation checks
+    of a port; the gates leave both unset).
+  - `mutate = N`: N mutants of each selected asset on top, with one to four
+    bits flipped (fixed seed). Only where the original has an error path
+    (decision D3); a spec that sets it says which.
+  - `buffer`: `size` is a number of bytes, `"inflated"` or `"stored"` (the
+    case's asset in that form).
+  - `setup`, in the file or in a function: functions run after each reset
+    and before the case, with their own TU allowed, such as the boot-time
+    set-up a TU relies on. The case's state is written over what they leave.
+  - `budget` and `budget_per_byte`: the instruction budget of a call, for
+    functions whose work grows with the asset.
+  - A stub with `serve = "rom_dma"` copies the ROM range its arguments name
+    into the guest (§3, ROM stubs) and returns 0; `dma = { dst = 0, offset
+    = 1, size = 2 }` names the argument registers (these are the defaults),
+    or `dma = { bytes = 0x1800 }` a fixed size. The adapter reads the same
+    range from `Call::cartridge`. The fixture `port_tests/fixtures/i9_rom.toml`
+    shows it.
+
+  Assets and buffers are placed in the asset area (§3) one after the other,
+  each followed by 64 zero bytes that the original must leave alone: a write
+  there is reported (`Observation::overruns`) and is a mismatch, since a
+  Rust slice cannot overrun. Both are compared as bytes after the call.
+  Pointers into them are references like pointers into structs (§6).
+  `Call::address` gives an adapter their guest addresses, for an original
+  whose behaviour depends on where its data lie (the inflate's destination
+  limit).
+
+  The runner does not read the asset table itself. `port_tests::assets`
+  does, with `bt_rom::tables`, `bt_rom::crypt` and `bt_rom::compression`,
+  whose oracle tests show them equal to the original over every asset, so
+  the inputs are the bytes the game sees (decision D2).
+
+  **Undefined cases.** Where the original's result depends on memory the
+  case does not fix (a corrupt stream that reads stale tables), the port may
+  stop instead ([porting guide §8](PORTING_GUIDE.md#8-data-from-the-rom));
+  the adapter then returns
+  `harness::undefined(reason)`. Such a case is counted (`Report::undefined`)
+  and not compared, but only for a mutant or a case without an asset: on a
+  real asset, which the game sees, it is a mismatch.
+
+  A test of a spec that reads ROM content prints `harness::describe` for a
+  mismatch, which names assets by id and output by offset, length and hash
+  (decision D5). Asset and buffer inputs are not fuzzed: the fuzz codec
+  refuses them, and `mutate` takes that place.
 
 The Rust side is reached through an **adapter** per module (in the
 runner's `port_tests` crate). It builds the Rust state from the state words

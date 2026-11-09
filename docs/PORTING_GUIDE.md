@@ -439,6 +439,34 @@ The C source decides ([R-1.10](RULES.md#1-legal-boundary-the-rom)):
   and the expected anti-tamper and checksum values of the supported ROM in tests
   ([R-1.8](RULES.md#1-legal-boundary-the-rom)).
 
+**Testing a parser on ROM content (I9).** A function that parses an asset
+gets real assets in its oracle test, not random bytes
+([VERIFICATION §4](VERIFICATION.md#4-harness-specifications), "ROM content";
+the reference is `verification/specs/bt_rom/compression.toml` with its
+adapter `port_tests/src/compression.rs`):
+
+- The asset is an `asset` input with `form = "inflated"` (what the game's
+  parsers see) and a `select` of the asset types the function parses; output
+  areas are `buffer` inputs. Every selected asset runs by default; a sweep
+  that takes minutes may `sample`, with a comment why.
+- The adapter gets the asset's bytes in `call.objects[k].bytes` and writes a
+  buffer's contents back the same way. Code that loads the asset itself gets
+  the id (`form = "id"`) and reads the ROM through a stub with `serve =
+  "rom_dma"`; the adapter reads the same range from `call.cartridge`.
+- `mutate` only where the original has an error path (a magic number, a
+  version, the inflate's error codes); say in the spec which. Where the
+  original then reads memory the case does not fix, the port may stop with
+  an error and the adapter returns `harness::undefined(reason)`; the case is
+  counted, not compared. On a real asset that is a mismatch: the port must
+  handle every asset of the ROM as the game does. Report each such stop as a
+  deviation (category G, `DEVIATIONS.md`).
+- The test prints `harness::describe` for a mismatch: asset ids, offsets,
+  lengths and hashes. Never print, store or quote asset bytes, also not in the
+  report ([R-1.1](RULES.md#1-legal-boundary-the-rom),
+  [R-1.3](RULES.md#1-legal-boundary-the-rom)).
+- Without the developer's ROM the test skips; in the gates
+  (`BT_REQUIRE_ROM=1`) it fails.
+
 ## 9. The findings report
 
 Every port produces a short report, stored as

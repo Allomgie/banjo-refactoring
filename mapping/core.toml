@@ -43,9 +43,9 @@ summary = "Boot-segment copy of the rarezip front-end (identical to core1/1E33CF
 confidence = "high"
 evidence = "File comment 'Copy of core1's 1E33CF0.c', which I confirmed by comparing the two sources line by line (func_8001C1C0/func_8001C1E0/func_8001C26C/func_8001C28C/func_8001C2AC/func_8001C2D8 have the same bodies). The callees func_80001590 (build huft), func_800006D4 (inflate) and func_800016CC/func_800016DC (crc1/crc2) are asm in the boot segment. Its only caller is boot/1050.c."
 merge_with = ["core1/1E33CF0.c"]
-rust_notes = "The boot copy of core1/1E33CF0.c and of the hand-written core (boot hasm 0x12A0, same mnemonic sequence as 1E33E20): one Rust inflate, bt_rom::compression::inflate, with the boot names as doc aliases (2026-11-09). The global D_800064F0 (last output size) becomes a return value."
-open_questions = "func_8000062C and func_80000658 are not called inside boot; they only exist because of the copy. Verified only through the core1 copy: the runner does not load the boot segment yet (stage 2.0 item); then the core1 oracle runs against the boot functions too."
-status = "ported"
+rust_notes = "The boot copy of core1/1E33CF0.c and of the hand-written core (boot hasm 0x12A0, same mnemonic sequence as 1E33E20): one Rust inflate, bt_rom::compression::inflate, with the boot names as doc aliases (2026-11-09). The global D_800064F0 (last output size) becomes a return value. Compared against the boot copy itself with the boot segment loaded (verification/specs/bt_rom/compression_boot.toml): func_8000062C with its core over 1,000 compressed assets (a sample) and every encrypted one, and the three getters, without a mismatch. func_80000560 (the cursor variant) has the body of core1's func_8001C1E0, which the oracle of the runner compares; func_80000540 builds the fixed tables, which the port builds in every call."
+open_questions = "func_8000062C and func_80000658 are not called inside boot; they only exist because of the copy."
+status = "verified"
 verification = "pure"
 
 [[tu.target]]
@@ -6418,7 +6418,7 @@ unit = "boot hasm 0x12A0"
 kind = "hasm"
 segment = "boot"
 module = "bt_rom::compression"
-note = "The boot copy of the hand-written inflate core (same mnemonic sequence as core1 1E33E20): ported once as bt_rom::compression::inflate, boot names as aliases (2026-11-09)."
+note = "The boot copy of the hand-written inflate core (same mnemonic sequence as core1 1E33E20): ported once as bt_rom::compression::inflate, boot names as aliases (2026-11-09). Compared against the boot copy itself through func_8000062C (verification/specs/bt_rom/compression_boot.toml)."
 
 [[non_c]]
 unit = "boot libultra (56 modules)"

@@ -1071,7 +1071,7 @@ Hand-written assembly, libultra, RSP microcode and raw data.
 | Unit | Kind | Segment | Target | Note |
 |---|---|---|---|---|
 | `boot hasm 0x1000` | hasm | boot | `bt_platform::os` | Entry point / boot stub; replaced by the native executable's main. |
-| `boot hasm 0x12A0` | hasm | boot | `bt_rom::compression` | The boot copy of the hand-written inflate core (same mnemonic sequence as core1 1E33E20): ported once as bt_rom::compression::inflate, boot names as aliases (2026-11-09). |
+| `boot hasm 0x12A0` | hasm | boot | `bt_rom::compression` | The boot copy of the hand-written inflate core (same mnemonic sequence as core1 1E33E20): ported once as bt_rom::compression::inflate, boot names as aliases (2026-11-09). Compared against the boot copy itself through func_8000062C (verification/specs/bt_rom/compression_boot.toml). |
 | `boot libultra (56 modules)` | libultra | boot | `bt_platform::os` | Boot copy of libultra (threads, PI/DMA, exceptions, TLB, caches). Replaced by the host OS. |
 | `build_data` | bin | boot | `bt_rom::verify` | Build date and CRCs of some functions; read for ROM identification only. |
 | `assets` | bin | boot | `bt_rom::tables` | The packed asset archive. Read from the user's ROM at run time (R-1). |

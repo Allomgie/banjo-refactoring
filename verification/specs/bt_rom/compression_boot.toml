@@ -1,0 +1,87 @@
+# Harness specification for bt_rom::compression, the boot copy
+# (docs/VERIFICATION.md §4): func_8000062C of boot/1140.c over ROM assets
+# (I9), with the boot segment loaded (segment = "boot").
+#
+# boot/1140.c and the hand-written unit at 0x12A0 are a copy of the core1
+# inflate (core1/1E33CF0.c and 1E33E20), with the same mnemonic sequence and
+# their own globals; bt_rom::compression ports both as one function
+# (reports/porting/bt_rom/compression.md). This specification runs the port
+# against the boot copy itself. The adapter is the one of compression.toml:
+# the state words below are the boot copy's size, checksums and end of the
+# stream, in the same order.
+
+module = "bt_rom::compression"
+tu = "boot/1140.c"
+segment = "boot"
+verification = "pure"
+callees = "tu"
+cases = 50
+
+# The fixed Huffman tables, built by the boot copy's own init (func_80000540
+# calls it).
+setup = ["func_80001590"]
+
+[[state]]
+name = "size"
+global = "D_800064F0"
+type = "i32"
+
+[[state]]
+name = "sum"
+global = "D_80004240"
+type = "u32"
+
+[[state]]
+name = "mix"
+global = "D_80004244"
+type = "u32"
+
+[[state]]
+name = "end"
+global = "D_80006F48"
+type = "u32"
+
+# The hand-written core of the boot copy (hasm boot 0x12A0) and its getters.
+[[function]]
+original = "func_8000062C"
+rust = "inflate"
+returns = "i32"
+allow = ["func_800006D4", "boot_inflate", "boot_inflate_block", "boot_inflate_dynamic", "boot_inflate_stored", "boot_inflate_fixed", "boot_huft_build", "boot_inflate_codes", "func_800016BC", "func_800016CC", "func_800016DC"]
+inputs = [
+  { name = "src", type = "asset", form = "stored", select = { compressed = true, encrypted = false }, sample = 1000 },
+  { name = "dst", type = "buffer", size = "inflated" },
+]
+budget = 2_000_000
+budget_per_byte = 500
+notes = "A sample: the copy has the core1 inflate's instructions, which the oracle test of the runner compares over every asset."
+
+[[function]]
+original = "func_8000062C"
+rust = "inflate"
+returns = "i32"
+allow = ["func_800006D4", "boot_inflate", "boot_inflate_block", "boot_inflate_dynamic", "boot_inflate_stored", "boot_inflate_fixed", "boot_huft_build", "boot_inflate_codes", "func_800016BC", "func_800016CC", "func_800016DC"]
+inputs = [
+  { name = "src", type = "asset", form = "decrypted", select = { encrypted = true } },
+  { name = "dst", type = "buffer", size = "inflated" },
+]
+budget = 2_000_000
+budget_per_byte = 500
+notes = "Every encrypted asset (type 10), decrypted by bt_rom::crypt."
+
+# The getters of the last call's globals: random state, compared return.
+[[function]]
+original = "func_80000658"
+rust = "Inflated::len"
+returns = "i32"
+
+[[function]]
+original = "func_800005EC"
+rust = "Checksums::sum"
+returns = "u32"
+allow = ["func_800016CC"]
+
+[[function]]
+original = "func_8000060C"
+rust = "Checksums::mix"
+returns = "u32"
+allow = ["func_800016DC"]
