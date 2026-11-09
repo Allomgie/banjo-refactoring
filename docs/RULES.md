@@ -97,6 +97,30 @@ project) keeps its own rules.
   listed in [`docs/ROM_CONTENT_EXCEPTIONS.md`](ROM_CONTENT_EXCEPTIONS.md) with
   its reason and the date of approval. Until it is approved, the data is ROM
   content.
+- **R-1.10b** The one exception for tables: the constant tables of a published
+  general data format. A table may be written as code if all of these hold:
+  - a public specification of a data format in general use outside the game
+    (not a format of Nintendo or Rare) defines every value of it, for
+    example the DEFLATE constants of RFC 1951 (the order of the code-length
+    codes, the base values and extra bits of the length and distance codes);
+  - the game cannot have chosen any of its values: a different value would
+    break the format, so the table carries no game content;
+  - in the code each value is derived from the rule the specification
+    gives (a formula), or, where the specification states the values as a
+    list, written from the specification's text with a reference to its
+    section; never copied from the decomp;
+  - the item carries `#[doc(alias)]` with every original symbol of the
+    table, and the case is listed in
+    [`docs/ROM_CONTENT_EXCEPTIONS.md`](ROM_CONTENT_EXCEPTIONS.md) with the
+    author's approval, like R-1.10a.
+
+  Why: such a table is knowledge of the format, not of the game. Every
+  implementation of the format contains it, and its values cannot differ
+  between ROMs. Reading it from the ROM would make a decoder depend on the
+  ROM for values that are fixed by the standard; for the DEFLATE tables only
+  the uncompressed boot segment could even provide them. Values that only an
+  implementation chooses (zlib's marker 99 for invalid codes, table sizes)
+  are not covered: the port decides those itself.
 
 ## 2. Source of truth
 
@@ -322,3 +346,4 @@ How verification works in detail is described in
 | 2026-11-04 | R-7.4 accepted and made precise: callees run for real by default; stubs only for hardware and OS, and where a call crosses an interface of the architecture; the specification names the stubs, and their call log is compared. |
 | 2026-11-05 | R-1.10 extended to hand-written assembly: a value loaded from a fixed address as a single operand is code, memory indexed at run time is ROM content, a value the code also writes is state. Decided by the author in wave 1a (the angle helpers of core1/1E2B200). |
 | 2026-11-06 | R-1.4: NTSC-U is the only supported ROM version, the one the decomp builds; language versions may come later by other means (D-21). R-1.8: the expected values are those of that ROM. Accepted. |
+| 2026-11-09 | New R-1.10b: the constant tables of a published general data format (first case: the DEFLATE tables of RFC 1951 in `bt_rom::compression`) may be written as code, derived from the specification, with aliases and a register entry. Reason: they are knowledge of the format, cannot differ between ROMs, and reading them from the ROM would tie a standard decoder to the boot segment. Decided by the author at the start of wave 2. |

@@ -208,6 +208,31 @@ return values; the log of the stub calls is compared like a result. In the
 runner, the entry of a stubbed function logs the call, sets the result
 registers and returns to the caller (infrastructure step I3).
 
+**ROM stubs** (infrastructure step I9). A read of the cartridge cannot run:
+the PI bus and its DMA are hardware. A ROM stub replaces such a read and
+does what the DMA would have done: it copies the requested range of the
+developer's ROM into guest memory, then returns 0. Which argument register
+holds the destination, the ROM offset and the size (or a fixed size, as the
+0x1800 bytes of `func_8001311C`) is part of the stub
+(`Machine::set_rom_stubs`). The call is logged like any stub call, so the
+order and the ranges of the reads are compared too. A range outside the ROM
+or a destination outside the mapped memory ends the call as a bad address.
+First used by the oracle of `bt_rom::compression` (the streaming decoder
+reads through `func_8001311C`, core2's loader through `func_80013224` and
+`func_80013324`).
+
+**The developer's ROM** (I9, [R-1.6](RULES.md#1-legal-boundary-the-rom)).
+Tests that take ROM content as input read the ROM at test time and never
+store or print it: the path comes from `BT_ROM` (and `BT_DECOMPRESSED_ROM`
+for the decompressed form the decomp builds) or from `rom` and
+`decompressed_rom` in `runner.local.toml`, which git ignores. The runner
+checks the SHA-1 of the file before anything reads it and refuses any other
+ROM (R-1.4); the hash is computed by the runner's own SHA-1 (FIPS 180-4,
+tested with the standard's examples), not a dependency. Without a ROM such a
+test is skipped with a message; the gate scripts set both paths, so a gate
+never shows a skipped ROM test as green. A failing case names asset ids,
+offsets, lengths and hashes, never bytes.
+
 **Outcomes.** Every way a call ends is a value that is compared:
 - `Returned`, with the result registers;
 - `Exception`, with its kind and the exact address. A `break` carries its
@@ -239,6 +264,23 @@ for a fuzz engine (§8).
   "Memory and addresses").
 - Its memory snapshots went stale after a second call. Memory is copied
   instead.
+- It runs the MIPS32 instruction set, and the VR4300 is a MIPS III CPU.
+  The game is 32-bit code, but a few hand-written units use 64-bit
+  instructions. `sd` (store doubleword) is carried out in the code hook:
+  the hand-written inflate core (core1 `1E33E20`, its boot copy) and
+  `core2/1E5B6F0` clear stack space with `sd $zero`. Under o32 every
+  register the game's 32-bit code writes holds the sign extension of its
+  32-bit value, so the upper word stored is that sign; a register can hold
+  nothing else in the runner, because every instruction that could make a
+  wider value is not carried out and stops the call. An address not aligned
+  to 8 raises the console's address error, an address outside RDRAM is a bad
+  address, and an `sd` in a delay slot stays a reserved-instruction
+  exception (the game has none). Tested by `runner/tests/store_doubleword.rs`
+  (the inflate core and own instruction sequences for the edges). The other
+  64-bit instructions (`ld` in `core1/memory_asm.s`, the 64-bit arithmetic
+  of the save CRC in `core2/1EF0140`) end a call with a reserved-instruction
+  exception, visibly; how to run them is decided before a wave tests those
+  units.
 - It differs from the VR4300 in the FPU and in division by zero (table
   below). The runner's `vr4300` module judges each instruction before it
   runs and reproduces the console.

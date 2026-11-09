@@ -43,11 +43,10 @@ summary = "Boot-segment copy of the rarezip front-end (identical to core1/1E33CF
 confidence = "high"
 evidence = "File comment 'Copy of core1's 1E33CF0.c', which I confirmed by comparing the two sources line by line (func_8001C1C0/func_8001C1E0/func_8001C26C/func_8001C28C/func_8001C2AC/func_8001C2D8 have the same bodies). The callees func_80001590 (build huft), func_800006D4 (inflate) and func_800016CC/func_800016DC (crc1/crc2) are asm in the boot segment. Its only caller is boot/1050.c."
 merge_with = ["core1/1E33CF0.c"]
-rust_notes = "Port one rarezip/inflate implementation in bt_rom::compression and drop this duplicate. The global D_800064F0 (last output size) becomes a return value. Pointer-advancing in/out parameters become slices plus offsets."
-open_questions = "func_8000062C and func_80000658 are not called inside boot; they only exist because of the copy."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "The boot copy of core1/1E33CF0.c and of the hand-written core (boot hasm 0x12A0, same mnemonic sequence as 1E33E20): one Rust inflate, bt_rom::compression::inflate, with the boot names as doc aliases (2026-11-09). The global D_800064F0 (last output size) becomes a return value."
+open_questions = "func_8000062C and func_80000658 are not called inside boot; they only exist because of the copy. Verified only through the core1 copy: the runner does not load the boot segment yet (stage 2.0 item); then the core1 oracle runs against the boot functions too."
+status = "ported"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_rom::compression"
@@ -564,11 +563,10 @@ summary = "Thin C wrapper around Rare's hand-written inflate (rarezip) routine i
 confidence = "high"
 evidence = "Callees func_8001C324/func_8001D1E0/func_8001D30C/func_8001D31C/func_8001D32C live in the hasm segment 0x1E33E20 directly following this TU (baserom.us.yaml); core1/1E319F0.c calls func_8001C1E0 with the comment 'Decompress the overlay's .text section' and then reads func_8001C26C/func_8001C28C as 'checksums'; core2/overlays.c uses func_8001C2AC to decompress an overlay and XORs the header with crc1/crc2; func_8001C1C0 is called once at boot in 1E29B60.c and is listed in crc.c's crc_entries."
 merge_with = []
-rust_notes = "Real decompression lives in assembly (1E33E20); port as a safe inflate implementation (e.g. miniz_oxide/raw deflate) returning (bytes, crc1, crc2). Global D_8007C700 (last size) and the in-place cursor advancing (u8**) become return values."
-open_questions = "The CRC1/CRC2 algorithm computed inside the asm inflate must be reproduced if overlay header de-obfuscation (core2/overlays.c XOR) or anti-tamper checks are kept."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Ported 2026-11-09 by the coordinator (stage 2.0) as bt_rom::compression::inflate, with the hand-written core 1E33E20: the globals (last size D_8007C700, the two checksums, the end of the stream) become fields of Inflated / InflateFailure; the cursor variant func_8001C1E0 is Inflated::input_len and aligned_len; the fixed tables of func_8001C1C0/func_8001D1E0 are built per call. Report reports/porting/bt_rom/compression.md."
+open_questions = ""
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_rom::compression"
@@ -4707,9 +4705,9 @@ summary = "ROM asset decompression. (a) An incremental 'streaming' loader with 4
 confidence = "high"
 evidence = "Classic inflate.c structure: the length/distance base tables D_80123204/D_80123244/D_80123264/D_801232A0, the code-length order table D_801231F0, the mask table D_801232C0, fixed-Huffman lengths 8/9/7/8 for 288 codes and 30 distance codes of 5 bits, 19 code-length codes, and the 257+HLIT/1+HDIST/4+HCLEN fields. Input is refilled through func_8001311C(buffer, rom) in 0x1800 steps. func_800E488C: states 1 (alloc 0x2800 Huffman pool, 0x1800 input, output size = header>>16<<4), 2 (block type), 3 (budgeted decode, limit 0x9C4), 4 (final -> free and writeback the dcache). core2/1EAED30.c (asset cache) calls func_800E4AF0/func_800E4BF4 first (finish the stream if the asset is being streamed), otherwise func_800E6950. 1E6B900 drives func_800E488C. overlays/db/tex.c also uses func_800E6950. func_800E6A00 is used only by core2/anctrl.c (anctrl_reset: func_8008B2E8(ctrl, func_800E6A00() ? 2 : 0)) and 1EDED00."
 merge_with = []
-rust_notes = "Replace the inflate core with a standard crate (miniz_oxide/flate2 raw inflate) as long as Rare's container header (u16 size>>4 in the first word) is parsed separately; it becomes almost none::replaced_by_std. The budgeted streaming exists only to spread decompression over N64 frames: in Rust, do synchronous loads or use a background thread, and keep the API (start/poll/finish) only if load timing matters. Globals D_8012D560[4] and D_8012D570 (a 0x40 alloc that is only defragged, never used here) go away. The DCache writebacks disappear."
+rust_notes = "The decoder (7 functions) is ported as bt_rom::compression::Stream (2026-11-09): one method per primitive the cache's state machine calls, the code budget a parameter of decode_step, the 0x1800-byte chunk reads kept; no checks in the original, the port keeps core1's (DEVIATIONS). The slots and the state machine (bt_assets::cache) and func_800E6A00 (bt_assets::anim) are still to port; func_800E6950 calls the hand-written loader 1EF0820 (bt_rom::compression::load)."
 open_questions = "Nothing in this C writes D_801275E0 (func_800E6A00), so what the flag means (PAL? reduced framerate? anim interpolation mode?) is unknown. It may belong to bt_core::time or the session settings instead. What the 0x40 block D_8012D570 is for is also unknown."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -4727,6 +4725,34 @@ what = "asynchronous 4-slot asset preload/streaming state machine, slot lookup/f
 module = "bt_assets::anim"
 functions = ["func_800E6A00"]
 what = "getter of global byte D_801275E0 used as the default animation-controller playback mode (2 vs 0)"
+
+[[tu.verify_override]]
+function = "func_800E4D28"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E4E54"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E5390"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E589C"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E5EC0"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E659C"
+verification = "pure"
+
+[[tu.verify_override]]
+function = "func_800E6728"
+verification = "pure"
 
 [[tu]]
 path = "core2/1EC0300.c"
@@ -6370,11 +6396,10 @@ summary = "core2-resident copy of the zlib/gzip-derived Huffman table builder (h
 confidence = "high"
 evidence = "struct LocalHuft {e,b,v.n/v.t} and the algorithm/constant 99 (invalid code), 16 max bits, 288 codes match inflate.c huft_build; tables allocated linearly from D_80124A80 + D_80137388 instead of malloc. D_8000E800/D_80011000 are the same buffers used by boot/1140.c and core1/1E33CF0.c inflate wrappers. Only caller: core1/1E29B60.c func_80012214."
 merge_with = ["boot/1050.c", "boot/1140.c", "core1/1E33CF0.c"]
-rust_notes = "Replace entirely with a Rust inflate (e.g. miniz_oxide/flate2 raw deflate) inside bt_rom::compression; the static scratch buffers and bump-allocated huft tables disappear. Three copies (boot, core1, core2) of the same decompressor collapse into one."
-open_questions = "Which code uses the core2 inflate copy at runtime (the remaining functions are in the hasm at 0x1EF0820 and not attributed here)."
-status = "planned"
-verification = "snapshot"
-verification_source = "auto"
+rust_notes = "Ported 2026-11-09 (stage 2.0): the table builder func_80116914 is the shared builder of bt_rom::compression (gzip's huft_build, entries of 8 bytes in this copy, so the work buffer D_8000E800 holds 1,280); func_801168F0 (points the loader at D_8000E800/D_80011000) has no counterpart, load has its own buffers. Both belong to the loader bt_rom::compression::load (hasm 1EF0820)."
+open_questions = ""
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_rom::compression"
@@ -6392,8 +6417,8 @@ note = "Entry point / boot stub; replaced by the native executable's main."
 unit = "boot hasm 0x12A0"
 kind = "hasm"
 segment = "boot"
-module = "bt_platform::os"
-note = "Boot-time assembly; N64 start-up, no port."
+module = "bt_rom::compression"
+note = "The boot copy of the hand-written inflate core (same mnemonic sequence as core1 1E33E20): ported once as bt_rom::compression::inflate, boot names as aliases (2026-11-09)."
 
 [[non_c]]
 unit = "boot libultra (56 modules)"
@@ -6449,7 +6474,7 @@ unit = "1E33E20"
 kind = "hasm"
 segment = "core1"
 module = "bt_rom::compression"
-note = "inflate, inflate_block, huft_build, ...: the rarezip decompressor core."
+note = "The hand-written inflate core (func_8001C324, inflate, inflate_block, huft_build, inflate_codes, the boot set-up func_8001D1E0, the accessors): bt_rom::compression::inflate, verified 2026-11-09 against every compressed asset, mutants and own streams."
 
 [[non_c]]
 unit = "1E357D0"
@@ -6568,7 +6593,7 @@ unit = "1EF0820"
 kind = "hasm"
 segment = "core2"
 module = "bt_rom::compression"
-note = "Rest of the core2 inflate copy (func_80117248, called from the DEFLATE streamer in 1EBE020)."
+note = "core2's hand-written loader: func_80117248 and its decoder (func_80116F30 to func_80117A08), called by func_800E6950 (synchronous load by asset id in 1EBE020), with the table builder of 1EF01E0: bt_rom::compression::load, verified 2026-11-09 against every compressed asset."
 
 [[non_c]]
 unit = "core2bss*.s"
