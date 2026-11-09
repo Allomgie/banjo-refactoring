@@ -1,0 +1,222 @@
+# Harness specification for bt_assets::cache::stream, the streaming loader (core2/1EBE020.c) (docs/VERIFICATION.md §4).
+#
+# The four stream slots (D_8012D560 and its three neighbours) are four pointers to
+# stream structs of 0x40 bytes (LocalStream) in the heap. A struct holds the buffers of
+# a stream (the chunk, the table pool, the output), and the state byte, the asset id and
+# the code budget. The slots here are one of four shapes, so that the frees of
+# func_800E4B1C reach every combination of the three buffers: all three, none, the
+# output only, the pool only. The ids are small, -1 marks a free slot. The streams that
+# the specification starts are of real assets (the list), whose ids are far from those.
+#
+# What the oracle sees of a step (func_800E488C): a stream is claimed in a free slot
+# (a struct of 0x40 bytes), and the first step allocates the table pool, the chunk and
+# the output, reads the first chunk and the header, and leaves the stream in state 2.
+# Later steps of a stream need the state of the decoder (the table pool holds the
+# Huffman tables of the original's layout, which the port does not keep), so they are
+# not compared here: the decoder's primitives are compared in the specification of
+# bt_rom::compression, and the port repository's ROM test drives a stream to its end and
+# compares the output with the inflate.
+#
+# The asset of a step is selected by id (the table words and the chunk are read through
+# ROM-DMA stubs). func_800D5D70 (the initialisation) is here because it frees the
+# stream slots; it also creates the two queues of deferred releases, which the
+# specification compares as two blocks of the game's vector type.
+#
+
+module = "bt_assets::cache::stream"
+tu = "core2/1EBE020.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[heap]
+alloc = "heap_alloc_sided"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "stream_slots"
+global = "D_8012D560"
+layout = "StreamPointers"
+
+[[state]]
+name = "slot_count"
+global = "D_8012B7E4"
+type = "u8"
+range = [0.0, 130.0]
+special = [0, 130]
+
+[[state]]
+name = "map_asset_flag"
+global = "D_8012B7E6"
+type = "u8"
+range = [0.0, 2.0]
+special = [0, 1]
+
+[[state]]
+name = "release_queues"
+global = "D_8012B7F0"
+layout = "QueuePointers"
+
+[[state]]
+name = "asset_data_base"
+global = "D_8012B448"
+type = "i32"
+range = [76580.0, 76580.0]
+special = [76580]
+
+[[rom]]
+name = "asset_table_address"
+global = "D_8011B900"
+type = "i32"
+
+[[layout]]
+name = "StreamPointers"
+size = 16
+fields = [
+  { offset = 0, type = "ptr", points_to = "StreamAll" },
+  { offset = 4, type = "ptr", points_to = "StreamBare" },
+  { offset = 8, type = "ptr", points_to = "StreamOutput" },
+  { offset = 12, type = "ptr", points_to = "StreamPool" },
+]
+
+[[layout]]
+name = "Block16"
+size = 16
+
+[[layout]]
+name = "StreamAll"
+size = 64
+fields = [
+  { offset = 0, type = "ptr", points_to = "Block16" },
+  { offset = 0x08, type = "ptr" },
+  { offset = 40, type = "ptr", points_to = "Block16" },
+  { offset = 52, type = "ptr", points_to = "Block16" },
+  { offset = 0x38, type = "u8", range = [0.0, 4.0] },
+  { offset = 0x3A, type = "i16", range = [-1.0, 3.0], special = [-1] },
+  { offset = 0x3C, type = "i16", range = [0.0, 3000.0], special = [2500] },
+]
+
+[[layout]]
+name = "StreamBare"
+size = 64
+fields = [
+  { offset = 0, type = "ptr" },
+  { offset = 0x08, type = "ptr" },
+  { offset = 40, type = "ptr" },
+  { offset = 52, type = "ptr" },
+  { offset = 0x38, type = "u8", range = [0.0, 4.0] },
+  { offset = 0x3A, type = "i16", range = [-1.0, 3.0], special = [-1] },
+  { offset = 0x3C, type = "i16", range = [0.0, 3000.0], special = [2500] },
+]
+
+[[layout]]
+name = "StreamOutput"
+size = 64
+fields = [
+  { offset = 0, type = "ptr" },
+  { offset = 0x08, type = "ptr" },
+  { offset = 40, type = "ptr" },
+  { offset = 52, type = "ptr", points_to = "Block16" },
+  { offset = 0x38, type = "u8", range = [0.0, 4.0] },
+  { offset = 0x3A, type = "i16", range = [-1.0, 3.0], special = [-1] },
+  { offset = 0x3C, type = "i16", range = [0.0, 3000.0], special = [2500] },
+]
+
+[[layout]]
+name = "StreamPool"
+size = 64
+fields = [
+  { offset = 0, type = "ptr" },
+  { offset = 0x08, type = "ptr" },
+  { offset = 40, type = "ptr", points_to = "Block16" },
+  { offset = 52, type = "ptr" },
+  { offset = 0x38, type = "u8", range = [0.0, 4.0] },
+  { offset = 0x3A, type = "i16", range = [-1.0, 3.0], special = [-1] },
+  { offset = 0x3C, type = "i16", range = [0.0, 3000.0], special = [2500] },
+]
+
+# The two queues of deferred releases: pointers to vectors of the game's vector type
+# (element size, begin, end, end of the storage). The vectors start empty, with no
+# storage, which the game's vector handles by growing on the first push.
+[[layout]]
+name = "QueuePointers"
+size = 8
+fields = [
+  { offset = 0, type = "ptr", points_to = "EmptyVector" },
+  { offset = 4, type = "ptr", points_to = "EmptyVector" },
+]
+
+[[layout]]
+name = "EmptyVector"
+size = 16
+fields = [
+  { offset = 0, type = "u32", range = [8.0, 8.0] },
+  { offset = 4, type = "ptr" },
+  { offset = 8, type = "ptr" },
+  { offset = 12, type = "ptr" },
+]
+
+[[function]]
+original = "func_800E4730"
+rust = "StreamLoader::find_slot"
+returns = "i32"
+inputs = [
+  { name = "asset_id", type = "i32", range = [-2.0, 4.0], special = [-1, 0, 1, 2, 3] },
+]
+notes = "K&R. The slot that streams the asset, or -1."
+
+[[function]]
+original = "func_800E47CC"
+rust = "StreamLoader::free_slot"
+returns = "i32"
+notes = "The first slot that is NULL or has the id -1. (A NULL slot pointer is not generated: the specification's slots are all structs.)"
+
+[[function]]
+original = "func_800E4AF0"
+rust = "StreamLoader::is_streaming"
+returns = "i32"
+allow = ["func_800E4730"]
+inputs = [
+  { name = "asset_id", type = "i32", range = [-2.0, 4.0], special = [-1, 0, 1, 2, 3] },
+]
+notes = "Declared int and without parameters; passes the id on."
+
+[[function]]
+original = "func_800E4B1C"
+rust = "StreamLoader::free_slot_at"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "K&R. Frees the output, the chunk, the pool and the struct that are not NULL, in this order, and clears the slot."
+
+[[function]]
+original = "func_800E4BB8"
+rust = "StreamLoader::cancel"
+returns = "i32"
+allow = ["func_800E4730", "func_800E4B1C"]
+inputs = [
+  { name = "asset_id", type = "i32", range = [-2.0, 4.0], special = [-1, 0, 1, 2, 3] },
+]
+notes = "Declared int and without parameters; passes the id on."
+
+[[function]]
+original = "func_800E4CE8"
+rust = "StreamLoader::free_all"
+allow = ["func_800E4B1C"]
+notes = "Declared int and without a return."
+
+[[function]]
+original = "func_800E488C"
+rust = "StreamLoader::step"
+returns = "i32"
+allow = ["func_800E4730", "func_800E47CC", "heap_alloc", "func_800D5A6C"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "func_8001311C", args = ["ptr", "u32"], serve = "rom_dma", dma = { dst = 0, offset = 1, bytes = 6144 } },
+]
+inputs = [
+  { name = "asset_id", type = "asset", form = "id", select = { ids = [1041, 3106, 1599, 7575, 1981, 3186, 212, 2926, 3107, 7800, 129, 1056] } },
+]
+notes = "Claims a free slot (the struct of 0x40 bytes is a new block; the old struct is not freed) and runs the first step: the pool, the chunk and the output are allocated, the first chunk is read, the stream is in state 2. The decoder's later steps are not compared (see above). The old struct of the claimed slot stays in the heap."
+

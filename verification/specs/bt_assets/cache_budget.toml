@@ -1,0 +1,72 @@
+# Harness specification for bt_assets::cache::budget (docs/VERIFICATION.md §4):
+# the memory policy of the asset cache, the first part of core2/1E837B0.c. The
+# second part of that TU, the multiplayer tournament, is another module.
+#
+# func_800A9EC0 picks the free-memory threshold of a map from a table of six
+# rows (D_8011A480, initialised data, so ROM content): the table is a state
+# block here, filled with random rows, and the port takes it as a field. The
+# map ids of the rows and the ids the function is asked for share a small
+# range, so that hits and misses are both common; the sizes are small
+# numbers of kilobytes, positive and negative (the row is a signed halfword).
+#
+# func_800A9F30 asks the heap for its largest free block (func_8001BDAC, a
+# stub here, hardware-near memory management that the port replaces by a fixed
+# answer, bt_core::memory) and compares. The stub writes nothing, so the
+# original compares the threshold with the zero that the stack holds after a
+# reset [A]; the port takes the heap's answer as a parameter, which the
+# adapter sets to 0. What the fixed answer of bt_core::memory makes of the
+# comparison is a deviation (DEVIATIONS.md §4), not something the oracle can
+# see.
+
+module = "bt_assets::cache::budget"
+tu = "core2/1E837B0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# The threshold of the map that is loaded, in bytes.
+[[state]]
+name = "threshold"
+global = "D_80127770"
+type = "i32"
+range = [-2048.0, 4096.0]
+special = [0, -1, 1, 256000]
+
+# The table of thresholds: six rows of a map id and a size in kilobytes.
+[[layout]]
+name = "ThresholdTable"
+size = 24
+fields = [
+  { offset = 0, type = "i16[12]", name = "rows", range = [-1.0, 7.0], special = [0, -1, 32767, -32768] },
+]
+
+[[state]]
+name = "table"
+global = "D_8011A480"
+layout = "ThresholdTable"
+
+[[function]]
+original = "func_800A9EC0"
+rust = "MemoryBudget::select_for_map"
+inputs = [
+  { name = "id", type = "i32", range = [-1.0, 8.0], special = [0, 1, -1, 5, 2147483647, -2147483648] },
+]
+notes = "Sets the threshold to the default, then to the first matching row times 1024."
+
+[[function]]
+original = "func_800A9F14"
+rust = "MemoryBudget::age_cutoff"
+returns = "i32"
+inputs = [
+  { name = "level", type = "i32", range = [0.0, 4.0], special = [2, 1, 3, -1, 2147483647] },
+]
+notes = "K&R function with an implicit int result: 3 for level 2, else 18."
+
+[[function]]
+original = "func_800A9F30"
+rust = "MemoryBudget::has_free_memory"
+returns = "i32"
+stubs = [
+  { callee = "func_8001BDAC" },
+]
+notes = "The largest free block is the stub's: it writes nothing, so the original compares with the zero of the stack (assumption A). The adapter passes 0."

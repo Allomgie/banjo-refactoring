@@ -8671,3 +8671,97 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "A model's vertex normals: four bytes per vertex, in the order of the vertex list. The owned copy that dbvtxnormal_entrypoint_2 makes is this value; the free is dropping it. The meaning of the four bytes is for the render wave."
+
+# bt_assets::cache (worker w1, wave 2, layer B). The three levels of the asset
+# cache: the slot table of core2/1EAED30.c, the frame-aged cache of
+# core2/1EAF950.c with its 12-byte entry (read through eight views in the decomp),
+# the stream slots of core2/1EBE020.c and the memory policy of core2/1E837B0.c.
+
+[[type]]
+name = "CacheEntry"
+module = "bt_assets::cache"
+kind = "struct"
+size = 0xC
+origin = ["src/core2/1EAF950.c:S8012B800", "src/core2/1EAF950.c:LocalAsset", "src/core2/1EAF950.c:LocalEntry_800D674C"]
+globals = ["src/core2/1EAF950.c:D_8012B800"]
+aliases = ["src/core2/1EAF950.c:EntryD6060", "src/core2/1EAF950.c:LocalEntry_800D6550", "src/core2/1EAF950.c:local_type_800D66AC", "src/core2/1EAF950.c:EntryD725C", "src/core2/1EAF950.c:local_type_800D6CEC", "src/core2/1EAF950.c:LocalEntry_800D6E54", "src/core2/1EAF950.c:E_D7050", "include/core2/1EAF950.h:ImageStruct"]
+aliases_note = "Eight TU-local views of the 12-byte entry of the array D_8012B800 (136 entries). They agree on the bits once the names are lined up (DECOMP_NOTES.md). The record the sprite renderer reads as SpriteImage is the same memory."
+source = "decomp"
+confidence = "high"
+summary = "One entry of the frame-aged asset cache: the frame it was last asked for (27 bits), a kind that says how it is released (4 bits), a busy bit, the asset, its id (14 bits), two lock bits for models, the holder count and a second counter (4 bits each) and the animated-texture slot of a model. The entries are sorted by id; the first count of 136 are in use, and an entry behind the count has the kind 0 and the id 0x3FFF but keeps its other fields. Compared against the original in the runner."
+fields_note = "Word 0 at +0: age (bits 31..5), kind (4..1), used_last_frame (0). Word 1 at +4: the asset pointer. Word 2 at +8: id (31..18), touched (17), touched_twice (16), holds (15..12), pins (11..8), texture_slot (7..0)."
+
+[[type.field]]
+offset = 0x0
+bit_offset = 5
+bit_width = 27
+name = "age"
+c_name = "age"
+seen_as = ["src/core2/1EAF950.c:S8012B800.unk0_0", "src/core2/1EAF950.c:LocalEntry_800D6E54.age"]
+c_type = "u32 : 27"
+rust_type = "u32"
+meaning = "the frame the asset was last asked for, truncated to 27 bits"
+confidence = "high"
+evidence = "func_800D674C stores the frame counter; the collection compares it with now - func_800A9F14(mode); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0
+bit_offset = 1
+bit_width = 4
+name = "kind"
+c_name = "kind"
+seen_as = ["src/core2/1EAF950.c:LocalEntry_800D674C.type", "src/core2/1EAF950.c:S8012B800.unk0_27"]
+c_type = "u32 : 4"
+rust_type = "u8"
+meaning = "how the entry is released: 1 never, 2 a model (with an animated-texture slot), 3 to 9 by the table type of the asset; 0 marks an entry that is not in use"
+confidence = "high"
+evidence = "func_800D674C sets it from the table type, func_800D6408 and func_800D6378 switch on it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+bit_offset = 12
+bit_width = 4
+name = "holds"
+c_name = "refs"
+seen_as = ["src/core2/1EAF950.c:LocalEntry_800D6E54.references", "src/core2/1EAF950.c:E_D7050.fld", "src/core2/1EAF950.c:local_type_800D6CEC.local_1"]
+c_type = "u32 : 4"
+rust_type = "u8"
+meaning = "the holders of the asset (func_800D7050 and its callers count them); an entry with holders is not collected"
+confidence = "high"
+evidence = "func_800D6E54 and func_800D6CEC test it; compared against the original in the runner"
+
+[[type]]
+name = "SlotTable"
+module = "bt_assets::cache"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1EAED30.c:local_type"]
+globals = ["src/core2/1EAED30.c:D_8012B450", "src/core2/1EAED30.c:D_8012B658", "src/core2/1EAED30.c:D_8012B6E0", "src/core2/1EAED30.c:D_8012B7E4", "src/core2/1EAED30.c:D_8012B7E5", "src/core2/1EAED30.c:D_8012B7E6", "src/core2/1EAED30.c:D_8012B7E8", "src/core2/1EAED30.c:D_8012B7F0", "src/core2/1EAED30.c:D_8012B7F4"]
+source = "decomp"
+confidence = "high"
+summary = "The slot table of level 1 of the asset cache: 130 slots of asset pointer, reference count and id in three parallel arrays, the number loaded, the slot the last lookup ended at, a flag for the next load, the size of the last asset and the two queues of deferred releases (two vectors of the game's vector type). The port holds it as one owned value with the 130 slots in a Vec and two Vec queues. Compared against the original in the runner."
+
+[[type]]
+name = "StreamSlot"
+module = "bt_assets::cache"
+kind = "struct"
+size = 0x40
+origin = ["src/core2/1EBE020.c:LocalStream"]
+globals = ["src/core2/1EBE020.c:D_8012D560"]
+aliases = ["src/core2/1EBE020.c:StreamE4", "src/core2/1EBE020.c:S_E4B1C", "src/core2/1EBE020.c:LocalInflate_800E5EC0"]
+aliases_note = "D_8012D560 to D_8012D56C are the four slot pointers, declared separately. The decoder functions read the same struct as StreamE4, LocalInflate_800E5EC0 and InflateStream."
+source = "decomp"
+confidence = "high"
+summary = "One slot of the streaming loader: a struct in the heap with the chunk buffer, the output, the bit buffer and the table pool of the decoder, the next ROM offset, and at +0x38 the state (0 done, 1 start, 2 block header, 3 decoding, 4 block done), the final-block flag, the asset id (-1 marks a free slot) and the code budget per step. The port's slot holds the state, the id, the budget and the decoder (bt_rom::compression::Stream) that owns the buffers."
+fields_note = "input +0x00, cursor +0x04, output +0x08, bits +0x0C, bit_count +0x10, written +0x14, pool +0x28, count +0x2C, rom +0x30, allocation +0x34, state +0x38, final +0x39, id +0x3A, limit +0x3C."
+
+[[type]]
+name = "MemoryBudget"
+module = "bt_assets::cache"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1E837B0.c:D_80127770", "src/core2/1E837B0.c:D_8011A480"]
+source = "decomp"
+confidence = "high"
+summary = "The memory policy of the asset cache: the free-memory threshold of the map that is loaded (default 256,000 bytes) and the table of per-map thresholds (six rows of a map id and kilobytes, initialised data that the owner reads from the ROM). Compared against the original in the runner."

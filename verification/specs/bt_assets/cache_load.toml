@@ -1,0 +1,1709 @@
+# Harness specification for bt_assets::cache::slots, loading: the get of the slot table and of the aged cache (core2/1EAED30.c, core2/1EAF950.c, core2/1E993C0.c) (docs/VERIFICATION.md §4).
+#
+# How the state is set up. The cache is one set of globals; every case sets all of them
+# and compares all of them afterwards. The 136 entries of the aged cache are one block
+# with sorted ids (entry i has the id 2i or 2i+1), the 130 slots of level 1 are three
+# blocks (asset, reference count, id), the two queues of deferred releases are two
+# empty vectors. An asset is a pointer that nothing dereferences: one of 12 values
+# (the same for the entries and the slots, so that they refer to one another often),
+# where a real asset would be a heap block. The release of an asset is a call of the
+# heap's free (served by the runner, I11), logged by address.
+#
+#
+# This specification loads assets, so it runs on the developer's ROM (I9): the table
+# words and the data are read through ROM-DMA stubs (rom_read_word, rom_dma_read, the
+# asynchronous reads of the hand-written loader), and the adapter serves the same
+# ranges from the cartridge. Nothing of the ROM is written here; assets are named by
+# id, and ids are indices (R-1.1).
+#
+# Which assets. A group of 16 consecutive ids, 1041 to 1056, are small compressed
+# assets of one type (6): the slot ids and the ids of the cache entries 4 to 19 are
+# these, so that requests for them hit, miss and load in the same cases. The other
+# entries of the list name assets of every table type the game has, compressed and
+# not, small ones and one that needs several chunks (3106), models with animation data (1601, 1644, 1909), and one encrypted (2762,
+# type 10), which the gldb overlay loads and which is a stub (R-7.4). The entries
+# of the cache do not hold those ids, so they always miss.
+#
+# The asset pointers are NULL in the state (a hit gives back a NULL pointer), and the
+# pointer a miss produces is the token of the served heap block. Except for the
+# entries 4 to 19, whose asset is a buffer of 4096 bytes for the reload.
+#
+# Not stubbed: the inflate of the hand-written loader (func_80117248 and the
+# functions it calls) runs for real; its hardware, the reads of the cartridge, are the
+# stubs. func_801168F0, the loader's storage set-up that the game runs at boot, is
+# the set-up function of the file.
+#
+# Not here: the streaming path of the get (an asset that is being streamed). A stream
+# in progress holds a table pool whose bytes the port does not keep; the streaming
+# loader has its own specification (cache_stream.toml) and the port repository's ROM
+# test drives it to the end.
+#
+
+module = "bt_assets::cache::slots"
+tu = "core2/1EAED30.c, core2/1EAF950.c, core2/1E993C0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+setup = ["func_801168F0"]
+
+[heap]
+alloc = "heap_alloc_sided"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "entries"
+global = "D_8012B800"
+layout = "Entries"
+
+[[state]]
+name = "entry_count"
+global = "D_8012BE62"
+type = "i16"
+range = [0.0, 135.0]
+special = [0, 1, 134, 135]
+
+[[state]]
+name = "touch_state"
+global = "D_8011B910"
+layout = "TouchState"
+
+[[state]]
+name = "last_id"
+global = "D_8012BE64"
+type = "i16"
+range = [0.0, 280.0]
+special = [0]
+
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 12.0]
+special = [0, 1, 2, 8, 9]
+
+[[state]]
+name = "slot_assets"
+global = "D_8012B450"
+layout = "SlotAssets"
+
+[[state]]
+name = "slot_refcounts"
+global = "D_8012B658"
+layout = "SlotRefcounts"
+
+[[state]]
+name = "slot_ids"
+global = "D_8012B6E0"
+layout = "SlotIds"
+
+[[state]]
+name = "slot_count"
+global = "D_8012B7E4"
+type = "u8"
+range = [0.0, 130.0]
+special = [0, 1, 129, 130]
+
+[[state]]
+name = "last_slot"
+global = "D_8012B7E5"
+type = "u8"
+range = [0.0, 131.0]
+special = [0, 129, 130]
+
+[[state]]
+name = "map_asset_flag"
+global = "D_8012B7E6"
+type = "u8"
+range = [0.0, 2.0]
+special = [0, 1]
+
+[[state]]
+name = "last_size"
+global = "D_8012B7E8"
+type = "i32"
+range = [-4.0, 5000.0]
+special = [0]
+
+[[state]]
+name = "release_queues"
+global = "D_8012B7F0"
+layout = "QueuePointers"
+
+[[state]]
+name = "threshold"
+global = "D_80127770"
+type = "i32"
+range = [-2048.0, 4096.0]
+special = [0, -1, 1]
+[[state]]
+name = "asset_data_base"
+global = "D_8012B448"
+type = "i32"
+range = [76580.0, 76580.0]
+special = [76580]
+
+[[rom]]
+name = "asset_table_address"
+global = "D_8011B900"
+type = "i32"
+
+# The 136 entries of the aged cache, 12 bytes each. Entry i has the id 2i or 2i+1, so
+# the ids are sorted and strictly increasing, as the cache keeps them. Word 0 is the age
+# (27 bits, small), the kind (4 bits, any) and the busy bit; word 1 the asset; word 2 the
+# id (14 bits), the two lock bits, the holder count (0 to 4), the pin count and the
+# animated-texture slot.
+[[layout]]
+name = "Entries"
+size = 1632
+fields = [
+  { offset = 0, type = "u16", range = [0.0, 0.0] },
+  { offset = 2, type = "u8", range = [0.0, 0.0] },
+  { offset = 3, type = "u8", range = [0.0, 255.0] },
+  { offset = 4, type = "ptr" },
+  { offset = 8, type = "u8", range = [16.0, 16.0] },
+  { offset = 9, type = "u8", range = [52.0, 55.0] },
+  { offset = 10, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 11, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 12, type = "u16", range = [0.0, 0.0] },
+  { offset = 14, type = "u8", range = [0.0, 0.0] },
+  { offset = 15, type = "u8", range = [0.0, 255.0] },
+  { offset = 16, type = "ptr" },
+  { offset = 20, type = "u8", range = [16.0, 16.0] },
+  { offset = 21, type = "u8", range = [56.0, 59.0] },
+  { offset = 22, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 23, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 24, type = "u16", range = [0.0, 0.0] },
+  { offset = 26, type = "u8", range = [0.0, 0.0] },
+  { offset = 27, type = "u8", range = [0.0, 255.0] },
+  { offset = 28, type = "ptr" },
+  { offset = 32, type = "u8", range = [16.0, 16.0] },
+  { offset = 33, type = "u8", range = [60.0, 63.0] },
+  { offset = 34, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 35, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 36, type = "u16", range = [0.0, 0.0] },
+  { offset = 38, type = "u8", range = [0.0, 0.0] },
+  { offset = 39, type = "u8", range = [0.0, 255.0] },
+  { offset = 40, type = "ptr" },
+  { offset = 44, type = "u8", range = [16.0, 16.0] },
+  { offset = 45, type = "u8", range = [64.0, 67.0] },
+  { offset = 46, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 47, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 48, type = "u16", range = [0.0, 0.0] },
+  { offset = 50, type = "u8", range = [0.0, 0.0] },
+  { offset = 51, type = "u8", range = [0.0, 255.0] },
+  { offset = 52, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 56, type = "u8", range = [16.0, 16.0] },
+  { offset = 57, type = "u8", range = [68.0, 71.0] },
+  { offset = 58, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 59, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 60, type = "u16", range = [0.0, 0.0] },
+  { offset = 62, type = "u8", range = [0.0, 0.0] },
+  { offset = 63, type = "u8", range = [0.0, 255.0] },
+  { offset = 64, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 68, type = "u8", range = [16.0, 16.0] },
+  { offset = 69, type = "u8", range = [72.0, 75.0] },
+  { offset = 70, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 71, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 72, type = "u16", range = [0.0, 0.0] },
+  { offset = 74, type = "u8", range = [0.0, 0.0] },
+  { offset = 75, type = "u8", range = [0.0, 255.0] },
+  { offset = 76, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 80, type = "u8", range = [16.0, 16.0] },
+  { offset = 81, type = "u8", range = [76.0, 79.0] },
+  { offset = 82, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 83, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 84, type = "u16", range = [0.0, 0.0] },
+  { offset = 86, type = "u8", range = [0.0, 0.0] },
+  { offset = 87, type = "u8", range = [0.0, 255.0] },
+  { offset = 88, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 92, type = "u8", range = [16.0, 16.0] },
+  { offset = 93, type = "u8", range = [80.0, 83.0] },
+  { offset = 94, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 95, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 96, type = "u16", range = [0.0, 0.0] },
+  { offset = 98, type = "u8", range = [0.0, 0.0] },
+  { offset = 99, type = "u8", range = [0.0, 255.0] },
+  { offset = 100, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 104, type = "u8", range = [16.0, 16.0] },
+  { offset = 105, type = "u8", range = [84.0, 87.0] },
+  { offset = 106, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 107, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 108, type = "u16", range = [0.0, 0.0] },
+  { offset = 110, type = "u8", range = [0.0, 0.0] },
+  { offset = 111, type = "u8", range = [0.0, 255.0] },
+  { offset = 112, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 116, type = "u8", range = [16.0, 16.0] },
+  { offset = 117, type = "u8", range = [88.0, 91.0] },
+  { offset = 118, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 119, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 120, type = "u16", range = [0.0, 0.0] },
+  { offset = 122, type = "u8", range = [0.0, 0.0] },
+  { offset = 123, type = "u8", range = [0.0, 255.0] },
+  { offset = 124, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 128, type = "u8", range = [16.0, 16.0] },
+  { offset = 129, type = "u8", range = [92.0, 95.0] },
+  { offset = 130, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 131, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 132, type = "u16", range = [0.0, 0.0] },
+  { offset = 134, type = "u8", range = [0.0, 0.0] },
+  { offset = 135, type = "u8", range = [0.0, 255.0] },
+  { offset = 136, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 140, type = "u8", range = [16.0, 16.0] },
+  { offset = 141, type = "u8", range = [96.0, 99.0] },
+  { offset = 142, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 143, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 144, type = "u16", range = [0.0, 0.0] },
+  { offset = 146, type = "u8", range = [0.0, 0.0] },
+  { offset = 147, type = "u8", range = [0.0, 255.0] },
+  { offset = 148, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 152, type = "u8", range = [16.0, 16.0] },
+  { offset = 153, type = "u8", range = [100.0, 103.0] },
+  { offset = 154, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 155, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 156, type = "u16", range = [0.0, 0.0] },
+  { offset = 158, type = "u8", range = [0.0, 0.0] },
+  { offset = 159, type = "u8", range = [0.0, 255.0] },
+  { offset = 160, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 164, type = "u8", range = [16.0, 16.0] },
+  { offset = 165, type = "u8", range = [104.0, 107.0] },
+  { offset = 166, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 167, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 168, type = "u16", range = [0.0, 0.0] },
+  { offset = 170, type = "u8", range = [0.0, 0.0] },
+  { offset = 171, type = "u8", range = [0.0, 255.0] },
+  { offset = 172, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 176, type = "u8", range = [16.0, 16.0] },
+  { offset = 177, type = "u8", range = [108.0, 111.0] },
+  { offset = 178, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 179, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 180, type = "u16", range = [0.0, 0.0] },
+  { offset = 182, type = "u8", range = [0.0, 0.0] },
+  { offset = 183, type = "u8", range = [0.0, 255.0] },
+  { offset = 184, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 188, type = "u8", range = [16.0, 16.0] },
+  { offset = 189, type = "u8", range = [112.0, 115.0] },
+  { offset = 190, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 191, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 192, type = "u16", range = [0.0, 0.0] },
+  { offset = 194, type = "u8", range = [0.0, 0.0] },
+  { offset = 195, type = "u8", range = [0.0, 255.0] },
+  { offset = 196, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 200, type = "u8", range = [16.0, 16.0] },
+  { offset = 201, type = "u8", range = [116.0, 119.0] },
+  { offset = 202, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 203, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 204, type = "u16", range = [0.0, 0.0] },
+  { offset = 206, type = "u8", range = [0.0, 0.0] },
+  { offset = 207, type = "u8", range = [0.0, 255.0] },
+  { offset = 208, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 212, type = "u8", range = [16.0, 16.0] },
+  { offset = 213, type = "u8", range = [120.0, 123.0] },
+  { offset = 214, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 215, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 216, type = "u16", range = [0.0, 0.0] },
+  { offset = 218, type = "u8", range = [0.0, 0.0] },
+  { offset = 219, type = "u8", range = [0.0, 255.0] },
+  { offset = 220, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 224, type = "u8", range = [16.0, 16.0] },
+  { offset = 225, type = "u8", range = [124.0, 127.0] },
+  { offset = 226, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 227, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 228, type = "u16", range = [0.0, 0.0] },
+  { offset = 230, type = "u8", range = [0.0, 0.0] },
+  { offset = 231, type = "u8", range = [0.0, 255.0] },
+  { offset = 232, type = "ptr", points_to = "AssetBuffer" },
+  { offset = 236, type = "u8", range = [16.0, 16.0] },
+  { offset = 237, type = "u8", range = [128.0, 131.0] },
+  { offset = 238, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 239, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 240, type = "u16", range = [0.0, 0.0] },
+  { offset = 242, type = "u8", range = [0.0, 0.0] },
+  { offset = 243, type = "u8", range = [0.0, 255.0] },
+  { offset = 244, type = "ptr" },
+  { offset = 248, type = "u8", range = [16.0, 16.0] },
+  { offset = 249, type = "u8", range = [132.0, 135.0] },
+  { offset = 250, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 251, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 252, type = "u16", range = [0.0, 0.0] },
+  { offset = 254, type = "u8", range = [0.0, 0.0] },
+  { offset = 255, type = "u8", range = [0.0, 255.0] },
+  { offset = 256, type = "ptr" },
+  { offset = 260, type = "u8", range = [16.0, 16.0] },
+  { offset = 261, type = "u8", range = [136.0, 139.0] },
+  { offset = 262, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 263, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 264, type = "u16", range = [0.0, 0.0] },
+  { offset = 266, type = "u8", range = [0.0, 0.0] },
+  { offset = 267, type = "u8", range = [0.0, 255.0] },
+  { offset = 268, type = "ptr" },
+  { offset = 272, type = "u8", range = [16.0, 16.0] },
+  { offset = 273, type = "u8", range = [140.0, 143.0] },
+  { offset = 274, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 275, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 276, type = "u16", range = [0.0, 0.0] },
+  { offset = 278, type = "u8", range = [0.0, 0.0] },
+  { offset = 279, type = "u8", range = [0.0, 255.0] },
+  { offset = 280, type = "ptr" },
+  { offset = 284, type = "u8", range = [16.0, 16.0] },
+  { offset = 285, type = "u8", range = [144.0, 147.0] },
+  { offset = 286, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 287, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 288, type = "u16", range = [0.0, 0.0] },
+  { offset = 290, type = "u8", range = [0.0, 0.0] },
+  { offset = 291, type = "u8", range = [0.0, 255.0] },
+  { offset = 292, type = "ptr" },
+  { offset = 296, type = "u8", range = [16.0, 16.0] },
+  { offset = 297, type = "u8", range = [148.0, 151.0] },
+  { offset = 298, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 299, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 300, type = "u16", range = [0.0, 0.0] },
+  { offset = 302, type = "u8", range = [0.0, 0.0] },
+  { offset = 303, type = "u8", range = [0.0, 255.0] },
+  { offset = 304, type = "ptr" },
+  { offset = 308, type = "u8", range = [16.0, 16.0] },
+  { offset = 309, type = "u8", range = [152.0, 155.0] },
+  { offset = 310, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 311, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 312, type = "u16", range = [0.0, 0.0] },
+  { offset = 314, type = "u8", range = [0.0, 0.0] },
+  { offset = 315, type = "u8", range = [0.0, 255.0] },
+  { offset = 316, type = "ptr" },
+  { offset = 320, type = "u8", range = [16.0, 16.0] },
+  { offset = 321, type = "u8", range = [156.0, 159.0] },
+  { offset = 322, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 323, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 324, type = "u16", range = [0.0, 0.0] },
+  { offset = 326, type = "u8", range = [0.0, 0.0] },
+  { offset = 327, type = "u8", range = [0.0, 255.0] },
+  { offset = 328, type = "ptr" },
+  { offset = 332, type = "u8", range = [16.0, 16.0] },
+  { offset = 333, type = "u8", range = [160.0, 163.0] },
+  { offset = 334, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 335, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 336, type = "u16", range = [0.0, 0.0] },
+  { offset = 338, type = "u8", range = [0.0, 0.0] },
+  { offset = 339, type = "u8", range = [0.0, 255.0] },
+  { offset = 340, type = "ptr" },
+  { offset = 344, type = "u8", range = [16.0, 16.0] },
+  { offset = 345, type = "u8", range = [164.0, 167.0] },
+  { offset = 346, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 347, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 348, type = "u16", range = [0.0, 0.0] },
+  { offset = 350, type = "u8", range = [0.0, 0.0] },
+  { offset = 351, type = "u8", range = [0.0, 255.0] },
+  { offset = 352, type = "ptr" },
+  { offset = 356, type = "u8", range = [16.0, 16.0] },
+  { offset = 357, type = "u8", range = [168.0, 171.0] },
+  { offset = 358, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 359, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 360, type = "u16", range = [0.0, 0.0] },
+  { offset = 362, type = "u8", range = [0.0, 0.0] },
+  { offset = 363, type = "u8", range = [0.0, 255.0] },
+  { offset = 364, type = "ptr" },
+  { offset = 368, type = "u8", range = [16.0, 16.0] },
+  { offset = 369, type = "u8", range = [172.0, 175.0] },
+  { offset = 370, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 371, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 372, type = "u16", range = [0.0, 0.0] },
+  { offset = 374, type = "u8", range = [0.0, 0.0] },
+  { offset = 375, type = "u8", range = [0.0, 255.0] },
+  { offset = 376, type = "ptr" },
+  { offset = 380, type = "u8", range = [16.0, 16.0] },
+  { offset = 381, type = "u8", range = [176.0, 179.0] },
+  { offset = 382, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 383, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 384, type = "u16", range = [0.0, 0.0] },
+  { offset = 386, type = "u8", range = [0.0, 0.0] },
+  { offset = 387, type = "u8", range = [0.0, 255.0] },
+  { offset = 388, type = "ptr" },
+  { offset = 392, type = "u8", range = [16.0, 16.0] },
+  { offset = 393, type = "u8", range = [180.0, 183.0] },
+  { offset = 394, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 395, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 396, type = "u16", range = [0.0, 0.0] },
+  { offset = 398, type = "u8", range = [0.0, 0.0] },
+  { offset = 399, type = "u8", range = [0.0, 255.0] },
+  { offset = 400, type = "ptr" },
+  { offset = 404, type = "u8", range = [16.0, 16.0] },
+  { offset = 405, type = "u8", range = [184.0, 187.0] },
+  { offset = 406, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 407, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 408, type = "u16", range = [0.0, 0.0] },
+  { offset = 410, type = "u8", range = [0.0, 0.0] },
+  { offset = 411, type = "u8", range = [0.0, 255.0] },
+  { offset = 412, type = "ptr" },
+  { offset = 416, type = "u8", range = [16.0, 16.0] },
+  { offset = 417, type = "u8", range = [188.0, 191.0] },
+  { offset = 418, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 419, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 420, type = "u16", range = [0.0, 0.0] },
+  { offset = 422, type = "u8", range = [0.0, 0.0] },
+  { offset = 423, type = "u8", range = [0.0, 255.0] },
+  { offset = 424, type = "ptr" },
+  { offset = 428, type = "u8", range = [16.0, 16.0] },
+  { offset = 429, type = "u8", range = [192.0, 195.0] },
+  { offset = 430, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 431, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 432, type = "u16", range = [0.0, 0.0] },
+  { offset = 434, type = "u8", range = [0.0, 0.0] },
+  { offset = 435, type = "u8", range = [0.0, 255.0] },
+  { offset = 436, type = "ptr" },
+  { offset = 440, type = "u8", range = [16.0, 16.0] },
+  { offset = 441, type = "u8", range = [196.0, 199.0] },
+  { offset = 442, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 443, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 444, type = "u16", range = [0.0, 0.0] },
+  { offset = 446, type = "u8", range = [0.0, 0.0] },
+  { offset = 447, type = "u8", range = [0.0, 255.0] },
+  { offset = 448, type = "ptr" },
+  { offset = 452, type = "u8", range = [16.0, 16.0] },
+  { offset = 453, type = "u8", range = [200.0, 203.0] },
+  { offset = 454, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 455, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 456, type = "u16", range = [0.0, 0.0] },
+  { offset = 458, type = "u8", range = [0.0, 0.0] },
+  { offset = 459, type = "u8", range = [0.0, 255.0] },
+  { offset = 460, type = "ptr" },
+  { offset = 464, type = "u8", range = [16.0, 16.0] },
+  { offset = 465, type = "u8", range = [204.0, 207.0] },
+  { offset = 466, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 467, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 468, type = "u16", range = [0.0, 0.0] },
+  { offset = 470, type = "u8", range = [0.0, 0.0] },
+  { offset = 471, type = "u8", range = [0.0, 255.0] },
+  { offset = 472, type = "ptr" },
+  { offset = 476, type = "u8", range = [16.0, 16.0] },
+  { offset = 477, type = "u8", range = [208.0, 211.0] },
+  { offset = 478, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 479, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 480, type = "u16", range = [0.0, 0.0] },
+  { offset = 482, type = "u8", range = [0.0, 0.0] },
+  { offset = 483, type = "u8", range = [0.0, 255.0] },
+  { offset = 484, type = "ptr" },
+  { offset = 488, type = "u8", range = [16.0, 16.0] },
+  { offset = 489, type = "u8", range = [212.0, 215.0] },
+  { offset = 490, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 491, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 492, type = "u16", range = [0.0, 0.0] },
+  { offset = 494, type = "u8", range = [0.0, 0.0] },
+  { offset = 495, type = "u8", range = [0.0, 255.0] },
+  { offset = 496, type = "ptr" },
+  { offset = 500, type = "u8", range = [16.0, 16.0] },
+  { offset = 501, type = "u8", range = [216.0, 219.0] },
+  { offset = 502, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 503, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 504, type = "u16", range = [0.0, 0.0] },
+  { offset = 506, type = "u8", range = [0.0, 0.0] },
+  { offset = 507, type = "u8", range = [0.0, 255.0] },
+  { offset = 508, type = "ptr" },
+  { offset = 512, type = "u8", range = [16.0, 16.0] },
+  { offset = 513, type = "u8", range = [220.0, 223.0] },
+  { offset = 514, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 515, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 516, type = "u16", range = [0.0, 0.0] },
+  { offset = 518, type = "u8", range = [0.0, 0.0] },
+  { offset = 519, type = "u8", range = [0.0, 255.0] },
+  { offset = 520, type = "ptr" },
+  { offset = 524, type = "u8", range = [16.0, 16.0] },
+  { offset = 525, type = "u8", range = [224.0, 227.0] },
+  { offset = 526, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 527, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 528, type = "u16", range = [0.0, 0.0] },
+  { offset = 530, type = "u8", range = [0.0, 0.0] },
+  { offset = 531, type = "u8", range = [0.0, 255.0] },
+  { offset = 532, type = "ptr" },
+  { offset = 536, type = "u8", range = [16.0, 16.0] },
+  { offset = 537, type = "u8", range = [228.0, 231.0] },
+  { offset = 538, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 539, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 540, type = "u16", range = [0.0, 0.0] },
+  { offset = 542, type = "u8", range = [0.0, 0.0] },
+  { offset = 543, type = "u8", range = [0.0, 255.0] },
+  { offset = 544, type = "ptr" },
+  { offset = 548, type = "u8", range = [16.0, 16.0] },
+  { offset = 549, type = "u8", range = [232.0, 235.0] },
+  { offset = 550, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 551, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 552, type = "u16", range = [0.0, 0.0] },
+  { offset = 554, type = "u8", range = [0.0, 0.0] },
+  { offset = 555, type = "u8", range = [0.0, 255.0] },
+  { offset = 556, type = "ptr" },
+  { offset = 560, type = "u8", range = [16.0, 16.0] },
+  { offset = 561, type = "u8", range = [236.0, 239.0] },
+  { offset = 562, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 563, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 564, type = "u16", range = [0.0, 0.0] },
+  { offset = 566, type = "u8", range = [0.0, 0.0] },
+  { offset = 567, type = "u8", range = [0.0, 255.0] },
+  { offset = 568, type = "ptr" },
+  { offset = 572, type = "u8", range = [16.0, 16.0] },
+  { offset = 573, type = "u8", range = [240.0, 243.0] },
+  { offset = 574, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 575, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 576, type = "u16", range = [0.0, 0.0] },
+  { offset = 578, type = "u8", range = [0.0, 0.0] },
+  { offset = 579, type = "u8", range = [0.0, 255.0] },
+  { offset = 580, type = "ptr" },
+  { offset = 584, type = "u8", range = [16.0, 16.0] },
+  { offset = 585, type = "u8", range = [244.0, 247.0] },
+  { offset = 586, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 587, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 588, type = "u16", range = [0.0, 0.0] },
+  { offset = 590, type = "u8", range = [0.0, 0.0] },
+  { offset = 591, type = "u8", range = [0.0, 255.0] },
+  { offset = 592, type = "ptr" },
+  { offset = 596, type = "u8", range = [16.0, 16.0] },
+  { offset = 597, type = "u8", range = [248.0, 251.0] },
+  { offset = 598, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 599, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 600, type = "u16", range = [0.0, 0.0] },
+  { offset = 602, type = "u8", range = [0.0, 0.0] },
+  { offset = 603, type = "u8", range = [0.0, 255.0] },
+  { offset = 604, type = "ptr" },
+  { offset = 608, type = "u8", range = [16.0, 16.0] },
+  { offset = 609, type = "u8", range = [252.0, 255.0] },
+  { offset = 610, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 611, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 612, type = "u16", range = [0.0, 0.0] },
+  { offset = 614, type = "u8", range = [0.0, 0.0] },
+  { offset = 615, type = "u8", range = [0.0, 255.0] },
+  { offset = 616, type = "ptr" },
+  { offset = 620, type = "u8", range = [17.0, 17.0] },
+  { offset = 621, type = "u8", range = [0.0, 3.0] },
+  { offset = 622, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 623, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 624, type = "u16", range = [0.0, 0.0] },
+  { offset = 626, type = "u8", range = [0.0, 0.0] },
+  { offset = 627, type = "u8", range = [0.0, 255.0] },
+  { offset = 628, type = "ptr" },
+  { offset = 632, type = "u8", range = [17.0, 17.0] },
+  { offset = 633, type = "u8", range = [4.0, 7.0] },
+  { offset = 634, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 635, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 636, type = "u16", range = [0.0, 0.0] },
+  { offset = 638, type = "u8", range = [0.0, 0.0] },
+  { offset = 639, type = "u8", range = [0.0, 255.0] },
+  { offset = 640, type = "ptr" },
+  { offset = 644, type = "u8", range = [17.0, 17.0] },
+  { offset = 645, type = "u8", range = [8.0, 11.0] },
+  { offset = 646, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 647, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 648, type = "u16", range = [0.0, 0.0] },
+  { offset = 650, type = "u8", range = [0.0, 0.0] },
+  { offset = 651, type = "u8", range = [0.0, 255.0] },
+  { offset = 652, type = "ptr" },
+  { offset = 656, type = "u8", range = [17.0, 17.0] },
+  { offset = 657, type = "u8", range = [12.0, 15.0] },
+  { offset = 658, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 659, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 660, type = "u16", range = [0.0, 0.0] },
+  { offset = 662, type = "u8", range = [0.0, 0.0] },
+  { offset = 663, type = "u8", range = [0.0, 255.0] },
+  { offset = 664, type = "ptr" },
+  { offset = 668, type = "u8", range = [17.0, 17.0] },
+  { offset = 669, type = "u8", range = [16.0, 19.0] },
+  { offset = 670, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 671, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 672, type = "u16", range = [0.0, 0.0] },
+  { offset = 674, type = "u8", range = [0.0, 0.0] },
+  { offset = 675, type = "u8", range = [0.0, 255.0] },
+  { offset = 676, type = "ptr" },
+  { offset = 680, type = "u8", range = [17.0, 17.0] },
+  { offset = 681, type = "u8", range = [20.0, 23.0] },
+  { offset = 682, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 683, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 684, type = "u16", range = [0.0, 0.0] },
+  { offset = 686, type = "u8", range = [0.0, 0.0] },
+  { offset = 687, type = "u8", range = [0.0, 255.0] },
+  { offset = 688, type = "ptr" },
+  { offset = 692, type = "u8", range = [17.0, 17.0] },
+  { offset = 693, type = "u8", range = [24.0, 27.0] },
+  { offset = 694, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 695, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 696, type = "u16", range = [0.0, 0.0] },
+  { offset = 698, type = "u8", range = [0.0, 0.0] },
+  { offset = 699, type = "u8", range = [0.0, 255.0] },
+  { offset = 700, type = "ptr" },
+  { offset = 704, type = "u8", range = [17.0, 17.0] },
+  { offset = 705, type = "u8", range = [28.0, 31.0] },
+  { offset = 706, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 707, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 708, type = "u16", range = [0.0, 0.0] },
+  { offset = 710, type = "u8", range = [0.0, 0.0] },
+  { offset = 711, type = "u8", range = [0.0, 255.0] },
+  { offset = 712, type = "ptr" },
+  { offset = 716, type = "u8", range = [17.0, 17.0] },
+  { offset = 717, type = "u8", range = [32.0, 35.0] },
+  { offset = 718, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 719, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 720, type = "u16", range = [0.0, 0.0] },
+  { offset = 722, type = "u8", range = [0.0, 0.0] },
+  { offset = 723, type = "u8", range = [0.0, 255.0] },
+  { offset = 724, type = "ptr" },
+  { offset = 728, type = "u8", range = [17.0, 17.0] },
+  { offset = 729, type = "u8", range = [36.0, 39.0] },
+  { offset = 730, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 731, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 732, type = "u16", range = [0.0, 0.0] },
+  { offset = 734, type = "u8", range = [0.0, 0.0] },
+  { offset = 735, type = "u8", range = [0.0, 255.0] },
+  { offset = 736, type = "ptr" },
+  { offset = 740, type = "u8", range = [17.0, 17.0] },
+  { offset = 741, type = "u8", range = [40.0, 43.0] },
+  { offset = 742, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 743, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 744, type = "u16", range = [0.0, 0.0] },
+  { offset = 746, type = "u8", range = [0.0, 0.0] },
+  { offset = 747, type = "u8", range = [0.0, 255.0] },
+  { offset = 748, type = "ptr" },
+  { offset = 752, type = "u8", range = [17.0, 17.0] },
+  { offset = 753, type = "u8", range = [44.0, 47.0] },
+  { offset = 754, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 755, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 756, type = "u16", range = [0.0, 0.0] },
+  { offset = 758, type = "u8", range = [0.0, 0.0] },
+  { offset = 759, type = "u8", range = [0.0, 255.0] },
+  { offset = 760, type = "ptr" },
+  { offset = 764, type = "u8", range = [17.0, 17.0] },
+  { offset = 765, type = "u8", range = [48.0, 51.0] },
+  { offset = 766, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 767, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 768, type = "u16", range = [0.0, 0.0] },
+  { offset = 770, type = "u8", range = [0.0, 0.0] },
+  { offset = 771, type = "u8", range = [0.0, 255.0] },
+  { offset = 772, type = "ptr" },
+  { offset = 776, type = "u8", range = [17.0, 17.0] },
+  { offset = 777, type = "u8", range = [52.0, 55.0] },
+  { offset = 778, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 779, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 780, type = "u16", range = [0.0, 0.0] },
+  { offset = 782, type = "u8", range = [0.0, 0.0] },
+  { offset = 783, type = "u8", range = [0.0, 255.0] },
+  { offset = 784, type = "ptr" },
+  { offset = 788, type = "u8", range = [17.0, 17.0] },
+  { offset = 789, type = "u8", range = [56.0, 59.0] },
+  { offset = 790, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 791, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 792, type = "u16", range = [0.0, 0.0] },
+  { offset = 794, type = "u8", range = [0.0, 0.0] },
+  { offset = 795, type = "u8", range = [0.0, 255.0] },
+  { offset = 796, type = "ptr" },
+  { offset = 800, type = "u8", range = [17.0, 17.0] },
+  { offset = 801, type = "u8", range = [60.0, 63.0] },
+  { offset = 802, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 803, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 804, type = "u16", range = [0.0, 0.0] },
+  { offset = 806, type = "u8", range = [0.0, 0.0] },
+  { offset = 807, type = "u8", range = [0.0, 255.0] },
+  { offset = 808, type = "ptr" },
+  { offset = 812, type = "u8", range = [17.0, 17.0] },
+  { offset = 813, type = "u8", range = [64.0, 67.0] },
+  { offset = 814, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 815, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 816, type = "u16", range = [0.0, 0.0] },
+  { offset = 818, type = "u8", range = [0.0, 0.0] },
+  { offset = 819, type = "u8", range = [0.0, 255.0] },
+  { offset = 820, type = "ptr" },
+  { offset = 824, type = "u8", range = [17.0, 17.0] },
+  { offset = 825, type = "u8", range = [68.0, 71.0] },
+  { offset = 826, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 827, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 828, type = "u16", range = [0.0, 0.0] },
+  { offset = 830, type = "u8", range = [0.0, 0.0] },
+  { offset = 831, type = "u8", range = [0.0, 255.0] },
+  { offset = 832, type = "ptr" },
+  { offset = 836, type = "u8", range = [17.0, 17.0] },
+  { offset = 837, type = "u8", range = [72.0, 75.0] },
+  { offset = 838, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 839, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 840, type = "u16", range = [0.0, 0.0] },
+  { offset = 842, type = "u8", range = [0.0, 0.0] },
+  { offset = 843, type = "u8", range = [0.0, 255.0] },
+  { offset = 844, type = "ptr" },
+  { offset = 848, type = "u8", range = [17.0, 17.0] },
+  { offset = 849, type = "u8", range = [76.0, 79.0] },
+  { offset = 850, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 851, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 852, type = "u16", range = [0.0, 0.0] },
+  { offset = 854, type = "u8", range = [0.0, 0.0] },
+  { offset = 855, type = "u8", range = [0.0, 255.0] },
+  { offset = 856, type = "ptr" },
+  { offset = 860, type = "u8", range = [17.0, 17.0] },
+  { offset = 861, type = "u8", range = [80.0, 83.0] },
+  { offset = 862, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 863, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 864, type = "u16", range = [0.0, 0.0] },
+  { offset = 866, type = "u8", range = [0.0, 0.0] },
+  { offset = 867, type = "u8", range = [0.0, 255.0] },
+  { offset = 868, type = "ptr" },
+  { offset = 872, type = "u8", range = [17.0, 17.0] },
+  { offset = 873, type = "u8", range = [84.0, 87.0] },
+  { offset = 874, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 875, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 876, type = "u16", range = [0.0, 0.0] },
+  { offset = 878, type = "u8", range = [0.0, 0.0] },
+  { offset = 879, type = "u8", range = [0.0, 255.0] },
+  { offset = 880, type = "ptr" },
+  { offset = 884, type = "u8", range = [17.0, 17.0] },
+  { offset = 885, type = "u8", range = [88.0, 91.0] },
+  { offset = 886, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 887, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 888, type = "u16", range = [0.0, 0.0] },
+  { offset = 890, type = "u8", range = [0.0, 0.0] },
+  { offset = 891, type = "u8", range = [0.0, 255.0] },
+  { offset = 892, type = "ptr" },
+  { offset = 896, type = "u8", range = [17.0, 17.0] },
+  { offset = 897, type = "u8", range = [92.0, 95.0] },
+  { offset = 898, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 899, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 900, type = "u16", range = [0.0, 0.0] },
+  { offset = 902, type = "u8", range = [0.0, 0.0] },
+  { offset = 903, type = "u8", range = [0.0, 255.0] },
+  { offset = 904, type = "ptr" },
+  { offset = 908, type = "u8", range = [17.0, 17.0] },
+  { offset = 909, type = "u8", range = [96.0, 99.0] },
+  { offset = 910, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 911, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 912, type = "u16", range = [0.0, 0.0] },
+  { offset = 914, type = "u8", range = [0.0, 0.0] },
+  { offset = 915, type = "u8", range = [0.0, 255.0] },
+  { offset = 916, type = "ptr" },
+  { offset = 920, type = "u8", range = [17.0, 17.0] },
+  { offset = 921, type = "u8", range = [100.0, 103.0] },
+  { offset = 922, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 923, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 924, type = "u16", range = [0.0, 0.0] },
+  { offset = 926, type = "u8", range = [0.0, 0.0] },
+  { offset = 927, type = "u8", range = [0.0, 255.0] },
+  { offset = 928, type = "ptr" },
+  { offset = 932, type = "u8", range = [17.0, 17.0] },
+  { offset = 933, type = "u8", range = [104.0, 107.0] },
+  { offset = 934, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 935, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 936, type = "u16", range = [0.0, 0.0] },
+  { offset = 938, type = "u8", range = [0.0, 0.0] },
+  { offset = 939, type = "u8", range = [0.0, 255.0] },
+  { offset = 940, type = "ptr" },
+  { offset = 944, type = "u8", range = [17.0, 17.0] },
+  { offset = 945, type = "u8", range = [108.0, 111.0] },
+  { offset = 946, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 947, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 948, type = "u16", range = [0.0, 0.0] },
+  { offset = 950, type = "u8", range = [0.0, 0.0] },
+  { offset = 951, type = "u8", range = [0.0, 255.0] },
+  { offset = 952, type = "ptr" },
+  { offset = 956, type = "u8", range = [17.0, 17.0] },
+  { offset = 957, type = "u8", range = [112.0, 115.0] },
+  { offset = 958, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 959, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 960, type = "u16", range = [0.0, 0.0] },
+  { offset = 962, type = "u8", range = [0.0, 0.0] },
+  { offset = 963, type = "u8", range = [0.0, 255.0] },
+  { offset = 964, type = "ptr" },
+  { offset = 968, type = "u8", range = [17.0, 17.0] },
+  { offset = 969, type = "u8", range = [116.0, 119.0] },
+  { offset = 970, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 971, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 972, type = "u16", range = [0.0, 0.0] },
+  { offset = 974, type = "u8", range = [0.0, 0.0] },
+  { offset = 975, type = "u8", range = [0.0, 255.0] },
+  { offset = 976, type = "ptr" },
+  { offset = 980, type = "u8", range = [17.0, 17.0] },
+  { offset = 981, type = "u8", range = [120.0, 123.0] },
+  { offset = 982, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 983, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 984, type = "u16", range = [0.0, 0.0] },
+  { offset = 986, type = "u8", range = [0.0, 0.0] },
+  { offset = 987, type = "u8", range = [0.0, 255.0] },
+  { offset = 988, type = "ptr" },
+  { offset = 992, type = "u8", range = [17.0, 17.0] },
+  { offset = 993, type = "u8", range = [124.0, 127.0] },
+  { offset = 994, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 995, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 996, type = "u16", range = [0.0, 0.0] },
+  { offset = 998, type = "u8", range = [0.0, 0.0] },
+  { offset = 999, type = "u8", range = [0.0, 255.0] },
+  { offset = 1000, type = "ptr" },
+  { offset = 1004, type = "u8", range = [17.0, 17.0] },
+  { offset = 1005, type = "u8", range = [128.0, 131.0] },
+  { offset = 1006, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1007, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1008, type = "u16", range = [0.0, 0.0] },
+  { offset = 1010, type = "u8", range = [0.0, 0.0] },
+  { offset = 1011, type = "u8", range = [0.0, 255.0] },
+  { offset = 1012, type = "ptr" },
+  { offset = 1016, type = "u8", range = [17.0, 17.0] },
+  { offset = 1017, type = "u8", range = [132.0, 135.0] },
+  { offset = 1018, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1019, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1020, type = "u16", range = [0.0, 0.0] },
+  { offset = 1022, type = "u8", range = [0.0, 0.0] },
+  { offset = 1023, type = "u8", range = [0.0, 255.0] },
+  { offset = 1024, type = "ptr" },
+  { offset = 1028, type = "u8", range = [17.0, 17.0] },
+  { offset = 1029, type = "u8", range = [136.0, 139.0] },
+  { offset = 1030, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1031, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1032, type = "u16", range = [0.0, 0.0] },
+  { offset = 1034, type = "u8", range = [0.0, 0.0] },
+  { offset = 1035, type = "u8", range = [0.0, 255.0] },
+  { offset = 1036, type = "ptr" },
+  { offset = 1040, type = "u8", range = [17.0, 17.0] },
+  { offset = 1041, type = "u8", range = [140.0, 143.0] },
+  { offset = 1042, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1043, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1044, type = "u16", range = [0.0, 0.0] },
+  { offset = 1046, type = "u8", range = [0.0, 0.0] },
+  { offset = 1047, type = "u8", range = [0.0, 255.0] },
+  { offset = 1048, type = "ptr" },
+  { offset = 1052, type = "u8", range = [17.0, 17.0] },
+  { offset = 1053, type = "u8", range = [144.0, 147.0] },
+  { offset = 1054, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1055, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1056, type = "u16", range = [0.0, 0.0] },
+  { offset = 1058, type = "u8", range = [0.0, 0.0] },
+  { offset = 1059, type = "u8", range = [0.0, 255.0] },
+  { offset = 1060, type = "ptr" },
+  { offset = 1064, type = "u8", range = [17.0, 17.0] },
+  { offset = 1065, type = "u8", range = [148.0, 151.0] },
+  { offset = 1066, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1067, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1068, type = "u16", range = [0.0, 0.0] },
+  { offset = 1070, type = "u8", range = [0.0, 0.0] },
+  { offset = 1071, type = "u8", range = [0.0, 255.0] },
+  { offset = 1072, type = "ptr" },
+  { offset = 1076, type = "u8", range = [17.0, 17.0] },
+  { offset = 1077, type = "u8", range = [152.0, 155.0] },
+  { offset = 1078, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1079, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1080, type = "u16", range = [0.0, 0.0] },
+  { offset = 1082, type = "u8", range = [0.0, 0.0] },
+  { offset = 1083, type = "u8", range = [0.0, 255.0] },
+  { offset = 1084, type = "ptr" },
+  { offset = 1088, type = "u8", range = [17.0, 17.0] },
+  { offset = 1089, type = "u8", range = [156.0, 159.0] },
+  { offset = 1090, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1091, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1092, type = "u16", range = [0.0, 0.0] },
+  { offset = 1094, type = "u8", range = [0.0, 0.0] },
+  { offset = 1095, type = "u8", range = [0.0, 255.0] },
+  { offset = 1096, type = "ptr" },
+  { offset = 1100, type = "u8", range = [17.0, 17.0] },
+  { offset = 1101, type = "u8", range = [160.0, 163.0] },
+  { offset = 1102, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1103, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1104, type = "u16", range = [0.0, 0.0] },
+  { offset = 1106, type = "u8", range = [0.0, 0.0] },
+  { offset = 1107, type = "u8", range = [0.0, 255.0] },
+  { offset = 1108, type = "ptr" },
+  { offset = 1112, type = "u8", range = [17.0, 17.0] },
+  { offset = 1113, type = "u8", range = [164.0, 167.0] },
+  { offset = 1114, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1115, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1116, type = "u16", range = [0.0, 0.0] },
+  { offset = 1118, type = "u8", range = [0.0, 0.0] },
+  { offset = 1119, type = "u8", range = [0.0, 255.0] },
+  { offset = 1120, type = "ptr" },
+  { offset = 1124, type = "u8", range = [17.0, 17.0] },
+  { offset = 1125, type = "u8", range = [168.0, 171.0] },
+  { offset = 1126, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1127, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1128, type = "u16", range = [0.0, 0.0] },
+  { offset = 1130, type = "u8", range = [0.0, 0.0] },
+  { offset = 1131, type = "u8", range = [0.0, 255.0] },
+  { offset = 1132, type = "ptr" },
+  { offset = 1136, type = "u8", range = [17.0, 17.0] },
+  { offset = 1137, type = "u8", range = [172.0, 175.0] },
+  { offset = 1138, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1139, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1140, type = "u16", range = [0.0, 0.0] },
+  { offset = 1142, type = "u8", range = [0.0, 0.0] },
+  { offset = 1143, type = "u8", range = [0.0, 255.0] },
+  { offset = 1144, type = "ptr" },
+  { offset = 1148, type = "u8", range = [17.0, 17.0] },
+  { offset = 1149, type = "u8", range = [176.0, 179.0] },
+  { offset = 1150, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1151, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1152, type = "u16", range = [0.0, 0.0] },
+  { offset = 1154, type = "u8", range = [0.0, 0.0] },
+  { offset = 1155, type = "u8", range = [0.0, 255.0] },
+  { offset = 1156, type = "ptr" },
+  { offset = 1160, type = "u8", range = [17.0, 17.0] },
+  { offset = 1161, type = "u8", range = [180.0, 183.0] },
+  { offset = 1162, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1163, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1164, type = "u16", range = [0.0, 0.0] },
+  { offset = 1166, type = "u8", range = [0.0, 0.0] },
+  { offset = 1167, type = "u8", range = [0.0, 255.0] },
+  { offset = 1168, type = "ptr" },
+  { offset = 1172, type = "u8", range = [17.0, 17.0] },
+  { offset = 1173, type = "u8", range = [184.0, 187.0] },
+  { offset = 1174, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1175, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1176, type = "u16", range = [0.0, 0.0] },
+  { offset = 1178, type = "u8", range = [0.0, 0.0] },
+  { offset = 1179, type = "u8", range = [0.0, 255.0] },
+  { offset = 1180, type = "ptr" },
+  { offset = 1184, type = "u8", range = [17.0, 17.0] },
+  { offset = 1185, type = "u8", range = [188.0, 191.0] },
+  { offset = 1186, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1187, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1188, type = "u16", range = [0.0, 0.0] },
+  { offset = 1190, type = "u8", range = [0.0, 0.0] },
+  { offset = 1191, type = "u8", range = [0.0, 255.0] },
+  { offset = 1192, type = "ptr" },
+  { offset = 1196, type = "u8", range = [17.0, 17.0] },
+  { offset = 1197, type = "u8", range = [192.0, 195.0] },
+  { offset = 1198, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1199, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1200, type = "u16", range = [0.0, 0.0] },
+  { offset = 1202, type = "u8", range = [0.0, 0.0] },
+  { offset = 1203, type = "u8", range = [0.0, 255.0] },
+  { offset = 1204, type = "ptr" },
+  { offset = 1208, type = "u8", range = [17.0, 17.0] },
+  { offset = 1209, type = "u8", range = [196.0, 199.0] },
+  { offset = 1210, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1211, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1212, type = "u16", range = [0.0, 0.0] },
+  { offset = 1214, type = "u8", range = [0.0, 0.0] },
+  { offset = 1215, type = "u8", range = [0.0, 255.0] },
+  { offset = 1216, type = "ptr" },
+  { offset = 1220, type = "u8", range = [17.0, 17.0] },
+  { offset = 1221, type = "u8", range = [200.0, 203.0] },
+  { offset = 1222, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1223, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1224, type = "u16", range = [0.0, 0.0] },
+  { offset = 1226, type = "u8", range = [0.0, 0.0] },
+  { offset = 1227, type = "u8", range = [0.0, 255.0] },
+  { offset = 1228, type = "ptr" },
+  { offset = 1232, type = "u8", range = [17.0, 17.0] },
+  { offset = 1233, type = "u8", range = [204.0, 207.0] },
+  { offset = 1234, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1235, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1236, type = "u16", range = [0.0, 0.0] },
+  { offset = 1238, type = "u8", range = [0.0, 0.0] },
+  { offset = 1239, type = "u8", range = [0.0, 255.0] },
+  { offset = 1240, type = "ptr" },
+  { offset = 1244, type = "u8", range = [17.0, 17.0] },
+  { offset = 1245, type = "u8", range = [208.0, 211.0] },
+  { offset = 1246, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1247, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1248, type = "u16", range = [0.0, 0.0] },
+  { offset = 1250, type = "u8", range = [0.0, 0.0] },
+  { offset = 1251, type = "u8", range = [0.0, 255.0] },
+  { offset = 1252, type = "ptr" },
+  { offset = 1256, type = "u8", range = [17.0, 17.0] },
+  { offset = 1257, type = "u8", range = [212.0, 215.0] },
+  { offset = 1258, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1259, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1260, type = "u16", range = [0.0, 0.0] },
+  { offset = 1262, type = "u8", range = [0.0, 0.0] },
+  { offset = 1263, type = "u8", range = [0.0, 255.0] },
+  { offset = 1264, type = "ptr" },
+  { offset = 1268, type = "u8", range = [17.0, 17.0] },
+  { offset = 1269, type = "u8", range = [216.0, 219.0] },
+  { offset = 1270, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1271, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1272, type = "u16", range = [0.0, 0.0] },
+  { offset = 1274, type = "u8", range = [0.0, 0.0] },
+  { offset = 1275, type = "u8", range = [0.0, 255.0] },
+  { offset = 1276, type = "ptr" },
+  { offset = 1280, type = "u8", range = [17.0, 17.0] },
+  { offset = 1281, type = "u8", range = [220.0, 223.0] },
+  { offset = 1282, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1283, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1284, type = "u16", range = [0.0, 0.0] },
+  { offset = 1286, type = "u8", range = [0.0, 0.0] },
+  { offset = 1287, type = "u8", range = [0.0, 255.0] },
+  { offset = 1288, type = "ptr" },
+  { offset = 1292, type = "u8", range = [17.0, 17.0] },
+  { offset = 1293, type = "u8", range = [224.0, 227.0] },
+  { offset = 1294, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1295, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1296, type = "u16", range = [0.0, 0.0] },
+  { offset = 1298, type = "u8", range = [0.0, 0.0] },
+  { offset = 1299, type = "u8", range = [0.0, 255.0] },
+  { offset = 1300, type = "ptr" },
+  { offset = 1304, type = "u8", range = [17.0, 17.0] },
+  { offset = 1305, type = "u8", range = [228.0, 231.0] },
+  { offset = 1306, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1307, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1308, type = "u16", range = [0.0, 0.0] },
+  { offset = 1310, type = "u8", range = [0.0, 0.0] },
+  { offset = 1311, type = "u8", range = [0.0, 255.0] },
+  { offset = 1312, type = "ptr" },
+  { offset = 1316, type = "u8", range = [17.0, 17.0] },
+  { offset = 1317, type = "u8", range = [232.0, 235.0] },
+  { offset = 1318, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1319, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1320, type = "u16", range = [0.0, 0.0] },
+  { offset = 1322, type = "u8", range = [0.0, 0.0] },
+  { offset = 1323, type = "u8", range = [0.0, 255.0] },
+  { offset = 1324, type = "ptr" },
+  { offset = 1328, type = "u8", range = [17.0, 17.0] },
+  { offset = 1329, type = "u8", range = [236.0, 239.0] },
+  { offset = 1330, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1331, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1332, type = "u16", range = [0.0, 0.0] },
+  { offset = 1334, type = "u8", range = [0.0, 0.0] },
+  { offset = 1335, type = "u8", range = [0.0, 255.0] },
+  { offset = 1336, type = "ptr" },
+  { offset = 1340, type = "u8", range = [17.0, 17.0] },
+  { offset = 1341, type = "u8", range = [240.0, 243.0] },
+  { offset = 1342, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1343, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1344, type = "u16", range = [0.0, 0.0] },
+  { offset = 1346, type = "u8", range = [0.0, 0.0] },
+  { offset = 1347, type = "u8", range = [0.0, 255.0] },
+  { offset = 1348, type = "ptr" },
+  { offset = 1352, type = "u8", range = [17.0, 17.0] },
+  { offset = 1353, type = "u8", range = [244.0, 247.0] },
+  { offset = 1354, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1355, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1356, type = "u16", range = [0.0, 0.0] },
+  { offset = 1358, type = "u8", range = [0.0, 0.0] },
+  { offset = 1359, type = "u8", range = [0.0, 255.0] },
+  { offset = 1360, type = "ptr" },
+  { offset = 1364, type = "u8", range = [17.0, 17.0] },
+  { offset = 1365, type = "u8", range = [248.0, 251.0] },
+  { offset = 1366, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1367, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1368, type = "u16", range = [0.0, 0.0] },
+  { offset = 1370, type = "u8", range = [0.0, 0.0] },
+  { offset = 1371, type = "u8", range = [0.0, 255.0] },
+  { offset = 1372, type = "ptr" },
+  { offset = 1376, type = "u8", range = [17.0, 17.0] },
+  { offset = 1377, type = "u8", range = [252.0, 255.0] },
+  { offset = 1378, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1379, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1380, type = "u16", range = [0.0, 0.0] },
+  { offset = 1382, type = "u8", range = [0.0, 0.0] },
+  { offset = 1383, type = "u8", range = [0.0, 255.0] },
+  { offset = 1384, type = "ptr" },
+  { offset = 1388, type = "u8", range = [18.0, 18.0] },
+  { offset = 1389, type = "u8", range = [0.0, 3.0] },
+  { offset = 1390, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1391, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1392, type = "u16", range = [0.0, 0.0] },
+  { offset = 1394, type = "u8", range = [0.0, 0.0] },
+  { offset = 1395, type = "u8", range = [0.0, 255.0] },
+  { offset = 1396, type = "ptr" },
+  { offset = 1400, type = "u8", range = [18.0, 18.0] },
+  { offset = 1401, type = "u8", range = [4.0, 7.0] },
+  { offset = 1402, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1403, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1404, type = "u16", range = [0.0, 0.0] },
+  { offset = 1406, type = "u8", range = [0.0, 0.0] },
+  { offset = 1407, type = "u8", range = [0.0, 255.0] },
+  { offset = 1408, type = "ptr" },
+  { offset = 1412, type = "u8", range = [18.0, 18.0] },
+  { offset = 1413, type = "u8", range = [8.0, 11.0] },
+  { offset = 1414, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1415, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1416, type = "u16", range = [0.0, 0.0] },
+  { offset = 1418, type = "u8", range = [0.0, 0.0] },
+  { offset = 1419, type = "u8", range = [0.0, 255.0] },
+  { offset = 1420, type = "ptr" },
+  { offset = 1424, type = "u8", range = [18.0, 18.0] },
+  { offset = 1425, type = "u8", range = [12.0, 15.0] },
+  { offset = 1426, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1427, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1428, type = "u16", range = [0.0, 0.0] },
+  { offset = 1430, type = "u8", range = [0.0, 0.0] },
+  { offset = 1431, type = "u8", range = [0.0, 255.0] },
+  { offset = 1432, type = "ptr" },
+  { offset = 1436, type = "u8", range = [18.0, 18.0] },
+  { offset = 1437, type = "u8", range = [16.0, 19.0] },
+  { offset = 1438, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1439, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1440, type = "u16", range = [0.0, 0.0] },
+  { offset = 1442, type = "u8", range = [0.0, 0.0] },
+  { offset = 1443, type = "u8", range = [0.0, 255.0] },
+  { offset = 1444, type = "ptr" },
+  { offset = 1448, type = "u8", range = [18.0, 18.0] },
+  { offset = 1449, type = "u8", range = [20.0, 23.0] },
+  { offset = 1450, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1451, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1452, type = "u16", range = [0.0, 0.0] },
+  { offset = 1454, type = "u8", range = [0.0, 0.0] },
+  { offset = 1455, type = "u8", range = [0.0, 255.0] },
+  { offset = 1456, type = "ptr" },
+  { offset = 1460, type = "u8", range = [18.0, 18.0] },
+  { offset = 1461, type = "u8", range = [24.0, 27.0] },
+  { offset = 1462, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1463, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1464, type = "u16", range = [0.0, 0.0] },
+  { offset = 1466, type = "u8", range = [0.0, 0.0] },
+  { offset = 1467, type = "u8", range = [0.0, 255.0] },
+  { offset = 1468, type = "ptr" },
+  { offset = 1472, type = "u8", range = [18.0, 18.0] },
+  { offset = 1473, type = "u8", range = [28.0, 31.0] },
+  { offset = 1474, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1475, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1476, type = "u16", range = [0.0, 0.0] },
+  { offset = 1478, type = "u8", range = [0.0, 0.0] },
+  { offset = 1479, type = "u8", range = [0.0, 255.0] },
+  { offset = 1480, type = "ptr" },
+  { offset = 1484, type = "u8", range = [18.0, 18.0] },
+  { offset = 1485, type = "u8", range = [32.0, 35.0] },
+  { offset = 1486, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1487, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1488, type = "u16", range = [0.0, 0.0] },
+  { offset = 1490, type = "u8", range = [0.0, 0.0] },
+  { offset = 1491, type = "u8", range = [0.0, 255.0] },
+  { offset = 1492, type = "ptr" },
+  { offset = 1496, type = "u8", range = [18.0, 18.0] },
+  { offset = 1497, type = "u8", range = [36.0, 39.0] },
+  { offset = 1498, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1499, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1500, type = "u16", range = [0.0, 0.0] },
+  { offset = 1502, type = "u8", range = [0.0, 0.0] },
+  { offset = 1503, type = "u8", range = [0.0, 255.0] },
+  { offset = 1504, type = "ptr" },
+  { offset = 1508, type = "u8", range = [18.0, 18.0] },
+  { offset = 1509, type = "u8", range = [40.0, 43.0] },
+  { offset = 1510, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1511, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1512, type = "u16", range = [0.0, 0.0] },
+  { offset = 1514, type = "u8", range = [0.0, 0.0] },
+  { offset = 1515, type = "u8", range = [0.0, 255.0] },
+  { offset = 1516, type = "ptr" },
+  { offset = 1520, type = "u8", range = [18.0, 18.0] },
+  { offset = 1521, type = "u8", range = [44.0, 47.0] },
+  { offset = 1522, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1523, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1524, type = "u16", range = [0.0, 0.0] },
+  { offset = 1526, type = "u8", range = [0.0, 0.0] },
+  { offset = 1527, type = "u8", range = [0.0, 255.0] },
+  { offset = 1528, type = "ptr" },
+  { offset = 1532, type = "u8", range = [18.0, 18.0] },
+  { offset = 1533, type = "u8", range = [48.0, 51.0] },
+  { offset = 1534, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1535, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1536, type = "u16", range = [0.0, 0.0] },
+  { offset = 1538, type = "u8", range = [0.0, 0.0] },
+  { offset = 1539, type = "u8", range = [0.0, 255.0] },
+  { offset = 1540, type = "ptr" },
+  { offset = 1544, type = "u8", range = [18.0, 18.0] },
+  { offset = 1545, type = "u8", range = [52.0, 55.0] },
+  { offset = 1546, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1547, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1548, type = "u16", range = [0.0, 0.0] },
+  { offset = 1550, type = "u8", range = [0.0, 0.0] },
+  { offset = 1551, type = "u8", range = [0.0, 255.0] },
+  { offset = 1552, type = "ptr" },
+  { offset = 1556, type = "u8", range = [18.0, 18.0] },
+  { offset = 1557, type = "u8", range = [56.0, 59.0] },
+  { offset = 1558, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1559, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1560, type = "u16", range = [0.0, 0.0] },
+  { offset = 1562, type = "u8", range = [0.0, 0.0] },
+  { offset = 1563, type = "u8", range = [0.0, 255.0] },
+  { offset = 1564, type = "ptr" },
+  { offset = 1568, type = "u8", range = [18.0, 18.0] },
+  { offset = 1569, type = "u8", range = [60.0, 63.0] },
+  { offset = 1570, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1571, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1572, type = "u16", range = [0.0, 0.0] },
+  { offset = 1574, type = "u8", range = [0.0, 0.0] },
+  { offset = 1575, type = "u8", range = [0.0, 255.0] },
+  { offset = 1576, type = "ptr" },
+  { offset = 1580, type = "u8", range = [18.0, 18.0] },
+  { offset = 1581, type = "u8", range = [64.0, 67.0] },
+  { offset = 1582, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1583, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1584, type = "u16", range = [0.0, 0.0] },
+  { offset = 1586, type = "u8", range = [0.0, 0.0] },
+  { offset = 1587, type = "u8", range = [0.0, 255.0] },
+  { offset = 1588, type = "ptr" },
+  { offset = 1592, type = "u8", range = [18.0, 18.0] },
+  { offset = 1593, type = "u8", range = [68.0, 71.0] },
+  { offset = 1594, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1595, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1596, type = "u16", range = [0.0, 0.0] },
+  { offset = 1598, type = "u8", range = [0.0, 0.0] },
+  { offset = 1599, type = "u8", range = [0.0, 255.0] },
+  { offset = 1600, type = "ptr" },
+  { offset = 1604, type = "u8", range = [18.0, 18.0] },
+  { offset = 1605, type = "u8", range = [72.0, 75.0] },
+  { offset = 1606, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1607, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1608, type = "u16", range = [0.0, 0.0] },
+  { offset = 1610, type = "u8", range = [0.0, 0.0] },
+  { offset = 1611, type = "u8", range = [0.0, 255.0] },
+  { offset = 1612, type = "ptr" },
+  { offset = 1616, type = "u8", range = [18.0, 18.0] },
+  { offset = 1617, type = "u8", range = [76.0, 79.0] },
+  { offset = 1618, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1619, type = "u8", range = [0.0, 3.0], special = [0] },
+  { offset = 1620, type = "u16", range = [0.0, 0.0] },
+  { offset = 1622, type = "u8", range = [0.0, 0.0] },
+  { offset = 1623, type = "u8", range = [0.0, 255.0] },
+  { offset = 1624, type = "ptr" },
+  { offset = 1628, type = "u8", range = [18.0, 18.0] },
+  { offset = 1629, type = "u8", range = [80.0, 83.0] },
+  { offset = 1630, type = "u8", range = [0.0, 79.0], special = [0, 1, 16] },
+  { offset = 1631, type = "u8", range = [0.0, 3.0], special = [0] },
+]
+
+# The slot table of level 1: assets, reference counts and ids of up to 130 slots.
+[[layout]]
+name = "SlotAssets"
+size = 520
+fields = [ { offset = 0, type = "ptr" }, { offset = 4, type = "ptr" }, { offset = 8, type = "ptr" }, { offset = 12, type = "ptr" }, { offset = 16, type = "ptr" }, { offset = 20, type = "ptr" }, { offset = 24, type = "ptr" }, { offset = 28, type = "ptr" }, { offset = 32, type = "ptr" }, { offset = 36, type = "ptr" }, { offset = 40, type = "ptr" }, { offset = 44, type = "ptr" }, { offset = 48, type = "ptr" }, { offset = 52, type = "ptr" }, { offset = 56, type = "ptr" }, { offset = 60, type = "ptr" }, { offset = 64, type = "ptr" }, { offset = 68, type = "ptr" }, { offset = 72, type = "ptr" }, { offset = 76, type = "ptr" }, { offset = 80, type = "ptr" }, { offset = 84, type = "ptr" }, { offset = 88, type = "ptr" }, { offset = 92, type = "ptr" }, { offset = 96, type = "ptr" }, { offset = 100, type = "ptr" }, { offset = 104, type = "ptr" }, { offset = 108, type = "ptr" }, { offset = 112, type = "ptr" }, { offset = 116, type = "ptr" }, { offset = 120, type = "ptr" }, { offset = 124, type = "ptr" }, { offset = 128, type = "ptr" }, { offset = 132, type = "ptr" }, { offset = 136, type = "ptr" }, { offset = 140, type = "ptr" }, { offset = 144, type = "ptr" }, { offset = 148, type = "ptr" }, { offset = 152, type = "ptr" }, { offset = 156, type = "ptr" }, { offset = 160, type = "ptr" }, { offset = 164, type = "ptr" }, { offset = 168, type = "ptr" }, { offset = 172, type = "ptr" }, { offset = 176, type = "ptr" }, { offset = 180, type = "ptr" }, { offset = 184, type = "ptr" }, { offset = 188, type = "ptr" }, { offset = 192, type = "ptr" }, { offset = 196, type = "ptr" }, { offset = 200, type = "ptr" }, { offset = 204, type = "ptr" }, { offset = 208, type = "ptr" }, { offset = 212, type = "ptr" }, { offset = 216, type = "ptr" }, { offset = 220, type = "ptr" }, { offset = 224, type = "ptr" }, { offset = 228, type = "ptr" }, { offset = 232, type = "ptr" }, { offset = 236, type = "ptr" }, { offset = 240, type = "ptr" }, { offset = 244, type = "ptr" }, { offset = 248, type = "ptr" }, { offset = 252, type = "ptr" }, { offset = 256, type = "ptr" }, { offset = 260, type = "ptr" }, { offset = 264, type = "ptr" }, { offset = 268, type = "ptr" }, { offset = 272, type = "ptr" }, { offset = 276, type = "ptr" }, { offset = 280, type = "ptr" }, { offset = 284, type = "ptr" }, { offset = 288, type = "ptr" }, { offset = 292, type = "ptr" }, { offset = 296, type = "ptr" }, { offset = 300, type = "ptr" }, { offset = 304, type = "ptr" }, { offset = 308, type = "ptr" }, { offset = 312, type = "ptr" }, { offset = 316, type = "ptr" }, { offset = 320, type = "ptr" }, { offset = 324, type = "ptr" }, { offset = 328, type = "ptr" }, { offset = 332, type = "ptr" }, { offset = 336, type = "ptr" }, { offset = 340, type = "ptr" }, { offset = 344, type = "ptr" }, { offset = 348, type = "ptr" }, { offset = 352, type = "ptr" }, { offset = 356, type = "ptr" }, { offset = 360, type = "ptr" }, { offset = 364, type = "ptr" }, { offset = 368, type = "ptr" }, { offset = 372, type = "ptr" }, { offset = 376, type = "ptr" }, { offset = 380, type = "ptr" }, { offset = 384, type = "ptr" }, { offset = 388, type = "ptr" }, { offset = 392, type = "ptr" }, { offset = 396, type = "ptr" }, { offset = 400, type = "ptr" }, { offset = 404, type = "ptr" }, { offset = 408, type = "ptr" }, { offset = 412, type = "ptr" }, { offset = 416, type = "ptr" }, { offset = 420, type = "ptr" }, { offset = 424, type = "ptr" }, { offset = 428, type = "ptr" }, { offset = 432, type = "ptr" }, { offset = 436, type = "ptr" }, { offset = 440, type = "ptr" }, { offset = 444, type = "ptr" }, { offset = 448, type = "ptr" }, { offset = 452, type = "ptr" }, { offset = 456, type = "ptr" }, { offset = 460, type = "ptr" }, { offset = 464, type = "ptr" }, { offset = 468, type = "ptr" }, { offset = 472, type = "ptr" }, { offset = 476, type = "ptr" }, { offset = 480, type = "ptr" }, { offset = 484, type = "ptr" }, { offset = 488, type = "ptr" }, { offset = 492, type = "ptr" }, { offset = 496, type = "ptr" }, { offset = 500, type = "ptr" }, { offset = 504, type = "ptr" }, { offset = 508, type = "ptr" }, { offset = 512, type = "ptr" }, { offset = 516, type = "ptr" } ]
+
+[[layout]]
+name = "SlotRefcounts"
+size = 130
+fields = [ { offset = 0, type = "u8[130]", range = [0.0, 3.0], special = [1] } ]
+
+[[layout]]
+name = "SlotIds"
+size = 260
+fields = [ { offset = 0, type = "i16[130]", range = [1041.0, 1056.0], special = [1041, 1056] } ]
+
+# D_8011B910, the entry asked for last (a halfword), and the static D_8011B914 of
+# func_800D6E54 behind it, which has no symbol of its own: where the collection goes on.
+[[layout]]
+name = "TouchState"
+size = 8
+fields = [
+  { offset = 0, type = "i16", name = "last_touched", range = [0.0, 135.0], special = [0, 134, 135] },
+  { offset = 2, type = "u16", range = [0.0, 0.0] },
+  { offset = 4, type = "i32", name = "collect_cursor", range = [0.0, 135.0], special = [0, 134, 135] },
+]
+
+# The two queues of deferred releases: pointers to vectors of the game's vector type
+# (element size, begin, end, end of the storage). The vectors start empty, with no
+# storage, which the game's vector handles by growing on the first push.
+[[layout]]
+name = "QueuePointers"
+size = 8
+fields = [
+  { offset = 0, type = "ptr", points_to = "EmptyVector" },
+  { offset = 4, type = "ptr", points_to = "EmptyVector" },
+]
+
+[[layout]]
+name = "EmptyVector"
+size = 16
+fields = [
+  { offset = 0, type = "u32", range = [8.0, 8.0] },
+  { offset = 4, type = "ptr" },
+  { offset = 8, type = "ptr" },
+  { offset = 12, type = "ptr" },
+]
+
+[[layout]]
+name = "AssetBuffer"
+size = 4096
+
+[[function]]
+original = "func_800D5B34"
+rust = "SlotTable::get"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [439, 2508, 2507, 3106, 1599, 7575, 1981, 3186, 212, 2926, 3107, 7800, 2762, 1601, 1644, 1909] } },
+]
+notes = "Loads the asset (uncompressed: allocate and copy; compressed: the hand-written inflate; type 10: the gldb overlay, a stub). The slot table has none of these ids."
+
+[[function]]
+original = "func_800D5B34"
+rust = "SlotTable::get"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "id", type = "i32", range = [1035.0, 1062.0], special = [1041, 1056, 1040, 1057] },
+]
+notes = "Ids around the group 1041..1056, which the slots hold: a hit counts a reference, a miss loads a small compressed asset, a full table gives back NULL (130 slots)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [439, 2508, 1599, 7575, 1981, 3186, 212, 2926, 3107, 7800] } },
+  { name = "buffer", type = "buffer", size = 4096 },
+  { name = "capacity", type = "i32", range = [0.0, 5000.0], special = [0, 536, 1207, 1208, 1209, 4280, 5000] },
+]
+notes = "Reads an asset into the caller's buffer. The original checks the capacity for an uncompressed asset only; a compressed one is written without a check and inflates to at most 4096 bytes here."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [439] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [535.0, 535.0] },
+]
+notes = "The capacity next to the size of asset 439 (536 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [439] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [536.0, 536.0] },
+]
+notes = "The capacity next to the size of asset 439 (536 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [439] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [537.0, 537.0] },
+]
+notes = "The capacity next to the size of asset 439 (536 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [2508] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [1207.0, 1207.0] },
+]
+notes = "The capacity next to the size of asset 2508 (1208 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [2508] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [1208.0, 1208.0] },
+]
+notes = "The capacity next to the size of asset 2508 (1208 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [2508] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [1209.0, 1209.0] },
+]
+notes = "The capacity next to the size of asset 2508 (1208 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [2507] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [4279.0, 4279.0] },
+]
+notes = "The capacity next to the size of asset 2507 (4280 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [2507] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [4280.0, 4280.0] },
+]
+notes = "The capacity next to the size of asset 2507 (4280 bytes)."
+
+[[function]]
+original = "func_800D5EB4"
+rust = "SlotTable::load_into"
+returns = "i32"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [2507] } },
+  { name = "buffer", type = "buffer", size = 4400 },
+  { name = "capacity", type = "i32", range = [4281.0, 4281.0] },
+]
+notes = "The capacity next to the size of asset 2507 (4280 bytes)."
+
+[[function]]
+original = "func_800E6950"
+rust = "SlotTable::load_inflated"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "asset_id", type = "asset", form = "id", select = { ids = [3106, 1599, 7575, 1981, 3186, 212, 2926, 3107, 7800, 1601] } },
+  { name = "heap_side", type = "i32", range = [0.0, 2.0] },
+  { name = "dest", type = "u32", range = [0.0, 0.0] },
+]
+notes = "With no destination: allocates the inflated size (side of the heap not compared, assumption A), inflates, writes back the cache, gives the block."
+
+[[function]]
+original = "func_800E6950"
+rust = "SlotTable::inflate_into"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "asset_id", type = "asset", form = "id", select = { ids = [1599, 7575, 212, 7800, 3186] } },
+  { name = "heap_side", type = "i32", range = [0.0, 2.0] },
+  { name = "dest", type = "buffer", size = 4096 },
+]
+notes = "With a destination: the same into the caller's buffer, and the buffer is the result."
+
+[[function]]
+original = "func_800D674C"
+rust = "AssetCache::get"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+  { callee = "func_800DBB9C", args = ["u32"] },
+  { callee = "func_800DBA84", returns = "u32", value = "random" },
+  { callee = "func_800DBBF8", args = ["u32", "ptr"] },
+]
+inputs = [
+  { name = "id", type = "asset", form = "id", select = { ids = [439, 2508, 2507, 3106, 1599, 7575, 1981, 3186, 212, 2926, 3107, 7800, 2762, 1601, 1644, 1909] } },
+]
+notes = "The aged cache's get on a miss: loads through the slot table, opens a gap at the sorted place, sets the kind from the table type (a model gets an animated-texture slot if its header points to animation data)."
+
+[[function]]
+original = "func_800D674C"
+rust = "AssetCache::get"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+  { callee = "func_800DBB9C", args = ["u32"] },
+  { callee = "func_800DBA84", returns = "u32", value = "random" },
+  { callee = "func_800DBBF8", args = ["u32", "ptr"] },
+]
+inputs = [
+  { name = "id", type = "i32", range = [1035.0, 1062.0], special = [1041, 1056, 1040, 1057] },
+]
+notes = "Ids around the group 1041..1056, which the entries 4 to 19 hold: a hit touches the entry, a miss loads, the cache gives NULL when it holds 135 entries."
+
+[[function]]
+original = "func_800BFC34"
+rust = "AssetCache::get"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero", "func_800D674C"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+  { callee = "func_800DBB9C", args = ["u32"] },
+  { callee = "func_800DBA84", returns = "u32", value = "random" },
+  { callee = "func_800DBBF8", args = ["u32", "ptr"] },
+]
+inputs = [
+  { name = "id", type = "i32", range = [1035.0, 1062.0], special = [1041, 1056, 1040, 1057] },
+]
+notes = "Calls func_800D674C."
+
+[[function]]
+original = "func_800BFC94"
+rust = "AssetCache::get"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero", "func_800D674C"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+  { callee = "func_800DBB9C", args = ["u32"] },
+  { callee = "func_800DBA84", returns = "u32", value = "random" },
+  { callee = "func_800DBBF8", args = ["u32", "ptr"] },
+]
+inputs = [
+  { name = "id", type = "i32", range = [1035.0, 1062.0], special = [1041, 1056, 1040, 1057] },
+]
+notes = "A copy of func_800BFC34."
+
+[[function]]
+original = "func_800D725C"
+rust = "AssetCache::reload"
+returns = "ptr"
+allow = ["heap_alloc", "func_800E4AF0", "func_800E4730", "func_800E6950", "func_800D5AB4", "func_800D58FC", "func_800D5A6C", "func_800D5950", "func_800D5FDC", "func_80117248", "func_80116F30", "func_80117448", "func_801174F4", "func_80117824", "func_8011797C", "func_80117A08", "func_80116914", "func_800D5B34", "func_800D5EB4", "func_800D6254", "func_800D6060", "aligned4_memmove", "func_8001211C", "_bzero", "func_800D674C"]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4 } },
+  { callee = "rom_dma_read", args = ["ptr", "u32", "u32"], serve = "rom_dma" },
+  { callee = "func_80013224", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_80013324", args = ["u32", "u32", "u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, size = 2 } },
+  { callee = "func_800132BC" },
+  { callee = "func_8001334C" },
+  { callee = "osWritebackDCache", args = ["ptr", "u32"] },
+  { callee = "_gldbDll_entrypoint_0", args = ["u32", "u32"], returns = "u32", value = "random" },
+  { callee = "func_800DBB9C", args = ["u32"] },
+  { callee = "func_800DBA84", returns = "u32", value = "random" },
+  { callee = "func_800DBBF8", args = ["u32", "ptr"] },
+]
+inputs = [
+  { name = "id", type = "i32", range = [1035.0, 1062.0], special = [1041, 1056, 1040, 1057] },
+]
+notes = "Reloads a cached asset into its own buffer, or gets it. Declared int. The buffers of the entries 4 to 19 are 4096 bytes: the assets of the group inflate to less."
+
