@@ -809,11 +809,10 @@ summary = "Oscillator callbacks for the sequence player (libultra demo-style ini
 confidence = "high"
 evidence = "func_80022084 allocates count*0x2C via alHeapDBAlloc, links a free list (D_8007EA40) and stores func_80021C8C/func_80021E1C/func_80022060 into config fields +0x10/+0x14/+0x18 (initOsc/updateOsc/stopOsc slots of ALSeqpConfig); update returns 0x3E80 us and uses func_8001395C (sine) and func_80027170 (cents->ratio); called from music manager core1/1E2E730.c with count 0x30 before creating sequence players."
 merge_with = ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"]
-rust_notes = "Free-list global pool -> Vec<Osc> with indices; callback function pointers -> a trait or direct method calls on the seqplayer."
+rust_notes = "Ported as bt_audio::engine::seqplayer::OscillatorPool (states and free list by index) behind the Oscillators trait, which stands for the three callbacks of the player's config; vibrato_depth is the power helper. The pool is shared by all players and is passed to the handler in its Context."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -831,11 +830,10 @@ summary = "Rare-modified compact MIDI sequence player (n_alCSPlayer): player ini
 confidence = "high"
 evidence = "func_800221B0 (alCSPNew) allocates 0x38-byte channel states and 0x44-byte voice states, sets uspt 0x1E8, 0x7FFF volume, registers handler func_8002241C via func_80026860 (alSynAddSeqPlayer); func_80022D1C pulls the next event from the cseq parser func_80025084 and dispatches types 1/3/4/0x12-0x14 (AL_SEQ_MIDI_EVT, AL_TEMPO_EVT, AL_SEQ_END_EVT, track end/loop start/end); func_80023008 switches on 0x90/0x80/0xA0/0xB0/0xC0/0xD0/0xE0; func_80024A5C handles meta 0xFF/0x51 and rescales 0x15 (CSP_NOTEOFF) events; osSendMesg to a player queue on note events and controller 0x1E (game-visible music callbacks); called from music manager core1/1E2E730.c."
 merge_with = ["core1/1E39740.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c", "core1/1E411A0.c", "core1/1E42660.c", "core1/1E42810.c"]
-rust_notes = "func_80023008 (568 lines) is m2c-quality raw offset code and needs a real struct layout first. osSendMesg callbacks -> channel/callback into bt_audio::music. Intrusive event lists, osSetIntMask critical sections, function-pointer handler -> enums/Vec/single audio thread. Rare's custom MIDI controllers must be documented for music parity."
-open_questions = "Remaining seqplayer helpers (voice lookup/mapping, vsVol, send-MIDI func_8002ACE0, func_8002ABE0, func_8002A0CC) live in 1E411A0/1E42660/1E42810 (other batches) and should be confirmed to belong here; meaning of each Rare custom controller unknown."
-status = "planned"
+rust_notes = "Ported as SequencePlayer (bt_audio::engine::seqplayer): new, run (the handler), next_sequence_event, handle_midi (split into note_on, note_off, control_change, fade_step), handle_meta, apply_tempo, post_next_sequence_event, the two channel refreshes and insert_by_delay. Events are the enum SeqEvent; the synthesizer is the Synthesizer trait of bt_audio::engine, the messages to the game the GameMessages callback, D_8007EA50 the NoteLengths of the Context. Rare's controllers are named constants (module controller)."
+open_questions = "The release of the sustain pedal (controller 0x40 below 0x40 with a voice whose note-off was held back) reads two locals that this path never sets (chan_state and vs of func_80023008): the port uses the event's channel and the released voice, as libultra's source does (DEVIATIONS section 1; no sequence of the ROM sends the controller). To be confirmed by the author. Who sets the message flags of a channel (+0x10), the channel's envelope switch (+0x24) and the player's message queue (+0x84) is not in the player: for bt_audio::music. The guide's rule that a float cast to unsigned wraps below zero does not hold for IDO's sequence (a result below zero becomes all ones); see the report."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -853,11 +851,10 @@ summary = "alCSPStop: posts an AL_SEQP_STOPPING_EVT (0x11) to the compact sequen
 confidence = "high"
 evidence = "Event type 0x11 posted to evtq at +0x48 via alEvtqPostEvent (func_80026500); called from music manager 1E2E730.c."
 merge_with = ["core1/1E39CE0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"]
-rust_notes = "One-line API wrapper; becomes a method SeqPlayer::stop()."
+rust_notes = "SequencePlayer::stop."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -896,11 +893,10 @@ summary = "Compact sequence player API wrappers: set sequence (event 0xD), set v
 confidence = "high"
 evidence = "Event types 0xD/0xA/0xF match AL_SEQP_SEQ_EVT/AL_SEQP_VOL_EVT/AL_SEQP_PLAY_EVT, posted via func_80026500 to evtq at +0x48; all three called from 1E2E730.c music manager."
 merge_with = ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"]
-rust_notes = "Trivial methods on SeqPlayer."
+rust_notes = "SequencePlayer::set_sequence, set_volume, play. The player owns the sequence struct that the music manager keeps beside each player (SequencePlayer::sequence); set_sequence posts the event that makes it the target."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -918,11 +914,10 @@ summary = "Compact sequence player API wrappers: set channel FX mix (MIDI CC 0x5
 confidence = "high"
 evidence = "Posts AL_SEQP_MIDI_EVT (2) with status 0xB0 and controller 0x5B / 0x5C, and type 0x18 with two f32; func_80025FE0 called from 1E2E730.c."
 merge_with = ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"]
-rust_notes = "Trivial methods on SeqPlayer."
-open_questions = "Semantics of event 0x18 (two floats, maybe tempo/pitch scale) not traced into func_8002241C."
-status = "planned"
+rust_notes = "SequencePlayer::set_channel_fx_mix, set_fx_mix_adjustment, set_channel_fx_bus. Event 0x18 carries an offset and a scale for every channel's effect mix (SeqEvent::FxMixAdjustment); controller 0x5C is the effect bus."
+open_questions = ""
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -940,11 +935,10 @@ summary = "alCSPGetTempo: returns microseconds-per-tick divided by the sequence'
 confidence = "high"
 evidence = "seqp->target (+0x18) NULL check, uspt (+0x24) / target->qnpt (+0x8) exactly like alCSPGetTempo; called from music manager 1E2F380.c."
 merge_with = ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DC30.c", "core1/1E3DE60.c"]
-rust_notes = "Trivial getter."
+rust_notes = "SequencePlayer::tempo."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -962,11 +956,10 @@ summary = "Rare extensions of the sequence player: reset channel mask and per-ch
 confidence = "medium"
 evidence = "func_80026100 is called from alCSPNew (func_800221B0) and sets mask +0x30 = -1 and channel bytes +9/+0xA = 0xFF for each 0x38-byte channel; others call func_8002ACE0(seqp, 0, 0xB0, chan, ctrl, val) (alCSPSendMidi-like, 1E42810.c); func_80026238/func_800262DC are called from music manager 1E2F380.c in a per-channel loop (channel volume/fade)."
 merge_with = ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DE60.c"]
-rust_notes = "Small methods; custom controller numbers should become named constants once their effect in func_80023008 is understood."
-open_questions = "Exact meaning of controllers 0xFC/0xFF/0x41 (likely per-channel volume/mute used for dynamic music layering)."
-status = "planned"
+rust_notes = "SequencePlayer::reset_channel_fades, silence_channel, enable_channel, fade_channel, set_channel_fx_flag, set_channel_level. Controller 0xFC sets a channel's level (0 takes it out of the channel mask), 0xFF fades the level to a value in steps (0xFD sets the time, 0xFE is a step), 0x41 sets bit 7 of the effect mix."
+open_questions = ""
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -984,11 +977,10 @@ summary = "alCSPSetTempo: posts a meta tempo event (0xFF 0x51 with 24-bit micros
 confidence = "high"
 evidence = "Event type 7 (AL_SEQP_META_EVT) with status 0xFF, type 0x51, three tempo bytes; called from music manager 1E2F380.c."
 merge_with = ["core1/1E39CE0.c", "core1/1E3C9C0.c", "core1/1E3D9B0.c", "core1/1E3DAA0.c", "core1/1E3DBE0.c", "core1/1E3DC30.c"]
-rust_notes = "Trivial method."
+rust_notes = "SequencePlayer::set_tempo."
 open_questions = ""
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::seqplayer"
@@ -1146,9 +1138,9 @@ summary = "Rare-modified libultra reverb/effects unit (n_reverb): FX pull that e
 confidence = "high"
 evidence = "CMD_MIX/CMD_CLEAR/CMD_MOVE macros, osVirtualToPhysical, DMEM addresses 0x7C0/0x930/0x4E0/0x650, section_count/delay[] with input/output/fbcoef/ffcoef/gain/rsinc/lp (ALDelay layout); func_80027AF0 switch on param&7 (AL_FX_SET_* params) called from 1E411A0.c; func_80028DF0 reads preset table D_80041268 or custom (type 6) table (alFxNew); func_800293B4 is invoked per pvoice from n_alSynNew; reads D_8007EA33[bus] (output-mode flags from 1E38AA0.c); func_80028C04 (filter coefficients) also used by 1E43D60.c and 1E44B60.c (22050 Hz); func_80028B74 is only called from 1E39CE0.c."
 merge_with = ["core1/1E38AA0.c", "core1/1E3E710.c", "core1/1E3E7E0.c", "core1/1E3E910.c", "core1/1E3ED50.c"]
-rust_notes = "Generates RSP audio microcode; a native port either emulates these ABI commands or reimplements the reverb directly on f32/i16 buffers (DSP code, safe Rust). Constant 173123.404906676 and fixed-point coefficients must be preserved for faithful sound. Preset tables are code-side data (not ROM assets)."
+rust_notes = "func_80028B74 is ported as bt_audio::engine::seqplayer::SemitoneRatios::ratio and verified; its two bases D_80041D18 and D_80041D1C are initialised data, read from the ROM (R-1.10). The reverb and the rest of the TU wait for bt_platform::audio_backend."
 open_questions = "Exact role of the 1E43D60/1E44B60 callers of func_80028C04 (Rare per-voice filters?) not examined."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1195,9 +1187,9 @@ summary = "Grab-bag of libultra n_audio sequence-player internals plus a few syn
 confidence = "high"
 evidence = "Struct shapes match libultra N_ALSeqPlayer (chanState at +0x60, vAllocHead/Tail/FreeList at +0x64/+0x68/+0x6C, evtq at +0x48, maxChannels/voice counters +0x88/+0x89, stopOsc callback +0x78). func_80029BA0 binary-searches keymap velMin/velMax/keyMin/keyMax at sound+0x10. func_8002A150 sets classic chan defaults (pan 0x40, vol 0x7F, priority 5, pitchBend 1.0f, 0xC8). All sequencer functions are called only from core1/1E39CE0.c (the seqplayer event handler: struct SeqPlayer_8002241C with chanState/vAllocHead). func_8002A7E0/A890 allocate a param event (func_80021794), stamp time D_800411F4->unk1C + voice offset, and enqueue via func_8002B684 (voice param handler in 1E42810); func_8002A940/A9B8 compare the synth's main-bus pull fn to func_800272B0 before returning FX delay buffers."
 merge_with = ["core1/1E39CE0.c", "core1/1E42660.c", "core1/1E42810.c"]
-rust_notes = "Intrusive singly-linked voice lists with a free list -> Vec<Voice> + indices/slab. Event queue items manually spliced with delta-time fixups (next->unk8 += cur->unk8) -> BinaryHeap or sorted VecDeque keyed by absolute time. Function-pointer comparison (s->unk4 == func_800272B0) identifies the FX type -> enum. K&R-style definitions (s16 params) are only for matching."
+rust_notes = "The fifteen sequence-player functions (func_80029670 to func_8002A6A4) are ported as methods of bt_audio::engine::seqplayer::SequencePlayer and verified: unmap_voice, release_voice, drop_late_voice_end, map_voice, find_voice, find_sample, voice_volume, voice_fx_mix, envelope_time_left, voice_pan, reset_channels_for_sequence, init_channels, reset_channel, set_channel_instrument, remove_oscillator_events. All fifteen have callers in core1/1E39CE0.c. The parameter events and effect accessors (func_8002A7E0 to func_8002AA74) wait for bt_platform::audio_backend; the player reaches them through the Synthesizer trait."
 open_questions = "func_80029E64 (fx-mix from chan +6 and seqp unk7C/unk80) and func_80029FA0 (pan = chan pan + sound pan - 0x40) exact libultra counterparts not confirmed; func_8002A024..func_8002A6A4 have no decompiled callers in this checkout (likely called from asm or from 1E39CE0 via undeclared calls)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1249,9 +1241,9 @@ summary = "Core of Rare's modified n_audio envelope mixer: func_8002AD60 drains 
 confidence = "high"
 evidence = "Acmd opcodes 0x09 (A_SETVOL x3), 0x03 (A_ENVMIXER) with osVirtualToPhysical(state), 0x02 (A_CLEARBUFF); sample frame constant 0xB8 (184) and DMEM 0x170; event types 0xD/0xE (start voice), 0xB (set vol), 0xC (set pan), 0x10 (set fxmix), 0x7 (pitch), 0x8 (unity pitch), 0xF (stop), 0x0 (free) match AL_FILTER_* enum. Sound-mode globals D_8007EA30/31/32 (set by func_80021A00 in 1E38AA0: mono/headphone/surround) alter pan. func_8002BD40 called from core1/1E3EDE0.c (aux/FX bus pull); func_8002B684 called from 1E3DEF0/1E3E710/1E3E7E0/1E3E910/1E411A0/1E42660 (synth API setters)."
 merge_with = ["core1/1E36640.c", "core1/1E38AA0.c", "core1/1E39740.c", "core1/1E39CE0.c", "core1/1E3DC30.c", "core1/1E3DEF0.c", "core1/1E3E710.c", "core1/1E3E7E0.c", "core1/1E3E910.c", "core1/1E3EDE0.c", "core1/1E41100.c", "core1/1E411A0.c", "core1/1E42660.c", "core1/1E43D60.c", "core1/1E440D0.c", "core1/1E440F0.c", "core1/1E44B60.c", "core1/1E44F80.c"]
-rust_notes = "Emits N64 audio microcode; a software-mixer port would replace Acmd emission with direct DSP on sample buffers while keeping the event/ramp semantics (ramp math in func_8002BAAC is fixed-point specific). Globals D_8007EA30..32 (sound mode) -> field of a Synth config. Linked event list per voice -> VecDeque."
+rust_notes = "func_8002ACE0 is ported as bt_audio::engine::seqplayer::SequencePlayer::send_midi and verified. The envelope mixer waits for bt_platform::audio_backend."
 open_questions = "Exact meaning of voice byte +0x8C (>=0x40 groups voices before the FX filter; <0x40 used as low-pass/delay coefficient in func_8002D030) is not fully clear."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -1312,6 +1312,29 @@ mod tests {
         fn free_voice(&mut self, voice: VoiceId) {
             self.calls.push(format!("free {}", voice.index));
         }
+        // The operations of the sequence player: the sound player calls
+        // none of them.
+        fn set_priority(&mut self, _: VoiceId, _: i16) {
+            unreachable!("the sound player sets no priority");
+        }
+        fn set_filter_enabled(&mut self, _: VoiceId, _: u8) {
+            unreachable!("the sound player has no filter");
+        }
+        fn set_filter_frequency(&mut self, _: VoiceId, _: f32) {
+            unreachable!("the sound player has no filter");
+        }
+        fn set_delay(&mut self, _: VoiceId, _: u8) {
+            unreachable!("the sound player sets no delay");
+        }
+        fn set_fx_parameter(&mut self, _: u8, _: i16, _: i32) {
+            unreachable!("the sound player sets no effect parameter");
+        }
+        fn set_fx_filter_parameter(&mut self, _: u8, _: u8, _: i32) {
+            unreachable!("the sound player sets no effect parameter");
+        }
+        fn samples_left(&self, _: ClientId) -> i32 {
+            unreachable!("the sound player does not read the frame position");
+        }
     }
 
     #[derive(Default)]

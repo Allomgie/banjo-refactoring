@@ -10073,3 +10073,1168 @@ rust_type = "i16"
 meaning = "the height"
 confidence = "high"
 evidence = "core2/1EC1380.c func_800E7C28, func_800E7D4C, func_800E7F60; core2/1E82660.c func_800A9828; compared against the original in the runner"
+
+# bt_audio::engine::seqplayer (worker w3, wave 3a layer B). The compact
+# sequence player of core1/1E39CE0.c and its helpers in core1/1E39740.c,
+# 1E3C9C0.c, 1E3D9B0.c, 1E3DAA0.c, 1E3DBE0.c, 1E3DC30.c, 1E3DE60.c, 1E411A0.c
+# and 1E42810.c. The decomp declares the player, its channel, its voice and
+# its event once per function or per TU (partial views with pad arrays); each
+# group is one type here, with the views as aliases.
+#
+# The two views of one event (review point of layer A). The 16-byte event of
+# the audio library has a type code and fields that depend on the player and
+# the code. The sound player's is SoundEvent (TTEvtK2 and three more views of
+# core1/1E36640.c); the sequence player's is SeqEvent below. The catalogue's
+# older entry AudioEvent (agent pass S3b) joins a view of each: TTEvtK1 of
+# core1/1E36640.c, which is a SoundEvent, and TTEvtP of core1/1E411A0.c,
+# which is the voice-end event that func_8002976C posts, a SeqEvent. So
+# AudioEvent is no type of the port: TTEvtP is listed as an alias of SeqEvent
+# here, TTEvtK1 belongs to the aliases of SoundEvent, and the entry
+# AudioEvent can go (a change to an existing entry, which a fragment cannot
+# make: for the coordinator).
+
+[[type]]
+name = "SequencePlayer"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0x8C
+origin = ["src/core1/1E39CE0.c:SeqPlayer_8002241C"]
+aliases = ["src/core1/1E39CE0.c:TTChan", "src/core1/1E39CE0.c:TTSeqD", "src/core1/1E39CE0.c:TTSeqQ", "src/core1/1E39CE0.c:TTSeqK", "src/core1/1E39CE0.c:TSeqP", "src/core1/1E39CE0.c:SeqPlayer_80024A5C", "src/core1/1E39CE0.c:TTSD90", "src/core1/1E39CE0.c:TTSeqT", "src/core1/1E3C9C0.c:TTSeqPlayer", "src/core1/1E3D9B0.c:TTCSPlayer", "src/core1/1E3DAA0.c:TTCSPlayer", "src/core1/1E3DE60.c:TTCSPlayer", "src/core1/1E3DBE0.c:TTOuter", "src/core1/1E3DC30.c:TTSeqObj", "src/core1/1E411A0.c:TTSeqV", "src/core1/1E411A0.c:TTSeqS", "src/core1/1E411A0.c:TTSeqE", "src/core1/1E411A0.c:TTSeqA", "src/core1/1E411A0.c:TTSeqS2", "src/core1/1E411A0.c:TTSeqB", "src/core1/1E411A0.c:SeqPlayer_80029D54", "src/core1/1E411A0.c:TTSeqP", "src/core1/1E411A0.c:TTSeqR6", "src/core1/1E411A0.c:TTSeqR8", "src/core1/1E411A0.c:TTSeqR7", "src/core1/1E411A0.c:SeqPlayer_8002A150", "src/core1/1E411A0.c:TTSeqI", "src/core1/1E411A0.c:TTSeqE2", "src/core1/1E42810.c:TTCSPq"]
+aliases_note = "One player, declared once per function or TU with the fields that function touches. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The compact sequence player (libultra's ALCSPlayer as Rare changed it): the synthesizer's client node, the target sequence, the clock and tempo, the state, the channel mask, the current event and the queue, the channels, the voices in a mapped and a free list, the oscillator callbacks, the adjustment of the effect mix, and the game's message queue."
+fields_note = "The port also holds the semitone ratios of the ROM (SemitoneRatios), which are no part of the original's struct."
+
+[[type.field]]
+offset = 0x0
+name = "client"
+c_name = "unk0, unk4, unk8"
+c_type = "ALPlayer (next, clientData, handler, callTime, samplesLeft)"
+rust_type = "ClientId"
+meaning = "the client node of the synthesizer, 0x14 bytes; the port keeps the name the synthesizer gave the player, and reads samplesLeft (+0x10) through Synthesizer::samples_left"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "-"
+c_name = "unk14"
+c_type = "void *"
+rust_type = "-"
+meaning = "the synthesizer (D_800411F4); the port is handed a Synthesizer"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "sequence, has_target"
+c_name = "target"
+c_type = "TTCSeq *"
+rust_type = "Option<CompactSequence>, bool"
+meaning = "the sequence being played; the port owns the one struct the music manager keeps per player and has a flag for the pointer"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1c
+name = "time"
+c_name = "curTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the player's clock in microseconds"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "-"
+c_name = "bank"
+c_type = "void *"
+rust_type = "-"
+meaning = "cleared at start-up, passed to func_8002A024, which does not read it; dropped"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "microseconds_per_tick"
+c_name = "uspt"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds per tick of the sequence; 0x1E8 without a sequence"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "next_delta"
+c_name = "nextDelta"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the delay of the event behind the current one"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2c
+name = "state"
+c_name = "state"
+c_type = "s32"
+rust_type = "PlayerState"
+meaning = "0 stopped, 1 playing, 2 stopping"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+name = "channel_mask"
+c_name = "chanMask"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the channels that are audible; a note-on of another channel starts no voice"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x34
+name = "volume"
+c_name = "vol"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the player's volume, up to 0x7FFF"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x36
+name = "channels (length)"
+c_name = "unk36"
+c_type = "u8"
+rust_type = "Vec<Channel>"
+meaning = "the number of channels"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x37
+name = "debug_flags"
+c_name = "unk37"
+c_type = "u8"
+rust_type = "u8"
+meaning = "libultra's debug flags; stored, never read"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x38
+name = "next_event"
+c_name = "nextEvent"
+c_type = "Event_8002241C"
+rust_type = "SeqEvent"
+meaning = "the event the handler works on"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x48
+name = "queue"
+c_name = "evtq"
+c_type = "ALEventQueue"
+rust_type = "EventQueue<SeqEvent>"
+meaning = "the event queue"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x5c
+name = "frame_time"
+c_name = "frameTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds between two timer events, 0x3E80"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x60
+name = "channels"
+c_name = "chanState"
+c_type = "ChannelState *"
+rust_type = "Vec<Channel>"
+meaning = "the channels"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x64
+name = "mapped_head"
+c_name = "vAllocHead"
+c_type = "VoiceState *"
+rust_type = "Option<usize>"
+meaning = "the oldest mapped voice"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x68
+name = "mapped_tail"
+c_name = "unk68"
+c_type = "VoiceState *"
+rust_type = "Option<usize>"
+meaning = "the newest mapped voice"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6c
+name = "free_head"
+c_name = "unk6C"
+c_type = "VoiceState *"
+rust_type = "Option<usize>"
+meaning = "the first free voice"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x70
+name = "oscillators_installed"
+c_name = "unk70, updateOsc, stop_osc"
+c_type = "three function pointers"
+rust_type = "bool"
+meaning = "libultra's initOsc, updateOsc, stopOsc; the port has the Oscillators trait and a flag for the first pointer"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x7c
+name = "fx_mix_offset"
+c_name = "unk7C"
+c_type = "f32"
+rust_type = "f32"
+meaning = "added to every channel's effect mix, in 127ths (event 24)"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x80
+name = "fx_mix_scale"
+c_name = "unk80"
+c_type = "f32"
+rust_type = "f32"
+meaning = "multiplies every channel's effect mix after the offset"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x84
+name = "sends_messages"
+c_name = "queue"
+c_type = "OSMesgQueue *"
+rust_type = "bool"
+meaning = "the game's message queue for the player's messages; the port has the GameMessages callback and a flag for the pointer"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x88
+name = "max_voices"
+c_name = "unk88"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the voices the player may map at once"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x89
+name = "voice_count"
+c_name = "unk89"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the voices that are mapped"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "Channel"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0x38
+origin = ["src/core1/1E39CE0.c:TChan"]
+aliases = ["src/core1/1E39CE0.c:ChannelState", "src/core1/1E39CE0.c:TTChanK", "src/core1/1E3DC30.c:TTVc38", "src/core1/1E411A0.c:TTChanB", "src/core1/1E411A0.c:ChannelState_80029D54", "src/core1/1E411A0.c:TTChanP", "src/core1/1E411A0.c:TTChanR", "src/core1/1E411A0.c:TTChanR2", "src/core1/1E411A0.c:ChannelState_8002A150", "src/core1/1E411A0.c:TTChanI"]
+aliases_note = "Partial views of the same 0x38 bytes. ChannelState_8002A150 names +0x7 to +0x13 unk7 to unk13; TTChanK reads +0x12 as a signed byte, which func_80022ECC relies on. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The state of one channel of the sequence player (libultra's ALChanState with Rare's additions: effect bus, fade level, message flags, filter and delay, a copy of the instrument's envelope and oscillator settings)."
+fields_note = "The bytes at +0x30 and +0x35 to +0x37 are never written."
+
+[[type.field]]
+offset = 0x0
+name = "bend_range"
+c_name = "unk0"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the range of the pitch bend in cents"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "fx_id"
+c_name = "unk2"
+c_type = "u8"
+rust_type = "u8"
+meaning = "libultra's effect id; cleared by a reset, never read"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3
+name = "pan"
+c_name = "pan"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the pan, 0x40 the centre"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "priority"
+c_name = "priority"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the priority of the channel's voices"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x5
+name = "volume"
+c_name = "volume"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the volume"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "fx_mix"
+c_name = "fx_mix"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the effect mix in the low seven bits, Rare's flag in bit 7"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x7
+name = "fx_bus"
+c_name = "fxBus"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the effect bus of the channel's voices"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "sustain"
+c_name = "sustain"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the sustain pedal, down from 0x40"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x9
+name = "level"
+c_name = "unk9"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the fade level that scales the channel's volume by 256ths; 0xFF for none"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xa
+name = "fade_target"
+c_name = "unkA"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the level a fade moves to"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xb
+name = "fade_time"
+c_name = "unkB"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the steps of a fade in the low seven bits, bit 7 for double speed upwards"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xc
+name = "fade_step"
+c_name = "unkC"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the size of a fade's step in levels"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "message_flags"
+c_name = "flags10"
+c_type = "u8"
+rust_type = "u8"
+meaning = "bit 0: note-ons send a message to the game, bit 1: note-offs do; from bit 2 the messages' number"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x11
+name = "filter_enabled"
+c_name = "enabled11"
+c_type = "u8"
+rust_type = "u8"
+meaning = "whether the channel's voices have their filter on"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "filter_key"
+c_name = "tuning12"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the key of the filter's frequency, 0x40 for no offset from the note"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x13
+name = "delay"
+c_name = "param13"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the delay amount of the channel's voices"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "pitch_bend"
+c_name = "pitchBend"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the ratio of the pitch bend"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "attack_time"
+c_name = "attackTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the attack of the instrument's first sample"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1c
+name = "decay_time"
+c_name = "decayTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "its decay"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "release_time"
+c_name = "releaseTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "its release"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "use_channel_envelope"
+c_name = "custom24"
+c_type = "u8"
+rust_type = "u8"
+meaning = "notes use the channel's envelope, detune and oscillator settings in place of the sample's and the instrument's; a program change clears it, nothing in the player sets it"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x25
+name = "attack_volume"
+c_name = "attackVolume"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's gain after the attack"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x26
+name = "decay_volume"
+c_name = "decayVolume"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's gain after the decay"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x27
+name = "detune"
+c_name = "detune"
+c_type = "s8"
+rust_type = "i8"
+meaning = "cents on top of a note's pitch"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "tremolo"
+c_name = "tremType, tremRate, tremDepth, tremDelay"
+c_type = "u8[4]"
+rust_type = "OscillatorSettings"
+meaning = "the instrument's tremolo settings"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2c
+name = "vibrato"
+c_name = "vibType, vibRate, vibDepth, vibDelay"
+c_type = "u8[4]"
+rust_type = "OscillatorSettings"
+meaning = "the instrument's vibrato settings"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x31
+name = "oscillator_parameter"
+c_name = "oscParam31"
+c_type = "u8"
+rust_type = "u8"
+meaning = "a seventh argument of the oscillator start, which the game's callback does not take"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x32
+name = "bank_select"
+c_name = "program32"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the high seven bits of the next program change"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x33
+name = "instrument"
+c_name = "unk33"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the instrument"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x34
+name = "last_sample"
+c_name = "unk34"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the number of the sample the channel's last note found"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "Voice"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0x44
+origin = ["src/core1/1E39CE0.c:VoiceState"]
+aliases = ["src/core1/1E39CE0.c:TTVceQ", "src/core1/1E39CE0.c:TTVceK", "src/core1/1E39CE0.c:TVoice", "src/core1/1E411A0.c:TTVceU", "src/core1/1E411A0.c:TTVceS", "src/core1/1E411A0.c:TTVceA", "src/core1/1E411A0.c:TTVceS2", "src/core1/1E411A0.c:VoiceState", "src/core1/1E411A0.c:TTVceP", "src/core1/1E411A0.c:TTVceR5", "src/core1/1E411A0.c:TTVceR6", "src/core1/1E411A0.c:TTHdl2"]
+aliases_note = "Partial views of the same 0x44 bytes; TTVceS, TTHdlS and HardwareVoice reach the voice through the back pointer of its voice record. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "One voice of the sequence player (libultra's ALVoiceState): a note that sounds, with the synthesizer's voice record inside it."
+
+[[type.field]]
+offset = 0x0
+name = "(SequencePlayer::voice_next)"
+c_name = "next"
+c_type = "VoiceState *"
+rust_type = "Option<usize>"
+meaning = "the link in the mapped or the free list"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "-"
+c_name = "voice"
+c_type = "ALVoice"
+rust_type = "VoiceId"
+meaning = "the synthesizer's voice record, 0x1C bytes; its word at +0x14 points back at the voice. The port names it by the voice's index"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "sample"
+c_name = "sound"
+c_type = "Sound *"
+rust_type = "Option<WaveSlot>"
+meaning = "the sample: a wave record of the cache"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "sample_number"
+c_name = "unk24"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of the sample in its instrument; never read"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x26
+name = "instrument"
+c_name = "unk26"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the instrument; never read"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "envelope_end"
+c_name = "envEndTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the player's time at which the envelope's step ends"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2c
+name = "pitch"
+c_name = "pitch"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch ratio of the key"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+name = "vibrato"
+c_name = "vibrato"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch ratio of the vibrato"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x34
+name = "envelope_gain"
+c_name = "envGain"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's gain"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x35
+name = "channel"
+c_name = "channel"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the channel"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x36
+name = "key"
+c_name = "key"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the key"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x37
+name = "velocity"
+c_name = "velocity"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the velocity"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x38
+name = "envelope_phase"
+c_name = "envPhase"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 attack, 1 decay, 3 release"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x39
+name = "phase"
+c_name = "phase"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 note on, 2 on with the pedal down, 3 released, 4 off and held by the pedal"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3a
+name = "tremolo"
+c_name = "tremelo"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the gain of the tremolo, 127 without one"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3b
+name = "oscillators"
+c_name = "flags"
+c_type = "u8"
+rust_type = "u8"
+meaning = "bit 0: the voice has a tremolo oscillator, bit 1: a vibrato oscillator"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3c
+name = "tremolo_oscillator"
+c_name = "oscState"
+c_type = "void *"
+rust_type = "Option<OscillatorId>"
+meaning = "the tremolo's oscillator"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x40
+name = "vibrato_oscillator"
+c_name = "oscState2"
+c_type = "void *"
+rust_type = "Option<OscillatorId>"
+meaning = "the vibrato's oscillator"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "SeqEvent"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0x10
+origin = ["src/core1/1E39CE0.c:Event_8002241C"]
+aliases = ["src/core1/1E39CE0.c:TTEvtD", "src/core1/1E39CE0.c:SEvt", "src/core1/1E39CE0.c:Event_80024A5C", "src/core1/1E39CE0.c:TMidi", "src/core1/1E39CE0.c:TempoEvent", "src/core1/1E3C9C0.c:TTEvt", "src/core1/1E3D9B0.c:TTEvt", "src/core1/1E3DAA0.c:TTEvt", "src/core1/1E3DE60.c:TTEvent2", "src/core1/1E411A0.c:TTEvtP", "src/core1/1E42810.c:TTEvtA"]
+aliases_note = "Views of the same 16 bytes, each with the fields of the events its function builds or reads. TTEvtP was an alias of the catalogue's AudioEvent (see the header of this section). Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "An event of the sequence player: a type code and fields that depend on it. The port has an enum with one variant per code the player knows and the fields the player reads; the bytes a code does not use are not carried."
+
+[[type.field]]
+offset = 0x0
+name = "(the variant)"
+c_name = "type"
+c_type = "s16"
+rust_type = "SeqEvent"
+meaning = "the type code: 0 next sequence event, 1 MIDI of the sequence, 2 MIDI of the game, 3 tempo and 4 end of the sequence, 5 voice end, 6 envelope, 7 meta, 9 timer, 10 volume, 12 priority, 13 set sequence, 14 set bank, 15 play, 16 stop, 17 stopping, 21 note-off, 22 tremolo, 23 vibrato, 24 effect mix adjustment, 25 effect parameter"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "(fields of the variant)"
+c_name = "msg"
+c_type = "union"
+rust_type = "-"
+meaning = "by type: a voice record (5, 6) or a voice (22, 23); a volume (10); two floats (24, with +0x8); bus, parameter and section bytes (25); channel and priority bytes (12); the sequence struct (13); the tick count of a MIDI event, which nothing reads"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "(fields of the variant)"
+c_name = "msg"
+c_type = "union"
+rust_type = "-"
+meaning = "by type: status, channel and two data bytes of a MIDI message (1, 2, 21); status and type of a meta event with its three data bytes at +0xB (7); the envelope's time (6); an oscillator (22, 23); a parameter's value (25)"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xc
+name = "(fields of the variant)"
+c_name = "msg"
+c_type = "union"
+rust_type = "-"
+meaning = "by type: the duration of a note-on in ticks (1, 2); the envelope's gain (6); the channel of a vibrato (23)"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "Oscillator"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0x2C
+origin = ["src/core1/1E39740.c:TTOsc"]
+aliases = ["src/core1/1E39740.c:TTV2C", "src/core1/1E39740.c:TTN2C"]
+aliases_note = "TTV2C (the free list's view, signed counters) and TTOsc (the update's view, unsigned counters) overlay the same bytes; TTN2C is the link alone. The counters stay within 0 to 259, so the sign does not matter. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "One oscillator of the pool the sequence players share: a sine for a tremolo or a vibrato."
+
+[[type.field]]
+offset = 0x0
+name = "(OscillatorPool::next)"
+c_name = "next"
+c_type = "TTV2C *"
+rust_type = "Option<usize>"
+meaning = "the link of the free list"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "kind"
+c_name = "type"
+c_type = "u8"
+rust_type = "u8"
+meaning = "1 tremolo, 0x80 vibrato"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x22
+name = "period"
+c_name = "max_count"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the updates of one period of the sine"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "step"
+c_name = "cur_count"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the update the sine is at"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "amount"
+c_name = "u"
+c_type = "union of two bytes and a float"
+rust_type = "[u8; 4]"
+meaning = "a tremolo's depth and centre, or a vibrato's depth in cents as a float"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "SequencePlayerConfig"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0x1C
+origin = ["src/core1/1E39CE0.c:TTChanCfg"]
+aliases = ["src/core1/1E39740.c:TTDrv"]
+aliases_note = "TTDrv is the view of func_80022084, which installs the oscillator callbacks. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The sizes a sequence player is created with (libultra's ALSeqpConfig)."
+
+[[type.field]]
+offset = 0x0
+name = "max_voices"
+c_name = "unk0"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of voices"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "max_events"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of queue items"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "max_channels"
+c_name = "unk8"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the number of channels"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x9
+name = "debug_flags"
+c_name = "unk9"
+c_type = "u8"
+rust_type = "u8"
+meaning = "libultra's debug flags"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xc
+name = "-"
+c_name = "unkC"
+c_type = "void *"
+rust_type = "-"
+meaning = "the audio heap; the port allocates with Vec (D-20)"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "oscillators"
+c_name = "unk10, unk14, unk18"
+c_type = "three function pointers"
+rust_type = "bool"
+meaning = "the oscillator callbacks that func_80022084 installs"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "Sample"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = 0xD8
+origin = ["src/core1/1E39CE0.c:TSound"]
+aliases = ["src/core1/1E39CE0.c:Sound", "src/core1/1E39CE0.c:TTWaveK", "src/core1/1E411A0.c:TTKmB", "src/core1/1E411A0.c:Sound", "src/core1/1E411A0.c:TTPlyrR", "src/core1/1E411A0.c:TTWaveI"]
+aliases_note = "Views of the wave record from the sequence player's functions; TTKmB is the four bytes at +0x10. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The fields of a wave record (bt_assets::sound::WaveRecord) that the sequence player reads: envelope, key map, base key, detune, pan and volume. Parsed from the cached record; the record itself is the catalogue's WaveRecord."
+
+[[type.field]]
+offset = 0x0
+name = "attack_time"
+c_name = "attackTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds of the attack"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "decay_time"
+c_name = "decayTime"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds of the decay"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "release_time"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds of the release"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xc
+name = "attack_volume"
+c_name = "attackVolume"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's gain after the attack"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xd
+name = "decay_volume"
+c_name = "decayVolume"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's gain after the decay"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "velocity_min"
+c_name = "vel_min"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the lowest velocity the sample is for"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x11
+name = "velocity_max"
+c_name = "vel_max"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the highest"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "key_min"
+c_name = "key_min"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the lowest key the sample is for"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x13
+name = "key_max"
+c_name = "key_max"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the highest"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "key_base"
+c_name = "keyBase"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the key at which the sample plays at its own pitch"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0x15
+name = "detune"
+c_name = "detune"
+c_type = "s8"
+rust_type = "i8"
+meaning = "cents on top"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xd4
+name = "pan"
+c_name = "sample_pan"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the sample's pan"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type.field]]
+offset = 0xd5
+name = "volume"
+c_name = "sample_volume"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the sample's volume"
+confidence = "high"
+evidence = "compared against the original in the runner"
+
+[[type]]
+name = "OscillatorPool"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The game's oscillators and their free list (D_8007EA40, with the block D_8007EA44): the port's implementation of the Oscillators trait."
+
+[[type]]
+name = "NoteLengths"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "D_8007EA50: per channel the length of the last note in microseconds, 32 words shared by all players; a note-on message carries it."
+
+[[type]]
+name = "SemitoneRatios"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "D_80041D18 and D_80041D1C: the ratios of a semitone up and down that func_80028B74 raises to a power. Initialised data, read from the ROM at start-up (R-1.10)."
+
+[[type]]
+name = "MidiMessage"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The fields of a MIDI event (types 1, 2 and 21 of SeqEvent): status, channel, two data bytes and a note's duration."
+
+[[type]]
+name = "OscillatorSettings"
+module = "bt_audio::engine::seqplayer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Kind, rate, depth and delay of a tremolo or a vibrato: four bytes of an instrument entry (+0x4, +0x8) or of a channel (+0x28, +0x2C)."

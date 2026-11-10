@@ -39,6 +39,20 @@
 //! | [`Synthesizer::set_fx_bus`] | a store into the voice record (`fxBus`) | |
 //! | [`Synthesizer::fx_bus_count`] | a read of the synthesizer (`D_800411F4` + 0x3C) | |
 //!
+//! The sequence player uses the same methods (it registers through
+//! `func_80026860`, the sequence players' copy of `alSynAddPlayer`) and these
+//! on top:
+//!
+//! | Method | Original call | What the original does |
+//! |---|---|---|
+//! | [`Synthesizer::set_priority`] | `func_8002C5A0` (`alSynSetPriority`) | a store into the voice record |
+//! | [`Synthesizer::set_filter_enabled`] | `func_8002A890` | posts Rare's parameter 0x12 to the physical voice |
+//! | [`Synthesizer::set_filter_frequency`] | `func_8002A7E0` | posts Rare's parameter 0x13 |
+//! | [`Synthesizer::set_delay`] | `func_8002AB30` | posts Rare's parameter 0x11 |
+//! | [`Synthesizer::set_fx_parameter`] | `func_8002A940`, then `func_8002AA30` | finds the effect of a bus and sets a parameter of one of its delay sections |
+//! | [`Synthesizer::set_fx_filter_parameter`] | `func_8002A9B8`, then `func_8002AA74` | finds the filter of a bus and sets a parameter of it |
+//! | [`Synthesizer::samples_left`] | a read of the client node (+0x10, libultra's `samplesLeft`) | the synthesizer writes it before it runs the client's handler |
+//!
 //! # Equivalence decisions
 //!
 //! - **Voices are named, not embedded.** In the original a player embeds a
@@ -207,6 +221,34 @@ pub trait Synthesizer {
 
     /// Returns the voice's physical voice to the synthesizer.
     fn free_voice(&mut self, voice: VoiceId);
+
+    /// Sets the priority of a voice that is allocated: a voice of the same
+    /// or a lower priority may be stolen.
+    fn set_priority(&mut self, voice: VoiceId, priority: i16);
+
+    /// Switches Rare's per-voice filter on (not 0) or off (see
+    /// [`VoiceStart::filter_enabled`]).
+    fn set_filter_enabled(&mut self, voice: VoiceId, enabled: u8);
+
+    /// Sets the frequency of Rare's per-voice filter (see
+    /// [`VoiceStart::filter_frequency`]).
+    fn set_filter_frequency(&mut self, voice: VoiceId, frequency: f32);
+
+    /// Sets Rare's delay amount of a voice (see [`VoiceStart::delay`]).
+    fn set_delay(&mut self, voice: VoiceId, delay: u8);
+
+    /// Sets a parameter of the effect of bus `bus`: `parameter` is the
+    /// number of a delay section times 8 plus the parameter's own number
+    /// (0 to 7). Does nothing if the bus has no such effect.
+    fn set_fx_parameter(&mut self, bus: u8, parameter: i16, value: i32);
+
+    /// Sets parameter `parameter` (8 or above) of the filter of bus `bus`.
+    /// Does nothing if the bus has no such effect.
+    fn set_fx_filter_parameter(&mut self, bus: u8, parameter: u8, value: i32);
+
+    /// The samples of the current audio frame that are left when the
+    /// client's handler runs (libultra's `samplesLeft` of the client).
+    fn samples_left(&self, client: ClientId) -> i32;
 }
 
 /// Loads wave records into the cache of the sound banks.
