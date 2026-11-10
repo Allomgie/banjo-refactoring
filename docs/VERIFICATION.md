@@ -240,6 +240,51 @@ return values; the log of the stub calls is compared like a result. In the
 runner, the entry of a stubbed function logs the call, sets the result
 registers and returns to the caller (infrastructure step I3).
 
+**Stub arguments** (infrastructure step I15). The log of a stub call holds
+every argument the specification declares, read at the stub's entry from
+the place the o32 convention gives it (`StubSpec::places`). The argument
+area is a sequence of words in the order of the arguments: the first four
+words are the registers `$a0` to `$a3`, word `n` from the fifth on lies at
+`4n($sp)` in the caller's frame (the first 16 bytes there are the home
+space of the register arguments). A 64-bit argument takes two words, the
+high one first, and starts at an even word, so a word may stay unused
+before it. Each of the first two arguments is in a float register instead
+(`$f12`, `$f14`; a double with `$f13`, `$f15` as its high word) if it is a
+float and no argument before it is an integer or a pointer; every other
+float is a word like an integer, in a register or on the stack. This is how
+IDO compiles the call of a prototyped function; a callee without a
+prototype gets its floats as doubles, which the specification then declares
+as `f64`. The runner does not know variadic callees.
+
+An argument can also be declared by what it points to (a **pointee**): an
+array or a struct of a layout. The runner then reads the memory behind the
+pointer at the stub's entry, since a struct the callee reads often lies in
+the caller's frame and is gone, or overwritten by the next call, when the
+function returns. The log holds where the pointee lies and its values: one
+per array element or per element of each field of the layout, in the
+layout's order. Bytes of a struct that no field covers are not logged
+(padding, and members the caller does not set, hold what the stack held
+before). Pointers among the values are normalised like every pointer (§6);
+they are not followed. A pointer that cannot be read (NULL) has no values.
+
+A pointer into the stack has no object, and where in which frame it points
+is the compiler's choice. In the log of a stub call every such pointer is
+one fixed token (`harness::STACK`): a `ptr` argument, the place of a
+pointee, a pointer inside a pointee. So the log says *that* the callee was
+given something the caller holds in its frame, and what it contained, and
+nothing about the frame. The Rust side passes such a thing by value or as a
+borrow of a local; the adapter logs it as `StubArg::local`. Its contents
+alone would not tell a temporary from a pointer to an object of the case
+(a callee may keep the pointer, or write through it), and the token alone
+would not compare what the callee reads; so both are logged.
+`harness::describe_in` names the first stub call that differs, each of its
+arguments that differ by index and type, a pointee's value by its field or
+element, and both values. First used by the sound player (the ten arguments
+of the voice start and the voice config, `bt_audio::engine::sndplayer`).
+A stub still cannot write through a pointer argument (a callee that fills
+a struct for its caller); such a callee runs for real, or the function is
+compared one level higher.
+
 **ROM stubs** (infrastructure step I9). A read of the cartridge cannot run:
 the PI bus and its DMA are hardware. A ROM stub replaces such a read and
 does what the DMA would have done: it copies the requested range of the
@@ -467,7 +512,59 @@ notes = "..."
   The arguments named in `args` are logged, pointers as references, and
   the log (callee, arguments, order) is compared. `value` is a number, or
   `"random"` for a value drawn per case and the same on both sides; without
-  it the stub returns 0. The Rust side calls the stub through the adapter.
+  it the stub returns 0. The Rust side calls the stub through the adapter
+  (`Call::stub` with the arguments as words, `Call::stub_with` with typed
+  arguments).
+
+  `args` lists the callee's arguments from the first on, as many as it has
+  (I15, §3): the runner finds each in its register or on the stack from the
+  types before it, so an argument in the middle cannot be left out. The
+  types are the scalars of the inputs and `ptr`, the 64-bit `u64`, `i64`
+  and `f64`, and, written like an input that is passed by pointer, a
+  pointee: `"f32[3]"` (bytes are `"u8[16]"`) or `"<Layout>*"` for a struct
+  of a `[[layout]]` of the file. A pointee is logged as where it lies and
+  the values of the array's elements or of the layout's fields; give the
+  layout the fields the caller sets, and no others:
+
+  ```toml
+  [[layout]]                # the config the caller builds in its frame
+  name = "VoiceConfig"
+  size = 6
+  fields = [
+    { offset = 0x0, type = "i16", name = "priority" },
+    { offset = 0x2, type = "i16", name = "fx_bus" },
+    { offset = 0x4, type = "u8", name = "unity_pitch" },
+  ]
+
+  [[function]]
+  # ...
+  stubs = [
+    { callee = "func_800268D0", args = ["ptr", "VoiceConfig*"], returns = "i32", value = 1 },
+    { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16", "u8", "u8", "u8", "f32", "u8", "i32"] },
+  ]
+  ```
+
+  The adapter hands over the same arguments in the same order:
+
+  ```rust
+  call.stub_with("func_800268D0", &[
+      StubArg::ptr(voice),                     // a reference, as before
+      StubArg::local([                         // a pointee in the caller's frame
+          Value::I16(config.priority),
+          Value::I16(config.fx_bus),
+          Value::U8(config.unity_pitch),
+      ]),
+  ]);
+  ```
+
+  A scalar is `x.into()` from the port's own type (`u8`, `i16`, `f32`, ...,
+  `u64`, `f64`), a pointer `StubArg::ptr(reference)`, a pointee
+  `StubArg::local(values)` if the original builds it in its frame,
+  `StubArg::pointee(reference, values)` if it lies in an object of the
+  case, `StubArg::null()` behind a NULL pointer. A `ptr` argument or a
+  pointer field that points into the original's stack is `harness::STACK`.
+  A layout used for a pointee has data and `ptr` fields only; a
+  `points_to` in it is not followed.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of

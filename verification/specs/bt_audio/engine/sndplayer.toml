@@ -64,11 +64,12 @@ verification = "snapshot"
 #    func_80026CB0 (start), func_80026BE0 (volume), func_80026DE0 (pan),
 #    func_80026E90 (pitch), func_80026F40 (effect mix), func_80026FF0 (stop),
 #    func_80027090 (free). The port calls its `Synthesizer` trait, and the
-#    adapter records the calls. A stub logs at most its first four arguments:
-#    of func_80026CB0 the voice, the wave table, the pitch and the volume are
-#    compared; the pan, the effect mix, three constant zeros and the attack
-#    time are on the stack and are not (the report lists this as a limit). The
-#    config of func_800268D0 is a pointer to the stack and is not logged.
+#    adapter records the calls. A stub logs all its arguments (I15): of
+#    func_80026CB0 the voice, the wave table, the pitch and the volume from
+#    the argument registers, and the pan, the effect mix, Rare's three
+#    additions (constant zeros here) and the attack time from the stack. The
+#    config of func_800268D0 is a pointer into the handler's frame: the log
+#    holds what it points to, the three fields of the layout VoiceConfig.
 #  - Stub of the OS: osSetIntMask (bt_platform::os). The port has no masking;
 #    the adapter reports the calls where the original makes them.
 #  - func_800E8E70, the ROM read of the wave cache, is a ROM-DMA stub (I9).
@@ -76,6 +77,20 @@ callees = "tu"
 # 800 cases per entry instead of 500: the state has many independent fields
 # (three sound chains, six queue items, three definitions).
 cases = 800
+
+# ---- the synthesizer's interface ----
+
+# The config of a voice allocation (libultra's ALVoiceConfig), which the
+# handler builds in its frame and passes to func_800268D0 by address. A
+# pointee of that stub, not an object of a case.
+[[layout]]
+name = "VoiceConfig"
+size = 6
+fields = [
+  { offset = 0x0, type = "i16", name = "priority" },
+  { offset = 0x2, type = "i16", name = "fx_bus" },
+  { offset = 0x4, type = "u8", name = "unity_pitch" },
+]
 
 # ---- the wave cache (bt_assets::sound) ----
 
@@ -680,8 +695,8 @@ rust = "SoundPlayer::run (voices granted)"
 returns = "i32"
 allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
 stubs = [
-  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 1 },
-  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_800268D0", args = ["ptr", "VoiceConfig*"], returns = "i32", value = 1 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16", "u8", "u8", "u8", "f32", "u8", "i32"] },
   { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
   { callee = "func_80026DE0", args = ["ptr", "u8"] },
   { callee = "func_80026E90", args = ["ptr", "f32"] },
@@ -704,8 +719,8 @@ rust = "SoundPlayer::run (voices refused)"
 returns = "i32"
 allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
 stubs = [
-  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 0 },
-  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_800268D0", args = ["ptr", "VoiceConfig*"], returns = "i32", value = 0 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16", "u8", "u8", "u8", "f32", "u8", "i32"] },
   { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
   { callee = "func_80026DE0", args = ["ptr", "u8"] },
   { callee = "func_80026E90", args = ["ptr", "f32"] },
@@ -727,8 +742,8 @@ original = "func_8001EE34"
 rust = "SoundPlayer::handle_event (voice granted)"
 allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
 stubs = [
-  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 1 },
-  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_800268D0", args = ["ptr", "VoiceConfig*"], returns = "i32", value = 1 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16", "u8", "u8", "u8", "f32", "u8", "i32"] },
   { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
   { callee = "func_80026DE0", args = ["ptr", "u8"] },
   { callee = "func_80026E90", args = ["ptr", "f32"] },
@@ -750,8 +765,8 @@ original = "func_8001EE34"
 rust = "SoundPlayer::handle_event (voice refused)"
 allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
 stubs = [
-  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 0 },
-  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_800268D0", args = ["ptr", "VoiceConfig*"], returns = "i32", value = 0 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16", "u8", "u8", "u8", "f32", "u8", "i32"] },
   { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
   { callee = "func_80026DE0", args = ["ptr", "u8"] },
   { callee = "func_80026E90", args = ["ptr", "f32"] },

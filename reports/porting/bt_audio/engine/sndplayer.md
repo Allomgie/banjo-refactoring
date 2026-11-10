@@ -68,13 +68,17 @@ hardware of its own; the auto-suggested kind was snapshot).
   sounds), and lookups that miss.
 - **The synthesizer is stubs.** The nine calls into `bt_platform::audio_backend`
   are stubs; the port calls its `Synthesizer` trait, and the adapter records
-  the calls with the arguments the stubs log. **A stub logs four register
-  arguments.** Of the voice start (`func_80026CB0`, ten arguments) the voice,
-  the wave table, the pitch and the volume are compared; the pan, the effect
-  mix, the three zeros and the attack time are on the stack and are not. The
-  config of the voice allocation (`func_800268D0`) is a pointer to the stack:
-  its priority and effect bus are not compared. See [A] and the mutation
-  check; the runner would need to log stack arguments and a pointee.
+  the calls with the arguments the stubs log. **A stub logs all its
+  arguments** (runner step I15, 2026-11-10; before it, the four register
+  arguments only). Of the voice start (`func_80026CB0`, ten arguments) the
+  voice, the wave table, the pitch and the volume are read from the argument
+  registers, and the pan, the effect mix, the three zeros and the attack time
+  from the handler's stack. The config of the voice allocation
+  (`func_800268D0`) is a pointer into the handler's frame: the log holds what
+  it points to at the call, the priority, the effect bus and the zero flag
+  (the layout `VoiceConfig` of the specification), and that it lies on the
+  stack. The port passed the upgraded comparison unchanged, in every
+  generated case and every world; see [A] and the mutation check.
 - **Interrupt masking is modelled by the adapter.** The original calls
   `osSetIntMask` around every list update, in one log with the synthesizer
   calls. The port has no masking and nothing in it says where the original
@@ -147,9 +151,9 @@ hardware of its own; the auto-suggested kind was snapshot).
   handler. A small interface in the port (a call that marks a list update,
   empty in the port) would replace it, but the brief says masking has no Rust
   counterpart. For the coordinator.
-- **[Q]** The runner logs four stub arguments; six arguments of the voice
-  start and the voice config are not compared. For the coordinator (a runner
-  step).
+- **[Q, closed]** The runner logged four stub arguments; six arguments of the
+  voice start and the voice config were not compared. Closed by runner step
+  I15: all of them are compared now.
 - **[Q]** `WaveSource` and R-3.2: see the report of `bt_audio::engine`.
 - **[Q]** The type catalogue's `AudioEvent` has `TTEvtK1` of this TU as its
   origin; it is one more view of `SoundEvent`. The fragment leaves it and
@@ -166,11 +170,11 @@ hardware of its own; the auto-suggested kind was snapshot).
   the kinds that carry none) are never read: the handler reads the data word
   only in the cases 0x4, 0x8, 0x10, 0x100, 0x200 and 0x2000. The port has
   zeros; the oracle confirms zeros on a fresh stack and cannot say more.
-- **[A]** The arguments of the voice start that the stub does not log (pan,
-  effect mix, attack time, three zeros) and the voice config are as the C has
-  them. Indirect checks only: the pan and effect mix expressions are the ones
-  of the pan and mix events, which are compared; the attack time is also the
-  delay of the attack-end event and the end of the envelope step.
+- **[A, now compared]** The arguments of the voice start that the stub did
+  not log (pan, effect mix, attack time, three zeros) and the voice config
+  were assumed to be as the C has them, with indirect checks only. Since I15
+  the oracle compares them directly, and the port had them right: no case
+  and no world changed its result.
 - **[A]** The audio heap is zero when `func_8001EB10` runs (the audio start-up
   clears it), so the links of state 0 are null; the port's fresh states are.
 - **[A]** No other TU touches the player, the lists or the group table
@@ -226,18 +230,39 @@ First run: **246 caught, 19 survived.** Of the nineteen:
   `RETRY_DELAY` (both are 33,333); `pitch = factor` instead of `pitch *=
   factor` in `play` (the pitch is 1.0 there).
 - *Not observable in the runner* (4): the pan, the effect mix and the attack
-  time of the voice start, and the priority of the voice config. This is the
-  limit of the stub log ([Q], [A]); it cannot be closed from here.
+  time of the voice start, and the priority of the voice config. This was
+  the limit of the stub log ([Q], [A]); see the I15 check below.
 
 Final: 264 changes (one no longer exists), **257 caught, 7 survived** (3
-equivalent, 4 behind the stub log's limit).
+equivalent, 4 behind the stub log's limit of that time).
+
+**After I15** (the stub log holds all ten arguments of the voice start and
+the contents of the voice config). 17 changes to these arguments in the
+port, written by hand, one at a time, each run against the entries of the
+handler (`func_8001EE34` and `func_8001ED68`, voices granted and refused,
+2500 worlds per entry); the script is `scripts/mutate_i15.py` of the worker.
+The 264 changes above were not run again.
+
+- the voice start: the pan plus one, and the definition's pan alone; the
+  effect mix without the sound's bit 7, and with bit 0 flipped; the attack
+  time unscaled (the definition's), plus one, and zero; each of Rare's three
+  additions nonzero (the flag 1, the frequency 1.0 and -0.0, the delay 1);
+- the voice config: the priority plus one, taken from the effect bus, and
+  zero; the effect bus zero, and taken from the priority; the flag 1.
+
+**17 of 17 caught**, each as a difference in the stub log. The four kinds
+that survived before (pan, effect mix, attack time, priority) are among
+them, so nothing of the sound player is behind the stub log's limit any
+more; the three equivalent changes stay.
 
 ## For the reviewer
 
 - The model of the mask calls in the adapter, and whether a port-side marker
   is wanted instead.
-- The four unobserved arguments: they are the reason this module should not
-  be called fully verified for the voice start until the runner logs them.
+- The six arguments of the voice start on the stack and the voice config
+  are compared since I15 (the specification's `VoiceConfig` layout and the
+  ten `args` of `func_80026CB0`); the reservation about the voice start is
+  gone.
 - The masked second comparison of the worlds (`mask_stale_event_bytes` in the
   test) and the undefined cases of the strict candidate.
 - `func_80020EE4` runs for real instead of being a stub.
