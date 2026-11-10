@@ -8956,3 +8956,843 @@ source = "decomp"
 confidence = "medium"
 summary = "The textures of a model, loaded (dbtex_entrypoint_0): the header of the texture section (the bytes the loaded textures take, the entry count, the flags with 0x100 set), the entries, and one inflated buffer per entry in the order of the entries, each as large as the size the original advances by. The original builds one heap block of the declared size plus the header and entries that holds the header copy and the textures one after the other; packed_block rebuilds it byte for byte for the oracle. The map, the map sections and the sky free it when they unload."
 fields_note = "The section header is 8 bytes (a word, a halfword count, a halfword of flags) and the entries 8 bytes each, big-endian."
+
+# bt_audio::engine::cseq (worker w1, wave 3a). The compact MIDI sequence of
+# core1/1E3CA10.c and core1/1E42660.c: the sequence struct (libultra's ALCSeq,
+# with 32 tracks in Rare's copy), its marker, and the event the decoder fills.
+# The decomp declares the sequence struct once per function (TTCSeq_<address>)
+# and once in core1/1E42660.c (TTCSeq); all are the same 0x1D8 bytes. The
+# header of the sequence data has its entry already (CompactMidiHeader, agent
+# pass S3b); the port reads it through accessors and has no type for it.
+
+[[type]]
+name = "CompactSequence"
+module = "bt_audio::engine::cseq"
+kind = "struct"
+size = 0x1D8
+origin = ["src/core1/1E42660.c:TTCSeq"]
+aliases = ["src/core1/1E3CA10.c:TTCSeq_80024EE0", "src/core1/1E3CA10.c:TTCSeq_80025084", "src/core1/1E3CA10.c:TTCSeq_80025224", "src/core1/1E3CA10.c:TTCSeq_80025680", "src/core1/1E3CA10.c:TTCSeq_80025750", "src/core1/1E3CA10.c:TTCSeq_80025820", "src/core1/1E3CA10.c:TTCSeq_8002597C", "src/core1/1E3CA10.c:TTCSeq_80025BF0"]
+aliases_note = "Nine declarations of the same 0x1D8 bytes, one per function of core1/1E3CA10.c that takes the struct and one in core1/1E42660.c. Three of the views name the word at +0x14 unk14; the others deltaFlag. func_80025668 and func_80025DE4 take the struct as a u8 pointer and a void pointer. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "A compact MIDI sequence being read (libultra's ALCSeq): a pointer to the sequence data, the tracks that have not ended, the time of the last event, and per track a cursor into the data, a running back-reference, the running status and the ticks to the next event. The port owns the bytes instead of pointing to the asset, holds the cursors as offsets from the start of the data (None for a null pointer), and groups the five per-track arrays as one TrackCursor per track inside a SequenceMarker, which is also the type of a saved position."
+fields_note = "The per-track arrays have 32 entries; entry i of each is field of tracks[i] in the port."
+
+[[type.field]]
+offset = 0x0
+name = "data"
+c_name = "base"
+c_type = "TTCMidiHdr *"
+rust_type = "Vec<u8>"
+meaning = "the sequence data (the asset the cache hands to the music manager); the header is at its start. The loop-end handler writes loop counters into it"
+confidence = "high"
+evidence = "func_80024EE0 stores its data argument; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "valid_tracks"
+c_name = "validTracks"
+c_type = "u32"
+rust_type = "u32"
+meaning = "one bit per track that has not ended; an end-of-track event toggles the track's bit"
+confidence = "high"
+evidence = "func_80024EE0, func_80025224; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "quarter_notes_per_tick"
+c_name = "qnpt"
+c_type = "f32"
+rust_type = "f32"
+meaning = "1 over the header's division (ticks per quarter note); the sequence player multiplies the tempo with it"
+confidence = "high"
+evidence = "func_80024EE0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "last_ticks"
+c_name = "lastTicks"
+c_type = "u32"
+rust_type = "u32"
+meaning = "the time of the last event in ticks from the start; func_80025668 returns it (it reads the word at +0xC through a u8 pointer)"
+confidence = "high"
+evidence = "func_80025084 adds each event's delta; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "last_delta_ticks"
+c_name = "lastDeltaTicks"
+c_type = "u32"
+rust_type = "u32"
+meaning = "the delta of the last event, which the deltas of the valid tracks are still to be reduced by"
+confidence = "high"
+evidence = "func_80025084, func_8002ABE0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "deltas_pending"
+c_name = "deltaFlag"
+seen_as = ["src/core1/1E3CA10.c:TTCSeq_80025680.unk14", "src/core1/1E3CA10.c:TTCSeq_80025750.unk14", "src/core1/1E3CA10.c:TTCSeq_80025BF0.unk14"]
+c_type = "s32"
+rust_type = "bool"
+meaning = "nonzero while the tracks' deltas still have last_delta_ticks to lose: set to 1 by func_80024EE0 and func_80025084, to 0 by func_8002ABE0, which has then done the subtraction"
+confidence = "high"
+evidence = "the three functions store 0 or 1 and test for nonzero; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "tracks[i].position"
+c_name = "curLoc"
+c_type = "u8 *[32]"
+rust_type = "Option<u32>"
+meaning = "the next byte of track i in the data; null for a track the header gives no offset"
+confidence = "high"
+evidence = "func_80024EE0, func_80025BF0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x98
+name = "tracks[i].copy_position"
+c_name = "curBUPtr"
+c_type = "u8 *[32]"
+rust_type = "Option<u32>"
+meaning = "the next byte of the running back-reference of track i (the bytes a 0xFE marker in the stream stands for)"
+confidence = "high"
+evidence = "func_80025BF0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x118
+name = "tracks[i].copy_remaining"
+c_name = "curBULen"
+c_type = "u8[32]"
+rust_type = "u8"
+meaning = "how many bytes the running back-reference of track i still has; a stored length of 0 wraps to 255 after the first byte"
+confidence = "high"
+evidence = "func_80025BF0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x138
+name = "tracks[i].running_status"
+c_name = "lastStatus"
+c_type = "u8[32]"
+rust_type = "u8"
+meaning = "the status of the last MIDI message of track i that had a status byte (channel bits cleared), used again by a message without one; 0 after a tempo or loop event"
+confidence = "high"
+evidence = "func_80025224; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x158
+name = "tracks[i].delta_ticks"
+c_name = "evtDeltaTicks"
+c_type = "u32[32]"
+rust_type = "u32"
+meaning = "the ticks until the next event of track i"
+confidence = "high"
+evidence = "func_80024EE0, func_80025084, func_8002ABE0; compared against the original in the runner"
+
+[[type]]
+name = "SequenceMarker"
+module = "bt_audio::engine::cseq"
+kind = "struct"
+size = 0x1CC
+origin = ["src/core1/1E3CA10.c:TTCSeqMarker"]
+source = "decomp"
+confidence = "high"
+summary = "A saved position of a compact sequence (libultra's ALCSeqMarker): the valid tracks, the time and delta of the last event at +0x0, +0x4 and +0x8, then the five per-track arrays of the sequence struct (cursors +0xC, back-reference cursors +0x8C, back-reference lengths +0x10C, running statuses +0x12C, deltas +0x14C). The port holds the cursors as offsets, so a marker does not depend on where the data lies, and uses the same type for the position inside CompactSequence. func_80025750 and func_80025820 write the entries of the tracks the header names; func_8002597C copies a whole marker from its stack."
+
+[[type]]
+name = "TrackCursor"
+module = "bt_audio::engine::cseq"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where one track of a compact sequence stands: entry i of the five parallel arrays of TTCSeq and TTCSeqMarker (curLoc, curBUPtr, curBULen, lastStatus, evtDeltaTicks) as one value. The original has no struct of this shape; the fields are listed under CompactSequence."
+
+[[type]]
+name = "SequenceEvent"
+module = "bt_audio::engine::cseq"
+kind = "struct"
+size = "unknown"
+origin = ["src/core1/1E3CA10.c:TTEvent_80025224"]
+aliases = ["src/core1/1E3CA10.c:TTEvent_80025084", "src/core1/1E3CA10.c:TTEvent_80025820", "src/core1/1E3CA10.c:TTEvent_8002597C"]
+aliases_note = "Four views of the start of the caller's event (libultra's ALEvent; the parser writes into its first 0x10 bytes). TTEvent_80025084 leaves out the channel byte at +0x9, so its byte1 and byte2 are one byte early; func_80025084 uses only the type and the ticks. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "An event of a compact sequence as func_80025084 fills it: the type at +0x0, the ticks since the event before at +0x4, and the message from +0x8. The port returns it as a value: the ticks and an EventKind."
+
+[[type.field]]
+offset = 0x0
+name = "kind"
+c_name = "type"
+c_type = "s16"
+rust_type = "EventKind"
+meaning = "1 MIDI message, 3 tempo, 4 end of the sequence, 0x12 end of a track, 0x13 loop start, 0x14 loop end; not written for a meta event of another type"
+confidence = "high"
+evidence = "func_80025224; the sequence player switches on it (func_80022D1C); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "delta_ticks"
+c_name = "ticks"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the ticks from the event before to this one"
+confidence = "high"
+evidence = "func_80025084; compared against the original in the runner"
+
+[[type]]
+name = "EventKind"
+module = "bt_audio::engine::cseq"
+kind = "enum"
+size = "unknown"
+origin = []
+aliases_note = "The original has a type code at +0x0 of the event and a union from +0x8: for a MIDI message the status (+0x8), the channel (+0x9, the track number), two data bytes (+0xA, +0xB) and, for a note-on only, the duration (+0xC); for a tempo the status 0xFF (+0x8), the meta type 0x51 (+0x9) and three tempo bytes (+0xB to +0xD; +0xA, libultra's length byte, is not written); for a loop start the number and the byte after it as one word (+0xC, number in bits 8 to 15). The port has one variant per type code, holding only what the decoder writes for it, and UnknownMeta for a meta type the decoder does not know, where the original writes nothing."
+source = "decomp"
+confidence = "high"
+summary = "What an event of a compact sequence is: Midi, Tempo, SequenceEnd, TrackEnd, LoopStart, LoopEnd or UnknownMeta; type_code gives the original's type code."
+
+# ---------------------------------------------------------------------------
+# bt_audio::engine, bt_audio::engine::evtq, bt_audio::engine::sndplayer
+# (ported, wave 3a, w2)
+#
+# The event queue of core1/1E3DEF0.c and the sound player of core1/1E36640.c.
+# The decomp types the same three structures of the sound player through
+# about thirty TU-local views (the player: TTCSMgr, TTCSPmp, TTSMgr, TTSMgrB;
+# a sound state: TTSnd, TTSndA, TTSndB_80020790, TTSndB_800200B8, TTSndI,
+# TTSndL, TTSndP, TTSndU; an event: TTEvtC, Evt, TTEvtK1, TTEvtK2, TTEvtF),
+# and reads the sound state in func_8001EE34 through raw offsets. They are
+# aliases of the entries below. types_local.toml lists the views of
+# core1/1E3DEF0.c under bt_platform::audio_backend by the TU's majority;
+# TTEvtq, TTEvt16 and TTItem belong to bt_audio::engine::evtq.
+#
+# The agent-pass entry AudioEvent (origin core1/1E36640.c:TTEvtK1, with the
+# sequence player's TTEvtP as an alias) is the same 16 bytes as SoundEvent as
+# far as the sound player goes: TTEvtK1 is one more view of the event. It is
+# left as it is here, so that no declaration is claimed twice; when the
+# sequence player is ported (layer B), TTEvtK1 should become an alias of
+# SoundEvent and AudioEvent the sequence player's own event.
+
+[[type]]
+name = "EventQueue"
+module = "bt_audio::engine::evtq"
+kind = "struct"
+size = 0x14
+origin = ["src/core1/1E3DEF0.c:TTEvtq"]
+aliases = ["src/core1/1E36640.c:TTEvtqS"]
+aliases_note = "TTEvtqS is the sound player's view of the first 0xC bytes (the free list head and the first posted item), used by func_800201A4. The items are TTItem (QueueItem). In Rust the two list heads and the items are nodes of one slice of LinkNode (node 0 and 1 are the heads), and the items are a Vec; the event is a type parameter. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The event queue of the audio library (libultra's ALEventQueue as Rare changed it): a list of free items and a list of posted events in the order they are due, each event with the delay after the one before it. The sound player and the sequence player each own one."
+
+[[type.field]]
+offset = 0x0
+name = "links[FREE_LIST]"
+c_name = "freeList"
+c_type = "TTLink"
+rust_type = "LinkNode"
+meaning = "head of the list of free items; a post takes the first, a taken or removed event's item goes to the front"
+confidence = "high"
+evidence = "func_800263C0, func_8002645C, func_80026500, func_800266B0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "links[POSTED_LIST]"
+c_name = "allocList"
+c_type = "TTLink"
+rust_type = "LinkNode"
+meaning = "head of the list of posted events, the next one due first"
+confidence = "high"
+evidence = "func_8002645C takes its first item, func_80026500 walks it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "-"
+c_name = "eventCount"
+c_type = "s32"
+rust_type = "-"
+meaning = "cleared by func_800263C0 and never read or written again; not a field of the port"
+confidence = "medium"
+evidence = "no other reference in the C of the audio library (the test adapter writes the zero)"
+
+[[type]]
+name = "QueueItem"
+module = "bt_audio::engine::evtq"
+kind = "struct"
+size = 0x1C
+origin = ["src/core1/1E3DEF0.c:TTItem"]
+aliases = ["src/core1/1E36640.c:TTItemS", "src/core1/1E3DEF0.c:TTEvt16"]
+aliases_note = "TTItemS is the sound player's view (link, delay, and the first 8 bytes of the event); TTEvt16 is the 16 bytes of event inside an item, of which the queue reads only the type halfword. In Rust the link of an item is in the queue's slice of LinkNode, and the event is the queue's type parameter."
+source = "decomp"
+confidence = "high"
+summary = "One item of an event queue: its link, the delay after the event before it in microseconds, and 16 bytes of event."
+
+[[type.field]]
+offset = 0x8
+name = "delta"
+c_name = "delta"
+seen_as = ["src/core1/1E36640.c:TTItemS.delay"]
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds after the previous posted event (after now for the first)"
+confidence = "high"
+evidence = "func_80026500 subtracts the delays it passes and the new event's from the next one; func_8002645C returns it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "event"
+c_name = "evt"
+c_type = "TTEvt16"
+rust_type = "E"
+meaning = "the event; its first halfword is the type code that func_800266B0 compares"
+confidence = "high"
+evidence = "bcopy of 16 bytes in func_8002645C and func_80026500"
+
+[[type]]
+name = "SoundEvent"
+module = "bt_audio::engine::sndplayer"
+kind = "struct"
+size = 0x10
+origin = ["src/core1/1E36640.c:TTEvtK2"]
+aliases = ["src/core1/1E36640.c:TTEvtC", "src/core1/1E36640.c:Evt", "src/core1/1E36640.c:TTEvtF"]
+aliases_note = "Four declarations of the same 16 bytes in one TU (TTEvtK1, the fifth, is the catalogue's AudioEvent; see the header of this section). func_8001EE34 reads the event through raw offsets. The two padding halfwords at +0x2 and the padding word at +0xC are not fields of the port; the original leaves them as its stack had them."
+source = "decomp"
+confidence = "high"
+summary = "An event of the sound player: what to do, for which sound state, and one word of data."
+
+[[type.field]]
+offset = 0x0
+name = "kind"
+c_name = "type"
+c_type = "s16"
+rust_type = "SoundEventKind"
+meaning = "the type code, a single bit per kind (SoundEventKind); -1 marks an empty queue"
+confidence = "high"
+evidence = "the switch of func_8001EE34 and the masks 0x2D1 and of func_800201A4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "sound"
+c_name = "p"
+c_type = "void *"
+rust_type = "Option<SoundId>"
+meaning = "the sound state the event is for"
+confidence = "high"
+evidence = "func_8001EE34 reads the state through it; func_800201A4 compares it"
+
+[[type.field]]
+offset = 0x8
+name = "data"
+c_name = "data"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the value of a set event (pan, volume, the bits of a pitch factor, effect mix, effect bus) or the sound id of a chain restart; uninitialised in the original for the other kinds, zero in the port"
+confidence = "high"
+evidence = "func_8001EE34 reads it in the cases 0x4, 0x8, 0x10, 0x100, 0x200 and 0x2000 only"
+
+[[type]]
+name = "SoundEventKind"
+module = "bt_audio::engine::sndplayer"
+kind = "flags"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The type code of a sound player event, one bit per kind: 0x1 play, 0x2 the decay has ended, 0x4 set pan, 0x8 set volume, 0x10 set pitch, 0x20 the player's timer, 0x40 the attack has ended, 0x80 the release (or the fade of a stolen voice) has ended, 0x100 set effect mix, 0x200 restart the chain, 0x400 stop, 0x800 the group volume changed, 0x1000 stop if sustained, 0x2000 set effect bus; 0xFFFF marks an empty queue. The codes are the cases of the switch in func_8001EE34; the names are the port's, from what each case does. The game may post any code (func_80020C08)."
+
+[[type]]
+name = "SoundState"
+module = "bt_audio::engine::sndplayer"
+kind = "struct"
+size = 0x48
+origin = ["src/core1/1E36640.c:TTSndA"]
+aliases = [
+  "src/core1/1E36640.c:TTSnd", "src/core1/1E36640.c:TTSndB_80020790",
+  "src/core1/1E36640.c:TTSndB_800200B8", "src/core1/1E36640.c:TTSndI",
+  "src/core1/1E36640.c:TTSndL", "src/core1/1E36640.c:TTSndP", "src/core1/1E36640.c:TTSndU",
+]
+aliases_note = "Eight views of the sound state in one TU; func_8001EE34 uses none of them and reads raw offsets. The size is that of TTSndI (the pool's element in func_8001EB10). The link at +0x0 is in SoundPlayer::links; the voice record at +0xC (0x1C bytes, libultra's ALVoice) belongs to the synthesizer and is named by a VoiceId."
+source = "decomp"
+confidence = "high"
+summary = "One sound of the sound player: a sound effect that is starting, playing or ending, with its definition, the caller's settings and the state of its volume envelope."
+
+[[type.field]]
+offset = 0x8
+name = "definition"
+c_name = "def"
+c_type = "void *"
+rust_type = "Option<WaveSlot>"
+meaning = "the sound's wave record in the wave cache; kept when the state is freed"
+confidence = "high"
+evidence = "func_8002039C stores it and counts a holder (func_800E9070); func_800205D0 gives the hold up; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "-"
+c_name = "-"
+seen_as = ["src/core1/1E36640.c:TTSndB_800200B8.unkC"]
+c_type = "ALVoice (0x1C bytes)"
+rust_type = "VoiceId"
+meaning = "the voice record that the synthesizer's functions are given; the sound player only writes its effect bus (+0x24 of the state) for a playing sound"
+confidence = "medium"
+evidence = "passed as snd + 0xC to func_800268D0 and the voice setters; the case 0x2000 of func_8001EE34 stores at +0x24, which func_800268D0 sets from the config's effect bus"
+
+[[type.field]]
+offset = 0x28
+name = "base_pitch"
+c_name = "base_pitch"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch factor of the definition's key (and of its detune, unless the detune is a slide's step)"
+confidence = "high"
+evidence = "func_8002039C: func_80027170(key * 100 [+ detune] - 6000)"
+
+[[type.field]]
+offset = 0x2C
+name = "pitch"
+c_name = "pitch"
+seen_as = ["src/core1/1E36640.c:TTSndP.unk2C"]
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch factor the caller set; 1 after allocation"
+confidence = "high"
+evidence = "func_80020790 multiplies it by its argument; the case 0x10 of func_8001EE34 stores the event's data"
+
+[[type.field]]
+offset = 0x30
+name = "owner"
+c_name = "owner"
+c_type = "TTSnd **"
+rust_type = "Option<HandleId>"
+meaning = "the caller's variable that holds this sound: cleared when the state is freed, if it still holds it"
+confidence = "high"
+evidence = "func_80020790 stores its `out` argument; func_800205D0 clears through it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x34
+name = "retries"
+c_name = "retries"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the tries left to get a voice: 2 after allocation and after a voice steal"
+confidence = "high"
+evidence = "the play case of func_8001EE34"
+
+[[type.field]]
+offset = 0x38
+name = "volume"
+c_name = "volume"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume the caller set, of 0x7FFF"
+confidence = "high"
+evidence = "func_80020790 and the case 0x8 of func_8001EE34"
+
+[[type.field]]
+offset = 0x3A
+name = "envelope_volume"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the envelope's volume: the definition's attack volume from the voice start, its decay volume from the end of the attack"
+confidence = "high"
+evidence = "func_8001EE34, the cases 0x1 and 0x40, and the volume expression"
+
+[[type.field]]
+offset = 0x3C
+name = "envelope_end"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the player's time at which the current envelope step ends; a volume change ramps until then (at least 1000 microseconds)"
+confidence = "medium"
+evidence = "func_8001EE34: set to time + attack and time + decay; read in the case 0x8"
+
+[[type.field]]
+offset = 0x40
+name = "priority"
+c_name = "unk_40"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the priority of the voice: 0x40, and 0x41 for a sustained sound"
+confidence = "high"
+evidence = "func_8002039C sets it; the play case passes it as the priority of the voice config; func_80020738 sets it"
+
+[[type.field]]
+offset = 0x41
+name = "pan"
+c_name = "pan"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the pan the caller set, 0x40 for the centre; added to the sample's pan"
+confidence = "high"
+evidence = "func_80020790 and the case 0x4 of func_8001EE34"
+
+[[type.field]]
+offset = 0x42
+name = "fx_mix"
+c_name = "fx_mix"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the effect mix the caller set; the low seven bits are added to the definition's, bit 7 is passed through"
+confidence = "high"
+evidence = "func_80020790 and the case 0x100 of func_8001EE34"
+
+[[type.field]]
+offset = 0x43
+name = "fx_bus"
+c_name = "unk_43"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the effect bus of the voice; a bus the synthesizer does not have becomes 0"
+confidence = "medium"
+evidence = "func_80020790 stores its sixth argument; the play case passes it in the voice config; the case 0x2000 of func_8001EE34 tests it against the synthesizer's count"
+
+[[type.field]]
+offset = 0x44
+name = "flags"
+c_name = "flags"
+c_type = "u8"
+rust_type = "u8"
+meaning = "bit 0: the last state of its chain (the caller's handle); bit 1: sustained (no decay); bit 2: has a voice; bit 4: the chain restarts; bit 5: the detune is a pitch slide's step; bits 4 to 7 come from the definition, bits 6 and 7 are never read here"
+confidence = "medium"
+evidence = "func_8002039C, func_80020790, func_8001EE34, func_80020AD0"
+
+[[type.field]]
+offset = 0x45
+name = "phase"
+c_name = "state"
+c_type = "u8"
+rust_type = "Phase"
+meaning = "0 free, 1 playing, 2 releasing, 3 fading after its voice was taken, 4 waiting for a voice, 5 allocated with its play event posted"
+confidence = "high"
+evidence = "func_8002039C sets 5, func_800205D0 sets 0, func_8001EE34 the others; func_80020760 returns it"
+
+[[type]]
+name = "Phase"
+module = "bt_audio::engine::sndplayer"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where a sound state is in its life: the byte at +0x45, 0 free, 1 playing, 2 releasing, 3 stolen (fading out because another sound took its voice), 4 waiting for a voice, 5 starting. The values are those func_8001EE34 compares and stores."
+
+[[type]]
+name = "SoundPlayer"
+module = "bt_audio::engine::sndplayer"
+kind = "struct"
+size = 0x54
+origin = ["src/core1/1E36640.c:TTCSPmp"]
+globals = [
+  "src/core1/1E36640.c:D_8007E9C0", "src/core1/1E36640.c:D_800411D0",
+  "src/core1/1E36640.c:D_800411D4", "src/core1/1E36640.c:D_800411D8",
+  "src/core1/1E36640.c:D_800411DC", "src/core1/1E36640.c:D_800411E0",
+  "src/core1/1E36640.c:D_8007EA24",
+]
+aliases = ["src/core1/1E36640.c:TTCSMgr", "src/core1/1E36640.c:TTSMgr", "src/core1/1E36640.c:TTSMgrB"]
+aliases_note = "The offsets below are those of the player block D_8007E9C0, which the game reaches through the pointer D_800411DC; the lists (D_800411D0, D_800411D4, D_800411D8), the voice count (D_800411E0) and the group volume table (behind the pointer D_8007EA24) are globals of their own that the port gathers in the same value (R-4.1). TTCSMgr types the voice limit at +0x44 as a pointer; it is an integer. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The sound player (Rare's version of libultra's ALSndPlayer): the synthesizer's client node, the event queue, the event being handled, the pool of sound states with its playing and free lists, the voice limit and count, the clock, and the volume of each sound group."
+fields_note = "The client node at +0x0 (next, the player, its handler, 0x14 bytes) is the port's `client`; the pool pointer at +0x40 is the Vec `states` (with `links`)."
+
+[[type.field]]
+offset = 0x14
+name = "queue"
+c_name = "evtq"
+c_type = "TTEvtq"
+rust_type = "EventQueue<SoundEvent>"
+meaning = "the events that are due later"
+confidence = "high"
+evidence = "func_8001EB10 initialises it; every post goes to D_800411DC + 0x14"
+
+[[type.field]]
+offset = 0x28
+name = "current_event"
+c_name = "cur_evt"
+c_type = "TTEvtC"
+rust_type = "SoundEvent"
+meaning = "the event the handler works on; taken from the queue by func_8001ED68"
+confidence = "high"
+evidence = "func_8001ED68"
+
+[[type.field]]
+offset = 0x3C
+name = "last_allocated"
+c_name = "last_snd"
+seen_as = ["src/core1/1E36640.c:TTSMgrB.unk3C"]
+c_type = "s32"
+rust_type = "Option<SoundId>"
+meaning = "the state func_80020790 allocated last; nothing reads it"
+confidence = "medium"
+evidence = "func_8001EB10 clears it, func_80020790 stores it"
+
+[[type.field]]
+offset = 0x44
+name = "max_voices"
+c_name = "max_voices"
+c_type = "void *"
+rust_type = "i32"
+meaning = "the voices the player may use at once (0x18 in the game)"
+confidence = "high"
+evidence = "the play case of func_8001EE34 compares the voice count with it"
+
+[[type.field]]
+offset = 0x48
+name = "update_interval"
+c_name = "tick_us"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds between two timer events, 0x3E80"
+confidence = "high"
+evidence = "func_8001EB10 and the timer case of func_8001ED68"
+
+[[type.field]]
+offset = 0x4C
+name = "next_delta"
+c_name = "next_delay"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the delay of the event that follows the current one; what the handler returns"
+confidence = "high"
+evidence = "func_8001ED68"
+
+[[type.field]]
+offset = 0x50
+name = "time"
+c_name = "time"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the player's clock in microseconds: the sum of the delays the handler has returned"
+confidence = "high"
+evidence = "func_8001ED68 adds the delay; func_8001EE34 reads it for the end of an envelope step"
+
+[[type]]
+name = "PlayerConfig"
+module = "bt_audio::engine::sndplayer"
+kind = "struct"
+size = 0x14
+origin = ["src/core1/1E36640.c:TTCfgI"]
+source = "decomp"
+confidence = "high"
+summary = "What func_8001EB10 is given: the number of sound states (0x32 in the game), of queue items (0x100), the voice limit (0x18), the audio heap, and the number of volume groups (0x40). The port has no heap pointer (D-20). TTCfgI types the voice limit as a pointer; the game stores an integer."
+
+[[type]]
+name = "SoundDefinition"
+module = "bt_audio::engine::sndplayer"
+kind = "struct"
+size = 0xD8
+origin = ["src/core1/1E36640.c:TTPrmA"]
+aliases = [
+  "src/core1/1E36640.c:TTPrmSub", "src/core1/1E36640.c:TTPrmSubB",
+  "src/core1/1E36640.c:TTPrmB2", "src/core1/1E36640.c:TTWaveP", "src/core1/1E36640.c:TTWaveC",
+]
+aliases_note = "The sound player's views of a wave record (the catalogue's WaveRecord, bt_assets::sound, which keeps the bytes). SoundDefinition is the parsed form of the fields the sound player reads; func_8001EE34 reads them through raw offsets."
+source = "decomp"
+confidence = "medium"
+summary = "A sound effect's definition, read from its wave record: libultra's envelope (+0x0), key map (+0x10) and sound (the wave table at +0x18, pan and volume at +0xD4) in one record, with the key map's velocity and key ranges used by Rare for the link to the next sound, a delay, the volume group and flags."
+
+[[type.field]]
+offset = 0x0
+name = "attack_time"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds of the attack"
+confidence = "high"
+evidence = "the play case of func_8001EE34"
+
+[[type.field]]
+offset = 0x4
+name = "decay_time"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds of the decay; -1 for a sustained sound"
+confidence = "high"
+evidence = "func_8002039C tests it against -1; the cases 0x1 and 0x40 of func_8001EE34"
+
+[[type.field]]
+offset = 0x8
+name = "release_time"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "microseconds of the release"
+confidence = "high"
+evidence = "the stop case of func_8001EE34"
+
+[[type.field]]
+offset = 0xC
+name = "attack_volume"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's volume at the end of the attack, of 127"
+confidence = "high"
+evidence = "the play case of func_8001EE34"
+
+[[type.field]]
+offset = 0xD
+name = "decay_volume"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the envelope's volume at the end of the decay"
+confidence = "high"
+evidence = "the case 0x40 of func_8001EE34"
+
+[[type.field]]
+offset = 0x10
+name = "next_id"
+c_name = "next_id_lo"
+c_type = "u8"
+rust_type = "i16"
+meaning = "the id of the next sound of the chain, 0 for none; the two top bits of +0x12 are its bits 8 and 9"
+confidence = "high"
+evidence = "func_80020790"
+
+[[type.field]]
+offset = 0x11
+name = "start_delay"
+c_name = "duration"
+c_type = "u8"
+rust_type = "u8"
+meaning = "ticks of 33,333 microseconds before the sound's play event; for the sound that restarts its chain, the ticks until the chain starts again"
+confidence = "medium"
+evidence = "func_80020790"
+
+[[type.field]]
+offset = 0x12
+name = "group"
+c_name = "unk2"
+seen_as = ["src/core1/1E36640.c:TTWaveC.unk12"]
+c_type = "u8"
+rust_type = "u8"
+meaning = "the volume group in the low five bits; the two top bits extend next_id"
+confidence = "high"
+evidence = "the volume expression of func_8001EE34, func_80020CA0, func_80020790"
+
+[[type.field]]
+offset = 0x13
+name = "flags"
+c_name = "unk3"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the high four bits are the flags a state starts with (0x10 the chain restarts, 0x20 pitch slide); the low four the effect mix in steps of 8"
+confidence = "medium"
+evidence = "func_8002039C and the effect mix expression of func_8001EE34"
+
+[[type.field]]
+offset = 0x14
+name = "key"
+c_name = "unk4"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the key the sound plays at; 60 is the sample's own pitch"
+confidence = "high"
+evidence = "func_8002039C: key * 100 - 6000 cents"
+
+[[type.field]]
+offset = 0x15
+name = "detune"
+c_name = "unk5"
+seen_as = ["src/core1/1E36640.c:TTWaveP.unk15"]
+c_type = "s8"
+rust_type = "i8"
+meaning = "cents on top of the key, or the step of a pitch slide"
+confidence = "high"
+evidence = "func_8002039C, func_80020128"
+
+[[type.field]]
+offset = 0xD4
+name = "pan"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the pan of the sample"
+confidence = "high"
+evidence = "the pan expression of func_8001EE34"
+
+[[type.field]]
+offset = 0xD5
+name = "volume"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the volume of the sample, of 127"
+confidence = "high"
+evidence = "the volume expression of func_8001EE34"
+
+[[type]]
+name = "SoundId"
+module = "bt_audio::engine::sndplayer"
+kind = "handle"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A sound state of the sound player's pool, by its index. The original's value is the address of the state; the game keeps it as the handle of a sound it started."
+
+[[type]]
+name = "HandleId"
+module = "bt_audio::engine::sndplayer"
+kind = "handle"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A variable of the game that holds a sound: the original's `TTSnd **` that func_80020790 is given, stores in the sound state, and writes through when the sound ends or its chain restarts. The owner of the variables reads and writes them through the trait SoundHandles."
+
+[[type]]
+name = "VoiceId"
+module = "bt_audio::engine"
+kind = "handle"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A voice of a synthesizer client: the client (ClientId, what the synthesizer returns when a player registers) and the index of the sound or note state that embeds the voice record in the original. The original passes the address of the record (libultra's ALVoice)."
+
+[[type]]
+name = "VoiceConfig"
+module = "bt_audio::engine"
+kind = "struct"
+size = 0x6
+origin = ["src/core1/1E36640.c:VConfig"]
+aliases = ["src/core1/1E3DEF0.c:TTParamsB"]
+aliases_note = "The caller's and the callee's view of the argument of func_800268D0 (libultra's ALVoiceConfig)."
+source = "decomp"
+confidence = "high"
+summary = "What a player asks for when it allocates a voice: the priority, the effect bus and the unity-pitch flag."
+
+[[type.field]]
+offset = 0x0
+name = "priority"
+c_name = "unk0"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the priority; a voice of the same or a lower priority may be stolen for it"
+confidence = "high"
+evidence = "func_800268D0 stores it in the voice and passes it to func_80026AA4"
+
+[[type.field]]
+offset = 0x2
+name = "fx_bus"
+c_name = "unk2"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the effect bus of the voice"
+confidence = "medium"
+evidence = "func_800268D0 stores it at +0x18 of the voice record (libultra's fxBus)"
+
+[[type.field]]
+offset = 0x4
+name = "unity_pitch"
+c_name = "unk4"
+c_type = "s8"
+rust_type = "u8"
+meaning = "libultra's unityPitch flag; the sound player passes 0"
+confidence = "medium"
+evidence = "func_800268D0 stores it at +0x1A of the voice record"

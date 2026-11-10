@@ -1,0 +1,1008 @@
+# Harness specification for bt_audio::engine::sndplayer (docs/VERIFICATION.md §4).
+#
+# Covers the 20 functions of core1/1E36640.c that are the sound player:
+# func_8001EB10 .. func_80020CA0. The two others (func_80020D80, func_80020DEC,
+# which create and delete the synthesizer) belong to bt_platform::audio_backend.
+# Ranges and special values come from the decompiled C and its callers
+# (R-7.3); no ROM data is written here (R-1.1).
+#
+# How the state is set up. The player is the 0x54-byte struct D_8007E9C0, which
+# the game reaches through the pointer D_800411DC; that pointer is initialised
+# data and stays as the build has it. The lists of sound states are three
+# pointers at D_800411D0 (playing head, playing tail, free head), the voice
+# count is D_800411E0, the synthesizer is the pointer D_800411F4 (only its word
+# at +0x3C is read: the number of effect buses) and the group volumes are a
+# table behind the pointer D_8007EA24. A sound state is 0x48 bytes; its
+# definition is a pointer to a wave record in the wave cache of
+# core2/1EC2350.c (bt_assets::sound), so the cache block, its two tables, the
+# cartridge offset of the wave records and the frame counter are state words
+# too, as in bt_assets/sound.toml. A definition is written here as the address
+# of a cache slot (a plain word, because the cache lies at a fixed address).
+#
+# Two tiers of cases:
+#  - The cases of this file, from the generator of the harness. It builds an
+#    object for every pointer field, so its lists are short chains of separate
+#    objects whose `prev` pointers are null and whose head and tail are not
+#    related. That is not what the game has, but the functions follow the
+#    pointers they are given and the port keeps the links as indices, so both
+#    sides do the same. The definitions are the slots 47, 48 and 49 (or null),
+#    whose records have sane ranges below; every lookup hits one of the three
+#    (no ROM read).
+#  - The cases the oracle test builds on top (`port_tests/tests/
+#    audio_sndplayer.rs`, "worlds"): a player as the game can have it. Lists
+#    with every link right, sounds in every phase with fitting flags, chains,
+#    a queue with events of every kind in any order, handles that follow
+#    sounds, the instrument table of the developer's ROM with real and
+#    synthetic definitions, and lookups that miss and read the ROM.
+#
+# What a case cannot have: the bytes of an event that the original leaves
+# uninitialised (two padding halfwords, a padding word, and the data word of
+# an event that carries none) are whatever its stack held. A function called
+# straight from the harness has a zeroed stack there, and the port writes
+# zero; the layouts keep those bytes zero in the inputs. Events posted from a
+# nested call (the handler called by func_8001ED68, a pitch slide or a chain
+# restart posted by the handler) carry stale stack bytes instead; the oracle
+# test compares such cases a second time with exactly those bytes masked, and
+# counts them apart (see the report).
+
+module = "bt_audio::engine::sndplayer"
+tu = "core1/1E36640.c"
+# Reads and writes a defined state and has no hardware of its own: snapshot
+# (R-6.5), confirmed. The auto-suggested kind was already snapshot.
+verification = "snapshot"
+# Callee boundary (R-7.4).
+#  - Run for real, by `allow`: the event queue (func_800263C0, func_8002645C,
+#    func_80026500 of core1/1E3DEF0.c, with bcopy, allowed as its sized symbol
+#    _bcopy), the list insert and remove (func_80020E40, func_80020E74), the
+#    cents helper (func_80027170), the wave cache (func_800E9320 and what it
+#    calls, func_800E9070, func_800E90A4, with the frame counter func_8001211C
+#    and rare_memcpy), and the audio heap's allocation (func_80020EE4), which
+#    cannot be a stub: the function under test writes into the blocks it
+#    returns. The adapter lays the three blocks out as the bump allocator does.
+#  - Stubs at the interface to the synthesizer (bt_platform::audio_backend):
+#    func_800267F0 (add a player), func_800268D0 (allocate a voice),
+#    func_80026CB0 (start), func_80026BE0 (volume), func_80026DE0 (pan),
+#    func_80026E90 (pitch), func_80026F40 (effect mix), func_80026FF0 (stop),
+#    func_80027090 (free). The port calls its `Synthesizer` trait, and the
+#    adapter records the calls. A stub logs at most its first four arguments:
+#    of func_80026CB0 the voice, the wave table, the pitch and the volume are
+#    compared; the pan, the effect mix, three constant zeros and the attack
+#    time are on the stack and are not (the report lists this as a limit). The
+#    config of func_800268D0 is a pointer to the stack and is not logged.
+#  - Stub of the OS: osSetIntMask (bt_platform::os). The port has no masking;
+#    the adapter reports the calls where the original makes them.
+#  - func_800E8E70, the ROM read of the wave cache, is a ROM-DMA stub (I9).
+callees = "tu"
+# 800 cases per entry instead of 500: the state has many independent fields
+# (three sound chains, six queue items, three definitions).
+cases = 800
+
+# ---- the wave cache (bt_assets::sound) ----
+
+# The cache block D_8012D690 (see bt_assets/sound.toml for the whole layout).
+# Here the three slots that the generated sound states name get definitions
+# with sane ranges: envelope times of 0 to 3000 microseconds (0 and -1, the
+# mark of a sustained sound, are special), volumes up to 127, a link to sound
+# 0 to 3 (so that a chain stays inside the 940 entries of the lookup table),
+# a start delay of 0 to 3 ticks, the group in the low five bits of +0x12 (the
+# two top bits, which extend the link, stay clear), and a key around 60. The
+# flags and effect mix at +0x13, the detune at +0x15 and the pan at +0xD4 are
+# any byte.
+[[layout]]
+name = "CacheBlock"
+size = 0x4ED0
+fields = [
+  { offset = 0x0, type = "u8[79]", name = "refcount", range = [0.0, 3.0], special = [0, 255] },
+  { offset = 0x50, type = "i32[79]", name = "last_used", range = [0.0, 600.0], special = [0, 1] },
+  { offset = 0x190, type = "i16[79]", name = "slot_instrument", range = [0.0, 119.0], special = [-1] },
+  { offset = 0x230, type = "i16[79]", name = "slot_wave", range = [0.0, 39.0], special = [0] },
+  # The wave record of slot 47, as a sound definition.
+  { offset = 0x2b50, type = "i32", name = "slot47.attack_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2b54, type = "i32", name = "slot47.decay_time", range = [0.0, 3000.0], special = [-1, 0, 1] },
+  { offset = 0x2b58, type = "i32", name = "slot47.release_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2b5c, type = "u8", name = "slot47.attack_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x2b5d, type = "u8", name = "slot47.decay_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x2b60, type = "u8", name = "slot47.next_id_low", range = [0.0, 3.0], special = [0] },
+  { offset = 0x2b61, type = "u8", name = "slot47.start_delay", range = [0.0, 3.0], special = [0, 255] },
+  { offset = 0x2b62, type = "u8", name = "slot47.group", range = [0.0, 31.0], special = [0, 31] },
+  { offset = 0x2b64, type = "u8", name = "slot47.key", range = [36.0, 84.0], special = [60, 0, 255] },
+  { offset = 0x2c25, type = "u8", name = "slot47.volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  # The wave record of slot 48, as a sound definition.
+  { offset = 0x2c28, type = "i32", name = "slot48.attack_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2c2c, type = "i32", name = "slot48.decay_time", range = [0.0, 3000.0], special = [-1, 0, 1] },
+  { offset = 0x2c30, type = "i32", name = "slot48.release_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2c34, type = "u8", name = "slot48.attack_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x2c35, type = "u8", name = "slot48.decay_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x2c38, type = "u8", name = "slot48.next_id_low", range = [0.0, 3.0], special = [0] },
+  { offset = 0x2c39, type = "u8", name = "slot48.start_delay", range = [0.0, 3.0], special = [0, 255] },
+  { offset = 0x2c3a, type = "u8", name = "slot48.group", range = [0.0, 31.0], special = [0, 31] },
+  { offset = 0x2c3c, type = "u8", name = "slot48.key", range = [36.0, 84.0], special = [60, 0, 255] },
+  { offset = 0x2cfd, type = "u8", name = "slot48.volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  # The wave record of slot 49, as a sound definition.
+  { offset = 0x2d00, type = "i32", name = "slot49.attack_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2d04, type = "i32", name = "slot49.decay_time", range = [0.0, 3000.0], special = [-1, 0, 1] },
+  { offset = 0x2d08, type = "i32", name = "slot49.release_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2d0c, type = "u8", name = "slot49.attack_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x2d0d, type = "u8", name = "slot49.decay_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x2d10, type = "u8", name = "slot49.next_id_low", range = [0.0, 3.0], special = [0] },
+  { offset = 0x2d11, type = "u8", name = "slot49.start_delay", range = [0.0, 3.0], special = [0, 255] },
+  { offset = 0x2d12, type = "u8", name = "slot49.group", range = [0.0, 31.0], special = [0, 31] },
+  { offset = 0x2d14, type = "u8", name = "slot49.key", range = [36.0, 84.0], special = [60, 0, 255] },
+  { offset = 0x2dd5, type = "u8", name = "slot49.volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x4650, type = "i16", name = "instrument_count", range = [0.0, 120.0] },
+  { offset = 0x4EC8, type = "i32[2]", name = "used_count", range = [0.0, 50.0], special = [0, 31, 32, 46, 47] },
+]
+
+# The first-wave table D_80132560. Small values, so that the key of a lookup
+# (the first wave of instrument 0 plus the sound's number) stays in the table.
+[[layout]]
+name = "FirstWaveTable"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u16[120]", name = "first_wave", range = [0.0, 900.0], special = [0, 900] },
+]
+
+# The lookup table D_80132650: every wave is cached in one of the three slots
+# with a definition (a miss would read the ROM at an offset the case draws;
+# the oracle test's worlds have misses on the real table).
+[[layout]]
+name = "WaveSlotMap"
+size = 0x758
+fields = [
+  { offset = 0x0, type = "u8[1880]", name = "slot_of", range = [47.0, 49.0] },
+]
+
+# ---- sound states ----
+
+# A caller's variable that follows a sound (the `out` of func_80020790).
+[[layout]]
+name = "OwnerCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "sound" },
+]
+
+# A sound state, 0x48 bytes: next, prev, the definition, the voice record
+# (+0xC, 0x1C bytes of the synthesizer's; random here, and only its effect bus
+# at +0x24 is ever written), the two pitch factors, the caller's variable, the
+# tries left, the volume, the envelope's volume and end time, priority, pan,
+# effect mix, effect bus, flags and phase. The pitch factors are 0.25 to 4,
+# with 0 as a special value of the caller's factor: dividing an envelope time
+# by it stops the console (a float-to-int trap), which the port must
+# reproduce as a panic. Flags, priority, pan and effect mix are any byte. The
+# three layouts are the three positions of a chain; each names its own slot.
+# The last of a chain has no definition one time in four (a state that was
+# never used): the handler stops there, and the functions that read or
+# release a definition are undefined for it (a pointer computed from null).
+[[layout]]
+name = "SndLast"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  # The definition: the address of cache slot 49 (D_8012D690 + 0x3A8 + 49 * 0xD8), or null.
+  { offset = 0x8, type = "u32", name = "definition", range = [2148729744.0, 2148729744.0], special = [0] },
+  { offset = 0x28, type = "f32", name = "base_pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0, 0.0] },
+  { offset = 0x30, type = "ptr", name = "owner" },
+  { offset = 0x34, type = "i32", name = "retries", range = [-1.0, 3.0], special = [0, 2] },
+  { offset = 0x38, type = "i16", name = "volume", special = [32767, 0, -1] },
+  { offset = 0x3A, type = "i16", name = "envelope_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x3C, type = "i32", name = "envelope_end", range = [0.0, 40000.0], special = [0] },
+  { offset = 0x43, type = "u8", name = "fx_bus", range = [0.0, 3.0] },
+  { offset = 0x45, type = "u8", name = "phase", range = [0.0, 5.0], special = [1, 4, 5] },
+]
+
+[[layout]]
+name = "SndMiddle"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "SndLast" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  # The definition: the address of cache slot 48 (D_8012D690 + 0x3A8 + 48 * 0xD8).
+  { offset = 0x8, type = "u32", name = "definition", range = [2148729528.0, 2148729528.0] },
+  { offset = 0x28, type = "f32", name = "base_pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0, 0.0] },
+  { offset = 0x30, type = "ptr", name = "owner" },
+  { offset = 0x34, type = "i32", name = "retries", range = [-1.0, 3.0], special = [0, 2] },
+  { offset = 0x38, type = "i16", name = "volume", special = [32767, 0, -1] },
+  { offset = 0x3A, type = "i16", name = "envelope_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x3C, type = "i32", name = "envelope_end", range = [0.0, 40000.0], special = [0] },
+  { offset = 0x43, type = "u8", name = "fx_bus", range = [0.0, 3.0] },
+  { offset = 0x45, type = "u8", name = "phase", range = [0.0, 5.0], special = [1, 4, 5] },
+]
+
+[[layout]]
+name = "SndFirst"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "SndMiddle" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  # The definition: the address of cache slot 47 (D_8012D690 + 0x3A8 + 47 * 0xD8).
+  { offset = 0x8, type = "u32", name = "definition", range = [2148729312.0, 2148729312.0] },
+  { offset = 0x28, type = "f32", name = "base_pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0, 0.0] },
+  { offset = 0x30, type = "ptr", name = "owner", points_to = "OwnerCell" },
+  { offset = 0x34, type = "i32", name = "retries", range = [-1.0, 3.0], special = [0, 2] },
+  { offset = 0x38, type = "i16", name = "volume", special = [32767, 0, -1] },
+  { offset = 0x3A, type = "i16", name = "envelope_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x3C, type = "i32", name = "envelope_end", range = [0.0, 40000.0], special = [0] },
+  { offset = 0x43, type = "u8", name = "fx_bus", range = [0.0, 3.0] },
+  { offset = 0x45, type = "u8", name = "phase", range = [0.0, 5.0], special = [1, 4, 5] },
+]
+
+# The oldest playing sounds: the walk of the voice steal goes backwards from
+# the tail.
+[[layout]]
+name = "SndBeforeTail"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev", points_to = "SndLast" },
+  # The definition: the address of cache slot 48 (D_8012D690 + 0x3A8 + 48 * 0xD8).
+  { offset = 0x8, type = "u32", name = "definition", range = [2148729528.0, 2148729528.0] },
+  { offset = 0x28, type = "f32", name = "base_pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0, 0.0] },
+  { offset = 0x30, type = "ptr", name = "owner" },
+  { offset = 0x34, type = "i32", name = "retries", range = [-1.0, 3.0], special = [0, 2] },
+  { offset = 0x38, type = "i16", name = "volume", special = [32767, 0, -1] },
+  { offset = 0x3A, type = "i16", name = "envelope_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x3C, type = "i32", name = "envelope_end", range = [0.0, 40000.0], special = [0] },
+  { offset = 0x43, type = "u8", name = "fx_bus", range = [0.0, 3.0] },
+  { offset = 0x45, type = "u8", name = "phase", range = [0.0, 5.0], special = [1, 4, 5] },
+]
+
+[[layout]]
+name = "SndTail"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev", points_to = "SndBeforeTail" },
+  # The definition: the address of cache slot 47 (D_8012D690 + 0x3A8 + 47 * 0xD8).
+  { offset = 0x8, type = "u32", name = "definition", range = [2148729312.0, 2148729312.0] },
+  { offset = 0x28, type = "f32", name = "base_pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0, 0.0] },
+  { offset = 0x30, type = "ptr", name = "owner" },
+  { offset = 0x34, type = "i32", name = "retries", range = [-1.0, 3.0], special = [0, 2] },
+  { offset = 0x38, type = "i16", name = "volume", special = [32767, 0, -1] },
+  { offset = 0x3A, type = "i16", name = "envelope_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x3C, type = "i32", name = "envelope_end", range = [0.0, 40000.0], special = [0] },
+  { offset = 0x43, type = "u8", name = "fx_bus", range = [0.0, 3.0] },
+  { offset = 0x45, type = "u8", name = "phase", range = [0.0, 5.0], special = [1, 4, 5] },
+]
+
+# The first free state. In the game it has no predecessor; here it has one, so
+# that the unlinking of func_8002039C has something to write.
+[[layout]]
+name = "SndFreeHead"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "SndMiddle" },
+  { offset = 0x4, type = "ptr", name = "prev", points_to = "SndLast" },
+  # The definition: the address of cache slot 47 (D_8012D690 + 0x3A8 + 47 * 0xD8).
+  { offset = 0x8, type = "u32", name = "definition", range = [2148729312.0, 2148729312.0] },
+  { offset = 0x28, type = "f32", name = "base_pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x2C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0, 0.0] },
+  { offset = 0x30, type = "ptr", name = "owner" },
+  { offset = 0x34, type = "i32", name = "retries", range = [-1.0, 3.0], special = [0, 2] },
+  { offset = 0x38, type = "i16", name = "volume", special = [32767, 0, -1] },
+  { offset = 0x3A, type = "i16", name = "envelope_volume", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x3C, type = "i32", name = "envelope_end", range = [0.0, 40000.0], special = [0] },
+  { offset = 0x43, type = "u8", name = "fx_bus", range = [0.0, 3.0] },
+  { offset = 0x45, type = "u8", name = "phase", range = [0.0, 5.0], special = [1, 4, 5] },
+]
+
+# ---- the event queue ----
+
+# A queue item, 0x1C bytes: next, prev, the delay, and the 16 bytes of the
+# event (kind, padding, sound, data, padding). The delay of the first posted
+# item is at least 1: with the null `prev` pointers of a generated list the
+# head keeps pointing at an item after it was taken, and a first item without
+# a delay would be taken for ever by func_8001ED68 (on both sides). The event
+# of the first posted item names a sound of its own.
+[[layout]]
+name = "ItemLast"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40.0], special = [1, 2147483647] },
+  # The kinds are single bits (1 play, 2 decay end, 4 pan, 8 volume, 0x10
+  # pitch, 0x20 timer, 0x40 attack end, 0x80 release end, 0x100 effect mix,
+  # 0x200 chain restart, 0x400 stop, 0x800 group volume, 0x1000 stop
+  # sustained, 0x2000 effect bus); 3 and 5 to 7 are codes the handler ignores.
+  { offset = 0xC, type = "u16", name = "event.kind", range = [1.0, 8.0], special = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 65535] },
+  { offset = 0xE, type = "u16", name = "event.padding", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "event.sound" },
+  # The data word. A pitch event reads it as a float, and a float that is
+  # not normal stops the console in the multiplication (an unimplemented
+  # operation), where the port goes on; the game passes pitch factors. So
+  # every value is the bit pattern of a float between 0.5 and 2 (or zero),
+  # chosen so that the low bytes, which the other kinds read, vary: sound
+  # ids and buses 0 to 3, pans 0x40 and 0x7F, the volume 0x7FFF.
+  { offset = 0x14, type = "u32", name = "event.data", range = [1065353216.0, 1065353219.0], special = [0, 1065353216, 1056964611, 1073741888, 1065353343, 1065385983] },
+  { offset = 0x18, type = "u32", name = "event.padding2", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ItemMiddle"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "ItemLast" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40.0], special = [1, 2147483647] },
+  # The kinds are single bits (1 play, 2 decay end, 4 pan, 8 volume, 0x10
+  # pitch, 0x20 timer, 0x40 attack end, 0x80 release end, 0x100 effect mix,
+  # 0x200 chain restart, 0x400 stop, 0x800 group volume, 0x1000 stop
+  # sustained, 0x2000 effect bus); 3 and 5 to 7 are codes the handler ignores.
+  { offset = 0xC, type = "u16", name = "event.kind", range = [1.0, 8.0], special = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 65535] },
+  { offset = 0xE, type = "u16", name = "event.padding", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "event.sound" },
+  # The data word. A pitch event reads it as a float, and a float that is
+  # not normal stops the console in the multiplication (an unimplemented
+  # operation), where the port goes on; the game passes pitch factors. So
+  # every value is the bit pattern of a float between 0.5 and 2 (or zero),
+  # chosen so that the low bytes, which the other kinds read, vary: sound
+  # ids and buses 0 to 3, pans 0x40 and 0x7F, the volume 0x7FFF.
+  { offset = 0x14, type = "u32", name = "event.data", range = [1065353216.0, 1065353219.0], special = [0, 1065353216, 1056964611, 1073741888, 1065353343, 1065385983] },
+  { offset = 0x18, type = "u32", name = "event.padding2", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ItemFree"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "ItemMiddle" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40.0], special = [1, 2147483647] },
+  # The kinds are single bits (1 play, 2 decay end, 4 pan, 8 volume, 0x10
+  # pitch, 0x20 timer, 0x40 attack end, 0x80 release end, 0x100 effect mix,
+  # 0x200 chain restart, 0x400 stop, 0x800 group volume, 0x1000 stop
+  # sustained, 0x2000 effect bus); 3 and 5 to 7 are codes the handler ignores.
+  { offset = 0xC, type = "u16", name = "event.kind", range = [1.0, 8.0], special = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 65535] },
+  { offset = 0xE, type = "u16", name = "event.padding", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "event.sound" },
+  # The data word. A pitch event reads it as a float, and a float that is
+  # not normal stops the console in the multiplication (an unimplemented
+  # operation), where the port goes on; the game passes pitch factors. So
+  # every value is the bit pattern of a float between 0.5 and 2 (or zero),
+  # chosen so that the low bytes, which the other kinds read, vary: sound
+  # ids and buses 0 to 3, pans 0x40 and 0x7F, the volume 0x7FFF.
+  { offset = 0x14, type = "u32", name = "event.data", range = [1065353216.0, 1065353219.0], special = [0, 1065353216, 1056964611, 1073741888, 1065353343, 1065385983] },
+  { offset = 0x18, type = "u32", name = "event.padding2", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ItemPosted"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "ItemMiddle" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [1.0, 40.0], special = [1, 2147483647] },
+  # The kinds are single bits (1 play, 2 decay end, 4 pan, 8 volume, 0x10
+  # pitch, 0x20 timer, 0x40 attack end, 0x80 release end, 0x100 effect mix,
+  # 0x200 chain restart, 0x400 stop, 0x800 group volume, 0x1000 stop
+  # sustained, 0x2000 effect bus); 3 and 5 to 7 are codes the handler ignores.
+  { offset = 0xC, type = "u16", name = "event.kind", range = [1.0, 8.0], special = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 65535] },
+  { offset = 0xE, type = "u16", name = "event.padding", range = [0.0, 0.0] },
+  { offset = 0x10, type = "ptr", name = "event.sound", points_to = "SndLast" },
+  # The data word. A pitch event reads it as a float, and a float that is
+  # not normal stops the console in the multiplication (an unimplemented
+  # operation), where the port goes on; the game passes pitch factors. So
+  # every value is the bit pattern of a float between 0.5 and 2 (or zero),
+  # chosen so that the low bytes, which the other kinds read, vary: sound
+  # ids and buses 0 to 3, pans 0x40 and 0x7F, the volume 0x7FFF.
+  { offset = 0x14, type = "u32", name = "event.data", range = [1065353216.0, 1065353219.0], special = [0, 1065353216, 1056964611, 1073741888, 1065353343, 1065385983] },
+  { offset = 0x18, type = "u32", name = "event.padding2", range = [0.0, 0.0] },
+]
+
+# ---- the player and the globals ----
+
+# The player, D_8007E9C0: the client node of the synthesizer (+0x0 next, +0x4
+# the player, +0x8 its handler), the queue (+0x14: free head, posted head,
+# counter), the current event (+0x28), the state allocated last (+0x3C), the
+# pool (+0x40), the voice limit (+0x44), the timer interval (+0x48, 0x3E80 in
+# the game; always positive, a timer without a delay would never let
+# func_8001ED68 return), the delay of the next event (+0x4C) and the clock
+# (+0x50).
+[[layout]]
+name = "Player"
+size = 0x54
+fields = [
+  { offset = 0x0, type = "ptr", name = "client.next" },
+  { offset = 0x4, type = "ptr", name = "client.player" },
+  { offset = 0x14, type = "ptr", name = "queue.free.next", points_to = "ItemFree" },
+  { offset = 0x18, type = "ptr", name = "queue.free.prev" },
+  { offset = 0x1C, type = "ptr", name = "queue.posted.next", points_to = "ItemPosted" },
+  { offset = 0x20, type = "ptr", name = "queue.posted.prev" },
+  { offset = 0x28, type = "u16", name = "current.kind", range = [1.0, 8.0], special = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192] },
+  { offset = 0x2A, type = "u16", name = "current.padding", range = [0.0, 0.0] },
+  { offset = 0x2C, type = "ptr", name = "current.sound", points_to = "SndFirst" },
+  { offset = 0x30, type = "u32", name = "current.data", range = [1065353216.0, 1065353219.0], special = [0, 1065353216, 1056964611, 1073741888, 1065353343, 1065385983] },
+  { offset = 0x34, type = "u32", name = "current.padding2", range = [0.0, 0.0] },
+  { offset = 0x3C, type = "ptr", name = "last_allocated" },
+  { offset = 0x40, type = "ptr", name = "states" },
+  { offset = 0x44, type = "i32", name = "max_voices", range = [0.0, 4.0], special = [24] },
+  { offset = 0x48, type = "i32", name = "update_interval", range = [1.0, 20000.0], special = [16000] },
+  { offset = 0x50, type = "i32", name = "time", range = [0.0, 40000.0], special = [0] },
+]
+
+# D_800411D0, D_800411D4, D_800411D8: the newest and the oldest playing sound
+# and the first free one. The chain from the head has three states and the
+# chain back from the tail two, so that the counts of func_80020298 differ.
+[[layout]]
+name = "Lists"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "playing_head", points_to = "SndFirst" },
+  { offset = 0x4, type = "ptr", name = "playing_tail", points_to = "SndBeforeTail" },
+  { offset = 0x8, type = "ptr", name = "free_head", points_to = "SndFreeHead" },
+]
+
+# The synthesizer behind D_800411F4: only the number of effect buses at +0x3C
+# is read (the port asks its Synthesizer trait).
+[[layout]]
+name = "Synth"
+size = 0x40
+fields = [
+  { offset = 0x3C, type = "i32", name = "fx_bus_count", range = [0.0, 3.0], special = [2] },
+]
+
+[[layout]]
+name = "SynthPointer"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "synth", points_to = "Synth" },
+]
+
+# The group volumes behind D_8007EA24: 32 halfwords (the low five bits of a
+# definition's group byte index them), 0 to 0x7FFF; func_80020CA0 may store
+# any halfword, which reads as negative above that.
+[[layout]]
+name = "GroupVolumes"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "i16[32]", name = "volume", range = [0.0, 32767.0], special = [32767, 0, -1] },
+]
+
+[[layout]]
+name = "GroupPointer"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "table", points_to = "GroupVolumes" },
+]
+
+# ---- func_8001EB10: the config and the audio heap ----
+
+# The area the heap hands out, 0x300 bytes of zeros (the game clears its audio
+# heap at boot). The function stores pointers at offsets that depend on the
+# counts, so every word is a pointer field: the harness then reads each one
+# back as a reference if it is an address inside an object of the case, and as
+# the plain word otherwise.
+[[layout]]
+name = "HeapArea"
+size = 0x300
+fields = [
+  { offset = 0x000, type = "ptr" }, { offset = 0x004, type = "ptr" }, { offset = 0x008, type = "ptr" }, { offset = 0x00c, type = "ptr" },
+  { offset = 0x010, type = "ptr" }, { offset = 0x014, type = "ptr" }, { offset = 0x018, type = "ptr" }, { offset = 0x01c, type = "ptr" },
+  { offset = 0x020, type = "ptr" }, { offset = 0x024, type = "ptr" }, { offset = 0x028, type = "ptr" }, { offset = 0x02c, type = "ptr" },
+  { offset = 0x030, type = "ptr" }, { offset = 0x034, type = "ptr" }, { offset = 0x038, type = "ptr" }, { offset = 0x03c, type = "ptr" },
+  { offset = 0x040, type = "ptr" }, { offset = 0x044, type = "ptr" }, { offset = 0x048, type = "ptr" }, { offset = 0x04c, type = "ptr" },
+  { offset = 0x050, type = "ptr" }, { offset = 0x054, type = "ptr" }, { offset = 0x058, type = "ptr" }, { offset = 0x05c, type = "ptr" },
+  { offset = 0x060, type = "ptr" }, { offset = 0x064, type = "ptr" }, { offset = 0x068, type = "ptr" }, { offset = 0x06c, type = "ptr" },
+  { offset = 0x070, type = "ptr" }, { offset = 0x074, type = "ptr" }, { offset = 0x078, type = "ptr" }, { offset = 0x07c, type = "ptr" },
+  { offset = 0x080, type = "ptr" }, { offset = 0x084, type = "ptr" }, { offset = 0x088, type = "ptr" }, { offset = 0x08c, type = "ptr" },
+  { offset = 0x090, type = "ptr" }, { offset = 0x094, type = "ptr" }, { offset = 0x098, type = "ptr" }, { offset = 0x09c, type = "ptr" },
+  { offset = 0x0a0, type = "ptr" }, { offset = 0x0a4, type = "ptr" }, { offset = 0x0a8, type = "ptr" }, { offset = 0x0ac, type = "ptr" },
+  { offset = 0x0b0, type = "ptr" }, { offset = 0x0b4, type = "ptr" }, { offset = 0x0b8, type = "ptr" }, { offset = 0x0bc, type = "ptr" },
+  { offset = 0x0c0, type = "ptr" }, { offset = 0x0c4, type = "ptr" }, { offset = 0x0c8, type = "ptr" }, { offset = 0x0cc, type = "ptr" },
+  { offset = 0x0d0, type = "ptr" }, { offset = 0x0d4, type = "ptr" }, { offset = 0x0d8, type = "ptr" }, { offset = 0x0dc, type = "ptr" },
+  { offset = 0x0e0, type = "ptr" }, { offset = 0x0e4, type = "ptr" }, { offset = 0x0e8, type = "ptr" }, { offset = 0x0ec, type = "ptr" },
+  { offset = 0x0f0, type = "ptr" }, { offset = 0x0f4, type = "ptr" }, { offset = 0x0f8, type = "ptr" }, { offset = 0x0fc, type = "ptr" },
+  { offset = 0x100, type = "ptr" }, { offset = 0x104, type = "ptr" }, { offset = 0x108, type = "ptr" }, { offset = 0x10c, type = "ptr" },
+  { offset = 0x110, type = "ptr" }, { offset = 0x114, type = "ptr" }, { offset = 0x118, type = "ptr" }, { offset = 0x11c, type = "ptr" },
+  { offset = 0x120, type = "ptr" }, { offset = 0x124, type = "ptr" }, { offset = 0x128, type = "ptr" }, { offset = 0x12c, type = "ptr" },
+  { offset = 0x130, type = "ptr" }, { offset = 0x134, type = "ptr" }, { offset = 0x138, type = "ptr" }, { offset = 0x13c, type = "ptr" },
+  { offset = 0x140, type = "ptr" }, { offset = 0x144, type = "ptr" }, { offset = 0x148, type = "ptr" }, { offset = 0x14c, type = "ptr" },
+  { offset = 0x150, type = "ptr" }, { offset = 0x154, type = "ptr" }, { offset = 0x158, type = "ptr" }, { offset = 0x15c, type = "ptr" },
+  { offset = 0x160, type = "ptr" }, { offset = 0x164, type = "ptr" }, { offset = 0x168, type = "ptr" }, { offset = 0x16c, type = "ptr" },
+  { offset = 0x170, type = "ptr" }, { offset = 0x174, type = "ptr" }, { offset = 0x178, type = "ptr" }, { offset = 0x17c, type = "ptr" },
+  { offset = 0x180, type = "ptr" }, { offset = 0x184, type = "ptr" }, { offset = 0x188, type = "ptr" }, { offset = 0x18c, type = "ptr" },
+  { offset = 0x190, type = "ptr" }, { offset = 0x194, type = "ptr" }, { offset = 0x198, type = "ptr" }, { offset = 0x19c, type = "ptr" },
+  { offset = 0x1a0, type = "ptr" }, { offset = 0x1a4, type = "ptr" }, { offset = 0x1a8, type = "ptr" }, { offset = 0x1ac, type = "ptr" },
+  { offset = 0x1b0, type = "ptr" }, { offset = 0x1b4, type = "ptr" }, { offset = 0x1b8, type = "ptr" }, { offset = 0x1bc, type = "ptr" },
+  { offset = 0x1c0, type = "ptr" }, { offset = 0x1c4, type = "ptr" }, { offset = 0x1c8, type = "ptr" }, { offset = 0x1cc, type = "ptr" },
+  { offset = 0x1d0, type = "ptr" }, { offset = 0x1d4, type = "ptr" }, { offset = 0x1d8, type = "ptr" }, { offset = 0x1dc, type = "ptr" },
+  { offset = 0x1e0, type = "ptr" }, { offset = 0x1e4, type = "ptr" }, { offset = 0x1e8, type = "ptr" }, { offset = 0x1ec, type = "ptr" },
+  { offset = 0x1f0, type = "ptr" }, { offset = 0x1f4, type = "ptr" }, { offset = 0x1f8, type = "ptr" }, { offset = 0x1fc, type = "ptr" },
+  { offset = 0x200, type = "ptr" }, { offset = 0x204, type = "ptr" }, { offset = 0x208, type = "ptr" }, { offset = 0x20c, type = "ptr" },
+  { offset = 0x210, type = "ptr" }, { offset = 0x214, type = "ptr" }, { offset = 0x218, type = "ptr" }, { offset = 0x21c, type = "ptr" },
+  { offset = 0x220, type = "ptr" }, { offset = 0x224, type = "ptr" }, { offset = 0x228, type = "ptr" }, { offset = 0x22c, type = "ptr" },
+  { offset = 0x230, type = "ptr" }, { offset = 0x234, type = "ptr" }, { offset = 0x238, type = "ptr" }, { offset = 0x23c, type = "ptr" },
+  { offset = 0x240, type = "ptr" }, { offset = 0x244, type = "ptr" }, { offset = 0x248, type = "ptr" }, { offset = 0x24c, type = "ptr" },
+  { offset = 0x250, type = "ptr" }, { offset = 0x254, type = "ptr" }, { offset = 0x258, type = "ptr" }, { offset = 0x25c, type = "ptr" },
+  { offset = 0x260, type = "ptr" }, { offset = 0x264, type = "ptr" }, { offset = 0x268, type = "ptr" }, { offset = 0x26c, type = "ptr" },
+  { offset = 0x270, type = "ptr" }, { offset = 0x274, type = "ptr" }, { offset = 0x278, type = "ptr" }, { offset = 0x27c, type = "ptr" },
+  { offset = 0x280, type = "ptr" }, { offset = 0x284, type = "ptr" }, { offset = 0x288, type = "ptr" }, { offset = 0x28c, type = "ptr" },
+  { offset = 0x290, type = "ptr" }, { offset = 0x294, type = "ptr" }, { offset = 0x298, type = "ptr" }, { offset = 0x29c, type = "ptr" },
+  { offset = 0x2a0, type = "ptr" }, { offset = 0x2a4, type = "ptr" }, { offset = 0x2a8, type = "ptr" }, { offset = 0x2ac, type = "ptr" },
+  { offset = 0x2b0, type = "ptr" }, { offset = 0x2b4, type = "ptr" }, { offset = 0x2b8, type = "ptr" }, { offset = 0x2bc, type = "ptr" },
+  { offset = 0x2c0, type = "ptr" }, { offset = 0x2c4, type = "ptr" }, { offset = 0x2c8, type = "ptr" }, { offset = 0x2cc, type = "ptr" },
+  { offset = 0x2d0, type = "ptr" }, { offset = 0x2d4, type = "ptr" }, { offset = 0x2d8, type = "ptr" }, { offset = 0x2dc, type = "ptr" },
+  { offset = 0x2e0, type = "ptr" }, { offset = 0x2e4, type = "ptr" }, { offset = 0x2e8, type = "ptr" }, { offset = 0x2ec, type = "ptr" },
+  { offset = 0x2f0, type = "ptr" }, { offset = 0x2f4, type = "ptr" }, { offset = 0x2f8, type = "ptr" }, { offset = 0x2fc, type = "ptr" },
+]
+
+# The block `base` points to. The allocator only compares addresses with it.
+[[layout]]
+name = "HeapBase"
+size = 0x10
+
+# The heap: base, the next free byte, the length, a counter. The harness
+# places the base block before the area, and the length reaches far behind
+# both, so the heap never runs out (the game's is 0x22A00 bytes for all of the
+# audio start-up).
+[[layout]]
+name = "Heap"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "base", points_to = "HeapBase" },
+  { offset = 0x4, type = "ptr", name = "cur", points_to = "HeapArea" },
+  { offset = 0x8, type = "i32", name = "len", range = [65536.0, 65536.0] },
+]
+
+# The config: the number of sound states (0x32 in the game), of queue items
+# (0x100), the voice limit (0x18), the heap, and the number of groups (0x40).
+# The counts are small here so that the three blocks fit the area: at most 4
+# states (0x120 bytes), 6 items (0xB0) and 32 groups (0x40).
+[[layout]]
+name = "Config"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "u32", name = "sound_count", range = [0.0, 4.0], special = [0, 1, 2] },
+  { offset = 0x4, type = "u32", name = "event_count", range = [0.0, 6.0], special = [0, 1, 2] },
+  { offset = 0x8, type = "i32", name = "max_voices", range = [0.0, 32.0], special = [24] },
+  { offset = 0xC, type = "ptr", name = "heap", points_to = "Heap" },
+  { offset = 0x10, type = "u16", name = "group_count", range = [0.0, 32.0], special = [0, 1, 32] },
+]
+
+# ---- the ROM words ----
+
+# D_80123514 and D_8012351C are initialised data (the end and the first slot of
+# each pool) that the original never writes: the build's values stay in place.
+# They are ROM content the code indexes at run time (R-1.10): the port reads them
+# at start-up (bt_assets::sound::PoolLimits), and the adapter builds the limits
+# from these four ROM words, as in bt_assets/sound.toml.
+[[rom]]
+name = "pool_end_0"
+global = "D_80123514"
+type = "i32"
+
+[[rom]]
+name = "pool_end_1"
+global = "D_80123514+4"
+type = "i32"
+
+[[rom]]
+name = "pool_first_0"
+global = "D_8012351C"
+type = "i32"
+
+[[rom]]
+name = "pool_first_1"
+global = "D_8012351C+4"
+type = "i32"
+
+# ---- the state words ----
+
+[[state]]
+name = "lists"
+global = "D_800411D0"
+layout = "Lists"
+
+# The number of states that have a voice. Around the voice limit of the
+# player (0 to 4), so that both sides of the limit test are reached.
+[[state]]
+name = "active_voices"
+global = "D_800411E0"
+type = "i16"
+range = [0.0, 5.0]
+special = [0, 24, -1, 32767]
+
+[[state]]
+name = "synth"
+global = "D_800411F4"
+layout = "SynthPointer"
+
+[[state]]
+name = "player"
+global = "D_8007E9C0"
+layout = "Player"
+
+[[state]]
+name = "group_volumes"
+global = "D_8007EA24"
+layout = "GroupPointer"
+
+[[state]]
+name = "cache"
+global = "D_8012D690"
+layout = "CacheBlock"
+
+[[state]]
+name = "first_wave"
+global = "D_80132560"
+layout = "FirstWaveTable"
+
+[[state]]
+name = "slot_of"
+global = "D_80132650"
+layout = "WaveSlotMap"
+
+# The cartridge offset of the wave records (behind the instrument entries of
+# unknown2). Only a lookup that misses reads it.
+[[state]]
+name = "wave_records_rom"
+global = "D_80123524"
+type = "u32"
+range = [27346312.0, 27350912.0]
+special = [27346312]
+
+# The frame counter (bt_core::time::FrameCounter), which the wave cache
+# stores as the last use of a slot.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [-50.0, 800.0]
+special = [0, 1, 200]
+
+# ---- start-up ----
+
+[[function]]
+original = "func_8001EB10"
+rust = "SoundPlayer::new"
+allow = ["func_80020EE4", "func_800263C0", "func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "func_800267F0", args = ["ptr"] },
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "cfg", type = "Config*" },
+]
+notes = "The heap's allocation runs for real; the adapter lays out the three blocks (states, items, group volumes) in the area as the bump allocator does, each rounded up to 16 bytes. The playing list, the voice count and the clock are not touched by the original; the port's constructor starts them at zero, and the adapter leaves the case's words."
+
+# ---- the handler ----
+
+[[function]]
+original = "func_8001ED68"
+rust = "SoundPlayer::run (voices granted)"
+returns = "i32"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
+  { callee = "func_80026DE0", args = ["ptr", "u8"] },
+  { callee = "func_80026E90", args = ["ptr", "f32"] },
+  { callee = "func_80026F40", args = ["ptr", "u8"] },
+  { callee = "func_80026FF0", args = ["ptr"] },
+  { callee = "func_80027090", args = ["ptr"] },
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # The player: D_8007E9C0, the object D_800411DC points to.
+  { name = "player", type = "u32", range = [2148002240.0, 2148002240.0] },
+]
+traps = "float_to_int"
+notes = "Loops until an event has a delay. An empty queue never returns in the original; the port panics and the adapter reports the case as undefined."
+
+[[function]]
+original = "func_8001ED68"
+rust = "SoundPlayer::run (voices refused)"
+returns = "i32"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 0 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
+  { callee = "func_80026DE0", args = ["ptr", "u8"] },
+  { callee = "func_80026E90", args = ["ptr", "f32"] },
+  { callee = "func_80026F40", args = ["ptr", "u8"] },
+  { callee = "func_80026FF0", args = ["ptr"] },
+  { callee = "func_80027090", args = ["ptr"] },
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # The player: D_8007E9C0, the object D_800411DC points to.
+  { name = "player", type = "u32", range = [2148002240.0, 2148002240.0] },
+]
+traps = "float_to_int"
+notes = "Loops until an event has a delay. An empty queue never returns in the original; the port panics and the adapter reports the case as undefined."
+
+[[function]]
+original = "func_8001EE34"
+rust = "SoundPlayer::handle_event (voice granted)"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
+  { callee = "func_80026DE0", args = ["ptr", "u8"] },
+  { callee = "func_80026E90", args = ["ptr", "f32"] },
+  { callee = "func_80026F40", args = ["ptr", "u8"] },
+  { callee = "func_80026FF0", args = ["ptr"] },
+  { callee = "func_80027090", args = ["ptr"] },
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # The event: the player's current one, D_8007E9C0 + 0x28, as the only caller passes it.
+  { name = "evt", type = "u32", range = [2148002280.0, 2148002280.0] },
+]
+traps = "float_to_int"
+notes = "The stub of the voice allocation returns the same answer for the whole case, so each entry fixes it."
+
+[[function]]
+original = "func_8001EE34"
+rust = "SoundPlayer::handle_event (voice refused)"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E90A4", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "func_800268D0", args = ["ptr"], returns = "i32", value = 0 },
+  { callee = "func_80026CB0", args = ["ptr", "ptr", "f32", "i16"] },
+  { callee = "func_80026BE0", args = ["ptr", "i16", "i32"] },
+  { callee = "func_80026DE0", args = ["ptr", "u8"] },
+  { callee = "func_80026E90", args = ["ptr", "f32"] },
+  { callee = "func_80026F40", args = ["ptr", "u8"] },
+  { callee = "func_80026FF0", args = ["ptr"] },
+  { callee = "func_80027090", args = ["ptr"] },
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # The event: the player's current one, D_8007E9C0 + 0x28, as the only caller passes it.
+  { name = "evt", type = "u32", range = [2148002280.0, 2148002280.0] },
+]
+traps = "float_to_int"
+notes = "The stub of the voice allocation returns the same answer for the whole case, so each entry fixes it."
+
+# ---- sound states ----
+
+[[function]]
+original = "func_800200B8"
+rust = "SoundPlayer::free_sound"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_800E90A4"]
+stubs = [
+  { callee = "func_80026FF0", args = ["ptr"] },
+  { callee = "func_80027090", args = ["ptr"] },
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+]
+notes = "A state without a definition makes the original compute a cache slot from a null pointer (a store far outside the cache); the port panics and the adapter reports the case as undefined."
+
+[[function]]
+original = "func_80020128"
+rust = "SoundPlayer::post_pitch_slide"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+]
+notes = "Reads the detune of the definition; a state without one is undefined (a read through a null pointer)."
+
+[[function]]
+original = "func_800201A4"
+rust = "SoundPlayer::remove_events"
+allow = ["func_80020E40", "func_80020E74"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  # The queue: the player's, D_8007E9C0 + 0x14.
+  { name = "evtq", type = "u32", range = [2148002260.0, 2148002260.0] },
+  { name = "target", type = "SndLast*" },
+  # The handler passes 0x40 (the attack end) and 0xFFFF (every event).
+  { name = "mask", type = "u16", range = [0.0, 255.0], special = [64, 65535, 0, 1] },
+]
+notes = "The sound of a generated case is an object of its own, which no event names; the worlds of the oracle test remove events."
+
+[[function]]
+original = "func_80020298"
+rust = "SoundPlayer::count_lists"
+returns = "u16"
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "out_free", type = "u16[1]" },
+  { name = "out_playing", type = "u16[1]" },
+]
+notes = "The result is the count from the tail backwards."
+
+[[function]]
+original = "func_8002039C"
+rust = "SoundPlayer::allocate_state"
+returns = "ptr"
+allow = ["func_80020E40", "func_80020E74", "func_80027170", "func_800E9070"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  # The definition: the address of cache slot 47, 48 or 49.
+  { name = "def", type = "u32", range = [2148729312.0, 2148729312.0], special = [2148729528, 2148729744] },
+]
+
+[[function]]
+original = "func_800205D0"
+rust = "SoundPlayer::release_state"
+allow = ["func_80020E40", "func_80020E74", "func_800E90A4"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+]
+
+[[function]]
+original = "func_80020738"
+rust = "SoundPlayer::set_priority"
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+  { name = "value", type = "u8", special = [0, 64, 65, 255] },
+]
+notes = "No caller in the game (decomp dd255b2). The null check of the original is the caller's Option in the port."
+
+[[function]]
+original = "func_80020760"
+rust = "SoundPlayer::phase"
+returns = "u8"
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+]
+
+# ---- the game's entry points ----
+
+[[function]]
+original = "func_80020790"
+rust = "SoundPlayer::play"
+returns = "ptr"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # The id of the sound, 0 for none. The game passes an index of the sound
+  # table plus 1; the generated definitions link to sounds 0 to 3.
+  { name = "id", type = "i16", range = [0.0, 3.0], special = [0, 1] },
+  # The game clamps the volume to 0x7FFF; the parameter is 16 bits.
+  { name = "vol", type = "u16", range = [0.0, 32767.0], special = [0, 32767, 65535] },
+  { name = "pan", type = "u8", special = [0, 64, 127, 128, 255] },
+  # The pitch factor; the state's factor of 1 is multiplied by it.
+  { name = "pitch_mul", type = "f32", range = [0.0, 4.0], special = [1.0, 0.5, 2.0] },
+  { name = "fx_mix", type = "u8", special = [0, 127, 128] },
+  { name = "unk_0", type = "u8", range = [0.0, 3.0] },
+  { name = "out", type = "OwnerCell*" },
+]
+notes = "The result and the caller's variable are the last state of the chain."
+
+[[function]]
+original = "func_80020790"
+rust = "SoundPlayer::play (no handle)"
+returns = "ptr"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_800E9070", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+]
+inputs = [
+  # The id of the sound, 0 for none. The game passes an index of the sound
+  # table plus 1; the generated definitions link to sounds 0 to 3.
+  { name = "id", type = "i16", range = [0.0, 3.0], special = [0, 1] },
+  # The game clamps the volume to 0x7FFF; the parameter is 16 bits.
+  { name = "vol", type = "u16", range = [0.0, 32767.0], special = [0, 32767, 65535] },
+  { name = "pan", type = "u8", special = [0, 64, 127, 128, 255] },
+  # The pitch factor; the state's factor of 1 is multiplied by it.
+  { name = "pitch_mul", type = "f32", range = [0.0, 4.0], special = [1.0, 0.5, 2.0] },
+  { name = "fx_mix", type = "u8", special = [0, 127, 128] },
+  { name = "unk_0", type = "u8", range = [0.0, 3.0] },
+  { name = "out", type = "u32", range = [0.0, 0.0] },
+]
+notes = "Without a variable for the result."
+
+[[function]]
+original = "func_80020A60"
+rust = "SoundPlayer::stop"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+]
+notes = "The null check of the original is the caller's Option in the port."
+
+[[function]]
+original = "func_80020AD0"
+rust = "SoundPlayer::stop_matching"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  # K&R parameter, promoted to int. The three wrappers pass 1, 0x11 and 3.
+  { name = "mask", type = "u8", special = [0, 1, 3, 17, 255] },
+]
+
+[[function]]
+original = "func_80020B90"
+rust = "SoundPlayer::stop_matching (every sound)"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+notes = "func_80020AD0 with the mask 1. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_80020BB8"
+rust = "SoundPlayer::stop_matching (restarting sounds)"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+notes = "func_80020AD0 with the mask 0x11. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_80020BE0"
+rust = "SoundPlayer::stop_matching (sustained sounds)"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+notes = "func_80020AD0 with the mask 3. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_80020C08"
+rust = "SoundPlayer::post_event"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "snd", type = "SndFirst*" },
+  # The game posts 4 (pan), 8 (volume), 0x10 (pitch) and 0x100 (effect mix).
+  { name = "type", type = "i16", range = [1.0, 8.0], special = [4, 8, 16, 256, 8192, -1] },
+  { name = "data", type = "i32", special = [0, 64, 32767, 1065353216] },
+]
+notes = "The null check of the original is the caller's Option in the port."
+
+# ---- group volumes ----
+
+[[function]]
+original = "func_80020C74"
+rust = "SoundPlayer::group_volume"
+returns = "u16"
+inputs = [
+  # K&R parameter, promoted to int. The table of a case has 32 groups.
+  { name = "chan", type = "u8", range = [0.0, 31.0], special = [0, 31] },
+]
+notes = "No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "func_80020CA0"
+rust = "SoundPlayer::set_group_volume"
+allow = ["func_80026500", "func_8002645C", "func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "chan", type = "u8", range = [0.0, 31.0], special = [0, 31] },
+  { name = "val", type = "u16", special = [0, 32767, 32768, 65535] },
+]
+notes = "No caller in the game (decomp dd255b2). Reads the group of every playing sound's definition; a playing sound without one is undefined."

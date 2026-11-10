@@ -1,0 +1,930 @@
+# Harness specification for bt_audio::engine::cseq (docs/VERIFICATION.md §4).
+#
+# The eleven functions of the compact MIDI sequence: the ten of
+# core1/1E3CA10.c and func_8002ABE0 of core1/1E42660.c (func_8002AB30 of that
+# TU is the synthesizer's). Ranges and special values come from the
+# decompiled C and its callers (R-7.3); no ROM data is written here (R-1.1).
+#
+# The original has no globals here: all state is the sequence struct, the
+# marker and the sequence data they point into. There are no stubs: the
+# functions call nothing outside their TU.
+#
+# What the generator can build, and what the test adds. A pointer field of a
+# layout gets an object of its own, so the generated sequence struct
+# ("Sequence") points to a header object and to 64 separate objects of track
+# bytes, one per cursor. They lie one after the other in the test arena,
+# behind the header, and the adapter gives the port the same bytes in the
+# same order as its data (an offset in the port is the distance from the
+# header). That reaches every branch of the event decoder, the byte reader
+# and the delta search with random bytes, biased by the special values of
+# "TrackBytes" (tracks 0 to 15: events) and "CopyBytes" (tracks 16 to 31:
+# back-references). It cannot build a whole sequence whose cursors point into
+# one asset. The oracle test (port_tests/tests/audio_cseq.rs) therefore adds
+# cases of its own, built on the layouts "SequenceOut", "Marker", "Markers4"
+# and "Event" described here: every compact sequence of the ROM (the 145
+# assets of type 9, ids 0x1DDD to 0x1E7D, which the music manager loads as
+# 0x1DDD + track) walked event by event and scanned by the two seek
+# functions, and synthetic sequences the test generates (loops with
+# counters, running status, back-references at their edges, empty tracks).
+#
+# The two seek functions walk a whole sequence from its header. For them the
+# generator builds "SmallSequence", a sequence of three tracks written out
+# byte by byte below, with its deltas, loop numbers and data bytes random.
+#
+# Undefined cases. Where the original reads outside the sequence data, a
+# null cursor or an uninitialised stack slot, the port panics and the case is
+# counted as undefined, not compared (module doc, "Equivalence decisions").
+# On an asset of the ROM that is a mismatch.
+#
+# B-10: no function has a float input; the one float result (1 / division)
+# cannot be subnormal (the division is at most 2^32).
+
+module = "bt_audio::engine::cseq"
+tu = "core1/1E3CA10.c, core1/1E42660.c"
+# Confirmed (R-6.5): the functions read and write memory they are given
+# (struct, marker, sequence data), which is compared after each call.
+verification = "snapshot"
+# The functions call each other and nothing else.
+callees = "tu"
+# Raised from 500: each meta event type, the back-reference and the taken
+# loop end are each reached by under one random case in a hundred.
+cases = 3000
+
+# The sequence struct (TTCSeq, libultra's ALCSeq) as the generator builds
+# it: the header first, then one object of track bytes per cursor, so
+# that all of them lie behind the header. deltaFlag is 0 or 1: the three
+# functions that write it store nothing else.
+[[layout]]
+name = "Sequence"
+size = 0x1d8
+fields = [
+  { offset = 0x0, type = "ptr", name = "base", points_to = "SequenceHeader" },
+  { offset = 0x4, type = "u32", name = "validTracks", special = [1, 0xffffffff, 0xffffffff, 0] },
+  { offset = 0x8, type = "f32", name = "qnpt", range = [0.0, 1.0] },
+  { offset = 0xc, type = "u32", name = "lastTicks" },
+  { offset = 0x10, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0x14, type = "i32", name = "deltaFlag", range = [0.0, 1.0] },
+  { offset = 0x18, type = "ptr", name = "curLoc[0]", points_to = "TrackBytes" },
+  { offset = 0x1c, type = "ptr", name = "curLoc[1]", points_to = "TrackBytes" },
+  { offset = 0x20, type = "ptr", name = "curLoc[2]", points_to = "TrackBytes" },
+  { offset = 0x24, type = "ptr", name = "curLoc[3]", points_to = "TrackBytes" },
+  { offset = 0x28, type = "ptr", name = "curLoc[4]", points_to = "TrackBytes" },
+  { offset = 0x2c, type = "ptr", name = "curLoc[5]", points_to = "TrackBytes" },
+  { offset = 0x30, type = "ptr", name = "curLoc[6]", points_to = "TrackBytes" },
+  { offset = 0x34, type = "ptr", name = "curLoc[7]", points_to = "TrackBytes" },
+  { offset = 0x38, type = "ptr", name = "curLoc[8]", points_to = "TrackBytes" },
+  { offset = 0x3c, type = "ptr", name = "curLoc[9]", points_to = "TrackBytes" },
+  { offset = 0x40, type = "ptr", name = "curLoc[10]", points_to = "TrackBytes" },
+  { offset = 0x44, type = "ptr", name = "curLoc[11]", points_to = "TrackBytes" },
+  { offset = 0x48, type = "ptr", name = "curLoc[12]", points_to = "TrackBytes" },
+  { offset = 0x4c, type = "ptr", name = "curLoc[13]", points_to = "TrackBytes" },
+  { offset = 0x50, type = "ptr", name = "curLoc[14]", points_to = "TrackBytes" },
+  { offset = 0x54, type = "ptr", name = "curLoc[15]", points_to = "TrackBytes" },
+  { offset = 0x58, type = "ptr", name = "curLoc[16]", points_to = "CopyBytes" },
+  { offset = 0x5c, type = "ptr", name = "curLoc[17]", points_to = "CopyBytes" },
+  { offset = 0x60, type = "ptr", name = "curLoc[18]", points_to = "CopyBytes" },
+  { offset = 0x64, type = "ptr", name = "curLoc[19]", points_to = "CopyBytes" },
+  { offset = 0x68, type = "ptr", name = "curLoc[20]", points_to = "CopyBytes" },
+  { offset = 0x6c, type = "ptr", name = "curLoc[21]", points_to = "CopyBytes" },
+  { offset = 0x70, type = "ptr", name = "curLoc[22]", points_to = "CopyBytes" },
+  { offset = 0x74, type = "ptr", name = "curLoc[23]", points_to = "CopyBytes" },
+  { offset = 0x78, type = "ptr", name = "curLoc[24]", points_to = "CopyBytes" },
+  { offset = 0x7c, type = "ptr", name = "curLoc[25]", points_to = "CopyBytes" },
+  { offset = 0x80, type = "ptr", name = "curLoc[26]", points_to = "CopyBytes" },
+  { offset = 0x84, type = "ptr", name = "curLoc[27]", points_to = "CopyBytes" },
+  { offset = 0x88, type = "ptr", name = "curLoc[28]", points_to = "CopyBytes" },
+  { offset = 0x8c, type = "ptr", name = "curLoc[29]", points_to = "CopyBytes" },
+  { offset = 0x90, type = "ptr", name = "curLoc[30]", points_to = "CopyBytes" },
+  { offset = 0x94, type = "ptr", name = "curLoc[31]", points_to = "CopyBytes" },
+  { offset = 0x98, type = "ptr", name = "curBUPtr[0]", points_to = "TrackBytes" },
+  { offset = 0x9c, type = "ptr", name = "curBUPtr[1]", points_to = "TrackBytes" },
+  { offset = 0xa0, type = "ptr", name = "curBUPtr[2]", points_to = "TrackBytes" },
+  { offset = 0xa4, type = "ptr", name = "curBUPtr[3]", points_to = "TrackBytes" },
+  { offset = 0xa8, type = "ptr", name = "curBUPtr[4]", points_to = "TrackBytes" },
+  { offset = 0xac, type = "ptr", name = "curBUPtr[5]", points_to = "TrackBytes" },
+  { offset = 0xb0, type = "ptr", name = "curBUPtr[6]", points_to = "TrackBytes" },
+  { offset = 0xb4, type = "ptr", name = "curBUPtr[7]", points_to = "TrackBytes" },
+  { offset = 0xb8, type = "ptr", name = "curBUPtr[8]", points_to = "TrackBytes" },
+  { offset = 0xbc, type = "ptr", name = "curBUPtr[9]", points_to = "TrackBytes" },
+  { offset = 0xc0, type = "ptr", name = "curBUPtr[10]", points_to = "TrackBytes" },
+  { offset = 0xc4, type = "ptr", name = "curBUPtr[11]", points_to = "TrackBytes" },
+  { offset = 0xc8, type = "ptr", name = "curBUPtr[12]", points_to = "TrackBytes" },
+  { offset = 0xcc, type = "ptr", name = "curBUPtr[13]", points_to = "TrackBytes" },
+  { offset = 0xd0, type = "ptr", name = "curBUPtr[14]", points_to = "TrackBytes" },
+  { offset = 0xd4, type = "ptr", name = "curBUPtr[15]", points_to = "TrackBytes" },
+  { offset = 0xd8, type = "ptr", name = "curBUPtr[16]", points_to = "TrackBytes" },
+  { offset = 0xdc, type = "ptr", name = "curBUPtr[17]", points_to = "TrackBytes" },
+  { offset = 0xe0, type = "ptr", name = "curBUPtr[18]", points_to = "TrackBytes" },
+  { offset = 0xe4, type = "ptr", name = "curBUPtr[19]", points_to = "TrackBytes" },
+  { offset = 0xe8, type = "ptr", name = "curBUPtr[20]", points_to = "TrackBytes" },
+  { offset = 0xec, type = "ptr", name = "curBUPtr[21]", points_to = "TrackBytes" },
+  { offset = 0xf0, type = "ptr", name = "curBUPtr[22]", points_to = "TrackBytes" },
+  { offset = 0xf4, type = "ptr", name = "curBUPtr[23]", points_to = "TrackBytes" },
+  { offset = 0xf8, type = "ptr", name = "curBUPtr[24]", points_to = "TrackBytes" },
+  { offset = 0xfc, type = "ptr", name = "curBUPtr[25]", points_to = "TrackBytes" },
+  { offset = 0x100, type = "ptr", name = "curBUPtr[26]", points_to = "TrackBytes" },
+  { offset = 0x104, type = "ptr", name = "curBUPtr[27]", points_to = "TrackBytes" },
+  { offset = 0x108, type = "ptr", name = "curBUPtr[28]", points_to = "TrackBytes" },
+  { offset = 0x10c, type = "ptr", name = "curBUPtr[29]", points_to = "TrackBytes" },
+  { offset = 0x110, type = "ptr", name = "curBUPtr[30]", points_to = "TrackBytes" },
+  { offset = 0x114, type = "ptr", name = "curBUPtr[31]", points_to = "TrackBytes" },
+  { offset = 0x118, type = "u8[32]", name = "curBULen", range = [0.0, 3.0], special = [0, 0, 1, 0xff] },
+  { offset = 0x138, type = "u8[32]", name = "lastStatus", special = [0, 0x90, 0x95, 0xc0, 0xd3] },
+  { offset = 0x158, type = "u32[32]", name = "evtDeltaTicks", special = [0, 0xfffffffe, 0xffffffff] },
+]
+
+# The same struct with null pointers: what func_80024EE0 fills, and the
+# layout of the sequences the test builds itself (it sets the pointers).
+[[layout]]
+name = "SequenceOut"
+size = 0x1d8
+fields = [
+  { offset = 0x0, type = "ptr", name = "base" },
+  { offset = 0x4, type = "u32", name = "validTracks", special = [1, 0xffffffff, 0xffffffff, 0] },
+  { offset = 0x8, type = "f32", name = "qnpt", range = [0.0, 1.0] },
+  { offset = 0xc, type = "u32", name = "lastTicks" },
+  { offset = 0x10, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0x14, type = "i32", name = "deltaFlag", range = [0.0, 1.0] },
+  { offset = 0x18, type = "ptr", name = "curLoc[0]" },
+  { offset = 0x1c, type = "ptr", name = "curLoc[1]" },
+  { offset = 0x20, type = "ptr", name = "curLoc[2]" },
+  { offset = 0x24, type = "ptr", name = "curLoc[3]" },
+  { offset = 0x28, type = "ptr", name = "curLoc[4]" },
+  { offset = 0x2c, type = "ptr", name = "curLoc[5]" },
+  { offset = 0x30, type = "ptr", name = "curLoc[6]" },
+  { offset = 0x34, type = "ptr", name = "curLoc[7]" },
+  { offset = 0x38, type = "ptr", name = "curLoc[8]" },
+  { offset = 0x3c, type = "ptr", name = "curLoc[9]" },
+  { offset = 0x40, type = "ptr", name = "curLoc[10]" },
+  { offset = 0x44, type = "ptr", name = "curLoc[11]" },
+  { offset = 0x48, type = "ptr", name = "curLoc[12]" },
+  { offset = 0x4c, type = "ptr", name = "curLoc[13]" },
+  { offset = 0x50, type = "ptr", name = "curLoc[14]" },
+  { offset = 0x54, type = "ptr", name = "curLoc[15]" },
+  { offset = 0x58, type = "ptr", name = "curLoc[16]" },
+  { offset = 0x5c, type = "ptr", name = "curLoc[17]" },
+  { offset = 0x60, type = "ptr", name = "curLoc[18]" },
+  { offset = 0x64, type = "ptr", name = "curLoc[19]" },
+  { offset = 0x68, type = "ptr", name = "curLoc[20]" },
+  { offset = 0x6c, type = "ptr", name = "curLoc[21]" },
+  { offset = 0x70, type = "ptr", name = "curLoc[22]" },
+  { offset = 0x74, type = "ptr", name = "curLoc[23]" },
+  { offset = 0x78, type = "ptr", name = "curLoc[24]" },
+  { offset = 0x7c, type = "ptr", name = "curLoc[25]" },
+  { offset = 0x80, type = "ptr", name = "curLoc[26]" },
+  { offset = 0x84, type = "ptr", name = "curLoc[27]" },
+  { offset = 0x88, type = "ptr", name = "curLoc[28]" },
+  { offset = 0x8c, type = "ptr", name = "curLoc[29]" },
+  { offset = 0x90, type = "ptr", name = "curLoc[30]" },
+  { offset = 0x94, type = "ptr", name = "curLoc[31]" },
+  { offset = 0x98, type = "ptr", name = "curBUPtr[0]" },
+  { offset = 0x9c, type = "ptr", name = "curBUPtr[1]" },
+  { offset = 0xa0, type = "ptr", name = "curBUPtr[2]" },
+  { offset = 0xa4, type = "ptr", name = "curBUPtr[3]" },
+  { offset = 0xa8, type = "ptr", name = "curBUPtr[4]" },
+  { offset = 0xac, type = "ptr", name = "curBUPtr[5]" },
+  { offset = 0xb0, type = "ptr", name = "curBUPtr[6]" },
+  { offset = 0xb4, type = "ptr", name = "curBUPtr[7]" },
+  { offset = 0xb8, type = "ptr", name = "curBUPtr[8]" },
+  { offset = 0xbc, type = "ptr", name = "curBUPtr[9]" },
+  { offset = 0xc0, type = "ptr", name = "curBUPtr[10]" },
+  { offset = 0xc4, type = "ptr", name = "curBUPtr[11]" },
+  { offset = 0xc8, type = "ptr", name = "curBUPtr[12]" },
+  { offset = 0xcc, type = "ptr", name = "curBUPtr[13]" },
+  { offset = 0xd0, type = "ptr", name = "curBUPtr[14]" },
+  { offset = 0xd4, type = "ptr", name = "curBUPtr[15]" },
+  { offset = 0xd8, type = "ptr", name = "curBUPtr[16]" },
+  { offset = 0xdc, type = "ptr", name = "curBUPtr[17]" },
+  { offset = 0xe0, type = "ptr", name = "curBUPtr[18]" },
+  { offset = 0xe4, type = "ptr", name = "curBUPtr[19]" },
+  { offset = 0xe8, type = "ptr", name = "curBUPtr[20]" },
+  { offset = 0xec, type = "ptr", name = "curBUPtr[21]" },
+  { offset = 0xf0, type = "ptr", name = "curBUPtr[22]" },
+  { offset = 0xf4, type = "ptr", name = "curBUPtr[23]" },
+  { offset = 0xf8, type = "ptr", name = "curBUPtr[24]" },
+  { offset = 0xfc, type = "ptr", name = "curBUPtr[25]" },
+  { offset = 0x100, type = "ptr", name = "curBUPtr[26]" },
+  { offset = 0x104, type = "ptr", name = "curBUPtr[27]" },
+  { offset = 0x108, type = "ptr", name = "curBUPtr[28]" },
+  { offset = 0x10c, type = "ptr", name = "curBUPtr[29]" },
+  { offset = 0x110, type = "ptr", name = "curBUPtr[30]" },
+  { offset = 0x114, type = "ptr", name = "curBUPtr[31]" },
+  { offset = 0x118, type = "u8[32]", name = "curBULen", range = [0.0, 3.0], special = [0, 0, 1, 0xff] },
+  { offset = 0x138, type = "u8[32]", name = "lastStatus", special = [0, 0x90, 0x95, 0xc0, 0xd3] },
+  { offset = 0x158, type = "u32[32]", name = "evtDeltaTicks", special = [0, 0xfffffffe, 0xffffffff] },
+]
+
+# The struct as the two seek functions use it: they read the pointer to
+# the data and nothing else.
+[[layout]]
+name = "SequenceRef"
+size = 0x1d8
+fields = [
+  { offset = 0x0, type = "ptr", name = "base", points_to = "SmallSequence" },
+]
+
+# The header of a sequence whose tracks are separate objects: only the
+# number of tracks is read through it (at most 32, the size of the
+# struct's arrays).
+[[layout]]
+name = "SequenceHeader"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "u32", name = "division" },
+  { offset = 0x4, type = "u32", name = "nTracks", range = [0.0, 32.0], special = [0x20, 0x20, 0x20, 0] },
+  { offset = 0x8, type = "u32[32]", name = "trackOffset" },
+]
+
+# 32 bytes a cursor points to. The special values make the events the
+# decoder knows likely: byte 0 a meta status (0xFF), the back-reference
+# marker (0xFE) or a status; byte 1 the four meta types, a
+# back-reference or a meta type the decoder does not know; byte 2 small, as the high byte of a back-reference's
+# distance (so that it stays behind the header) or a loop count; byte 3
+# the count a loop has left (0, forever, other); bytes 4 to 6 the high
+# bytes of a loop end's distance, mostly 0 for the same reason. A read
+# past the 32 bytes goes on in the next object, on both sides.
+[[layout]]
+name = "TrackBytes"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u8", special = [0xff, 0xff, 0xff, 0xff, 0xff, 0xfe, 0x93, 0x15] },
+  { offset = 0x1, type = "u8", range = [45.0, 47.0], special = [0x51, 0x51, 0xfe, 0, 0x7f, 0xff, 0x30] },
+  { offset = 0x2, type = "u8", range = [0.0, 8.0], special = [0x7f, 0xfe, 0x80] },
+  { offset = 0x3, type = "u8", special = [0, 0xff, 1] },
+  { offset = 0x4, type = "u8", range = [0.0, 0.0], special = [1, 0x80, 0xff] },
+  { offset = 0x5, type = "u8", range = [0.0, 0.0], special = [1, 0x80, 0xff] },
+  { offset = 0x6, type = "u8", range = [0.0, 1.0], special = [0x80] },
+]
+
+# 32 bytes the cursors of tracks 16 to 31 of a generated struct point
+# to: mostly a back-reference at once (byte 0), with a distance that
+# stays behind the header (byte 1 is its high byte; 0xFE there makes a
+# literal 0xFE) and a length that is small, 0 (which wraps: 256 bytes are
+# copied) or large (byte 3); behind it a meta event or another marker.
+# What a back-reference copies lies in the objects in front of this one.
+[[layout]]
+name = "CopyBytes"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u8", range = [254.0, 254.0], special = [0xff, 0x93, 0x15] },
+  { offset = 0x1, type = "u8", range = [0.0, 8.0], special = [0xfe] },
+  { offset = 0x3, type = "u8", range = [0.0, 3.0], special = [0, 0, 0xff, 0x80] },
+  { offset = 0x4, type = "u8", special = [0xff, 0xfe] },
+  { offset = 0x5, type = "u8", special = [0x51, 0x2f, 0x2e, 0x2d] },
+]
+
+# A header with random bytes behind it, for func_80024EE0: each track
+# is missing (offset 0) or starts somewhere in the 0x100 bytes, where
+# its first delta is read. The divisions are those of the edges of
+# IDO's unsigned-to-float conversion.
+[[layout]]
+name = "SequenceData"
+size = 0x188
+fields = [
+  { offset = 0x0, type = "u32", name = "division", special = [0, 1, 0x1e0, 0x7fffffff, 0x80000000, 0x80000081, 0xffffffff] },
+  { offset = 0x4, type = "u32", name = "nTracks", range = [0.0, 32.0], special = [0x20, 0x20, 0x20, 0] },
+  { offset = 0x8, type = "u32[32]", name = "trackOffset", range = [136.0, 383.0], special = [0] },
+]
+
+# A whole sequence of three tracks, for the two seek functions. Track 0
+# (at 0x14): loop start, note-on with a duration, a note with running
+# status, a back-reference that plays four of those bytes again, a loop
+# end (back to the note-on, with random counters: the seek functions
+# walk with loops off and must not take it), a second loop start, a tempo, the end. Track 1 (at 0x40): program
+# change, loop start, a message with two data bytes, the end. Track 2
+# (at 0x50): two loop starts, the end. Tracks 1 and 2 are missing in a
+# quarter of the cases each. The deltas, the loop numbers (0 to 3) and
+# the data bytes (below 0x80, so that none is a marker) are random.
+[[layout]]
+name = "SmallSequence"
+size = 0x68
+fields = [
+  { offset = 0x0, type = "u32", name = "division", special = [0, 0x1e0, 0x80000081] },
+  { offset = 0x4, type = "u32", name = "nTracks", range = [3.0, 3.0] },
+  { offset = 0x8, type = "u32", name = "trackOffset[0]", range = [20.0, 20.0] },
+  { offset = 0xc, type = "u32", name = "trackOffset[1]", range = [64.0, 64.0], special = [0] },
+  { offset = 0x10, type = "u32", name = "trackOffset[2]", range = [80.0, 80.0], special = [0] },
+  { offset = 0x14, type = "u8", range = [0.0, 5.0] },
+  { offset = 0x15, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x16, type = "u8", range = [46.0, 46.0] },
+  { offset = 0x17, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x18, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x19, type = "u8", range = [0.0, 5.0] },
+  { offset = 0x1a, type = "u8", range = [144.0, 159.0] },
+  { offset = 0x1b, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x1c, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x1d, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x1e, type = "u8", range = [0.0, 5.0] },
+  { offset = 0x1f, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x20, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x21, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x22, type = "u8", range = [0.0, 5.0] },
+  { offset = 0x23, type = "u8", range = [254.0, 254.0] },
+  { offset = 0x24, type = "u8", range = [0.0, 0.0] },
+  { offset = 0x25, type = "u8", range = [5.0, 5.0] },
+  { offset = 0x26, type = "u8", range = [4.0, 4.0] },
+  { offset = 0x27, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x28, type = "u8", range = [45.0, 45.0] },
+  { offset = 0x29, type = "u8", range = [0.0, 255.0] },
+  { offset = 0x2a, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x2b, type = "u8", range = [0.0, 0.0] },
+  { offset = 0x2c, type = "u8", range = [0.0, 0.0] },
+  { offset = 0x2d, type = "u8", range = [0.0, 0.0] },
+  { offset = 0x2e, type = "u8", range = [22.0, 22.0] },
+  { offset = 0x2f, type = "u8", range = [0.0, 5.0] },
+  { offset = 0x30, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x31, type = "u8", range = [46.0, 46.0] },
+  { offset = 0x32, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x33, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x34, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x35, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x36, type = "u8", range = [81.0, 81.0] },
+  { offset = 0x37, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x38, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x39, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x3a, type = "u8", range = [0.0, 5.0] },
+  { offset = 0x3b, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x3c, type = "u8", range = [47.0, 47.0] },
+  { offset = 0x3d, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x3e, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x3f, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x40, type = "u8", range = [0.0, 9.0] },
+  { offset = 0x41, type = "u8", range = [192.0, 207.0] },
+  { offset = 0x42, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x43, type = "u8", range = [0.0, 9.0] },
+  { offset = 0x44, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x45, type = "u8", range = [46.0, 46.0] },
+  { offset = 0x46, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x47, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x48, type = "u8", range = [0.0, 9.0] },
+  { offset = 0x49, type = "u8", range = [160.0, 191.0] },
+  { offset = 0x4a, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x4b, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x4c, type = "u8", range = [0.0, 9.0] },
+  { offset = 0x4d, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x4e, type = "u8", range = [47.0, 47.0] },
+  { offset = 0x4f, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x50, type = "u8", range = [0.0, 20.0] },
+  { offset = 0x51, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x52, type = "u8", range = [46.0, 46.0] },
+  { offset = 0x53, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x54, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x55, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x56, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x57, type = "u8", range = [46.0, 46.0] },
+  { offset = 0x58, type = "u8", range = [0.0, 3.0] },
+  { offset = 0x59, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x5a, type = "u8", range = [0.0, 9.0] },
+  { offset = 0x5b, type = "u8", range = [255.0, 255.0] },
+  { offset = 0x5c, type = "u8", range = [47.0, 47.0] },
+  { offset = 0x5d, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x5e, type = "u8", range = [0.0, 127.0] },
+  { offset = 0x5f, type = "u8", range = [0.0, 127.0] },
+]
+
+# A marker (TTCSeqMarker) to be written: null pointers, the rest random.
+[[layout]]
+name = "Marker"
+size = 0x1cc
+fields = [
+  { offset = 0x0, type = "u32", name = "validTracks", special = [0, 1, 0xffffffff] },
+  { offset = 0x4, type = "u32", name = "lastTicks", special = [0] },
+  { offset = 0x8, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0xc, type = "ptr", name = "curLoc[0]" },
+  { offset = 0x10, type = "ptr", name = "curLoc[1]" },
+  { offset = 0x14, type = "ptr", name = "curLoc[2]" },
+  { offset = 0x18, type = "ptr", name = "curLoc[3]" },
+  { offset = 0x1c, type = "ptr", name = "curLoc[4]" },
+  { offset = 0x20, type = "ptr", name = "curLoc[5]" },
+  { offset = 0x24, type = "ptr", name = "curLoc[6]" },
+  { offset = 0x28, type = "ptr", name = "curLoc[7]" },
+  { offset = 0x2c, type = "ptr", name = "curLoc[8]" },
+  { offset = 0x30, type = "ptr", name = "curLoc[9]" },
+  { offset = 0x34, type = "ptr", name = "curLoc[10]" },
+  { offset = 0x38, type = "ptr", name = "curLoc[11]" },
+  { offset = 0x3c, type = "ptr", name = "curLoc[12]" },
+  { offset = 0x40, type = "ptr", name = "curLoc[13]" },
+  { offset = 0x44, type = "ptr", name = "curLoc[14]" },
+  { offset = 0x48, type = "ptr", name = "curLoc[15]" },
+  { offset = 0x4c, type = "ptr", name = "curLoc[16]" },
+  { offset = 0x50, type = "ptr", name = "curLoc[17]" },
+  { offset = 0x54, type = "ptr", name = "curLoc[18]" },
+  { offset = 0x58, type = "ptr", name = "curLoc[19]" },
+  { offset = 0x5c, type = "ptr", name = "curLoc[20]" },
+  { offset = 0x60, type = "ptr", name = "curLoc[21]" },
+  { offset = 0x64, type = "ptr", name = "curLoc[22]" },
+  { offset = 0x68, type = "ptr", name = "curLoc[23]" },
+  { offset = 0x6c, type = "ptr", name = "curLoc[24]" },
+  { offset = 0x70, type = "ptr", name = "curLoc[25]" },
+  { offset = 0x74, type = "ptr", name = "curLoc[26]" },
+  { offset = 0x78, type = "ptr", name = "curLoc[27]" },
+  { offset = 0x7c, type = "ptr", name = "curLoc[28]" },
+  { offset = 0x80, type = "ptr", name = "curLoc[29]" },
+  { offset = 0x84, type = "ptr", name = "curLoc[30]" },
+  { offset = 0x88, type = "ptr", name = "curLoc[31]" },
+  { offset = 0x8c, type = "ptr", name = "curBUPtr[0]" },
+  { offset = 0x90, type = "ptr", name = "curBUPtr[1]" },
+  { offset = 0x94, type = "ptr", name = "curBUPtr[2]" },
+  { offset = 0x98, type = "ptr", name = "curBUPtr[3]" },
+  { offset = 0x9c, type = "ptr", name = "curBUPtr[4]" },
+  { offset = 0xa0, type = "ptr", name = "curBUPtr[5]" },
+  { offset = 0xa4, type = "ptr", name = "curBUPtr[6]" },
+  { offset = 0xa8, type = "ptr", name = "curBUPtr[7]" },
+  { offset = 0xac, type = "ptr", name = "curBUPtr[8]" },
+  { offset = 0xb0, type = "ptr", name = "curBUPtr[9]" },
+  { offset = 0xb4, type = "ptr", name = "curBUPtr[10]" },
+  { offset = 0xb8, type = "ptr", name = "curBUPtr[11]" },
+  { offset = 0xbc, type = "ptr", name = "curBUPtr[12]" },
+  { offset = 0xc0, type = "ptr", name = "curBUPtr[13]" },
+  { offset = 0xc4, type = "ptr", name = "curBUPtr[14]" },
+  { offset = 0xc8, type = "ptr", name = "curBUPtr[15]" },
+  { offset = 0xcc, type = "ptr", name = "curBUPtr[16]" },
+  { offset = 0xd0, type = "ptr", name = "curBUPtr[17]" },
+  { offset = 0xd4, type = "ptr", name = "curBUPtr[18]" },
+  { offset = 0xd8, type = "ptr", name = "curBUPtr[19]" },
+  { offset = 0xdc, type = "ptr", name = "curBUPtr[20]" },
+  { offset = 0xe0, type = "ptr", name = "curBUPtr[21]" },
+  { offset = 0xe4, type = "ptr", name = "curBUPtr[22]" },
+  { offset = 0xe8, type = "ptr", name = "curBUPtr[23]" },
+  { offset = 0xec, type = "ptr", name = "curBUPtr[24]" },
+  { offset = 0xf0, type = "ptr", name = "curBUPtr[25]" },
+  { offset = 0xf4, type = "ptr", name = "curBUPtr[26]" },
+  { offset = 0xf8, type = "ptr", name = "curBUPtr[27]" },
+  { offset = 0xfc, type = "ptr", name = "curBUPtr[28]" },
+  { offset = 0x100, type = "ptr", name = "curBUPtr[29]" },
+  { offset = 0x104, type = "ptr", name = "curBUPtr[30]" },
+  { offset = 0x108, type = "ptr", name = "curBUPtr[31]" },
+]
+
+# A marker to go to: every cursor points to an object of its own.
+[[layout]]
+name = "MarkerIn"
+size = 0x1cc
+fields = [
+  { offset = 0x0, type = "u32", name = "validTracks", special = [0, 1, 0xffffffff] },
+  { offset = 0x4, type = "u32", name = "lastTicks", special = [0] },
+  { offset = 0x8, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0xc, type = "ptr", name = "curLoc[0]", points_to = "TrackBytes" },
+  { offset = 0x10, type = "ptr", name = "curLoc[1]", points_to = "TrackBytes" },
+  { offset = 0x14, type = "ptr", name = "curLoc[2]", points_to = "TrackBytes" },
+  { offset = 0x18, type = "ptr", name = "curLoc[3]", points_to = "TrackBytes" },
+  { offset = 0x1c, type = "ptr", name = "curLoc[4]", points_to = "TrackBytes" },
+  { offset = 0x20, type = "ptr", name = "curLoc[5]", points_to = "TrackBytes" },
+  { offset = 0x24, type = "ptr", name = "curLoc[6]", points_to = "TrackBytes" },
+  { offset = 0x28, type = "ptr", name = "curLoc[7]", points_to = "TrackBytes" },
+  { offset = 0x2c, type = "ptr", name = "curLoc[8]", points_to = "TrackBytes" },
+  { offset = 0x30, type = "ptr", name = "curLoc[9]", points_to = "TrackBytes" },
+  { offset = 0x34, type = "ptr", name = "curLoc[10]", points_to = "TrackBytes" },
+  { offset = 0x38, type = "ptr", name = "curLoc[11]", points_to = "TrackBytes" },
+  { offset = 0x3c, type = "ptr", name = "curLoc[12]", points_to = "TrackBytes" },
+  { offset = 0x40, type = "ptr", name = "curLoc[13]", points_to = "TrackBytes" },
+  { offset = 0x44, type = "ptr", name = "curLoc[14]", points_to = "TrackBytes" },
+  { offset = 0x48, type = "ptr", name = "curLoc[15]", points_to = "TrackBytes" },
+  { offset = 0x4c, type = "ptr", name = "curLoc[16]", points_to = "TrackBytes" },
+  { offset = 0x50, type = "ptr", name = "curLoc[17]", points_to = "TrackBytes" },
+  { offset = 0x54, type = "ptr", name = "curLoc[18]", points_to = "TrackBytes" },
+  { offset = 0x58, type = "ptr", name = "curLoc[19]", points_to = "TrackBytes" },
+  { offset = 0x5c, type = "ptr", name = "curLoc[20]", points_to = "TrackBytes" },
+  { offset = 0x60, type = "ptr", name = "curLoc[21]", points_to = "TrackBytes" },
+  { offset = 0x64, type = "ptr", name = "curLoc[22]", points_to = "TrackBytes" },
+  { offset = 0x68, type = "ptr", name = "curLoc[23]", points_to = "TrackBytes" },
+  { offset = 0x6c, type = "ptr", name = "curLoc[24]", points_to = "TrackBytes" },
+  { offset = 0x70, type = "ptr", name = "curLoc[25]", points_to = "TrackBytes" },
+  { offset = 0x74, type = "ptr", name = "curLoc[26]", points_to = "TrackBytes" },
+  { offset = 0x78, type = "ptr", name = "curLoc[27]", points_to = "TrackBytes" },
+  { offset = 0x7c, type = "ptr", name = "curLoc[28]", points_to = "TrackBytes" },
+  { offset = 0x80, type = "ptr", name = "curLoc[29]", points_to = "TrackBytes" },
+  { offset = 0x84, type = "ptr", name = "curLoc[30]", points_to = "TrackBytes" },
+  { offset = 0x88, type = "ptr", name = "curLoc[31]", points_to = "TrackBytes" },
+  { offset = 0x8c, type = "ptr", name = "curBUPtr[0]", points_to = "TrackBytes" },
+  { offset = 0x90, type = "ptr", name = "curBUPtr[1]", points_to = "TrackBytes" },
+  { offset = 0x94, type = "ptr", name = "curBUPtr[2]", points_to = "TrackBytes" },
+  { offset = 0x98, type = "ptr", name = "curBUPtr[3]", points_to = "TrackBytes" },
+  { offset = 0x9c, type = "ptr", name = "curBUPtr[4]", points_to = "TrackBytes" },
+  { offset = 0xa0, type = "ptr", name = "curBUPtr[5]", points_to = "TrackBytes" },
+  { offset = 0xa4, type = "ptr", name = "curBUPtr[6]", points_to = "TrackBytes" },
+  { offset = 0xa8, type = "ptr", name = "curBUPtr[7]", points_to = "TrackBytes" },
+  { offset = 0xac, type = "ptr", name = "curBUPtr[8]", points_to = "TrackBytes" },
+  { offset = 0xb0, type = "ptr", name = "curBUPtr[9]", points_to = "TrackBytes" },
+  { offset = 0xb4, type = "ptr", name = "curBUPtr[10]", points_to = "TrackBytes" },
+  { offset = 0xb8, type = "ptr", name = "curBUPtr[11]", points_to = "TrackBytes" },
+  { offset = 0xbc, type = "ptr", name = "curBUPtr[12]", points_to = "TrackBytes" },
+  { offset = 0xc0, type = "ptr", name = "curBUPtr[13]", points_to = "TrackBytes" },
+  { offset = 0xc4, type = "ptr", name = "curBUPtr[14]", points_to = "TrackBytes" },
+  { offset = 0xc8, type = "ptr", name = "curBUPtr[15]", points_to = "TrackBytes" },
+  { offset = 0xcc, type = "ptr", name = "curBUPtr[16]", points_to = "TrackBytes" },
+  { offset = 0xd0, type = "ptr", name = "curBUPtr[17]", points_to = "TrackBytes" },
+  { offset = 0xd4, type = "ptr", name = "curBUPtr[18]", points_to = "TrackBytes" },
+  { offset = 0xd8, type = "ptr", name = "curBUPtr[19]", points_to = "TrackBytes" },
+  { offset = 0xdc, type = "ptr", name = "curBUPtr[20]", points_to = "TrackBytes" },
+  { offset = 0xe0, type = "ptr", name = "curBUPtr[21]", points_to = "TrackBytes" },
+  { offset = 0xe4, type = "ptr", name = "curBUPtr[22]", points_to = "TrackBytes" },
+  { offset = 0xe8, type = "ptr", name = "curBUPtr[23]", points_to = "TrackBytes" },
+  { offset = 0xec, type = "ptr", name = "curBUPtr[24]", points_to = "TrackBytes" },
+  { offset = 0xf0, type = "ptr", name = "curBUPtr[25]", points_to = "TrackBytes" },
+  { offset = 0xf4, type = "ptr", name = "curBUPtr[26]", points_to = "TrackBytes" },
+  { offset = 0xf8, type = "ptr", name = "curBUPtr[27]", points_to = "TrackBytes" },
+  { offset = 0xfc, type = "ptr", name = "curBUPtr[28]", points_to = "TrackBytes" },
+  { offset = 0x100, type = "ptr", name = "curBUPtr[29]", points_to = "TrackBytes" },
+  { offset = 0x104, type = "ptr", name = "curBUPtr[30]", points_to = "TrackBytes" },
+  { offset = 0x108, type = "ptr", name = "curBUPtr[31]", points_to = "TrackBytes" },
+]
+
+# Four markers in a row, for func_8002597C.
+[[layout]]
+name = "Markers4"
+size = 0x730
+fields = [
+  { offset = 0x0, type = "u32", name = "validTracks", special = [0, 1, 0xffffffff] },
+  { offset = 0x4, type = "u32", name = "lastTicks", special = [0] },
+  { offset = 0x8, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0xc, type = "ptr", name = "curLoc[0]" },
+  { offset = 0x10, type = "ptr", name = "curLoc[1]" },
+  { offset = 0x14, type = "ptr", name = "curLoc[2]" },
+  { offset = 0x18, type = "ptr", name = "curLoc[3]" },
+  { offset = 0x1c, type = "ptr", name = "curLoc[4]" },
+  { offset = 0x20, type = "ptr", name = "curLoc[5]" },
+  { offset = 0x24, type = "ptr", name = "curLoc[6]" },
+  { offset = 0x28, type = "ptr", name = "curLoc[7]" },
+  { offset = 0x2c, type = "ptr", name = "curLoc[8]" },
+  { offset = 0x30, type = "ptr", name = "curLoc[9]" },
+  { offset = 0x34, type = "ptr", name = "curLoc[10]" },
+  { offset = 0x38, type = "ptr", name = "curLoc[11]" },
+  { offset = 0x3c, type = "ptr", name = "curLoc[12]" },
+  { offset = 0x40, type = "ptr", name = "curLoc[13]" },
+  { offset = 0x44, type = "ptr", name = "curLoc[14]" },
+  { offset = 0x48, type = "ptr", name = "curLoc[15]" },
+  { offset = 0x4c, type = "ptr", name = "curLoc[16]" },
+  { offset = 0x50, type = "ptr", name = "curLoc[17]" },
+  { offset = 0x54, type = "ptr", name = "curLoc[18]" },
+  { offset = 0x58, type = "ptr", name = "curLoc[19]" },
+  { offset = 0x5c, type = "ptr", name = "curLoc[20]" },
+  { offset = 0x60, type = "ptr", name = "curLoc[21]" },
+  { offset = 0x64, type = "ptr", name = "curLoc[22]" },
+  { offset = 0x68, type = "ptr", name = "curLoc[23]" },
+  { offset = 0x6c, type = "ptr", name = "curLoc[24]" },
+  { offset = 0x70, type = "ptr", name = "curLoc[25]" },
+  { offset = 0x74, type = "ptr", name = "curLoc[26]" },
+  { offset = 0x78, type = "ptr", name = "curLoc[27]" },
+  { offset = 0x7c, type = "ptr", name = "curLoc[28]" },
+  { offset = 0x80, type = "ptr", name = "curLoc[29]" },
+  { offset = 0x84, type = "ptr", name = "curLoc[30]" },
+  { offset = 0x88, type = "ptr", name = "curLoc[31]" },
+  { offset = 0x8c, type = "ptr", name = "curBUPtr[0]" },
+  { offset = 0x90, type = "ptr", name = "curBUPtr[1]" },
+  { offset = 0x94, type = "ptr", name = "curBUPtr[2]" },
+  { offset = 0x98, type = "ptr", name = "curBUPtr[3]" },
+  { offset = 0x9c, type = "ptr", name = "curBUPtr[4]" },
+  { offset = 0xa0, type = "ptr", name = "curBUPtr[5]" },
+  { offset = 0xa4, type = "ptr", name = "curBUPtr[6]" },
+  { offset = 0xa8, type = "ptr", name = "curBUPtr[7]" },
+  { offset = 0xac, type = "ptr", name = "curBUPtr[8]" },
+  { offset = 0xb0, type = "ptr", name = "curBUPtr[9]" },
+  { offset = 0xb4, type = "ptr", name = "curBUPtr[10]" },
+  { offset = 0xb8, type = "ptr", name = "curBUPtr[11]" },
+  { offset = 0xbc, type = "ptr", name = "curBUPtr[12]" },
+  { offset = 0xc0, type = "ptr", name = "curBUPtr[13]" },
+  { offset = 0xc4, type = "ptr", name = "curBUPtr[14]" },
+  { offset = 0xc8, type = "ptr", name = "curBUPtr[15]" },
+  { offset = 0xcc, type = "ptr", name = "curBUPtr[16]" },
+  { offset = 0xd0, type = "ptr", name = "curBUPtr[17]" },
+  { offset = 0xd4, type = "ptr", name = "curBUPtr[18]" },
+  { offset = 0xd8, type = "ptr", name = "curBUPtr[19]" },
+  { offset = 0xdc, type = "ptr", name = "curBUPtr[20]" },
+  { offset = 0xe0, type = "ptr", name = "curBUPtr[21]" },
+  { offset = 0xe4, type = "ptr", name = "curBUPtr[22]" },
+  { offset = 0xe8, type = "ptr", name = "curBUPtr[23]" },
+  { offset = 0xec, type = "ptr", name = "curBUPtr[24]" },
+  { offset = 0xf0, type = "ptr", name = "curBUPtr[25]" },
+  { offset = 0xf4, type = "ptr", name = "curBUPtr[26]" },
+  { offset = 0xf8, type = "ptr", name = "curBUPtr[27]" },
+  { offset = 0xfc, type = "ptr", name = "curBUPtr[28]" },
+  { offset = 0x100, type = "ptr", name = "curBUPtr[29]" },
+  { offset = 0x104, type = "ptr", name = "curBUPtr[30]" },
+  { offset = 0x108, type = "ptr", name = "curBUPtr[31]" },
+  { offset = 0x1cc, type = "u32", name = "validTracks", special = [0, 1, 0xffffffff] },
+  { offset = 0x1d0, type = "u32", name = "lastTicks", special = [0] },
+  { offset = 0x1d4, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0x1d8, type = "ptr", name = "curLoc[0]" },
+  { offset = 0x1dc, type = "ptr", name = "curLoc[1]" },
+  { offset = 0x1e0, type = "ptr", name = "curLoc[2]" },
+  { offset = 0x1e4, type = "ptr", name = "curLoc[3]" },
+  { offset = 0x1e8, type = "ptr", name = "curLoc[4]" },
+  { offset = 0x1ec, type = "ptr", name = "curLoc[5]" },
+  { offset = 0x1f0, type = "ptr", name = "curLoc[6]" },
+  { offset = 0x1f4, type = "ptr", name = "curLoc[7]" },
+  { offset = 0x1f8, type = "ptr", name = "curLoc[8]" },
+  { offset = 0x1fc, type = "ptr", name = "curLoc[9]" },
+  { offset = 0x200, type = "ptr", name = "curLoc[10]" },
+  { offset = 0x204, type = "ptr", name = "curLoc[11]" },
+  { offset = 0x208, type = "ptr", name = "curLoc[12]" },
+  { offset = 0x20c, type = "ptr", name = "curLoc[13]" },
+  { offset = 0x210, type = "ptr", name = "curLoc[14]" },
+  { offset = 0x214, type = "ptr", name = "curLoc[15]" },
+  { offset = 0x218, type = "ptr", name = "curLoc[16]" },
+  { offset = 0x21c, type = "ptr", name = "curLoc[17]" },
+  { offset = 0x220, type = "ptr", name = "curLoc[18]" },
+  { offset = 0x224, type = "ptr", name = "curLoc[19]" },
+  { offset = 0x228, type = "ptr", name = "curLoc[20]" },
+  { offset = 0x22c, type = "ptr", name = "curLoc[21]" },
+  { offset = 0x230, type = "ptr", name = "curLoc[22]" },
+  { offset = 0x234, type = "ptr", name = "curLoc[23]" },
+  { offset = 0x238, type = "ptr", name = "curLoc[24]" },
+  { offset = 0x23c, type = "ptr", name = "curLoc[25]" },
+  { offset = 0x240, type = "ptr", name = "curLoc[26]" },
+  { offset = 0x244, type = "ptr", name = "curLoc[27]" },
+  { offset = 0x248, type = "ptr", name = "curLoc[28]" },
+  { offset = 0x24c, type = "ptr", name = "curLoc[29]" },
+  { offset = 0x250, type = "ptr", name = "curLoc[30]" },
+  { offset = 0x254, type = "ptr", name = "curLoc[31]" },
+  { offset = 0x258, type = "ptr", name = "curBUPtr[0]" },
+  { offset = 0x25c, type = "ptr", name = "curBUPtr[1]" },
+  { offset = 0x260, type = "ptr", name = "curBUPtr[2]" },
+  { offset = 0x264, type = "ptr", name = "curBUPtr[3]" },
+  { offset = 0x268, type = "ptr", name = "curBUPtr[4]" },
+  { offset = 0x26c, type = "ptr", name = "curBUPtr[5]" },
+  { offset = 0x270, type = "ptr", name = "curBUPtr[6]" },
+  { offset = 0x274, type = "ptr", name = "curBUPtr[7]" },
+  { offset = 0x278, type = "ptr", name = "curBUPtr[8]" },
+  { offset = 0x27c, type = "ptr", name = "curBUPtr[9]" },
+  { offset = 0x280, type = "ptr", name = "curBUPtr[10]" },
+  { offset = 0x284, type = "ptr", name = "curBUPtr[11]" },
+  { offset = 0x288, type = "ptr", name = "curBUPtr[12]" },
+  { offset = 0x28c, type = "ptr", name = "curBUPtr[13]" },
+  { offset = 0x290, type = "ptr", name = "curBUPtr[14]" },
+  { offset = 0x294, type = "ptr", name = "curBUPtr[15]" },
+  { offset = 0x298, type = "ptr", name = "curBUPtr[16]" },
+  { offset = 0x29c, type = "ptr", name = "curBUPtr[17]" },
+  { offset = 0x2a0, type = "ptr", name = "curBUPtr[18]" },
+  { offset = 0x2a4, type = "ptr", name = "curBUPtr[19]" },
+  { offset = 0x2a8, type = "ptr", name = "curBUPtr[20]" },
+  { offset = 0x2ac, type = "ptr", name = "curBUPtr[21]" },
+  { offset = 0x2b0, type = "ptr", name = "curBUPtr[22]" },
+  { offset = 0x2b4, type = "ptr", name = "curBUPtr[23]" },
+  { offset = 0x2b8, type = "ptr", name = "curBUPtr[24]" },
+  { offset = 0x2bc, type = "ptr", name = "curBUPtr[25]" },
+  { offset = 0x2c0, type = "ptr", name = "curBUPtr[26]" },
+  { offset = 0x2c4, type = "ptr", name = "curBUPtr[27]" },
+  { offset = 0x2c8, type = "ptr", name = "curBUPtr[28]" },
+  { offset = 0x2cc, type = "ptr", name = "curBUPtr[29]" },
+  { offset = 0x2d0, type = "ptr", name = "curBUPtr[30]" },
+  { offset = 0x2d4, type = "ptr", name = "curBUPtr[31]" },
+  { offset = 0x398, type = "u32", name = "validTracks", special = [0, 1, 0xffffffff] },
+  { offset = 0x39c, type = "u32", name = "lastTicks", special = [0] },
+  { offset = 0x3a0, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0x3a4, type = "ptr", name = "curLoc[0]" },
+  { offset = 0x3a8, type = "ptr", name = "curLoc[1]" },
+  { offset = 0x3ac, type = "ptr", name = "curLoc[2]" },
+  { offset = 0x3b0, type = "ptr", name = "curLoc[3]" },
+  { offset = 0x3b4, type = "ptr", name = "curLoc[4]" },
+  { offset = 0x3b8, type = "ptr", name = "curLoc[5]" },
+  { offset = 0x3bc, type = "ptr", name = "curLoc[6]" },
+  { offset = 0x3c0, type = "ptr", name = "curLoc[7]" },
+  { offset = 0x3c4, type = "ptr", name = "curLoc[8]" },
+  { offset = 0x3c8, type = "ptr", name = "curLoc[9]" },
+  { offset = 0x3cc, type = "ptr", name = "curLoc[10]" },
+  { offset = 0x3d0, type = "ptr", name = "curLoc[11]" },
+  { offset = 0x3d4, type = "ptr", name = "curLoc[12]" },
+  { offset = 0x3d8, type = "ptr", name = "curLoc[13]" },
+  { offset = 0x3dc, type = "ptr", name = "curLoc[14]" },
+  { offset = 0x3e0, type = "ptr", name = "curLoc[15]" },
+  { offset = 0x3e4, type = "ptr", name = "curLoc[16]" },
+  { offset = 0x3e8, type = "ptr", name = "curLoc[17]" },
+  { offset = 0x3ec, type = "ptr", name = "curLoc[18]" },
+  { offset = 0x3f0, type = "ptr", name = "curLoc[19]" },
+  { offset = 0x3f4, type = "ptr", name = "curLoc[20]" },
+  { offset = 0x3f8, type = "ptr", name = "curLoc[21]" },
+  { offset = 0x3fc, type = "ptr", name = "curLoc[22]" },
+  { offset = 0x400, type = "ptr", name = "curLoc[23]" },
+  { offset = 0x404, type = "ptr", name = "curLoc[24]" },
+  { offset = 0x408, type = "ptr", name = "curLoc[25]" },
+  { offset = 0x40c, type = "ptr", name = "curLoc[26]" },
+  { offset = 0x410, type = "ptr", name = "curLoc[27]" },
+  { offset = 0x414, type = "ptr", name = "curLoc[28]" },
+  { offset = 0x418, type = "ptr", name = "curLoc[29]" },
+  { offset = 0x41c, type = "ptr", name = "curLoc[30]" },
+  { offset = 0x420, type = "ptr", name = "curLoc[31]" },
+  { offset = 0x424, type = "ptr", name = "curBUPtr[0]" },
+  { offset = 0x428, type = "ptr", name = "curBUPtr[1]" },
+  { offset = 0x42c, type = "ptr", name = "curBUPtr[2]" },
+  { offset = 0x430, type = "ptr", name = "curBUPtr[3]" },
+  { offset = 0x434, type = "ptr", name = "curBUPtr[4]" },
+  { offset = 0x438, type = "ptr", name = "curBUPtr[5]" },
+  { offset = 0x43c, type = "ptr", name = "curBUPtr[6]" },
+  { offset = 0x440, type = "ptr", name = "curBUPtr[7]" },
+  { offset = 0x444, type = "ptr", name = "curBUPtr[8]" },
+  { offset = 0x448, type = "ptr", name = "curBUPtr[9]" },
+  { offset = 0x44c, type = "ptr", name = "curBUPtr[10]" },
+  { offset = 0x450, type = "ptr", name = "curBUPtr[11]" },
+  { offset = 0x454, type = "ptr", name = "curBUPtr[12]" },
+  { offset = 0x458, type = "ptr", name = "curBUPtr[13]" },
+  { offset = 0x45c, type = "ptr", name = "curBUPtr[14]" },
+  { offset = 0x460, type = "ptr", name = "curBUPtr[15]" },
+  { offset = 0x464, type = "ptr", name = "curBUPtr[16]" },
+  { offset = 0x468, type = "ptr", name = "curBUPtr[17]" },
+  { offset = 0x46c, type = "ptr", name = "curBUPtr[18]" },
+  { offset = 0x470, type = "ptr", name = "curBUPtr[19]" },
+  { offset = 0x474, type = "ptr", name = "curBUPtr[20]" },
+  { offset = 0x478, type = "ptr", name = "curBUPtr[21]" },
+  { offset = 0x47c, type = "ptr", name = "curBUPtr[22]" },
+  { offset = 0x480, type = "ptr", name = "curBUPtr[23]" },
+  { offset = 0x484, type = "ptr", name = "curBUPtr[24]" },
+  { offset = 0x488, type = "ptr", name = "curBUPtr[25]" },
+  { offset = 0x48c, type = "ptr", name = "curBUPtr[26]" },
+  { offset = 0x490, type = "ptr", name = "curBUPtr[27]" },
+  { offset = 0x494, type = "ptr", name = "curBUPtr[28]" },
+  { offset = 0x498, type = "ptr", name = "curBUPtr[29]" },
+  { offset = 0x49c, type = "ptr", name = "curBUPtr[30]" },
+  { offset = 0x4a0, type = "ptr", name = "curBUPtr[31]" },
+  { offset = 0x564, type = "u32", name = "validTracks", special = [0, 1, 0xffffffff] },
+  { offset = 0x568, type = "u32", name = "lastTicks", special = [0] },
+  { offset = 0x56c, type = "u32", name = "lastDeltaTicks", special = [0] },
+  { offset = 0x570, type = "ptr", name = "curLoc[0]" },
+  { offset = 0x574, type = "ptr", name = "curLoc[1]" },
+  { offset = 0x578, type = "ptr", name = "curLoc[2]" },
+  { offset = 0x57c, type = "ptr", name = "curLoc[3]" },
+  { offset = 0x580, type = "ptr", name = "curLoc[4]" },
+  { offset = 0x584, type = "ptr", name = "curLoc[5]" },
+  { offset = 0x588, type = "ptr", name = "curLoc[6]" },
+  { offset = 0x58c, type = "ptr", name = "curLoc[7]" },
+  { offset = 0x590, type = "ptr", name = "curLoc[8]" },
+  { offset = 0x594, type = "ptr", name = "curLoc[9]" },
+  { offset = 0x598, type = "ptr", name = "curLoc[10]" },
+  { offset = 0x59c, type = "ptr", name = "curLoc[11]" },
+  { offset = 0x5a0, type = "ptr", name = "curLoc[12]" },
+  { offset = 0x5a4, type = "ptr", name = "curLoc[13]" },
+  { offset = 0x5a8, type = "ptr", name = "curLoc[14]" },
+  { offset = 0x5ac, type = "ptr", name = "curLoc[15]" },
+  { offset = 0x5b0, type = "ptr", name = "curLoc[16]" },
+  { offset = 0x5b4, type = "ptr", name = "curLoc[17]" },
+  { offset = 0x5b8, type = "ptr", name = "curLoc[18]" },
+  { offset = 0x5bc, type = "ptr", name = "curLoc[19]" },
+  { offset = 0x5c0, type = "ptr", name = "curLoc[20]" },
+  { offset = 0x5c4, type = "ptr", name = "curLoc[21]" },
+  { offset = 0x5c8, type = "ptr", name = "curLoc[22]" },
+  { offset = 0x5cc, type = "ptr", name = "curLoc[23]" },
+  { offset = 0x5d0, type = "ptr", name = "curLoc[24]" },
+  { offset = 0x5d4, type = "ptr", name = "curLoc[25]" },
+  { offset = 0x5d8, type = "ptr", name = "curLoc[26]" },
+  { offset = 0x5dc, type = "ptr", name = "curLoc[27]" },
+  { offset = 0x5e0, type = "ptr", name = "curLoc[28]" },
+  { offset = 0x5e4, type = "ptr", name = "curLoc[29]" },
+  { offset = 0x5e8, type = "ptr", name = "curLoc[30]" },
+  { offset = 0x5ec, type = "ptr", name = "curLoc[31]" },
+  { offset = 0x5f0, type = "ptr", name = "curBUPtr[0]" },
+  { offset = 0x5f4, type = "ptr", name = "curBUPtr[1]" },
+  { offset = 0x5f8, type = "ptr", name = "curBUPtr[2]" },
+  { offset = 0x5fc, type = "ptr", name = "curBUPtr[3]" },
+  { offset = 0x600, type = "ptr", name = "curBUPtr[4]" },
+  { offset = 0x604, type = "ptr", name = "curBUPtr[5]" },
+  { offset = 0x608, type = "ptr", name = "curBUPtr[6]" },
+  { offset = 0x60c, type = "ptr", name = "curBUPtr[7]" },
+  { offset = 0x610, type = "ptr", name = "curBUPtr[8]" },
+  { offset = 0x614, type = "ptr", name = "curBUPtr[9]" },
+  { offset = 0x618, type = "ptr", name = "curBUPtr[10]" },
+  { offset = 0x61c, type = "ptr", name = "curBUPtr[11]" },
+  { offset = 0x620, type = "ptr", name = "curBUPtr[12]" },
+  { offset = 0x624, type = "ptr", name = "curBUPtr[13]" },
+  { offset = 0x628, type = "ptr", name = "curBUPtr[14]" },
+  { offset = 0x62c, type = "ptr", name = "curBUPtr[15]" },
+  { offset = 0x630, type = "ptr", name = "curBUPtr[16]" },
+  { offset = 0x634, type = "ptr", name = "curBUPtr[17]" },
+  { offset = 0x638, type = "ptr", name = "curBUPtr[18]" },
+  { offset = 0x63c, type = "ptr", name = "curBUPtr[19]" },
+  { offset = 0x640, type = "ptr", name = "curBUPtr[20]" },
+  { offset = 0x644, type = "ptr", name = "curBUPtr[21]" },
+  { offset = 0x648, type = "ptr", name = "curBUPtr[22]" },
+  { offset = 0x64c, type = "ptr", name = "curBUPtr[23]" },
+  { offset = 0x650, type = "ptr", name = "curBUPtr[24]" },
+  { offset = 0x654, type = "ptr", name = "curBUPtr[25]" },
+  { offset = 0x658, type = "ptr", name = "curBUPtr[26]" },
+  { offset = 0x65c, type = "ptr", name = "curBUPtr[27]" },
+  { offset = 0x660, type = "ptr", name = "curBUPtr[28]" },
+  { offset = 0x664, type = "ptr", name = "curBUPtr[29]" },
+  { offset = 0x668, type = "ptr", name = "curBUPtr[30]" },
+  { offset = 0x66c, type = "ptr", name = "curBUPtr[31]" },
+]
+
+# The start of the caller's event: the type at 0, the message from 4
+# (ticks 4, status 8, three bytes, the duration at 0xC; a tempo event has
+# its three bytes at 0xB). All random: what a function does not write
+# must stay.
+[[layout]]
+name = "Event"
+size = 0x10
+fields = [
+]
+
+[[function]]
+original = "func_80024EE0"
+rust = "CompactSequence::new"
+inputs = [
+  { name = "seq", type = "SequenceOut*" },
+  { name = "data", type = "SequenceData*" },
+]
+notes = "Synthetic headers. The struct's entries of tracks the header does not name, and the delta of a missing track, are left as they were by the original and do not exist in the port's fresh value; the adapter leaves them alone (assumption A-1 of the report)."
+
+[[function]]
+original = "func_80024EE0"
+rust = "CompactSequence::new"
+inputs = [
+  { name = "seq", type = "SequenceOut*" },
+  { name = "data", type = "asset", form = "inflated", select = { type = [9] } },
+]
+notes = "Every compact sequence of the ROM: the assets of type 9 (145, ids 0x1DDD to 0x1E7D), in the form the cache hands them to the music manager. No mutants: the function has no error path."
+
+[[function]]
+original = "func_80025084"
+rust = "CompactSequence::next_event"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "evt", type = "Event*" },
+  { name = "loops_on", type = "i32", range = "any", special = [0, 1] },
+]
+notes = "The only caller passes 1; the two seek functions pass 0; the function tests for 0."
+
+[[function]]
+original = "func_80025224"
+rust = "CompactSequence::read_track_event"
+returns = "u32"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "track", type = "u32", range = [0.0, 31.0], special = [0, 31] },
+  { name = "event", type = "Event*" },
+  { name = "loops_on", type = "i32", range = "any", special = [0, 1] },
+]
+notes = "The caller passes a track below the header's count, so below 32."
+
+[[function]]
+original = "func_80025668"
+rust = "CompactSequence::ticks"
+returns = "i32"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+]
+
+[[function]]
+original = "func_80025680"
+rust = "CompactSequence::restore_marker"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "marker", type = "MarkerIn*" },
+]
+
+[[function]]
+original = "func_80025750"
+rust = "CompactSequence::marker"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "marker", type = "Marker*" },
+]
+notes = "The marker's entries of tracks the header does not name are left as they were; the adapter writes the named ones only."
+
+[[function]]
+original = "func_80025820"
+rust = "CompactSequence::marker_before_tick"
+inputs = [
+  { name = "seq", type = "SequenceRef*" },
+  { name = "marker", type = "Marker*" },
+  { name = "ticks", type = "u32", range = [0.0, 300.0], special = [0, 1, 0xFFFFFFFF] },
+]
+notes = "A SmallSequence is at most 284 ticks long, so the range ends inside and behind it."
+
+[[function]]
+original = "func_8002597C"
+rust = "CompactSequence::loop_start_markers"
+inputs = [
+  { name = "seq", type = "SequenceRef*" },
+  { name = "markers", type = "Markers4*" },
+  { name = "count", type = "u32", range = [0.0, 4.0], special = [0, 1, 4] },
+  { name = "start", type = "u32", range = [0.0, 4.0], special = [0, 3, 0xFFFFFFFF] },
+]
+notes = "count is at most the four markers the object holds. The loop numbers of a SmallSequence are 0 to 3. start 0xFFFFFFFF makes start + count wrap."
+
+[[function]]
+original = "func_80025BF0"
+rust = "CompactSequence::read_track_byte"
+returns = "u8"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "track", type = "u32", range = [0.0, 31.0], special = [0, 31] },
+]
+
+[[function]]
+original = "func_80025DE4"
+rust = "CompactSequence::read_variable_length"
+returns = "u32"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "track", type = "u32", range = [0.0, 31.0], special = [0, 31] },
+]
+
+[[function]]
+original = "func_8002ABE0"
+rust = "CompactSequence::next_delta"
+returns = "i32"
+inputs = [
+  { name = "seq", type = "Sequence*" },
+  { name = "out_delta", type = "i32[1]", range = "any" },
+]
+notes = "Returns 0 without writing the delta when no track is valid."

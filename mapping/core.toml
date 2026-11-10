@@ -719,11 +719,10 @@ summary = "Rare-modified libultra sound player (n_alSndPlayer): sound-state pool
 confidence = "high"
 evidence = "Structure matches libultra sndplayer.c: player node with handler func_8001ED68 registered via func_800267F0 (alSynAddSndPlayer), event queue at +0x14 (alEvtqNew/PostEvent/NextEvent in 1E3DEF0.c), event types 0x1 PLAY, 0x2/0x400/0x1000 STOP/END, 0x4 PAN, 0x8 VOL, 0x10 PITCH, 0x100 FXMIX, 0x40/0x80/0x200, 0x20 timer with 0x3E80 us; voices via alSynAllocVoice/StartVoiceParams/SetVol/SetPan/SetPitch/SetFXMix/StopVoice/FreeVoice (1E3DEF0/1E3E710/1E3E7E0/1E3E910.c); osSetIntMask(1) critical sections; three lists D_800411D0/D4/D8 (playing head/tail, free). func_80020790 resolves ids via core2/1EC2350.c func_800E9320 (sfx definitions loaded from unknown2_ROM_START) and follows a next-id field to chain sounds; refcounts via func_800E9070/func_800E90A4. Caller core2/1EB5C70.c (game sfx layer) uses func_8001EB10, func_80020790, func_80020C08(types 0x10/8/0x100/4). func_80020D80 sets D_800411F0/D_800411F4 then calls n_alSynNew (func_80020F70), exactly like n_alInit; called from 1E2A0E0.c."
 merge_with = ["core1/1E3DEF0.c", "core1/1E3ECA0.c"]
-rust_notes = "Heavy raw-offset access (M2C-style) -> proper SoundState struct; three intrusive linked lists -> Vec/slab with indices; osSetIntMask critical sections -> Mutex or single audio thread; event types -> enum SndEvent; handler function pointer (unk8) -> trait object/enum dispatch. Volume formula vol*vol*sample_vol/16129*groupvol/32767 and 33333-us-per-tick duration must be kept bit-exact for sound parity."
-open_questions = "Whether the port should keep libaudio's sound-player semantics (voice stealing, priority) or replace it with a modern mixer; the Rare-specific group-volume table (D_8007EA24) could instead live in bt_audio::sfx."
-status = "planned"
+rust_notes = "Sound player half ported as bt_audio::engine::sndplayer (20 functions, compared against the original in the runner, verification/specs/bt_audio/engine/sndplayer.toml): SoundPlayer owns the queue, the pool of SoundState with its playing and free lists as index links (bt_core::collections), the voice count and the group volumes; the globals D_800411D0/D4/D8/DC/E0, D_8007E9C0 and D_8007EA24 are its fields. A sound state is a SoundId, its definition a WaveSlot of bt_assets::sound read as SoundDefinition, its voice a VoiceId of the Synthesizer trait (bt_audio::engine), the caller's `out` variable a HandleId behind the trait SoundHandles. Events are SoundEvent with SoundEventKind (a u16 with named bits, because the codes are masks and the game may post any). No interrupt masking: the player is owned by the audio thread. func_80020B90/BB8/BE0 are stop_matching with a mask. func_80020D80 and func_80020DEC (n_alInit / n_alClose) stay for bt_platform::audio_backend."
+open_questions = "bt_audio may not name bt_rom (R-3.2), but a sound lookup that misses the wave cache reads the ROM (SoundBanks::wave takes a RomSource): the port asks through the trait WaveSource of bt_audio::engine; a re-export of RomSource by bt_assets or a dependency of bt_audio on bt_rom would make it unnecessary. What the definition flags 0x40 and 0x80 mean (carried into the sound state, never read in this TU). Whether the byte at +0x11 of a definition is a delay or a duration: func_80020790 posts a sound's play event that many ticks from now, but for the sound that restarts its chain it is the time until the restart. Who owns the game's sound variables behind SoundHandles (the sfx layer, wave 3 layer C, or the actors, wave 4). A caller that keeps a sound without a variable can reach a state that was freed and reused (func_80020A60, func_80020C08): whether any caller does is not traced. The group-volume table stays in the sound player (its setter posts events to the playing sounds)."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::sndplayer"
@@ -876,11 +875,10 @@ summary = "libultra compact MIDI sequence (alCSeq) parser: init from a compresse
 confidence = "high"
 evidence = "Code is a near-verbatim alCSeqNew/alCSeqNextEvent/__alCSeqNextDelta/__getTrackByte/__readVarLen/alCSeqSetLoc/alCSeqGetLoc/alCSeqNewMarker plus a Rare loop-marker scan (func_8002597C on AL_CSP_LOOPSTART 0x13); constants 0xFF/0x51/0x2F/0x2E/0x2D/0xFE; called from 1E39CE0.c (func_80025084) and music manager 1E2E730.c (func_80024EE0 with sequence data from func_800D674C)."
 merge_with = []
-rust_notes = "Pure parsing over a byte buffer: ideal for safe Rust (slice + cursor indices instead of u8* curLoc/curBUPtr). Note the loop-end handler writes the loop counter back into the sequence data buffer (in-place mutation) - needs a mutable copy of the sequence."
-open_questions = "Whether the format-parsing part should live in bt_assets::sound instead; it is tightly coupled to seqplayer runtime state, so kept in engine."
-status = "planned"
+rust_notes = "Ported as bt_audio::engine::cseq::CompactSequence, which owns the sequence bytes; cursors are offsets (Option<u32>, None for a null pointer), the five per-track arrays are one TrackCursor per track, a marker is a SequenceMarker (the same type as the position inside the sequence), events are returned as SequenceEvent { delta_ticks, kind: EventKind }. The loop-end handler writes its counter into the owned bytes; the music manager gets them back with into_data. Reads outside the data panic with a message that starts with 'compact sequence:'."
+open_questions = "Decided: the parser stays in the engine (the sequence player's state is the parser's state). Open for the music manager (bt_audio::music): the original writes loop counters into the cached asset, so a counter that was running when a piece stopped is still there when the piece starts again while the asset stays cached; the port's sequence owns its bytes, and whether the music manager hands them back to the cache (CompactSequence::into_data) or starts from fresh bytes decides whether that is kept. Open for the author: next_event panics where the original reads uninitialised memory (no valid track; an unknown meta type), see reports/porting/bt_audio/engine/cseq.md."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::cseq"
@@ -1008,11 +1006,10 @@ summary = "Mixes two libultra audio pieces: the audio event queue (alEvtqNew, al
 confidence = "high"
 evidence = "Event queue: free/alloc lists of items {link, delta, 16-byte event}, 0x7FFFFFFF post-at-end, osSetIntMask critical sections, bcopy of events; used by 1E36640 (sndplayer), 1E39CE0 and API wrappers (seqplayer), 1E411A0, 1E42810. Synth part: three identical functions push a node onto D_800411F4->head with the current time (alSynAddPlayer copies; func_800267F0 used by sndplayer, func_80026860 by seqplayer); func_800268D0 sets priority/fxbus, steals a voice by queuing type 0xB (volume 0 over 0x170) and 0xF (stop) param events after 0x228 us, exactly like alSynAllocVoice; func_80026AA4 picks from pFreeList/pLameList or lowest-priority allocated voice."
 merge_with = ["core1/1E36640.c", "core1/1E39CE0.c"]
-rust_notes = "Event queue -> BinaryHeap/VecDeque of (delta, enum Event); interrupt masking -> Mutex or audio-thread ownership. Three identical add-player copies collapse into one function."
+rust_notes = "Event queue half ported as bt_audio::engine::evtq (4 functions, compared against the original in the runner, verification/specs/bt_audio/engine/evtq.toml): EventQueue<E> keeps the items in a pool and the two lists as index links with the heads as nodes 0 and 1 (bt_core::collections), so the order of the free list and the item kept for the caller that asks for it are as in the original; the event is a type parameter (16 bytes in the original), an empty queue is None, the unused counter is dropped. remove_where is the loop of func_800266B0 with the test as a parameter (the sound player's func_800201A4 uses it). The three add-player copies and the voice allocation stay for bt_platform::audio_backend; the players call them through the Synthesizer trait of bt_audio::engine."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine::evtq"
@@ -1101,11 +1098,10 @@ summary = "alCents2Ratio (pitch ratio from cents by exponentiation by squaring w
 confidence = "high"
 evidence = "func_80027170 matches alCents2Ratio (positive/negative base constants D_80041CD0/D4); called by 1E36640 (pitch), 1E39740 (vibrato), 1E39CE0. func_80027200 writes 0 to the first word of the synth (D_800411F4) and is called only from n_alClose (func_80020DEC)."
 merge_with = ["core1/1E36640.c"]
-rust_notes = "func_80027170 = 2f32.powf(cents/1200.0) but the squaring loop must be kept if bit-exact float results matter."
+rust_notes = "func_80027170 ported as bt_audio::engine::cents_to_ratio, with the squaring loop (bit-exact against the original in the runner, verification/specs/bt_audio/engine.toml); i32::MIN panics where the original never returns. func_80027200 (clears the synthesizer's client list) stays for bt_platform::audio_backend. bt_audio::engine also defines the Synthesizer trait (one method per call of a player into the synthesizer) and WaveSource."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::engine"
@@ -1227,8 +1223,8 @@ confidence = "high"
 evidence = "TTCSeq struct is exactly ALCSeq (base, validTracks, qnpt, lastTicks, lastDeltaTicks, deltaFlag, curLoc[16..32], evtDeltaTicks). Event type 0x11 is handled in func_8002D328 (1E44B60) as v->unk8C = val, which func_8002BD40 uses (>=0x40) to route voices. Both called only from core1/1E39CE0.c."
 merge_with = ["core1/1E411A0.c", "core1/1E42810.c", "core1/1E39CE0.c"]
 rust_notes = "CSeq parser state with fixed [u8*;32] track cursors -> struct with slices/offsets into the sequence Vec<u8>."
-open_questions = ""
-status = "planned"
+open_questions = "func_8002ABE0 is ported in bt_audio::engine::cseq (CompactSequence::next_delta) and compared against the original as snapshot. func_8002AB30 belongs to bt_platform::audio_backend and is not ported; the TU's verification kind is confirmed for func_8002ABE0 only, so verification_source stays until the other function is looked at."
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

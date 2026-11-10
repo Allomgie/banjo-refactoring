@@ -1,0 +1,37 @@
+# Harness specification for bt_audio::engine (docs/VERIFICATION.md §4).
+#
+# Covers the one function of core1/1E3ECA0.c that belongs to this module:
+# func_80027170, the cents-to-ratio helper (libultra alCents2Ratio). The other
+# function of the TU, func_80027200, belongs to bt_platform::audio_backend.
+# The other entries of the skeleton (the sound player, the event queue, the
+# sequence and its player) have specifications of their own or are other
+# workers units. The range and the special values come from the decompiled C
+# and its callers (R-7.3); no ROM data is written here (R-1.1).
+
+module = "bt_audio::engine"
+tu = "core1/1E3ECA0.c"
+# func_80027170 is pure, but its TU holds a function that writes a global
+# (func_80027200), and the kind is per TU: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+# Callee boundary (R-7.4): the function calls nothing.
+callees = "tu"
+# 2000 cases instead of 500: one integer input over 31 bits, whose every bit
+# is a step of the loop.
+cases = 2000
+
+[[function]]
+original = "func_80027170"
+rust = "cents_to_ratio"
+returns = "f32"
+inputs = [
+  # The callers pass a key number times 100 less 6000, plus a detune byte
+  # (the sound player: -6128 to 19627), a detune byte alone, a vibrato depth
+  # and a pitch bend (the sequence player), and a zoombox voice pitch. The
+  # range is far wider: everything from -150000 up. Below about -151200 cents
+  # the result is subnormal, which the console flushes to zero and the host
+  # keeps (B-10; DEVIATIONS §5, unreachable), and -2147483648 never returns
+  # (the port panics; module doc). Large positive values overflow to infinity
+  # on both sides, without a trap.
+  { name = "cents", type = "i32", range = [-150000.0, 2147483647.0], special = [0, 1, -1, 2, 3, 100, -100, 127, -128, 1200, -1200, -6000, -6128, 19627, 65535, 131071, 131072, 153600, 153601, 262143, 262144, 2147483647, -150000, -149999, -131072, -65536] },
+]
+notes = "Compared bit for bit: the port multiplies by squaring in the original order."

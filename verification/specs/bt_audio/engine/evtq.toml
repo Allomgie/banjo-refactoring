@@ -1,0 +1,235 @@
+# Harness specification for bt_audio::engine::evtq (docs/VERIFICATION.md §4).
+#
+# Covers the four functions of core1/1E3DEF0.c that are the event queue:
+# func_800263C0, func_8002645C, func_80026500 and func_800266B0 (libultra's
+# alEvtqNew, alEvtqNextEvent, alEvtqPostEvent and alEvtqFlushType). The other
+# five functions of the TU (adding a player to the synthesizer, allocating
+# voices) belong to bt_platform::audio_backend. Ranges and special values come
+# from the decompiled C and its callers (R-7.3); no ROM data is written here
+# (R-1.1).
+#
+# How the queue is set up. A queue is 0x14 bytes: the head of the free list
+# (next, prev), the head of the list of posted events (next, prev) and a
+# counter. An item is 0x1C bytes: its link (next, prev), the delay after the
+# event before it, and 16 bytes of event whose first halfword is the type.
+#
+# The generator of the harness builds an object for every pointer field, so
+# the lists of a generated case are chains of up to three separate items
+# whose `prev` pointers are null: they are not what the game has (there the
+# first item's `prev` is the list head), and unlinking such an item leaves the
+# head pointing at it. The functions follow the pointers they are given, and
+# the port keeps the links as they are (indices into one slice), so both sides
+# do the same on these lists too. The lists the game can have (every `prev`
+# right, items in any order, any split between free and posted, queues that
+# are full or empty) are built by the oracle test itself, on top of the cases
+# below (`port_tests/tests/audio_evtq.rs`, "consistent queues").
+
+module = "bt_audio::engine::evtq"
+tu = "core1/1E3DEF0.c"
+# The functions read and write the defined contents of a queue that the
+# caller owns: snapshot (R-6.5), confirmed. (The TU's other half reads the
+# synthesizer's global.)
+verification = "snapshot"
+# Callee boundary (R-7.4): func_80020E40 and func_80020E74 (the list insert
+# and remove of core1/1E38970.c, bt_core::collections) and bcopy run for real (allowed as _bcopy, the
+# sized symbol of the same code; bcopy itself is a label without a size),
+# by `allow`. osSetIntMask touches the interrupt mask register of the console:
+# a stub (bt_platform::os). Its log is compared: one call with 1 and one with
+# the value the first returned, around each function body. The port has no
+# masking (the queue is owned by its player); the adapter reports the two
+# calls.
+callees = "tu"
+cases = 500
+
+# 16 bytes of event. The type is drawn from 0 to 3 (and -1, the mark of an
+# empty queue) so that func_800266B0 finds events of its type.
+[[layout]]
+name = "Event"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16", name = "type", range = [0.0, 3.0], special = [-1] },
+]
+
+# An item whose pointers are null: the end of a chain.
+[[layout]]
+name = "ItemLast"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40.0], special = [0, 1, 2147483647, -1] },
+  { offset = 0xC, type = "i16", name = "type", range = [0.0, 3.0], special = [-1] },
+]
+
+[[layout]]
+name = "ItemMiddle"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "ItemLast" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40.0], special = [0, 1, 2147483647, -1] },
+  { offset = 0xC, type = "i16", name = "type", range = [0.0, 3.0], special = [-1] },
+]
+
+[[layout]]
+name = "ItemFirst"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "ptr", name = "next", points_to = "ItemMiddle" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40.0], special = [0, 1, 2147483647, -1] },
+  { offset = 0xC, type = "i16", name = "type", range = [0.0, 3.0], special = [-1] },
+]
+
+# A queue with three free items and three posted events.
+[[layout]]
+name = "Queue"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "ptr", name = "free.next", points_to = "ItemFirst" },
+  { offset = 0x4, type = "ptr", name = "free.prev" },
+  { offset = 0x8, type = "ptr", name = "posted.next", points_to = "ItemFirst" },
+  { offset = 0xC, type = "ptr", name = "posted.prev" },
+]
+
+# A queue with one free item (the one a post only takes when it is told to)
+# and two posted events.
+[[layout]]
+name = "QueueLastItem"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "ptr", name = "free.next", points_to = "ItemLast" },
+  { offset = 0x4, type = "ptr", name = "free.prev" },
+  { offset = 0x8, type = "ptr", name = "posted.next", points_to = "ItemMiddle" },
+  { offset = 0xC, type = "ptr", name = "posted.prev" },
+]
+
+# A queue with nothing free and nothing posted; also the queue that
+# func_800263C0 initialises (its words are overwritten).
+[[layout]]
+name = "QueueEmpty"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "ptr", name = "free.next" },
+  { offset = 0x4, type = "ptr", name = "free.prev" },
+  { offset = 0x8, type = "ptr", name = "posted.next" },
+  { offset = 0xC, type = "ptr", name = "posted.prev" },
+]
+
+# The block of items func_800263C0 is given: 8 items of 0x1C bytes. Their
+# links are overwritten; the pointer fields are listed so that the harness
+# reads them back as references.
+[[layout]]
+name = "ItemBlock"
+size = 0xE0
+fields = [
+  { offset = 0x00, type = "ptr" }, { offset = 0x04, type = "ptr" },
+  { offset = 0x1C, type = "ptr" }, { offset = 0x20, type = "ptr" },
+  { offset = 0x38, type = "ptr" }, { offset = 0x3C, type = "ptr" },
+  { offset = 0x54, type = "ptr" }, { offset = 0x58, type = "ptr" },
+  { offset = 0x70, type = "ptr" }, { offset = 0x74, type = "ptr" },
+  { offset = 0x8C, type = "ptr" }, { offset = 0x90, type = "ptr" },
+  { offset = 0xA8, type = "ptr" }, { offset = 0xAC, type = "ptr" },
+  { offset = 0xC4, type = "ptr" }, { offset = 0xC8, type = "ptr" },
+]
+
+[[function]]
+original = "func_800263C0"
+rust = "EventQueue::new"
+allow = ["func_80020E40"]
+inputs = [
+  { name = "evtq", type = "QueueEmpty*" },
+  { name = "items", type = "ItemBlock*" },
+  # The players pass the size of their pool (the sound player 0x100). The
+  # block of the case has 8 items; 0 and negative counts link nothing.
+  { name = "item_count", type = "i32", range = [-2.0, 8.0], special = [0, 1, 2, 8, -1] },
+]
+notes = "No interrupt masking in this one. The counter at +0x10 is cleared; the port has no such field and the adapter writes the zero."
+
+[[function]]
+original = "func_8002645C"
+rust = "EventQueue::next_event"
+returns = "i32"
+allow = ["func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "evtq", type = "Queue*" },
+  { name = "evt", type = "Event*" },
+]
+
+[[function]]
+original = "func_8002645C"
+rust = "EventQueue::next_event (empty queue)"
+returns = "i32"
+allow = ["func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "evtq", type = "QueueEmpty*" },
+  { name = "evt", type = "Event*" },
+]
+notes = "Only the type of the caller's event is written (-1); the delay is 0."
+
+[[function]]
+original = "func_80026500"
+rust = "EventQueue::post"
+allow = ["func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "evtq", type = "Queue*" },
+  { name = "evt", type = "Event*" },
+  # Microseconds. The players post 0, 1000, 1001, envelope times, 16000 and
+  # 33333; 0x7FFFFFFF means "behind everything". The random range is small so
+  # that an event lands between the posted ones (their delays are 0 to 40).
+  { name = "delta", type = "i32", range = [-5.0, 130.0], special = [0, 1, 40, 2147483647, 2147483646, -1, -2147483648] },
+  # Non-zero: the post may take the last free item.
+  { name = "arg3", type = "i32", range = [0.0, 1.0], special = [0, 1, -1, 256] },
+]
+
+[[function]]
+original = "func_80026500"
+rust = "EventQueue::post (last free item)"
+allow = ["func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "evtq", type = "QueueLastItem*" },
+  { name = "evt", type = "Event*" },
+  { name = "delta", type = "i32", range = [-5.0, 90.0], special = [0, 1, 40, 2147483647, -1] },
+  { name = "arg3", type = "i32", range = [0.0, 1.0], special = [0, 1, -1, 256] },
+]
+notes = "With one free item the event is dropped unless arg3 is set."
+
+[[function]]
+original = "func_80026500"
+rust = "EventQueue::post (no free item)"
+allow = ["func_80020E40", "func_80020E74", "_bcopy"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "evtq", type = "QueueEmpty*" },
+  { name = "evt", type = "Event*" },
+  { name = "delta", type = "i32", range = [-5.0, 90.0], special = [0, 2147483647] },
+  { name = "arg3", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "The event is dropped."
+
+[[function]]
+original = "func_800266B0"
+rust = "EventQueue::flush_type"
+allow = ["func_80020E40", "func_80020E74"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "evtq", type = "Queue*" },
+  # The sequence player flushes its own event types (small positive codes).
+  { name = "type", type = "i16", range = [0.0, 3.0], special = [0, 1, -1] },
+]
