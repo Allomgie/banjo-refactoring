@@ -103,12 +103,14 @@
 //!   image does not. They are layout constants of the supported ROM (R-1.4),
 //!   not ROM content. The oracle test compares them through the log of the
 //!   ROM reads (assumption A).
-//! * **The pool limits are named constants.** The slot range of each pool
-//!   is initialised data in the original (`D_80123514`, `D_8012351C`). Here
-//!   they are the capacities of R-4.11 ([`Pool::slots`]). The oracle test
-//!   leaves the original's values in place, so a wrong constant is seen as a
-//!   different result; whether this counts as ROM content under R-1.10 is an
-//!   open question (see the report).
+//! * **The pool limits are data.** The slot range of each pool is
+//!   initialised data in the original (`D_80123514`, `D_8012351C`), indexed
+//!   by the pool at run time, so it is ROM content (R-1.10): [`PoolLimits`]
+//!   is built from the words read from the core2 data segment at start-up
+//!   and handed to [`SoundBanks::new`], like the sine table (D-18). The
+//!   oracle test builds it from the build's words; the tests here use
+//!   made-up limits. (Decided by the author on 2026-11-10; the port had
+//!   named constants before.)
 //! * **Empty markers.** The original marks an empty slot with an instrument
 //!   of `-1` and an unused map entry with `0xFF`. The first is kept
 //!   ([`EMPTY_INSTRUMENT`]) because the slot's wave number is left as it is;
@@ -211,20 +213,84 @@ impl Pool {
     pub const fn index(self) -> usize {
         self as usize
     }
+}
 
-    /// The slots the pool owns, first to last: `D_8012351C[pool]` up to
-    /// `D_80123514[pool]` (exclusive). The sound effects own the upper
-    /// 32 slots, the sequences the lower 47.
-    pub const fn slots(self) -> std::ops::Range<usize> {
-        match self {
-            Pool::SoundEffects => 47..WAVE_SLOTS,
-            Pool::Sequences => 0..47,
+/// The slots each pool owns: initialised data of the original
+/// (`D_8012351C`, the first slot per pool, and `D_80123514`, the end per
+/// pool), which the code indexes at run time (R-1.10). The words are read
+/// from the core2 data segment of the ROM at start-up, like the sine table
+/// (D-18); their values never appear in the repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[doc(alias = "D_80123514")]
+#[doc(alias = "D_8012351C")]
+pub struct PoolLimits {
+    first: [usize; POOL_COUNT],
+    end: [usize; POOL_COUNT],
+}
+
+/// Why words are not pool limits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PoolLimitsError {
+    /// The pool whose range is wrong.
+    pub pool: usize,
+    /// Its first slot and its end, as read.
+    pub first: i32,
+    pub end: i32,
+}
+
+impl std::fmt::Display for PoolLimitsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "pool {}: slots {}..{} do not lie in the {WAVE_SLOTS} slots of the cache",
+            self.pool, self.first, self.end
+        )
+    }
+}
+
+impl std::error::Error for PoolLimitsError {}
+
+impl PoolLimits {
+    /// The limits from the words of the original's two arrays, by pool
+    /// (`first` = `D_8012351C`, `end` = `D_80123514`), as signed words.
+    ///
+    /// # Errors
+    ///
+    /// If a pool's range does not lie inside the [`WAVE_SLOTS`] slots
+    /// (`0 <= first <= end <= WAVE_SLOTS`). The original checks nothing; the
+    /// port refuses data it could not index.
+    pub fn from_words(
+        first: [i32; POOL_COUNT],
+        end: [i32; POOL_COUNT],
+    ) -> Result<PoolLimits, PoolLimitsError> {
+        let mut limits = PoolLimits {
+            first: [0; POOL_COUNT],
+            end: [0; POOL_COUNT],
+        };
+        for pool in 0..POOL_COUNT {
+            let (f, e) = (first[pool], end[pool]);
+            if f < 0 || e < f || e as usize > WAVE_SLOTS {
+                return Err(PoolLimitsError {
+                    pool,
+                    first: f,
+                    end: e,
+                });
+            }
+            limits.first[pool] = f as usize;
+            limits.end[pool] = e as usize;
         }
+        Ok(limits)
     }
 
-    /// The number of slots of the pool.
-    pub const fn capacity(self) -> i32 {
-        let slots = self.slots();
+    /// The slots `pool` owns, first to last: `D_8012351C[pool]` up to
+    /// `D_80123514[pool]` (exclusive).
+    pub fn slots(&self, pool: Pool) -> std::ops::Range<usize> {
+        self.first[pool.index()]..self.end[pool.index()]
+    }
+
+    /// The number of slots of `pool`.
+    pub fn capacity(&self, pool: Pool) -> i32 {
+        let slots = self.slots(pool);
         (slots.end - slots.start) as i32
     }
 }
@@ -377,22 +443,19 @@ pub struct SoundBanks {
     /// Per flat wave index and pool, the slot that holds the wave
     /// (`D_80132650`, 0xFF for none).
     pub slot_of: [[Option<WaveSlot>; POOL_COUNT]; WAVE_INDEX_CAPACITY],
-}
-
-impl Default for SoundBanks {
-    fn default() -> SoundBanks {
-        SoundBanks::new()
-    }
+    /// The slots of each pool (`D_80123514`, `D_8012351C`).
+    pub limits: PoolLimits,
 }
 
 impl SoundBanks {
-    /// The state before start-up: zero everywhere, as the original's bss.
-    /// That is not an empty cache: every slot holds instrument 0, wave 0, and
-    /// every entry of the lookup table says slot 0, until
-    /// [`reset_cache`](SoundBanks::reset_cache) runs (it is the first thing
-    /// [`init`](SoundBanks::init) does).
-    pub fn new() -> SoundBanks {
+    /// The state before start-up: zero everywhere, as the original's bss,
+    /// with the pool limits read from the ROM. That is not an empty cache:
+    /// every slot holds instrument 0, wave 0, and every entry of the lookup
+    /// table says slot 0, until [`reset_cache`](SoundBanks::reset_cache) runs
+    /// (it is the first thing [`init`](SoundBanks::init) does).
+    pub fn new(limits: PoolLimits) -> SoundBanks {
         SoundBanks {
+            limits,
             instrument_count: 0,
             header_rest: [0; TABLE_HEADER_SIZE - 2],
             instruments: [Instrument::default(); INSTRUMENT_CAPACITY],
@@ -559,14 +622,15 @@ impl SoundBanks {
     ///
     /// # Panics
     ///
-    /// With [`NO_FREE_SLOT`] for the sound-effect pool if its counter says
-    /// there is room and no slot is empty: the original then loads into the
-    /// slot after the last one, which lies on top of the instrument table's
-    /// header. The counter and the slots are kept together by the methods of
-    /// this type, so it cannot happen in a running game. (The sequence pool's
-    /// slot after its last one is the first of the other pool; there the
-    /// original, and the port, load into that slot.) With a message if the
-    /// instrument or the wave index is outside the tables.
+    /// With [`NO_FREE_SLOT`] if the pool's counter says there is room and no
+    /// slot of the pool is empty, and the pool ends with the cache: the
+    /// original then loads into the slot after the pool's last one, which
+    /// lies on top of the instrument table's header. The counter and the
+    /// slots are kept together by the methods of this type, so it cannot
+    /// happen in a running game. (For a pool that ends inside the cache the
+    /// slot after its last one belongs to the next pool; there the original,
+    /// and the port, load into that slot.) With a message if the instrument
+    /// or the wave index is outside the tables.
     #[doc(alias = "func_800E90D8")]
     #[doc(alias = "func_800E9300")]
     #[doc(alias = "func_800E9320")]
@@ -584,10 +648,11 @@ impl SoundBanks {
             self.last_used[slot.index()] = now;
             return slot;
         }
-        let range = pool.slots();
-        if self.used_count[pool.index()] >= pool.capacity() {
+        let range = self.limits.slots(pool);
+        let capacity = self.limits.capacity(pool);
+        if self.used_count[pool.index()] >= capacity {
             self.evict_older_than(0, pool, frames);
-            if self.used_count[pool.index()] >= pool.capacity() {
+            if self.used_count[pool.index()] >= capacity {
                 let first = WaveSlot::new(range.start).expect("a pool starts inside the cache");
                 self.last_used[first.index()] = now;
                 return first;
@@ -615,7 +680,7 @@ impl SoundBanks {
     #[doc(alias = "func_800E95AC")]
     pub fn evict_older_than(&mut self, min_age: u32, pool: Pool, frames: &FrameCounter) {
         let now = frames.frames();
-        for slot in pool.slots() {
+        for slot in self.limits.slots(pool) {
             let instrument = self.slot_instrument[slot];
             if instrument == EMPTY_INSTRUMENT {
                 continue;
@@ -647,6 +712,12 @@ mod tests {
     use super::*;
     use bt_rom::read::RomImage;
 
+    /// Made-up pool limits (not the game's): the sequences own slots 0 to
+    /// 49, the sound effects 50 to 78.
+    fn limits() -> PoolLimits {
+        PoolLimits::from_words([50, 0], [WAVE_SLOTS as i32, 50]).unwrap()
+    }
+
     /// A ROM of zeros with a table at [`INSTRUMENT_TABLE_ROM`]: the header,
     /// `waves` waves per instrument, and wave records whose first byte holds
     /// their flat index and whose sample address is their flat index too.
@@ -672,7 +743,7 @@ mod tests {
     #[test]
     fn init_reads_the_header_the_entries_and_the_first_wave_indices() {
         let rom = rom_with_table(&[3, 0, 5, 2]);
-        let mut banks = SoundBanks::new();
+        let mut banks = SoundBanks::new(limits());
         banks.init(&RomImage(&rom));
         assert!(banks.ready);
         assert_eq!(banks.instrument_count(), 4);
@@ -689,7 +760,7 @@ mod tests {
     fn a_wave_is_loaded_once_and_its_sample_address_is_relocated() {
         let rom = rom_with_table(&[3, 0, 5, 2]);
         let rom = RomImage(&rom);
-        let mut banks = SoundBanks::new();
+        let mut banks = SoundBanks::new(limits());
         banks.init(&rom);
         let frames = FrameCounter::from_frames(7);
         let first = banks.wave(&rom, &frames, 2, 1, Pool::Sequences);
@@ -705,7 +776,7 @@ mod tests {
         assert_eq!(banks.last_used[0], 9);
         // The other pool has its own copy, in its own slots.
         let effect = banks.wave(&rom, &frames, 2, 1, Pool::SoundEffects);
-        assert_eq!(effect, WaveSlot::new(47).unwrap());
+        assert_eq!(effect, WaveSlot::new(50).unwrap());
         assert_eq!(banks.used_count, [1, 1]);
     }
 
@@ -713,7 +784,7 @@ mod tests {
     fn eviction_drops_only_old_unreferenced_waves() {
         let rom = rom_with_table(&[4]);
         let rom = RomImage(&rom);
-        let mut banks = SoundBanks::new();
+        let mut banks = SoundBanks::new(limits());
         banks.init(&rom);
         let held = banks.wave(&rom, &FrameCounter::from_frames(0), 0, 0, Pool::Sequences);
         let idle = banks.wave(&rom, &FrameCounter::from_frames(0), 0, 1, Pool::Sequences);
@@ -741,14 +812,14 @@ mod tests {
     fn a_full_pool_of_held_waves_hands_out_its_first_slot() {
         let rom = rom_with_table(&[40]);
         let rom = RomImage(&rom);
-        let mut banks = SoundBanks::new();
+        let mut banks = SoundBanks::new(limits());
         banks.init(&rom);
         let frames = FrameCounter::from_frames(1);
-        for wave in 0..Pool::SoundEffects.capacity() {
+        for wave in 0..limits().capacity(Pool::SoundEffects) {
             let slot = banks.wave(&rom, &frames, 0, wave, Pool::SoundEffects);
             banks.retain_wave(slot);
         }
-        assert_eq!(banks.used_count[0], 32);
+        assert_eq!(banks.used_count[0], 29);
         let other = banks.wave(
             &rom,
             &FrameCounter::from_frames(5),
@@ -756,15 +827,15 @@ mod tests {
             35,
             Pool::SoundEffects,
         );
-        assert_eq!(other, WaveSlot::new(47).unwrap());
-        assert_eq!(banks.slot_wave[47], 0, "the first slot still holds wave 0");
-        assert_eq!(banks.last_used[47], 5);
-        assert_eq!(banks.used_count[0], 32);
+        assert_eq!(other, WaveSlot::new(50).unwrap());
+        assert_eq!(banks.slot_wave[50], 0, "the first slot still holds wave 0");
+        assert_eq!(banks.last_used[50], 5);
+        assert_eq!(banks.used_count[0], 29);
     }
 
     #[test]
     fn reference_counts_wrap_like_bytes() {
-        let mut banks = SoundBanks::new();
+        let mut banks = SoundBanks::new(limits());
         let slot = WaveSlot::new(3).unwrap();
         banks.release_wave(slot);
         assert_eq!(banks.refcount[3], 255);
@@ -788,9 +859,10 @@ mod tests {
         assert_eq!(WaveSlot::new(79), None);
         assert_eq!(Pool::from_index(1), Some(Pool::Sequences));
         assert_eq!(Pool::from_index(2), None);
-        assert_eq!(
-            Pool::SoundEffects.capacity() + Pool::Sequences.capacity(),
-            79
-        );
+        assert_eq!(limits().slots(Pool::SoundEffects), 50..WAVE_SLOTS);
+        assert_eq!(limits().capacity(Pool::Sequences), 50);
+        assert!(PoolLimits::from_words([0, 0], [80, 0]).is_err());
+        assert!(PoolLimits::from_words([5, 0], [4, 0]).is_err());
+        assert!(PoolLimits::from_words([0, -1], [0, 0]).is_err());
     }
 }

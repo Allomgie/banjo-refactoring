@@ -8,8 +8,8 @@
 //! (`port_tests/tests/assets_sound.rs`).
 
 use bt_assets::sound::{
-    INSTRUMENT_CAPACITY, INSTRUMENT_TABLE_ROM, Pool, SAMPLE_DATA_ROM, SoundBanks,
-    WAVE_INDEX_CAPACITY, WAVE_RECORD_SIZE,
+    INSTRUMENT_CAPACITY, INSTRUMENT_TABLE_ROM, Pool, PoolLimits, SAMPLE_DATA_ROM, SoundBanks,
+    WAVE_INDEX_CAPACITY, WAVE_RECORD_SIZE, WAVE_SLOTS,
 };
 use bt_core::time::FrameCounter;
 use bt_rom::read::RomImage;
@@ -26,7 +26,12 @@ fn the_instrument_table_fits_the_capacities_and_every_wave_can_be_cached() {
         return;
     };
     let image = RomImage(&bytes);
-    let mut banks = SoundBanks::new();
+    // Each pool gets the whole cache here: the test loads every wave it
+    // can without eviction. The game's limits come from the core2 data and
+    // are compared by the oracle test.
+    let all = WAVE_SLOTS as i32;
+    let limits = PoolLimits::from_words([0, 0], [all, all]).unwrap();
+    let mut banks = SoundBanks::new(limits);
     banks.init(&image);
 
     let count = banks.instrument_count();
@@ -69,7 +74,7 @@ fn the_instrument_table_fits_the_capacities_and_every_wave_can_be_cached() {
         let mut loaded = 0usize;
         'instruments: for instrument in 0..count {
             for wave in 0..i32::from(banks.instrument_wave_count(instrument as usize)) {
-                if loaded == pool.capacity() as usize {
+                if loaded == limits.capacity(pool) as usize {
                     break 'instruments;
                 }
                 let slot = banks.wave(&image, &frames, instrument, wave, pool);

@@ -11,9 +11,10 @@
 #  - The real sections: the texture section of every model of the ROM that has one with the
 #    flag set, from its first byte to the end of the model, which is what the callers pass
 #    (the section address func_800B27FC finds). The test supplies the sections
-#    (port_tests/tests/assets_model_textures.rs) the way the model family's tests do; the
-#    models whose block would not fit the 256 KB of the runner's served heap are left out and
-#    counted. Each real section loads its textures through the ROM-DMA stubs.
+#    (port_tests/tests/assets_model_textures.rs) the way the model family's tests do. The
+#    served heap is raised to 512 KB (`[heap] size`) so that every section's block fits (the
+#    largest is 315,208 bytes); a section whose block would not fit is left out and counted,
+#    and the test expects none. Each real section loads its textures through the ROM-DMA stubs.
 #  - Synthetic headers (TextureHeader): up to eight entries with numbers over the whole
 #    range of texture assets, a flag word around 0x100 (the flag set or not), and a declared
 #    size that holds eight of the largest texture (20,480 bytes), so that the original never
@@ -45,6 +46,7 @@ setup = ["func_801168F0"]
 [heap]
 alloc = "heap_alloc_sided"
 free = "heap_free"
+size = 0x80000
 
 [[state]]
 name = "last_size"

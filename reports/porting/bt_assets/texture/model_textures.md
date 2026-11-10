@@ -56,10 +56,11 @@ inflated on each side), so nothing is sampled (D1).
   model (`func_800B27FC`, the offset in the header at +8). The test cuts the
   section out of each model (from its first byte to the end of the file,
   `texture_sections`) and supplies it as the asset of the case, the way the
-  model family's tests do. The model's flag is checked by the test, so 234 of the
-  models run; two are left out because their block (the declared size plus the
-  header and entries) is larger than the runner's served heap of 256 KB; the
-  ROM test of the crate loads them.
+  model family's tests do. The model's flag is checked by the test, so 236
+  models run. At the porter's time two were left out because their block (the
+  declared size plus the header and entries) was larger than the runner's
+  served heap of 256 KB; since stage 3.0 the specification asks for 512 KB
+  (`[heap] size`) and all 236 run.
 - **The block.** The adapter reports `ModelTextures::packed_block` as the
   allocation (the block's bytes at the end of the call are compared with the
   original's). The block is zero-filled on both sides: the served heap clears
@@ -112,9 +113,9 @@ record.)
   shown here, so on the console they hold what the heap held. Nothing in the
   decompiled code reads them (the destination moves on by the announced size,
   which is at least the inflated size).
-- **[A]** 234 of the 236 real sections run in the oracle; the other two (block
-  over 256 KB) are checked for sanity only by the ROM test (they load, their
-  textures fit the declared size).
+- **[A, resolved in stage 3.0]** All 236 real sections run in the oracle (the served heap is 512 KB
+  since stage 3.0; before, the two with a block over 256 KB were checked by the
+  ROM test only).
 - **[A]** `allow` lists `func_800E6950`, `func_800D5944` and the loader's
   functions by name; the runner takes the TU of the function under test only
   (see the report of the text module). No static function was reached.

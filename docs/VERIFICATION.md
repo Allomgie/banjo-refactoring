@@ -169,8 +169,10 @@ global's own address instead of the test arena, and compared the same way.
 (`heap_alloc`, `heap_realloc`, `heap_free` in core1) needs the heap that
 the game sets up at boot, which a test does not have, and the port replaces
 it by Rust allocation anyway. A specification that names these functions
-in `[heap]` has the runner serve them itself from a region after the test
-arena:
+in `[heap]` has the runner serve them itself from a region of its own
+(1 MB mapped at 0x81400000; a call is served 256 KB unless `[heap] size`
+asks for more, up to the whole region; running out ends the call as a bad
+address):
 - an allocation returns a fresh block, zeroed (in the game it holds
   whatever was there, so a function that reads it before writing it is a
   finding);
@@ -274,21 +276,27 @@ for a fuzz engine (§8).
   instead.
 - It runs the MIPS32 instruction set, and the VR4300 is a MIPS III CPU.
   The game is 32-bit code, but a few hand-written units use 64-bit
-  instructions. `sd` (store doubleword) is carried out in the code hook:
-  the hand-written inflate core (core1 `1E33E20`, its boot copy) and
-  `core2/1E5B6F0` clear stack space with `sd $zero`. Under o32 every
-  register the game's 32-bit code writes holds the sign extension of its
-  32-bit value, so the upper word stored is that sign; a register can hold
-  nothing else in the runner, because every instruction that could make a
-  wider value is not carried out and stops the call. An address not aligned
-  to 8 raises the console's address error, an address outside RDRAM is a bad
-  address, and an `sd` in a delay slot stays a reserved-instruction
-  exception (the game has none). Tested by `runner/tests/store_doubleword.rs`
-  (the inflate core and own instruction sequences for the edges). The other
-  64-bit instructions (`ld` in `core1/memory_asm.s`, the 64-bit arithmetic
-  of the save CRC in `core2/1EF0140`) end a call with a reserved-instruction
-  exception, visibly; how to run them is decided before a wave tests those
-  units.
+  instructions. `ld` and `sd` (load and store doubleword) are carried out
+  in the code hook: the hand-written inflate core (core1 `1E33E20`, its
+  boot copy) and `core2/1E5B6F0` clear stack space with `sd $zero`, and
+  `aligned8_memcpy` (`core1/memory_asm.s`) moves eight bytes at a time with
+  `ld` and `sd`. Under o32 every register the game's 32-bit code writes
+  holds the sign extension of its 32-bit value. Unicorn keeps 32-bit
+  registers, so `ld` puts the lower word into the register and the runner
+  keeps the upper word aside until an instruction writes the register; `sd`
+  stores that upper word while it still belongs to the register's value,
+  and the sign extension otherwise. An address not aligned to 8 raises the
+  console's address error, and an address outside RDRAM is a bad address.
+  A branch or jump whose delay slot holds `ld` or `sd` (the loop of
+  `aligned8_memcpy`) is carried out together with its slot in the branch's
+  hook: QEMU would raise the reserved-instruction exception in the slot
+  with the branch pending in its hidden state. An exception in the slot is
+  reported at the branch, as the console's EPC does. Tested by
+  `runner/tests/store_doubleword.rs` (the inflate core, `aligned8_memcpy`,
+  and own instruction sequences for the edges). The other 64-bit
+  instructions (the 64-bit arithmetic of the save CRC in `core2/1EF0140`)
+  end a call with a reserved-instruction exception, visibly; how to run
+  them is decided before a wave tests those units.
 - It differs from the VR4300 in the FPU and in division by zero (table
   below). The runner's `vr4300` module judges each instruction before it
   runs and reproduces the console.

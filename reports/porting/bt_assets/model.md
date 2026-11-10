@@ -74,13 +74,12 @@ for its hitbox functions; a fragment cannot add the per-function override.
   `bt_assets::model` because `bt_render` depends on `bt_assets`. The catalogue
   module should change (note in `types.toml`).
 - **[Q]** No model of the ROM has `vpl` records, so the feature may be unused.
-- **[A]** `aligned8_memcpy` cannot run in the runner (`ld`, reserved
-  instruction), so `dbvpl_entrypoint_1` has it as a stub (R-7.4). The adapter
-  models the stubbed original (only the flag word survives in a zeroed slot) and
-  asserts that the port's copied slot equals the module's scaled vertex with the
-  low flag bits set. The copy's content is thus checked by the adapter, not by
-  the oracle. Alternative (patching the guest code from `port_tests`) was not
-  done; the coordinator may decide the `ld` handling for good.
+- **[A, resolved in stage 3.0]** `dbvpl_entrypoint_1` copies each vertex with `aligned8_memcpy`
+  (`ld` and `sd`, the `sd` in a delay slot). At the porter's time the runner
+  could not run `ld`, so the copy was a stub and the adapter checked the copied
+  slots itself (assumption A). Since the runner carries out `ld` and `sd`
+  (stage 3.0, the author's decision of 2026-11-10), the copy runs for real
+  (`allow`) and the oracle compares the whole map buffer.
 - **[A]** `heap_alloc_sided`'s side is not compared (the served heap ignores it).
 - **[A]** `dbskeleton_entrypoint_4` entries only run on skeletons with more joints
   than the index range reaches; the original reads unchecked.

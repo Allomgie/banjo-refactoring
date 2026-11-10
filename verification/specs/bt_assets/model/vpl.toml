@@ -20,8 +20,9 @@
 # the 15-bit vertex index. The original scales the module's own vertex colours
 # in place, so the module is compared after the call as well. The vertex flag
 # word of a model's vertices is whatever the display list holds; the vertices
-# whose index is not 0x7FFF are copied, the others skipped. The copy itself is
-# a stub (see the entry).
+# whose index is not 0x7FFF are copied, the others skipped. The copy runs
+# (aligned8_memcpy; the runner carries out its ld and sd), and the map buffer
+# is compared whole.
 #
 # `mutate` is not used: none of these functions has an error path.
 
@@ -47,17 +48,9 @@ notes = "The address of the record, a reference at the record's offset, or 0."
 [[function]]
 original = "dbvpl_entrypoint_1"
 rust = "vpl::copy_vertices_to_map"
-allow = ["func_800B2324"]
-# aligned8_memcpy moves eight bytes with ld and sd, and the runner cannot run
-# ld (a reserved-instruction exception, VERIFICATION §3). R-7.4 allows a stub
-# where the original cannot run in the runner: the call is logged (destination,
-# source, size) and moves nothing. The adapter models the stubbed original
-# (the destination slot keeps only the flag word the overlay writes after the
-# copy) and checks that the port's copy is the vertex the module holds
-# (assumption A of the findings report).
-stubs = [
-  { callee = "aligned8_memcpy", args = ["ptr", "ptr", "u32"] },
-]
+# aligned8_memcpy (core1) moves the vertex eight bytes at a time with ld and
+# sd; it runs for real.
+allow = ["func_800B2324", "aligned8_memcpy"]
 budget = 2_000_000
 budget_per_byte = 200
 inputs = [
@@ -72,10 +65,7 @@ notes = "unk_0 is not used. A tint of 255 in all three channels skips the scalin
 [[function]]
 original = "dbvpl_entrypoint_1"
 rust = "vpl::copy_vertices_to_map"
-allow = ["func_800B2324"]
-stubs = [
-  { callee = "aligned8_memcpy", args = ["ptr", "ptr", "u32"] },
-]
+allow = ["func_800B2324", "aligned8_memcpy"]
 budget = 2_000_000
 budget_per_byte = 200
 inputs = [

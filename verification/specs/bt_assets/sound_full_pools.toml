@@ -93,16 +93,27 @@ size = 0x12
 
 # D_80123514 and D_8012351C are initialised data (the end and the first slot of
 # each pool) that the original never writes: the build's values stay in place.
-# They are ROM words so that the adapter can compare the port's constants for
-# pool 0 with them; those for pool 1 are seen through the results.
+# They are ROM content the code indexes at run time (R-1.10): the port reads them
+# at start-up (bt_assets::sound::PoolLimits), and the adapter builds the limits
+# from these four ROM words, as the game's start-up would from the ROM.
 [[rom]]
-name = "pool_end"
+name = "pool_end_0"
 global = "D_80123514"
 type = "i32"
 
 [[rom]]
-name = "pool_first"
+name = "pool_end_1"
+global = "D_80123514+4"
+type = "i32"
+
+[[rom]]
+name = "pool_first_0"
 global = "D_8012351C"
+type = "i32"
+
+[[rom]]
+name = "pool_first_1"
+global = "D_8012351C+4"
 type = "i32"
 
 [[state]]

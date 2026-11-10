@@ -85,11 +85,12 @@ below); the runner test is `assets_sound` (3 tests, 34 s).
   test `table_sizes_match_the_original` runs them again on an in-memory copy
   of the cartridge with 15 other counts (the two bytes patched; nothing is
   stored or printed), so the rounding and the signed arithmetic are tested.
-- **Pool 0's limits are read from the build, pool 1's are seen through
-  results.** The two `[[rom]]` words hold `D_80123514` and `D_8012351C`, the
-  end and the first slot of pool 0; the adapter compares them with the
-  constants. The values for pool 1 have no symbol; a wrong constant gives
-  different results (the mutation check changes each).
+- **The pool limits come from the build.** Four `[[rom]]` words hold
+  `D_80123514` and `D_8012351C` for both pools (the second element by a byte
+  offset, `D_80123514+4`); the adapter builds `PoolLimits` from them, as the
+  game's start-up does from the ROM. (Before stage 3.0 the port had named
+  constants, compared with pool 0's words and, for pool 1, through the
+  results.)
 
 ## Findings: bt_assets::sound (from core2/1EC2350.c)
 
@@ -127,12 +128,12 @@ below); the runner test is `assets_sound` (3 tests, 34 s).
   (`D_80132558`) are inside `D_8012D690`.
 - **[D]** `core2/1EB5C70.c` `func_800DC548` calls `func_800E9320()` without
   arguments.
-- **[Q]** The pool limits are initialised data of the TU (`D_80123514`,
-  `D_8012351C`). The port has them as named constants of the pool
-  (`Pool::slots`, R-4.11) because there is no place in the ROM to read them
-  from; R-1.10 says initialised data is ROM content. For the author to decide.
-  The oracle test leaves the build's values in place, so a wrong constant is
-  caught.
+- **[Q, decided 2026-11-10]** The pool limits are initialised data of the TU
+  (`D_80123514`, `D_8012351C`). The porter had them as named constants
+  (`Pool::slots`, R-4.11). The author decided that they are ROM content the
+  code indexes at run time (R-1.10): `PoolLimits::from_words` builds them from
+  the words of the core2 data segment at start-up and `SoundBanks::new` takes
+  them, like the sine table (D-18).
 - **[Q]** What the two pools are. The callers say pool 0 is the sound player's
   sound effects and pool 1 the sequence player's instrument waves; the
   mapping lists it as open. The port's names follow the callers.
