@@ -5,14 +5,14 @@ frustum and projection maths, the current view with the commands that load
 its matrices, the lenses per view slot, the aspect ratio, the reflection
 look-at and five fixed directions of the world overlay.
 
-Ported: 109 of the 117 functions the mapping gives to the module, in
+Ported: 115 of the 117 functions the mapping gives to the module, in
 `crates/bt-render/src/camera.rs` and six files under `camera/`:
 
 | File | TU | Ported | Not ported |
 |---|---|---|---|
 | `view.rs` | `core2/1EA3AA0.c` | 48 of 49 | `func_800CA384` (defragmentation hook, D-20) |
-| `current.rs` | `core2/1EBCFC0.c` | 48 of 51 | `func_800E40DC`, `func_800E4140`, `func_800E4190` (deferred) |
-| `lens.rs` | `core2/1E9E480.c` | 8 of 12 | `func_800C4B90`, `func_800C4C34`, `func_800C4E58`, `func_800C54F0` (deferred) |
+| `current.rs` | `core2/1EBCFC0.c` | 51 of 51 | |
+| `lens.rs` | `core2/1E9E480.c` | 11 of 12 | `func_800C54F0` (deferred: the letterbox bars of `bt_render::effects`) |
 | `aspect.rs` | `core1/1E2C940.c` | 3 of 3 | |
 | `look_at.rs` | `core2/1ECBCC0.c` | 1 of 1 | |
 | `screen_edges.rs` | `core2/1E7EC10.c` | 1 of 1 | |
@@ -25,7 +25,7 @@ the specification. `func_800E4278` and `func_800E4290` have one body and
 are one method.
 
 Compared against the original in the MIPS runner (decomp `dd255b2`):
-124 entries (109 distinct originals), 67896 cases, 1369 traps, 0 undefined, 0 mismatches. Specifications
+130 entries (115 distinct originals), 73374 cases, 1369 traps, 0 undefined, 0 mismatches. Specifications
 `verification/specs/bt_render/camera/view.toml`, `current.toml`, `lens.toml`,
 `aspect.toml`, `look_at.toml` and `screen_edges.toml` (the skeleton
 `camera.toml` is split by TU and removed); adapter
@@ -149,6 +149,12 @@ parts belong to other units. `core2/1ECBCC0.c` stays `pure`.
 | `func_800E46A4` | `ViewContext::transform_by_clip_matrix` | `current.toml` | 500 | 0 | 0 |
 | `func_800E46D4` | `ViewContext::perspective_normalisation` | `current.toml` | 500 | 0 | 0 |
 | `func_800E46E0` | `set_projection_segment` | `current.toml` | 500 | 0 | 0 |
+| `func_800E40DC` | `unproject_from_current_screen` | `current.toml` | 2804 | 0 | 0 |
+| `func_800E4140` | `is_on_current_screen` | `current.toml` | 548 | 0 | 0 |
+| `func_800E4190` | `project_to_current_screen` | `current.toml` | 500 | 0 | 0 |
+| `func_800C4B90` | `ViewLenses::add_shake` | `lens.toml` | 518 | 0 | 0 |
+| `func_800C4C34` | `project_to_screen` | `lens.toml` | 500 | 0 | 0 |
+| `func_800C4E58` | `unproject_from_screen` | `lens.toml` | 608 | 0 | 0 |
 | `func_800C5008` | `scale_to_viewport` | `lens.toml` | 500 | 0 | 0 |
 | `func_800C5094` | `apply_fov` | `lens.toml` | 504 | 0 | 0 |
 | `func_800C5148` | `ViewLenses::set_fov` | `lens.toml` | 504 | 0 | 0 |
@@ -317,12 +323,10 @@ The survivors:
   "all"`) and is the defragmentation hook: its target should be
   `none::replaced_by_std`. The fragment format cannot change a target; the
   open questions of the TU say so.
-- **[Q]** The seven deferred functions need one thing: a stub that returns a
-  pointer to an object of the case (the view and the viewport of a slot).
-  With that harness feature they could be verified before the frame driver
-  is ported. A state block of the layout `View` at a spare global, with the
-  stub returning that address, would work with the harness as it is, but
-  puts a view where the game has none; not done without a decision.
+- **[Q]** (answered by runner step I17) The seven deferred functions needed
+  one thing: a stub that returns a pointer to an object of the case (the
+  view and the viewport of a slot). With it six of them are ported; see
+  "The projections and the shake" below.
 - **[Q]** `D_8012D510` and `D_8012D550` are read by two functions without
   callers and written by nothing in the decomp; `D_8012D554` is written and
   never read; the five vectors of `func_800A5320` have no reader. All are
@@ -362,3 +366,79 @@ The survivors:
   `func_800E4064`, `func_800E4088`, `func_800E40AC`, `func_800E4244`,
   `func_800E46A4`, `func_800E46D4`; `func_800C5094` and `func_800E443C` have
   callers in their own TU only.
+
+## The projections and the shake (runner step I17)
+
+Six of the seven deferred functions are ported with the stub feature of I17
+(VERIFICATION §3, "Pointers as stub outputs"): `func_800C4B90`,
+`func_800C4C34` and `func_800C4E58` in `lens.rs`, `func_800E40DC`,
+`func_800E4140` and `func_800E4190` in `current.rs`. `ViewSlots` got four
+methods for what they ask of the frame driver: `view` (`func_800A8984`),
+`viewport_size` (`func_800A89A0`, whose handle the original only reads the
+size from), `fov` (`func_800A8AD4`) and `current` (`func_800A89F8`).
+
+- **[E] Stubs, not the split screen under `allow`.** `func_800A8984` and
+  `func_800A89A0` are ported (`SplitScreen::view`, `SplitScreen::viewport`)
+  and could run for real with the pane table `D_80127688` as a state block.
+  The functions use stubs instead: the frame driver is the other side of an
+  interface of the architecture (`ViewSlots`, R-7.4), its other callees in
+  this TU are stubs already, the split screen hands out handles and not the
+  views, and a pointer field of a state block cannot be NULL, so the NULL
+  tests of `func_800C4B90` would not run. In the specification the view is
+  an object of the layout `View` that the stub returns a pointer to, NULL in
+  a quarter of the cases of `func_800C4B90`.
+- **[E]** The view and the viewport as `Option`s, the reads of the view
+  before the viewport is asked for, the argument the C leaves out and the
+  aliasing of `func_800C4E58` are in the module doc of `lens.rs`.
+- **[A]** A slot without a view stops the console at address 0 in the two
+  projections (they do not test the pointer); the port panics. The
+  specification keeps the view set there.
+- **[A]** B-10: `func_800C4B90` has the special values off (12 of 662 cases
+  differ with them on, none with them off): the product of a shake just
+  above the smallest normal float with an aspect ratio below 1. Fragment
+  `deviations_sec5.md`.
+- **[Q]** `func_800C54F0` stays deferred, now for one reason: it advances
+  the letterbox bar of its slot in place and calls `func_800C524C`, which
+  are `bt_render::effects`. Its lens part (`func_80015CE8`, `func_800CA6F0`,
+  `func_800CA558`, `func_800CA510`, `func_800CAF34` on the slot's view,
+  which it writes) needs nothing new from the harness: the view object a
+  stub hands out is compared after the call.
+- **[Q]** `func_800E40DC` always returns 1.0; the port keeps the return
+  value. Its one caller (`overlays/ch/lensflare.c`) decides whether it is
+  used.
+- **[D]** `func_800C4B90` calls `func_800A8984` without an argument (the row
+  of `core2/1E9E480.c` in DECOMP_NOTES); the stub log shows the view index
+  in the register, in all 518 cases.
+
+Mutation check by hand (each mutant against the specifications, then
+reverted):
+
+| Mutant | Function | Mismatches |
+|---|---|---|
+| the view is not tested for `None` | `func_800C4B90` | 123 of 518 |
+| neither the view nor its absence is looked at | `func_800C4B90` | 123 of 518 |
+| the slot's field of view plus 1 | `func_800C4B90` | 257 of 518 |
+| times 4/3 in place of over 4/3 | `func_800C4B90` | 256 of 518 |
+| the viewport's x is not added | `func_800C4C34` | 39 of 500 (the cases on the screen) |
+| in front if the depth is below `+1e-05` | `func_800C4C34` | 2 of 500 |
+| the camera-to-world matrix in place of world-to-camera | `func_800C4C34` | 351 of 500 |
+| `width <= x`, `x <= 0`, `y <= 0`, `height <= y` (one at a time) | `func_800C4C34` | 0 of 500 each; each caught by the edge cases built by hand (below) |
+| the camera's position is not added | `func_800C4E58` | 547 of 608 |
+| the flat lens is not tested | `func_800C4E58` | 61 of 608 |
+| the near plane added in place of subtracted | `func_800C4E58` | 474 of 608 |
+| a depth of 100 in place of 200 | `func_800E40DC` | 2804 of 2804 |
+| the rotation is not written | `func_800E40DC` | 2804 of 2804 |
+| "in front" in place of "on the screen and in front" | `func_800E4140` | 271 of 548 |
+| the slot after the current one | `func_800E4140`, `func_800E4190` | all (the stub log) |
+
+The edges of the viewport were a gap of the specification: a projected
+coordinate that is exactly 0, the width or the height is not reached by
+random positions, so the four mutants of the comparison survived the
+generated cases. The test `the_edges_of_the_viewport_are_on_the_screen`
+(`port_tests/tests/render_camera.rs`) closes it with nine cases built by
+hand (a view along -z with a cotangent of 1 and a viewport of 128 by 128,
+where a point at depth 64 lands on whole pixels without rounding): the
+original puts the four edges on the screen and half a pixel past each edge
+off it, and the port agrees; each of the four mutants fails the test.
+"On the screen" alone in `is_on_current_screen` is an equivalent mutant: a
+point on the screen is in front. No other mutant survived.

@@ -1,23 +1,35 @@
 # Harness specification for bt_render::camera::lens (docs/VERIFICATION.md §4): the
-# field of view and zoom per view slot of core2/1E9E480.c, 8 of the 12 functions the
-# mapping gives to the camera. func_800C4B90, func_800C4C34, func_800C4E58 and
-# func_800C54F0 are deferred (mapping/deferred.toml): they read a view or a viewport
-# through a pointer that a stub would have to return. The letterbox functions of the TU
-# are bt_render::effects.
+# field of view and zoom per view slot of core2/1E9E480.c, the shake offsets and the
+# projection to the screen and back: 11 of the 12 functions the mapping gives to the
+# camera. func_800C54F0 is deferred (mapping/deferred.toml): it advances the letterbox
+# bar of its slot, which is bt_render::effects, like the letterbox functions of the TU.
 #
 # State. D_8012A9A0, a block of 0x80 bytes: the letterbox bars of five slots (+0x00,
 # not this unit's: random bytes that the functions must leave alone), the base field of
 # view of each slot (+0x50), the zoom (+0x64, also the symbol D_8012AA04) and the two
-# shake offsets (+0x78, +0x7C), which only the deferred functions use.
+# shake offsets (+0x78, +0x7C), which func_800C4B90 adds to. widescreen_enabled
+# (core1/1E2C940.c) is read by func_80015D14 for func_800C4B90.
 #
-# Stubs (R-7.4): the view slots of the frame driver (core2/1E80A70.c, not ported),
-# bt_render::camera::lens::ViewSlots. func_800A8A04 and func_800A8A44 fill four
-# integers (x, y, width, height) through out-parameters that point into the original's
-# frame (I16); func_800A8A88 receives the slot and the field of view, which are
-# compared. The view index is 0 to 4: the slots of the frame driver.
+# Stubs (R-7.4): the view slots of the frame driver (core2/1E80A70.c, the split screen
+# of bt_render::gfx), bt_render::camera::lens::ViewSlots. func_800A8A04 and
+# func_800A8A44 fill four integers (x, y, width, height) through out-parameters that
+# point into the original's frame (I16); func_800A8A88 receives the slot and the field
+# of view, which are compared; func_800A8AD4 returns the slot's field of view.
+# func_800A8984 returns a pointer to the slot's view and func_800A89A0 one to its
+# viewport handle (I17): objects of the case that the original reads through the
+# pointer, NULL in a quarter of the cases where the function tests the pointer
+# (func_800C4B90). The view index is 0 to 4: the slots of the frame driver.
+#
+# Why stubs and not the split screen's own state under `allow`: the frame driver is the
+# other side of an interface of the architecture (ViewSlots), its other callees here are
+# stubs already, and a pointer field of a state block cannot be NULL, so the NULL tests
+# would not run.
 #
 # Callees outside the TU that run for real: the tangent and the arc tangent of the sine
-# unit (core1/1E2B200.s; func_80013B7C is a label inside func_80013B70, I13).
+# unit (core1/1E2B200.s; func_80013B7C is a label inside func_80013B70, I13); the
+# readers of the view (core2/1EA3AA0.c, bt_render::camera::view), the viewport's aspect
+# ratio (func_80015D14, bt_render::camera::aspect) and the vector and matrix functions
+# of bt_core::math.
 
 module = "bt_render::camera::lens"
 tu = "core2/1E9E480.c"
@@ -42,6 +54,107 @@ fields = [
   { offset = 120, type = "f32", name = "aspect_offset", range = [-10.0, 10.0], special = [0.0] },
   { offset = 124, type = "f32", name = "fov_offset", range = [-10.0, 10.0], special = [0.0] },
 ]
+
+[[state]]
+name = "widescreen_enabled"
+global = "widescreen_enabled"
+type = "i16"
+range = [0.0, 1.0]
+special = [0, 1]
+
+# The view object of core2/1EA3AA0.c, as in aspect.toml and current.toml, but for two
+# special values of the cotangent: 0 (a flat lens, which func_800C4E58 tests for and
+# which puts every point of func_800C4C34 in the middle of the viewport) and 1 (a field
+# of view of 90 degrees, with which many points are on the screen).
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { offset = 36, type = "f32[3]", name = "planes[left].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "planes[left].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 52, type = "f32[3]", name = "planes[right].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "planes[right].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 68, type = "f32[3]", name = "planes[top].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "planes[top].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 84, type = "f32[3]", name = "planes[bottom].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "planes[bottom].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 228, type = "f32", name = "fov", range = [1.0, 179.0], special = [40.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 236, type = "f32", name = "near", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { offset = 240, type = "f32", name = "far", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0], special = [0.0, 1.0] },
+  { offset = 248, type = "f32[3]", name = "left_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 260, type = "f32[3]", name = "top_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32[3]", name = "bottom_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 284, type = "f32[3]", name = "corner_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32[15]", name = "edge_rays", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+# The viewport handle of core1 as far as func_80015D14 reads it: the width and the
+# height. The height is 1 or more: a height of 0 is the invalid operation 0/0 or a
+# division by zero (findings of bt_render::camera::aspect).
+[[layout]]
+name = "Viewport"
+size = 0xc
+fields = [
+  { offset = 8, type = "i16", name = "width", range = [1.0, 304.0], special = [304, 152] },
+  { offset = 10, type = "i16", name = "height", range = [1.0, 228.0], special = [228, 114] },
+]
+
+[[function]]
+original = "func_800C4B90"
+rust = "ViewLenses::add_shake"
+allow = ["func_80015D14"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "fov_delta", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { name = "aspect_delta", type = "f32", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = { type = "View*", nullable = true } },
+  { callee = "func_800A89A0", args = ["i32"], returns = "ptr", object = { type = "Viewport*", nullable = true } },
+  { callee = "func_800A8AD4", args = ["i32"], returns = "f32", value = "random" },
+]
+b10 = "the product of a shake just above the smallest normal float with an aspect ratio below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it and adds it to the offset (B-10, DEVIATIONS \u00a75). With the values on, 12 of 662 cases differ, and none with them off. Unreachable: the shakes are fractions of a degree."
+notes = "Adds to the two shake offsets if the slot has a view and a viewport (each pointer is NULL in a quarter of the cases; the field of view is only asked for when both are set). The C calls func_800A8984 without an argument; the register holds the view index, which is compared. Callers: core2/1EEE770.c, overlays/ch/ping.c, overlays/ch/camerawibble.c."
+
+[[function]]
+original = "func_800C4C34"
+rust = "project_to_screen"
+returns = "i32"
+allow = ["func_800CA7E4", "func_800EE7F8", "func_800EFB24", "func_800CA7AC", "func_800F23D0", "func_800CA79C", "func_800CA6FC"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "world", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { name = "screen", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "in_front", type = "i32[1]" },
+]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+notes = "World to screen. The return value, the flag behind the fourth argument and the two screen coordinates are compared (the third float of the array is not touched); the viewport is only asked for when the point is in front of the camera. The view is always set: without one the console stops at address 0. Callers: core2/1EC1AD0.c, core2/1EBCFC0.c, overlays/ch/scorepoints.c."
+
+[[function]]
+original = "func_800C4E58"
+rust = "unproject_from_screen"
+allow = ["func_800CA79C", "func_800F214C", "func_800EFD24", "func_800CA6FC", "func_800CA7B4", "func_800CA7A4", "func_800F23D0", "func_800CA7E4", "func_800EE7F8", "func_800EF04C"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "screen", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 152.0, 114.0] },
+  { name = "world", type = "f32[3]", range = [-10000.0, 10000.0] },
+]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+notes = "Screen to world; the third float of the screen position is the distance behind the near plane. The view is always set: without one the console stops at address 0. Callers: core2/1EBCFC0.c, overlays/bs/firstp.c, overlays/ba/egg/fire.c."
 
 [[function]]
 original = "func_800C5008"

@@ -762,3 +762,58 @@ inputs = [
   { name = "base", type = "Block*" },
 ]
 notes = "The base of segment 8, compared as the reference to the block. Callers: core2/1E95F80.c (the mirror's lists)."
+
+# The projections for the current slot of the frame driver. func_800A89F8 (the slot, any
+# word: it is only passed on), func_800A8984 (the slot's view, a pointer to an object of
+# the case, I17) and func_800A8A04 (its viewport) are stubs, as in lens.toml; the
+# projections of core2/1E9E480.c run for real.
+
+[[function]]
+original = "func_800E40DC"
+rust = "unproject_from_current_screen"
+returns = "f32"
+allow = ["func_800CA9D8", "func_800EFA4C", "func_800C4E58", "func_800CA79C", "func_800F214C", "func_800EFD24", "func_800CA6FC", "func_800CA7B4", "func_800CA7A4", "func_800F23D0", "func_800CA7E4", "func_800EE7F8", "func_800EF04C"]
+inputs = [
+  { name = "x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 152.0] },
+  { name = "y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 114.0] },
+  { name = "world", type = "f32[3]", range = [-10000.0, 10000.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0] },
+]
+stubs = [
+  { callee = "func_800A89F8", returns = "i32", value = "random" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+notes = "The rotation of the current view goes to the fourth argument, the point 200 behind the near plane of the slot's view to the third; returns 1. The one caller: overlays/ch/lensflare.c."
+
+[[function]]
+original = "func_800E4140"
+rust = "is_on_current_screen"
+returns = "i32"
+allow = ["func_800C4C34", "func_800CA7E4", "func_800EE7F8", "func_800EFB24", "func_800CA7AC", "func_800F23D0", "func_800CA79C", "func_800CA6FC"]
+inputs = [
+  { name = "world", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { name = "screen", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+stubs = [
+  { callee = "func_800A89F8", returns = "i32", value = "random" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+notes = "World to screen for the current slot; 1 if the point is on the screen. Callers: overlays/ch/bubble.c, overlays/ch/jiggy/gamenew.c."
+
+[[function]]
+original = "func_800E4190"
+rust = "project_to_current_screen"
+allow = ["func_800C4C34", "func_800CA7E4", "func_800EE7F8", "func_800EFB24", "func_800CA7AC", "func_800F23D0", "func_800CA79C", "func_800CA6FC"]
+inputs = [
+  { name = "world", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { name = "screen", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "in_front", type = "i32[1]" },
+]
+stubs = [
+  { callee = "func_800A89F8", returns = "i32", value = "random" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+notes = "World to screen for the current slot; the screen position and the flag behind the third argument are compared. The one caller: core2/1E7F6A0.c."

@@ -310,9 +310,51 @@ A stub can return a 64-bit value: an integer in `$v0` (high word) and
 that is no function of its own (a second entry of a hand-written routine).
 Not built: values that change from call to call of one stub in a case (a
 callee that is asked in a loop until it says stop), a pointee or an
-out-parameter whose length depends on another argument, a pointer as an
-output other than NULL, and a write into a block of the served heap on
-the Rust side (`Call::stub_out` writes into the objects of the case).
+out-parameter whose length depends on another argument, and a write into
+a block of the served heap on the Rust side (`Call::stub_out` writes into
+the objects of the case).
+
+**Pointers as stub outputs** (infrastructure step I17). A callee that
+hands its caller a pointer the caller then reads or writes through (the
+view of a screen slot, a sound's definition) is a stub whose output is a
+pointer to an object of the case: its return value, or a pointer it
+stores through an out-parameter (a `T **` argument). The specification
+names the object's type, a layout or an array (§4). The harness builds
+the object with the case, like a struct input, and after everything else
+of the case, so the cases of specifications without such a stub stay as
+they were. The object is then an object like every other:
+- the original gets it in the test arena, and the stub returns its
+  address or writes it through the out-parameter's pointer;
+- what the function reads through the pointer are the case's values, and
+  what it writes is compared after the call with the object's whole byte
+  image; pointers to it, wherever the function leaves them, are
+  normalised to its reference (§6);
+- the candidate receives the object's index (`StubResult::object`,
+  `StubOut::object`), builds the value the port takes in place of the
+  pointer from `call.objects[k]`, and writes what the port changed back
+  into it.
+
+A stub's output is the same in every call of the stub in a case, as its
+values are (I16): two calls return the same address. Two outputs share
+one object if they carry the same `name`: two stubs, or a return value
+and an out-parameter. The name was chosen over an index by argument
+because the objects of a case exist before the call and are numbered the
+same on both sides, while an argument is only known when the stub is
+called; the argument is in the log either way, so a port that asks for
+the wrong slot is a mismatch there. The price: two calls of one stub
+with different arguments get the same object. A function that needs two
+different ones from one callee (a loop over all slots that compares
+them) is not covered; neither is a pointer into the middle of an object,
+nor an object in the served heap.
+
+With `nullable` the output is NULL in about a quarter of the cases: the
+callee finds nothing, the candidate gets `None`, and a NULL test the
+port lacks (or has too many of) is a mismatch. `harness::describe` names
+an object a stub hands out by the stub and its first call, and
+`describe_in` the field of the layout (or the element of the array) that
+holds the first differing byte, with both values, for every object of a
+layout. The fuzz codec has no bytes for these objects: there the
+pointers are NULL. First used by `runner/tests/i17_stub_objects.rs`.
 
 **ROM stubs** (infrastructure step I9). A read of the cartridge cannot run:
 the PI bus and its DMA are hardware. A ROM stub replaces such a read and
@@ -644,6 +686,54 @@ notes = "..."
   that builds its cases by hand fills `Case::stub_extras` with
   `harness::stub_extras(file, function, seed)`; without it a stub writes
   nothing and `StubResult::out` panics.
+
+  A stub hands out a pointer to an object of the case with `object`
+  (I17, §3): next to `returns = "ptr"` for the pointer it returns, or in
+  the table of an out-parameter `{ out = "ptr", ... }` for a pointer it
+  stores there. `object` is the object's type, written like a pointee
+  (`"<Layout>*"`, or an array such as `"f32[3]"` or `"u8[16]"`), or a
+  table with the type and
+  - `name`: outputs of the function with the same name give the same
+    object (they must have the same type); without a name an output has
+    an object of its own, the same in every call of its stub;
+  - `nullable = true`: NULL in about a quarter of the cases;
+  - for an array `range` and `special`, or `value`, as for an
+    out-parameter. A struct is built from its layout like a struct
+    input: its fields from their `range` and `special`, a `points_to`
+    field with an object of its own, every other byte random.
+
+  ```toml
+  stubs = [
+    # the view of a slot, and its viewport, which may be missing
+    { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+    { callee = "func_800A89A0", args = ["i32"], returns = "ptr",
+      object = { type = "Viewport*", nullable = true } },
+    # two callees that hand out the same thing, one through an out-parameter
+    { callee = "func_…", args = ["i32"], returns = "ptr", object = { type = "Sound*", name = "sound" } },
+    { callee = "func_…", args = ["i32", { out = "ptr", object = { type = "Sound*", name = "sound" } }] },
+  ]
+  ```
+
+  The adapter gets the object's index from the stub's result, reads the
+  port's value from the object and writes back what the port changed:
+
+  ```rust
+  let Some(view) = call.stub_out("func_800A8984", &[slot.into()]).object() else {
+      return Ok(None);                                   // NULL: the port's `None`
+  };
+  let aspect = call.objects[view].f32_at(0xE8);          // read through the pointer
+  call.objects[view].set_f32(0x164, zoom);               // what the port wrote
+
+  let got = call.stub_out("func_…", &[id.into(), StubArg::out(STACK)]);
+  let sound = got.out(0).object();                       // the pointer stored through argument 1
+  ```
+
+  An array is read with `Object::values` and written with
+  `Object::set_values`. Two results that name the same object have the
+  same index. In a case built by hand, `harness::stub_outputs(file,
+  function, seed, &mut objects)` gives the stubs' values and extras with
+  the objects appended; or the test places an object itself and sets the
+  stub's value to `Value::Ptr(object_ref(k, 0))`.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of

@@ -1,9 +1,9 @@
 //! The lenses of the views: the field of view and the zoom of each of the
 //! five view slots, and how they reach the view.
 //!
-//! Ported from `core2/1E9E480.c` (decomp `dd255b2`): 8 of the 12 functions
-//! the mapping gives to the camera. The other four are deferred (below);
-//! the letterbox bars of the same TU are `bt_render::effects`.
+//! Ported from `core2/1E9E480.c` (decomp `dd255b2`): 11 of the 12
+//! functions the mapping gives to the camera. The last one is deferred
+//! (below); the letterbox bars of the same TU are `bt_render::effects`.
 //!
 //! # What the original does
 //!
@@ -19,6 +19,10 @@
 //!   picture height per pixel: `2 · atan(height / (full height / tan(fov
 //!   / 2)))`.
 //!
+//! The TU also projects a point of the world to the screen of a slot and
+//! back, with the slot's view and viewport, and collects what the camera
+//! shakes of a frame add to the field of view and the aspect ratio.
+//!
 //! # Shape of the port
 //!
 //! The parallel arrays in the global block `D_8012A9A0` are the fields of
@@ -28,6 +32,9 @@
 //!
 //! | Original | Rust |
 //! |---|---|
+//! | `func_800C4B90` | [`ViewLenses::add_shake`] |
+//! | `func_800C4C34` | [`project_to_screen`] |
+//! | `func_800C4E58` | [`unproject_from_screen`] |
 //! | `func_800C5008` | [`scale_to_viewport`] |
 //! | `func_800C5094` | [`apply_fov`] |
 //! | `func_800C5148` | [`ViewLenses::set_fov`] |
@@ -47,17 +54,33 @@
 //!
 //! # Deferred
 //!
-//! `func_800C4B90` (the shake offsets), `func_800C4C34` and
-//! `func_800C4E58` (the projection to the screen and back) and
-//! `func_800C54F0` (the update of a frame) read the view or the viewport
-//! handle of a slot through a pointer that the frame driver returns
-//! (`func_800A8984`, `func_800A89A0`). The oracle cannot hand out such a
-//! pointer from a stub, so they wait for the frame driver
-//! (`mapping/deferred.toml`). The two offsets they use are fields here
-//! already, so that the block has its final shape.
+//! `func_800C54F0` (the update of a frame) advances the letterbox bar of
+//! its slot in place before it applies the lens, and calls
+//! `func_800C524C` of the bars; both belong to `bt_render::effects`, which
+//! is not ported (`mapping/deferred.toml`). It is the reader of the two
+//! shake offsets.
 //!
 //! # Equivalence decisions
 //!
+//! - **The view and the viewport of a slot** are pointers in the original
+//!   (`func_800A8984`, `func_800A89A0`), NULL for a slot without one. The
+//!   port gets a borrow of the view and the size of the viewport, each as
+//!   an `Option` ([`ViewSlots::view`], [`ViewSlots::viewport_size`]).
+//!   `func_800C4B90` tests both pointers; the two projections do not, and
+//!   a slot without a view stops the console at address 0, where the port
+//!   panics. The projections read the view before and after they ask for
+//!   the viewport; the port reads what it needs first, since nothing in
+//!   between writes the view.
+//! - **Arguments the C leaves out** (matching artefacts): `func_800C4B90`
+//!   calls `func_800A8984` without an argument; the register still holds
+//!   the view index, which the port passes.
+//! - **Aliasing.** `func_800C4E58` writes the depth into the result and
+//!   reads it back for the other two components, so a caller that passed
+//!   one vector as both the screen position and the result would get
+//!   another x and y. Its one caller (`func_800E40DC`) passes two, and the
+//!   port's two borrows cannot alias. The in-place transformations
+//!   (`func_800F23D0` with one vector as source and result) are copies, as
+//!   in `bt_core::math::matrix`.
 //! - **The view index** is not checked by the original (an index of 5 or
 //!   more reads and writes the neighbouring fields of the block). The
 //!   port's arrays have five elements and a larger index panics. The
@@ -67,7 +90,11 @@
 //!   to a callee that stores integers; the zoom array is declared `s32`
 //!   in the block and `float` as `D_8012AA04`. The zoom is a float.
 
-use bt_core::math::trig;
+use bt_core::math::vec3::Vec3;
+use bt_core::math::{matrix, scalar, trig, vec3};
+
+use super::aspect::WidescreenSetting;
+use super::view::View;
 
 /// The number of view slots.
 pub const VIEW_COUNT: usize = 5;
@@ -82,6 +109,38 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 const SCREEN_WIDTH: f32 = 304.0;
 /// The height of that screen.
 const SCREEN_HEIGHT: f32 = 228.0;
+
+/// The field of view by which a shake of the field of view is scaled, in
+/// degrees (a literal of the C, the value of [`DEFAULT_FOV`]).
+const SHAKE_REFERENCE_FOV: f32 = 40.0;
+/// The aspect ratio by which a shake of the aspect ratio is scaled: 4 by
+/// 3 as a float (a literal of the C, `1.3333334f`).
+const SHAKE_REFERENCE_ASPECT: f32 = 1.333_333_4;
+
+/// How far in front of the camera a point must be to be projected, and
+/// the smallest focal length that is unprojected (a literal of the C,
+/// `1e-05f`, in both places).
+const PROJECTION_EPSILON: f32 = 1e-05;
+
+/// The size of the viewport of a view slot, in pixels, as the slot's
+/// viewport handle holds it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ViewportSize {
+    /// The width.
+    pub width: i16,
+    /// The height.
+    pub height: i16,
+}
+
+/// Where [`project_to_screen`] found a point of the world.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScreenProjection {
+    /// The point is in front of the camera and inside the viewport: the
+    /// original's return value.
+    pub on_screen: bool,
+    /// The point is in front of the camera (the original's `*in_front`).
+    pub in_front: bool,
+}
 
 /// A rectangle of a view slot on the screen, in pixels.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -106,6 +165,17 @@ pub trait ViewSlots {
     fn full_viewport(&mut self, view_index: usize) -> ViewportRect;
     /// Sets the field of view of a slot, in degrees (`func_800A8A88`).
     fn set_fov(&mut self, view_index: usize, fov: f32);
+    /// The field of view of a slot, in degrees (`func_800A8AD4`).
+    fn fov(&mut self, view_index: usize) -> f32;
+    /// The slot that is drawn or updated now (`func_800A89F8`).
+    fn current(&mut self) -> usize;
+    /// The view bound to a slot, `None` for a slot without one
+    /// (`func_800A8984`).
+    fn view(&mut self, view_index: usize) -> Option<&View>;
+    /// The size of the viewport of a slot, `None` for a slot without a
+    /// viewport (`func_800A89A0`, whose handle the original reads the
+    /// size from).
+    fn viewport_size(&mut self, view_index: usize) -> Option<ViewportSize>;
 }
 
 /// The base field of view and the zoom of every view slot, and the
@@ -119,10 +189,12 @@ pub struct ViewLenses {
     #[doc(alias = "D_8012AA04")]
     pub zoom: [f32; VIEW_COUNT],
     /// What the camera shakes of this frame add to the product of aspect
-    /// ratio and field of view. Only the deferred functions use it.
+    /// ratio and field of view ([`ViewLenses::add_shake`]). The deferred
+    /// update of a frame reads and clears it.
     pub aspect_offset: f32,
-    /// What the camera shakes of this frame add to the field of view.
-    /// Only the deferred functions use it.
+    /// What the camera shakes of this frame add to the field of view
+    /// ([`ViewLenses::add_shake`]). The deferred update of a frame reads
+    /// and clears it.
     pub fov_offset: f32,
 }
 
@@ -163,6 +235,101 @@ pub fn apply_fov(slots: &mut impl ViewSlots, view_index: usize, mut fov: f32) {
             );
     }
     slots.set_fov(view_index, fov);
+}
+
+/// Projects a point of the world to the screen of a slot.
+///
+/// The point is taken relative to the camera of the slot's view and
+/// rotated into camera space. If it is not in front of the camera (its
+/// depth is not below `-1e-05`), `screen` is set to zeros. Otherwise
+/// `screen` gets the position inside the slot's viewport; if that lies
+/// inside the viewport (its edges included), the viewport's origin is
+/// added and the point is on the screen.
+///
+/// # Panics
+///
+/// If the slot has no view (the console stops at address 0, see the module
+/// doc).
+#[doc(alias = "func_800C4C34")]
+pub fn project_to_screen(
+    slots: &mut impl ViewSlots,
+    view_index: usize,
+    world: &Vec3,
+    screen: &mut [f32; 2],
+) -> ScreenProjection {
+    let view = slots.view(view_index).expect("the slot has no view");
+    let camera_position = view.position();
+    let mut offset = Vec3::default();
+    vec3::subtract(&mut offset, world, &camera_position);
+    let mut relative = Vec3::default();
+    matrix::transform_point_row_vector(&mut relative, view.world_to_camera(), &offset);
+    let (cot_half_fov, view_aspect) = (view.cot_half_fov(), view.aspect());
+    let in_front = relative.z < -PROJECTION_EPSILON;
+    if !in_front {
+        *screen = [0.0; 2];
+        return ScreenProjection {
+            on_screen: false,
+            in_front,
+        };
+    }
+    let viewport = slots.viewport(view_index);
+    let (width, height) = (viewport.width as f32, viewport.height as f32);
+    let focal = cot_half_fov * height * 0.5;
+    let inverse_depth = 1.0 / relative.z;
+    let aspect = width / height / view_aspect;
+    screen[0] = width * 0.5 - relative.x * focal * inverse_depth * aspect;
+    screen[1] = relative.y * focal * inverse_depth + height * 0.5;
+    if screen[0] < 0.0 || width < screen[0] || screen[1] < 0.0 || height < screen[1] {
+        return ScreenProjection {
+            on_screen: false,
+            in_front,
+        };
+    }
+    screen[0] += viewport.x as f32;
+    screen[1] += viewport.y as f32;
+    ScreenProjection {
+        on_screen: true,
+        in_front,
+    }
+}
+
+/// The point of the world that lies at a position of the screen of a
+/// slot: `screen` holds the position inside the slot's viewport and, as
+/// its third component, the distance behind the near plane. A view whose
+/// focal length (the cotangent of half the field of view times half the
+/// viewport's height) is below `1e-05` gives the origin.
+///
+/// # Panics
+///
+/// If the slot has no view (the console stops at address 0, see the module
+/// doc).
+#[doc(alias = "func_800C4E58")]
+pub fn unproject_from_screen(
+    slots: &mut impl ViewSlots,
+    view_index: usize,
+    screen: &Vec3,
+    world: &mut Vec3,
+) {
+    let view = slots.view(view_index).expect("the slot has no view");
+    let (cot_half_fov, view_aspect, near) = (view.cot_half_fov(), view.aspect(), view.near());
+    let (camera_to_world, camera_position) = (*view.camera_to_world(), view.position());
+    let viewport = slots.viewport(view_index);
+    let (width, height) = (viewport.width as f32, viewport.height as f32);
+    let focal = cot_half_fov * height * 0.5;
+    if scalar::zero_if_small(focal, PROJECTION_EPSILON) == 0.0 {
+        vec3::clear(world);
+        return;
+    }
+    let inverse_focal = 1.0 / focal;
+    let aspect = width / height / view_aspect;
+    let depth = -near - screen.z;
+    let in_camera = Vec3 {
+        x: -(screen.x - width * 0.5) * depth * inverse_focal / aspect,
+        y: (screen.y - height * 0.5) * depth * inverse_focal,
+        z: depth,
+    };
+    matrix::transform_point_row_vector(world, &camera_to_world, &in_camera);
+    vec3::add_assign(world, &camera_position);
 }
 
 impl Default for ViewLenses {
@@ -236,6 +403,33 @@ impl ViewLenses {
         apply_fov(slots, view_index, fov);
     }
 
+    /// Adds a camera shake to the offsets of this frame: `fov_delta` times
+    /// the slot's field of view over 40 degrees to the field of view, and
+    /// `aspect_delta` times the aspect ratio of the slot's viewport
+    /// ([`WidescreenSetting::viewport_aspect`]) over 4/3 to the product
+    /// of aspect ratio and field of view. A slot without a view or
+    /// without a viewport adds nothing.
+    #[doc(alias = "func_800C4B90")]
+    pub fn add_shake(
+        &mut self,
+        slots: &mut impl ViewSlots,
+        widescreen: &WidescreenSetting,
+        view_index: usize,
+        fov_delta: f32,
+        aspect_delta: f32,
+    ) {
+        let has_view = slots.view(view_index).is_some();
+        let viewport = slots.viewport_size(view_index);
+        let (Some(viewport), true) = (viewport, has_view) else {
+            return;
+        };
+        let fov = slots.fov(view_index);
+        let aspect_shift =
+            aspect_delta * widescreen.viewport_aspect(viewport.width, viewport.height);
+        self.fov_offset += (fov_delta * fov) / SHAKE_REFERENCE_FOV;
+        self.aspect_offset += aspect_shift / SHAKE_REFERENCE_ASPECT;
+    }
+
     /// Sets the zoom of a slot and applies the base field of view,
     /// narrowed by the zoom if it is not 1.
     ///
@@ -265,6 +459,35 @@ mod tests {
         viewport: ViewportRect,
         full: ViewportRect,
         fov: Option<f32>,
+        view: Option<View>,
+        size: Option<ViewportSize>,
+    }
+
+    impl Slots {
+        fn new(viewport: ViewportRect) -> Slots {
+            Slots {
+                viewport,
+                full: full_screen(),
+                fov: None,
+                view: None,
+                size: None,
+            }
+        }
+    }
+
+    /// A view at `position` that looks along -z, with a field of view of
+    /// 90 degrees and an aspect ratio of 4 by 3.
+    fn view_at(position: Vec3) -> View {
+        let mut view = View::zeroed();
+        view.position = position;
+        for i in 0..3 {
+            view.camera_to_world.rows[i][i] = 1.0;
+            view.world_to_camera.rows[i][i] = 1.0;
+        }
+        view.cot_half_fov = 1.0;
+        view.aspect = 304.0 / 228.0;
+        view.near = 1.0;
+        view
     }
 
     impl ViewSlots for Slots {
@@ -276,6 +499,18 @@ mod tests {
         }
         fn set_fov(&mut self, _: usize, fov: f32) {
             self.fov = Some(fov);
+        }
+        fn fov(&mut self, _: usize) -> f32 {
+            self.fov.unwrap()
+        }
+        fn current(&mut self) -> usize {
+            0
+        }
+        fn view(&mut self, _: usize) -> Option<&View> {
+            self.view.as_ref()
+        }
+        fn viewport_size(&mut self, _: usize) -> Option<ViewportSize> {
+            self.size
         }
     }
 
@@ -290,11 +525,7 @@ mod tests {
 
     #[test]
     fn a_full_viewport_gets_the_field_of_view_unchanged() {
-        let mut slots = Slots {
-            viewport: full_screen(),
-            full: full_screen(),
-            fov: None,
-        };
+        let mut slots = Slots::new(full_screen());
         let mut lenses = ViewLenses::new();
         lenses.reset();
         assert_eq!(lenses.fov, [40.0; VIEW_COUNT]);
@@ -310,19 +541,104 @@ mod tests {
 
     #[test]
     fn positions_scale_with_the_viewport() {
-        let mut slots = Slots {
-            viewport: ViewportRect {
-                x: 7,
-                y: 9,
-                width: 152,
-                height: 114,
-            },
-            full: full_screen(),
-            fov: None,
-        };
+        let mut slots = Slots::new(ViewportRect {
+            x: 7,
+            y: 9,
+            width: 152,
+            height: 114,
+        });
         let mut scaled = [0.0; 2];
         scale_to_viewport(&mut slots, 0, &[100.0, 50.0], &mut scaled);
         assert_eq!(scaled, [50.0, 25.0]);
+    }
+
+    #[test]
+    fn a_point_ahead_lands_in_the_middle_of_the_viewport() {
+        let mut slots = Slots::new(ViewportRect {
+            x: 10,
+            y: 20,
+            width: 304,
+            height: 228,
+        });
+        slots.view = Some(view_at(Vec3 {
+            x: 5.0,
+            y: 6.0,
+            z: 7.0,
+        }));
+        let ahead = Vec3 {
+            x: 5.0,
+            y: 6.0,
+            z: -93.0,
+        };
+        let mut screen = [9.0; 2];
+        let found = project_to_screen(&mut slots, 0, &ahead, &mut screen);
+        assert!(found.on_screen && found.in_front);
+        assert_eq!(screen, [162.0, 134.0]);
+
+        // And back: 99 behind the near plane at the middle of the viewport.
+        let mut world = Vec3::default();
+        let middle = Vec3 {
+            x: 152.0,
+            y: 114.0,
+            z: 99.0,
+        };
+        unproject_from_screen(&mut slots, 0, &middle, &mut world);
+        assert_eq!(world, ahead);
+
+        // Behind the camera: zeros, and not in front.
+        let behind = Vec3 {
+            x: 5.0,
+            y: 6.0,
+            z: 8.0,
+        };
+        let found = project_to_screen(&mut slots, 0, &behind, &mut screen);
+        assert_eq!(found, ScreenProjection::default());
+        assert_eq!(screen, [0.0; 2]);
+
+        // Far to the side: in front, outside the viewport, no origin added.
+        let aside = Vec3 {
+            x: 505.0,
+            y: 6.0,
+            z: -93.0,
+        };
+        let found = project_to_screen(&mut slots, 0, &aside, &mut screen);
+        assert!(found.in_front && !found.on_screen);
+        assert_eq!(screen[1], 114.0);
+    }
+
+    #[test]
+    fn a_flat_lens_unprojects_to_the_origin() {
+        let mut slots = Slots::new(full_screen());
+        let mut view = view_at(Vec3::default());
+        view.cot_half_fov = 0.0;
+        slots.view = Some(view);
+        let mut world = Vec3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        };
+        unproject_from_screen(&mut slots, 0, &Vec3::default(), &mut world);
+        assert_eq!(world, Vec3::default());
+    }
+
+    #[test]
+    fn a_shake_needs_a_view_and_a_viewport() {
+        let mut slots = Slots::new(full_screen());
+        slots.fov = Some(80.0);
+        let widescreen = WidescreenSetting::new();
+        let mut lenses = ViewLenses::new();
+        lenses.add_shake(&mut slots, &widescreen, 0, 1.0, 1.0);
+        slots.view = Some(view_at(Vec3::default()));
+        lenses.add_shake(&mut slots, &widescreen, 0, 1.0, 1.0);
+        assert_eq!((lenses.fov_offset, lenses.aspect_offset), (0.0, 0.0));
+        slots.size = Some(ViewportSize {
+            width: 304,
+            height: 228,
+        });
+        lenses.add_shake(&mut slots, &widescreen, 0, 1.0, 3.0);
+        lenses.add_shake(&mut slots, &widescreen, 0, 0.5, 0.0);
+        assert_eq!(lenses.fov_offset, 3.0);
+        assert_eq!(lenses.aspect_offset, 3.0 * (304.0f32 / 228.0) / 1.333_333_4);
     }
 
     #[test]

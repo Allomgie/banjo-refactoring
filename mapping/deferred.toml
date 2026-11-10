@@ -44,18 +44,9 @@ reason = "The drawing of a frame is a sequence of calls into the game that appen
 [[deferred]]
 module = "bt_render::camera"
 tu = "core2/1E9E480.c"
-functions = ["func_800C4B90", "func_800C4C34", "func_800C4E58", "func_800C54F0"]
-waits_for = ["func_800A8984", "func_800A89A0"]
-waits_for_step = ["the view slots of the frame driver (core2/1E80A70.c, bt_render::gfx), or a harness stub that returns a pointer to an object of the case"]
-where = "func_800A8984 returns the view of a slot and func_800A89A0 its viewport handle; the four functions read through these pointers (func_800CA7E4, func_800CA7AC, func_800CA79C and func_800CA6FC on the view, func_80015D14 on the viewport)"
+functions = ["func_800C54F0"]
+waits_for = ["func_800C524C"]
+waits_for_step = ["the letterbox bars of bt_render::effects (the bar entries at D_8012A9A0+0x00 and func_800C524C)"]
+where = "func_800C54F0 advances the letterbox bar of its slot in place (state, value, step and target of the entry) and calls func_800C524C when the bar is fully in, before it applies the aspect ratio, the scale and the field of view with the shake offsets to the slot's view"
 wave = 3
-reason = "The shake offsets, the projection to the screen and back, and the lens update of a frame get the view and the viewport of a slot as pointers from the frame driver, which is not ported. As stubs these callees would have to return a pointer to an object of the case, which the harness cannot do (VERIFICATION §3, I16: a pointer as an output). Their callees in bt_render::camera::view and ::aspect are ported; ViewLenses already holds the two offsets they use. func_800C54F0 also advances the letterbox bars (bt_render::effects, func_800C524C)."
-
-[[deferred]]
-module = "bt_render::camera"
-tu = "core2/1EBCFC0.c"
-functions = ["func_800E40DC", "func_800E4140", "func_800E4190"]
-waits_for = ["func_800C4C34", "func_800C4E58"]
-where = "func_800E4140 and func_800E4190 call func_800C4C34 (world to screen) for the current player's view slot, func_800E40DC calls func_800C4E58 (screen to world)"
-wave = 3
-reason = "The callees are the deferred projection functions of core2/1E9E480.c (the entry above); porting goes bottom-up (guide §1). func_800A89F8 (the current player's view slot) would be a stub."
+reason = "The update of a frame mixes the letterbox bar of bt_render::effects, which is not ported, with the lens. Its lens part needs nothing more from the harness: the view and the viewport of the slot are stubs that return a pointer to an object of the case (VERIFICATION \u00a73, I17), as for func_800C4B90, func_800C4C34 and func_800C4E58, which are ported."

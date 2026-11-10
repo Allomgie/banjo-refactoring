@@ -49,6 +49,9 @@
 //! | `func_800E3E8C` | [`sphere_is_visible`] |
 //! | `func_800E3EFC` | [`point_is_visible`] |
 //! | `func_800E3F8C` | [`point_is_below_top_plane`] |
+//! | `func_800E40DC` | [`unproject_from_current_screen`] |
+//! | `func_800E4140` | [`is_on_current_screen`] |
+//! | `func_800E4190` | [`project_to_current_screen`] |
 //! | `func_800E41CC` | [`ViewContext::save`] |
 //! | `func_800E4208` | [`ViewContext::restore`] |
 //! | `func_800E4278`, `func_800E4290` | [`ViewContext::clear`] |
@@ -82,12 +85,11 @@
 //! `func_80018BC4` of `core1/mlmtx.c`, which belong to `bt_render::gfx`,
 //! and libultra's `guOrtho` and `guMtxIdent`).
 //!
-//! # Deferred
-//!
-//! `func_800E40DC`, `func_800E4140` and `func_800E4190` call the
-//! projection to the screen and back of the lens unit
-//! (`func_800C4C34`, `func_800C4E58`), which is deferred
-//! (`mapping/deferred.toml`).
+//! Three functions project for the slot the frame driver works on now
+//! (`func_800A89F8`), with the projections of the lens unit
+//! ([`lens::project_to_screen`], [`lens::unproject_from_screen`]); they
+//! ask the frame driver through [`ViewSlots`]. The view they project with
+//! is the slot's, which need not be the current view of this unit.
 //!
 //! # Equivalence decisions
 //!
@@ -124,6 +126,7 @@ use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
 use super::aspect::WidescreenSetting;
+use super::lens::{self, ScreenProjection, ViewSlots};
 use super::view::View;
 use crate::gfx::display_list::{
     Address, Command, DisplayList, FrameBuffer, MatrixOperation, MatrixTarget, Segment,
@@ -238,6 +241,70 @@ pub struct ViewContext {
     /// [`ViewContext::reload_projection`].
     #[doc(alias = "D_8012D558")]
     pub view_projection_matrix: Option<MatrixSlot>,
+}
+
+/// The depth, behind the near plane, at which
+/// [`unproject_from_current_screen`] places its point (a literal of the
+/// C).
+const UNPROJECT_DEPTH: f32 = 200.0;
+
+/// The point of the world 200 units behind the near plane at the position
+/// (`x`, `y`) of the current slot's screen
+/// ([`lens::unproject_from_screen`]), in `world`. `rotation` gets the
+/// rotation of the current view `view`, before anything else. Returns 1.
+///
+/// # Panics
+///
+/// As [`lens::unproject_from_screen`].
+#[doc(alias = "func_800E40DC")]
+pub fn unproject_from_current_screen(
+    view: &View,
+    slots: &mut impl ViewSlots,
+    x: f32,
+    y: f32,
+    world: &mut Vec3,
+    rotation: &mut Vec3,
+) -> f32 {
+    *rotation = view.rotation();
+    let mut screen = Vec3::default();
+    vec3::set(&mut screen, x, y, UNPROJECT_DEPTH);
+    let view_index = slots.current();
+    lens::unproject_from_screen(slots, view_index, &screen, world);
+    1.0
+}
+
+/// Projects a point of the world to the screen of the current slot
+/// ([`lens::project_to_screen`]) and tells whether it is on the screen.
+///
+/// # Panics
+///
+/// As [`lens::project_to_screen`].
+#[doc(alias = "func_800E4140")]
+pub fn is_on_current_screen(
+    slots: &mut impl ViewSlots,
+    world: &Vec3,
+    screen: &mut [f32; 2],
+) -> bool {
+    let found = project_to_current_screen(slots, world, screen);
+    found.on_screen && found.in_front
+}
+
+/// Projects a point of the world to the screen of the current slot
+/// ([`lens::project_to_screen`]). The original returns nothing and writes
+/// only the flag "in front of the camera"; the port returns the whole
+/// result.
+///
+/// # Panics
+///
+/// As [`lens::project_to_screen`].
+#[doc(alias = "func_800E4190")]
+pub fn project_to_current_screen(
+    slots: &mut impl ViewSlots,
+    world: &Vec3,
+    screen: &mut [f32; 2],
+) -> ScreenProjection {
+    let view_index = slots.current();
+    lens::project_to_screen(slots, view_index, world, screen)
 }
 
 /// The current view's yaw minus `angle`, truncated to whole degrees and
