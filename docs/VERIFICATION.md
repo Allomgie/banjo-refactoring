@@ -132,7 +132,7 @@ so KUSEG goes through the TLB. The TLB is empty, as the game's code expects
 no mapping there, so a NULL pointer raises a TLB exception as on the
 console and the call ends as `BadAddress`. A separate runner region outside
 RDRAM holds the stack and the return sentinel, and a second one, the asset
-area (4 MB at `0x81000000`, I9), the ROM assets and output buffers a test
+area (4 MB at `0x80400000`, I9), the ROM assets and output buffers a test
 passes by pointer. RDRAM, the overlay window (when an overlay is loaded) and
 the two runner regions are the only memory mapped; the reset tracks all of
 them by pages.
@@ -170,7 +170,7 @@ global's own address instead of the test arena, and compared the same way.
 the game sets up at boot, which a test does not have, and the port replaces
 it by Rust allocation anyway. A specification that names these functions
 in `[heap]` has the runner serve them itself from a region of its own
-(1 MB mapped at 0x81400000; a call is served 256 KB unless `[heap] size`
+(1 MB mapped at 0x80900000; a call is served 256 KB unless `[heap] size`
 asks for more, up to the whole region; running out ends the call as a bad
 address):
 - an allocation returns a fresh block, zeroed (in the game it holds
@@ -187,6 +187,30 @@ allocations and frees through the call (`Call::alloc`, `Call::free`), in
 the same order: a reallocation is the allocation of the new block, then
 the free of the old one. Pointer fields inside a new block are compared as
 raw bytes for now.
+
+**Display lists** (infrastructure step I6). The render code writes GBI
+commands through a cursor: a `Gfx **` argument, or a `Gfx *` in a struct,
+that it moves on by one command (two words) at a time; some functions
+allocate matrices from a second cursor the same way. A specification
+declares such an argument or field a cursor (§4), whatever its C type. The
+runner gives each cursor a zeroed buffer in the test arena, between two
+guards of 64 zero bytes, and for a cursor argument a cell of four bytes
+that points to the buffer's start; the function receives the cell's
+address. Callees run for real under `allow` and write into the same list.
+After the call:
+- the cursor (the cell, or the struct's field) is compared like every
+  pointer, as a reference into its buffer;
+- the **display list** is the commands from the buffer's start to the
+  cursor, with the addresses in them normalised (§6). A cursor that ends
+  before the buffer, past it or between two commands is not an error of the
+  runner: it is part of what is compared, and no candidate can match it;
+- a byte cursor's buffer (matrices) is compared as bytes;
+- a write into a guard is reported like the overrun of a buffer (I9).
+
+All runner regions (the test arena, the asset area, the served heap) lie
+below 16 MB, so the physical address of everything a case holds has a zero
+top byte, as every address of the console has; the top byte of a
+display-list address is its segment.
 
 **Entry points** (infrastructure step I13). Hand-written assembly has
 entry points that are labels inside another function, with symbols of
@@ -450,7 +474,8 @@ notes = "..."
   the Rust function.
 - The types are `u32`, `i32`, `u16`, `i16`, `u8`, `i8`, `f32` and `bool`,
   and arrays of them, written `"f32[3]"`, which the function receives as a
-  pointer. Narrow integers are passed sign- or zero-extended, as o32 does.
+  pointer; `asset` and `buffer` (I9) and `display_list` and `cursor` (I6)
+  are described below. Narrow integers are passed sign- or zero-extended, as o32 does.
   A struct input is written `"<Layout>*"` and refers to a `[[layout]]` of
   the file:
 
@@ -547,6 +572,69 @@ notes = "..."
   (decision D5). Asset and buffer inputs are not fuzzed: the fuzz codec
   refuses them, and `mutate` takes that place.
 
+- **Display lists (I6).** A `display_list` input is a display-list cursor
+  (`Gfx **gfx`), a `cursor` input a cursor into a byte buffer such as the
+  matrix pool (`Mtx **mtx`). `size` is the size of the buffer in bytes; it
+  must hold what the function writes (whole commands of 8 bytes for a
+  display list). A cursor that lives in a struct is a field of the same
+  type in its layout, and through a block state word (I10) a cursor in a
+  global:
+
+  ```toml
+  verification = "command_list"
+
+  [[layout]]
+  name = "Draw"
+  size = 0x20
+  fields = [
+    { offset = 0x08, type = "display_list", size = 0x200 },   # Gfx *dl
+  ]
+
+  [[function]]
+  original = "func_…"
+  rust = "draw_sprite"
+  allow = ["osVirtualToPhysical"]
+  inputs = [
+    { name = "gfx", type = "display_list", size = 0x800 },
+    { name = "mtx", type = "cursor", size = 0x400 },
+    { name = "image", type = "Image*" },
+    { name = "x", type = "i32", range = [0.0, 320.0] },
+  ]
+  ```
+
+  In a case, a cursor input is two objects: the buffer (`@display_list` or
+  `@cursor`) and then the cell (`@cell`), which the input refers to. A
+  cursor field refers to its buffer, an object after the struct. The
+  adapter hands the Rust side's output over through the call:
+
+  ```rust
+  let gfx = Cursor::input(&call.inputs[0]);          // or Cursor::field(object, 0x08)
+  let mtx = Cursor::input(&call.inputs[1]);
+  let matrix = call.write(mtx, &matrix_bytes);       // bytes at the cursor; returns their reference
+  call.emit(gfx, &[
+      Command::words(0xE700_0000, 0),                                  // two data words
+      Command::address(0xDA38_0003, Operand::token(matrix)),           // a pointer into the case
+      Command::address(0xDE00_0000, call.global("D_80123310", 0)),     // a pointer into the build's data
+  ]);
+  ```
+
+  `emit` appends to the list of the cursor's buffer and moves the cursor
+  on, as `(*gfx)++` does; the commands of all calls for one buffer are the
+  list. A command is its first word and an operand: a data word (also for
+  a segmented address and for NULL), a reference to an object of the case
+  (`Operand::token` of an `object_ref`, the same token as in struct
+  fields), or a global of the build by symbol and offset (`call.global`).
+  A Rust display-list type encodes itself to these. Which word of the
+  original's commands is an address follows from the opcode (§6).
+
+  A mismatch is described by `harness::describe`: the lengths, where the
+  cursors ended, and the first differing command by index and opcode with
+  both sides decoded, for example `first difference at command 3: original
+  G_SETTIMG w0=0xfd48012f (fmt 2, siz 1, width 304) w1=object 2+0x0,
+  candidate G_SETTIMG ... w1=object 2+0x8`. In a case with an asset only
+  the opcodes are named (decision D5 of I9). The fuzz codec takes cursor
+  inputs (a cursor needs no bytes of the engine).
+
 The Rust side is reached through an **adapter** per module (in the
 runner's `port_tests` crate). It builds the Rust state from the state words
 and inputs, calls the function the `rust` field names, and writes the state
@@ -605,6 +693,45 @@ not the picture or the sound, but the **command list** the code produces.
 
 **Addresses are never part of equivalence.** What counts is the content they
 point to. That holds for display lists as much as for pointers in structs.
+
+**Display lists in the runner (I6).** The list of the original is read from
+the cursor's buffer (§3) as F3DEX2 commands (the build defines
+`F3DEX_GBI_2`). Where a command carries an address, it is its second word:
+
+| Opcode | Command | The second word |
+|---|---|---|
+| `0x01` | `G_VTX` | address |
+| `0xD6` | `G_DMA_IO` | address |
+| `0xDA` | `G_MTX` | address |
+| `0xDB` | `G_MOVEWORD` | index `G_MW_SEGMENT`: the base of a segment, a physical address; any other index: data |
+| `0xDC` | `G_MOVEMEM` | address |
+| `0xDD` | `G_LOAD_UCODE` | address |
+| `0xDE` | `G_DL` | address |
+| `0xE1` | `G_RDPHALF_1` | an address when the next command of the list is `G_BRANCH_Z` or `G_LOAD_UCODE`; else data (the half of a texture rectangle) |
+| `0xFD`, `0xFE`, `0xFF` | `G_SETTIMG`, `G_SETZIMG`, `G_SETCIMG` | address |
+
+Every other command is data in both words. An address word is normalised
+by the rules of every pointer:
+- a KSEG0 or KSEG1 pointer, or a physical address (top byte 0, as
+  `osVirtualToPhysical` and `OS_K0_TO_PHYSICAL` make them), is the same
+  pointer. It becomes the object of the case it points into and the offset
+  (also a block of the served heap, and the list's own buffer or the matrix
+  pool), or else the symbol of the build's data it points at and the offset
+  (the nearest symbol at or below the address, the same on both sides). A
+  pointer to neither stays the word it is, and so differs from anything
+  the candidate names;
+- a segmented address (segment 1 to 15 in the top byte) is content and
+  stays as it is. Which data a segment holds is known from the segment
+  bases the same list or an earlier one sets, which are compared as
+  pointers;
+- NULL stays 0.
+
+Limits, each visible as a mismatch rather than hidden:
+- A `G_RDPHALF_1` that is the last command a function writes is data, also
+  when its caller writes the `G_BRANCH_Z` after it.
+- Only F3DEX2 is read. S2DEX commands, which share opcodes with it, would
+  need the microcode as part of the specification.
+- The tag of `gDPNoOpTag` is not followed.
 
 Some rendering tricks change gameplay (depth readback, render to texture,
 frame pacing; [ARCHITECTURE §4.8](ARCHITECTURE.md#48-some-rendering-tricks-change-behaviour)).
