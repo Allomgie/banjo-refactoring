@@ -1,0 +1,764 @@
+# Harness specification for bt_render::camera::current (docs/VERIFICATION.md §4): the
+# current view of core2/1EBCFC0.c, 48 of the 51 functions the mapping gives to the
+# camera. func_800E40DC, func_800E4140 and func_800E4190 are deferred
+# (mapping/deferred.toml): they call the deferred projection of core2/1E9E480.c. The two
+# box helpers at the start of the TU are bt_core::math::spatial.
+#
+# State.
+# - D_8012D500, the pointer to the current view, and D_8012D504, the pointer to the
+#   saved view: each a block of one pointer that points to a View object of the case
+#   (never NULL here: with a NULL pointer the original's functions stop at address 0,
+#   and the port's functions take the view as an argument [A]).
+# - D_8012D508, the projection override, 0 or 1 as its two callers set it.
+# - D_8012D510 (a float matrix) and D_8012D550 (a u16), which func_800E46A4 and
+#   func_800E46D4 read and no decompiled code writes.
+# - D_8012D554 and D_8012D558, the remembered matrices: each a block of one pointer to
+#   a 64-byte object, which stands for a matrix of an earlier call.
+# - widescreen_enabled (core1), read by func_800E42F0.
+# - The matrix stack, as in view.toml: the rebuild and the view-projection use it.
+#
+# The 26 forwarding functions (func_800E3900 to func_800E42C0, with func_800E3A08, func_800E3A30 and func_800E40AC) call a function of
+# core2/1EA3AA0.c with the current view; they are compared against the same method of
+# View as that function is in view.toml, on the view the pointer names. func_800E4244 forwards to func_800CA3F4 with the current view as the target.
+#
+# Stubs (R-7.4).
+# - func_800BCC58 (is a mirror active) and func_800BCC28 (the mirror image of a point),
+#   core2/1E95F80.c, not ported: bt_render::camera::current::Mirror. Each test function
+#   has an entry without a mirror and one with it. The mirror image is an out-parameter
+#   (I16); the harness gives every call of a stub in a case the same values, so the two
+#   corners of a box get the same image and the swap of unordered corners is not
+#   reached here (the port's unit tests cover it) [A].
+# - guOrtho and guMtxIdent (libultra) and mlMtxApply and func_80018BC4 (core1/mlmtx.c,
+#   bt_render::gfx, not ported): bt_render::camera::current::MatrixPool. They fill the
+#   matrix the cursor points at; as stubs they write nothing, so the pool stays zero on
+#   both sides and the pointer each receives is compared (a reference into the pool).
+#
+# Display lists (I6). func_800E42F0 and func_800E44FC take a struct of two cursors (the
+# list and the matrix pool); func_800E4640 and func_800E46E0 take the list's cursor.
+# The address of a matrix command is compared as a reference into the pool, or to the
+# object the state's pointer names.
+#
+# The heap (I11). func_800E41CC allocates the saved view through func_800CA334;
+# func_800E4208 frees it.
+#
+# Callees outside the TU that run for real: the view's functions of core2/1EA3AA0.c
+# with what they call, the matrix stack, the vector library, func_800F2D34, and
+# osVirtualToPhysical.
+
+module = "bt_render::camera::current"
+tu = "core2/1EBCFC0.c"
+# Confirmed `command_list` (R-6.5): func_800E42F0, func_800E44FC, func_800E4640 and
+# func_800E46E0 write display lists, which are compared as lists; the other functions
+# are compared by the state and the view they change.
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "current"
+global = "D_8012D500"
+layout = "ViewPointer"
+
+[[state]]
+name = "saved"
+global = "D_8012D504"
+layout = "ViewPointer"
+
+[[state]]
+name = "projection_override"
+global = "D_8012D508"
+type = "i32"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "clip_matrix"
+global = "D_8012D510"
+layout = "Matrix4F"
+
+[[state]]
+name = "perspective_normalisation"
+global = "D_8012D550"
+type = "u16"
+special = [0, 1, 65535]
+
+[[state]]
+name = "orthographic_matrix"
+global = "D_8012D554"
+layout = "MatrixPointer"
+
+[[state]]
+name = "view_projection_matrix"
+global = "D_8012D558"
+layout = "MatrixPointer"
+
+[[state]]
+name = "widescreen_enabled"
+global = "widescreen_enabled"
+type = "i16"
+range = [0.0, 1.0]
+special = [0, 1]
+
+# The game's matrix stack (core1/mlmtx.c), as in bt_core/math/matrix_stack.toml: the
+# 31 matrices and the pointer to the top one, on a matrix at index 1 to 29.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The view object of core2/1EA3AA0.c, 0x168 bytes; every byte belongs to a float field.
+# Positions are within +-10000 (the maps are smaller), the rotation within two turns, the
+# derived vectors within +-1, the lens within what the game sets (a field of view of 1 to
+# 179 degrees, an aspect ratio of 1/4 to 4, a scale of 0.1 to 10).
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { offset = 36, type = "f32[3]", name = "planes[left].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "planes[left].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 52, type = "f32[3]", name = "planes[right].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "planes[right].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 68, type = "f32[3]", name = "planes[top].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "planes[top].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 84, type = "f32[3]", name = "planes[bottom].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "planes[bottom].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 228, type = "f32", name = "fov", range = [1.0, 179.0], special = [40.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 236, type = "f32", name = "near", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { offset = 240, type = "f32", name = "far", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0] },
+  { offset = 248, type = "f32[3]", name = "left_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 260, type = "f32[3]", name = "top_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32[3]", name = "bottom_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 284, type = "f32[3]", name = "corner_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32[15]", name = "edge_rays", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+[[layout]]
+name = "Vec3F"
+size = 0xc
+fields = [
+  { offset = 0, type = "f32[3]", name = "components", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "ViewPointer"
+size = 0x4
+fields = [
+  { offset = 0, type = "ptr", name = "view", points_to = "View" },
+]
+
+# A fixed-point matrix of an earlier call: 64 bytes that no function reads.
+[[layout]]
+name = "Mtx"
+size = 0x40
+fields = [
+]
+
+[[layout]]
+name = "MatrixPointer"
+size = 0x4
+fields = [
+  { offset = 0, type = "ptr", name = "matrix", points_to = "Mtx" },
+]
+
+# The two cursors a draw function receives: the display list and the matrix pool.
+[[layout]]
+name = "DrawContext"
+size = 0x8
+fields = [
+  { offset = 0, type = "display_list", name = "gfx", size = 64 },
+  { offset = 4, type = "cursor", name = "mtx", size = 256 },
+]
+
+# What the base of segment 8 points to: any block; the function does not read it.
+[[layout]]
+name = "Block"
+size = 0x10
+fields = [
+]
+
+[[function]]
+original = "func_800E3900"
+rust = "View::advance"
+allow = ["func_800CA3A4", "func_800EF4E4", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+inputs = [
+  { name = "distance", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+b10 = "as func_800CA3A4 in view.toml: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 22 of 509 cases differ, and none with them off. Unreachable: the distance is a camera distance of the game."
+notes = "Passes the current view on to func_800CA3A4."
+
+[[function]]
+original = "func_800E3B88"
+rust = "View::reset"
+allow = ["func_800CA440", "func_800EFA4C", "func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF8BC", "func_800EF934", "func_800EF2A0", "sqrtf", "func_800D93A0", "func_800D965C", "func_800D9624", "mlMtxSet", "func_80019224", "func_80019480", "func_80018C50", "func_800EEAA4", "func_800CA5F8", "func_800CA688", "func_800CA6C0", "func_800CA6F0", "func_800CA218", "func_800CA2A8", "func_800CAF34"]
+notes = "Passes the current view on to func_800CA440. No caller in the game."
+
+[[function]]
+original = "func_800E3BAC"
+rust = "View::set_position_from"
+allow = ["func_800CA5B8", "func_800EE7F8"]
+inputs = [
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Passes the current view on to func_800CA5B8."
+
+[[function]]
+original = "func_800E3BD4"
+rust = "View::set_position_from_int"
+allow = ["func_800CA5D8", "func_800EE84C"]
+inputs = [
+  { name = "position", type = "i32[3]", special = [0, 1, -1, 16777217, 2147483647, -2147483648] },
+]
+notes = "Passes the current view on to func_800CA5D8. No caller in the game."
+
+[[function]]
+original = "func_800E3BFC"
+rust = "View::set_position"
+allow = ["func_800CA5F8", "func_800EFA4C"]
+inputs = [
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Passes the current view on to func_800CA5F8."
+
+[[function]]
+original = "func_800E39D8"
+rust = "View::set_position_and_rotation"
+allow = ["func_800CA628"]
+inputs = [
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+notes = "Passes the current view on to func_800CA628."
+
+[[function]]
+original = "func_800E3C30"
+rust = "View::set_rotation_from"
+allow = ["func_800CA668", "func_800EE7F8"]
+inputs = [
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+notes = "Passes the current view on to func_800CA668."
+
+[[function]]
+original = "func_800E3C58"
+rust = "View::set_rotation"
+allow = ["func_800CA688", "func_800EFA4C"]
+inputs = [
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { name = "roll", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+notes = "Passes the current view on to func_800CA688."
+
+[[function]]
+original = "func_800E3C8C"
+rust = "View::set_clip_range"
+allow = ["func_800CA6C0"]
+inputs = [
+  { name = "near", type = "f32", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { name = "far", type = "f32", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+]
+notes = "Passes the current view on to func_800CA6C0."
+
+[[function]]
+original = "func_800E3CB8"
+rust = "View::clip_range"
+allow = ["func_800CA6D4"]
+inputs = [
+  { name = "near_out", type = "f32[1]" },
+  { name = "far_out", type = "f32[1]" },
+]
+notes = "Passes the current view on to func_800CA6D4."
+
+[[function]]
+original = "func_800E42C0"
+rust = "View::scale"
+returns = "f32"
+allow = ["func_800CA6E8"]
+notes = "Passes the current view on to func_800CA6E8."
+
+[[function]]
+original = "func_800E4064"
+rust = "View::aspect"
+returns = "f32"
+allow = ["func_800CA6FC"]
+notes = "Passes the current view on to func_800CA6FC. No caller in the game."
+
+[[function]]
+original = "func_800E3928"
+rust = "View::depth_of"
+returns = "f32"
+allow = ["func_800CA704", "func_800EFB24", "func_800EEAA4"]
+inputs = [
+  { name = "point", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "offset", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+b10 = "a product of an offset just above the smallest normal float with a component of the view direction is subnormal (as func_800EEAA4): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 1 of 600 cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "Passes the current view on to func_800CA704; declared s32, the callers (core2/1EBB4F0.c, core2/1EC1AD0.c) read the float."
+
+[[function]]
+original = "func_800E3958"
+rust = "View::forward"
+allow = ["func_800CA740", "func_800EE7F8"]
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Passes the current view on to func_800CA740."
+
+[[function]]
+original = "func_800E401C"
+rust = "View::camera_to_world"
+returns = "ptr"
+allow = ["func_800CA7A4"]
+notes = "Passes the current view on to func_800CA7A4; declared without a return, the pointer stays in the result register (core2/1EBB4F0.c, overlays/ch/bubble.c read it)."
+
+[[function]]
+original = "func_800E4040"
+rust = "View::world_to_camera"
+returns = "ptr"
+allow = ["func_800CA7AC"]
+notes = "Passes the current view on to func_800CA7AC. No caller in the game."
+
+[[function]]
+original = "func_800E4088"
+rust = "View::near"
+returns = "f32"
+allow = ["func_800CA7B4"]
+notes = "Passes the current view on to func_800CA7B4. No caller in the game."
+
+[[function]]
+original = "func_800E3980"
+rust = "View::position"
+allow = ["func_800CA7E4", "func_800EE7F8"]
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Passes the current view on to func_800CA7E4."
+
+[[function]]
+original = "func_800E39A8"
+rust = "View::position_and_rotation"
+allow = ["func_800CA8B4"]
+inputs = [
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+notes = "Passes the current view on to func_800CA8B4."
+
+[[function]]
+original = "func_800E3A58"
+rust = "View::rotation"
+allow = ["func_800CA9D8", "func_800EE7F8"]
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+notes = "Passes the current view on to func_800CA9D8."
+
+[[function]]
+original = "func_800E3B50"
+rust = "View::rotation"
+allow = ["func_800CAA00"]
+inputs = [
+  { name = "pitch", type = "f32[1]" },
+  { name = "yaw", type = "f32[1]" },
+  { name = "roll", type = "f32[1]" },
+]
+notes = "Passes the current view on to func_800CAA00."
+
+[[function]]
+original = "func_800E3A80"
+rust = "View::yaw"
+returns = "f32"
+allow = ["func_800CAA1C"]
+notes = "Passes the current view on to func_800CAA1C."
+
+[[function]]
+original = "func_800E3CE8"
+rust = "View::rebuild"
+allow = ["func_800CAF34", "func_800D93A0", "func_800D965C", "func_800D9624", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "mlMtxSet", "func_80019224", "func_80019480", "func_80018C50", "func_800EFA4C", "func_800EEAA4"]
+notes = "Passes the current view on to func_800CAF34."
+
+[[function]]
+original = "func_800E3A08"
+rust = "View::position_on_grid"
+allow = ["func_800CA810"]
+inputs = [
+  { name = "out", type = "i32[3]" },
+]
+notes = "Passes the current view on to func_800CA810. The view's position is within +-10000, inside the conversion's range; view.toml has the stop. No caller in the game."
+
+[[function]]
+original = "func_800E3A30"
+rust = "View::position_on_grid_short"
+allow = ["func_800CA934"]
+inputs = [
+  { name = "out", type = "i16[3]" },
+]
+notes = "Passes the current view on to func_800CA934. Callers: core2/1EC4CC0.c, core2/1EE4020.c."
+
+[[function]]
+original = "func_800E3AA4"
+rust = "yaw_relative_to"
+returns = "i32"
+allow = ["func_800CAA1C"]
+inputs = [
+  { name = "angle", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 360.0, -360.0, 90.0, 0.5, 719.5] },
+]
+notes = "The yaw of the view (two turns at most) minus the angle, truncated and wrapped by adding or subtracting 360. The range keeps the wrap loops short. The one caller (overlays/ch/stonedartgunhead.c) passes an actor's yaw."
+
+[[function]]
+original = "func_800E3AA4"
+rust = "yaw_relative_to"
+returns = "i32"
+allow = ["func_800CAA1C"]
+traps = "float_to_int"
+inputs = [
+  { name = "angle", type = "f32", range = [3000000000.0, 4000000000.0], special = [-3000000000.0] },
+]
+notes = "A difference outside the i32 range: the console stops in the conversion."
+
+[[function]]
+original = "func_800E40AC"
+rust = "View::heading"
+returns = "f32"
+allow = ["func_800CAF00", "func_800136D0"]
+inputs = [
+  { name = "unused", type = "i32" },
+  { name = "offset", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 270.0] },
+]
+notes = "Passes the current view and its second argument on to func_800CAF00; the first argument is not used. No caller in the game."
+
+[[function]]
+original = "func_800E3D0C"
+rust = "box_is_visible"
+returns = "i32"
+allow = ["func_800CAA24"]
+inputs = [
+  { name = "min", type = "Vec3F*" },
+  { name = "max", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 0 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal (the mirror image is a float with bounds too): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 1 of 500 of the entry with the mirror cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "Callers: core2/1EAC810.c, core2/1EB5E70.c, overlays/gc/mapsects.c, overlays/id/wibble.c. No mirror."
+
+[[function]]
+original = "func_800E3DC0"
+rust = "short_box_is_visible"
+returns = "i32"
+allow = ["func_800CAB70", "func_800CAA24", "func_800EE88C"]
+inputs = [
+  { name = "min", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+  { name = "max", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 0 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+notes = "The mirror image is taken in place, in the original's frame. No mirror."
+
+[[function]]
+original = "func_800E3E8C"
+rust = "sphere_is_visible"
+returns = "i32"
+allow = ["func_800CACEC", "func_800EEAA4"]
+inputs = [
+  { name = "center", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [-100.0, 20000.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 0 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+notes = "The radius is declared s32 and passed on as the float it is. Callers: 20 TUs (effects and lights). No mirror."
+
+[[function]]
+original = "func_800E3EFC"
+rust = "point_is_visible"
+returns = "i32"
+allow = ["func_800CAD9C", "func_800EFA4C"]
+inputs = [
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 0 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 23 of 1500 of each entry cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "No caller in the game. No mirror."
+
+[[function]]
+original = "func_800E3F8C"
+rust = "point_is_below_top_plane"
+returns = "i32"
+allow = ["func_800CAEA4", "func_800EFA4C"]
+inputs = [
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 0 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 34 of 1500 of each entry cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "Callers: core2/1E91790.c, overlays/fx/leaves.c, overlays/fx/rain.c. No mirror."
+
+[[function]]
+original = "func_800E3D0C"
+rust = "box_is_visible"
+returns = "i32"
+allow = ["func_800CAA24"]
+inputs = [
+  { name = "min", type = "Vec3F*" },
+  { name = "max", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 1 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal (the mirror image is a float with bounds too): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 1 of 500 of the entry with the mirror cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "Callers: core2/1EAC810.c, core2/1EB5E70.c, overlays/gc/mapsects.c, overlays/id/wibble.c. A mirror is active: a box that is not visible is tested again at its mirror image."
+
+[[function]]
+original = "func_800E3DC0"
+rust = "short_box_is_visible"
+returns = "i32"
+allow = ["func_800CAB70", "func_800CAA24", "func_800EE88C"]
+inputs = [
+  { name = "min", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+  { name = "max", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 1 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+notes = "The mirror image is taken in place, in the original's frame. A mirror is active: a box that is not visible is tested again at its mirror image."
+
+[[function]]
+original = "func_800E3E8C"
+rust = "sphere_is_visible"
+returns = "i32"
+allow = ["func_800CACEC", "func_800EEAA4"]
+inputs = [
+  { name = "center", type = "Vec3F*" },
+  { name = "radius", type = "f32", range = [-100.0, 20000.0], special = [0.0, 1.0] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 1 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+notes = "The radius is declared s32 and passed on as the float it is. Callers: 20 TUs (effects and lights). A mirror is active: a box that is not visible is tested again at its mirror image."
+
+[[function]]
+original = "func_800E3EFC"
+rust = "point_is_visible"
+returns = "i32"
+allow = ["func_800CAD9C", "func_800EFA4C"]
+inputs = [
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 1 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 23 of 1500 of each entry cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "No caller in the game. A mirror is active: a box that is not visible is tested again at its mirror image."
+
+[[function]]
+original = "func_800E3F8C"
+rust = "point_is_below_top_plane"
+returns = "i32"
+allow = ["func_800CAEA4", "func_800EFA4C"]
+inputs = [
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+stubs = [
+  { callee = "func_800BCC58", returns = "i32", value = 1 },
+  { callee = "func_800BCC28", args = [{ out = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, 1.0, -1.0] }, "f32[3]"] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 34 of 1500 of each entry cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "Callers: core2/1E91790.c, overlays/fx/leaves.c, overlays/fx/rain.c. A mirror is active: a box that is not visible is tested again at its mirror image."
+
+[[function]]
+original = "func_800E41CC"
+rust = "ViewContext::save"
+allow = ["func_800CA334", "func_800CA314", "func_800EFA4C", "func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF8BC", "func_800EF934", "func_800EF2A0", "sqrtf", "func_800D93A0", "func_800D965C", "func_800D9624", "mlMtxSet", "func_80019224", "func_80019480", "func_80018C50", "func_800EEAA4", "func_800CA440", "func_800CA5F8", "func_800CA688", "func_800CA6C0", "func_800CA6F0", "func_800CA218", "func_800CA2A8", "func_800CAF34", "aligned4_memcpy"]
+notes = "Allocates a view (func_800CA334, which sets the defaults and resets the matrix stack) and copies the current view into it. The pointer to an earlier copy is overwritten."
+
+[[function]]
+original = "func_800E4208"
+rust = "ViewContext::restore"
+allow = ["func_800CA314", "func_800CA364", "aligned4_memcpy"]
+notes = "Copies the saved view over the current one, frees it and clears the pointer."
+
+[[function]]
+original = "func_800E4244"
+rust = "move_towards"
+allow = ["func_800CA3F4", "func_800EFB24", "func_800EF368", "func_800EF334", "func_800EF04C", "sqrtf"]
+inputs = [
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "distance", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+b10 = "as func_800CA3F4 in view.toml: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 107 of 580 cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "func_800CA3F4 with the current view as the target (its position is the view's first field) and the caller's vector as the position that moves. No caller in the game."
+
+[[function]]
+original = "func_800E4278"
+rust = "ViewContext::clear"
+notes = "Both pointers to NULL. Called by the frame driver (core2/1E80A70.c)."
+
+[[function]]
+original = "func_800E4290"
+rust = "ViewContext::clear"
+notes = "The same body as func_800E4278. Called by the frame driver."
+
+[[function]]
+original = "func_800E42A8"
+rust = "ViewContext::current"
+returns = "ptr"
+notes = "The pointer, compared as the reference to the view. Callers: core2/1E95F80.c."
+
+[[function]]
+original = "func_800E42B4"
+rust = "ViewContext::set_current"
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "Called by the frame driver before it draws a view slot."
+
+[[function]]
+original = "func_800E42E4"
+rust = "ViewContext::set_projection_override"
+inputs = [
+  { name = "enabled", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "The two callers (core2/1E95F80.c) pass 1 and 0."
+
+[[function]]
+original = "func_800E42F0"
+rust = "ViewContext::load_orthographic"
+inputs = [
+  { name = "ctx", type = "DrawContext*" },
+  { name = "use_widescreen", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1] },
+]
+stubs = [
+  { callee = "guOrtho", args = ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32"] },
+  { callee = "guMtxIdent", args = ["ptr"] },
+]
+notes = "guOrtho's arguments are compared: +-608 or +-810 wide, +-456 high, -50 to 50, scale 1. Two matrix commands; D_8012D554 points to the first matrix. Callers: core2/1EB5E70.c, core2/1EBB4F0.c (the 2D sprites)."
+
+[[function]]
+original = "func_800E443C"
+rust = "compose_view_projection"
+allow = ["func_800CA7AC", "mlMtxSet", "func_80018C50"]
+inputs = [
+  { name = "base", type = "Matrix4F*" },
+  { name = "translation", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "scale", type = "f32", range = [0.1, 10.0], special = [1.0, 2.0] },
+]
+notes = "The matrix stack is reset to base, multiplied by the view's world-to-camera rotation and by the scaled translation. No caller outside the TU."
+
+[[function]]
+original = "func_800E44FC"
+rust = "ViewContext::load_perspective"
+allow = ["func_800CA7E4", "func_800CA6E8", "func_800CA7AC", "func_800CB124", "func_800EE7F8", "func_800F274C", "mlMtxSet", "func_80018C50"]
+inputs = [
+  { name = "ctx", type = "DrawContext*" },
+]
+stubs = [
+  { callee = "func_80018BC4", returns = "i32", value = 0 },
+  { callee = "mlMtxApply", args = ["ptr"] },
+  { callee = "guMtxIdent", args = ["ptr"] },
+]
+notes = "The perspective normalisation and two matrix commands; D_8012D558 points to the first matrix. The view-projection fits a fixed-point matrix. Callers: the world, model and effect drawing of 9 TUs."
+
+[[function]]
+original = "func_800E44FC"
+rust = "ViewContext::load_perspective"
+allow = ["func_800CA7E4", "func_800CA6E8", "func_800CA7AC", "func_800CB124", "func_800EE7F8", "func_800F274C", "mlMtxSet", "func_80018C50"]
+inputs = [
+  { name = "ctx", type = "DrawContext*" },
+]
+stubs = [
+  { callee = "func_80018BC4", returns = "i32", value = 1 },
+  { callee = "mlMtxApply", args = ["ptr"] },
+  { callee = "guMtxIdent", args = ["ptr"] },
+]
+notes = "The perspective normalisation and two matrix commands; D_8012D558 points to the first matrix. The range check reports an overflow: the view-projection is composed again with twice the scale, which the matrix stack shows. Callers: the world, model and effect drawing of 9 TUs."
+
+[[function]]
+original = "func_800E4628"
+rust = "ViewContext::forget_matrices"
+notes = "Both remembered matrices to NULL. Called by the frame driver at the start of a frame."
+
+[[function]]
+original = "func_800E4640"
+rust = "ViewContext::reload_projection"
+inputs = [
+  { name = "gfx", type = "display_list", size = 64 },
+]
+notes = "With the override on: a call of the list at the start of segment 8. Else the matrix command of the remembered view-projection, whose address is compared as the reference to the object D_8012D558 names. Callers: core2/1E95F80.c, core2/1EB5E70.c, core2/1EBB4F0.c."
+
+[[function]]
+original = "func_800E46A4"
+rust = "ViewContext::transform_by_clip_matrix"
+allow = ["func_800F2D34"]
+inputs = [
+  { name = "out", type = "f32[4]", range = [-1000.0, 1000.0] },
+  { name = "vector", type = "f32[4]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+b10 = "a product of a component just above the smallest normal float with a matrix element below 1 is subnormal (as func_800F2D34): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 3 of 560 cases differ, and none with them off. Unreachable: no caller, and the matrix is never written."
+notes = "func_800F2D34 with the matrix D_8012D510. No caller in the game."
+
+[[function]]
+original = "func_800E46D4"
+rust = "ViewContext::perspective_normalisation"
+returns = "u16"
+notes = "Returns D_8012D550. No caller in the game."
+
+[[function]]
+original = "func_800E46E0"
+rust = "set_projection_segment"
+allow = ["osVirtualToPhysical"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 64 },
+  { name = "base", type = "Block*" },
+]
+notes = "The base of segment 8, compared as the reference to the block. Callers: core2/1E95F80.c (the mirror's lists)."

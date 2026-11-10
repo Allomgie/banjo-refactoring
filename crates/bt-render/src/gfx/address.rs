@@ -32,6 +32,13 @@ pub enum Address {
     Image(ImageHandle),
     /// An address relative to an RSP segment, as the game's data holds it.
     Segmented(SegmentAddress),
+    /// A viewport of the viewport pool (`bt_render::gfx::viewport`), by its
+    /// slot: the original points into the pool's array `D_800797B8`, 16
+    /// bytes per slot.
+    Viewport {
+        /// The slot, 0 to 31.
+        slot: u8,
+    },
 }
 
 /// The buffers the game fills every frame (the three arenas that
@@ -75,6 +82,13 @@ pub enum StaticData {
     /// helpers (`core2/1E95650.c`).
     #[doc(alias = "D_8011A730")]
     FillRectangleSetup,
+    /// The list that sets the RDP up for copying a frame image tile by
+    /// tile (`core2/1E99980.c`).
+    #[doc(alias = "D_8011A7E0")]
+    FrameCopySetup,
+    /// The list that ends the copy of a frame image (`core2/1E99980.c`).
+    #[doc(alias = "D_8011A840")]
+    FrameCopyEnd,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

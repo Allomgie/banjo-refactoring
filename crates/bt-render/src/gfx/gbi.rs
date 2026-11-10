@@ -25,11 +25,13 @@ use super::combine::{
     AlphaCombine, AlphaFactor, AlphaTerm, ColorA, ColorB, ColorC, ColorCombine, ColorD, CombineMode,
 };
 use super::display_list::Command;
+use super::matrix::FixedPointMatrix;
 use super::modes::{
     Blend, BlendAlpha, BlendColor, BlendWeight, CoverageMode, CycleType, DepthMode, DepthPixel,
-    FillColor, GeometryMode, ImageFormat, PixelSize, RenderMode, Rgba5551, ScissorMode,
-    ScreenCoord, TextureFilter, TextureLut,
+    FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget, PixelSize, RenderMode,
+    Rgba5551, ScissorMode, ScreenCoord, TexelCoord, TextureFilter, TextureLut, TileIndex, TileWrap,
 };
+use super::viewport::RspViewport;
 
 /// The second word of an encoded command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,18 +69,28 @@ impl Encoded {
 
 // The opcodes (`gbi.h`, the F3DEX2 block and the RDP commands).
 const G_GEOMETRYMODE: u32 = 0xD9;
+const G_MTX: u32 = 0xDA;
 const G_MOVEWORD: u32 = 0xDB;
+const G_MOVEMEM: u32 = 0xDC;
 const G_DL: u32 = 0xDE;
 const G_ENDDL: u32 = 0xDF;
+const G_RDPHALF_1: u32 = 0xE1;
 const G_SETOTHERMODE_L: u32 = 0xE2;
 const G_SETOTHERMODE_H: u32 = 0xE3;
+const G_TEXRECT: u32 = 0xE4;
+const G_RDPLOADSYNC: u32 = 0xE6;
 const G_RDPPIPESYNC: u32 = 0xE7;
 const G_RDPFULLSYNC: u32 = 0xE9;
 const G_SETSCISSOR: u32 = 0xED;
+const G_RDPHALF_2: u32 = 0xF1;
+const G_SETTILESIZE: u32 = 0xF2;
+const G_LOADTILE: u32 = 0xF4;
+const G_SETTILE: u32 = 0xF5;
 const G_FILLRECT: u32 = 0xF6;
 const G_SETFILLCOLOR: u32 = 0xF7;
 const G_SETPRIMCOLOR: u32 = 0xFA;
 const G_SETCOMBINE: u32 = 0xFC;
+const G_SETTIMG: u32 = 0xFD;
 const G_SETZIMG: u32 = 0xFE;
 const G_SETCIMG: u32 = 0xFF;
 
@@ -86,6 +98,23 @@ const G_SETCIMG: u32 = 0xFF;
 const G_DL_PUSH: u32 = 0;
 /// `G_MW_SEGMENT`: the index of the segment table for `G_MOVEWORD`.
 const G_MW_SEGMENT: u32 = 0x06;
+/// `G_MV_VIEWPORT`: the index of the viewport for `G_MOVEMEM`.
+const G_MV_VIEWPORT: u32 = 8;
+/// `sizeof(Vp)`: the bytes of a viewport.
+const VIEWPORT_BYTES: u32 = 16;
+/// `G_MW_PERSPNORM`: the index of the perspective normalisation for
+/// `G_MOVEWORD`.
+const G_MW_PERSPNORM: u32 = 0x0E;
+
+// The parameter bits of a matrix command (`G_MTX_*`, the F3DEX2 values).
+/// `G_MTX_PUSH`: the stack's top is pushed first (`G_MTX_NOPUSH` is 0).
+const G_MTX_PUSH: u32 = 0x01;
+/// `G_MTX_LOAD`: the matrix replaces the top (`G_MTX_MUL` is 0).
+const G_MTX_LOAD: u32 = 0x02;
+/// `G_MTX_PROJECTION`: the projection matrix (`G_MTX_MODELVIEW` is 0).
+const G_MTX_PROJECTION: u32 = 0x04;
+/// `sizeof(Mtx)`: a fixed-point matrix is 16 words.
+const MTX_SIZE: u32 = 64;
 
 // The fields of the other-mode words (`G_MDSFT_*`): the shift of each
 // field in its word, and its width in bits.
@@ -165,7 +194,128 @@ pub fn encode(command: &Command) -> Encoded {
         Command::SetDepthImage(image) => {
             set_image(G_SETZIMG, ImageFormat::Rgba, PixelSize::Bits4, 1, image)
         }
+        Command::SetViewport(viewport) => set_viewport(viewport),
+        Command::SetTextureImage {
+            format,
+            size,
+            width,
+            image,
+        } => set_image(G_SETTIMG, format, size, u32::from(width), image),
+        Command::SetTile {
+            format,
+            size,
+            line,
+            memory_offset,
+            tile,
+            palette,
+            t,
+            s,
+        } => set_tile(format, size, line, memory_offset, tile, palette, t, s),
+        Command::LoadSync => no_parameter(G_RDPLOADSYNC),
+        Command::LoadTile {
+            tile,
+            left,
+            top,
+            right,
+            bottom,
+        } => tile_rectangle(G_LOADTILE, tile, left, top, right, bottom),
+        Command::SetTileSize {
+            tile,
+            left,
+            top,
+            right,
+            bottom,
+        } => tile_rectangle(G_SETTILESIZE, tile, left, top, right, bottom),
+        Command::TextureRectangle {
+            tile,
+            left,
+            top,
+            right,
+            bottom,
+            ..
+        } => texture_rectangle(tile, left, top, right, bottom),
+        Command::Matrix {
+            matrix,
+            target,
+            operation,
+            push,
+        } => load_matrix(matrix, target, operation, push),
+        Command::PerspectiveNormalize(scale) => perspective_normalize(scale),
     }
+}
+
+/// Every command of the microcode that `command` stands for, in order:
+/// the one of [`encode`], and for a texture rectangle the two commands that
+/// follow it ([`Command::slots`] in all).
+pub fn encode_all(command: &Command) -> Vec<Encoded> {
+    let mut encoded = vec![encode(command)];
+    if let Command::TextureRectangle {
+        s, t, ds_dx, dt_dy, ..
+    } = *command
+    {
+        encoded.push(texture_rectangle_half(G_RDPHALF_1, s, t));
+        encoded.push(texture_rectangle_half(G_RDPHALF_2, ds_dx, dt_dy));
+    }
+    encoded
+}
+
+/// `gSPMatrix(matrix, parameters)`: F3DEX2 writes it with
+/// `gDma2p(G_MTX, matrix, sizeof(Mtx), parameters ^ G_MTX_PUSH, 0)`. The
+/// microcode's push bit is the inverse of the macro's: the macro flips it.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_MTX` |
+/// | 0 | 19–23 | the size in 8-byte units minus one: `(sizeof(Mtx) - 1) / 8` |
+/// | 0 | 8–15 | the offset in 8-byte units, 0 |
+/// | 0 | 0–7 | the parameters with the push bit flipped: bit 0 set for "no push", bit 1 `G_MTX_LOAD`, bit 2 `G_MTX_PROJECTION` |
+/// | 1 | | the matrix |
+const fn load_matrix(
+    matrix: Address,
+    target: MatrixTarget,
+    operation: MatrixOperation,
+    push: bool,
+) -> Encoded {
+    let parameters = matrix_target_code(target)
+        | matrix_operation_code(operation)
+        | if push { G_MTX_PUSH } else { 0 };
+    Encoded::address(
+        opcode(G_MTX)
+            | field((MTX_SIZE - 1) / 8, 19, 5)
+            | field(0, 8, 8)
+            | field(parameters ^ G_MTX_PUSH, 0, 8),
+        matrix,
+    )
+}
+
+const fn matrix_target_code(target: MatrixTarget) -> u32 {
+    match target {
+        MatrixTarget::ModelView => 0,
+        MatrixTarget::Projection => G_MTX_PROJECTION,
+    }
+}
+
+const fn matrix_operation_code(operation: MatrixOperation) -> u32 {
+    match operation {
+        MatrixOperation::Multiply => 0,
+        MatrixOperation::Load => G_MTX_LOAD,
+    }
+}
+
+/// `gSPPerspNormalize(scale)`: `gMoveWd(G_MW_PERSPNORM, 0, scale)`, which
+/// F3DEX2 writes with `gDma1p`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_MOVEWORD` |
+/// | 0 | 16–23 | `G_MW_PERSPNORM` |
+/// | 0 | 0–15 | the offset, 0 |
+/// | 1 | | the factor |
+const fn perspective_normalize(scale: u16) -> Encoded {
+    Encoded::data(
+        opcode(G_MOVEWORD) | field(G_MW_PERSPNORM, 16, 8) | field(0, 0, 16),
+        scale as u32,
+    )
 }
 
 /// `gDPNoParam` and `gSPEndDisplayList`: the opcode, and a zero word.
@@ -630,11 +780,11 @@ const fn fill_rectangle(
 }
 
 /// `gSetImage(cmd, fmt, siz, width, image)`, the family of
-/// `gDPSetColorImage` and `gDPSetDepthImage`.
+/// `gDPSetColorImage`, `gDPSetDepthImage` and `gDPSetTextureImage`.
 ///
 /// | Word | Bits | Field |
 /// |---|---|---|
-/// | 0 | 24–31 | `G_SETCIMG` or `G_SETZIMG` |
+/// | 0 | 24–31 | `G_SETCIMG`, `G_SETZIMG` or `G_SETTIMG` |
 /// | 0 | 21–23 | `G_IM_FMT_*` |
 /// | 0 | 19–20 | `G_IM_SIZ_*` |
 /// | 0 | 0–11 | the width minus one |
@@ -676,6 +826,168 @@ const fn pixel_size_code(size: PixelSize) -> u32 {
     }
 }
 
+/// `gSPViewport`: `gDma2p(G_MOVEMEM, viewport, sizeof(Vp), G_MV_VIEWPORT, 0)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_MOVEMEM` |
+/// | 0 | 19–23 | the length: the bytes minus one, in units of 8 |
+/// | 0 | 8–15 | the offset in units of 8, 0 |
+/// | 0 | 0–7 | `G_MV_VIEWPORT` |
+/// | 1 | | the viewport |
+const fn set_viewport(viewport: Address) -> Encoded {
+    Encoded::address(
+        opcode(G_MOVEMEM)
+            | field((VIEWPORT_BYTES - 1) / 8, 19, 5)
+            | field(0, 8, 8)
+            | field(G_MV_VIEWPORT, 0, 8),
+        viewport,
+    )
+}
+
+/// `gDPSetTile`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_SETTILE` |
+/// | 0 | 21–23 | `G_IM_FMT_*` |
+/// | 0 | 19–20 | `G_IM_SIZ_*` |
+/// | 0 | 9–17 | the line length in 64-bit words |
+/// | 0 | 0–8 | the offset in texture memory in 64-bit words |
+/// | 1 | 24–26 | the tile |
+/// | 1 | 20–23 | the palette |
+/// | 1 | 18–19 | t: `G_TX_MIRROR`, `G_TX_CLAMP` |
+/// | 1 | 14–17 | t: the mask |
+/// | 1 | 10–13 | t: the shift |
+/// | 1 | 8–9 | s: `G_TX_MIRROR`, `G_TX_CLAMP` |
+/// | 1 | 4–7 | s: the mask |
+/// | 1 | 0–3 | s: the shift |
+#[allow(clippy::too_many_arguments)]
+const fn set_tile(
+    format: ImageFormat,
+    size: PixelSize,
+    line: u16,
+    memory_offset: u16,
+    tile: TileIndex,
+    palette: u8,
+    t: TileWrap,
+    s: TileWrap,
+) -> Encoded {
+    Encoded::data(
+        opcode(G_SETTILE)
+            | field(image_format_code(format), 21, 3)
+            | field(pixel_size_code(size), 19, 2)
+            | field(line as u32, 9, 9)
+            | field(memory_offset as u32, 0, 9),
+        field(tile.number() as u32, 24, 3)
+            | field(palette as u32, 20, 4)
+            | field(tile_wrap_code(t), 18, 2)
+            | field(t.mask as u32, 14, 4)
+            | field(t.shift as u32, 10, 4)
+            | field(tile_wrap_code(s), 8, 2)
+            | field(s.mask as u32, 4, 4)
+            | field(s.shift as u32, 0, 4),
+    )
+}
+
+/// `G_TX_MIRROR` (1) and `G_TX_CLAMP` (2); `G_TX_NOMIRROR` and `G_TX_WRAP`
+/// are 0.
+const fn tile_wrap_code(wrap: TileWrap) -> u32 {
+    (wrap.mirror as u32) | ((wrap.clamp as u32) << 1)
+}
+
+/// `gDPLoadTileGeneric(cmd, tile, uls, ult, lrs, lrt)`, the family of
+/// `gDPLoadTile` and `gDPSetTileSize`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_LOADTILE` or `G_SETTILESIZE` |
+/// | 0 | 12–23 | the left edge |
+/// | 0 | 0–11 | the top edge |
+/// | 1 | 24–26 | the tile |
+/// | 1 | 12–23 | the right edge |
+/// | 1 | 0–11 | the bottom edge |
+const fn tile_rectangle(
+    op: u32,
+    tile: TileIndex,
+    left: TexelCoord,
+    top: TexelCoord,
+    right: TexelCoord,
+    bottom: TexelCoord,
+) -> Encoded {
+    Encoded::data(
+        opcode(op) | field(left.quarters() as u32, 12, 12) | field(top.quarters() as u32, 0, 12),
+        field(tile.number() as u32, 24, 3)
+            | field(right.quarters() as u32, 12, 12)
+            | field(bottom.quarters() as u32, 0, 12),
+    )
+}
+
+/// The first command of `gSPTextureRectangle`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_TEXRECT` |
+/// | 0 | 12–23 | the right edge |
+/// | 0 | 0–11 | the bottom edge |
+/// | 1 | 24–26 | the tile |
+/// | 1 | 12–23 | the left edge |
+/// | 1 | 0–11 | the top edge |
+const fn texture_rectangle(
+    tile: TileIndex,
+    left: ScreenCoord,
+    top: ScreenCoord,
+    right: ScreenCoord,
+    bottom: ScreenCoord,
+) -> Encoded {
+    Encoded::data(
+        opcode(G_TEXRECT)
+            | field(right.quarters() as u32, 12, 12)
+            | field(bottom.quarters() as u32, 0, 12),
+        field(tile.number() as u32, 24, 3)
+            | field(left.quarters() as u32, 12, 12)
+            | field(top.quarters() as u32, 0, 12),
+    )
+}
+
+/// The second and third command of `gSPTextureRectangle`:
+/// `gImmp1(G_RDPHALF_1, s, t)` and `gImmp1(G_RDPHALF_2, dsdx, dtdy)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_RDPHALF_1` or `G_RDPHALF_2` |
+/// | 1 | 16–31 | s, or its step |
+/// | 1 | 0–15 | t, or its step |
+const fn texture_rectangle_half(op: u32, first: i16, second: i16) -> Encoded {
+    Encoded::data(
+        opcode(op),
+        field(first as u32, 16, 16) | field(second as u32, 0, 16),
+    )
+}
+
+/// The 16 words of libultra's `Mtx`, as the RSP reads a matrix: first the
+/// integer parts of the 16 elements, row by row, two to a word, then their
+/// fractions in the same order.
+pub const fn matrix_words(matrix: &FixedPointMatrix) -> [u32; 16] {
+    let mut words = [0; 16];
+    let mut pair = 0;
+    while pair < 8 {
+        let first = matrix.elements[pair / 2][pair % 2 * 2] as u32;
+        let second = matrix.elements[pair / 2][pair % 2 * 2 + 1] as u32;
+        words[pair] = (first & 0xFFFF_0000) | (second >> 16);
+        words[pair + 8] = (first << 16) | (second & 0xFFFF);
+        pair += 1;
+    }
+    words
+}
+
+/// The eight halfwords of libultra's `Vp`: the scale, then the
+/// translation, each padded to four.
+pub const fn viewport_halfwords(viewport: &RspViewport) -> [i16; 8] {
+    let (s, t) = (viewport.scale, viewport.translate);
+    [s[0], s[1], s[2], s[3], t[0], t[1], t[2], t[3]]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -707,6 +1019,44 @@ mod tests {
         assert_eq!(words(Command::PipeSync), (0xE700_0000, 0));
         assert_eq!(words(Command::FullSync), (0xE900_0000, 0));
         assert_eq!(words(Command::EndList), (0xDF00_0000, 0));
+    }
+
+    #[test]
+    fn a_matrix_command_has_its_size_and_flipped_push_bit() {
+        let matrix = Address::Frame {
+            buffer: FrameBuffer::Matrices,
+            offset: 0x80,
+        };
+        let command = |target, operation, push| {
+            with_address(Command::Matrix {
+                matrix,
+                target,
+                operation,
+                push,
+            })
+        };
+        use MatrixOperation::{Load, Multiply};
+        use MatrixTarget::{ModelView, Projection};
+        // gSPMatrix(m, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_NOPUSH): the size
+        // field (63 / 8 = 7 at bit 19) and the flipped push bit.
+        assert_eq!(command(ModelView, Multiply, false), (0xDA38_0001, matrix));
+        // Each parameter alone.
+        assert_eq!(command(ModelView, Multiply, true), (0xDA38_0000, matrix));
+        assert_eq!(command(ModelView, Load, false), (0xDA38_0003, matrix));
+        assert_eq!(command(Projection, Multiply, false), (0xDA38_0005, matrix));
+        // All of them.
+        assert_eq!(command(Projection, Load, false), (0xDA38_0007, matrix));
+        assert_eq!(command(Projection, Load, true), (0xDA38_0006, matrix));
+    }
+
+    #[test]
+    fn the_perspective_normalisation_is_a_word_of_the_move_word_command() {
+        assert_eq!(words(Command::PerspectiveNormalize(0)), (0xDB0E_0000, 0));
+        assert_eq!(words(Command::PerspectiveNormalize(1)), (0xDB0E_0000, 1));
+        assert_eq!(
+            words(Command::PerspectiveNormalize(0xFFFF)),
+            (0xDB0E_0000, 0xFFFF)
+        );
     }
 
     #[test]
@@ -1326,5 +1676,286 @@ mod tests {
             with_address(Command::SetDepthImage(image)),
             (0xFE00_0000, image)
         );
+    }
+
+    #[test]
+    fn a_viewport_is_moved_with_its_length_and_index() {
+        let viewport = Address::Viewport { slot: 3 };
+        assert_eq!(
+            with_address(Command::SetViewport(viewport)),
+            (0xDC08_0008, viewport)
+        );
+    }
+
+    #[test]
+    fn a_texture_image_is_an_image_command() {
+        let image = Address::Image(ImageHandle(1));
+        assert_eq!(
+            with_address(Command::SetTextureImage {
+                format: ImageFormat::Rgba,
+                size: PixelSize::Bits16,
+                width: 304,
+                image,
+            }),
+            (0xFD10_012F, image)
+        );
+        assert_eq!(
+            with_address(Command::SetTextureImage {
+                format: ImageFormat::Intensity,
+                size: PixelSize::Bits4,
+                width: 0,
+                image,
+            }),
+            (0xFD80_0FFF, image)
+        );
+    }
+
+    #[test]
+    fn every_field_of_a_tile_has_its_place() {
+        let none = TileWrap::default();
+        let tile = |format, size, line, memory_offset, tile, palette, t, s| {
+            words(Command::SetTile {
+                format,
+                size,
+                line,
+                memory_offset,
+                tile,
+                palette,
+                t,
+                s,
+            })
+        };
+        let (rgba, bits4, render) = (ImageFormat::Rgba, PixelSize::Bits4, TileIndex::RENDER);
+        assert_eq!(
+            tile(rgba, bits4, 0, 0, render, 0, none, none),
+            (0xF500_0000, 0)
+        );
+        assert_eq!(
+            tile(ImageFormat::Intensity, bits4, 0, 0, render, 0, none, none),
+            (0xF580_0000, 0)
+        );
+        assert_eq!(
+            tile(rgba, PixelSize::Bits32, 0, 0, render, 0, none, none),
+            (0xF518_0000, 0)
+        );
+        // The line and the offset in texture memory: 9 bits each.
+        assert_eq!(
+            tile(rgba, bits4, 0x1FF, 0, render, 0, none, none),
+            (0xF503_FE00, 0)
+        );
+        assert_eq!(
+            tile(rgba, bits4, 0x200, 0, render, 0, none, none),
+            (0xF500_0000, 0)
+        );
+        assert_eq!(
+            tile(rgba, bits4, 0, 0x1FF, render, 0, none, none),
+            (0xF500_01FF, 0)
+        );
+        assert_eq!(
+            tile(rgba, bits4, 0, 0x200, render, 0, none, none),
+            (0xF500_0000, 0)
+        );
+        assert_eq!(
+            tile(rgba, bits4, 0, 0, TileIndex::LOAD, 0, none, none),
+            (0xF500_0000, 0x0700_0000)
+        );
+        assert_eq!(
+            tile(rgba, bits4, 0, 0, render, 15, none, none),
+            (0xF500_0000, 0x00F0_0000)
+        );
+        assert_eq!(
+            tile(rgba, bits4, 0, 0, render, 16, none, none),
+            (0xF500_0000, 0)
+        );
+        let wrap = |mirror, clamp, mask, shift| TileWrap {
+            mirror,
+            clamp,
+            mask,
+            shift,
+        };
+        let t = |wrap| tile(rgba, bits4, 0, 0, render, 0, wrap, none).1;
+        let s = |wrap| tile(rgba, bits4, 0, 0, render, 0, none, wrap).1;
+        assert_eq!(t(wrap(true, false, 0, 0)), 0x0004_0000);
+        assert_eq!(t(wrap(false, true, 0, 0)), 0x0008_0000);
+        assert_eq!(t(wrap(false, false, 15, 0)), 0x0003_C000);
+        assert_eq!(t(wrap(false, false, 16, 0)), 0);
+        assert_eq!(t(wrap(false, false, 0, 15)), 0x0000_3C00);
+        assert_eq!(t(wrap(false, false, 0, 16)), 0);
+        assert_eq!(s(wrap(true, false, 0, 0)), 0x0000_0100);
+        assert_eq!(s(wrap(false, true, 0, 0)), 0x0000_0200);
+        assert_eq!(s(wrap(false, false, 15, 0)), 0x0000_00F0);
+        assert_eq!(s(wrap(false, false, 16, 0)), 0);
+        assert_eq!(s(wrap(false, false, 0, 15)), 0x0000_000F);
+        assert_eq!(s(wrap(false, false, 0, 16)), 0);
+        assert_eq!(t(TileWrap::CLAMP), 0x0008_0000);
+        // The load tile of a 32-texel line of 16-bit texels, clamped.
+        assert_eq!(
+            tile(
+                rgba,
+                PixelSize::Bits16,
+                8,
+                0,
+                TileIndex::LOAD,
+                0,
+                TileWrap::CLAMP,
+                TileWrap::CLAMP
+            ),
+            (0xF510_1000, 0x0708_0200)
+        );
+    }
+
+    #[test]
+    fn the_tile_rectangles_have_12_bits_per_edge() {
+        let edges = |left, top, right, bottom| {
+            let [left, top, right, bottom] =
+                [left, top, right, bottom].map(TexelCoord::from_texels);
+            (
+                words(Command::LoadTile {
+                    tile: TileIndex::RENDER,
+                    left,
+                    top,
+                    right,
+                    bottom,
+                }),
+                words(Command::SetTileSize {
+                    tile: TileIndex::RENDER,
+                    left,
+                    top,
+                    right,
+                    bottom,
+                }),
+            )
+        };
+        assert_eq!(edges(0, 0, 0, 0), ((0xF400_0000, 0), (0xF200_0000, 0)));
+        assert_eq!(edges(1023, 0, 0, 0).0, (0xF4FF_C000, 0));
+        assert_eq!(edges(0, 1023, 0, 0).0, (0xF400_0FFC, 0));
+        assert_eq!(edges(0, 0, 1023, 0).0, (0xF400_0000, 0x00FF_C000));
+        assert_eq!(edges(0, 0, 0, 1023).0, (0xF400_0000, 0x0000_0FFC));
+        // A texel past 1023 wraps.
+        assert_eq!(edges(1024, 1025, -1, 0).0, (0xF400_0004, 0x00FF_C000));
+        assert_eq!(edges(32, 64, 63, 95).1, (0xF208_0100, 0x000F_C17C));
+        assert_eq!(
+            words(Command::LoadTile {
+                tile: TileIndex::LOAD,
+                left: TexelCoord::from_texels(0),
+                top: TexelCoord::from_texels(0),
+                right: TexelCoord::from_texels(0),
+                bottom: TexelCoord::from_texels(0),
+            }),
+            (0xF400_0000, 0x0700_0000)
+        );
+        assert_eq!(words(Command::LoadSync), (0xE600_0000, 0));
+    }
+
+    #[test]
+    fn a_texture_rectangle_is_three_commands() {
+        let quarters = ScreenCoord::from_quarters;
+        let rectangle = |tile, edges: [u16; 4], s, t, ds_dx, dt_dy| {
+            let command = Command::TextureRectangle {
+                tile,
+                left: quarters(edges[0]),
+                top: quarters(edges[1]),
+                right: quarters(edges[2]),
+                bottom: quarters(edges[3]),
+                s,
+                t,
+                ds_dx,
+                dt_dy,
+            };
+            let all = encode_all(&command);
+            assert_eq!(all.len(), command.slots());
+            assert_eq!(all[0], encode(&command));
+            all.iter()
+                .map(|encoded| match encoded.w1 {
+                    Operand::Data(w1) => (encoded.w0, w1),
+                    Operand::Address(_) => panic!("{encoded:?}"),
+                })
+                .collect::<Vec<_>>()
+        };
+        let render = TileIndex::RENDER;
+        assert_eq!(
+            rectangle(render, [0; 4], 0, 0, 0, 0),
+            [(0xE400_0000, 0), (0xE100_0000, 0), (0xF100_0000, 0)]
+        );
+        assert_eq!(
+            rectangle(render, [0xFFF, 0, 0, 0], 0, 0, 0, 0)[0],
+            (0xE400_0000, 0x00FF_F000)
+        );
+        assert_eq!(
+            rectangle(render, [0, 0xFFF, 0, 0], 0, 0, 0, 0)[0],
+            (0xE400_0000, 0x0000_0FFF)
+        );
+        assert_eq!(
+            rectangle(render, [0, 0, 0xFFF, 0], 0, 0, 0, 0)[0],
+            (0xE4FF_F000, 0)
+        );
+        assert_eq!(
+            rectangle(render, [0, 0, 0, 0xFFF], 0, 0, 0, 0)[0],
+            (0xE400_0FFF, 0)
+        );
+        assert_eq!(
+            rectangle(TileIndex::LOAD, [0; 4], 0, 0, 0, 0)[0],
+            (0xE400_0000, 0x0700_0000)
+        );
+        assert_eq!(
+            rectangle(render, [0; 4], -1, 0, 0, 0)[1],
+            (0xE100_0000, 0xFFFF_0000)
+        );
+        assert_eq!(
+            rectangle(render, [0; 4], 0, -1, 0, 0)[1],
+            (0xE100_0000, 0x0000_FFFF)
+        );
+        assert_eq!(
+            rectangle(render, [0; 4], 0, 0, i16::MIN, 0)[2],
+            (0xF100_0000, 0x8000_0000)
+        );
+        assert_eq!(
+            rectangle(render, [0; 4], 0, 0, 0, 0x7FFF)[2],
+            (0xF100_0000, 0x0000_7FFF)
+        );
+        // One texel per pixel from texel (32, 64).
+        assert_eq!(
+            rectangle(render, [128, 256, 256, 384], 1024, 2048, 1024, 1024),
+            [
+                (0xE410_0180, 0x0008_0100),
+                (0xE100_0000, 0x0400_0800),
+                (0xF100_0000, 0x0400_0400)
+            ]
+        );
+        assert_eq!(encode_all(&Command::PipeSync).len(), 1);
+    }
+
+    #[test]
+    fn a_matrix_is_its_integer_parts_and_then_its_fractions() {
+        let mut matrix = FixedPointMatrix {
+            elements: [[0; 4]; 4],
+        };
+        assert_eq!(matrix_words(&matrix), [0; 16]);
+        // Element [0][0]: the high half of word 0 and of word 8.
+        matrix.elements[0][0] = 0x1234_5678;
+        // Element [0][1]: the low halves.
+        matrix.elements[0][1] = -1;
+        // Elements [3][2] and [3][3]: the last word of each half.
+        matrix.elements[3][2] = 0x0001_0000;
+        matrix.elements[3][3] = 0x7FFF_8000;
+        // Element [1][2]: word 3.
+        matrix.elements[1][2] = i32::MIN;
+        let words = matrix_words(&matrix);
+        assert_eq!(words[0], 0x1234_FFFF);
+        assert_eq!(words[8], 0x5678_FFFF);
+        assert_eq!(words[3], 0x8000_0000);
+        assert_eq!(words[11], 0);
+        assert_eq!(words[7], 0x0001_7FFF);
+        assert_eq!(words[15], 0x0000_8000);
+        assert_eq!(words[1], 0);
+    }
+
+    #[test]
+    fn a_viewport_is_its_scale_and_then_its_translation() {
+        let viewport = RspViewport {
+            scale: [1, 2, 3, 4],
+            translate: [-5, 6, 7, 8],
+        };
+        assert_eq!(viewport_halfwords(&viewport), [1, 2, 3, 4, -5, 6, 7, 8]);
     }
 }

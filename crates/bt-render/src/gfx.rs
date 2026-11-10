@@ -14,33 +14,46 @@
 //! - [`gbi`]: the encoding of the commands into the words of `gbi.h`, for
 //!   the comparison with the original.
 //!
-//! The first functions on top of it:
+//! The functions on top of it, each module with its functions, the
+//! globals that became fields and its equivalence decisions in its own doc:
 //!
-//! - [`render_state`]: the render-state cache of `core2/1EC0F10.c` (all 12
-//!   functions).
+//! - [`render_state`]: the render-state cache of `core2/1EC0F10.c`.
 //! - [`frame`]: the scissor, the colour and depth image, the clears and
-//!   the end of the frame's list, `core2/1EC1380.c` (16 of 17 functions).
-//! - [`fill`]: the fill-rectangle helpers at the end of `core2/1E95650.c`
-//!   (4 functions).
-//!
-//! Each of these three lists its functions, the globals that became fields
-//! and its equivalence decisions in its own doc.
+//!   the end of a list, `core2/1EC1380.c` and `func_80014DD4` of
+//!   `core1/1E2B840.c`.
+//! - [`fill`]: the fill-rectangle helpers at the end of `core2/1E95650.c`.
+//! - [`viewport`]: the viewport pool of `core1/1E2C940.c`.
+//! - [`matrix`]: the fixed-point matrix of the RSP and the conversion of
+//!   the top of the matrix stack, `core1/mlmtx.c`.
+//! - [`arena`]: the buffers of a frame, `core1/1E31B40.c`.
+//! - [`split_screen`]: the panes of the picture, `core2/1E80A70.c`.
+//! - [`render_target`]: the image the frame is drawn into,
+//!   `core2/1E82660.c`.
+//! - [`offscreen`]: the off-screen target of `core2/1EC1990.c`.
+//! - [`frame_copy`]: the copy of a frame image, `core2/1E99980.c`.
+//! - [`screen`]: the state of all of these that belongs together, for the
+//!   functions that cross the original's files.
 //!
 //! # What is not ported yet
 //!
-//! - `func_800E7F40` of `core2/1EC1380.c` waits for `func_80014DD4`
-//!   (`mapping/deferred.toml`).
-//! - The other TUs this module receives (the viewports, the matrix
-//!   conversion, the arenas, the frame orchestration, the render target
-//!   and the off-screen target) are listed under `bt_render::gfx` in
-//!   `docs/TU_MAP.md`. What [`frame`] needs of them goes through
-//!   [`frame::FrameEnvironment`] until they are ported.
+//! The drawing of a frame, `func_800A73F4` and `func_800A7840` of
+//! `core2/1E80A70.c`, and the step to the next pane, `func_800A8BD4`:
+//! they call functions of the game and of `bt_render::effects` that write
+//! into the frame's list and are not ported (`mapping/deferred.toml`).
 
 pub mod address;
+pub mod arena;
 pub mod combine;
 pub mod display_list;
 pub mod fill;
 pub mod frame;
+pub mod frame_copy;
 pub mod gbi;
+pub mod matrix;
 pub mod modes;
+pub mod offscreen;
 pub mod render_state;
+pub mod render_target;
+pub mod screen;
+pub mod split_screen;
+pub mod viewport;

@@ -1,0 +1,52 @@
+# Harness specification for bt_render::gfx::frame (docs/VERIFICATION.md §4):
+# func_80014DD4 of core1/1E2B840.c, the one function of the scheduler's TU
+# that the mapping gives to the renderer. It writes a pipe sync and the end
+# of the list. Its one caller, func_800E7F40 of core2/1EC1380.c, does
+# nothing else; both are the port's end_list (the entry of func_800E7F40 is
+# in frame.toml).
+#
+# The function reads and writes no global. The state words are those of
+# frame.toml, which the adapter of the frame set-up expects; they are set
+# and compared, and stay as they are.
+
+module = "bt_render::gfx::frame"
+tu = "core1/1E2B840.c"
+verification = "command_list"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor" },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor" },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+[[state]]
+name = "face_culling"
+global = "D_8012D5E0"
+type = "u32"
+
+[[state]]
+name = "target_width"
+global = "D_80127750"
+type = "i16"
+
+[[state]]
+name = "target_height"
+global = "D_80127752"
+type = "i16"
+
+[[function]]
+original = "func_80014DD4"
+rust = "end_list"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "A pipe sync and the end of the list."

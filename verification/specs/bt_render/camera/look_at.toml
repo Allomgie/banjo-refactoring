@@ -1,0 +1,45 @@
+# Harness specification for bt_render::camera::look_at (docs/VERIFICATION.md §4):
+# func_800F2984 of core2/1ECBCC0.c, the one function of that TU the mapping gives to
+# the camera (the others are in bt_core/math/matrix.toml and color.toml).
+#
+# The lights are an object of 32 bytes (two Light of 16): the function writes the
+# colour and its copy (8 bytes) and the direction (3 bytes) of each and leaves the five
+# bytes after the direction alone, which the comparison of the byte image shows.
+#
+# Callees outside the TU that run for real: the vector library (core2/1EC8070.c) and
+# sqrtf.
+
+module = "bt_render::camera::look_at"
+tu = "core2/1ECBCC0.c"
+# `pure`, as the mapping has it for the TU: the function reads and writes its arguments
+# only.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "LookAtLights"
+size = 0x20
+fields = [
+]
+
+[[function]]
+original = "func_800F2984"
+rust = "look_at_reflect"
+allow = ["func_800EFB24", "func_800EF368", "func_800EF334", "func_800EE97C", "func_800EF2A0", "func_800EEAA4", "func_800F274C", "sqrtf"]
+inputs = [
+  { name = "matrix", type = "Matrix4F*" },
+  { name = "lights", type = "LookAtLights*" },
+  { name = "eye", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "at", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "up", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+b10 = "lengths and products of components just above the smallest normal float are subnormal (as func_800EF368, func_800EF2A0 and func_800EE97C of the vector library): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 248 of 1500 cases differ, and none with them off. Unreachable: the one caller passes camera positions."
+notes = "The special values make degenerate input: eye == at and an up vector along the view direction give zero axes. The one caller is func_80013C80 of core1/1E2B7B0.c (the reflection look-at)."

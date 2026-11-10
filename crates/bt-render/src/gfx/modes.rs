@@ -54,6 +54,26 @@ pub enum ScissorMode {
     OddInterlace,
 }
 
+/// Which of the RSP's two matrix stacks a matrix command works on
+/// (`G_MTX_MODELVIEW`, `G_MTX_PROJECTION`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatrixTarget {
+    /// The model-view stack (`G_MTX_MODELVIEW`).
+    ModelView,
+    /// The projection matrix (`G_MTX_PROJECTION`).
+    Projection,
+}
+
+/// What a matrix command does with the top of its stack (`G_MTX_MUL`,
+/// `G_MTX_LOAD`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatrixOperation {
+    /// The top is multiplied by the matrix (`G_MTX_MUL`).
+    Multiply,
+    /// The matrix replaces the top (`G_MTX_LOAD`).
+    Load,
+}
+
 /// The format of an image (`G_IM_FMT_*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageFormat {
@@ -183,6 +203,92 @@ impl ScreenCoord {
     pub const fn quarters(self) -> u16 {
         self.0
     }
+
+    /// The coordinate a command makes of a number of quarter pixels that
+    /// may not fit: the texture rectangle keeps the low 12 bits.
+    pub const fn from_quarters_wrapping(quarters: i32) -> ScreenCoord {
+        ScreenCoord((quarters & ScreenCoord::MAX_QUARTERS as i32) as u16)
+    }
+}
+
+/// One of the RDP's eight tile descriptors (`G_TX_RENDERTILE`,
+/// `G_TX_LOADTILE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileIndex(u8);
+
+impl TileIndex {
+    /// The number of tiles.
+    pub const COUNT: u8 = 8;
+    /// The tile that primitives are drawn with (`G_TX_RENDERTILE`).
+    pub const RENDER: TileIndex = TileIndex(0);
+    /// The tile that textures are loaded through (`G_TX_LOADTILE`).
+    pub const LOAD: TileIndex = TileIndex(7);
+
+    /// The tile with this number.
+    ///
+    /// # Panics
+    ///
+    /// If `number` is 8 or more.
+    pub const fn new(number: u8) -> TileIndex {
+        assert!(number < TileIndex::COUNT, "the RDP has 8 tiles");
+        TileIndex(number)
+    }
+
+    /// The tile's number, 0 to 7.
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+}
+
+/// A coordinate in a texture image for the tile commands: quarter texels
+/// in 12 bits (unsigned 10.2 fixed point).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TexelCoord(u16);
+
+impl TexelCoord {
+    /// The largest value in quarter texels.
+    pub const MAX_QUARTERS: u16 = 0x0FFF;
+
+    /// The coordinate of a whole texel, as the texture macros of `gbi.h`
+    /// make it (`texel << G_TEXTURE_IMAGE_FRAC`); the command keeps the low
+    /// 12 bits, so a texel past 1023 wraps.
+    pub const fn from_texels(texel: i32) -> TexelCoord {
+        TexelCoord((texel.wrapping_shl(2) & TexelCoord::MAX_QUARTERS as i32) as u16)
+    }
+
+    /// The coordinate in quarter texels, 0 to 4095.
+    pub const fn quarters(self) -> u16 {
+        self.0
+    }
+}
+
+/// How a tile treats one texture coordinate (`G_TX_MIRROR`, `G_TX_CLAMP`,
+/// the mask and the shift of `gDPSetTile`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TileWrap {
+    /// Every second repetition is mirrored (`G_TX_MIRROR`; without it
+    /// `G_TX_NOMIRROR`).
+    pub mirror: bool,
+    /// The coordinate is clamped to the tile's rectangle (`G_TX_CLAMP`;
+    /// without it `G_TX_WRAP`).
+    pub clamp: bool,
+    /// The number of bits of the coordinate that repeat, 0 to 15; 0 is no
+    /// repetition (`G_TX_NOMASK`).
+    pub mask: u8,
+    /// The shift of the coordinate for levels of detail, 0 to 15; 0 is none
+    /// (`G_TX_NOLOD`).
+    pub shift: u8,
+}
+
+impl TileWrap {
+    /// A clamped coordinate without mirroring, mask or shift
+    /// (`G_TX_NOMIRROR | G_TX_CLAMP`, `G_TX_NOMASK`, `G_TX_NOLOD`).
+    pub const CLAMP: TileWrap = TileWrap {
+        mirror: false,
+        clamp: true,
+        mask: 0,
+        shift: 0,
+    };
 }
 
 /// A pixel of a 16-bit colour image: five bits of red, green and blue and

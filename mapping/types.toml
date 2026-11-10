@@ -11238,3 +11238,959 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "Kind, rate, depth and delay of a tremolo or a vibrato: four bytes of an instrument entry (+0x4, +0x8) or of a channel (+0x28, +0x2C)."
+
+# ---------------------------------------------------------------------------
+# bt_render::gfx, the screen (wave 3b, second unit of the module, worker w4)
+#
+# The viewport pool of core1/1E2C940.c, the fixed-point matrix of
+# core1/mlmtx.c, the frame's buffers of core1/1E31B40.c, the split screen of
+# core2/1E80A70.c, the render target of core2/1E82660.c and the off-screen
+# target of core2/1EC1990.c. Not here, because they model no data of the
+# game: Screen (the port's grouping of the states above), HandleId (the
+# number of a viewport handle, where the original holds a pointer),
+# ViewHandle (the name of a camera view of bt_render::camera), Arena (the
+# bounded buffer of the frame's matrices and vertices), FrameBuffers (three
+# borrows), FrameBridge, and the types that name fields of commands
+# (TileIndex, TexelCoord, TileWrap; see bt_render::gfx::modes). The vertex
+# buffer's element is N64Vertex of bt_assets::model.
+
+[[type]]
+name = "RspViewport"
+module = "bt_render::gfx::viewport"
+kind = "struct"
+size = 0x10
+origin = ["src/core1/1E2C940.c:Struct8001592C_1"]
+aliases = ["src/core1/1E2C940.c:TileEntry"]
+source = "decomp"
+confidence = "high"
+summary = "A viewport as the RSP reads it, libultra's Vp: the scale and the translation of x, y and depth, four s16 each, the fourth padding. x and y are in quarter pixels (half the size, and the centre), the depth is 0x1FF in both. The 32 viewports of the pool D_800797B8; the decomp declares them twice (Struct8001592C_1 and TileEntry, the same eight s16)."
+
+[[type.field]]
+offset = 0x0
+name = "scale"
+c_name = "scale_x, scale_y, scale_z, pad_6"
+c_type = "s16[4]"
+rust_type = "[i16; 4]"
+meaning = "half the width and half the height in quarter pixels (width * 2, height * 2), the depth scale 0x1FF, and 0"
+confidence = "high"
+evidence = "core1/1E2C940.c func_8001592C, func_80015A70, func_80015B34; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "translate"
+c_name = "trans_x, trans_y, trans_z, pad_E"
+c_type = "s16[4]"
+rust_type = "[i16; 4]"
+meaning = "the centre in quarter pixels ((x + width * 0.5) * 4, truncated, low 16 bits), the depth translation 0x1FF, and 0"
+confidence = "high"
+evidence = "core1/1E2C940.c func_8001592C, func_80015A70, func_80015B34; compared against the original in the runner"
+
+[[type]]
+name = "ViewportSlotState"
+module = "bt_render::gfx::viewport"
+kind = "enum"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The mark of a viewport slot, an s16 of D_80079778: Free (0), InUse (-1, stored by func_80015828) or Released (1, stored by func_80015860; func_80015878 frees every positive mark at the end of the frame). No other value is stored."
+
+[[type]]
+name = "ViewportHandle"
+module = "bt_render::gfx::viewport"
+kind = "struct"
+size = 0xC
+origin = ["src/core1/1E2C940.c:Struct8001592C_0"]
+source = "decomp"
+confidence = "high"
+summary = "A viewport handle, one of the eight of D_80079718: the slot of its viewport and the rectangle of the screen it stands for. The game holds a handle by its address; the port by its number (HandleId). types_local.toml groups the declaration with core2/1EBB4F0.c:ImageE2E48 by layout; that one is a sprite's image and not this type."
+
+[[type.field]]
+offset = 0x0
+name = "slot"
+c_name = "vp_index"
+c_type = "s32"
+rust_type = "usize"
+meaning = "the slot of D_800797B8 that holds the handle's viewport, 0 to 31"
+confidence = "high"
+evidence = "core1/1E2C940.c func_800157EC (the address of the viewport command), func_8001592C, func_80015A70, func_80015B34; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "rect"
+c_name = "x, y, w, h"
+c_type = "s16[4]"
+rust_type = "ScreenRect"
+meaning = "the rectangle of the screen in pixels: x, y, width, height (the low 16 bits of what func_8001592C was given, or the rectangle clamped to 304 by 228 by func_80015B34)"
+confidence = "high"
+evidence = "core1/1E2C940.c func_8001592C, func_80015B34, func_80015CC0; compared against the original in the runner"
+
+[[type]]
+name = "ViewportPool"
+module = "bt_render::gfx::viewport"
+kind = "struct"
+size = 0x2A8
+origin = []
+globals = ["src/core1/1E2C940.c:D_80079710", "src/core1/1E2C940.c:D_80079718", "src/core1/1E2C940.c:D_80079778", "src/core1/1E2C940.c:D_800797B8"]
+source = "decomp"
+confidence = "high"
+summary = "The viewport pool of core1/1E2C940.c: four globals that lie one after the other from D_80079710 to the end of D_800797B8 (0x2A8 bytes). Eight handles and 32 slots of viewports; a handle's viewport is never rewritten, a change releases its slot and takes a new one, and the released slots are free again after the frame. It starts zeroed. D_8003F5E0, an s16 that func_80015878 stores -1 to and nothing reads, is not part of the port's type."
+
+[[type.field]]
+offset = 0x0
+name = "handles_in_use"
+c_name = "D_80079710"
+c_type = "u8[8]"
+rust_type = "[bool; 8]"
+meaning = "which handles are in use: 1 stored by func_8001592C, 0 by func_800158E4"
+confidence = "high"
+evidence = "core1/1E2C940.c func_8001592C, func_800158E4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "handles"
+c_name = "D_80079718"
+c_type = "Struct8001592C_0[8]"
+rust_type = "[ViewportHandle; 8]"
+meaning = "the handles"
+confidence = "high"
+evidence = "core1/1E2C940.c func_8001592C, func_800158E4 (the handle's number is the distance from D_80079718 divided by 12); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x68
+name = "slots"
+c_name = "D_80079778"
+c_type = "s16[32]"
+rust_type = "[ViewportSlotState; 32]"
+meaning = "the mark of each slot"
+confidence = "high"
+evidence = "core1/1E2C940.c func_80015828, func_80015860, func_80015878; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xA8
+name = "viewports"
+c_name = "D_800797B8"
+c_type = "Struct8001592C_1[32]"
+rust_type = "[RspViewport; 32]"
+meaning = "the viewport of each slot"
+confidence = "high"
+evidence = "core1/1E2C940.c func_800157EC, func_8001592C, func_80015A70, func_80015B34; compared against the original in the runner"
+
+[[type]]
+name = "FixedPointMatrix"
+module = "bt_render::gfx::matrix"
+kind = "struct"
+size = 0x40
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A 4x4 matrix in signed 16.16 fixed point as the RSP reads it, libultra's Mtx (gbi.h): in memory the integer halves of the 16 elements, row by row, then their fraction halves. The port holds each element as one i32 (65536 times the float, truncated: guMtxF2L, FTOFIX32) and packs the words only for the comparison (bt_render::gfx::gbi::matrix_words). What mlMtxApply of core1/mlmtx.c writes into the frame's matrix buffer."
+
+[[type.field]]
+offset = 0x0
+name = "elements"
+c_name = "m"
+c_type = "long[4][4]"
+rust_type = "[[i32; 4]; 4]"
+meaning = "the elements, [row][column]; the original's words hold their halves apart (words 0 to 7 the integer parts, 8 to 15 the fractions)"
+confidence = "high"
+evidence = "libultra gu/mtxutil.c guMtxF2L, core1/mlmtx.c mlMtxApply; compared against the original in the runner"
+
+[[type]]
+name = "FrameBufferSet"
+module = "bt_render::gfx::arena"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of the two sets of standard buffers of a frame: a display list of 30400 bytes (3800 commands), a matrix buffer of 76800 bytes (1200 Mtx) and a vertex buffer of 6880 bytes (430 Vtx), three heap blocks of core1/1E31B40.c func_8001A3A0. In Rust three owned buffers with those capacities."
+
+[[type]]
+name = "FrameArenas"
+module = "bt_render::gfx::arena"
+kind = "struct"
+size = 0x20C
+origin = []
+globals = ["src/core1/1E31B40.c:D_8007BCD0", "src/core1/1E31B40.c:D_8007BCD4", "src/core1/1E31B40.c:D_8007BCD8", "src/core1/1E31B40.c:D_8007BCDC", "src/core1/1E31B40.c:D_8007BCE0", "src/core1/1E31B40.c:D_8007BCE4", "src/core1/1E31B40.c:D_8007BCE8", "src/core1/1E31B40.c:D_8007BCEC", "src/core1/1E31B40.c:D_8007BCF0", "src/core1/1E31B40.c:D_8007BCF4", "src/core1/1E31B40.c:D_8007BEDA", "src/core2/1E80A70.c:D_80127658"]
+source = "decomp"
+confidence = "high"
+summary = "The buffers of the frames, core1/1E31B40.c: ten pointers to heap blocks from D_8007BCD0 on (0x28 bytes) and the set in use, D_8007BEDA, an s16 0x20A bytes after D_8007BCD0 (what lies between is the scheduler's message ring, bt_platform). Two sets that take turns every frame, because the RSP still reads the last frame's set, and a map's larger display lists and matrix buffers, which replace the standard ones while they exist. The three cursors D_80127658 of core2/1E80A70.c (display list, matrices, vertices) are how full the buffers of the set in use are. It starts without buffers."
+
+[[type.field]]
+offset = 0x0
+name = "standard"
+c_name = "D_8007BCD0, D_8007BCD4, D_8007BCD8, D_8007BCDC, D_8007BCE0, D_8007BCE4"
+c_type = "void *[6]"
+rust_type = "Option<[FrameBufferSet; 2]>"
+meaning = "the display lists, the matrix buffers and the vertex buffers of the two sets, in pairs; allocated together by func_8001A3A0 and freed together by func_8001A324, which tests and clears the first pointer only"
+confidence = "high"
+evidence = "core1/1E31B40.c func_8001A324, func_8001A3A0, func_8001A4B8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "map_display_lists"
+c_name = "D_8007BCE8, D_8007BCEC"
+c_type = "void *[2]"
+rust_type = "Option<[DisplayList; 2]>"
+meaning = "a map's two display lists (5000 commands, or 0xE00 per unit of the scale); while the first pointer is not NULL they are handed out instead of the standard ones"
+confidence = "high"
+evidence = "core1/1E31B40.c func_8001A4B8, func_8001A578, func_8001A63C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "map_matrices"
+c_name = "D_8007BCF0, D_8007BCF4"
+c_type = "void *[2]"
+rust_type = "Option<[Arena<FixedPointMatrix>; 2]>"
+meaning = "a map's two matrix buffers (0x1DB matrices per unit of the scale, none for a scale of 0); handed out instead of the standard ones while the first pointer is not NULL"
+confidence = "high"
+evidence = "core1/1E31B40.c func_8001A4B8, func_8001A578, func_8001A63C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20A
+name = "current_set"
+c_name = "D_8007BEDA"
+c_type = "s16"
+rust_type = "usize"
+meaning = "the set in use, 0 or 1: func_8001A3A0 stores 0, func_8001A4B8 one minus it"
+confidence = "high"
+evidence = "core1/1E31B40.c func_8001A3A0, func_8001A4B8; compared against the original in the runner"
+
+[[type]]
+name = "PaneLayout"
+module = "bt_render::gfx::split_screen"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1E80A70.c:Struct_8011A420"]
+globals = ["src/core2/1E80A70.c:D_8011A420"]
+aliases_note = "types_local.toml groups Struct_8011A420 with core2/1EC1380.c:ScissorRect (the catalogue's ScreenRect) and seven more declarations of four s16. This one is not a ScreenRect: its values are counts of half render targets, not pixels (func_800A8424 multiplies them by the half width and height). The other members of the group are not checked."
+source = "decomp"
+confidence = "high"
+summary = "Where a pane of the split screen lies in one arrangement, in half render targets: an entry of the table D_8011A420 (ten entries, ROM content). func_800A8424 scales it to pixels and leaves a line of one pixel between panes. The decomp names the fields x, y, z, w."
+
+[[type.field]]
+offset = 0x0
+name = "x"
+c_name = "x"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the left edge in half widths; an edge of 1 is moved one pixel to the right"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "y"
+c_name = "y"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the top edge in half heights; any edge but 0 is moved one pixel down"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "width"
+c_name = "z"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the width in half widths; a width of 1 is one pixel less"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424 (the value goes to func_8001592C as the width); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "height"
+c_name = "w"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the height in half heights; a height of 1 is one pixel less"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424; compared against the original in the runner"
+
+[[type]]
+name = "LayoutRect"
+module = "bt_render::gfx::split_screen"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A rectangle in pixels in 32 bits: the four s32 that func_800A8424 and func_800A8A44 of core2/1E80A70.c store through their four pointers (declared left, top, right, bottom; they are x, y, width and height). The port returns them as one value."
+
+[[type.field]]
+offset = 0x0
+name = "x"
+c_name = "*left"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the left edge"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "y"
+c_name = "*top"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the top edge"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "width"
+c_name = "*right"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the width"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424, func_800A84EC (passed to func_8001592C as w); compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "height"
+c_name = "*bottom"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the height"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424, func_800A84EC; compared against the original in the runner"
+
+[[type]]
+name = "ScreenPane"
+module = "bt_render::gfx::split_screen"
+kind = "struct"
+size = 0xC
+origin = ["src/core2/1E80A70.c:unk_D_80127688"]
+aliases_note = "core2/1E80A70.c reads the table through two more local views of three s32, T8670 and local_type; types_local.toml groups those with nine other TUs by layout, so they are not claimed as aliases here. It groups unk_D_80127688 with overlays/gl/introsyncDll.c:IntroSyncCtx by layout; that one is not checked to be this type."
+source = "decomp"
+confidence = "high"
+summary = "A pane of the split screen, an entry of D_80127688: its viewport handle, the camera view drawn into it and its field of view. Four player panes and a fifth for the whole render target."
+
+[[type.field]]
+offset = 0x0
+name = "viewport"
+c_name = "unk0"
+c_type = "s32"
+rust_type = "Option<HandleId>"
+meaning = "the pane's viewport handle (a pointer into D_80079718 of core1/1E2C940.c), NULL while the pane is not in use"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A84EC, func_800A877C, func_800A87FC, func_800A8B24; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "view"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "Option<ViewHandle>"
+meaning = "the camera view bound to the pane (a pointer to the 0x168-byte object of core2/1EA3AA0.c func_800CA334), or NULL; the port passes it on as an opaque handle"
+confidence = "medium"
+evidence = "core2/1E80A70.c func_800A861C, func_800A88C4, func_800A8948, func_800A89BC; compared against the original in the runner with the camera code stubbed"
+
+[[type.field]]
+offset = 0x8
+name = "field_of_view"
+c_name = "unk8"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the field of view in degrees: 40.0 from func_800A84EC, or what func_800A8A88 was given, which also passes it to the view (func_800CA558, 'Sets the FOV')"
+confidence = "medium"
+evidence = "core2/1E80A70.c func_800A84EC, func_800A8A88, func_800A8AD4; compared against the original in the runner"
+
+[[type]]
+name = "SplitScreen"
+module = "bt_render::gfx::split_screen"
+kind = "struct"
+size = 0x54
+origin = []
+globals = ["src/core2/1E80A70.c:D_80127670", "src/core2/1E80A70.c:D_80127674", "src/core2/1E80A70.c:D_80127678", "src/core2/1E80A70.c:D_80127688", "src/core2/1E80A70.c:D_801276BC"]
+source = "decomp"
+confidence = "high"
+summary = "The split screen of core2/1E80A70.c: five words from D_80127670 on (the decomp names the second and third D_80127674 and D_80127678 as well), four bytes that no function of this module touches, and the five panes D_80127688 (D_801276BC is the view of the fifth). The layout table D_8011A420 is a field of the Rust type, read from the ROM. It starts zeroed."
+
+[[type.field]]
+offset = 0x0
+name = "player_panes"
+c_name = "D_80127670.local_0"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of player panes the arrangement is made for: one more than the highest pane added (func_800A877C); 0 again after the last one is removed (func_800A87FC). Selects the layout entries: 2, 3 and 4 have arrangements, anything else is the whole target"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8380, func_800A877C, func_800A87FC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "current"
+c_name = "D_80127674 (D_80127670.local_1)"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the current pane, 0 to 4, whose view is the camera code's active one; -1 between the frame set-up (func_800A8BA8) and the first pane. Also the iteration index of func_800A8BD4"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A89BC, func_800A89F8, func_800A8B24, func_800A8BA8, func_800A8BD4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "layout_variant"
+c_name = "D_80127678 (D_80127670.local_2)"
+c_type = "s32"
+rust_type = "i32"
+meaning = "0 for the usual arrangements (entries 1 to 6 of D_8011A420), anything else for a second set (entries from 7); only 0 is ever stored (func_800A861C)"
+confidence = "medium"
+evidence = "core2/1E80A70.c func_800A8380, func_800A861C; no other store in the decomp (dd255b2); compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "half_width"
+c_name = "((s32 *) &D_80127670)[3]"
+c_type = "s32"
+rust_type = "i32"
+meaning = "half the width of the render target in pixels (width / 2), the unit of the layout table's x and width"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424, func_800A8D00; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "half_height"
+c_name = "((s32 *) &D_80127670)[4]"
+c_type = "s32"
+rust_type = "i32"
+meaning = "half the height of the render target in pixels"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A8424, func_800A8D00; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "panes"
+c_name = "D_80127688"
+c_type = "unk_D_80127688[5]"
+rust_type = "[ScreenPane; 5]"
+meaning = "the four player panes and the full-screen pane"
+confidence = "high"
+evidence = "core2/1E80A70.c func_800A85A8, func_800A8670, func_800A8710; compared against the original in the runner"
+
+[[type]]
+name = "RenderTarget"
+module = "bt_render::gfx::render_target"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["src/core2/1E82660.c:D_80127754"]
+source = "decomp"
+confidence = "high"
+summary = "The render target of core2/1E82660.c: the size (D_80127750 and D_80127752, the catalogue's TargetSize, which stays the value the frame set-up is given) and the image that is drawn into (D_80127754), NULL for the platform's frame buffer. func_800A9828 sets all three; 0 for the width or height selects 304 or 228. It starts zeroed."
+
+[[type.field]]
+offset = 0x0
+name = "width"
+c_name = "D_80127750"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the width in pixels, the low 16 bits of func_800A9828's argument, or 304 for 0"
+confidence = "high"
+evidence = "core2/1E82660.c func_800A9828; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "height"
+c_name = "D_80127752"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the height in pixels, or 228 for 0"
+confidence = "high"
+evidence = "core2/1E82660.c func_800A9828; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "image"
+c_name = "D_80127754"
+c_type = "s32"
+rust_type = "Option<ImageHandle>"
+meaning = "the image that is drawn into, a pointer; NULL selects the frame buffer of func_80014F00 (func_800A989C)"
+confidence = "high"
+evidence = "core2/1E82660.c func_800A9828, func_800A989C; compared against the original in the runner"
+
+[[type]]
+name = "OffscreenTarget"
+module = "bt_render::gfx::offscreen"
+kind = "struct"
+size = 0x8
+origin = []
+globals = ["src/core2/1EC1990.c:D_8012D5F0", "src/core2/1EC1990.c:D_8012D5F4"]
+source = "decomp"
+confidence = "high"
+summary = "The off-screen target of core2/1EC1990.c: a 160 by 128 image of 16-bit pixels on the heap (0xA040 bytes, 64 of them to align the image). The port holds the image as an ImageHandle of the platform and whether it is allocated. It starts zeroed."
+
+[[type.field]]
+offset = 0x0
+name = "image"
+c_name = "D_8012D5F0"
+c_type = "s32"
+rust_type = "Option<ImageHandle>"
+meaning = "the image: the block's address moved up to a multiple of 64 bytes. Not cleared by the free, so func_800E81D0 returns it afterwards too"
+confidence = "high"
+evidence = "core2/1EC1990.c func_800E80A0, func_800E8144, func_800E81D0; compared against the original in the runner (the alignment is not seen there: the served heap's blocks are aligned)"
+
+[[type.field]]
+offset = 0x4
+name = "allocated"
+c_name = "D_8012D5F4"
+c_type = "s32"
+rust_type = "bool"
+meaning = "the heap block of the image, NULL while there is none; the port keeps whether it is there"
+confidence = "high"
+evidence = "core2/1EC1990.c func_800E80A0, func_800E8104, func_800E8144, func_800E817C; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_render::camera (core2/1EA3AA0.c, core2/1EBCFC0.c, core2/1E9E480.c,
+# core1/1E2C940.c, core2/1ECBCC0.c, core2/1E7EC10.c). The catalogue names
+# carry the prefix `Camera`, so that they stay unique in the catalogue; the
+# Rust type of each is named in its summary (R-5.4).
+
+[[type]]
+name = "CameraView"
+module = "bt_render::camera::view"
+kind = "struct"
+size = 0x168
+origin = ["src/core2/1EA3AA0.c:ViewCAF34", "src/core2/1EA3AA0.c:S_CA2A8", "src/core2/1EA3AA0.c:S_CA3A4", "src/core2/1EA3AA0.c:Actor", "src/core2/1EA3AA0.c:unk_struct", "src/core2/1EA3AA0.c:LocalPlanes", "src/core2/1EA3AA0.c:StateCAB70", "src/core2/1EA3AA0.c:StateCB124"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type View. One camera of the renderer: a heap block of 0x168 bytes (func_800CA334) with the position, rotation and lens, and what is derived from them: two rotation matrices, the view direction, four frustum planes and five rays in world space. The eight local structs of core2/1EA3AA0.c are partial views of this block (the one called Actor is not an actor). The frame driver (core2/1E80A70.c) owns one per view slot; core2/1EBCFC0.c keeps a pointer to the current one. Every byte belongs to a float field."
+fields_note = "All fields are floats; vectors are three floats, matrices sixteen, row by row."
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the position in the world"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA5F8, func_800CA7E4, func_800CAF34; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "forward"
+c_name = "forward"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the view direction in the world: (0, 0, -1) through the camera-to-world rotation, set by the rebuild (func_800CAF34)"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CA740, func_800CA704; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "rotation"
+c_name = "rot"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "pitch, yaw and roll in degrees (S_CA3A4 declares the first two s32; they are floats)"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA688, func_800CAA00, func_800CA3A4, func_800CAF34; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "planes"
+c_name = "world_plane_0..3"
+c_type = "f32[4][4]"
+rust_type = "[Plane; 4]"
+meaning = "the frustum planes in world space, in the order left, right, top, bottom: a normal that points out of the frustum and minus its product with the position; set by the rebuild"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CAA24, func_800CACEC, func_800CAD9C, func_800CAEA4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x64
+name = "camera_to_world"
+c_name = "unk_64"
+c_type = "f32[4][4]"
+rust_type = "Mat4"
+meaning = "the rotation from camera space to the world (the matrix of the rotation's quaternion); set by the rebuild"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CA7A4; core2/1E9E480.c func_800C4E58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xA4
+name = "world_to_camera"
+c_name = "unk_A4"
+c_type = "f32[4][4]"
+rust_type = "Mat4"
+meaning = "the inverse rotation (the matrix of the conjugate quaternion); set by the rebuild"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CA7AC; core2/1EBCFC0.c func_800E443C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xE4
+name = "fov"
+c_name = "fov"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the vertical field of view in degrees (default 40)"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA558, func_800CA794, func_800CA440; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xE8
+name = "aspect"
+c_name = "aspect"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the aspect ratio, width by height (default 4/3)"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA510, func_800CA6FC, func_800CB124; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xEC
+name = "near"
+c_name = "near"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the near distance (default 1)"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA6C0, func_800CA7B4, func_800CB124; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xF0
+name = "far"
+c_name = "far"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the far distance (default 10000)"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA6C0, func_800CA6D4, func_800CB124; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xF4
+name = "cot_half_fov"
+c_name = "cot"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the cotangent of half the field of view: 1 over the tangent, set with the field of view"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA558, func_800CA79C, func_800CB124; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xF8
+name = "left_normal"
+c_name = "unk_F8"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the normal of the left frustum plane in camera space: (-1, 0, 0) turned about y by the aspect ratio times half the field of view"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA1B0, func_800CA218, func_800CAF34; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x104
+name = "top_normal"
+c_name = "unk_104"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the normal of the top frustum plane in camera space: (0, 1, 0) turned about x by half the field of view"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CA218, func_800CAF34; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x110
+name = "bottom_ray"
+c_name = "unk_110"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "(0, -sin, -cos) of half the field of view: the ray through the middle of the picture's lower edge, in camera space"
+confidence = "medium"
+evidence = "core2/1EA3AA0.c func_800CA2A8, func_800CAF34; the values are compared against the original in the runner, the reading as a ray of the picture is from the geometry"
+
+[[type.field]]
+offset = 0x11C
+name = "corner_ray"
+c_name = "unk_11C"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "(sin * aspect, sin, -cos) of half the field of view, normalised: the ray through the picture's upper right corner, in camera space"
+confidence = "medium"
+evidence = "core2/1EA3AA0.c func_800CA2A8, func_800CAF34; the values are compared against the original in the runner, the reading as a ray of the picture is from the geometry"
+
+[[type.field]]
+offset = 0x128
+name = "edge_rays"
+c_name = "unk_128..unk_158"
+c_type = "f32[5][3]"
+rust_type = "[Vec3; 5]"
+meaning = "five rays in world space, set by the rebuild: the corner ray mirrored in x and y, the corner ray, the bottom ray, the corner ray mirrored in x, the corner ray mirrored in y. func_800CB0E8 reads one by index; its caller (core2/1EED8E0.c) scales it to a length"
+confidence = "medium"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CB0E8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x164
+name = "scale"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scale of the world in this view (default 1): the view-projection of func_800E44FC divides positions by it; the lens update of core2/1E9E480.c writes the slot's zoom here"
+confidence = "medium"
+evidence = "core2/1EA3AA0.c func_800CA6E8, func_800CA6F0; core2/1EBCFC0.c func_800E44FC; core2/1E9E480.c func_800C54F0; the accessors are compared against the original in the runner"
+
+[[type]]
+name = "CameraViewPlane"
+module = "bt_render::camera::view"
+kind = "struct"
+size = 0x10
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "Rust type Plane. One frustum plane of a view: four floats of the block at +0x24 + 16 * index (the decomp has f32[4] arrays). A point p is outside where normal . p + distance is positive."
+
+[[type.field]]
+offset = 0x0
+name = "normal"
+c_name = "-"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the normal, pointing out of the frustum"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CAA24, func_800CAD9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "distance"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "minus the product of the normal with the view's position"
+confidence = "high"
+evidence = "core2/1EA3AA0.c func_800CAF34, func_800CAA24, func_800CAD9C; compared against the original in the runner"
+
+[[type]]
+name = "CameraViewContext"
+module = "bt_render::camera::current"
+kind = "struct"
+size = 0x5C
+origin = []
+globals = ["src/core2/1EBCFC0.c:D_8012D500", "src/core2/1EBCFC0.c:D_8012D504", "src/core2/1EBCFC0.c:D_8012D508", "src/core2/1EBCFC0.c:D_8012D510", "src/core2/1EBCFC0.c:D_8012D550", "src/core2/1EBCFC0.c:D_8012D554", "src/core2/1EBCFC0.c:D_8012D558"]
+source = "decomp"
+confidence = "medium"
+summary = "Rust type ViewContext. The globals of core2/1EBCFC0.c, D_8012D500 to D_8012D558, as one struct (the offsets are from D_8012D500): the current view, the saved view, the projection override and what is remembered of the projection. It starts zeroed."
+
+[[type.field]]
+offset = 0x0
+name = "current"
+c_name = "D_8012D500"
+c_type = "s32"
+rust_type = "Option<ViewHandle>"
+meaning = "the pointer to the view that is drawn with; the port holds the owner's handle of it"
+confidence = "high"
+evidence = "core2/1EBCFC0.c func_800E42A8, func_800E42B4 and the forwarding functions; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "saved"
+c_name = "D_8012D504"
+c_type = "s32"
+rust_type = "Option<Box<View>>"
+meaning = "the pointer to a copy of the current view (func_800E41CC), put back and freed by func_800E4208"
+confidence = "high"
+evidence = "core2/1EBCFC0.c func_800E41CC, func_800E4208; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "projection_override"
+c_name = "D_8012D508"
+c_type = "s32"
+rust_type = "bool"
+meaning = "nonzero while the projection is reloaded through the list in RSP segment 8 instead of the remembered matrix (set by the mirror, core2/1E95F80.c)"
+confidence = "medium"
+evidence = "core2/1EBCFC0.c func_800E42E4, func_800E4640; core2/1E95F80.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "clip_matrix"
+c_name = "D_8012D510"
+c_type = "MtxF"
+rust_type = "Mat4"
+meaning = "a float matrix that func_800E46A4 transforms a vector by; no decompiled code writes it"
+confidence = "low"
+evidence = "core2/1EBCFC0.c func_800E46A4 (no caller); no write in the decomp dd255b2"
+
+[[type.field]]
+offset = 0x50
+name = "perspective_normalisation"
+c_name = "D_8012D550"
+c_type = "u16"
+rust_type = "u16"
+meaning = "a perspective normalisation that func_800E46D4 returns; no decompiled code writes it"
+confidence = "low"
+evidence = "core2/1EBCFC0.c func_800E46D4 (no caller); no write in the decomp dd255b2"
+
+[[type.field]]
+offset = 0x54
+name = "orthographic_matrix"
+c_name = "D_8012D554"
+c_type = "Mtx *"
+rust_type = "Option<MatrixSlot>"
+meaning = "the orthographic projection func_800E42F0 last wrote to the matrix pool; cleared by func_800E4628, read by nothing"
+confidence = "high"
+evidence = "core2/1EBCFC0.c func_800E42F0, func_800E4628; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x58
+name = "view_projection_matrix"
+c_name = "D_8012D558"
+c_type = "Mtx *"
+rust_type = "Option<MatrixSlot>"
+meaning = "the view-projection matrix func_800E44FC last wrote to the matrix pool, which func_800E4640 loads again; cleared by func_800E4628"
+confidence = "high"
+evidence = "core2/1EBCFC0.c func_800E44FC, func_800E4640, func_800E4628; compared against the original in the runner"
+
+[[type]]
+name = "CameraViewLenses"
+module = "bt_render::camera::lens"
+kind = "struct"
+size = 0x80
+origin = ["src/core2/1E9E480.c:State_8012A9A0"]
+globals = ["src/core2/1E9E480.c:D_8012A9A0", "src/core2/1E9E480.c:D_8012AA04"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type ViewLenses. The block D_8012A9A0 of core2/1E9E480.c: per view slot (five) the letterbox bar, the base field of view and the zoom, and two offsets that the camera shakes of a frame add. The letterbox bars (the first 0x50 bytes; LocalView, EntryC54F0 and LocalEntry are views of one bar) belong to bt_render::effects and are not fields of the Rust type yet. D_8012AA04 is the zoom array at +0x64."
+
+[[type.field]]
+offset = 0x0
+name = "bars"
+c_name = "bars"
+c_type = "EntryC54F0[5]"
+rust_type = "-"
+meaning = "the letterbox bar of each slot (value, step, target, state): bt_render::effects, not ported with this unit"
+confidence = "medium"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC, func_800C54F0, func_800C5668"
+
+[[type.field]]
+offset = 0x50
+name = "fov"
+c_name = "fov"
+c_type = "f32[5]"
+rust_type = "[f32; 5]"
+meaning = "the base field of view of each slot in degrees (40 after the reset)"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C5148, func_800C517C, func_800C54CC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x64
+name = "zoom"
+c_name = "zoom"
+c_type = "s32[5]"
+rust_type = "[f32; 5]"
+meaning = "the zoom of each slot (1 after the reset); declared s32 in the block and float as D_8012AA04, it is a float"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C5190, func_800C51A4, func_800C54CC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x78
+name = "aspect_offset"
+c_name = "aspect_offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the shakes of this frame add to the product of aspect ratio and field of view; cleared by the update of a frame (func_800C54F0, deferred)"
+confidence = "medium"
+evidence = "core2/1E9E480.c func_800C4B90, func_800C54F0 (both deferred, read from the C)"
+
+[[type.field]]
+offset = 0x7C
+name = "fov_offset"
+c_name = "fov_offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the shakes of this frame add to the field of view; cleared by the update of a frame"
+confidence = "medium"
+evidence = "core2/1E9E480.c func_800C4B90, func_800C54F0 (both deferred, read from the C)"
+
+[[type]]
+name = "CameraLookAtLights"
+module = "bt_render::camera::look_at"
+kind = "struct"
+size = 0x20
+origin = ["src/core2/1ECBCC0.c:LightF2984"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type LookAtLights (two LookAtLight). libultra's LookAt: two lights of 16 bytes each (the decomp's LightF2984 is one), which the RSP reads for reflection mapping. Each light holds its colour, a copy of the colour and a direction of three signed bytes; func_800F2984 fills the first with the camera's x axis and black, the second with the camera's y axis and (0, 128, 0). The Rust type keeps the colour once and no padding."
+fields_note = "The fields of one light; the second light follows at +0x10."
+
+[[type.field]]
+offset = 0x0
+name = "color"
+c_name = "color[0..2]"
+c_type = "u8[3]"
+rust_type = "Rgb8"
+meaning = "the light's colour; the byte after it is written as 0"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2984; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "color_copy"
+c_name = "color[4..6]"
+c_type = "u8[3]"
+rust_type = "-"
+meaning = "the copy of the colour that libultra's Light_t has; the byte after it is written as 0. Not a field of the Rust type"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2984; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "direction"
+c_name = "dir"
+c_type = "s8[3]"
+rust_type = "[i8; 3]"
+meaning = "a camera axis times 128, at most 127, truncated, the low byte of each component; the five bytes after it are not written"
+confidence = "high"
+evidence = "core2/1ECBCC0.c func_800F2984; compared against the original in the runner"
+
+[[type]]
+name = "CameraWidescreenSetting"
+module = "bt_render::camera::aspect"
+kind = "struct"
+size = 0x2
+origin = []
+globals = ["src/core1/core1bss1_0b.s:widescreen_enabled"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type WidescreenSetting. The global widescreen_enabled (an s16 of core1's bss, declared in include/gfx.h): nonzero while the picture is drawn for a 16:9 screen. Set by set_widescreen (the settings overlay), read by func_80015D14, func_800E42F0, core2/1EB5E70.c and overlays/gs/attract.c."
+
+[[type.field]]
+offset = 0x0
+name = "enabled"
+c_name = "widescreen_enabled"
+c_type = "s16"
+rust_type = "bool"
+meaning = "nonzero: aspect ratios are multiplied by 4/3 and the widescreen orthographic projection is 810 units half-wide"
+confidence = "high"
+evidence = "core1/1E2C940.c set_widescreen, func_80015D14; core2/1EBCFC0.c func_800E42F0; compared against the original in the runner"
+
+[[type]]
+name = "CameraScreenEdgeDirections"
+module = "bt_render::camera::screen_edges"
+kind = "struct"
+size = 0x4C
+origin = []
+globals = ["src/core2/1E7EC10.c:D_801270A0", "src/core2/1E7EC10.c:D_801270B0", "src/core2/1E7EC10.c:D_801270C0", "src/core2/1E7EC10.c:D_801270D0", "src/core2/1E7EC10.c:D_801270E0"]
+source = "decomp"
+confidence = "medium"
+summary = "Rust type ScreenEdgeDirections. Five global vectors of three floats, 16 bytes apart (D_801270A0 to D_801270E0), that func_800A5320 computes once: a centre direction ((0, -1, 0) turned 68 degrees about x) and four combinations of it with a sideways offset. No decompiled code reads them."
+
+[[type.field]]
+offset = 0x0
+name = "corners"
+c_name = "D_801270A0, D_801270B0, D_801270C0, D_801270D0"
+c_type = "f32[3] (four, 16 bytes apart)"
+rust_type = "[Vec3; 4]"
+meaning = "edge plus centre, edge minus centre, minus edge minus centre, minus edge plus centre (x and y; z is the centre's)"
+confidence = "medium"
+evidence = "core2/1E7EC10.c func_800A5320; compared against the original in the runner; no reader in the decomp dd255b2"
+
+[[type.field]]
+offset = 0x40
+name = "center"
+c_name = "D_801270E0"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the centre direction"
+confidence = "medium"
+evidence = "core2/1E7EC10.c func_800A5320; compared against the original in the runner; no reader in the decomp dd255b2"

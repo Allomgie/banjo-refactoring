@@ -1,0 +1,116 @@
+# Harness specification for bt_render::camera::aspect (docs/VERIFICATION.md §4): the
+# three functions of core1/1E2C940.c that the mapping gives to the camera.
+#
+# State. widescreen_enabled, an s16: 0 or 1 as the settings overlay sets it (the
+# functions test it for zero).
+#
+# The viewport handle. func_80015D14 reads two s16 of it, the width at +8 and the
+# height at +10; the layout Viewport gives them the sizes the viewport pool clamps to
+# (304 by 228). The height is at least 1 where the ratio goes into a view; a height of
+# 0 gives an infinite ratio, which func_80015D14's own entry covers with a width of at
+# least 1 (0 / 0 stops the console as an invalid operation and is a NaN in the port,
+# [A]).
+#
+# Callees outside the TU that run for real: func_800CA510 of core2/1EA3AA0.c with what
+# it calls.
+
+module = "bt_render::camera::aspect"
+tu = "core1/1E2C940.c"
+# Confirmed `snapshot` for this part (R-6.5): the functions read and write a global
+# and a view object.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[state]]
+name = "widescreen_enabled"
+global = "widescreen_enabled"
+type = "i16"
+range = [0.0, 1.0]
+special = [0, 1]
+
+# The view object of core2/1EA3AA0.c, 0x168 bytes; every byte belongs to a float field.
+# Positions are within +-10000 (the maps are smaller), the rotation within two turns, the
+# derived vectors within +-1, the lens within what the game sets (a field of view of 1 to
+# 179 degrees, an aspect ratio of 1/4 to 4, a scale of 0.1 to 10).
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { offset = 36, type = "f32[3]", name = "planes[left].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "planes[left].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 52, type = "f32[3]", name = "planes[right].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "planes[right].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 68, type = "f32[3]", name = "planes[top].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "planes[top].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 84, type = "f32[3]", name = "planes[bottom].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "planes[bottom].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 228, type = "f32", name = "fov", range = [1.0, 179.0], special = [40.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 236, type = "f32", name = "near", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { offset = 240, type = "f32", name = "far", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0] },
+  { offset = 248, type = "f32[3]", name = "left_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 260, type = "f32[3]", name = "top_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32[3]", name = "bottom_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 284, type = "f32[3]", name = "corner_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32[15]", name = "edge_rays", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+[[layout]]
+name = "Viewport"
+size = 0xc
+fields = [
+  { offset = 8, type = "i16", name = "width", range = [1.0, 304.0], special = [304, 152] },
+  { offset = 10, type = "i16", name = "height", range = [1.0, 228.0], special = [228, 114] },
+]
+
+[[layout]]
+name = "ViewportAnyHeight"
+size = 0xc
+fields = [
+  { offset = 8, type = "i16", name = "width", range = [1.0, 304.0], special = [304, 1] },
+  { offset = 10, type = "i16", name = "height", range = [0.0, 228.0], special = [0, 228] },
+]
+
+[[function]]
+original = "set_widescreen"
+rust = "WidescreenSetting::set"
+inputs = [
+  { name = "enabled", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "The one caller (overlays/gl/obalsettings.c) passes a truth value."
+
+[[function]]
+original = "func_80015CE8"
+rust = "WidescreenSetting::apply_viewport_aspect"
+allow = ["func_800CA510", "func_800CA1B0", "func_800CA2A8", "func_800EFA4C", "func_800EF934", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF2A0", "sqrtf"]
+inputs = [
+  { name = "viewport", type = "Viewport*" },
+  { name = "view", type = "View*" },
+]
+notes = "The viewport's ratio into the view. Callers: the frame driver and the lens update of core2/1E9E480.c."
+
+[[function]]
+original = "func_80015D14"
+rust = "WidescreenSetting::viewport_aspect"
+returns = "f32"
+inputs = [
+  { name = "viewport", type = "Viewport*" },
+]
+notes = "Width by height, times 4/3 while the option is on. Callers: the frame driver and core2/1E9E480.c."
+
+[[function]]
+original = "func_80015D14"
+rust = "WidescreenSetting::viewport_aspect"
+returns = "f32"
+inputs = [
+  { name = "viewport", type = "ViewportAnyHeight*" },
+]
+notes = "With a height of 0 as well: an infinite ratio."

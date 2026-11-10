@@ -1,0 +1,53 @@
+# Harness specification for bt_render::gfx::matrix (docs/VERIFICATION.md §4),
+# second part: the two functions of core1/mlmtx.c with elements past the
+# range of a fixed-point matrix. The state and the callees are those of
+# matrix.toml; the elements are drawn from +-70000.
+#
+# func_80018BC4 answers 1 for about four cases of five here (one of three
+# translations past +-32767). mlMtxApply stops in about every case: the
+# console raises its float exception in the conversion of the first element
+# of 32768 or more, and the port panics. The words of the pairs of elements
+# before that one are written by then; the adapter rebuilds them from the
+# port's conversion of the single elements (stopped_matrix).
+
+module = "bt_render::gfx::matrix"
+tu = "core1/mlmtx.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988848, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-70000.0, 70000.0], special = [0.0, 1.0, 32767.0, 32767.004, -32768.0, -32768.004, 32768.0, 3.0e38, -3.0e38] },
+]
+
+[[function]]
+original = "func_80018BC4"
+rust = "translation_exceeds_fixed_point"
+returns = "i32"
+notes = "The limits themselves (32767.0 and -32768.0 are inside), the next floats past them, and values far outside."
+
+[[function]]
+original = "mlMtxApply"
+rust = "top_as_fixed_point"
+traps = "float_to_int"
+allow = ["guMtxF2L"]
+inputs = [
+  { name = "dst", type = "u32[16]" },
+]
+notes = "The stop in the conversion of an element of magnitude 32768 or more, at any of the 16 places. The special value of every element at once gives the matrices that convert at the limits (32767.0, -32768.0) and those that stop at the first element."

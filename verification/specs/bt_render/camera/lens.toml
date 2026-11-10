@@ -1,0 +1,180 @@
+# Harness specification for bt_render::camera::lens (docs/VERIFICATION.md §4): the
+# field of view and zoom per view slot of core2/1E9E480.c, 8 of the 12 functions the
+# mapping gives to the camera. func_800C4B90, func_800C4C34, func_800C4E58 and
+# func_800C54F0 are deferred (mapping/deferred.toml): they read a view or a viewport
+# through a pointer that a stub would have to return. The letterbox functions of the TU
+# are bt_render::effects.
+#
+# State. D_8012A9A0, a block of 0x80 bytes: the letterbox bars of five slots (+0x00,
+# not this unit's: random bytes that the functions must leave alone), the base field of
+# view of each slot (+0x50), the zoom (+0x64, also the symbol D_8012AA04) and the two
+# shake offsets (+0x78, +0x7C), which only the deferred functions use.
+#
+# Stubs (R-7.4): the view slots of the frame driver (core2/1E80A70.c, not ported),
+# bt_render::camera::lens::ViewSlots. func_800A8A04 and func_800A8A44 fill four
+# integers (x, y, width, height) through out-parameters that point into the original's
+# frame (I16); func_800A8A88 receives the slot and the field of view, which are
+# compared. The view index is 0 to 4: the slots of the frame driver.
+#
+# Callees outside the TU that run for real: the tangent and the arc tangent of the sine
+# unit (core1/1E2B200.s; func_80013B7C is a label inside func_80013B70, I13).
+
+module = "bt_render::camera::lens"
+tu = "core2/1E9E480.c"
+# `snapshot` for this part (R-6.5): the eight functions read and write the block and
+# call the frame driver; none writes a display list (the letterbox bars of the TU, which
+# do, are bt_render::effects).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[state]]
+name = "lenses"
+global = "D_8012A9A0"
+layout = "Lenses"
+
+[[layout]]
+name = "Lenses"
+size = 0x80
+fields = [
+  { offset = 80, type = "f32[5]", name = "fov", range = [1.0, 179.0], special = [40.0, 90.0] },
+  { offset = 100, type = "f32[5]", name = "zoom", range = [0.1, 10.0], special = [1.0] },
+  { offset = 120, type = "f32", name = "aspect_offset", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 124, type = "f32", name = "fov_offset", range = [-10.0, 10.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_800C5008"
+rust = "scale_to_viewport"
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "position", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 304.0, 228.0] },
+  { name = "scaled", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+b10 = "the product of a position just above the smallest normal float with a ratio below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 152 of 620 cases differ, and none with them off. Unreachable: the positions are screen coordinates."
+notes = "x and y are scaled by width / 304 and height / 228; the third component is not touched. Callers: overlays/ba/egg/fire.c, overlays/bs/firstp.c."
+
+[[function]]
+original = "func_800C5094"
+rust = "apply_fov"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "fov", type = "f32", range = [1.0, 179.0], special = [40.0, 90.0] },
+]
+stubs = [
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", value = 228 }] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", value = 228 }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "The field of view the frame driver receives is compared. Both heights are 228: the field of view passes unchanged. No caller outside the TU."
+
+[[function]]
+original = "func_800C5148"
+rust = "ViewLenses::set_fov"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "fov", type = "f32", range = [1.0, 179.0], special = [40.0, 90.0] },
+]
+stubs = [
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", value = 228 }] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", value = 228 }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Stores the base field of view and applies it. Both heights are 228: the field of view passes unchanged. Callers: overlays/bs/firstp.c, overlays/nc/pod.c."
+
+[[function]]
+original = "func_800C51A4"
+rust = "ViewLenses::set_zoom"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "zoom", type = "f32", range = [0.1, 10.0], special = [1.0, 2.0, 0.5] },
+]
+stubs = [
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", value = 228 }] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", value = 228 }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Stores the zoom and applies the base field of view, narrowed unless the zoom is 1. Both heights are 228: the field of view passes unchanged. Callers: overlays/ba/fpctrl.c, overlays/nc/pod.c."
+
+[[function]]
+original = "func_800C5094"
+rust = "apply_fov"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "fov", type = "f32", range = [1.0, 179.0], special = [40.0, 90.0] },
+]
+stubs = [
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "The field of view the frame driver receives is compared. Any two heights: the field of view is corrected when they differ (and passes unchanged in the cases where they are equal). No caller outside the TU."
+
+[[function]]
+original = "func_800C5148"
+rust = "ViewLenses::set_fov"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "fov", type = "f32", range = [1.0, 179.0], special = [40.0, 90.0] },
+]
+stubs = [
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Stores the base field of view and applies it. Any two heights: the field of view is corrected when they differ (and passes unchanged in the cases where they are equal). Callers: overlays/bs/firstp.c, overlays/nc/pod.c."
+
+[[function]]
+original = "func_800C51A4"
+rust = "ViewLenses::set_zoom"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "zoom", type = "f32", range = [0.1, 10.0], special = [1.0, 2.0, 0.5] },
+]
+stubs = [
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Stores the zoom and applies the base field of view, narrowed unless the zoom is 1. Any two heights: the field of view is corrected when they differ (and passes unchanged in the cases where they are equal). Callers: overlays/ba/fpctrl.c, overlays/nc/pod.c."
+
+[[function]]
+original = "func_800C517C"
+rust = "ViewLenses::fov"
+returns = "f32"
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+]
+
+[[function]]
+original = "func_800C5190"
+rust = "ViewLenses::zoom"
+returns = "f32"
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+]
+notes = "Reads the zoom through the symbol D_8012AA04."
+
+[[function]]
+original = "func_800C5464"
+rust = "ViewLenses::reset"
+notes = "40 degrees and a zoom of 1 for the five slots. Called by the frame driver."
+
+[[function]]
+original = "func_800C54CC"
+rust = "ViewLenses::store"
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "fov", type = "f32", range = [1.0, 179.0], special = [40.0] },
+  { name = "zoom", type = "f32", range = [0.1, 10.0], special = [1.0] },
+]
+notes = "Called by the frame driver and func_800C5464."

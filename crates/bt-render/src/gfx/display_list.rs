@@ -50,8 +50,9 @@
 pub use super::address::{Address, FrameBuffer, ImageHandle, Segment, SegmentAddress, StaticData};
 pub use super::combine::CombineMode;
 pub use super::modes::{
-    CycleType, FillColor, GeometryMode, ImageFormat, PixelSize, RenderMode, ScissorMode,
-    ScreenCoord, TextureFilter, TextureLut,
+    CycleType, FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget, PixelSize,
+    RenderMode, ScissorMode, ScreenCoord, TexelCoord, TextureFilter, TextureLut, TileIndex,
+    TileWrap,
 };
 
 use bt_core::math::color::Rgba8;
@@ -154,25 +155,254 @@ pub enum Command {
     },
     /// Sets the depth image (`gDPSetDepthImage`).
     SetDepthImage(Address),
+    /// Sets the viewport: the scale and translation that turn clip
+    /// coordinates into screen coordinates (`gSPViewport`).
+    SetViewport(Address),
+    /// Sets the image that textures are loaded from
+    /// (`gDPSetTextureImage`).
+    SetTextureImage {
+        /// The image's format.
+        format: ImageFormat,
+        /// The size of its pixels.
+        size: PixelSize,
+        /// Its width in pixels; the command holds the width minus one in
+        /// 12 bits, as [`Command::SetColorImage`] does.
+        width: u16,
+        /// The image.
+        image: Address,
+    },
+    /// Describes a tile: where its texels lie in texture memory, their
+    /// format, and how coordinates outside it are treated (`gDPSetTile`).
+    SetTile {
+        /// The format of the texels.
+        format: ImageFormat,
+        /// The size of a texel.
+        size: PixelSize,
+        /// The length of a line of the tile in 64-bit words (9 bits).
+        line: u16,
+        /// Where the tile starts in texture memory, in 64-bit words
+        /// (9 bits).
+        memory_offset: u16,
+        /// The tile that is described.
+        tile: TileIndex,
+        /// The palette of a 4-bit colour-index tile (4 bits).
+        palette: u8,
+        /// The treatment of the t coordinate.
+        t: TileWrap,
+        /// The treatment of the s coordinate.
+        s: TileWrap,
+    },
+    /// Waits until the RDP has finished the texture load in progress
+    /// (`gDPLoadSync`).
+    LoadSync,
+    /// Loads a rectangle of the texture image into a tile (`gDPLoadTile`).
+    LoadTile {
+        /// The tile.
+        tile: TileIndex,
+        /// The left edge.
+        left: TexelCoord,
+        /// The top edge.
+        top: TexelCoord,
+        /// The right edge (inclusive).
+        right: TexelCoord,
+        /// The bottom edge (inclusive).
+        bottom: TexelCoord,
+    },
+    /// Sets the rectangle of the texture that a tile shows
+    /// (`gDPSetTileSize`).
+    SetTileSize {
+        /// The tile.
+        tile: TileIndex,
+        /// The left edge.
+        left: TexelCoord,
+        /// The top edge.
+        top: TexelCoord,
+        /// The right edge (inclusive).
+        right: TexelCoord,
+        /// The bottom edge (inclusive).
+        bottom: TexelCoord,
+    },
+    /// Draws a rectangle with a tile's texture (`gSPTextureRectangle`,
+    /// `gSPScisTextureRectangle`). F3DEX2 writes it as three commands, so
+    /// it takes the room of three in a list
+    /// ([`Command::slots`]).
+    TextureRectangle {
+        /// The tile.
+        tile: TileIndex,
+        /// The left edge.
+        left: ScreenCoord,
+        /// The top edge.
+        top: ScreenCoord,
+        /// The right edge.
+        right: ScreenCoord,
+        /// The bottom edge.
+        bottom: ScreenCoord,
+        /// The s coordinate at the top left corner, in 1/32 texels.
+        s: i16,
+        /// The t coordinate at the top left corner, in 1/32 texels.
+        t: i16,
+        /// The change of s per pixel to the right, in 1/1024 texels.
+        ds_dx: i16,
+        /// The change of t per pixel downwards, in 1/1024 texels.
+        dt_dy: i16,
+    },
+    /// Puts a fixed-point matrix onto one of the RSP's two matrix stacks
+    /// (`gSPMatrix`).
+    Matrix {
+        /// The matrix.
+        matrix: Address,
+        /// The stack it goes to.
+        target: MatrixTarget,
+        /// Whether it replaces the stack's top or is multiplied with it.
+        operation: MatrixOperation,
+        /// Whether the stack's top is pushed first, so that it can be
+        /// popped back.
+        push: bool,
+    },
+    /// Sets the factor the RSP scales `w` with before the perspective
+    /// division, so that the division keeps its precision
+    /// (`gSPPerspNormalize`).
+    PerspectiveNormalize(u16),
+}
+
+impl Command {
+    /// How many commands of the microcode this command is, which is the
+    /// room it takes in the original's buffer (8 bytes each): three for a
+    /// texture rectangle, one for every other command.
+    pub const fn slots(&self) -> usize {
+        match self {
+            Command::TextureRectangle { .. } => 3,
+            _ => 1,
+        }
+    }
+
+    /// The texture rectangle `gSPScisTextureRectangle` makes of its
+    /// arguments: edges in quarter pixels, texture coordinates in 1/32
+    /// texels and steps in 1/1024 texels.
+    ///
+    /// The macro clips the rectangle at the left and the top of the
+    /// screen: a negative edge (read as 16 bits) becomes 0, and the texture
+    /// coordinate is moved on by the part that was cut off (the cut-off
+    /// distance times the step, shifted right by 7 and limited to the
+    /// step's direction). It tests the top edge as it is given and the left
+    /// edge as 16 bits. Every field keeps its low bits (12 for an edge, 16
+    /// for a coordinate or step).
+    #[allow(clippy::too_many_arguments)]
+    pub const fn scissored_texture_rectangle(
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+        tile: TileIndex,
+        s: i32,
+        t: i32,
+        ds_dx: i32,
+        dt_dy: i32,
+    ) -> Command {
+        /// The part of a texture coordinate that the clipped edge skips.
+        const fn skipped(edge: i32, step: i32) -> i32 {
+            let product = ((edge as i16 as i32) * (step as i16 as i32)) >> 7;
+            if (step as i16) < 0 {
+                if product > 0 { product } else { 0 }
+            } else if product < 0 {
+                product
+            } else {
+                0
+            }
+        }
+        /// An edge as 16 bits, at least 0.
+        const fn clipped(edge: i32) -> ScreenCoord {
+            let edge = edge as i16;
+            ScreenCoord::from_quarters_wrapping(if edge > 0 { edge as i32 } else { 0 })
+        }
+        let s_skipped = if (left as i16) < 0 {
+            skipped(left, ds_dx)
+        } else {
+            0
+        };
+        let t_skipped = if top < 0 { skipped(top, dt_dy) } else { 0 };
+        Command::TextureRectangle {
+            tile,
+            left: clipped(left),
+            top: clipped(top),
+            right: clipped(right),
+            bottom: clipped(bottom),
+            s: s.wrapping_sub(s_skipped) as i16,
+            t: t.wrapping_sub(t_skipped) as i16,
+            ds_dx: ds_dx as i16,
+            dt_dy: dt_dy as i16,
+        }
+    }
 }
 
 /// A display list: the commands in the order they were written.
+///
+/// A list may have a capacity, as the buffers of the frame have
+/// (`bt_render::gfx::arena`): the room for this many commands of the
+/// microcode. The original's buffers are fixed and nothing checks them; a
+/// list that outgrows its capacity panics (R-4.11).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DisplayList {
     commands: Vec<Command>,
+    /// The room in commands of the microcode, if the list is bounded.
+    capacity: Option<usize>,
+    /// The room taken ([`Command::slots`] of every command).
+    slots: usize,
 }
 
 impl DisplayList {
-    /// An empty list.
+    /// An empty list without a bound.
     pub const fn new() -> DisplayList {
         DisplayList {
             commands: Vec::new(),
+            capacity: None,
+            slots: 0,
+        }
+    }
+
+    /// An empty list with room for `capacity` commands of the microcode.
+    pub const fn with_capacity(capacity: usize) -> DisplayList {
+        DisplayList {
+            commands: Vec::new(),
+            capacity: Some(capacity),
+            slots: 0,
         }
     }
 
     /// Appends a command, as the original's `(*gfx)++` does.
+    ///
+    /// # Panics
+    ///
+    /// If the list has a capacity and the command does not fit. The
+    /// original writes past its buffer there.
     pub fn push(&mut self, command: Command) {
+        let slots = self.slots + command.slots();
+        if let Some(capacity) = self.capacity {
+            assert!(
+                slots <= capacity,
+                "the display list is full ({capacity} commands)"
+            );
+        }
+        self.slots = slots;
         self.commands.push(command);
+    }
+
+    /// Empties the list, as the original does by putting its cursor back to
+    /// the buffer's start. The capacity stays.
+    pub fn clear(&mut self) {
+        self.commands.clear();
+        self.slots = 0;
+    }
+
+    /// The room for commands of the microcode, if the list is bounded.
+    pub const fn capacity(&self) -> Option<usize> {
+        self.capacity
+    }
+
+    /// The room taken, in commands of the microcode: the offset of the
+    /// original's cursor from the buffer's start, divided by 8.
+    pub const fn slots(&self) -> usize {
+        self.slots
     }
 
     /// The commands, first written first.
@@ -204,5 +434,88 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list.commands(), [Command::PipeSync, Command::EndList]);
         assert_ne!(list, DisplayList::default());
+    }
+
+    fn rectangle(left: i32, top: i32, s: i32, t: i32, ds_dx: i32, dt_dy: i32) -> Command {
+        Command::scissored_texture_rectangle(
+            left,
+            top,
+            400,
+            200,
+            TileIndex::RENDER,
+            s,
+            t,
+            ds_dx,
+            dt_dy,
+        )
+    }
+
+    fn parts(command: Command) -> (u16, u16, i16, i16) {
+        match command {
+            Command::TextureRectangle {
+                left, top, s, t, ..
+            } => (left.quarters(), top.quarters(), s, t),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_list_with_a_capacity_counts_the_room_of_its_commands() {
+        let mut list = DisplayList::with_capacity(4);
+        assert_eq!(list.capacity(), Some(4));
+        list.push(Command::PipeSync);
+        list.push(rectangle(0, 0, 0, 0, 1024, 1024));
+        assert_eq!((list.len(), list.slots()), (2, 4));
+        list.clear();
+        assert_eq!((list.len(), list.slots(), list.capacity()), (0, 0, Some(4)));
+        assert_eq!(DisplayList::new().capacity(), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "the display list is full")]
+    fn a_full_list_takes_no_command() {
+        let mut list = DisplayList::with_capacity(2);
+        list.push(rectangle(0, 0, 0, 0, 1024, 1024));
+    }
+
+    #[test]
+    fn a_texture_rectangle_inside_the_screen_is_taken_as_it_is() {
+        assert_eq!(
+            rectangle(128, 256, 1024, 2048, 1024, 1024),
+            Command::TextureRectangle {
+                tile: TileIndex::RENDER,
+                left: ScreenCoord::from_quarters(128),
+                top: ScreenCoord::from_quarters(256),
+                right: ScreenCoord::from_quarters(400),
+                bottom: ScreenCoord::from_quarters(200),
+                s: 1024,
+                t: 2048,
+                ds_dx: 1024,
+                dt_dy: 1024,
+            }
+        );
+    }
+
+    #[test]
+    fn a_texture_rectangle_is_clipped_at_the_left_and_the_top() {
+        // 16 quarter pixels cut off at a step of one texel per pixel:
+        // (-16 * 1024) >> 7 = -128, which is taken from the coordinate.
+        assert_eq!(parts(rectangle(-16, -8, 0, 0, 1024, 1024)), (0, 0, 128, 64));
+        // A negative step counts only where the product is positive.
+        assert_eq!(
+            parts(rectangle(-16, -8, 0, 0, -1024, -1024)),
+            (0, 0, -128, -64)
+        );
+        // The left edge is tested as 16 bits, the top edge as it is given.
+        assert_eq!(
+            parts(rectangle(0x1_FFF0, 0x1_FFF8, 0, 0, 1024, 1024)),
+            (0, 0, 128, 0)
+        );
+        assert_eq!(parts(rectangle(0x8000, 0x8000, 0, 0, 1, 1)), (0, 0, 256, 0));
+        // The fields keep their low bits.
+        assert_eq!(
+            parts(rectangle(0x1000, 0x1001, 0x1_0005, -1, 0, 0)),
+            (0, 1, 5, -1)
+        );
     }
 }

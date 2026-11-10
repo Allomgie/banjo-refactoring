@@ -1,0 +1,61 @@
+# Harness specification for bt_render::gfx::matrix (docs/VERIFICATION.md §4):
+# the two functions of core1/mlmtx.c that the mapping gives to the renderer,
+# the conversion of the top of the matrix stack into the RSP's fixed-point
+# matrix and the range check of its translation. The other functions of the
+# TU are bt_core::math::matrix_stack (matrix_stack.toml).
+#
+# State: the matrix stack, as in matrix_stack.toml. The array of 31 matrices
+# (D_8007B4F0) is a block state word; the pointer to the top (s_mtx_stack) is
+# a scalar whose values are the addresses of the matrices at indices 1 to 29
+# (D_8007B4F0 is at 0x8007B4F0 in the US build, a matrix has 64 bytes).
+# Neither function writes the stack.
+#
+# The elements. The conversion multiplies an element by 65536 and truncates;
+# the console stops for a magnitude of 32768 or more. The game's matrices
+# hold rotations and scales (elements around 1) and translations of the
+# map's size. The entries without a stop draw elements of +-30000; the entry
+# with stops draws +-70000, where about half of the elements stop.
+#
+# Callees (R-7.4): guMtxF2L (libultra), which mlMtxApply calls, runs for
+# real; the port has its computation (FixedPointMatrix::from_floats).
+
+module = "bt_render::gfx::matrix"
+tu = "core1/mlmtx.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-30000.0, 30000.0], special = [0.0, -0.0, 1.0, -1.0, 0.5, 32767.0, -32768.0, 32767.99, 1.5258789e-5, -1.5258789e-5, 7.0e-6] },
+]
+
+[[function]]
+original = "func_80018BC4"
+rust = "translation_exceeds_fixed_point"
+returns = "i32"
+notes = "Whether one of the three translations of the top matrix is above 32767.0 or below -32768.0. With elements of +-30000 only the special values reach the limits; matrix_large.toml draws past them."
+
+[[function]]
+original = "mlMtxApply"
+rust = "top_as_fixed_point"
+allow = ["guMtxF2L"]
+inputs = [
+  { name = "dst", type = "u32[16]" },
+]
+notes = "The 16 words of the Mtx: the integer parts, then the fractions. Elements below 32768 in magnitude, so no conversion stops. The special values are the largest and smallest elements that convert, 1/65536 (the smallest fraction) and a value below it."

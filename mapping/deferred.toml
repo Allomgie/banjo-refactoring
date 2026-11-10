@@ -23,30 +23,39 @@
 # while an entry of wave n or earlier is left, which is part of closing a wave.
 
 [[deferred]]
-module = "bt_render::camera"
-tu = "core2/1ECBCC0.c"
-functions = ["func_800F2984"]
-waits_for = []
-waits_for_step = ["bt_render::camera and the renderer's LookAt light struct"]
-where = "core1/1E2B7B0.c func_80013C80 is the only caller: it builds the matrix, converts it with guMtxF2L and sends the two lights (bt_render)"
-wave = 1
-reason = "The look-at matrix also fills the reflection-mapping LookAt struct (two lights with the direction scaled to 127), a display-list structure of the renderer. The mapping gives the function to bt_render::camera. Its callees (func_800EFB24, func_800EF368, func_800EE97C, func_800EF2A0, func_800EEAA4 in bt_core::math::vec3 and func_800F274C in bt_core::math::matrix) are ported."
-
-[[deferred]]
 module = "bt_render::gfx"
-tu = "core1/mlmtx.c"
-functions = ["mlMtxApply", "func_80018BC4"]
-waits_for = ["mlMtx_get_stack_pointer"]
-waits_for_step = ["bt_render::gfx and the fixed-point Mtx (guMtxF2L, libultra)"]
-where = "mlMtxApply converts the top matrix with guMtxF2L into an RSP Mtx; func_80018BC4 checks whether its translation fits the fixed-point range. Both belong to bt_render::gfx in the mapping; the top matrix is MatrixStack::current in bt_core::math::matrix_stack"
-wave = 1
-reason = "The two functions of core1/mlmtx.c that the mapping gives to the renderer: the conversion to the RSP's fixed-point matrix and its range check. They read the top of the stack, which is ported."
-
-[[deferred]]
-module = "bt_render::gfx"
-tu = "core2/1EC1380.c"
-functions = ["func_800E7F40"]
-waits_for = ["func_80014DD4"]
-where = "core1/1E2B840.c func_80014DD4 (a pipe sync and the end of the list), which the mapping gives to bt_render::gfx and a later unit of wave 3b ports"
+tu = "core2/1E80A70.c"
+functions = ["func_800A8BD4"]
+waits_for = ["func_800C5668"]
+where = "core2/1E9E480.c func_800C5668 (bt_render::effects): it draws the letterbox bars of a pane as two fill rectangles into the frame's list (through func_800B9A24 of core2/1E93280.c)"
 wave = 3
-reason = "func_800E7F40 does nothing but call func_80014DD4 with its cursor. The two become one Rust function with both names as doc aliases (porting guide §6.7) once func_80014DD4 is ported; a stub in its place would write nothing where the original writes two commands. No caller in the game."
+reason = "func_800A8BD4 steps to the next player pane in use. Before it does, it calls func_800C5668 for the pane it leaves, if that pane has a view, with the frame's cursor. A callee that writes into the list cannot be a stub (porting guide §6.9), so the function waits for it. Its other callees are ported: func_800A89BC (SplitScreen::set_current) and func_800A8B24 (Screen::bind_current_pane). The iteration index is the current pane (D_80127674 is the second word of D_80127670)."
+
+[[deferred]]
+module = "bt_render::gfx"
+tu = "core2/1E80A70.c"
+functions = ["func_800A73F4", "func_800A7840"]
+waits_for = ["func_800A8BD4", "func_800E9F20", "func_800A9AA4", "func_800EB51C", "func_800C0984", "func_800C9358", "func_800C0130", "func_800FA508", "func_800B7448", "func_800C940C"]
+waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, wave 4)"]
+where = "func_800A73F4 draws a frame: it calls func_800A8BD4 once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C9358 and func_800C940C (core2/1EA1DA0.c), func_800C0130 (core2/1E99980.c), func_800FA508 (core2/1ED3200.c) and func_800B7448 (core2/1E90690.c), all of which write into the frame's list. func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
+wave = 4
+reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
+
+[[deferred]]
+module = "bt_render::camera"
+tu = "core2/1E9E480.c"
+functions = ["func_800C4B90", "func_800C4C34", "func_800C4E58", "func_800C54F0"]
+waits_for = ["func_800A8984", "func_800A89A0"]
+waits_for_step = ["the view slots of the frame driver (core2/1E80A70.c, bt_render::gfx), or a harness stub that returns a pointer to an object of the case"]
+where = "func_800A8984 returns the view of a slot and func_800A89A0 its viewport handle; the four functions read through these pointers (func_800CA7E4, func_800CA7AC, func_800CA79C and func_800CA6FC on the view, func_80015D14 on the viewport)"
+wave = 3
+reason = "The shake offsets, the projection to the screen and back, and the lens update of a frame get the view and the viewport of a slot as pointers from the frame driver, which is not ported. As stubs these callees would have to return a pointer to an object of the case, which the harness cannot do (VERIFICATION §3, I16: a pointer as an output). Their callees in bt_render::camera::view and ::aspect are ported; ViewLenses already holds the two offsets they use. func_800C54F0 also advances the letterbox bars (bt_render::effects, func_800C524C)."
+
+[[deferred]]
+module = "bt_render::camera"
+tu = "core2/1EBCFC0.c"
+functions = ["func_800E40DC", "func_800E4140", "func_800E4190"]
+waits_for = ["func_800C4C34", "func_800C4E58"]
+where = "func_800E4140 and func_800E4190 call func_800C4C34 (world to screen) for the current player's view slot, func_800E40DC calls func_800C4E58 (screen to world)"
+wave = 3
+reason = "The callees are the deferred projection functions of core2/1E9E480.c (the entry above); porting goes bottom-up (guide §1). func_800A89F8 (the current player's view slot) would be a stub."

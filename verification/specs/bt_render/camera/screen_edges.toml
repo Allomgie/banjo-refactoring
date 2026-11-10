@@ -1,0 +1,60 @@
+# Harness specification for bt_render::camera::screen_edges (docs/VERIFICATION.md §4):
+# func_800A5320 of core2/1E7EC10.c, the one function of that TU the mapping gives to
+# the camera (func_800A5430 is in bt_core/math/spatial.toml).
+#
+# State: the five global vectors the function writes, each a block of three floats.
+# ROM: the factor at D_801255C0, initialised data of the build, read by symbol and
+# passed to the port (R-1.1, R-1.10).
+#
+# Callees outside the TU that run for real: func_800EFA4C and func_800EF8BC of the
+# vector library with the sine unit.
+
+module = "bt_render::camera::screen_edges"
+tu = "core2/1E7EC10.c"
+# `snapshot` for this function (R-6.5): it writes five globals and no display list.
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[state]]
+name = "corners[0]"
+global = "D_801270A0"
+layout = "Vec3F"
+
+[[state]]
+name = "corners[1]"
+global = "D_801270B0"
+layout = "Vec3F"
+
+[[state]]
+name = "corners[2]"
+global = "D_801270C0"
+layout = "Vec3F"
+
+[[state]]
+name = "corners[3]"
+global = "D_801270D0"
+layout = "Vec3F"
+
+[[state]]
+name = "center"
+global = "D_801270E0"
+layout = "Vec3F"
+
+[[rom]]
+name = "SIDE_FACTOR"
+global = "D_801255C0"
+type = "f32"
+
+[[layout]]
+name = "Vec3F"
+size = 0xc
+fields = [
+  { offset = 0, type = "f32[3]", name = "components", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800A5320"
+rust = "ScreenEdgeDirections::compute"
+allow = ["func_800EFA4C", "func_800EF8BC", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+notes = "No input: every case computes the same five vectors over random earlier contents (20 cases are enough). The one caller is overlays/gs/worldDll.c."

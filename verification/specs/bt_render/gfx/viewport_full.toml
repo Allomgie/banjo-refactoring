@@ -1,0 +1,102 @@
+# Harness specification for bt_render::gfx::viewport (docs/VERIFICATION.md §4),
+# second part: the searches of the viewport pool of core1/1E2C940.c at the
+# end of their tables.
+#
+# The state is that of viewport.toml, but the first seven handles are in
+# use and the first 31 slots are in use or released: the one free handle
+# is the eighth and the one free slot the 32nd. A search that stopped one
+# short would take the place after the table, which the original does when
+# nothing is free (the port panics there, see viewport.toml). The handles'
+# slots are among the first 31, so that releasing one does not take the
+# free slot away.
+
+module = "bt_render::gfx::viewport"
+tu = "core1/1E2C940.c"
+verification = "command_list"
+callees = "tu"
+cases = 200
+
+[[layout]]
+name = "HandlesInUse"
+size = 8
+fields = [
+  { offset = 0, type = "u8[7]", name = "in_use", range = [1.0, 1.0] },
+  { offset = 7, type = "u8", name = "last_in_use", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Handle"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "slot", range = [0.0, 30.0] },
+  { offset = 0x4, type = "i16[4]", name = "rect" },
+]
+
+[[layout]]
+name = "SlotMarks"
+size = 64
+fields = [
+  { offset = 0, type = "i16[31]", name = "marks", range = [-1.0, -1.0], special = [1] },
+  { offset = 62, type = "i16", name = "last_mark", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Vp"
+size = 16
+fields = [
+  { offset = 0, type = "i16[8]", name = "scale_and_translation" },
+]
+
+[[state]]
+name = "pool_handles_in_use"
+global = "D_80079710"
+layout = "HandlesInUse"
+
+[[state]]
+name = "pool_handles"
+global = "D_80079718"
+layout = "Handle"
+count = 8
+
+[[state]]
+name = "pool_slots"
+global = "D_80079778"
+layout = "SlotMarks"
+
+[[state]]
+name = "pool_viewports"
+global = "D_800797B8"
+layout = "Vp"
+count = 32
+
+[[function]]
+original = "func_80015828"
+rust = "ViewportPool::take_slot"
+returns = "i32"
+notes = "The last slot is the one that is free."
+
+[[function]]
+original = "func_8001592C"
+rust = "ViewportPool::create_handle"
+returns = "ptr"
+allow = ["osWritebackDCache"]
+inputs = [
+  { name = "x", type = "i32", range = [0.0, 304.0] },
+  { name = "y", type = "i32", range = [0.0, 228.0] },
+  { name = "w", type = "i32", range = [0.0, 304.0] },
+  { name = "h", type = "i32", range = [0.0, 228.0] },
+]
+notes = "The last handle and the last slot are the ones that are free."
+
+[[function]]
+original = "func_80015B34"
+rust = "ViewportPool::move_handle"
+allow = ["osWritebackDCache"]
+inputs = [
+  { name = "handle", type = "u32", range = [2147981080.0, 2147981080.0], special = [2147981164] },
+  { name = "x", type = "i32", range = [0.0, 304.0] },
+  { name = "y", type = "i32", range = [0.0, 228.0] },
+  { name = "width", type = "i32", range = [0.0, 304.0] },
+  { name = "height", type = "i32", range = [0.0, 228.0] },
+]
+notes = "The handle's slot is released, which does not free it: the new slot is the last one."

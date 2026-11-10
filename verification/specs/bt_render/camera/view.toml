@@ -1,0 +1,688 @@
+# Harness specification for bt_render::camera::view (docs/VERIFICATION.md §4): the view
+# object of core2/1EA3AA0.c, 48 of its 49 functions. func_800CA384 (the defragmentation
+# hook) is not ported (D-20, D-23).
+#
+# The view is a struct input: an object of the case with the layout View. Every function
+# gets a view with random fields within the ranges of the layout, and the whole byte
+# image is compared afterwards, so a write to a field the function must not touch shows.
+#
+# State. The rebuild (func_800CAF34) uses the game's matrix stack (core1/mlmtx.c) as its
+# scratch matrix and leaves it reset, so the stack and its pointer are state words here,
+# as in bt_core/math/matrix_stack.toml (the pointer on a matrix at index 1 to 29). The
+# sine unit's scratch pair (D_8003CC90, D_8003CC94) is not a state word, for the reason
+# vec3.toml gives.
+#
+# The heap. func_800CA334 allocates the view (heap_alloc) and func_800CA364 frees it;
+# the runner serves both (I11). The new block is zeroed by the runner; the function
+# writes every byte of it.
+#
+# Callees (R-7.4). The TU's own functions run for real; `allow` names what lies outside
+# it and is ported: the vector library (core2/1EC8070.c), the quaternions
+# (core2/1EB2EF0.c), the matrix stack (core1/mlmtx.c), the identity of core2/1ECBCC0.c,
+# the sine unit (core1/1E2B200.s; func_800136E4 is a label inside func_800136D0, I13),
+# sqrtf and aligned4_memcpy. The sine table is installed into the port by the test
+# (port_tests::trig::install_tables).
+#
+# Float-to-int traps (R-4.5b). The grid functions (func_800CA810, func_800CA934)
+# truncate the position times 500; they have an entry with positions up to the limit
+# and one beyond it, where the console stops and the port panics, with the components
+# stored before the stop compared. The angles of the other functions stay inside the
+# sine's domain: an angle beyond 2^31 turns stops in the sine, which trig.toml compares;
+# it is not exercised here [A].
+#
+# B-10. The special values just above the smallest normal float are on for every float
+# input with bounds, except in the functions with a `b10` field (an angle that goes into
+# the sine). The fields of the view are struct fields and get no such values.
+
+module = "bt_render::camera::view"
+tu = "core2/1EA3AA0.c"
+# Changed from the automatic `command_list` to `snapshot` (R-6.5): no function of the TU
+# writes a display list; all of them read and write the view object, and the rebuild the
+# matrix stack.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+# The game's matrix stack (core1/mlmtx.c), as in bt_core/math/matrix_stack.toml: the
+# 31 matrices and the pointer to the top one, on a matrix at index 1 to 29.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The view object of core2/1EA3AA0.c, 0x168 bytes; every byte belongs to a float field.
+# Positions are within +-10000 (the maps are smaller), the rotation within two turns, the
+# derived vectors within +-1, the lens within what the game sets (a field of view of 1 to
+# 179 degrees, an aspect ratio of 1/4 to 4, a scale of 0.1 to 10).
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { offset = 36, type = "f32[3]", name = "planes[left].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "planes[left].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 52, type = "f32[3]", name = "planes[right].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "planes[right].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 68, type = "f32[3]", name = "planes[top].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "planes[top].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 84, type = "f32[3]", name = "planes[bottom].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "planes[bottom].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 228, type = "f32", name = "fov", range = [1.0, 179.0], special = [40.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 236, type = "f32", name = "near", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { offset = 240, type = "f32", name = "far", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0] },
+  { offset = 248, type = "f32[3]", name = "left_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 260, type = "f32[3]", name = "top_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32[3]", name = "bottom_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 284, type = "f32[3]", name = "corner_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32[15]", name = "edge_rays", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+# A view at the origin, for the sphere whose centre is exactly its radius outside a plane
+# (a centre at the origin with a radius of 0).
+[[layout]]
+name = "ViewAtOrigin"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [0.0, 0.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { offset = 36, type = "f32[3]", name = "planes[left].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "planes[left].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 52, type = "f32[3]", name = "planes[right].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "planes[right].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 68, type = "f32[3]", name = "planes[top].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "planes[top].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 84, type = "f32[3]", name = "planes[bottom].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "planes[bottom].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 228, type = "f32", name = "fov", range = [1.0, 179.0], special = [40.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 236, type = "f32", name = "near", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { offset = 240, type = "f32", name = "far", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0] },
+  { offset = 248, type = "f32[3]", name = "left_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 260, type = "f32[3]", name = "top_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32[3]", name = "bottom_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 284, type = "f32[3]", name = "corner_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32[15]", name = "edge_rays", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+# A view whose near and far distance put the halved depth translation exactly at -32767
+# (2 * 16383.5 * 32767 / (16383.5 - 32767) / 2), the edge of the fixed-point clamp.
+[[layout]]
+name = "ViewAtDepthLimit"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { offset = 36, type = "f32[3]", name = "planes[left].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 48, type = "f32", name = "planes[left].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 52, type = "f32[3]", name = "planes[right].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 64, type = "f32", name = "planes[right].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 68, type = "f32[3]", name = "planes[top].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 80, type = "f32", name = "planes[top].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 84, type = "f32[3]", name = "planes[bottom].normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 96, type = "f32", name = "planes[bottom].distance", range = [-10000.0, 10000.0], special = [0.0, -0.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 228, type = "f32", name = "fov", range = [1.0, 179.0], special = [40.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 236, type = "f32", name = "near", range = [16383.5, 16383.5] },
+  { offset = 240, type = "f32", name = "far", range = [32767.0, 32767.0] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0] },
+  { offset = 248, type = "f32[3]", name = "left_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 260, type = "f32[3]", name = "top_normal", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 272, type = "f32[3]", name = "bottom_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 284, type = "f32[3]", name = "corner_ray", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 296, type = "f32[15]", name = "edge_rays", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+[[function]]
+original = "func_800CA1B0"
+rust = "View::refresh_left_normal"
+allow = ["func_800EFA4C", "func_800EF934", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "(-1, 0, 0) turned about y by aspect * (fov / 2), from the view's own fields. Callers: func_800CA510."
+
+[[function]]
+original = "func_800CA218"
+rust = "View::set_plane_normals"
+allow = ["func_800EFA4C", "func_800EF8BC", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF934"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "half_fov", type = "f32", range = [-180.0, 180.0], special = [0.0, 20.0, 45.0, 90.0] },
+]
+b10 = "an angle just above the smallest normal float has a subnormal product with 1/360 in the sine: the console flushes it to zero, the port's truncation panics (B-10, DEVIATIONS \u00a75, as the sine functions of bt_core::math::trig). With the values on, 94 of 510 cases differ, and none with them off. Unreachable: the callers pass half a field of view."
+notes = "The top and the left normal. Callers: func_800CA440, func_800CA558, with half the field of view."
+
+[[function]]
+original = "func_800CA2A8"
+rust = "View::set_edge_rays"
+allow = ["func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF2A0", "sqrtf"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "half_fov", type = "f32", range = [-180.0, 180.0], special = [0.0, 20.0, 45.0, 90.0] },
+]
+b10 = "as func_800CA218: the port's sine panics on an angle just above the smallest normal float, where the console flushes (B-10, DEVIATIONS \u00a75). With the values on, 84 of 510 cases differ, and none with them off. Unreachable: the callers pass half a field of view."
+notes = "The two camera-space rays. Callers: func_800CA440, func_800CA510, func_800CA558."
+
+[[function]]
+original = "func_800CA3A4"
+rust = "View::advance"
+allow = ["func_800EF4E4", "func_800EF04C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "distance", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+b10 = "the product of a distance just above the smallest normal float with a sine or cosine is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 19 of 509 cases differ, and none with them off. Unreachable: the distance is a camera distance of the game."
+notes = "Moves the position along pitch and yaw. Callers: func_800E3900 (the frame driver) and core2/1EE9AB0.c."
+
+[[function]]
+original = "func_800CA440"
+rust = "View::reset"
+allow = ["func_800EFA4C", "func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF8BC", "func_800EF934", "func_800EF2A0", "sqrtf", "func_800D93A0", "func_800D965C", "func_800D9624", "mlMtxSet", "func_80019224", "func_80019480", "func_80018C50", "func_800EEAA4"]
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "The defaults, the lens and a rebuild; the matrix stack is left reset. Callers: func_800CA334, func_800E3B88."
+
+[[function]]
+original = "func_800CA510"
+rust = "View::set_aspect"
+allow = ["func_800EFA4C", "func_800EF934", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF2A0", "sqrtf"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "aspect", type = "f32", range = [0.25, 4.0], special = [1.3333334, 1.0] },
+]
+notes = "Callers: func_80015CE8 (the viewport's ratio) and the lens update of core2/1E9E480.c."
+
+[[function]]
+original = "func_800CA558"
+rust = "View::set_fov"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EFA4C", "func_800EF8BC", "func_800EF934", "func_800EF2A0", "sqrtf"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "fov", type = "f32", range = [1.0, 179.0], special = [40.0, 0.0, 90.0, 360.0, -40.0] },
+]
+notes = "The field of view, its cotangent (infinite for 0 and 360, where the tangent is 0), the normals and the rays. Callers: the frame driver and the lens update."
+
+[[function]]
+original = "func_800CA5B8"
+rust = "View::set_position_from"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "A K&R function without parameters: the view and the vector pass through to the copy."
+
+[[function]]
+original = "func_800CA5D8"
+rust = "View::set_position_from_int"
+allow = ["func_800EE84C"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "position", type = "i32[3]", special = [0, 1, -1, 16777217, 2147483647, -2147483648] },
+]
+notes = "A K&R function without parameters. The integers are converted with rounding to nearest (16777217 is the first that rounds)."
+
+[[function]]
+original = "func_800CA5F8"
+rust = "View::set_position"
+allow = ["func_800EFA4C"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800CA628"
+rust = "View::set_position_and_rotation"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+
+[[function]]
+original = "func_800CA668"
+rust = "View::set_rotation_from"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+notes = "The second argument passes through in its register to the copy."
+
+[[function]]
+original = "func_800CA688"
+rust = "View::set_rotation"
+allow = ["func_800EFA4C"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "pitch", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+  { name = "roll", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+
+[[function]]
+original = "func_800CA6C0"
+rust = "View::set_clip_range"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "near", type = "f32", range = [-10.0, 100000.0], special = [1.0, 0.0] },
+  { name = "far", type = "f32", range = [-10.0, 1000000.0], special = [10000.0, 0.0] },
+]
+notes = "The far distance is stored times 1.0, which is the distance."
+
+[[function]]
+original = "func_800CA6D4"
+rust = "View::clip_range"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "near_out", type = "f32[1]" },
+  { name = "far_out", type = "f32[1]" },
+]
+
+[[function]]
+original = "func_800CA6E8"
+rust = "View::scale"
+returns = "f32"
+inputs = [
+  { name = "view", type = "View*" },
+]
+
+[[function]]
+original = "func_800CA6F0"
+rust = "View::set_scale"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "scale", type = "f32", range = [0.1, 10.0], special = [1.0] },
+]
+notes = "Callers: func_800CA440 and the lens update, which passes the zoom."
+
+[[function]]
+original = "func_800CA6FC"
+rust = "View::aspect"
+returns = "f32"
+inputs = [
+  { name = "view", type = "View*" },
+]
+
+[[function]]
+original = "func_800CA704"
+rust = "View::depth_of"
+returns = "f32"
+allow = ["func_800EFB24", "func_800EEAA4"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "point", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "offset", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Declared void: the dot product of the callee is left in the float result register, which func_800E3928's callers read."
+
+[[function]]
+original = "func_800CA740"
+rust = "View::forward"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "dst", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800CA768"
+rust = "View::distance_to"
+returns = "f32"
+allow = ["func_800EEAD4", "sqrtf"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "point", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "Declared int without a return: the callee's distance stays in the float result register. No caller in the game."
+
+[[function]]
+original = "func_800CA794"
+rust = "View::fov"
+returns = "f32"
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "func_800CA79C"
+rust = "View::cot_half_fov"
+returns = "f32"
+inputs = [
+  { name = "view", type = "View*" },
+]
+
+[[function]]
+original = "func_800CA7A4"
+rust = "View::camera_to_world"
+returns = "ptr"
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "The pointer to the matrix at +0x64, compared as a reference into the view."
+
+[[function]]
+original = "func_800CA7AC"
+rust = "View::world_to_camera"
+returns = "ptr"
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "The pointer to the matrix at +0xA4."
+
+[[function]]
+original = "func_800CA7B4"
+rust = "View::near"
+returns = "f32"
+inputs = [
+  { name = "view", type = "View*" },
+]
+
+[[function]]
+original = "func_800CA7BC"
+rust = "View::lens"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "fov", type = "f32[1]" },
+  { name = "aspect", type = "f32[1]" },
+  { name = "near", type = "f32[1]" },
+  { name = "far", type = "f32[1]" },
+]
+notes = "No caller in the game."
+
+[[function]]
+original = "func_800CA7E4"
+rust = "View::position"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "dst", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800CA8B4"
+rust = "View::position_and_rotation"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "rotation", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+
+[[function]]
+original = "func_800CA8F4"
+rust = "View::position_and_forward"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "forward", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800CA9D8"
+rust = "View::rotation"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "dst", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+
+[[function]]
+original = "func_800CAA00"
+rust = "View::rotation"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "pitch", type = "f32[1]" },
+  { name = "yaw", type = "f32[1]" },
+  { name = "roll", type = "f32[1]" },
+]
+notes = "The rotation as three floats."
+
+[[function]]
+original = "func_800CAA1C"
+rust = "View::yaw"
+returns = "f32"
+inputs = [
+  { name = "view", type = "View*" },
+]
+
+[[function]]
+original = "func_800CAF00"
+rust = "View::heading"
+returns = "f32"
+allow = ["func_800136D0"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "offset", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, -90.0, 270.0] },
+]
+notes = "Declared void: mlNormalizeAngle's result stays in the float result register. func_800136E4 is a label inside func_800136D0 (I13). Callers: func_800E40AC and core2/bastick.c."
+
+[[function]]
+original = "func_800CAF34"
+rust = "View::rebuild"
+allow = ["func_800D93A0", "func_800D965C", "func_800D9624", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "mlMtxSet", "func_80019224", "func_80019480", "func_80018C50", "func_800EFA4C", "func_800EEAA4"]
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "The matrices, the view direction, the planes and the rays; the matrix stack is left reset to the camera-to-world rotation. Callers: func_800CA440, func_800E3CE8, the lens update."
+
+[[function]]
+original = "func_800CA314"
+rust = "View::copy_from"
+allow = ["aligned4_memcpy"]
+inputs = [
+  { name = "dst", type = "View*" },
+  { name = "src", type = "View*" },
+]
+notes = "Copies the 0x168 bytes. Callers: the save and restore of core2/1EBCFC0.c, core2/1EE92B0.c."
+
+[[function]]
+original = "func_800CA334"
+rust = "View::new"
+returns = "ptr"
+allow = ["func_800EFA4C", "func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800EF8BC", "func_800EF934", "func_800EF2A0", "sqrtf", "func_800D93A0", "func_800D965C", "func_800D9624", "mlMtxSet", "func_80019224", "func_80019480", "func_80018C50", "func_800EEAA4"]
+notes = "heap_alloc(0x168) and func_800CA440; the block is compared as bytes, the result as the reference to it."
+
+[[function]]
+original = "func_800CA364"
+rust = "drop(View)"
+inputs = [
+  { name = "view", type = "View*" },
+]
+notes = "heap_free of the view: the free is compared. The port drops the value."
+
+[[function]]
+original = "func_800CA3F4"
+rust = "move_towards"
+allow = ["func_800EFB24", "func_800EF368", "func_800EF334", "func_800EF04C", "sqrtf"]
+inputs = [
+  { name = "target", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "position", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "distance", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+]
+b10 = "the squares of an offset with components just above the smallest normal float are subnormal (as func_800EF368 of the vector library): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 217 of 1300 cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "The first argument is the target, the second the position that moves, the third the distance as a float (declared f32[3]). Callers: func_800E4244, overlays/bs/drone/xform.c, overlays/bs/tnt.c."
+
+[[function]]
+original = "func_800CA810"
+rust = "View::position_on_grid"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-4000000.0, 4000000.0], special = [0.0, -0.0, 1.0, -1.0, 1.999, -1.999, 4294967.0, -4294967.0] },
+  { name = "out", type = "i32[3]" },
+]
+notes = "The view is read as its position only, so it is an array here. Within the i32 range of the product with 500 (2^31 / 500 = 4294967.296)."
+
+[[function]]
+original = "func_800CA810"
+rust = "View::position_on_grid"
+traps = "float_to_int"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-10000000.0, 10000000.0], special = [0.0, 4294967.5, -4294967.5, 4294968.0, 5000000.0] },
+  { name = "out", type = "i32[3]" },
+]
+notes = "Beyond the range: the console stops in the first conversion of the component, the components before it are stored."
+
+[[function]]
+original = "func_800CA934"
+rust = "View::position_on_grid_short"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-4000000.0, 4000000.0], special = [0.0, -0.0, 1.0, -1.0, 32767.5, 32768.0, -32769.0, 70000.5, 4294967.0] },
+  { name = "out", type = "i16[3]" },
+]
+notes = "As func_800CA810, stored as s16: the low 16 bits of the whole units."
+
+[[function]]
+original = "func_800CA934"
+rust = "View::position_on_grid_short"
+traps = "float_to_int"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-10000000.0, 10000000.0], special = [0.0, 4294967.5, -4294967.5, 5000000.0] },
+  { name = "out", type = "i16[3]" },
+]
+notes = "Beyond the range of the conversion."
+
+[[function]]
+original = "func_800CAA24"
+rust = "View::box_is_visible"
+returns = "i32"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "min", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "max", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 2 of 600 cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "The second argument is taken where a normal's component is not negative, the third otherwise. Callers: func_800E3D0C, func_800E3DC0, core2/1E95F80.c."
+
+[[function]]
+original = "func_800CAB70"
+rust = "View::short_box_is_visible"
+returns = "i32"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "min", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+  { name = "max", type = "i16[3]", special = [0, 1, -1, 32767, -32768] },
+]
+notes = "Callers: func_800E3DC0."
+
+[[function]]
+original = "func_800CACEC"
+rust = "View::sphere_is_visible"
+returns = "i32"
+allow = ["func_800EEAA4"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "center", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [-100.0, 20000.0], special = [0.0, 1.0] },
+]
+notes = "Callers: func_800E3E8C, core2/1EED8E0.c, overlays/ch/light/fader.c."
+
+[[function]]
+original = "func_800CACEC"
+rust = "View::sphere_is_visible"
+returns = "i32"
+allow = ["func_800EEAA4"]
+inputs = [
+  { name = "view", type = "ViewAtOrigin*" },
+  { name = "center", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, -0.0] },
+  { name = "radius", type = "f32", range = [0.0, 0.0], special = [0.0] },
+]
+b10 = "the product of a centre component just above the smallest normal float with a normal component below 1 is subnormal, so the distance is 0 on the console and not on the PC: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 3 of 508 cases differ, and none with them off. Unreachable: the centre is a position on the map."
+notes = "The limit of the comparison: with the view at the origin, a centre at the origin and a radius of 0, the centre is exactly the radius outside every plane and the sphere is culled (found by the mutation check: the comparison is 'radius <= distance')."
+
+[[function]]
+original = "func_800CAD9C"
+rust = "View::point_is_visible"
+returns = "i32"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 24 of 1500 cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "Callers: func_800E3EFC."
+
+[[function]]
+original = "func_800CAEA4"
+rust = "View::point_is_below_top_plane"
+returns = "i32"
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "x", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "y", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "z", type = "f32", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+b10 = "a product of a coordinate just above the smallest normal float with a plane's coefficient below 1 is subnormal: the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS \u00a75). With the values on, 40 of 1500 cases differ, and none with them off. Unreachable: the coordinates are positions on the map."
+notes = "The third plane only. Callers: func_800E3F8C."
+
+[[function]]
+original = "func_800CB0E8"
+rust = "View::edge_ray"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "dst", type = "f32[3]", range = [-10000.0, 10000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+]
+notes = "The one caller (core2/1EED8E0.c func_8011413C) passes its own index minus one, 0 to 4; a larger index reads past the rays (the scale, then the next block), where the port panics."
+
+[[function]]
+original = "func_800CB124"
+rust = "View::perspective"
+returns = "u16"
+allow = ["func_800F274C"]
+inputs = [
+  { name = "view", type = "View*" },
+  { name = "matrix", type = "Matrix4F*" },
+]
+notes = "The near and far distance of the layout reach both clamps, the fixed-point limit (a near distance beyond about 1760 with a far distance 100 more) and the sum of at most 2 that returns 0xFFFF cannot occur after the clamps (1 + 101). Callers: func_800E44FC."
+
+[[function]]
+original = "func_800CB124"
+rust = "View::perspective"
+returns = "u16"
+allow = ["func_800F274C"]
+inputs = [
+  { name = "view", type = "ViewAtDepthLimit*" },
+  { name = "matrix", type = "Matrix4F*" },
+]
+notes = "The edge of the fixed-point clamp: the halved depth translation is exactly -32767, which the strict comparison does not clamp. At this pair the clamp would recompute the same near distance, so the entry shows the edge is harmless rather than telling the two comparisons apart."

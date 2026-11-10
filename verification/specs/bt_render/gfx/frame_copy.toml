@@ -1,0 +1,36 @@
+# Harness specification for bt_render::gfx::frame_copy
+# (docs/VERIFICATION.md §4): func_800C0BC0 of core2/1E99980.c, the copy of a
+# frame image into another through texture tiles. The rest of that TU is the
+# dialog front end and the pause menu's glue (bt_game).
+#
+# No state. The destination and the source are images of the platform (the
+# callers pass the frame buffer and the depth image): fixed addresses in the
+# heap part of RDRAM, outside the build's sections, compared as the words
+# the original makes of them (their physical addresses) [A]. The frame
+# buffer that is bound at the end comes from the stub of func_80014F00
+# (bt_platform). osVirtualToPhysical runs for real. The lists D_8011A7E0 and
+# D_8011A840 are data of the build; their addresses are compared as symbols.
+#
+# The list is always 804 commands: two at each end and ten per tile, 80
+# tiles. Nothing but the two addresses varies, so 20 cases.
+
+module = "bt_render::gfx::frame_copy"
+tu = "core2/1E99980.c"
+verification = "command_list"
+callees = "tu"
+cases = 20
+
+
+[[function]]
+original = "func_800C0BC0"
+rust = "copy_frame_image"
+allow = ["osVirtualToPhysical"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x1A00 },
+  { name = "destination", type = "u32", range = [2150629376.0, 2150629376.0], special = [2150891520] },
+  { name = "source", type = "u32", range = [2151153664.0, 2151153664.0], special = [2150629376] },
+]
+stubs = [
+  { callee = "func_80014F00", returns = "u32", value = 0x80340000 },
+]
+notes = "The call of the set-up list, the destination as the colour image, 80 tiles (seven commands to load one and three to draw it), the call of the end list, the frame buffer as the colour image."

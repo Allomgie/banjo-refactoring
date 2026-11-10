@@ -1,8 +1,9 @@
 //! The set-up of a frame's display list: the scissor, the colour and depth
 //! image, the clears, the face culling, and the end of the list.
 //!
-//! Ported from `core2/1EC1380.c` (decomp `dd255b2`): 16 of its 17
-//! functions. The callers are the frame driver (`core2/1E80A70.c`), the
+//! Ported from `core2/1EC1380.c` (decomp `dd255b2`), all 17 functions, and
+//! `func_80014DD4` of `core1/1E2B840.c`, the one function of the scheduler's
+//! file that writes a list. The callers are the frame driver (`core2/1E80A70.c`), the
 //! off-screen target (`core2/1EC1990.c`) and a few overlays that draw
 //! into a target of their own.
 //!
@@ -50,6 +51,7 @@
 //! | `func_800E7E70` | [`FrameState::begin_frame`] |
 //! | `func_800E7EC0` | [`FrameState::sync_and_apply_frame_scissor`] |
 //! | `func_800E7EF4` | [`end_frame`] |
+//! | `func_800E7F40`, `func_80014DD4` | [`end_list`] |
 //! | `func_800E7F60` | [`FrameState::reset_scissor`] |
 //! | `func_800E7FB0` | [`FrameState::set_frame_scissor`] |
 //! | `func_800E7FCC` | [`FrameState::active_scissor`](method@FrameState::active_scissor) |
@@ -63,12 +65,7 @@
 //! | `D_8012D5E0` | [`FrameState::face_culling`] |
 //! | `D_80127750`, `D_80127752` (of `core2/1E82660.c`) | [`FrameEnvironment::target_size`] |
 //!
-//! # Deferred
-//!
-//! `func_800E7F40` only calls `func_80014DD4` of `core1/1E2B840.c` (a
-//! pipe sync and the end of the list), which belongs to this module and is
-//! not ported yet. The two become one function then
-//! (`mapping/deferred.toml`).
+//! Nothing is deferred.
 //!
 //! # Equivalence decisions
 //!
@@ -98,14 +95,17 @@
 //!   the rectangle.
 //! - **`func_800E8078`** is called with a second argument by
 //!   `core2/1EBB4F0.c` that the function does not take.
+//! - **`func_800E7F40`** only calls `func_80014DD4` with its cursor; the
+//!   two are one function (porting guide §6.7).
 //! - **`face_culling`** (`D_8012D5E0`) is written by
 //!   [`FrameState::set_face_culling`] and read by nothing in the game
 //!   (decomp `dd255b2`); it is kept because it is state the original has.
 //!
 //! # Functions without a caller
 //!
-//! None of the ported ones: `func_800E7A90`, `func_800E7B88`,
-//! `func_800E7BC8` and `func_800E7DAC` are called inside the file only.
+//! [`end_list`] as `func_800E7F40`; as `func_80014DD4` its one caller is
+//! `func_800E7F40`. `func_800E7A90`, `func_800E7B88`, `func_800E7BC8` and
+//! `func_800E7DAC` are called inside the file only.
 
 use super::display_list::{
     Address, Command, DisplayList, GeometryMode, ImageFormat, ImageHandle, PixelSize, ScissorMode,
@@ -416,6 +416,16 @@ pub fn end_frame(list: &mut DisplayList, env: &mut impl FrameEnvironment) {
     env.reset_render_target();
 }
 
+/// Ends a list that is not the frame's: a pipe sync and the end command.
+///
+/// No caller in the game (decomp `dd255b2`).
+#[doc(alias = "func_800E7F40")]
+#[doc(alias = "func_80014DD4")]
+pub fn end_list(list: &mut DisplayList) {
+    list.push(Command::PipeSync);
+    list.push(Command::EndList);
+}
+
 /// Calls the list of the face-culling segment, which sets the culling that
 /// [`FrameState::set_face_culling`] last selected.
 #[doc(alias = "func_800E8078")]
@@ -699,6 +709,13 @@ mod tests {
             env.asked,
             ["depth", "paused", "depth", "paused", "color", "reset"]
         );
+    }
+
+    #[test]
+    fn a_list_ends_with_a_pipe_sync_and_the_end_command() {
+        let mut list = DisplayList::new();
+        end_list(&mut list);
+        assert_eq!(list.commands(), [Command::PipeSync, Command::EndList]);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Harness specification for bt_render::gfx::frame (docs/VERIFICATION.md §4):
-# the frame set-up of core2/1EC1380.c, 16 of its 17 functions. func_800E7F40
-# is deferred (mapping/deferred.toml): it only calls func_80014DD4, which is
-# not ported yet.
+# the frame set-up of core2/1EC1380.c, all 17 functions. func_800E7F40 only
+# calls func_80014DD4 of core1/1E2B840.c, which runs for real; the two are
+# one function of the port (end_list.toml has func_80014DD4 itself).
 #
 # State:
 # - D_8012D5D0, the frame scissor and the active scissor, eight s16. Any
@@ -310,6 +310,15 @@ stubs = [
   { callee = "func_800A9800" },
 ]
 notes = "A full sync, the end of the list, and the reset of the render target (a stub: the target's size is not changed here)."
+
+[[function]]
+original = "func_800E7F40"
+rust = "end_list"
+allow = ["func_80014DD4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "A pipe sync and the end of the list, written by func_80014DD4. No caller in the game."
 
 [[function]]
 original = "func_800E7F60"
