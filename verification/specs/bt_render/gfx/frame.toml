@@ -1,0 +1,354 @@
+# Harness specification for bt_render::gfx::frame (docs/VERIFICATION.md §4):
+# the frame set-up of core2/1EC1380.c, 16 of its 17 functions. func_800E7F40
+# is deferred (mapping/deferred.toml): it only calls func_80014DD4, which is
+# not ported yet.
+#
+# State:
+# - D_8012D5D0, the frame scissor and the active scissor, eight s16. Any
+#   values here; frame_filter.toml runs the scissor functions again with
+#   values that often repeat, for the paths that write nothing.
+# - D_8012D5E0, the geometry mode func_800E7FF8 last set. No function reads
+#   it.
+# - D_80127750 and D_80127752, the width and height of the render target, of
+#   core2/1E82660.c (a later unit of the module). The game holds 304 by 228
+#   or 160 by 128 there; any s16 here, because the functions only pass them
+#   on.
+#
+# Stubs (R-7.4). Each takes no argument, so the log shows which were called
+# and in which order:
+# - func_8001A0A8, the depth image (bt_platform::gfx_backend). A fixed
+#   address in the heap part of RDRAM, outside the build's sections, or NULL
+#   in the entries that say so. The original writes its physical address into
+#   the command; nothing of the case or the build lies there, so the word is
+#   compared as it is [A].
+# - func_800A989C, the colour image of the render target, and func_800A9800,
+#   its reset (core2/1E82660.c, not ported yet). The image is another fixed
+#   address of that kind.
+# - func_800A8184, the game's mode (bt_game): 4 is the paused mode, which
+#   random values almost never are, so the functions that ask have an entry
+#   with 4 and one with a random mode.
+# - func_800EA358, whether the world is drawn (bt_game): 0 or 1.
+#
+# Callees outside the TU that run for real: the fill helpers of
+# core2/1E95650.c (func_800BC474, func_800BC580, func_800BC5B0, ported in
+# bt_render::gfx::fill) and osVirtualToPhysical.
+#
+# The lists D_80123340, D_80123418, D_80123428 and D_8011A730 are data of the
+# build; their addresses are compared as symbols.
+
+module = "bt_render::gfx::frame"
+tu = "core2/1EC1380.c"
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor", special = [0, 1, -1, 304, 228, 32767, -32768] },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor", special = [0, 1, -1, 304, 228, 32767, -32768] },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+[[state]]
+name = "face_culling"
+global = "D_8012D5E0"
+type = "u32"
+special = [0, 0x200, 0x400]
+
+[[state]]
+name = "target_width"
+global = "D_80127750"
+type = "i16"
+special = [304, 160, 0, 1, -1, 4096, 4097, 32767, -32768]
+
+[[state]]
+name = "target_height"
+global = "D_80127752"
+type = "i16"
+special = [228, 128, 0, 1, -1, 1024, 1025, 32767, -32768]
+
+[[function]]
+original = "func_800E7A90"
+rust = "FrameState::set_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", range = [-65536.0, 65535.0], special = [0, 1, -1, 304, 1023, 1024, 32767, -32768, 32768, 65536] },
+  { name = "y", type = "i32", range = [-65536.0, 65535.0], special = [0, -1, 228, 32768] },
+  { name = "width", type = "i32", range = [-65536.0, 65535.0], special = [0, 304, -1, 65536] },
+  { name = "height", type = "i32", range = [-65536.0, 65535.0], special = [0, 228, -32768] },
+]
+notes = "The callers (all in the TU) pass s16 values; the range goes one bit past them, where the stored fields are truncated and a repeated scissor is written again. The edges are exact as floats here."
+
+[[function]]
+original = "func_800E7A90"
+rust = "FrameState::set_scissor"
+traps = "float_to_int"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", special = [0, 536870911, 536870912, -536870912, -536870913, 2147483647, -2147483648] },
+  { name = "y", type = "i32", special = [0, 536870880, 536870912, -536870912, -536870913] },
+  { name = "width", type = "i32", special = [0, 1, -1, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, -1] },
+]
+notes = "Any 32-bit values, which no caller passes: an edge of 2^29 pixels or more is past the i32 range once multiplied by 4.0, and the console stops in the conversion; x + width wraps."
+
+[[function]]
+original = "func_800E7B88"
+rust = "FrameState::load_base_state"
+allow = ["osVirtualToPhysical"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The call of D_80123340, G_CULL_BACK and the base of segment 7 at D_80123418."
+
+[[function]]
+original = "func_800E7BC8"
+rust = "set_depth_image"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+]
+notes = "No depth image: nothing is written, and the game's mode is not asked."
+
+[[function]]
+original = "func_800E7BC8"
+rust = "set_depth_image"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = 4 },
+]
+notes = "Paused: nothing is written."
+
+[[function]]
+original = "func_800E7BC8"
+rust = "set_depth_image"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+]
+notes = "Any other mode: the depth image is set."
+
+[[function]]
+original = "func_800E7C28"
+rust = "FrameState::clear_depth_image"
+allow = ["func_800BC5B0"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+]
+notes = "No depth image: nothing is written and nothing else is asked."
+
+[[function]]
+original = "func_800E7C28"
+rust = "FrameState::clear_depth_image"
+allow = ["func_800BC5B0"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = 4 },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+]
+notes = "Paused: the clear runs only if the world is drawn."
+
+[[function]]
+original = "func_800E7C28"
+rust = "FrameState::clear_depth_image"
+allow = ["func_800BC5B0"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+]
+notes = "Any other mode: the clear runs, and the world is not asked about. The depth image as the colour image, the scissor of the whole target if it is not the active one, and the fill."
+
+[[function]]
+original = "func_800E7CF4"
+rust = "set_color_image"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "The colour image of the render target, 16-bit RGBA, with the target's width."
+
+[[function]]
+original = "func_800E7D4C"
+rust = "FrameState::clear_color_image"
+allow = ["func_800BC580", "func_800BC474"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The scissor of the whole target if it is not the active one, and the black fill."
+
+[[function]]
+original = "func_800E7DAC"
+rust = "FrameState::apply_frame_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The frame scissor becomes the active one."
+
+[[function]]
+original = "func_800E7DE4"
+rust = "clear_depth_rectangle"
+allow = ["func_800BC5B0"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", special = [0, -1, 304, 1023, 1024] },
+  { name = "y", type = "i32", special = [0, -1, 228] },
+  { name = "width", type = "i32", special = [0, 1, 304, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, 228] },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0 },
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "No depth image: nothing is written, and the colour image is not asked for."
+
+[[function]]
+original = "func_800E7DE4"
+rust = "clear_depth_rectangle"
+allow = ["func_800BC5B0"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", special = [0, -1, 304, 1023, 1024] },
+  { name = "y", type = "i32", special = [0, -1, 228] },
+  { name = "width", type = "i32", special = [0, 1, 304, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, 228] },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "The depth image as the colour image, the fill of the rectangle (any 32-bit corner and size: the fill has no float), and the colour image again. Five commands."
+
+[[function]]
+original = "func_800E7E70"
+rust = "FrameState::begin_frame"
+allow = ["osVirtualToPhysical", "func_800BC5B0", "func_800BC580", "func_800BC474"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x100 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "No depth image: the base state, the colour image and its clear, the frame scissor."
+
+[[function]]
+original = "func_800E7E70"
+rust = "FrameState::begin_frame"
+allow = ["osVirtualToPhysical", "func_800BC5B0", "func_800BC580", "func_800BC474"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x100 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = 4 },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "Paused: no depth image is set, and it is cleared only if the world is drawn."
+
+[[function]]
+original = "func_800E7E70"
+rust = "FrameState::begin_frame"
+allow = ["osVirtualToPhysical", "func_800BC5B0", "func_800BC580", "func_800BC474"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x100 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "Any other mode: the whole set-up, up to 15 commands."
+
+[[function]]
+original = "func_800E7EC0"
+rust = "FrameState::sync_and_apply_frame_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "A pipe sync, then the frame scissor if it is not the active one."
+
+[[function]]
+original = "func_800E7EF4"
+rust = "end_frame"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_800A9800" },
+]
+notes = "A full sync, the end of the list, and the reset of the render target (a stub: the target's size is not changed here)."
+
+[[function]]
+original = "func_800E7F60"
+rust = "FrameState::reset_scissor"
+notes = "The active scissor becomes four zeros, the frame scissor the whole target."
+
+[[function]]
+original = "func_800E7FB0"
+rust = "FrameState::set_frame_scissor"
+inputs = [
+  { name = "x", type = "i32", special = [0, -1, 32767, 32768, 65536, -32769] },
+  { name = "y", type = "i32", special = [0, 228] },
+  { name = "width", type = "i32", special = [304, 65535] },
+  { name = "height", type = "i32", special = [228, -2147483648] },
+]
+notes = "Stores the low 16 bits of each value; the one caller (func_800A8B24 of core2/1E80A70.c) passes the edges of a viewport."
+
+[[function]]
+original = "func_800E7FCC"
+rust = "FrameState::active_scissor"
+inputs = [
+  { name = "out", type = "i32[4]" },
+]
+notes = "The four fields of the active scissor, sign-extended."
+
+[[function]]
+original = "func_800E7FF8"
+rust = "FrameState::set_face_culling"
+allow = ["osVirtualToPhysical"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "geometry_mode", type = "u32", special = [0x400, 0x200, 0x600, 0, 0x401, 0x80000400, 0xFFFFFFFF] },
+]
+notes = "The callers pass G_CULL_FRONT and G_CULL_BACK; any word here. The base of segment 7 is D_80123418 for exactly G_CULL_BACK and D_80123428 for every other word."
+
+[[function]]
+original = "func_800E8078"
+rust = "restore_face_culling"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "A call of the list at the start of segment 7, a segmented address that stays the word it is."

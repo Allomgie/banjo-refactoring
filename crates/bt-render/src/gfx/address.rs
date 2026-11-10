@@ -1,0 +1,182 @@
+//! What a display-list command points to.
+//!
+//! The original writes an address into the second word of a command: a
+//! `KSEG0` pointer turned into a physical address, or a segmented address.
+//! The port never sees an address. A command holds an [`Address`], which
+//! says *what* the data is: a buffer of the frame, data of the build by
+//! name, an image of the platform, or a place in an RSP segment.
+//!
+//! Later units add what they point to in the same way: a new
+//! [`StaticData`] name for a list or table of the build, a new
+//! [`FrameBuffer`] for a per-frame arena, or a new variant of [`Address`]
+//! for a new kind of data (an asset's vertices, for example), together with
+//! its arm in the adapter helper of the oracle tests
+//! (`port_tests::display_list`).
+
+/// The data a command refers to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Address {
+    /// A place in one of the buffers the game fills every frame.
+    Frame {
+        /// Which buffer.
+        buffer: FrameBuffer,
+        /// The offset from the buffer's start in bytes of the original's
+        /// layout (8 per command, 64 per matrix, 16 per vertex).
+        offset: u32,
+    },
+    /// Initialised data of the build (ROM content, R-1.10), by name. Its
+    /// contents are read from the ROM at run time and never enter the
+    /// repository.
+    Static(StaticData),
+    /// An image of the platform that the RDP draws into or reads.
+    Image(ImageHandle),
+    /// An address relative to an RSP segment, as the game's data holds it.
+    Segmented(SegmentAddress),
+}
+
+/// The buffers the game fills every frame (the three arenas that
+/// `func_8001A4B8` of `core1/1E31B40.c` hands out).
+///
+/// No function of the first unit points into them; the variants are here so
+/// that [`Address`] and the adapter helper have their final shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameBuffer {
+    /// The display list itself (a branch or a call into the frame's list).
+    DisplayList,
+    /// The pool of fixed-point matrices.
+    Matrices,
+    /// The pool of vertices.
+    Vertices,
+}
+
+/// The static display lists and tables of the build that commands point
+/// to. Each is initialised data of the original (ROM content): the port
+/// names it, the platform holds its contents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StaticData {
+    /// The list the render-state cache calls when a block of cached
+    /// drawing begins (`core2/1EC0F10.c`).
+    #[doc(alias = "D_80123310")]
+    RenderStateBase,
+    /// The list that sets up the RSP and RDP state of a frame
+    /// (`core2/1EC1380.c`).
+    #[doc(alias = "D_80123340")]
+    FrameSetup,
+    /// The list that turns back-face culling on; the base of the
+    /// face-culling segment while back faces are culled
+    /// (`core2/1EC1380.c`).
+    #[doc(alias = "D_80123418")]
+    BackFaceCulling,
+    /// The list that turns front-face culling on; the base of the
+    /// face-culling segment otherwise (`core2/1EC1380.c`).
+    #[doc(alias = "D_80123428")]
+    FrontFaceCulling,
+    /// The list that puts the RDP into fill mode for the fill-rectangle
+    /// helpers (`core2/1E95650.c`).
+    #[doc(alias = "D_8011A730")]
+    FillRectangleSetup,
+}
+
+/// The platform's name for an image in memory: the frame buffer, the depth
+/// buffer or an off-screen colour buffer. The original passes the image's
+/// address; the port passes this handle on without looking at it, and the
+/// platform gives it its meaning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ImageHandle(pub u32);
+
+/// One of the 16 segments of the RSP's segment table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Segment(u8);
+
+impl Segment {
+    /// The number of segments.
+    pub const COUNT: u8 = 16;
+
+    /// The segment whose base is the list that sets the current face
+    /// culling (the original's `RSP_SEGMENT_FACE_CULLING`).
+    pub const FACE_CULLING: Segment = Segment(7);
+
+    /// The segment with this number.
+    ///
+    /// # Panics
+    ///
+    /// If `number` is 16 or more: the segment table has 16 entries.
+    pub const fn new(number: u8) -> Segment {
+        assert!(number < Segment::COUNT, "the RSP has 16 segments");
+        Segment(number)
+    }
+
+    /// The segment's number, 0 to 15.
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+}
+
+/// An address inside a segment: the segment and the offset from its base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SegmentAddress {
+    /// The segment.
+    pub segment: Segment,
+    /// The offset from the segment's base in bytes (24 bits).
+    pub offset: u32,
+}
+
+impl SegmentAddress {
+    /// The largest offset a segmented address holds.
+    pub const MAX_OFFSET: u32 = 0x00FF_FFFF;
+
+    /// The address `offset` bytes into `segment`.
+    ///
+    /// # Panics
+    ///
+    /// If `offset` does not fit into 24 bits.
+    pub const fn new(segment: Segment, offset: u32) -> SegmentAddress {
+        assert!(
+            offset <= SegmentAddress::MAX_OFFSET,
+            "the offset of a segmented address has 24 bits"
+        );
+        SegmentAddress { segment, offset }
+    }
+
+    /// The start of `segment`.
+    pub const fn start_of(segment: Segment) -> SegmentAddress {
+        SegmentAddress::new(segment, 0)
+    }
+
+    /// The address as the word the game's data and commands hold: the
+    /// segment number in the top byte, the offset below it.
+    pub const fn word(self) -> u32 {
+        ((self.segment.number() as u32) << 24) | self.offset
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_segmented_address_has_its_segment_in_the_top_byte() {
+        assert_eq!(
+            SegmentAddress::start_of(Segment::FACE_CULLING).word(),
+            0x0700_0000
+        );
+        assert_eq!(
+            SegmentAddress::new(Segment::new(15), 0x00FF_FFFF).word(),
+            0x0FFF_FFFF
+        );
+        assert_eq!(SegmentAddress::new(Segment::new(0), 8).word(), 8);
+        assert_eq!(Segment::new(3).number(), 3);
+    }
+
+    #[test]
+    #[should_panic(expected = "16 segments")]
+    fn there_is_no_segment_16() {
+        let _ = Segment::new(16);
+    }
+
+    #[test]
+    #[should_panic(expected = "24 bits")]
+    fn an_offset_of_25_bits_is_refused() {
+        let _ = SegmentAddress::new(Segment::new(1), 0x0100_0000);
+    }
+}

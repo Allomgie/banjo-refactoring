@@ -3379,11 +3379,10 @@ summary = "Particle emitter drawing (model particles via model renderer, sprite 
 confidence = "high"
 evidence = "func_800BBD60/func_800BBFDC iterate the particle range [0x8C,0x90) of the emitter (same layout as 1E93440.c) adding emitter origin, calling func_800DE448 (model draw, 1EB5E70.c) or func_800E28A4/func_800E2720 (sprite draw, 1EBB4F0.c) with alpha = color[3] * particle alpha. func_800BC358 is called from core2/1E8DFA0.c draw loops with pass flag 4/0; func_800BC3F0 called from 1E7BFA0.c to defrag an emitter pointer. Fill helpers: gDPSetFillColor + gDPFillRectangle; callers in core2/1EC1380.c: func_800E7C28/func_800E7DE4 set color image to the depth buffer then call func_800BC5B0 (z clear), func_800E7D4C calls func_800BC580 (clear to black)."
 merge_with = ["core2/1E93440.c", "core2/1E8DFA0.c", "core2/1EC1380.c"]
-rust_notes = "Particle draw: render pass flag (bit 0x4 of emitter flags) -> enum RenderPass. Fill-rect helpers: depth-buffer clear via a framebuffer-as-color-image trick is N64-specific and becomes an explicit clear_depth() on the backend; clear-to-black -> clear_color(). Address arithmetic with 0x80000000 disappears."
-open_questions = "func_800BBED8 pulse: exact meaning of period/phase/amplitude fields at offsets 0x5C.. (likely 'scale wobble') is inferred from math only."
-status = "planned"
+rust_notes = "The fill-rectangle helpers (func_800BC410, func_800BC474, func_800BC580, func_800BC5B0) are ported as bt_render::gfx::fill and compared against the original in the runner without a mismatch (reports/porting/bt_render/gfx.md): one private function writes the three commands (the call of D_8011A730 = StaticData::FillRectangleSetup, the fill colour, the rectangle), and the depth fill differs only in its FillColor (DepthPixel::FARTHEST, the word 0xFFFCFFFC). The colour of func_800BC474 is an Rgb8 (GPACK_RGBA5551 reads the low byte of each argument). func_800BC410 has no caller. The depth clear by a fill is kept as commands; phase 2 can map it to a clear of the backend. Particle draw (not ported yet): render pass flag (bit 0x4 of emitter flags) -> enum RenderPass."
+open_questions = "func_800BBED8 pulse: exact meaning of period/phase/amplitude fields at offsets 0x5C.. (likely 'scale wobble') is inferred from math only. Fill rectangles: the edges are clamped to 0 from below only and wrap at 1024 (DEVIATIONS section 1); whether the rectangle that overlays/ch/jiggy/gamenew.c passes through func_800E7DE4 can reach past the screen is not traced."
+status = "in_progress"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::particles"
@@ -4842,11 +4841,10 @@ summary = "Render-state cache (D_8012D580) for 2D/translucent drawing. It rememb
 confidence = "high"
 evidence = "The in-file comments and the struct field names (prim_color, texture_lut, cycle_type, filtering_mode, texture_persp, combiner, needs_pipesync). GBI macros: gDPSetCombineLERP, gDPSetCycleType, gDPSetRenderMode (G_RM_XLU_SURF / G_RM_PASS), gDPSetPrimColor, gDPSetTextureFilter, gDPSetTextureLUT, gDPSetTexturePersp, gDPPipeSync. Its only caller is core2/1E8F430.c, which uses all setters (probably the text/font printer, which also uses the sprite renderer and strlen)."
 merge_with = []
-rust_notes = "A small struct with Option<State> fields; the comparison-before-emit becomes part of the draw-list builder. Pipesync tracking is N64 RDP-specific and can disappear or move into the backend (bt_platform::gfx_backend). The combiner presets become an enum. The unk25 flag marks 'inside a begin/end block'."
-open_questions = "Whether 1E8F430 is the font/print module. If it is, this cache could be private to bt_render::sprite text drawing."
-status = "planned"
+rust_notes = "Ported as bt_render::gfx::render_state::RenderStateCache (all 12 functions), compared against the original in the runner without a mismatch (reports/porting/bt_render/gfx.md). The global D_8012D580 is the owned cache; the setters are methods that append typed commands to a DisplayList (bt_render::gfx::display_list). The settings are typed: Option<Combiner> (the three presets), Option<CycleType>, Option<TextureFilter>, Option<Rgba8> (None is the -1 the reset writes), TextureLut and a bool for the texture perspective. The redundant-change filter and the lazy pipe sync are kept as they are (phase 2 decides whether the backend still wants the sync). func_800E7A2C is the reset under a second name. The base list D_80123310 is StaticData::RenderStateBase: ROM content, named, never copied. unk25 is block_open (set by begin, cleared by end, read by nothing)."
+open_questions = "Whether 1E8F430 is the font/print module; if it is, this cache could become private to the text drawing. The setters take typed values, so a word that is no value of gbi.h (which no caller passes) has no counterpart. block_open (unk25) has no reader in the game: keep or drop is the author's call."
+status = "ported"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::gfx"
@@ -4864,11 +4862,10 @@ summary = "Per-frame framebuffer setup. It tracks the scissor (frame scissor plu
 confidence = "high"
 evidence = "In-file comments (apply_frame_scissor, end_frame_displaylist, reset_scissor, set_face_culling_mode). gDPSetScissor, gDPSetDepthImage, gDPSetColorImage (RGBA16, width D_80127750), gDPFullSync, gSPEndDisplayList, gSPSegment(RSP_SEGMENT_FACE_CULLING, D_80123418/D_80123428). func_800E7C28 clears the depth buffer by drawing into it as a color image with func_800BC5B0, skipped when func_800A8184()==4 unless func_800EA358() is set. Callers: 1E80A70 (the main frame driver: func_800E7E70, func_800E7EC0, func_800E7EF4, func_800E7FB0), 1E82660 (framebuffer dims), 1EBB4F0 (func_800E8078), 1EC1990."
 merge_with = ["core2/1EC1990.c"]
-rust_notes = "Global ScissorState -> a field of the frame/draw context. Clearing the z-buffer by rendering into it as a color image is an N64 trick: the backend gets a 'clear depth/color' command instead. Framebuffer and depth-buffer addresses (func_8001A0A8, func_800A989C) become render-target handles. func_800E7EF4 also calls func_800A9800, which resets the render-target size to the default 304x228."
-open_questions = "Which game mode func_800A8184()==4 is (it skips the depth image/clear)."
-status = "planned"
+rust_notes = "Ported as bt_render::gfx::frame (16 of 17 functions), compared against the original in the runner without a mismatch (reports/porting/bt_render/gfx.md). The globals D_8012D5D0 (frame scissor and active scissor) and D_8012D5E0 (the geometry mode last set, read by nothing) are the owned FrameState. What the functions ask of code that is not ported or lies above the crate goes through the trait FrameEnvironment: the render target's size, colour image and reset (D_80127750, D_80127752, func_800A989C, func_800A9800 of core2/1E82660.c, a later unit of bt_render::gfx, whose type should implement or replace the trait), the depth image (func_8001A0A8, bt_platform::gfx_backend), whether the game is paused (func_800A8184() == 4) and whether the world is drawn (func_800EA358). Images are ImageHandle values of the platform, static lists are StaticData names (D_80123340 FrameSetup, D_80123418 BackFaceCulling, D_80123428 FrontFaceCulling). The depth clear through the colour image is kept as the original's commands; phase 2 can turn it into a clear of the backend. func_800E7F40 is deferred (it only calls func_80014DD4)."
+open_questions = "func_800A8184() == 4 is the paused mode (core2/1E80A70.c: 2 loading, 3 playing, 4 paused, 5 special sequence); the port asks FrameEnvironment::game_is_paused. face_culling (D_8012D5E0) has no reader in the game: keep or drop is the author's call. When core2/1E82660.c is ported, FrameEnvironment loses its three render-target methods."
+status = "in_progress"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::gfx"

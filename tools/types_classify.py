@@ -244,14 +244,18 @@ def validate(checkout, entries):
     problems += [f"reserved Rust name: {n}" for n in names if n in RESERVED]
     problems += [f"header type without a catalogue entry: {e['file']}:{e['name']}"
                  for e in entries if e["cls"] == "header"]
-    known = set()
+    # A type lives in a mapped module, a parent of one, or a file a mapped module
+    # is split into (the rule of check_mapping.py tree).
+    known, mapped = set(), set()
     for name in ("core.toml", "overlays.toml"):
         for tu in tomllib.loads((ROOT / "mapping" / name).read_text(encoding="utf-8"))["tu"]:
             for t in tu["target"]:
                 parts = t["module"].split("::")
+                mapped.add(t["module"])
                 known.update("::".join(parts[:i]) for i in range(1, len(parts) + 1))
     problems += [f"{t['name']}: module {t['module']} is not in the mapping"
-                 for t in cat.get("type", []) + cat.get("enum", []) if t["module"] not in known]
+                 for t in cat.get("type", []) + cat.get("enum", [])
+                 if t["module"] not in known and t["module"].rsplit("::", 1)[0] not in mapped]
     return problems
 
 

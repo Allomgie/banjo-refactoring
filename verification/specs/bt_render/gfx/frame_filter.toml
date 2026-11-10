@@ -1,0 +1,126 @@
+# Harness specification for bt_render::gfx::frame (docs/VERIFICATION.md §4),
+# second part: the scissor functions of core2/1EC1380.c with rectangles that
+# often repeat.
+#
+# func_800E7A90 writes a scissor only if it differs from the active one.
+# With any values (frame.toml) it almost always differs. Here every value of
+# the two scissors, of the target's size and of the inputs is 0 or 1, so
+# that a rectangle is the active one in one case of 16, and the functions
+# that set the scissor of the whole target (0, 0, width, height) find it
+# active in one case of 16 as well. The stubs and the callees are those of
+# frame.toml.
+
+module = "bt_render::gfx::frame"
+tu = "core2/1EC1380.c"
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor", range = [0.0, 1.0] },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor", range = [0.0, 1.0] },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+[[state]]
+name = "face_culling"
+global = "D_8012D5E0"
+type = "u32"
+special = [0, 0x200, 0x400]
+
+[[state]]
+name = "target_width"
+global = "D_80127750"
+type = "i16"
+range = [0.0, 1.0]
+
+[[state]]
+name = "target_height"
+global = "D_80127752"
+type = "i16"
+range = [0.0, 1.0]
+
+[[function]]
+original = "func_800E7A90"
+rust = "FrameState::set_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", range = [0.0, 1.0] },
+  { name = "y", type = "i32", range = [0.0, 1.0] },
+  { name = "width", type = "i32", range = [0.0, 1.0] },
+  { name = "height", type = "i32", range = [0.0, 1.0] },
+]
+notes = "The active scissor again in one case of 16: nothing is written and nothing stored."
+
+[[function]]
+original = "func_800E7A90"
+rust = "FrameState::set_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", range = [0.0, 1.0], special = [0, 1, 65536, 65537, -65536] },
+  { name = "y", type = "i32", range = [0.0, 1.0], special = [0, 1, 65536, 65537] },
+  { name = "width", type = "i32", range = [0.0, 1.0], special = [0, 1, 65536, 65537] },
+  { name = "height", type = "i32", range = [0.0, 1.0], special = [0, 1, 65536, 65537, -65536] },
+]
+notes = "Values past 16 bits whose low 16 bits are 0 or 1, like the fields of the active scissor: the comparison is in 32 bits, so such a rectangle is never the active one and is written, although the stored fields then repeat. Found by the mutation check (a comparison in 16 bits survived)."
+
+[[function]]
+original = "func_800E7C28"
+rust = "FrameState::clear_depth_image"
+allow = ["func_800BC5B0"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+]
+notes = "The clear with and without the scissor command: four or five commands."
+
+[[function]]
+original = "func_800E7D4C"
+rust = "FrameState::clear_color_image"
+allow = ["func_800BC580", "func_800BC474"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The clear with and without the scissor command: three or four commands."
+
+[[function]]
+original = "func_800E7DAC"
+rust = "FrameState::apply_frame_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The frame scissor is the active one in one case of 16."
+
+[[function]]
+original = "func_800E7E70"
+rust = "FrameState::begin_frame"
+allow = ["osVirtualToPhysical", "func_800BC5B0", "func_800BC580", "func_800BC474"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x100 },
+]
+stubs = [
+  { callee = "func_8001A0A8", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A8184", returns = "i16", value = "random" },
+  { callee = "func_800EA358", returns = "bool", value = "random" },
+  { callee = "func_800A989C", returns = "u32", value = 0x80340000 },
+]
+notes = "The whole set-up; each of its three scissors is written or not."
+
+[[function]]
+original = "func_800E7EC0"
+rust = "FrameState::sync_and_apply_frame_scissor"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The pipe sync alone in one case of 16."

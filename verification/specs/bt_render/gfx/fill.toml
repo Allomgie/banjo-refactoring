@@ -1,0 +1,83 @@
+# Harness specification for bt_render::gfx::fill (docs/VERIFICATION.md §4):
+# the fill-rectangle helpers at the end of core2/1E95650.c, four functions.
+# The rest of that TU draws particles (bt_render::particles).
+#
+# Each helper writes three commands: a call of the list D_8011A730 (data of
+# the build, compared as the symbol), the fill colour and the rectangle. The
+# corner and the size are any 32-bit values: the edges are integer sums that
+# wrap, clamped to 0 from below, of which the command keeps 10 bits; there
+# is no float. The special values lie around 0 and around the 10-bit limit.
+#
+# func_800BC410 reads the active scissor of core2/1EC1380.c through
+# func_800E7FCC, which runs for real (ported in bt_render::gfx::frame); the
+# scissor is the block D_8012D5D0, which no function here writes.
+
+module = "bt_render::gfx::fill"
+tu = "core2/1E95650.c"
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor" },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor", special = [0, 1, -1, 304, 228, 1024, 32767, -32768] },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+[[function]]
+original = "func_800BC410"
+rust = "fill_active_scissor"
+allow = ["func_800E7FCC"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "r", type = "i32", special = [0, 255, 7, 8] },
+  { name = "g", type = "i32", special = [0, 255, 248] },
+  { name = "b", type = "i32", special = [0, 255, 256, -1] },
+]
+notes = "The active scissor filled with a colour. No caller in the game. The cursor is declared s32."
+
+[[function]]
+original = "func_800BC474"
+rust = "fill_rectangle"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", special = [0, -1, 1, 1023, 1024] },
+  { name = "y", type = "i32", special = [0, -1, 2147483647] },
+  { name = "width", type = "i32", special = [0, 1, 304, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, -2147483648] },
+  { name = "r", type = "i32", special = [0, 255, 8] },
+  { name = "g", type = "i32", special = [0, 255] },
+  { name = "b", type = "i32", special = [0, 255] },
+]
+notes = "A K&R definition with eight arguments, four of them on the stack. Any 32-bit colour values: GPACK_RGBA5551 keeps bits 3 to 7 of each, so the port takes their low bytes."
+
+[[function]]
+original = "func_800BC580"
+rust = "fill_rectangle_black"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", special = [0, -1, 1, 1023, 1024, 2147483647] },
+  { name = "y", type = "i32", special = [0, -1, 1024] },
+  { name = "width", type = "i32", special = [0, 1, 304, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, 228, -2147483648] },
+]
+notes = "The black fill. The cursor is declared s32."
+
+[[function]]
+original = "func_800BC5B0"
+rust = "fill_rectangle_farthest_depth"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "x", type = "i32", special = [0, -1, 1, 1023, 1024, 2147483647] },
+  { name = "y", type = "i32", special = [0, -1, 1024] },
+  { name = "width", type = "i32", special = [0, 1, 304, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, 228, -2147483648] },
+]
+notes = "The fill with the farthest depth, the word 0xFFFCFFFC."

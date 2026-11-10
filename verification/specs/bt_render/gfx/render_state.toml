@@ -1,0 +1,170 @@
+# Harness specification for bt_render::gfx::render_state (docs/VERIFICATION.md
+# §4): the render-state cache of core2/1EC0F10.c, all 12 functions.
+#
+# The cache is one global, D_8012D580, a block state word here. Its settings
+# are words that hold one of a few values of gbi.h, or -1 for "not known"
+# (R-7.3: the setters store what they are called with, the one caller
+# core2/1E8F430.c passes constants, and the reset writes -1). The generator
+# has no "one of these" range, so each such word has a range of one valid
+# value and the other valid values as special values: a random case takes a
+# special value one time in four, the range's value otherwise. The inputs of
+# the setters are built the same way; every combination of their special
+# values runs first.
+#
+# - cycle_type: G_CYC_1CYCLE 0, G_CYC_2CYCLE 0x100000, G_CYC_COPY 0x200000,
+#   G_CYC_FILL 0x300000; -1 after a reset.
+# - filtering_mode: G_TF_POINT 0, G_TF_BILERP 0x2000, G_TF_AVERAGE 0x3000; -1
+#   after a reset.
+# - texture_lut: G_TT_NONE 0, G_TT_RGBA16 0x8000, G_TT_IA16 0xC000.
+# - texture_persp: G_TP_NONE 0, G_TP_PERSP 0x80000.
+# - combiner: 0, 1, 2; -1 after a reset.
+# - prim_color: four words of a byte each (the setter widens four bytes).
+#   The words are 0 or 1 here, and the first entry of func_800E7828 passes
+#   bytes of 0 or 1, so that the colour is the cached one in one case of 16;
+#   the second entry passes any bytes. The colour "not known" (four words
+#   -1) is the state of render_state_unset.toml.
+# - needs_pipesync and unk25 are bytes of 0 or 1 (the functions write
+#   nothing else).
+#
+# The two bytes of padding after unk25 are random and must stay as they are.
+#
+# func_800E7828 calls three functions of the colour library of
+# core2/1ECBCC0.c (func_800F2EFC widens the bytes, func_800F371C compares,
+# func_800F2E7C copies; ported in bt_core::math::color), which run for real.
+#
+# A display-list input is a zeroed buffer; the commands the function writes
+# are compared with the port's list, encoded by bt_render::gfx::gbi.
+# The base list D_80123310 is data of the build: the original writes its
+# physical address, which is compared as the symbol.
+
+module = "bt_render::gfx::render_state"
+tu = "core2/1EC0F10.c"
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "RenderState"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "u32[4]", name = "prim_color", range = [0.0, 1.0] },
+  { offset = 0x10, type = "u32", name = "texture_lut", range = [0.0, 0.0], special = [0x8000, 0xC000] },
+  { offset = 0x14, type = "u32", name = "cycle_type", range = [0.0, 0.0], special = [0x100000, 0x200000, 0x300000, 0xFFFFFFFF] },
+  { offset = 0x18, type = "u32", name = "filtering_mode", range = [0.0, 0.0], special = [0x2000, 0x3000, 0xFFFFFFFF] },
+  { offset = 0x1C, type = "u32", name = "texture_persp", range = [0.0, 0.0], special = [0x80000] },
+  { offset = 0x20, type = "u32", name = "combiner", range = [0.0, 2.0], special = [0xFFFFFFFF] },
+  { offset = 0x24, type = "u8", name = "needs_pipesync", range = [0.0, 1.0] },
+  { offset = 0x25, type = "u8", name = "unk25", range = [0.0, 1.0] },
+]
+
+[[state]]
+name = "cache"
+global = "D_8012D580"
+layout = "RenderState"
+
+[[function]]
+original = "func_800E7620"
+rust = "RenderStateCache::reset"
+notes = "Writes -1 into the colour, the cycle type, the combiner and the filter, 0 into the table, G_TP_PERSP into the perspective and 0 into needs_pipesync; unk25 stays."
+
+[[function]]
+original = "func_800E765C"
+rust = "RenderStateCache::flush_pipe_sync"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "One pipe sync if needs_pipesync is set, which it clears."
+
+[[function]]
+original = "func_800E7694"
+rust = "RenderStateCache::request_pipe_sync"
+notes = "Sets needs_pipesync."
+
+[[function]]
+original = "func_800E76A4"
+rust = "RenderStateCache::set_combiner"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "combiner", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+notes = "The callers pass 0, 1 and 2. A pipe sync if one is due, then the combiner command of the preset."
+
+[[function]]
+original = "func_800E7778"
+rust = "RenderStateCache::set_cycle_type"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "cycle_type", type = "u32", range = [0.0, 0.0], special = [0, 0x100000, 0x200000, 0x300000] },
+]
+notes = "The callers pass G_CYC_1CYCLE and G_CYC_2CYCLE; the copy and fill types take the render mode of the two-cycle type. Up to three commands."
+
+[[function]]
+original = "func_800E7828"
+rust = "RenderStateCache::set_prim_color"
+allow = ["func_800F2EFC", "func_800F371C", "func_800F2E7C"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "color", type = "u8[4]", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "Bytes of 0 or 1, as the cached words: the colour is the cached one in one case of 16, and then nothing is written."
+
+[[function]]
+original = "func_800E7828"
+rust = "RenderStateCache::set_prim_color"
+allow = ["func_800F2EFC", "func_800F371C", "func_800F2E7C"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "color", type = "u8[4]", special = [0, 255, 128] },
+]
+notes = "Any bytes: the colour differs from the cached one, and every bit of the four bytes reaches the command."
+
+[[function]]
+original = "func_800E78C8"
+rust = "RenderStateCache::set_texture_filter"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "mode", type = "u32", range = [0.0, 0.0], special = [0, 0x2000, 0x3000] },
+]
+notes = "The callers pass G_TF_POINT and G_TF_BILERP."
+
+[[function]]
+original = "func_800E7928"
+rust = "RenderStateCache::set_texture_lut"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "texture_lut", type = "u32", range = [0.0, 0.0], special = [0, 0x8000, 0xC000] },
+]
+notes = "The callers pass G_TT_NONE and G_TT_RGBA16."
+
+[[function]]
+original = "func_800E7988"
+rust = "RenderStateCache::set_texture_perspective"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "texture_persp", type = "u32", range = [0.0, 0.0], special = [0, 0x80000] },
+]
+notes = "The callers pass G_TP_NONE and G_TP_PERSP."
+
+[[function]]
+original = "func_800E79E8"
+rust = "RenderStateCache::begin"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "A call of the base list D_80123310, the reset, and unk25 = 1."
+
+[[function]]
+original = "func_800E7A2C"
+rust = "RenderStateCache::reset"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The reset; the cursor is not used."
+
+[[function]]
+original = "func_800E7A4C"
+rust = "RenderStateCache::end"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The table off, the perspective on, the bilinear filter, each only if it is not the cached setting: 0 to 4 commands with the pipe sync. unk25 = 0."

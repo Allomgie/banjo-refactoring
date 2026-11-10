@@ -9796,3 +9796,280 @@ rust_type = "u8"
 meaning = "libultra's unityPitch flag; the sound player passes 0"
 confidence = "medium"
 evidence = "func_800268D0 stores it at +0x1A of the voice record"
+
+# ---------------------------------------------------------------------------
+# bt_render::gfx, the display-list foundation (wave 3b, unit A0, worker w2)
+#
+# The display list of the port (libultra's Gfx as typed commands), the
+# render-state cache of core2/1EC0F10.c and the frame state of
+# core2/1EC1380.c. The types that only name values of gbi.h (CycleType,
+# TextureFilter, TextureLut, RenderMode and its parts, CombineMode and its
+# parts, ScissorMode, ImageFormat, PixelSize, ScreenCoord, Rgba5551,
+# DepthPixel, FillColor, Segment, SegmentAddress, StaticData, FrameBuffer)
+# model fields of commands, not data of the game; they are documented in
+# bt_render::gfx::modes, ::combine and ::address and have no entries here.
+
+[[type]]
+name = "Command"
+module = "bt_render::gfx::display_list"
+kind = "enum"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One command of a display list: libultra's Gfx, two 32-bit words with the opcode in the top byte of the first (F3DEX2, the build defines F3DEX_GBI_2). The port holds a typed command per variant (modes and formats as enums, addresses as Address) and never the words; bt_render::gfx::gbi encodes a command into the words for the comparison with the original. The variants are the commands the ported functions write, and grow with the units of wave 3b."
+
+[[type]]
+name = "DisplayList"
+module = "bt_render::gfx::display_list"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A display list: the buffer of Gfx commands that the original's render code fills through a cursor (Gfx **gfx, in places declared s32 or void *) by writing a command at *gfx and moving the cursor on. In Rust a Vec of Command that the functions append to; the cursor and the buffer's address do not exist. The frame's buffer is one of the arenas of core1/1E31B40.c, which a later unit ports."
+
+[[type]]
+name = "Address"
+module = "bt_render::gfx::address"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The second word of a command that points to data: in the original a physical address (OS_K0_TO_PHYSICAL or osVirtualToPhysical of a pointer) or a segmented address (segment number in the top byte). In Rust what the data is: Frame (a place in a per-frame buffer), Static (initialised data of the build by name: StaticData, ROM content that is never copied), Image (an ImageHandle of the platform) or Segmented (SegmentAddress). Frame is defined for the later units; no ported function uses it yet."
+
+[[type]]
+name = "ImageHandle"
+module = "bt_render::gfx::address"
+kind = "handle"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The platform's name for an image the RDP draws into or reads: the frame buffer or the off-screen colour buffer (func_800A989C of core2/1E82660.c returns its address) and the depth buffer (func_8001A0A8 of core1/1E31B40.c, NULL if there is none). The original's value is the image's address; the port passes the handle on without looking at it, and None stands for NULL."
+
+[[type]]
+name = "GeometryMode"
+module = "bt_render::gfx::modes"
+kind = "flags"
+size = 0x4
+origin = []
+globals = ["src/core2/1EC1380.c:D_8012D5E0"]
+source = "decomp"
+confidence = "high"
+summary = "A set of the RSP's geometry-mode flags with the values of F3DEX2 (gbi.h: G_ZBUFFER 0x1, G_SHADE 0x4, G_CULL_FRONT 0x200, G_CULL_BACK 0x400, G_FOG 0x10000, G_LIGHTING 0x20000, G_TEXTURE_GEN 0x40000, G_TEXTURE_GEN_LINEAR 0x80000, G_SHADING_SMOOTH 0x200000). The game passes the set as a word: the argument of func_800E7FF8 (core2/1E95F80.c passes G_CULL_FRONT and G_CULL_BACK), which it stores in D_8012D5E0 (FrameState::face_culling; no function reads it) and compares with G_CULL_BACK to pick the list of the face-culling segment."
+
+[[type]]
+name = "RenderStateCache"
+module = "bt_render::gfx::render_state"
+kind = "struct"
+size = 0x26
+origin = ["src/core2/1EC0F10.c:RenderState"]
+globals = ["src/core2/1EC0F10.c:D_8012D580"]
+source = "decomp"
+confidence = "high"
+summary = "The render-state cache of the 2D drawing of core2/1E8F430.c: the RDP settings last written, so that a setter writes a command only on a change. The decomp's struct holds words; the port holds typed settings, with None where the reset writes -1 (a value no setter is called with)."
+
+[[type.field]]
+offset = 0x0
+name = "prim_color"
+c_name = "prim_color"
+c_type = "u32[4]"
+rust_type = "Option<Rgba8>"
+meaning = "the primitive colour last set, one byte per word (red, green, blue, alpha); four times -1 after a reset (None)"
+confidence = "high"
+evidence = "func_800E7620 (the reset), func_800E7828 (widens four bytes with func_800F2EFC, compares with func_800F371C, copies with func_800F2E7C); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "texture_lut"
+c_name = "texture_lut"
+c_type = "u32"
+rust_type = "TextureLut"
+meaning = "the look-up table mode last set, as the value of gbi.h (G_TT_NONE 0, G_TT_RGBA16 0x8000, G_TT_IA16 0xC000); the reset writes G_TT_NONE"
+confidence = "high"
+evidence = "func_800E7620, func_800E7928; core2/1E8F430.c passes 0 and 0x8000; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "cycle_type"
+c_name = "cycle_type"
+c_type = "u32"
+rust_type = "Option<CycleType>"
+meaning = "the cycle type last set, as the value of gbi.h (G_CYC_1CYCLE 0, G_CYC_2CYCLE 0x100000, G_CYC_COPY 0x200000, G_CYC_FILL 0x300000); -1 after a reset (None)"
+confidence = "high"
+evidence = "func_800E7620, func_800E7778; core2/1E8F430.c passes 0 and 0x100000; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "texture_filter"
+c_name = "filtering_mode"
+c_type = "u32"
+rust_type = "Option<TextureFilter>"
+meaning = "the texture filter last set, as the value of gbi.h (G_TF_POINT 0, G_TF_BILERP 0x2000, G_TF_AVERAGE 0x3000); -1 after a reset (None)"
+confidence = "high"
+evidence = "func_800E7620, func_800E78C8, func_800E7A4C; core2/1E8F430.c passes 0 and 0x2000; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "texture_perspective"
+c_name = "texture_persp"
+c_type = "u32"
+rust_type = "bool"
+meaning = "whether texture coordinates are perspective-corrected: G_TP_PERSP 0x80000 (true) or G_TP_NONE 0; the reset writes G_TP_PERSP"
+confidence = "high"
+evidence = "func_800E7620, func_800E7988; core2/1E8F430.c passes 0 and 0x80000; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "combiner"
+c_name = "combiner"
+c_type = "u32"
+rust_type = "Option<Combiner>"
+meaning = "the combiner preset last set: 0 the texel times the primitive colour, 1 the two-cycle set-up with the product of two texels' alphas, 2 the primitive colour alone; -1 after a reset (None)"
+confidence = "high"
+evidence = "func_800E7620, func_800E76A4 (the three gDPSetCombineLERP); core2/1E8F430.c passes 0, 1 and 2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "pipe_sync_due"
+c_name = "needs_pipesync"
+c_type = "u8"
+rust_type = "bool"
+meaning = "a pipe sync is written before the next command of the cache; set by func_800E7694, cleared by func_800E765C and the reset"
+confidence = "high"
+evidence = "func_800E7620, func_800E765C, func_800E7694; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x25
+name = "block_open"
+c_name = "unk25"
+c_type = "u8"
+rust_type = "bool"
+meaning = "set to 1 by func_800E79E8 (the begin of a block of cached drawing) and to 0 by func_800E7A4C (its end); no function reads it"
+confidence = "medium"
+evidence = "func_800E79E8, func_800E7A4C; no other reference to D_8012D580 outside core2/1EC0F10.c (decomp dd255b2)"
+
+[[type]]
+name = "ScreenRect"
+module = "bt_render::gfx::frame"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1EC1380.c:ScissorRect"]
+aliases_note = "types_local.toml groups ScissorRect with core2/1E80A70.c:Struct_8011A420 and the same layout in seven more TUs (four s16); only the two scissors of core2/1EC1380.c are checked to be this type. The unit that ports the viewport layouts decides whether theirs is the same type."
+source = "decomp"
+confidence = "high"
+summary = "A rectangle of the screen in pixels: the top left corner and the size, four s16. The two scissors of the frame set-up."
+
+[[type.field]]
+offset = 0x0
+name = "x"
+c_name = "x"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the left edge"
+confidence = "high"
+evidence = "core2/1EC1380.c func_800E7A90 (gDPSetScissor from x to x + width); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "y"
+c_name = "y"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the top edge"
+confidence = "high"
+evidence = "core2/1EC1380.c func_800E7A90; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "width"
+c_name = "width"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the width"
+confidence = "high"
+evidence = "core2/1EC1380.c func_800E7A90, func_800E7F60 (the target's width); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "height"
+c_name = "height"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the height"
+confidence = "high"
+evidence = "core2/1EC1380.c func_800E7A90, func_800E7F60 (the target's height); compared against the original in the runner"
+
+[[type]]
+name = "FrameState"
+module = "bt_render::gfx::frame"
+kind = "struct"
+size = 0x14
+origin = ["src/core2/1EC1380.c:ScissorState"]
+globals = ["src/core2/1EC1380.c:D_8012D5D0", "src/core2/1EC1380.c:D_8012D5E0"]
+source = "decomp"
+confidence = "high"
+summary = "The state of the frame set-up of core2/1EC1380.c: the decomp's ScissorState (D_8012D5D0, the frame scissor and the active scissor) and the word after it (D_8012D5E0, the geometry mode last selected). It starts zeroed."
+
+[[type.field]]
+offset = 0x0
+name = "frame_scissor"
+c_name = "frame_scissor"
+c_type = "ScissorRect"
+rust_type = "ScreenRect"
+meaning = "the scissor of the frame as a whole: set by func_800E7FB0 and func_800E7F60 (the whole render target), applied by func_800E7DAC"
+confidence = "high"
+evidence = "core2/1EC1380.c; core2/1E80A70.c func_800A8B24 sets it to a viewport; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "active_scissor"
+c_name = "active_scissor"
+c_type = "ScissorRect"
+rust_type = "ScreenRect"
+meaning = "the scissor the RDP was last given: func_800E7A90 writes a scissor command only if the rectangle differs from it; func_800E7FCC returns it"
+confidence = "high"
+evidence = "core2/1EC1380.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "face_culling"
+c_name = "-"
+c_type = "u32"
+rust_type = "GeometryMode"
+meaning = "D_8012D5E0: the geometry mode func_800E7FF8 last set; written there and read by no function of the game"
+confidence = "medium"
+evidence = "core2/1EC1380.c func_800E7FF8; no other reference to D_8012D5E0 (decomp dd255b2); compared against the original in the runner"
+
+[[type]]
+name = "TargetSize"
+module = "bt_render::gfx::frame"
+kind = "struct"
+size = 0x4
+origin = []
+globals = ["src/core2/1E82660.c:D_80127750", "src/core2/1E82660.c:D_80127752"]
+source = "decomp"
+confidence = "medium"
+summary = "The size of the render target in pixels, two s16 of core2/1E82660.c that core2/1EC1380.c reads: 304 by 228 for the frame buffer, 160 by 128 for the off-screen target (func_800A9828). The frame set-up gets it through FrameEnvironment::target_size until core2/1E82660.c is ported; that unit owns the two globals and may fold this type into its render target."
+
+[[type.field]]
+offset = 0x0
+name = "width"
+c_name = "D_80127750"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the width: the width of the colour image command, and the width of the scissor and the clears of the whole target"
+confidence = "high"
+evidence = "core2/1EC1380.c func_800E7C28, func_800E7CF4, func_800E7D4C, func_800E7F60; core2/1E82660.c func_800A9828; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "height"
+c_name = "D_80127752"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the height"
+confidence = "high"
+evidence = "core2/1EC1380.c func_800E7C28, func_800E7D4C, func_800E7F60; core2/1E82660.c func_800A9828; compared against the original in the runner"

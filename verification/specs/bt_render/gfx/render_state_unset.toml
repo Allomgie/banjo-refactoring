@@ -1,0 +1,66 @@
+# Harness specification for bt_render::gfx::render_state (docs/VERIFICATION.md
+# §4), second part: the render-state cache of core2/1EC0F10.c with a primitive
+# colour that is not known.
+#
+# The reset writes -1 into the four words of the cached colour. The four
+# words are written together only, so they are all -1 or all bytes; the
+# generator draws the elements of an array one by one, so this state has a
+# file of its own, with a range of that one value. The other fields are as
+# in render_state.toml. The functions are those that read or write the
+# colour.
+
+module = "bt_render::gfx::render_state"
+tu = "core2/1EC0F10.c"
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "RenderState"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "u32[4]", name = "prim_color", range = [4294967295.0, 4294967295.0] },
+  { offset = 0x10, type = "u32", name = "texture_lut", range = [0.0, 0.0], special = [0x8000, 0xC000] },
+  { offset = 0x14, type = "u32", name = "cycle_type", range = [0.0, 0.0], special = [0x100000, 0x200000, 0x300000, 0xFFFFFFFF] },
+  { offset = 0x18, type = "u32", name = "filtering_mode", range = [0.0, 0.0], special = [0x2000, 0x3000, 0xFFFFFFFF] },
+  { offset = 0x1C, type = "u32", name = "texture_persp", range = [0.0, 0.0], special = [0x80000] },
+  { offset = 0x20, type = "u32", name = "combiner", range = [0.0, 2.0], special = [0xFFFFFFFF] },
+  { offset = 0x24, type = "u8", name = "needs_pipesync", range = [0.0, 1.0] },
+  { offset = 0x25, type = "u8", name = "unk25", range = [0.0, 1.0] },
+]
+
+[[state]]
+name = "cache"
+global = "D_8012D580"
+layout = "RenderState"
+
+[[function]]
+original = "func_800E7620"
+rust = "RenderStateCache::reset"
+notes = "The reset of a cache whose colour is not known."
+
+[[function]]
+original = "func_800E7828"
+rust = "RenderStateCache::set_prim_color"
+allow = ["func_800F2EFC", "func_800F371C", "func_800F2E7C"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "color", type = "u8[4]", special = [0, 255] },
+]
+notes = "Any colour differs from the colour that is not known, 255 255 255 255 included (the cached words are 32 bits wide)."
+
+[[function]]
+original = "func_800E79E8"
+rust = "RenderStateCache::begin"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The begin of a block with a colour that is not known."
+
+[[function]]
+original = "func_800E7A4C"
+rust = "RenderStateCache::end"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+]
+notes = "The end of a block leaves the colour alone."

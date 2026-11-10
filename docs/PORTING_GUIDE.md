@@ -125,6 +125,7 @@ different shape.
 | Interpreters and provider tables (particles, sound sources, collision, triggers) | [§4.6](ARCHITECTURE.md#46-several-systems-are-small-interpreters) | One enum per opcode set; traits (such as `CollisionProvider`) for function-pointer tables |
 | `bt_audio` | [§4.7](ARCHITECTURE.md#47-audio-is-rares-own-engine-and-has-to-be-ported-not-replaced) | Rare's engine is ported faithfully; synthesis goes to `bt_platform::audio_backend` |
 | Rendering with gameplay effects | [§4.8](ARCHITECTURE.md#48-some-rendering-tricks-change-behaviour) | Depth readback, render to texture, game-controlled frame pacing and post-frame hooks stay |
+| `bt_render` functions that write display lists (`command_list`) | [§6.9](#69-display-lists) | The cursor becomes `&mut DisplayList`; every GBI macro becomes a typed `Command`; addresses become `Address` values; the bit layout stays in `bt_render::gfx::gbi` |
 | Anti-tamper, ROM-hidden data | [§4.9](ARCHITECTURE.md#49-anti-tamper-code-its-values-are-game-data) | Results are computed from the ROM ([R-1.8](RULES.md#1-legal-boundary-the-rom)); hidden tables are read at run time; storage is plain |
 | `bt_core::math` | [§4.11](ARCHITECTURE.md#411-port-the-maths-first) | Ported first; pure, the first target for the oracle tests |
 | `world::mesh_fx` | [§4.16](ARCHITECTURE.md#416-map-mesh-effects-are-one-registry-q-5) | One registry with a two-phase update; traits for world queries and the player; generic vertex-group iteration stays in `bt_render::model::mesh_groups` |
@@ -394,6 +395,186 @@ or method whose inputs and outputs correspond to an original function. Where
 none remains, say in the report which original function the tests should use
 instead, and which callees they should stub
 ([VERIFICATION.md §3](VERIFICATION.md#3-the-mips-runner)).
+
+### 6.9 Display lists
+
+A function with the verification kind `command_list` writes commands for the
+RSP and RDP. The original builds each with a macro of libultra's `gbi.h` at a
+cursor (`Gfx **gfx`, in places declared `s32` or `void *`) and moves the
+cursor on. The port writes **typed commands** into a list
+([D-25](ARCHITECTURE.md#decision-log)). The reference is the foundation unit:
+`bt_render::gfx::render_state`, `::frame` and `::fill` on top of
+`bt_render::gfx::display_list`, with the specifications under
+`verification/specs/bt_render/gfx/` and the adapter
+`port_tests/src/render_gfx.rs`.
+
+**The parts.**
+
+| Module | What it holds |
+|---|---|
+| `bt_render::gfx::display_list` | `DisplayList` (the list, `push`) and `Command` (one variant per command) |
+| `bt_render::gfx::address` | `Address`: what a command points to (`Static`, `Segmented`, `Image`, `Frame`) |
+| `bt_render::gfx::modes`, `::combine` | the enums and value types of the commands' fields |
+| `bt_render::gfx::gbi` | the encoding into the two words of `gbi.h`; nothing else knows a bit position |
+| `port_tests::display_list` (runner) | turns a `DisplayList` into the harness's commands; names the symbols of static data |
+
+**Porting a function.**
+
+1. The cursor argument becomes `list: &mut DisplayList`. The function never
+   sees a buffer, an address or a word. A cursor in a struct becomes a
+   `&mut DisplayList` argument too.
+2. Each macro call becomes one `list.push(Command::…)`, in the original's
+   order. Expand nothing by hand: `gSPDisplayList` is `Command::CallList`,
+   not a word `0xDE000000`. Look the macro up in `gbi.h` (the build defines
+   `F3DEX_GBI_2`; take that branch of every `#ifdef`).
+3. Arguments of the macro become typed values: a mode or format is an enum
+   of `modes`, never a number. Where the original passes a constant of
+   `gbi.h` written as a number (`0x100000` for `G_CYC_2CYCLE`), find the
+   constant and use its variant.
+4. What the macro *computes* is behaviour of the function and is ported:
+   `gDPSetScissor` multiplies by 4.0 and truncates
+   (`ScreenCoord::from_pixels`, which panics where the console stops,
+   R-4.5b); `gDPFillRectangle` keeps 10 bits of whole pixels
+   (`ScreenCoord::from_whole_pixels`); `_SHIFTL(v, s, w)` keeps the low `w`
+   bits, so a value that does not fit wraps and is not an error. The value
+   type of the field does this; the function calls its constructor.
+5. An address becomes an `Address` (next paragraph). `OS_K0_TO_PHYSICAL`,
+   `osVirtualToPhysical` and `- 0x80000000` disappear.
+6. Global state (a cache of the last setting, the active scissor) becomes
+   fields of an owned struct, as everywhere (§6.2). **Filters stay**: "write
+   only if it changed" and lazy pipe syncs decide which commands are written,
+   and the commands are what is compared.
+7. A call into `bt_platform`, `bt_game` or a `bt_render` module that is not
+   ported goes through a trait the function receives (the model is
+   `frame::FrameEnvironment`). Call its methods where the original calls,
+   in the original's order and only on the paths where it calls: the
+   stubs' call log is compared. A callee that *writes into the list* cannot
+   be a stub; defer the caller (§1).
+
+**Addresses.**
+
+| The original writes | The port writes |
+|---|---|
+| the address of initialised data of the build (a static `Gfx[]`, `Vtx[]`, a table) | `Address::Static(StaticData::Name)`: add a variant to `StaticData` with `#[doc(alias = "D_…")]` and a doc that says what the data is for, and add its symbol to `static_symbol` in `port_tests/src/display_list.rs`. The contents are ROM content and stay out of the repository (R-1.10) |
+| a segmented address (`segment << 24`, or a word from an asset) | `Address::Segmented(SegmentAddress::new(Segment::…, offset))`; a segment with a role gets a named constant on `Segment` |
+| the address of an image the platform owns (frame buffer, depth buffer) | `Address::Image(handle)` with the `ImageHandle` the environment trait returned (`None` for NULL) |
+| a pointer into a buffer of the frame (a matrix or vertices the function just wrote, the list itself) | `Address::Frame { buffer, offset }` with the offset in bytes of the original's layout |
+| a pointer to anything else (asset data, a heap block) | a new variant of `Address`, in the same style, with its arm in `port_tests::display_list::operand`; say so in the report |
+
+**Adding a command.** When the function uses a macro that `Command` does not
+have:
+
+1. Add a variant to `Command`, named after what the command does, with the
+   macro's name in its doc. One variant per macro, or one per family when
+   `gbi.h` builds several macros on one command that differ in one field
+   of one type. Fields are typed; add enums and value types to `modes` (or
+   `combine`) *without numbers*. A raw word is allowed only where the
+   original writes a word it does not interpret, and the doc says why.
+2. Add its encoding to `gbi.rs`: one `const fn` with a doc table of words,
+   bits and fields taken from the macro, an arm in `encode`, and a `…_code`
+   function for every new enum with the numbers of `gbi.h`.
+3. Add a unit test next to it that checks the bit layout by words worked
+   out by hand from `gbi.h`: every field alone at its largest value (and
+   at a value that wraps, where the macro masks), and every variant of every
+   new enum. The oracle only sees the values the game's functions write;
+   the unit test is what covers the rest.
+
+Example, the scissor (`gDPSetScissor`):
+
+```rust
+// display_list.rs
+/// Sets the scissor rectangle (`gDPSetScissor`).
+SetScissor { mode: ScissorMode, left: ScreenCoord, top: ScreenCoord,
+             right: ScreenCoord, bottom: ScreenCoord },
+
+// gbi.rs, with the doc table of the fields
+const fn set_scissor(mode: ScissorMode, left: ScreenCoord, /* … */) -> Encoded {
+    Encoded::data(
+        opcode(G_SETSCISSOR) | field(left.quarters() as u32, 12, 12)
+            | field(top.quarters() as u32, 0, 12),
+        field(scissor_mode_code(mode), 24, 2) | /* right, bottom */,
+    )
+}
+
+// frame.rs: func_800E7A90
+if x != i32::from(active.x) || /* … */ {
+    list.push(Command::SetScissor {
+        mode: ScissorMode::NonInterlace,
+        left: ScreenCoord::from_pixels(x as f32),
+        top: ScreenCoord::from_pixels(y as f32),
+        right: ScreenCoord::from_pixels(x.wrapping_add(width) as f32),
+        bottom: ScreenCoord::from_pixels(y.wrapping_add(height) as f32),
+    });
+    self.active_scissor = ScreenRect { x: x as i16, /* … */ };
+}
+```
+
+**The specification** ([VERIFICATION §4](VERIFICATION.md#4-harness-specifications),
+"Display lists"):
+
+- `verification = "command_list"`. The cursor is an input of type
+  `display_list` with a `size` that holds the longest list the function can
+  write (8 bytes per command; count the callees' commands too).
+- State that holds *one of a few values* (a cached mode, an enum) cannot be
+  drawn from a range. Give the word a range of one valid value and the other
+  valid values as `special`: `{ type = "u32", range = [0.0, 0.0], special =
+  [0x100000, 0xFFFFFFFF] }`. Inputs likewise; every combination of the
+  inputs' special values runs first. The adapter returns
+  `harness::undefined` for a word the port has no value for, and the test
+  fails if any case is undefined, so a range that leaves the domain shows.
+- A filter ("write only on a change") needs cases where nothing changes.
+  With any values that almost never happens: add entries or a second file
+  whose state and inputs are 0 or 1 (`frame_filter.toml`).
+- Stubs take their values from the specification. A stub that returns a
+  pointer the function puts into a command gets a fixed address outside the
+  build's sections (`0x80300000` in `frame.toml`), which is compared as a
+  word; a branch on a stub's value (NULL, a mode) gets one entry per
+  branch, with the same `original`.
+- Callees of other TUs that are ported run for real (`allow`), also
+  `osVirtualToPhysical`.
+
+**The adapter** builds the Rust state from the state words, calls the
+function with an empty `DisplayList`, writes the state back and hands the
+list over:
+
+```rust
+use crate::display_list::{emit, NoCaseAddresses, PointerImages};
+
+let mut list = DisplayList::new();
+catch(AssertUnwindSafe(|| match original {
+    "func_800E7FF8" => state.set_face_culling(&mut list, GeometryMode::from_bits(mode)),
+    // …
+}))?;
+// … write the state words back …
+emit(call, Cursor::input(&call.inputs[0]), &list, &NoCaseAddresses);
+```
+
+`emit` encodes each command with `gbi::encode` and turns its `Address` into
+the harness's operand: a `Static` name into the build's symbol, a
+`Segmented` address into its word. `Frame` and `Image` addresses depend on
+the case; the adapter says what they are by implementing `CaseAddresses`
+(`PointerImages` for images that a stub returns as a pointer; for a frame
+buffer, `Operand::token(object_ref(buffer_object, offset))`). The module
+`port_tests::display_list` is a helper: it has no specification and no entry
+in the fuzz registry.
+
+**Pitfalls found in the first unit.**
+
+- A stop of the original in the middle of a macro (the float conversion of
+  `gDPSetScissor`) leaves the cursor moved and the command half written. The
+  port panics before it appends. Keep such inputs in an entry of their own
+  (`traps = "float_to_int"`), and rebuild the residue in the adapter from the
+  port's own conversion, with a comment; see `stopped_scissor`.
+- The combiner's inputs have the same number for different things in
+  different places (`G_CCMUX_*`); use the enum of the place (`ColorA` to
+  `ColorD`, `AlphaTerm`, `AlphaFactor`).
+- `gDPSetRenderMode(c0, c1)` joins its two arguments into one field; the
+  port has one `RenderMode` with the flags and the blender of each cycle.
+- `tools/check_mapping.py tree` allows files one level below a mapped
+  module: new files go directly under `gfx/` (or under the directory of the
+  module you port), not into a deeper directory.
+- Initial values: a state struct starts as zeroed memory (`new()`), which is
+  not the same as "after the reset" (§6.2).
 
 ## 7. Names and types
 
