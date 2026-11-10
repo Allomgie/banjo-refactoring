@@ -281,9 +281,38 @@ would not compare what the callee reads; so both are logged.
 arguments that differ by index and type, a pointee's value by its field or
 element, and both values. First used by the sound player (the ten arguments
 of the voice start and the voice config, `bt_audio::engine::sndplayer`).
-A stub still cannot write through a pointer argument (a callee that fills
-a struct for its caller); such a callee runs for real, or the function is
-compared one level higher.
+
+**Out-parameters and wide results** (infrastructure step I16). A callee
+that fills something for its caller (a vector, a viewport, a found flag)
+is a stub whose pointer argument is declared as an out-parameter. A case
+holds the values for it, drawn like the elements of an input (range,
+special values, the B-10 values of a float with bounds) or fixed by the
+specification, the same in every call of the stub in the case. At the
+stub's entry, after the call is logged, the runner writes them through the
+pointer, wherever it points: into an object of the case, into the caller's
+frame, into the build's data. Of a struct only the fields of its layout
+are written. The write is tracked like a store of the function. The Rust
+side receives the same values from `Call::stub_out` and goes on with them,
+so a function whose control flow depends on what the callee wrote is
+compared on every path the values open.
+
+The log holds where the pointer points, as for a pointee, and no values
+(what was there before the call is not the callee's to read). With
+`inout` the contents before the write are logged as well. A pointer the
+port would not pass (a local where the original passes the caller's
+object) is therefore a mismatch in the log. A pointer that cannot be
+written, NULL or outside the mapped memory, is not an error of the runner:
+nothing is written, the call goes on, and the log shows the pointer; the
+adapter has to hand over the same.
+
+A stub can return a 64-bit value: an integer in `$v0` (high word) and
+`$v1`, a double in `$f0` and `$f1`. A stub's entry may also be a label
+that is no function of its own (a second entry of a hand-written routine).
+Not built: values that change from call to call of one stub in a case (a
+callee that is asked in a loop until it says stop), a pointee or an
+out-parameter whose length depends on another argument, a pointer as an
+output other than NULL, and a write into a block of the served heap on
+the Rust side (`Call::stub_out` writes into the objects of the case).
 
 **ROM stubs** (infrastructure step I9). A read of the cartridge cannot run:
 the PI bus and its DMA are hardware. A ROM stub replaces such a read and
@@ -565,6 +594,56 @@ notes = "..."
   pointer field that points into the original's stack is `harness::STACK`.
   A layout used for a pointee has data and `ptr` fields only; a
   `points_to` in it is not followed.
+
+  An argument the callee writes through is a table in place of the type
+  (I16, §3): `{ out = "<pointee>" }`, where the pointee is an array, a
+  scalar (one element) or `"<Layout>*"`. The values are drawn per case
+  from `range` and `special` like an input's, or fixed with `value` (one
+  number for all elements, or a list); a struct takes them from the
+  `range` and `special` of its layout's fields and leaves every other byte
+  alone. `inout` in place of `out` also logs the pointee before the write.
+  `returns` may be `u64`, `i64` or `f64`; `value` is then a number or
+  `"random"` (any 64 bits).
+
+  ```toml
+  stubs = [
+    # fills the viewport: x, y, width, height
+    { callee = "func_800A8A04", args = [
+      "i32",
+      { out = "i32" },
+      { out = "i32" },
+      { out = "i32", range = [0.0, 640.0], special = [320] },
+      { out = "i32", range = [0.0, 480.0], special = [240] },
+    ] },
+    { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+    { callee = "osGetTime", returns = "u64", value = "random" },
+  ]
+  ```
+
+  The adapter calls `Call::stub_out`, which returns the stub's value and
+  the values of the out-parameters, and passes each out-parameter as the
+  place the original's pointer has:
+
+  ```rust
+  let got = call.stub_out("func_800A8A04", &[
+      view.into(),
+      StubArg::out(STACK), StubArg::out(STACK),   // locals of the original
+      StubArg::out(STACK), StubArg::out(STACK),
+  ]);
+  let (width, height) = (got.out(2).value(0).as_i32(), got.out(3).value(0).as_i32());
+
+  // The caller's vector, an object of the case: the values are written
+  // into the object as well.
+  let got = call.stub_out("func_800E3980", &[StubArg::out(object_ref(dest, 0))]);
+  let position = got.out(0).f32s();
+  let ticks = call.stub_out("osGetTime", &[]).wide();
+  ```
+
+  `StubArg::out(call.address_of("D_…", offset))` names an out-parameter
+  or, with `StubArg::pointee`, a pointee in the build's own data. A test
+  that builds its cases by hand fills `Case::stub_extras` with
+  `harness::stub_extras(file, function, seed)`; without it a stub writes
+  nothing and `StubResult::out` panics.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of
