@@ -16,8 +16,12 @@
 //!   player into the synthesizer's API (the table below). The players are
 //!   compared against the original with those calls replaced by stubs
 //!   (R-7.4), and the test adapter implements the trait by recording them.
-//! - [`WaveSource`], through which a player asks for a wave record that is
-//!   not in the cache of `bt_assets::sound`.
+//!
+//! A player that needs a wave record calls `SoundBanks::wave` of
+//! `bt_assets::sound` itself. A lookup that misses reads the ROM, so the
+//! players take the ROM (`bt_assets::RomSource`, the re-export of
+//! `bt_rom`'s reading interface) and the game's frame counter, and pass
+//! them on; they never read the ROM themselves (R-3.2, ARCHITECTURE D-26).
 //!
 //! The submodules are the event queue ([`evtq`]), the sound player
 //! ([`sndplayer`]), the compact MIDI sequence ([`cseq`]) and the sequence
@@ -88,7 +92,7 @@ pub mod evtq;
 pub mod seqplayer;
 pub mod sndplayer;
 
-use bt_assets::sound::{Pool, SoundBanks, WaveSlot};
+use bt_assets::sound::WaveSlot;
 
 /// The ratio of one cent, `2^(1/1200)`, as the original's `float` literal.
 const CENT_UP: f32 = 1.000_577_8;
@@ -249,20 +253,6 @@ pub trait Synthesizer {
     /// The samples of the current audio frame that are left when the
     /// client's handler runs (libultra's `samplesLeft` of the client).
     fn samples_left(&self, client: ClientId) -> i32;
-}
-
-/// Loads wave records into the cache of the sound banks.
-///
-/// The cache itself is `bt_assets::sound`; a lookup that misses reads the
-/// ROM, and `bt_audio` cannot name the ROM (R-3.2 lets it use `bt_assets`
-/// and `bt_core` only). The owner of the ROM implements this with
-/// `SoundBanks::wave`, which is the original's `func_800E90D8` (and
-/// `func_800E9320` for the sound effects, `func_800E9300` for the sequence
-/// player's instruments).
-pub trait WaveSource {
-    /// The cache slot of wave `wave` of instrument `instrument` in `pool`,
-    /// loaded if it was not cached.
-    fn wave(&mut self, banks: &mut SoundBanks, instrument: i32, wave: i32, pool: Pool) -> WaveSlot;
 }
 
 #[cfg(test)]

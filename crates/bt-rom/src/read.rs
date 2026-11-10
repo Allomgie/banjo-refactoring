@@ -112,7 +112,9 @@
 ///
 /// The platform layer implements it for the file it has read; [`RomImage`] is
 /// the in-memory form. The functions of `bt_rom` that read the ROM take
-/// `&impl RomSource`.
+/// `&impl RomSource`. `bt_assets` re-exports the trait, so that `bt_render`
+/// and `bt_audio`, which may not use this crate (R-3.2), can pass a source
+/// on to it (ARCHITECTURE D-26).
 pub trait RomSource {
     /// Copies `dst.len()` bytes of the ROM, starting at `offset`, into `dst`.
     ///
@@ -141,6 +143,19 @@ pub trait RomSource {
         let mut bytes = [0u8; 4];
         self.read(offset, &mut bytes);
         u32::from_be_bytes(bytes)
+    }
+}
+
+/// A reference to a source is a source: a `&dyn RomSource` that a struct
+/// holds can be passed on to the functions that take `&impl RomSource`
+/// (the sequence player of `bt_audio` does, ARCHITECTURE D-26).
+impl<R: RomSource + ?Sized> RomSource for &R {
+    fn read(&self, offset: u32, dst: &mut [u8]) {
+        (**self).read(offset, dst);
+    }
+
+    fn read_word(&self, offset: u32) -> u32 {
+        (**self).read_word(offset)
     }
 }
 

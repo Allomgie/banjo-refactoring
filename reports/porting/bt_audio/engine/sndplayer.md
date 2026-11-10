@@ -154,7 +154,13 @@ hardware of its own; the auto-suggested kind was snapshot).
 - **[Q, closed]** The runner logged four stub arguments; six arguments of the
   voice start and the voice config were not compared. Closed by runner step
   I15: all of them are compared now.
-- **[Q]** `WaveSource` and R-3.2: see the report of `bt_audio::engine`.
+- **[Q]** (answered) `WaveSource` and R-3.2: see the report of
+  `bt_audio::engine`. Decided by the author (2026-11-10, D-26): the trait is
+  gone. `SoundPlayer::play` takes the ROM (`&impl bt_assets::RomSource`) and
+  the frame counter and calls `SoundBanks::wave` directly; the handler's
+  `Context` holds both in place of the loader. The adapter's model, which
+  counted the lookups through its loader to place the mask calls between
+  them, walks the chain's lookups on a copy of the state instead.
 - **[Q]** The type catalogue's `AudioEvent` has `TTEvtK1` of this TU as its
   origin; it is one more view of `SoundEvent`. The fragment leaves it and
   says so.
@@ -266,7 +272,8 @@ more; the three equivalent changes stay.
 - The masked second comparison of the worlds (`mask_stale_event_bytes` in the
   test) and the undefined cases of the strict candidate.
 - `func_80020EE4` runs for real instead of being a stub.
-- `SoundHandles`, `Context` and `WaveSource` as the port's seams; the public
+- `SoundHandles` and `Context` as the port's seams (`WaveSource` was
+  replaced by the ROM and the frame counter, D-26); the public
   fields of `SoundPlayer`.
 - The names `PITCH_SLIDE`, `RESTARTS`, `start_delay` and the event kinds are
   from what the code does; none is from libultra.

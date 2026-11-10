@@ -162,6 +162,18 @@ porter starts reading, not a replacement for the C.
    original function carries `#[doc(alias = "func_…")]`; one item that replaces
    several functions carries all their names
    ([R-5.2](RULES.md#5-naming)).
+
+   An *environment trait*, through which the module asks the rest of the
+   game for something (`bt_render::gfx::frame::FrameEnvironment`,
+   `bt_input::controller::DemoSession`), stands for functions of other
+   modules. Its methods carry **no** `#[doc(alias)]`:
+   `tools/check_mapping.py` counts every alias in `crates/` as ported, so an
+   alias there would mark the other module's function as done, and could
+   close a `deferred.toml` entry that waits for it. The method's doc names
+   the original function instead ("The original's `func_8001A0A8`."), and,
+   once that function is ported, the Rust item that ports it. Aliases stay
+   on every item that ports an original itself, a trait method included
+   (`bt_rom::read::RomSource::read` is `rom_dma_read`).
 2. **The mapping change** in the same commit: target module if it changed,
    status of the TU entries ([R-6.3](RULES.md#6-provenance-and-documentation),
    [R-8.3](RULES.md#8-way-of-working)). If TUs were merged or split, that is
@@ -244,9 +256,14 @@ what the code computes.
   subnormal stops the game ([VERIFICATION §3](VERIFICATION.md#3-the-mips-runner),
   B-7). Use `bt_core::math::float::truncate_to_i32`, which panics there
   ([R-4.5b](RULES.md#4-rust-code)). A cast to `unsigned` stops at the same
-  inputs, because IDO converts it through the same instruction; below zero it
-  wraps. Where the input cannot get there, say why in a comment. A float
-  stored into a bitfield is converted *and* masked.
+  inputs, because IDO converts it through the same instruction. Below zero
+  it does not wrap: IDO's sequence truncates, tests the converted integer
+  and loads -1 for a negative result, so -0.5 gives 0 and -1.0 gives
+  0xFFFFFFFF. Use `bt_core::math::float::truncate_to_u32`, which does that
+  and panics where the console stops; a cast to a narrower unsigned type
+  (`(u8) f`) is that conversion followed by `as u8`. Where the input cannot
+  get there, say why in a comment. A float stored into a bitfield is
+  converted *and* masked.
 - **NaN and subnormals** never arise from arithmetic in the running original
   (invalid operations trap, subnormal results are flushed). Do not add code
   for them; where the Rust code could produce one where the original traps,
@@ -279,6 +296,32 @@ what the code computes.
   uninitialised state if the original can read it before it is set.
 - One-shot flags ("has run once") stay explicit.
 
+**Fixed capacities** ([R-4.11](RULES.md#4-rust-code)). A pool, queue, slot
+table or buffer of fixed size keeps its size as a named constant, counted in
+elements of the Rust type. What happens when it is full is behaviour too,
+and the original decides it:
+
+- **The original checks.** It drops the new element, overwrites an old one,
+  or fails (returns 0 or NULL, reports an error): reproduce exactly that.
+- **The original does not check.** A full buffer is written past its end,
+  into whatever lies behind it. The port panics at the first element that
+  does not fit. That is a bug of the game (category G, with its
+  reachability) and a deviation: a row in
+  [DEVIATIONS §1](DEVIATIONS.md#1-bugs-in-the-original) through the
+  fragment, with the status "deviation (the port panics when full)".
+
+Never let the Rust container grow past the constant: a `Vec` that grows
+silently raises the capacity, which is a deviation of its own (R-4.11,
+[DEVIATIONS §4](DEVIATIONS.md#4-other-deviations)) and is put to the
+author ([section 10](#10-when-to-stop-and-ask)). The example is
+`bt_render::gfx`: `arena.rs` keeps the sizes of the frame's buffers as
+constants (`DISPLAY_LIST_CAPACITY`, `MATRIX_CAPACITY`, `VERTEX_CAPACITY`
+and the map's), `Arena::push` and `DisplayList::push` panic when the buffer
+is full, and DEVIATIONS §1 has the row for `func_8001A4B8` (nothing checks
+the size of the frame's buffers). A `DisplayList::new()` has no bound and
+serves the tests; the frame's lists are made with
+`DisplayList::with_capacity`.
+
 ### 6.3 Order
 
 - **Call order and initialisation order** follow the original. They are
@@ -287,8 +330,6 @@ what the code computes.
   ([ARCHITECTURE §4.1](ARCHITECTURE.md#41-the-player-is-a-component-system),
   [§4.19](ARCHITECTURE.md#419-hidden-global-state)).
 - **Iteration order** follows the original ([R-4.10](RULES.md#4-rust-code)).
-- **Fixed capacities** stay named constants, together with what happens when
-  they are full ([R-4.11](RULES.md#4-rust-code)).
 
 ### 6.4 Callbacks and the world
 
@@ -446,7 +487,8 @@ cursor on. The port writes **typed commands** into a list
    and the commands are what is compared.
 7. A call into `bt_platform`, `bt_game` or a `bt_render` module that is not
    ported goes through a trait the function receives (the model is
-   `frame::FrameEnvironment`). Call its methods where the original calls,
+   `frame::FrameEnvironment`; its methods name the originals in their doc,
+   without an alias, [section 5](#5-outputs)). Call its methods where the original calls,
    in the original's order and only on the paths where it calls: the
    stubs' call log is compared. A callee that *writes into the list* cannot
    be a stub; defer the caller (§1).

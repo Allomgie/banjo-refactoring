@@ -128,6 +128,11 @@
 //!   `truncate_to_i32`, which panics where the console stops (a pitch of
 //!   zero). Subnormal results differ from the console (B-10) only for pitch
 //!   factors that no sound has; see `docs/DEVIATIONS.md` §5.
+//! - **The ROM.** A lookup of the wave cache that misses reads the ROM.
+//!   [`SoundPlayer::play`] takes the ROM and the frame counter, and the
+//!   handler gets them in its [`Context`]; the player calls
+//!   `SoundBanks::wave` with them and never reads the ROM itself (R-3.2,
+//!   D-26). `bt_audio` names the ROM through `bt_assets::RomSource`.
 //! - **Functions without a caller** (decomp `dd255b2`):
 //!   [`SoundPlayer::set_priority`], [`SoundPlayer::group_volume`],
 //!   [`SoundPlayer::set_group_volume`] and the three stop wrappers have
@@ -138,12 +143,14 @@
 //!
 //! See `reports/porting/bt_audio/engine/sndplayer.md`.
 
+use bt_assets::RomSource;
 use bt_assets::sound::{Pool, SoundBanks, WaveRecord, WaveSlot};
 use bt_core::collections::{LinkNode, link_insert_after, link_remove};
 use bt_core::math::float::truncate_to_i32;
+use bt_core::time::FrameCounter;
 
 use super::evtq::EventQueue;
-use super::{ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, WaveSource, cents_to_ratio};
+use super::{ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, cents_to_ratio};
 
 /// Microseconds between two runs of the player's timer event.
 pub const UPDATE_INTERVAL: i32 = 0x3E80;
@@ -457,16 +464,20 @@ pub struct ListCounts {
 }
 
 /// What the handler needs besides the player: the synthesizer, the game's
-/// sound variables, the sound banks and the loader of wave records.
-pub struct Context<'a, S, H, W> {
+/// sound variables, the sound banks, and the ROM and the frame counter for
+/// the lookups of the wave cache.
+pub struct Context<'a, S, H, R> {
     /// The synthesizer.
     pub synth: &'a mut S,
     /// The variables that follow sounds.
     pub handles: &'a mut H,
     /// The instrument table and the wave cache.
     pub banks: &'a mut SoundBanks,
-    /// Loads a wave record that is not cached.
-    pub waves: &'a mut W,
+    /// The ROM, which a lookup of the wave cache reads when it misses.
+    pub rom: &'a R,
+    /// The game's frame counter, which a lookup of the wave cache stamps on
+    /// the slot.
+    pub frames: &'a FrameCounter,
 }
 
 /// The sound player.
@@ -549,11 +560,11 @@ impl SoundPlayer {
     /// With [`QUEUE_RAN_EMPTY`] if the queue is empty, where the original
     /// never returns; and where [`SoundPlayer::handle_event`] does.
     #[doc(alias = "func_8001ED68")]
-    pub fn run<S, H, W>(&mut self, ctx: &mut Context<'_, S, H, W>) -> i32
+    pub fn run<S, H, R>(&mut self, ctx: &mut Context<'_, S, H, R>) -> i32
     where
         S: Synthesizer,
         H: SoundHandles,
-        W: WaveSource,
+        R: RomSource,
     {
         loop {
             if self.current_event.kind == SoundEventKind::TIMER {
@@ -654,11 +665,11 @@ impl SoundPlayer {
     /// where an envelope time cannot be converted (a pitch factor of zero),
     /// which stops the console too.
     #[doc(alias = "func_8001EE34")]
-    pub fn handle_event<S, H, W>(&mut self, ctx: &mut Context<'_, S, H, W>)
+    pub fn handle_event<S, H, R>(&mut self, ctx: &mut Context<'_, S, H, R>)
     where
         S: Synthesizer,
         H: SoundHandles,
-        W: WaveSource,
+        R: RomSource,
     {
         let mut event = self.current_event;
         let mut sound = event.sound.expect(EVENT_WITHOUT_SOUND);
@@ -783,7 +794,8 @@ impl SoundPlayer {
                         };
                         self.play(
                             ctx.banks,
-                            ctx.waves,
+                            ctx.rom,
+                            ctx.frames,
                             ctx.handles,
                             event.data as i16,
                             params,
@@ -814,9 +826,9 @@ impl SoundPlayer {
     /// neither sustained nor restarting, and is not fading already) fades
     /// out and this one tries again right after; if there is none, or the
     /// synthesizer refused below the limit, the sound is dropped.
-    fn start<S, H, W>(
+    fn start<S, H, R>(
         &mut self,
-        ctx: &mut Context<'_, S, H, W>,
+        ctx: &mut Context<'_, S, H, R>,
         sound: SoundId,
         slot: WaveSlot,
         definition: &SoundDefinition,
@@ -824,7 +836,7 @@ impl SoundPlayer {
     ) where
         S: Synthesizer,
         H: SoundHandles,
-        W: WaveSource,
+        R: RomSource,
     {
         let state = self.states[sound.0];
         if state.phase != Phase::Starting && state.phase != Phase::WaitingForVoice {
@@ -1124,11 +1136,19 @@ impl SoundPlayer {
     /// once after the delays of the sounds before it; its flag moves to the
     /// last state, and an event starts the chain again from that sound after
     /// its own delay. The chain ends early if the pool runs out.
+    ///
+    /// The definitions are looked up in the wave cache of `banks`, which
+    /// reads a definition that is not cached from `rom` and stamps the slot
+    /// with the frame of `frames`.
     #[doc(alias = "func_80020790")]
+    // The original's arguments, the sound banks and the variables, and the
+    // ROM and the frame counter that the wave cache needs.
+    #[allow(clippy::too_many_arguments)]
     pub fn play(
         &mut self,
         banks: &mut SoundBanks,
-        waves: &mut impl WaveSource,
+        rom: &impl RomSource,
+        frames: &FrameCounter,
         handles: &mut impl SoundHandles,
         id: i16,
         params: PlayParams,
@@ -1140,8 +1160,9 @@ impl SoundPlayer {
         let mut elapsed = 0i32;
         let mut id = id;
         while id != 0 {
-            let slot = waves.wave(
-                banks,
+            let slot = banks.wave(
+                rom,
+                frames,
                 SOUND_EFFECT_INSTRUMENT,
                 i32::from(id) - 1,
                 Pool::SoundEffects,
@@ -1263,6 +1284,29 @@ mod tests {
     use crate::engine::evtq::POSTED_LIST;
     use bt_assets::sound::{PoolLimits, WAVE_RECORD_SIZE, WAVE_SLOTS};
 
+    /// A ROM that must not be read: every wave the tests ask for is cached.
+    struct NoRom;
+
+    impl RomSource for NoRom {
+        fn read(&self, offset: u32, _: &mut [u8]) {
+            panic!("the test read the ROM at {offset:#x}");
+        }
+    }
+
+    const FRAMES: FrameCounter = FrameCounter::from_frames(0);
+
+    /// Sound banks with wave `n` of instrument 0 cached in slot `47 + n` of
+    /// the sound-effect pool, for the waves of `records`.
+    fn banks_with(records: &[WaveRecord]) -> SoundBanks {
+        let mut banks = SoundBanks::new(test_limits());
+        for (wave, record) in records.iter().enumerate() {
+            let slot = WaveSlot::new(47 + wave).unwrap();
+            banks.waves[slot.index()] = *record;
+            banks.slot_of[wave][Pool::SoundEffects.index()] = Some(slot);
+        }
+        banks
+    }
+
     /// Made-up pool limits, as the unit tests of `bt_assets::sound` use.
     fn test_limits() -> PoolLimits {
         PoolLimits::from_words([50, 0], [WAVE_SLOTS as i32, 50]).unwrap()
@@ -1349,16 +1393,6 @@ mod tests {
         }
     }
 
-    /// Wave `n` of instrument 0 is in slot `47 + n`.
-    struct Cached;
-
-    impl WaveSource for Cached {
-        fn wave(&mut self, _: &mut SoundBanks, instrument: i32, wave: i32, _: Pool) -> WaveSlot {
-            assert_eq!(instrument, SOUND_EFFECT_INSTRUMENT);
-            WaveSlot::new(47 + wave as usize).unwrap()
-        }
-    }
-
     /// A definition: attack and release of 1000 microseconds, a decay of
     /// `decay`, full volumes, key 60, centre pan.
     fn record(decay: i32, next_id: u8, flags: u8) -> WaveRecord {
@@ -1415,13 +1449,13 @@ mod tests {
             ..Recorder::default()
         };
         let mut player = player(&mut synth);
-        let mut banks = SoundBanks::new(test_limits());
-        banks.waves[47] = record(2000, 0, 0);
+        let mut banks = banks_with(&[record(2000, 0, 0)]);
         let mut cells = Cells(vec![None]);
         let sound = player
             .play(
                 &mut banks,
-                &mut Cached,
+                &NoRom,
+                &FRAMES,
                 &mut cells,
                 1,
                 params(),
@@ -1432,12 +1466,12 @@ mod tests {
         assert_eq!(banks.refcount[47], 1);
         assert_eq!(player.phase(sound), Phase::Starting);
 
-        let mut waves = Cached;
         let mut ctx = Context {
             synth: &mut synth,
             handles: &mut cells,
             banks: &mut banks,
-            waves: &mut waves,
+            rom: &NoRom,
+            frames: &FRAMES,
         };
         // The play event is due after one microsecond, the attack ends 1000
         // later, the decay 2000 after that, the release 1000 after that.
@@ -1468,12 +1502,10 @@ mod tests {
     fn a_chain_is_reached_through_its_last_state() {
         let mut synth = Recorder::default();
         let mut player = player(&mut synth);
-        let mut banks = SoundBanks::new(test_limits());
-        banks.waves[47] = record(-1, 2, 0);
-        banks.waves[48] = record(-1, 0, 0);
+        let mut banks = banks_with(&[record(-1, 2, 0), record(-1, 0, 0)]);
         let mut cells = Cells::default();
         let last = player
-            .play(&mut banks, &mut Cached, &mut cells, 1, params(), None)
+            .play(&mut banks, &NoRom, &FRAMES, &mut cells, 1, params(), None)
             .unwrap();
         assert_eq!(last, SoundId(1));
         assert_eq!(
@@ -1489,12 +1521,12 @@ mod tests {
             sound: Some(last),
             data: 0x1234,
         };
-        let mut waves = Cached;
         let mut ctx = Context {
             synth: &mut synth,
             handles: &mut cells,
             banks: &mut banks,
-            waves: &mut waves,
+            rom: &NoRom,
+            frames: &FRAMES,
         };
         player.handle_event(&mut ctx);
         assert_eq!(player.states[0].volume, 0x1234);
@@ -1517,17 +1549,16 @@ mod tests {
         let mut synth = Recorder::default();
         let mut player = player(&mut synth);
         player.max_voices = 1;
-        let mut banks = SoundBanks::new(test_limits());
-        banks.waves[47] = record(2000, 0, 0);
+        let mut banks = banks_with(&[record(2000, 0, 0)]);
         let mut cells = Cells::default();
         let old = player
-            .play(&mut banks, &mut Cached, &mut cells, 1, params(), None)
+            .play(&mut banks, &NoRom, &FRAMES, &mut cells, 1, params(), None)
             .unwrap();
         player.states[old.0].flags |= flag::HAS_VOICE;
         player.states[old.0].phase = Phase::Playing;
         player.active_voices = 1;
         let new = player
-            .play(&mut banks, &mut Cached, &mut cells, 1, params(), None)
+            .play(&mut banks, &NoRom, &FRAMES, &mut cells, 1, params(), None)
             .unwrap();
         player.states[new.0].retries = 0;
         player.current_event = SoundEvent {
@@ -1535,12 +1566,12 @@ mod tests {
             sound: Some(new),
             data: 0,
         };
-        let mut waves = Cached;
         let mut ctx = Context {
             synth: &mut synth,
             handles: &mut cells,
             banks: &mut banks,
-            waves: &mut waves,
+            rom: &NoRom,
+            frames: &FRAMES,
         };
         player.handle_event(&mut ctx);
         assert_eq!(synth.calls, ["add", "volume 0 0 1000"]);
@@ -1562,12 +1593,12 @@ mod tests {
         player.current_event.kind = SoundEventKind::TIMER;
         let mut banks = SoundBanks::new(test_limits());
         let mut cells = Cells::default();
-        let mut waves = Cached;
         let mut ctx = Context {
             synth: &mut synth,
             handles: &mut cells,
             banks: &mut banks,
-            waves: &mut waves,
+            rom: &NoRom,
+            frames: &FRAMES,
         };
         player.run(&mut ctx);
     }

@@ -32,11 +32,12 @@
 //! that use them are its methods; the others are free functions. All
 //! append to the [`DisplayList`] they are given.
 //!
-//! What the functions ask of code that is not ported yet, or that lies
-//! above this crate, goes through [`FrameEnvironment`]: the render target
-//! (`core2/1E82660.c`, a later unit of this module), the depth image of
-//! the platform and two questions to the game. The trait's methods are
-//! called in the original's order and only where the original calls.
+//! What the functions ask of other units, or of code that lies above this
+//! crate, goes through [`FrameEnvironment`]: the render target
+//! (`core2/1E82660.c`, ported meanwhile as
+//! [`render_target`](super::render_target)), the depth image of the
+//! platform and two questions to the game. The trait's methods are called
+//! in the original's order and only where the original calls.
 //!
 //! | Original | Rust |
 //! |---|---|
@@ -142,33 +143,47 @@ pub struct TargetSize {
 /// What the frame set-up needs from outside this unit.
 ///
 /// The first three methods are the render target of `core2/1E82660.c`,
-/// which a later unit of this module ports; its type implements them then.
-/// The depth image is the platform's (`bt_platform::gfx_backend`), and the
-/// last two are questions to the game, which lies above this crate
-/// (R-3.2).
+/// which is ported meanwhile ([`render_target`](super::render_target));
+/// [`FrameBridge`](super::render_target::FrameBridge) answers them from a
+/// [`RenderTarget`](super::render_target::RenderTarget). The depth image is
+/// the platform's (`bt_platform::gfx_backend`), and the last two are
+/// questions to the game, which lies above this crate (R-3.2).
+///
+/// The methods stand for functions of other modules, so they carry no
+/// `#[doc(alias)]` (porting guide §5); each names its original in its doc.
 pub trait FrameEnvironment {
     /// The size of the current render target.
+    ///
+    /// The original reads the globals `D_80127750` and `D_80127752`
+    /// ([`RenderTarget::size`](super::render_target::RenderTarget::size)).
     fn target_size(&self) -> TargetSize;
 
     /// The colour image of the current render target: the frame buffer, or
     /// the off-screen target that replaces it.
-    #[doc(alias = "func_800A989C")]
+    ///
+    /// The original's `func_800A989C`, ported as
+    /// [`RenderTarget::color_image`](super::render_target::RenderTarget::color_image).
     fn color_image(&mut self) -> ImageHandle;
 
     /// Makes the frame buffer in its full size the render target again.
-    #[doc(alias = "func_800A9800")]
+    ///
+    /// The original's `func_800A9800`, ported as
+    /// [`Screen::reset_render_target`](super::screen::Screen::reset_render_target).
     fn reset_render_target(&mut self);
 
     /// The depth image, if the platform has one.
-    #[doc(alias = "func_8001A0A8")]
+    ///
+    /// The original's `func_8001A0A8` (`bt_platform::gfx_backend`).
     fn depth_image(&mut self) -> Option<ImageHandle>;
 
     /// Whether the game is paused (the original's game mode 4).
-    #[doc(alias = "func_800A8184")]
+    ///
+    /// The original's `func_800A8184` (the game's mode, `bt_game::session`).
     fn game_is_paused(&mut self) -> bool;
 
     /// Whether the world is drawn this frame.
-    #[doc(alias = "func_800EA358")]
+    ///
+    /// The original's `func_800EA358` (`bt_game::world::manager`).
     fn world_is_drawn(&mut self) -> bool;
 }
 

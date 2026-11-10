@@ -187,8 +187,11 @@
 //!   does. Listed in `docs/DEVIATIONS.md` §1 and in the findings.
 //! - **A float cast to an unsigned byte** (the tremolo's gain) follows the
 //!   sequence IDO compiles: truncated, and all ones for a result below zero
-//!   (a private helper; `docs/PORTING_GUIDE.md` §6.1 says such a cast wraps
-//!   below zero, which this function's code does not do: see the findings).
+//!   (`bt_core::math::float::truncate_to_u32`, then the low byte).
+//! - **The ROM.** A lookup of the wave cache that misses reads the ROM. The
+//!   [`Context`] holds the ROM and the frame counter, and the player calls
+//!   `SoundBanks::wave` with them; it never reads the ROM itself (R-3.2,
+//!   D-26). `bt_audio` names the ROM through `bt_assets::RomSource`.
 //! - **Float order and traps.** Pitch and frequency products keep the
 //!   original's grouping, in `f32`. Conversions go through
 //!   `truncate_to_i32`, which panics where the console stops; the one
@@ -208,14 +211,16 @@
 //!
 //! See `reports/porting/bt_audio/engine/seqplayer.md`.
 
+use bt_assets::RomSource;
 use bt_assets::sound::{Pool, SoundBanks, WaveRecord, WaveSlot};
 use bt_core::collections::{LinkNode, link_insert_after, link_remove};
-use bt_core::math::float::truncate_to_i32;
+use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::sin_radians;
+use bt_core::time::FrameCounter;
 
 use super::cseq::{CompactSequence, EventKind};
 use super::evtq::{EventQueue, FREE_LIST, HEAD_NODES, POST_AT_END, POSTED_LIST, TypedEvent};
-use super::{ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, WaveSource, cents_to_ratio};
+use super::{ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, cents_to_ratio};
 
 /// The channels the stop of a player walks, whatever the player has: the
 /// tracks of a compact sequence.
@@ -1030,8 +1035,11 @@ pub struct Context<'a> {
     pub synth: &'a mut dyn Synthesizer,
     /// The instrument table and the wave cache.
     pub banks: &'a mut SoundBanks,
-    /// Loads a wave record that is not cached.
-    pub waves: &'a mut dyn WaveSource,
+    /// The ROM, which a lookup of the wave cache reads when it misses.
+    pub rom: &'a dyn RomSource,
+    /// The game's frame counter, which a lookup of the wave cache stamps
+    /// on the slot.
+    pub frames: &'a FrameCounter,
     /// The oscillators of all players.
     pub oscillators: &'a mut dyn Oscillators,
     /// The game's side of the messages.
@@ -1127,25 +1135,6 @@ pub fn insert_by_delay(queue: &mut EventQueue<SeqEvent>, node: usize) {
         }
         queue.items[item].delta = delta.wrapping_sub(next_delta);
         before = next;
-    }
-}
-
-/// A float as an unsigned integer, as IDO compiles the cast: the value is
-/// truncated, and a result below zero becomes all ones (the sequence tests
-/// the converted integer and loads -1). So -0.5 is 0 and -1.0 is
-/// 0xFFFFFFFF.
-///
-/// # Panics
-///
-/// Where the conversion stops the console: from 2^31 on (the sequence has a
-/// second try for those, but the first conversion already raises the
-/// exception that cannot be masked), and for a value that is no number.
-fn float_to_unsigned(value: f32) -> u32 {
-    let truncated = truncate_to_i32(value);
-    if truncated < 0 {
-        u32::MAX
-    } else {
-        truncated as u32
     }
 }
 
@@ -1279,7 +1268,7 @@ impl SequencePlayer {
                     let value = update.value.expect(OSCILLATOR_WITHOUT_VALUE);
                     // A gain around 0 to 127; below zero (a tremolo deeper
                     // than its centre) the conversion gives 0xFF.
-                    self.voices[voice].tremolo = float_to_unsigned(value) as u8;
+                    self.voices[voice].tremolo = truncate_to_u32(value) as u8;
                     self.ramp_voice_volume(ctx, voice);
                     self.post(SeqEvent::Tremolo { voice, oscillator }, update.delay);
                 }
@@ -1385,7 +1374,7 @@ impl SequencePlayer {
                 SeqEvent::SetSequence => {
                     self.has_target = true;
                     self.channel_mask = u32::MAX;
-                    self.reset_channels_for_sequence(ctx.banks, ctx.waves);
+                    self.reset_channels_for_sequence(ctx.banks, ctx.rom, ctx.frames);
                 }
                 SeqEvent::SetBank(_)
                 | SeqEvent::SequenceMidi(_)
@@ -1608,7 +1597,9 @@ impl SequencePlayer {
                 let bank = i32::from(self.channels[usize::from(channel)].bank_select);
                 let instrument = (bank << 7) + i32::from(message.data1);
                 if instrument < ctx.banks.instrument_count() {
-                    self.set_channel_instrument(ctx.banks, ctx.waves, instrument, channel);
+                    self.set_channel_instrument(
+                        ctx.banks, ctx.rom, ctx.frames, instrument, channel,
+                    );
                 }
             }
             status::PITCH_BEND => {
@@ -1682,7 +1673,8 @@ impl SequencePlayer {
             self.post_note_off(ctx, message);
             return;
         }
-        let Some(slot) = self.find_sample(ctx.banks, ctx.waves, key, velocity, channel) else {
+        let Some(slot) = self.find_sample(ctx.banks, ctx.rom, ctx.frames, key, velocity, channel)
+        else {
             return;
         };
         let settings = self.channels[usize::from(channel)];
@@ -1755,7 +1747,7 @@ impl SequencePlayer {
             self.voices[voice].tremolo_oscillator = Some(oscillator);
         }
         // 127, or the centre of a tremolo: a byte.
-        self.voices[voice].tremolo = float_to_unsigned(gain) as u8;
+        self.voices[voice].tremolo = truncate_to_u32(gain) as u8;
         let mut bend = 1.0f32;
         if vibrato.kind != 0
             && self.oscillators_installed
@@ -2475,7 +2467,8 @@ impl SequencePlayer {
     pub fn find_sample(
         &mut self,
         banks: &mut SoundBanks,
-        waves: &mut dyn WaveSource,
+        rom: &dyn RomSource,
+        frames: &FrameCounter,
         key: u8,
         velocity: u8,
         channel: u8,
@@ -2485,7 +2478,7 @@ impl SequencePlayer {
         let mut high = i32::from(banks.instrument_wave_count(instrument as usize));
         while high >= low {
             let middle = (low + high) / 2;
-            let slot = waves.wave(banks, instrument, middle - 1, Pool::Sequences);
+            let slot = banks.wave(&rom, frames, instrument, middle - 1, Pool::Sequences);
             let sample = Sample::parse(&banks.waves[slot.index()]);
             if key >= sample.key_min
                 && key <= sample.key_max
@@ -2581,7 +2574,8 @@ impl SequencePlayer {
     pub fn reset_channels_for_sequence(
         &mut self,
         banks: &mut SoundBanks,
-        waves: &mut dyn WaveSource,
+        rom: &dyn RomSource,
+        frames: &FrameCounter,
     ) {
         let mut instrument = 0usize;
         while banks.instrument_wave_count(instrument) == 0 {
@@ -2589,7 +2583,7 @@ impl SequencePlayer {
         }
         for channel in 0..self.channels.len() {
             self.reset_channel(channel);
-            self.set_channel_instrument(banks, waves, instrument as i32, channel as u8);
+            self.set_channel_instrument(banks, rom, frames, instrument as i32, channel as u8);
         }
     }
 
@@ -2640,7 +2634,8 @@ impl SequencePlayer {
     pub fn set_channel_instrument(
         &mut self,
         banks: &mut SoundBanks,
-        waves: &mut dyn WaveSource,
+        rom: &dyn RomSource,
+        frames: &FrameCounter,
         instrument: i32,
         channel: u8,
     ) {
@@ -2655,7 +2650,7 @@ impl SequencePlayer {
         if banks.instrument_wave_count(instrument as usize) == 0 {
             return;
         }
-        let slot = waves.wave(banks, instrument, 0, Pool::Sequences);
+        let slot = banks.wave(&rom, frames, instrument, 0, Pool::Sequences);
         let sample = Sample::parse(&banks.waves[slot.index()]);
         let settings = &mut self.channels[usize::from(channel)];
         settings.attack_time = sample.attack_time;
@@ -2794,14 +2789,6 @@ mod tests {
         assert_eq!(queue.next_event(), Some((SeqEvent::Play, 10)));
         assert_eq!(queue.next_event(), Some((SeqEvent::Timer, 0)));
         assert_eq!(queue.next_event(), Some((SeqEvent::Stop, 20)));
-    }
-
-    #[test]
-    fn a_negative_float_is_all_ones_as_an_unsigned() {
-        assert_eq!(float_to_unsigned(126.9), 126);
-        assert_eq!(float_to_unsigned(-0.5), 0);
-        assert_eq!(float_to_unsigned(-1.0), u32::MAX);
-        assert_eq!(float_to_unsigned(-47.3), u32::MAX);
     }
 
     #[test]

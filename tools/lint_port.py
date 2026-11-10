@@ -22,7 +22,8 @@ Checks:
     hash-iter     HashMap or HashSet in game logic, whose iteration order is
                   not the original's (R-4.10)
     float-as-int  `as i32` / `as u32` / `as i16` / ... on a float expression;
-                  use bt_core::math::float::truncate_to_i32 (R-4.5b)
+                  use bt_core::math::float::truncate_to_i32, or
+                  truncate_to_u32 for a cast to unsigned (R-4.5b)
     decomp-code   lines that look pasted from the decomp: `#include`, `glabel`,
                   GLOBAL_ASM (R-1.9)
 """
@@ -76,7 +77,7 @@ def check(path):
         if re.search(r"\bHash(Map|Set)\b", code) and crate.startswith(("bt-game", "bt-core", "bt-render", "bt-audio")):
             report("hash-iter", "HashMap/HashSet: iteration order is not the original's (R-4.10)")
         if FLOAT_AS_INT.search(code):
-            report("float-as-int", "float-to-int `as` cast; use truncate_to_i32 (R-4.5b)")
+            report("float-as-int", "float-to-int `as` cast; use truncate_to_i32 or truncate_to_u32 (R-4.5b)")
         if DECOMP.search(line):
             report("decomp-code", "looks like decompiled code or assembly (R-1.9)")
     return findings

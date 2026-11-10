@@ -60,6 +60,12 @@ Status: the eight TUs that belong to the module as a whole are `verified`;
   client node). The player registers through `add_client`
   (`func_80026860`). The two effect calls fold a lookup and a setter into
   one method; the test "does the bus have the effect" is the synthesizer's.
+- **The ROM.** A lookup of the wave cache may read the ROM. The `Context`
+  holds the ROM (`&dyn bt_assets::RomSource`) and the frame counter, and the
+  player calls `SoundBanks::wave` with them (D-26, the author's decision of
+  2026-11-10; the port asked layer A's `WaveSource` before, see the report
+  of `bt_audio::engine`). `find_sample`, `reset_channels_for_sequence` and
+  `set_channel_instrument` take the two in place of the loader.
 - **`func_80023008` is split** into `handle_midi` (the status), `note_on`,
   `note_off`, `control_change` (one arm per controller), `set_fx_flag` and
   `fade_step`, with the order of every effect kept. Rare's controllers are
@@ -308,12 +314,15 @@ The five survivors:
 - **[Q-1]** (guide §10, uninitialised reads) The sustain pedal's release:
   the port deviates as described. Accept the deviation, or is another
   behaviour wanted (the path is unreachable with the ROM's sequences)?
-- **[Q-2]** `docs/PORTING_GUIDE.md` §6.1 says a float cast to `unsigned`
-  "wraps below zero". The sequence IDO compiles for `(u8) f` in
+- **[Q-2]** (answered) `docs/PORTING_GUIDE.md` §6.1 said a float cast to
+  `unsigned` "wraps below zero". The sequence IDO compiles for `(u8) f` in
   `func_8002241C` tests the converted word and loads -1 when it is negative:
   -47.3 becomes 0xFF, not 0xD1 (found by the oracle with a tremolo deeper
-  than its centre). The port has a private helper (`float_to_unsigned`).
+  than its centre). The port had a private helper (`float_to_unsigned`).
   Should it move to `bt_core::math::float`, and the guide be corrected?
+  Decided by the author (2026-11-10): yes. The helper is
+  `bt_core::math::float::truncate_to_u32`, with its unit tests, and the
+  player calls it; §6.1 of the guide says what the conversion does.
 - **[Q-3]** The interrupt-mask calls are filtered out of the comparison
   instead of modelled (above). Accept, or model them as layer A does?
 - **[Q-4]** The generated cases of the entries that take a player are
@@ -366,4 +375,5 @@ struct; events as an enum without their unused bytes; the oscillator trait;
 the message callback; no interrupt masking; no heap; the dropped bank word;
 the two-in-one effect calls; panics for reads through null, for an empty
 queue and for an oscillator without a value; the sustain deviation; the
-float-to-unsigned helper; float order and traps; `ratio(i32::MIN)`.
+float-to-unsigned conversion (now `bt_core::math::float::truncate_to_u32`);
+float order and traps; `ratio(i32::MIN)`.

@@ -3,8 +3,9 @@
 From `core1/1E3ECA0.c` (decomp `dd255b2`): `func_80027170`, the cents-to-ratio
 helper (libultra's `alCents2Ratio`). The other function of the TU,
 `func_80027200`, belongs to `bt_platform::audio_backend`. The file also
-defines the two interfaces the players of the engine share: `Synthesizer` and
-`WaveSource`.
+defines the interface the players of the engine share, `Synthesizer`. It
+defined a second one, `WaveSource`, until the author's decision D-26 (see
+[Q] below).
 
 Module: `crates/bt-audio/src/engine.rs`. Specification:
 `verification/specs/bt_audio/engine.toml`. Adapter and test in the runner
@@ -32,8 +33,8 @@ The operations: `add_client` (`func_800267F0`), `allocate_voice`
 (`func_80027090`), and two that are not calls in the original: `set_fx_bus` (a
 store into the voice record) and `fx_bus_count` (a read of the synthesizer).
 The sequence player (layer B) uses the same calls and will add what else it
-needs. `WaveSource` is the lookup of a wave record that may read the ROM (see
-[Q] below).
+needs. A player that needs a wave record calls `SoundBanks::wave` itself, with
+the ROM and the frame counter it is given (see [Q] below).
 
 ## Findings: bt_audio::engine (from core1/1E3ECA0.c)
 
@@ -46,12 +47,18 @@ needs. `WaveSource` is the lookup of a wave record that may read the ROM (see
   callers (a key number times 100, a detune byte, a pitch bend, a vibrato
   depth); accepted by the standing rule. The specification's range starts at
   -150,000. `deviations_sec5.md` fragment.
-- **[Q]** `bt_audio` may use `bt_assets` and `bt_core` only (R-3.2), but
-  `SoundBanks::wave` takes a `bt_rom::read::RomSource`, which `bt_audio`
-  cannot name. The port asks for a wave through the trait `WaveSource`, which
-  the owner of the ROM implements with `SoundBanks::wave`. A re-export of
-  `RomSource` by `bt_assets`, or a dependency of `bt_audio` on `bt_rom`, would
-  make the trait unnecessary. For the author to decide.
+- **[Q]** (answered) `bt_audio` may use `bt_assets` and `bt_core` only
+  (R-3.2), but `SoundBanks::wave` takes a `bt_rom::read::RomSource`, which
+  `bt_audio` cannot name. The port asked for a wave through the trait
+  `WaveSource`, which the owner of the ROM implemented with
+  `SoundBanks::wave`. A re-export of `RomSource` by `bt_assets`, or a
+  dependency of `bt_audio` on `bt_rom`, would make the trait unnecessary.
+  Decided by the author (2026-11-10, D-26, R-3.2): `bt_assets` re-exports
+  the trait (`bt_assets::RomSource`), and `WaveSource` is gone. The players
+  take the ROM (`&impl RomSource`, or `&dyn RomSource` in the sequence
+  player's `Context`) and the frame counter, and call `SoundBanks::wave`
+  directly; they never read the ROM themselves. The behaviour is the same,
+  and so are the oracle tests' cases.
 - **[Q]** The three extra arguments of the voice start (`filter_enabled`,
   `filter_frequency`, `delay` of `VoiceStart`) are named after the sequence
   player's locals and the fields the synthesizer stores them in; the sound

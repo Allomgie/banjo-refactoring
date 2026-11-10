@@ -169,6 +169,13 @@ project) keeps its own rules.
   Cycles are not allowed. A crate never names a crate above it. Inside
   `bt_game_core`, the module boundaries of `docs/ARCHITECTURE.md` §3 are checked
   by a script, because the compiler does not enforce them there.
+
+  `bt_render` and `bt_audio` reach the ROM through `bt_assets`, which
+  re-exports the reading interface `bt_rom::read::RomSource` as
+  `bt_assets::RomSource`. They take a ROM source and pass it on to the
+  functions of `bt_assets`; they never read the ROM themselves. The asset
+  table, decompression and the DMA reads stay behind `bt_rom`
+  ([D-26](ARCHITECTURE.md#decision-log)).
 - **R-3.3** The game crates (`bt_game_core`, `bt_game_content`, `bt_game`) never
   call `bt_platform` directly. Hardware access (video, audio output,
   controllers, save storage, time, the ROM file) goes through traits defined in
@@ -347,3 +354,4 @@ How verification works in detail is described in
 | 2026-11-05 | R-1.10 extended to hand-written assembly: a value loaded from a fixed address as a single operand is code, memory indexed at run time is ROM content, a value the code also writes is state. Decided by the author in wave 1a (the angle helpers of core1/1E2B200). |
 | 2026-11-06 | R-1.4: NTSC-U is the only supported ROM version, the one the decomp builds; language versions may come later by other means (D-21). R-1.8: the expected values are those of that ROM. Accepted. |
 | 2026-11-09 | New R-1.10b: the constant tables of a published general data format (first case: the DEFLATE tables of RFC 1951 in `bt_rom::compression`) may be written as code, derived from the specification, with aliases and a register entry. Reason: they are knowledge of the format, cannot differ between ROMs, and reading them from the ROM would tie a standard decoder to the boot segment. Decided by the author at the start of wave 2. |
+| 2026-11-10 | R-3.2: `bt_render` and `bt_audio` reach the ROM through the re-export `bt_assets::RomSource`, which they only pass on to `bt_assets`; they get no arrow to `bt_rom`. Replaces the trait `WaveSource` of `bt_audio::engine`. Decided by the author (D-26). |

@@ -346,16 +346,21 @@ const HOLD_MASKS: [u16; BUTTON_COUNT] = [
 /// (the Jiggywiggy challenge and the attract demo), whose input comes from a
 /// recording. The session (`bt_game::session`) is above this crate and
 /// implements it.
+///
+/// The methods stand for functions of `bt_game::session`, so they carry no
+/// `#[doc(alias)]` (porting guide §5); each names its original in its doc.
 pub trait DemoSession {
     /// Whether a special sequence is active, so that recorded input replaces
-    /// pad 0 (`func_800A9CAC`: the kind byte of the sequence state is not 0).
-    #[doc(alias = "func_800A9CAC")]
+    /// pad 0 (the kind byte of the sequence state is not 0).
+    ///
+    /// The original's `func_800A9CAC` (`core2/1E831D0.c`).
     fn sequence_active(&self) -> bool;
 
-    /// Tells the session that the recorded input has run out (`func_800A9CDC`
-    /// sets the byte of the sequence state that the session reads to end the
-    /// demo, if it is not set yet).
-    #[doc(alias = "func_800A9CDC")]
+    /// Tells the session that the recorded input has run out: sets the byte
+    /// of the sequence state that the session reads to end the demo, if it
+    /// is not set yet.
+    ///
+    /// The original's `func_800A9CDC` (`core2/1E831D0.c`).
     fn recorded_input_ended(&mut self);
 }
 
