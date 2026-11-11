@@ -3317,13 +3317,12 @@ functions = 3
 name = "screen_tint_rect"
 summary = "Draws a screen-space translucent colored rectangle: pushes setup display list D_8011A6E0, sets prim/blend color (r,g,b from an array, alpha param) and emits a TEXRECT covering x,y,w,h, then restores fog/render state via func_800D2CC4. func_800B99CC fills the current active scissor (viewport) rectangle."
 confidence = "high"
-evidence = "func_800B9A24 emits G_DL (0xDE) to D_8011A6E0, G_SETPRIMCOLOR-like 0xF8 word with rgb + alpha, G_TEXRECT (0xE4) + 0xE1/0xF1; func_800B99CC gets the active scissor from func_800E7FCC (1EC1380.c, commented get_active_scissor). Callers: overlays/su/fade.c (screen fade), core2/1EEE770.c (per-index color/alpha table D_80124A50 -> tint), core2/1E9E480.c (two horizontal bars top/bottom scaled by current/maximum -> letterbox bars)."
+evidence = "func_800B9A24 emits G_DL (0xDE) to D_8011A6E0, a G_SETFOGCOLOR word (0xF8; the RDP's fog colour, which the set-up list makes the colour of the rectangle) with rgb + alpha, G_TEXRECT (0xE4) + 0xE1/0xF1; func_800B99CC gets the active scissor from func_800E7FCC (1EC1380.c, commented get_active_scissor). Callers: overlays/su/fade.c (screen fade), core2/1EEE770.c (per-index color/alpha table D_80124A50 -> tint), core2/1E9E480.c (two horizontal bars top/bottom scaled by current/maximum -> letterbox bars)."
 merge_with = ["core2/1E95650.c"]
-rust_notes = "Pure draw helper; becomes a `fill_rect_rgba(rect, color)` call on the render command builder. func_800D2CC4 (fog state restore) indicates hidden render-state coupling that should become explicit state push/pop."
-open_questions = "func_800B9990 (setup DL only + fog restore) has no listed caller in decompiled code."
-status = "planned"
+rust_notes = "Ported as bt_render::effects::tint (wave 3b, w5) and compared against the original in the runner without a mismatch (reports/porting/bt_render/effects.md): tint_rectangle writes three commands (the call of D_8011A6E0 = StaticData::TintSetup, a SetFogColor, a TextureRectangle with the steps 0x100) and clears the fog's colour flag (func_800D2CC4 = FogState::invalidate_color, bt_render::effects::fog); tint_active_scissor takes the scissor of FrameState; call_tint_setup is func_800B9990. The colour and alpha are the low bytes of the s32 arguments; the edges are x * 4 in 32-bit arithmetic that wraps, kept in 12 bits."
+open_questions = "func_800B9990 (setup DL only + fog restore) has no listed caller in decompiled code; the dossier lists overlays/ch/evilspirit.c and overlays/sc/radar.c as its callers."
+status = "ported"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::effects"
@@ -4103,11 +4102,10 @@ summary = "Two unrelated parts. (1) Per-map fog: the map table D_8011B530 enable
 confidence = "high"
 evidence = "Raw Gfx word 0xDB080000 is gSPFogFactor (G_MOVEWORD, G_MW_FOG). gDPSetFogColor appears in func_800D2C54 (called from render TU 1EB5E70). func_800E3CB8 returns the camera near/far. The fog formula 256*(…)/(far-near) matches the gSPFogPosition math. The map table is keyed by func_800EA05C (current map id) with flags 1/2 per range. Layer counts use func_800BE58C/func_800BE52C (cube grid dims/base, 1E96E60), func_800E9DC4 (prop count), heap_alloc and defrag (called from 1E96E60)."
 merge_with = []
-rust_notes = "Fog: compute fog parameters in the renderer abstraction rather than emitting raw RSP words. The per-map fog table is ROM data (bt_assets::level). Cube layer counts: Vec<u16> rebuilt on map load. Defrag disappears."
-open_questions = "Which condition selects fog range 1 vs 0 (func_800F6BE4 + func_8010FFD8 on the player) is unclear; underwater is likely."
-status = "planned"
+rust_notes = "The six fog functions are ported as bt_render::effects::fog (wave 3b, w5) and compared against the original in the runner without a mismatch (reports/porting/bt_render/effects.md): FogState is the block D_8012B320, FogMapEntry an entry of the build's table D_8011B530 (ROM content, an argument), FogEnvironment the questions to the rest of the game (the map, the chain pane -> player -> camera -> underwater flag, the camera's clip range). The fog factor is the new command SetFogFactor (gSPFogFactor) and the colour SetFogColor. The cube grid's per-layer prop counts (func_800D2CD0 and the rest) go to another module and are not ported here; the TU stays in progress until they are."
+open_questions = "Which condition selects fog range 1 vs 0: the chain func_800A89F8 -> func_800A9478 -> func_800F6BE4 -> func_800A93E4 -> func_8010FFD8 returns the underwater flag of the player's camera (state[0xC] of the effect of core2/1EEE770.c), range 1 is also taken when there is no player; whether range 0 is 'above water' is not confirmed."
+status = "in_progress"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::effects"

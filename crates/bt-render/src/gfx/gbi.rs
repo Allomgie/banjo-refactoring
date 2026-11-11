@@ -93,6 +93,7 @@ const G_LOADTILE: u32 = 0xF4;
 const G_SETTILE: u32 = 0xF5;
 const G_FILLRECT: u32 = 0xF6;
 const G_SETFILLCOLOR: u32 = 0xF7;
+const G_SETFOGCOLOR: u32 = 0xF8;
 const G_SETBLENDCOLOR: u32 = 0xF9;
 const G_SETPRIMCOLOR: u32 = 0xFA;
 const G_SETENVCOLOR: u32 = 0xFB;
@@ -112,6 +113,8 @@ const VIEWPORT_BYTES: u32 = 16;
 /// `G_MW_PERSPNORM`: the index of the perspective normalisation for
 /// `G_MOVEWORD`.
 const G_MW_PERSPNORM: u32 = 0x0E;
+/// `G_MW_FOG`: the index of the fog factor for `G_MOVEWORD`.
+const G_MW_FOG: u32 = 0x08;
 
 // The parameter bits of a matrix command (`G_MTX_*`, the F3DEX2 values).
 /// `G_MTX_PUSH`: the stack's top is pushed first (`G_MTX_NOPUSH` is 0).
@@ -264,6 +267,8 @@ pub fn encode(command: &Command) -> Encoded {
         Command::LoadTlut { tile, count } => load_tlut(tile, count),
         Command::SetEnvColor(color) => set_color(G_SETENVCOLOR, color),
         Command::SetBlendColor(color) => set_color(G_SETBLENDCOLOR, color),
+        Command::SetFogColor(color) => set_color(G_SETFOGCOLOR, color),
+        Command::SetFogFactor { multiplier, offset } => fog_factor(multiplier, offset),
         Command::SetAlphaCompare(mode) => other_mode(
             G_SETOTHERMODE_L,
             G_MDSFT_ALPHACOMPARE,
@@ -383,11 +388,12 @@ const fn load_tlut(tile: TileIndex, count: u16) -> Encoded {
     )
 }
 
-/// `gDPSetEnvColor` and `gDPSetBlendColor`: `gDPSetColor(cmd, packed)`.
+/// `gDPSetEnvColor`, `gDPSetBlendColor` and `gDPSetFogColor`:
+/// `gDPSetColor(cmd, packed)`.
 ///
 /// | Word | Bits | Field |
 /// |---|---|---|
-/// | 0 | 24–31 | `G_SETENVCOLOR` or `G_SETBLENDCOLOR` |
+/// | 0 | 24–31 | `G_SETENVCOLOR`, `G_SETBLENDCOLOR` or `G_SETFOGCOLOR` |
 /// | 1 | 24–31, 16–23, 8–15, 0–7 | red, green, blue, alpha |
 const fn set_color(op: u32, color: Rgba8) -> Encoded {
     Encoded::data(
@@ -431,6 +437,23 @@ const fn perspective_normalize(scale: u16) -> Encoded {
     Encoded::data(
         opcode(G_MOVEWORD) | field(G_MW_PERSPNORM, 16, 8) | field(0, 0, 16),
         scale as u32,
+    )
+}
+
+/// `gSPFogFactor(fm, fo)`: `gMoveWd(G_MW_FOG, G_MWO_FOG, packed)`, which
+/// F3DEX2 writes with `gDma1p`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_MOVEWORD` |
+/// | 0 | 16–23 | `G_MW_FOG` |
+/// | 0 | 0–15 | the offset in the table, `G_MWO_FOG`, 0 |
+/// | 1 | 16–31 | the multiplier |
+/// | 1 | 0–15 | the offset |
+const fn fog_factor(multiplier: i16, offset: i16) -> Encoded {
+    Encoded::data(
+        opcode(G_MOVEWORD) | field(G_MW_FOG, 16, 8) | field(0, 0, 16),
+        field(multiplier as u16 as u32, 16, 16) | field(offset as u16 as u32, 0, 16),
     )
 }
 
@@ -2158,6 +2181,35 @@ mod tests {
             assert_eq!(words(Command::SetEnvColor(color)), (0xFB00_0000, word));
             assert_eq!(words(Command::SetBlendColor(color)), (0xF900_0000, word));
         }
+    }
+
+    #[test]
+    fn the_fog_colour_has_a_byte_per_field() {
+        let color = Rgba8::new(0x11, 0x22, 0x33, 0x44);
+        assert_eq!(
+            words(Command::SetFogColor(color)),
+            (0xF800_0000, 0x1122_3344)
+        );
+        for (r, g, b, a, word) in [
+            (0xFF, 0, 0, 0, 0xFF00_0000),
+            (0, 0xFF, 0, 0, 0x00FF_0000),
+            (0, 0, 0xFF, 0, 0x0000_FF00),
+            (0, 0, 0, 0xFF, 0x0000_00FF),
+        ] {
+            let color = Rgba8::new(r, g, b, a);
+            assert_eq!(words(Command::SetFogColor(color)), (0xF800_0000, word));
+        }
+    }
+
+    #[test]
+    fn the_fog_factor_is_a_move_word_with_two_halves() {
+        let factor = |multiplier, offset| words(Command::SetFogFactor { multiplier, offset });
+        assert_eq!(factor(0, 0), (0xDB08_0000, 0));
+        assert_eq!(factor(0x7FFF, 0), (0xDB08_0000, 0x7FFF_0000));
+        assert_eq!(factor(0, 0x7FFF), (0xDB08_0000, 0x0000_7FFF));
+        assert_eq!(factor(-1, 0), (0xDB08_0000, 0xFFFF_0000));
+        assert_eq!(factor(0, -1), (0xDB08_0000, 0x0000_FFFF));
+        assert_eq!(factor(-0x7FFF, 0x1234), (0xDB08_0000, 0x8001_1234));
     }
 
     #[test]

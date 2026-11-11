@@ -308,6 +308,16 @@ pub enum Command {
     SetAlphaCompare(AlphaCompare),
     /// Sets the dither of the colour of a pixel (`gDPSetColorDither`).
     SetColorDither(ColorDither),
+    /// Sets the fog colour (`gDPSetFogColor`).
+    SetFogColor(Rgba8),
+    /// Sets the multiplier and the offset the RSP turns the depth of a
+    /// vertex into its fog factor with (`gSPFogFactor`).
+    SetFogFactor {
+        /// The multiplier (`fm`, 16 bits).
+        multiplier: i16,
+        /// The offset (`fo`, 16 bits).
+        offset: i16,
+    },
 }
 
 impl Command {

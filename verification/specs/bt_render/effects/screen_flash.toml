@@ -1,0 +1,122 @@
+# Harness specification for bt_render::effects::screen_flash
+# (docs/VERIFICATION.md §4): the queue of screen flashes of overlays/su/fade.c,
+# three entrypoints.
+#
+# State.
+# - D_80127EF4, the queue: a pointer to a vector of core2/vector.c (a heap
+#   block: element size, begin, end, end of the room, then the entries of four
+#   bytes). The standard generator can only make a NULL pointer, which is the
+#   queue's state before the first flash; a vector holds interior pointers
+#   (begin, end, end of room) that the generator cannot build. The oracle test
+#   therefore adds cases of its own (tests/render_effects.rs): it decodes a
+#   case as usual and then replaces the queue by a vector of the layout
+#   "FlashVector" (a 16-byte header and room for eight entries) with 0 to 8
+#   entries, full or with room, with random stale bytes. The layout is only
+#   described here.
+# - B_80800160_sufade, the overlay's static scratch array of three words, in
+#   which the draw puts the colour of the flash it draws.
+# - D_8012B321, the fog's colour flag; D_8012D5D0, the scissor block (as in
+#   tint.toml).
+#
+# The vector library (vector_new, vector_push_back, vector_begin,
+# vector_end, vector_clear, vector_free) runs for real in the original; the
+# port replaces it by Vec<T> (bt_core::collections), so the adapter models
+# the heap block (porting guide 6.6 and the module doc): a push creates the
+# block, appends in the room, or moves the block (five more entries) as the
+# original does; the heap's allocations and frees are compared. The tint
+# runs for real (func_800B99CC, func_800E7FCC, func_800D2CC4).
+
+module = "bt_render::effects::screen_flash"
+tu = "overlays/su/fade.c"
+overlay = "sufade"
+# Confirmed `command_list` (R-6.5): the draw writes a display list; the push
+# and the free change the queue.
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor" },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor", special = [0, 1, -1, 304, 228, 1024, 32767, -32768] },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+[[state]]
+name = "fog_color_sent"
+global = "D_8012B321"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[layout]]
+name = "FlashQueue"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[state]]
+name = "queue"
+global = "D_80127EF4"
+layout = "FlashQueue"
+
+[[layout]]
+name = "FlashScratch"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32[3]", name = "color" },
+]
+
+[[state]]
+name = "scratch"
+global = "B_80800160_sufade"
+layout = "FlashScratch"
+
+# The vector of core2/vector.c with room for eight entries of four bytes.
+# The pointers and the entries are set by tests/render_effects.rs.
+[[layout]]
+name = "FlashVector"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [4.0, 4.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[function]]
+original = "sufade_entrypoint_0"
+rust = "ScreenFlashQueue::push"
+allow = ["vector_new", "vector_push_back", "heap_alloc", "heap_realloc"]
+inputs = [
+  { name = "alpha", type = "i32", special = [0, 255, 256, -1, 128] },
+  { name = "color", type = "i32[3]", special = [0, 255, 256, -1, 0x1FF] },
+]
+notes = "Queues a flash. The standard cases create the queue; the populated cases of the test append in the room and move a full vector. The original passes the colour pointer as a third argument of vector_new, which ignores it."
+
+[[function]]
+original = "sufade_entrypoint_1"
+rust = "ScreenFlashQueue::draw_and_clear"
+allow = ["vector_begin", "vector_end", "vector_clear", "func_800B99CC", "func_800B9A24", "func_800E7FCC", "func_800D2CC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x180 },
+]
+notes = "Draws every flash and empties the queue. The standard cases have a NULL queue, which the original reads through; the populated cases of the test give it 0 to 8 flashes. The cursor is passed as an s32 (unk_0)."
+
+[[function]]
+original = "sufade_entrypoint_2"
+rust = "ScreenFlashQueue::free"
+allow = ["vector_free", "heap_free"]
+notes = "Frees the queue if there is one. A K&R definition without a return; the callers ignore the value."

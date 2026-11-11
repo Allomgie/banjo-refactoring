@@ -15985,3 +15985,221 @@ rust_type = "u8"
 meaning = "set when the position or the radii changed, cleared at the end of the frame"
 confidence = "medium"
 evidence = "func_800C8CB8, func_800C8D4C, func_800C89D8"
+
+# bt_render::effects (wave 3b, w5): the fog and the screen flashes.
+
+[[type]]
+name = "FogState"
+module = "bt_render::effects"
+kind = "struct"
+size = 0x34
+origin = ["src/core2/1EAC200.c:LocalState"]
+aliases = ["src/core2/1EAC200.c:local_type"]
+globals = ["src/core2/1EAC200.c:D_8012B320"]
+aliases_note = "local_type is the same block seen as the count at +0, the colour flag at +1 and the chosen colour at +0x2C; D_8012B321 is the colour flag by itself (the tint of core2/1E93280.c clears it)."
+source = "decomp"
+confidence = "high"
+summary = "The fog of the frame: how many ranges the map enabled, whether the fog colour is in the display list already, the two ranges and the colour chosen by the last fog factor."
+
+[[type.field]]
+offset = 0x0
+name = "enabled_ranges"
+c_name = "enabled"
+c_type = "u8"
+rust_type = "u8"
+meaning = "how many ranges the current map enabled (0 to 2)"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910 (counts up), func_800D2970 and func_800D298C (clear), func_800D2A44 (tests it); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "color_sent"
+c_name = "status"
+c_type = "u8"
+rust_type = "bool"
+meaning = "whether the fog colour is in the display list since the fog last changed; 0 asks for it to be written again"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2C54 (writes the colour while it is 0, then sets 1), func_800D2CC4 (clears), func_800D2970; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "ranges"
+c_name = "range"
+c_type = "LocalRange[2]"
+rust_type = "[FogRange; 2]"
+meaning = "the first and the second fog range"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910 (index times 0x14), func_800D2A44; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2C
+name = "color"
+c_name = "color"
+c_type = "s16[4]"
+rust_type = "[i16; 4]"
+meaning = "the colour of the range the last fog factor chose: red, green, blue, alpha"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2A44 (copies it from the range), func_800D2C54 (writes it); compared against the original in the runner"
+
+[[type]]
+name = "FogRange"
+module = "bt_render::effects"
+kind = "struct"
+size = 0x14
+origin = ["src/core2/1EAC200.c:LocalRange"]
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "One fog range of the fog block: whether it is enabled, its colour, and the distances at which the fog starts and is full."
+
+[[type.field]]
+offset = 0x0
+name = "enabled"
+c_name = "enabled"
+c_type = "u8"
+rust_type = "bool"
+meaning = "whether the map enabled this range"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910, func_800D2970, func_800D2A44; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "color"
+c_name = "color"
+c_type = "s16[4]"
+rust_type = "[i16; 4]"
+meaning = "the fog colour: red, green, blue, alpha, copied from the bytes of the map's table entry"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "near"
+c_name = "near"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the distance at which the fog starts"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910, func_800D2A44; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "far"
+c_name = "far"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the distance at which the fog is full"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910, func_800D2A44; compared against the original in the runner"
+
+[[type]]
+name = "FogMapEntry"
+module = "bt_render::effects"
+kind = "struct"
+size = 0x10
+origin = ["src/core2/1EAC200.c:LocalEntry"]
+globals = ["src/core2/1EAC200.c:D_8011B530"]
+source = "decomp"
+confidence = "high"
+summary = "One entry of the per-map fog table (ROM content): the map, which ranges it enables, their distances and the colour. The table ends with an entry whose map is -1."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the map the entry is for; -1 ends the table"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D298C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "flags"
+c_name = "flags"
+c_type = "u8"
+rust_type = "u8"
+meaning = "bit 0 enables the first range, bit 1 the second"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D298C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "near"
+c_name = "pad_3"
+c_type = "f32 (read through a u8 pointer)"
+rust_type = "f32"
+meaning = "the distance at which the fog starts"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910 (reads entry+4 as f32); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "far"
+c_name = "pad_3"
+c_type = "f32 (read through a u8 pointer)"
+rust_type = "f32"
+meaning = "the distance at which the fog is full"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910 (reads entry+8 as f32); compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "color"
+c_name = "pad_3"
+c_type = "u8[4] (read through a u8 pointer)"
+rust_type = "[u8; 4]"
+meaning = "the fog colour: red, green, blue, alpha"
+confidence = "high"
+evidence = "core2/1EAC200.c func_800D2910 (reads entry+0xC to +0xF); compared against the original in the runner"
+
+[[type]]
+name = "ScreenFlash"
+module = "bt_render::effects::screen_flash"
+kind = "struct"
+size = 0x4
+origin = []
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "One queued screen flash, an element of the vector D_80127EF4: the colour and the alpha, a byte each. The overlay reaches it through a u8 pointer."
+
+[[type.field]]
+offset = 0x0
+name = "red"
+c_name = "unk_0"
+c_type = "u8"
+rust_type = "u8"
+meaning = "red"
+confidence = "high"
+evidence = "overlays/su/fade.c sufade_entrypoint_0 and _1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "green"
+c_name = "unk_1"
+c_type = "u8"
+rust_type = "u8"
+meaning = "green"
+confidence = "high"
+evidence = "overlays/su/fade.c sufade_entrypoint_0 and _1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "blue"
+c_name = "unk_2"
+c_type = "u8"
+rust_type = "u8"
+meaning = "blue"
+confidence = "high"
+evidence = "overlays/su/fade.c sufade_entrypoint_0 and _1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3
+name = "alpha"
+c_name = "unk_3"
+c_type = "u8"
+rust_type = "u8"
+meaning = "alpha"
+confidence = "high"
+evidence = "overlays/su/fade.c sufade_entrypoint_0 and _1; compared against the original in the runner"

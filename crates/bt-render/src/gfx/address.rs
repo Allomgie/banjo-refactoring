@@ -161,6 +161,10 @@ pub enum StaticData {
     /// (`core2/1E91790.c`).
     #[doc(alias = "D_8011A6B0")]
     WeatherParticleModes,
+    /// The list that sets the RSP and RDP up for a screen-space tint
+    /// rectangle (`core2/1E93280.c`).
+    #[doc(alias = "D_8011A6E0")]
+    TintSetup,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

@@ -1,0 +1,80 @@
+# Harness specification for bt_render::effects::tint (docs/VERIFICATION.md §4):
+# the screen tint rectangle of core2/1E93280.c, three functions.
+#
+# Each tint writes a call of the set-up list D_8011A6E0 (data of the build,
+# compared as the symbol), a fog-colour command and a texture rectangle, and
+# then clears the fog's colour flag (func_800D2CC4 of core2/1EAC200.c,
+# bt_render::effects::fog; the byte D_8012B321, the `status` of the fog
+# block). The colour and the alpha are any 32-bit values of which the
+# command keeps the low byte; the corner and the size are any 32-bit values:
+# the edges are integer sums times 4 that wrap, and the command keeps 12
+# bits. There is no float. The special values lie around 0, around the
+# 12-bit limit (1024 pixels) and at the ends of the integer range.
+#
+# func_800B99CC reads the active scissor of core2/1EC1380.c through
+# func_800E7FCC, which runs for real (bt_render::gfx::frame); the scissor is
+# the block D_8012D5D0, which no function here writes.
+
+module = "bt_render::effects::tint"
+tu = "core2/1E93280.c"
+# Confirmed `command_list` (R-6.5): every function writes a display list.
+verification = "command_list"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor" },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor", special = [0, 1, -1, 304, 228, 1024, 32767, -32768] },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+# The `status` byte of the fog block: whether the fog colour is in the list.
+# The original only stores 0 and 1 there.
+[[state]]
+name = "fog_color_sent"
+global = "D_8012B321"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[function]]
+original = "func_800B9990"
+rust = "call_tint_setup"
+allow = ["func_800D2CC4"]
+inputs = [
+  { name = "dl", type = "display_list", size = 0x10 },
+]
+notes = "Calls the set-up list and clears the fog flag. The cursor is declared u8 **. Callers: the evil spirit and radar overlays."
+
+[[function]]
+original = "func_800B99CC"
+rust = "tint_active_scissor"
+allow = ["func_800E7FCC", "func_800D2CC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "alpha", type = "i32", special = [0, 255, 256, -1, 128] },
+  { name = "color", type = "i32[3]", special = [0, 255, 256, -1, 0x1FF] },
+]
+notes = "Tints the active scissor. The cursor is declared s32. Callers pass alpha and colour bytes, the specification also gives any 32-bit value."
+
+[[function]]
+original = "func_800B9A24"
+rust = "tint_rectangle"
+allow = ["func_800D2CC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x40 },
+  { name = "alpha", type = "i32", special = [0, 255, 256, -1, 128] },
+  { name = "color", type = "i32[3]", special = [0, 255, 256, -1, 0x1FF] },
+  { name = "x", type = "i32", special = [0, -1, 1, 1023, 1024, 2147483647] },
+  { name = "y", type = "i32", special = [0, -1, 1024] },
+  { name = "width", type = "i32", special = [0, 1, 304, 2147483647] },
+  { name = "height", type = "i32", special = [0, 1, 228, -2147483648] },
+]
+notes = "A rectangle: seven arguments, four of them on the stack. The cursor is declared Gfx **."

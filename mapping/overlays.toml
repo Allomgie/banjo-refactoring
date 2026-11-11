@@ -21624,12 +21624,11 @@ summary = "Queue of full-screen colour flashes: callers push an (r, g, b, alpha)
 confidence = "high"
 evidence = "Callers: ch/jiggy/temple and ch/masterjiggy push (entrypoint_0); core2/1EC3810.c world draw drains it (entrypoint_1 -> func_800B99CC in 1E93280 screen_tint_rect); gs/worldDll frees (entrypoint_2). Storage is the core2 global D_80127EF4 (a Rare vector)."
 merge_with = ["core2/1E93280.c"]
-rust_notes = "A `Vec<ScreenFlash>` owned by the frame/scene state instead of a global vector; drained in the same place of the draw order (world::scene)."
+rust_notes = "Ported as bt_render::effects::screen_flash (wave 3b, w5) and compared against the original in the runner without a mismatch (reports/porting/bt_render/effects.md): ScreenFlashQueue is the vector D_80127EF4 (core2/vector.c is replaced by Vec<T>; the original's vector grows by five entries, so there is no fixed capacity). The draw uses the tint of bt_render::effects::tint. The draw before the first push reads through a NULL pointer (DEVIATIONS section 1)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::effects::screen_flash"

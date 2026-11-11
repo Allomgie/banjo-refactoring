@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 556, anonymous = 187, canonical = 280, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2215, shared = 208 }
+counts = { alias = 557, anonymous = 187, canonical = 283, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2211, shared = 208 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -841,11 +841,11 @@ local = [
   { file = "src/core2/1EABAC0.c", line = 8, name = "E_D21F0", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::ui", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EABAC0.c", line = 17, name = "A_D2438", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::ui", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EABAC0.c", line = 24, name = "EntryD2574", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::ui", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAC200.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x10, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAC200.c", line = 10, name = "LocalRange", kind = "struct", size = 0x14, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAC200.c", line = 16, name = "LocalState", kind = "struct", size = 0x34, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EAC200.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x10, class = "canonical", of = "FogMapEntry", module = "bt_render::effects", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EAC200.c", line = 10, name = "LocalRange", kind = "struct", size = 0x14, class = "canonical", of = "FogRange", module = "bt_render::effects", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EAC200.c", line = 16, name = "LocalState", kind = "struct", size = 0x34, class = "canonical", of = "FogState", module = "bt_render::effects", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EAC200.c", line = 24, name = "LocalGfx", kind = "struct", size = 0x8, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EAC200.c", line = 35, name = "local_type", kind = "struct", size = 0x34, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EAC200.c", line = 35, name = "local_type", kind = "struct", size = 0x34, class = "alias", of = "FogState", module = "bt_render::effects", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EAC200.c", line = 42, name = "EntryD2CD0", kind = "struct", size = 0x8, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAC200.c", line = 45, name = "StateD2CD0", kind = "struct", size = 0x8, class = "private", module = "bt_render::effects", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EAC810.c", line = 7, name = "CellD31", kind = "struct", size = 0x8, class = "private", module = "bt_render::sprite", split_tu = true, basis = "no evidence that it views a shared type" },
