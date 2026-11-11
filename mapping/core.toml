@@ -187,11 +187,9 @@ summary = "Single helper that builds a reflection look-at: packs eye/at/up into 
 confidence = "medium"
 evidence = "Signature (Mtx*, LookAt*, eye xyz, at xyz, up xyz) matches guLookAtReflect. Its only caller is core2/1EB5E70.c, at a model-drawing site commented 'Environment mapping: guLookAtReflect equivalent, then expanded gSPLookAt X/Y commands', taken when model flag (model_bin+10)&4 is set. func_800EFA4C is a vec3 set (core2/1EC8070.h)."
 merge_with = []
-rust_notes = "Pure math plus N64 fixed-point conversion. In Rust: a look_at_reflect(eye, at, up) -> (Mat4, LookAt) next to the model renderer. The LookAt struct is consumed by the GBI backend for env-mapped texture coordinates."
-open_questions = "It could also go in bt_render::camera (view-matrix math). I chose model because its only use is environment mapping during model drawing."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "Ported as bt_render::model::reflection::reflection_look_at (the camera's look_at_reflect plus the fixed-point conversion); the lights are an out-parameter because the original stores them before the conversion can stop the game. Compared against the original in the runner (draw_look_at.toml), including the stop of guMtxF2L."
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_render::model"
@@ -4489,11 +4487,10 @@ summary = "Animated-texture runtime state for models: a freelist of blocks with 
 confidence = "high"
 evidence = "func_800DBA84 allocates a slot (freelist_new(sizeof=0x54,2)) and is called by the asset cache (1EAF950 func_800D674C) when a model asset has a non-zero header offset +0x2C; func_800DBBF8 copies the 7x{s16,s16,f32} descriptor from the model; func_800DBC68 (per frame from 1EC3810) adds speed*delta (func_800D8FF8) and wraps at frame count; func_800DB9FC returns (int)frame*stride and is used by modelRender (1EB5E70) to emit gSPSegment for segments 15..9; func_800DBB9C frees slot, freeing pool when empty."
 merge_with = ["core2/1EB5E70.c"]
-rust_notes = "Global FreeList* D_8012C7E0 -> Vec<Option<AnimTexState>> or store directly in the cached model entry (removes u8 slot id indirection). Segment-address trick (gSPSegment) disappears with a renderer that binds textures directly; keep frame offset semantics."
-open_questions = "func_800DBE28/func_800DBE60 (get count/set frame) have no recorded callers in decompiled code."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "bt_render::model::anim_textures::AnimTextures: the pool D_8012C7E0 is an Option<FreeListPool<AnimTextureSlot>>. func_800DBB64 (free-list defragmentation) and func_800DBB5C (empty) are dropped. The kind is changed from command_list to snapshot: no function of the TU writes a display list. Compared against the original in the runner (draw_anim_textures*.toml)."
+open_questions = "func_800DBE28 has no caller in the game (decomp dd255b2); func_800DBE60 is called from seven overlays (fish, robot, gen, flysaucer, hill, star, weldarboss)."
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model"
@@ -4511,11 +4508,10 @@ summary = "Per-actor buffer of 23 vec3 'model points' (0x118-byte heap block) th
 confidence = "medium"
 evidence = "func_800DBFF8 heap_alloc(0x118) and zeroes 23 vec3s at +4; allocated in 1EDCA30 when actor flag 0x40 (local_1->field_4) and freed there via func_800DBFD8. func_800DC028 is called by 1EB5E70 geo-command handlers func_800DD410/DD4AC/DD504 with D_8012C844 (set by func_800DF738) to store transformed points; func_800DBEFC (get) used by 1E6B900, 1E75B90, 1E995C0, 1EE27C0, overlays/ba/ckpack.c; func_800DBF74 = normalized difference of two points."
 merge_with = ["core2/1EB5E70.c"]
-rust_notes = "Raw s32 pointer arithmetic (param+idx*12+4) -> struct ModelPoints { pts: [Vec3; 23] } owned by the actor's render component; render writes need a &mut handle instead of the global D_8012C844."
-open_questions = "What the 4-byte header at offset 0 holds (never written here); whether 23 is a fixed format limit of the model geo command."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "bt_render::model::points::ModelPoints: the heap block of 0x118 bytes is a value (the header word is not kept); func_800DC060 (defrag) is dropped. The kind is changed from command_list to snapshot: no function of the TU writes a display list. Compared against the original in the runner (draw_points.toml)."
+open_questions = "What the 4-byte header at offset 0 holds: no function of the game reads or writes it."
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model"
@@ -4576,11 +4572,10 @@ summary = "The model renderer (Tooie version of BK's modelRender.c): culls a mod
 confidence = "high"
 evidence = "func_800DE498: 3e4 distance reject, draw distance D_8012C82C, func_800E3E8C sphere-in-frustum, gfx words 0xDB06xxxx (gSPSegment), 0xFA/0xFB prim/env color, 0xDA380002/0xD8380002 matrix push/pop, model header offsets +4 geo list, +8 textures, +0xC gfx, +0x10 vertices, +0x18 animation, +0x20 zones, +0x28, +0x2C anim textures (func_800DB9FC), +0x38 Tooie extra; flag bits at +0xA (2 mipmap, 4 envmap, 0x40 skinned). func_800DE2A4 walks commands through D_8012CF8C (table D_80123198). func_800DE448 is the public draw used by actor drawing code (1E6B900, 1E7F6A0, 1EDAEA0, overlays ckpack). func_800DF8B4..DF8F8 read fields of the render context D_8012C948 for callbacks in 1EE7960/1EE8100/1EE8860/1EE8B70. func_800DF944 draws HUD 3D models for gc/newpause with widescreen scaling."
 merge_with = ["core2/1EB52C0.c", "core2/1EB57A0.c", "core2/1E875C0.c"]
-rust_notes = "Heavy global mutable render state (~40 statics: D_8012C82x settings reset by func_800DE318 after every draw) -> a ModelDrawParams builder passed per call. Geo-command dispatch through function-pointer table -> enum GeoCmd + match; render begin/geometry/end callback table (D_80123030, D_8012CEC4) -> trait object. Direct GBI word emission and osVirtualToPhysical/osWritebackDCache/segment addressing disappear behind a render backend; display-list offsets into model bins become parsed meshes. Many matching-only carriers in func_800DE498."
-open_questions = "Tooie-specific additions not yet understood: model header +0x38 section with _dbanim_entrypoint_0/1 paths, zones (_dbzone/_glzone), flag 0x20 (func_800D2C54), flag 0x10 (func_8010EF70/func_8010F270)."
-status = "planned"
+rust_notes = "Part ported: the per-draw settings, their setters and getters, the reset, the start and end of the renderer and the render-context accessors (bt_render::model::settings, 47 functions, kind snapshot, compared against the original in the runner), the actor lighting's callers aside. Not ported: the geometry-command handlers with the node walker (36 functions) and the draw entry with its two callers (func_800DE448, func_800DE498, func_800DF944); see mapping/deferred.toml. func_800DF874 (hands the pose container and the light set to the defragmentation) is dropped. D_8012C9A4 is the alpha of the environment colour D_8012C988 + 0x1C."
+open_questions = "Tooie-specific additions of the draw entry (the section at +0x38, which is the vertex normals; zones; flag 0x20; flag 0x10 with func_8010EF70/func_8010F270) are not yet understood. D_8012C97C is the model's section at +0x28."
+status = "in_progress"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::model"
@@ -5793,11 +5788,10 @@ summary = "Actor model lighting setup at draw time. It keeps one lazily created 
 confidence = "medium"
 evidence = "func_800B3310, func_800B3370, func_800B38E8, func_800B3494, func_800B36C0 and func_800B37A4 are in 1E8CC00. That TU iterates map light objects (func_800C8760/func_800C878C in 1EA1DA0), computes distance and normalised direction, and buckets them by radius, so it is a light collector. func_80106A98 is called only from actor_draw (1EDAEA0) and sets modelRender modes 1/2/3 via func_800DF660 and buffers via func_800DF720(func_80100AC4(...)) (the packed-vertex cache in 1ED9D70), or the plain colour via func_800DF5D8. func_80106C4C takes the colour from _subaddiefade_entrypoint_9 and the centre from func_80103F38 (1EDCA30). It scales colours with (a*b)>>8 (func_80106DA4) and uses ambient func_800C8960/func_800C87B8 (1EA1DA0). func_80106A20/A28/A60 are wired into actor init, free and defrag in 1ED8C80."
 merge_with = ["core2/1E8CC00.c"]
-rust_notes = "The global lazily created light set D_80136EF0 becomes a per-frame or per-renderer resource. The actor bit-fields count/flat/negative/active map to an enum LightingMode. Integer colour maths (>> 8) should be kept for visual parity."
-open_questions = "The taxonomy lists lighting under bt_render::effects. This TU was placed in bt_render::model because it only configures how actor models are lit at draw time; 1E8CC00 (the light collector itself) might better be bt_render::effects. The meaning of the 'special' bit, which adds an extra light from ambient, is unclear."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "bt_render::model::actor_lighting::ActorLighting with the ActorLightingEnvironment trait for the light collector (core2/1E8CC00.c, not ported yet) and the other callees; func_80106A20 (empty) and func_80106A60 (defragmentation) are dropped. The kind is changed from command_list to snapshot: the TU writes no display list, it calls the renderer's setters. Compared against the original in the runner (draw_actor_lighting.toml), with the settings setters running for real."
+open_questions = "The bit 6 of the word at actor+0x74 is called `negative` by func_80106A98 and `special` by func_80106C4C: the same bit, so the port has one field. What the bit means (a subtractive light, or an extra light made of the ambient light) is not clear."
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model"

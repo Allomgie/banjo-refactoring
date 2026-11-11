@@ -50,3 +50,21 @@ waits_for_step = ["the letterbox bars of bt_render::effects (the bar entries at 
 where = "func_800C54F0 advances the letterbox bar of its slot in place (state, value, step and target of the entry) and calls func_800C524C when the bar is fully in, before it applies the aspect ratio, the scale and the field of view with the shake offsets to the slot's view"
 wave = 3
 reason = "The update of a frame mixes the letterbox bar of bt_render::effects, which is not ported, with the lens. Its lens part needs nothing more from the harness: the view and the viewport of the slot are stubs that return a pointer to an object of the case (VERIFICATION \u00a73, I17), as for func_800C4B90, func_800C4C34 and func_800C4E58, which are ported."
+
+[[deferred]]
+module = "bt_render::model"
+tu = "core2/1EB5E70.c"
+functions = ["func_800DC580", "func_800DC5BC", "func_800DC61C", "func_800DC628", "func_800DC634", "func_800DC740", "func_800DC84C", "func_800DC958", "func_800DCB58", "func_800DCD10", "func_800DCEC8", "func_800DCF48", "func_800DD024", "func_800DD07C", "func_800DD19C", "func_800DD1C0", "func_800DD214", "func_800DD2E8", "func_800DD37C", "func_800DD410", "func_800DD4AC", "func_800DD504", "func_800DD56C", "func_800DD65C", "func_800DD728", "func_800DD998", "func_800DDB38", "func_800DDC28", "func_800DDD14", "func_800DDDC4", "func_800DDF14", "func_800DDFA0", "func_800DE03C", "func_800DE0D8", "func_800DE1C4", "func_800DE2A4"]
+waits_for = ["func_800ADE2C"]
+where = "core2/1E8xxxx (the bone matrix of a bone: func_800ADE2C, the runtime part of bt_render::model, worker w6), and the geometry-command design of the draw part: the 36 handlers walk the model's nodes through the table D_8012CF8C (three tables, enum and match in Rust) and write display-list commands and the matrices of the frame"
+wave = 3
+reason = "Not finished in the porting session of w5 (budget). The settings, the render-context accessors and the actor lighting are ported and compared; the handlers need the ModelMemory trait (reads of the model's nodes by address), the Address variant for places in a model's display-list block, the commands the handlers write (gSPMatrix push and pop are there; the others are gSPDisplayList only), an adapter for nodes as objects of the case, and the call of func_800ADE2C through a trait. The oracle can run the table dispatch (the handlers are in the TU), but the callbacks D_8012CEC4 and the overlay entries of the zone handler are function pointers and loader stubs that stay out of the cases."
+
+[[deferred]]
+module = "bt_render::model"
+tu = "core2/1EB5E70.c"
+functions = ["func_800DE448", "func_800DE498", "func_800DF944"]
+waits_for = ["func_800ADE2C", "func_800AE160", "func_800AE598", "func_800D2C54", "func_800E4640"]
+where = "the draw entry calls the runtime part of bt_render::model (w6: func_800ADCD0, func_800AE160, func_800AE598), the vertex-instance and sprite-side render callbacks (func_8010EF70, func_8010F270, the callback tables D_80123030 and D_80123038 of the lighting callbacks of core2/1EE7960.c), the zone entries of the db overlays, func_800D2C54 of the occlusion unit and the camera's func_800E4640 (bt_render::camera::current)"
+wave = 3
+reason = "Not finished in the porting session of w5. Needs the geometry handlers first (the draw entry runs the node walker), a trait for the callees named in `where`, the commands the draw entry writes that Command does not have yet (gSPLookAtX and gSPLookAtY, gSPSegment with the model block addresses, the render-mode and pipe-sync commands are there) and a decision on the callbacks stored as function pointers (D_8012C9A8, D_8012C9B0, D_80123030): the port stores them as ids (DrawHook) and the environment resolves them; the oracle cannot call a function pointer a case global holds, so those paths stay unverified."

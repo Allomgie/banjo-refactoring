@@ -12194,3 +12194,263 @@ rust_type = "Vec3"
 meaning = "the centre direction"
 confidence = "medium"
 evidence = "core2/1E7EC10.c func_800A5320; compared against the original in the runner; no reader in the decomp dd255b2"
+
+# bt_render::model, part "draw": the model point buffer of core2/1EB57A0.c, the animated-texture
+# slots of core2/1EB52C0.c and the render context of core2/1EB5E70.c (wave 3b, w5).
+
+[[type]]
+name = "ModelPointBuffer"
+module = "bt_render::model::points"
+kind = "struct"
+size = 0x118
+origin = []
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "Rust type ModelPoints. The heap block that an actor allocates to receive the points a model's geometry commands store while it is drawn: a header word that no function of the game reads or writes, then 23 vectors of three floats. Compared against the original in the runner."
+fields_note = "The header word at +0 is not kept by the port. Point i is at +4 + 12 * i."
+
+[[type.field]]
+offset = 0x4
+name = "points"
+c_name = "(buffer + index * 12 + 4)"
+c_type = "f32[3] (23, 12 bytes apart)"
+rust_type = "[Vec3; 23]"
+meaning = "the points the point commands of the model's geometry store, by the index the model's data gives them"
+confidence = "high"
+evidence = "core2/1EB57A0.c func_800DBFF8 (0x118 bytes, 23 points cleared from +4), func_800DC028, func_800DBEFC; compared against the original in the runner"
+
+[[type]]
+name = "AnimTextureEntry"
+module = "bt_render::model::anim_textures"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1EB52C0.c:unkfunc_800DB9FC_inner"]
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "How one animated texture segment of a model animates: the bytes one frame takes (0 for an unused entry), the number of frames after which it starts again, and the speed in frames per second. A model asset holds seven of them in its header. Compared against the original in the runner."
+
+[[type.field]]
+offset = 0x0
+name = "stride"
+c_name = "stride"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the bytes one frame of the texture takes; 0 for an entry that is not used"
+confidence = "high"
+evidence = "core2/1EB52C0.c func_800DB9FC (frame * stride is the offset), func_800DBA84 (cleared to 0), func_800DBC68 (an entry is advanced only if it is not 0)"
+
+[[type.field]]
+offset = 0x2
+name = "frame_count"
+c_name = "frame_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of frames after which the animation starts again"
+confidence = "high"
+evidence = "core2/1EB52C0.c func_800DBC68 (the frame wraps at it), func_800DBE28"
+
+[[type.field]]
+offset = 0x4
+name = "speed"
+c_name = "speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "frames per second"
+confidence = "high"
+evidence = "core2/1EB52C0.c func_800DBC68 (speed times the time step is added to the frame)"
+
+[[type]]
+name = "AnimTextureSlot"
+module = "bt_render::model::anim_textures"
+kind = "struct"
+size = 0x54
+origin = ["src/core2/1EB52C0.c:unkfunc_800DB9FC"]
+globals = ["src/core2/1EB52C0.c:D_8012C7E0"]
+source = "decomp"
+confidence = "high"
+summary = "One slot of the free list D_8012C7E0: the seven descriptors copied from a model and the frame each has come to. While the slot is free, its first two bytes are the link of the free list (they overlay the stride of the first entry). Compared against the original in the runner."
+
+[[type.field]]
+offset = 0x0
+name = "entries"
+c_name = "descs"
+c_type = "unkfunc_800DB9FC_inner[7]"
+rust_type = "[AnimTextureEntry; 7]"
+meaning = "the descriptors of texture segments 15 down to 9 of the model"
+confidence = "high"
+evidence = "core2/1EB52C0.c func_800DBBF8 (copies 0x38 bytes from the model), func_800DB9FC; core2/1EB5E70.c func_800DE498 (segment 15 - 4 * entry)"
+
+[[type.field]]
+offset = 0x38
+name = "frames"
+c_name = "frames"
+c_type = "f32[7]"
+rust_type = "[f32; 7]"
+meaning = "the current frame of each entry, with a fraction"
+confidence = "high"
+evidence = "core2/1EB52C0.c func_800DBC68, func_800DB9FC, func_800DBE60"
+
+[[type]]
+name = "ModelRenderContext"
+module = "bt_render::model::settings"
+kind = "struct"
+size = 0x3C
+origin = ["src/core2/1EB5E70.c:Union_D_8012C948"]
+globals = ["src/core2/1EB5E70.c:D_8012C948", "src/core2/1EB5E70.c:D_8012C95C", "src/core2/1EB5E70.c:D_8012C960", "src/core2/1EB5E70.c:D_8012C964", "src/core2/1EB5E70.c:D_8012C968", "src/core2/1EB5E70.c:D_8012C96C", "src/core2/1EB5E70.c:D_8012C970", "src/core2/1EB5E70.c:D_8012C974", "src/core2/1EB5E70.c:D_8012C978", "src/core2/1EB5E70.c:D_8012C980"]
+aliases = ["src/core2/1EB5E70.c:RenderCtx_800DD07C", "src/core2/1EB5E70.c:RenderCtx_800DDB38", "src/core2/1EB5E70.c:RenderCtx_800DDDC4", "src/core2/1EB5E70.c:RenderCtx_800DE0D8"]
+aliases_note = "The decomp declares the separate globals D_8012C95C to D_8012C980 and the union Union_D_8012C948 over the same memory; the globals are the fields at +0x14 to +0x38."
+source = "decomp"
+confidence = "medium"
+summary = "Rust type RenderContext. What the model draw entry has set up for the geometry commands and the draw callbacks of the draw in progress: the scale, pointers to the position, rotation and extra transform of the draw, and the setters' overrides (the texture, display-list and vertex blocks, the pose container, the animated-texture slot, the zones, the packed vertices, the vertex normals, the skin matrices). Compared against the original in the runner for the setters and the accessors; the draw entry that fills the first words is not ported yet."
+
+[[type.field]]
+offset = 0x0
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scale of the draw"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DE498 (stores it), func_800DC580, func_800DF8C4"
+
+[[type.field]]
+offset = 0x4
+name = "position"
+c_name = "(pointer at +4)"
+c_type = "f32 *"
+rust_type = "Vec3"
+meaning = "the model's position of the draw; the pointer is to a local of the draw entry, so the port holds the vector"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DE498, func_800DC5BC, func_800DF8F8"
+
+[[type.field]]
+offset = 0x8
+name = "rotation"
+c_name = "(pointer at +8)"
+c_type = "f32 *"
+rust_type = "Option<Vec3>"
+meaning = "the rotation argument of the draw, or none"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DE498, func_800DF900"
+
+[[type.field]]
+offset = 0xC
+name = "extra_transform"
+c_name = "(pointer at +0xC)"
+c_type = "f32 *"
+rust_type = "Option<Vec3>"
+meaning = "the extra transform argument of the draw (the pivot of the inverse placement), or none"
+confidence = "medium"
+evidence = "core2/1EB5E70.c func_800DE498, func_800DF900"
+
+[[type.field]]
+offset = 0x10
+name = "extra_rotation"
+c_name = "(pointer at +0x10)"
+c_type = "f32 *"
+rust_type = "Option<Vec3>"
+meaning = "the rotation of the extra transform while it is a rotation, or none"
+confidence = "medium"
+evidence = "core2/1EB5E70.c func_800DE498 (D_8012C9BC when D_8012C9B8 is 1)"
+
+[[type.field]]
+offset = 0x14
+name = "texture_block"
+c_name = "D_8012C95C"
+c_type = "s32"
+rust_type = "Option<ModelAddress>"
+meaning = "the texture block the draw uses instead of the model's"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF7DC, func_800DE498; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "gfx_block"
+c_name = "D_8012C960"
+c_type = "GfxList *"
+rust_type = "Option<ModelAddress>"
+meaning = "the display-list block that the geometry commands refer to"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF4A4, func_800DD024; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "vertex_block"
+c_name = "D_8012C964"
+c_type = "s32"
+rust_type = "Option<ModelAddress>"
+meaning = "the vertex block the draw uses instead of the model's"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF818, func_800DF8B4, func_800DE498; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "bone_matrices"
+c_name = "D_8012C968"
+c_type = "void *"
+rust_type = "Option<BoneMatricesHandle>"
+meaning = "the pose container whose bone matrices the geometry commands push"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF72C, func_800DCF48, func_800DC958; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "anim_texture_slot"
+c_name = "D_8012C96C"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the slot of the model's animated textures (bt_render::model::anim_textures); 0 for none"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF7E8, func_800DE498; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "zone_block"
+c_name = "D_8012C970"
+c_type = "int"
+rust_type = "Option<ModelAddress>"
+meaning = "the zones of the model (the draw entry sets it from the model's header)"
+confidence = "medium"
+evidence = "core2/1EB5E70.c func_800DE498, func_800DE03C"
+
+[[type.field]]
+offset = 0x2C
+name = "packed_vertices"
+c_name = "D_8012C974"
+c_type = "s32"
+rust_type = "Option<ModelAddress>"
+meaning = "the packed vertices of the instance that the lighting callbacks read"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF720, func_800DF8BC; core2/1EE0310.c func_80106A98; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+name = "vertex_normals"
+c_name = "D_8012C978"
+c_type = "s32"
+rust_type = "Option<ModelAddress>"
+meaning = "the vertex normals of the model (its header section at +0x38, as Section::VertexNormals), or those of an override"
+confidence = "medium"
+evidence = "core2/1EB5E70.c func_800DF824, func_800DF8CC, func_800DE498 (model+0x38); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x34
+name = "anim_block"
+c_name = "D_8012C97C"
+c_type = "u8 *"
+rust_type = "Option<ModelAddress>"
+meaning = "the model's section at +0x28, which the draw entry sets and passes to the animation overlay (_dbanim_entrypoint_0 and _1)"
+confidence = "medium"
+evidence = "core2/1EB5E70.c func_800DE498, func_800DE318"
+
+[[type.field]]
+offset = 0x38
+name = "skin_matrices"
+c_name = "D_8012C980"
+c_type = "s32"
+rust_type = "Option<ModelAddress>"
+meaning = "the matrices of a skinned model: given by the caller, or made by the draw entry"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DF714, func_800DE498; compared against the original in the runner"

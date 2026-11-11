@@ -1,0 +1,73 @@
+# Harness specification for bt_render::model::reflection (docs/VERIFICATION.md §4):
+# func_80013C80 of core1/1E2B7B0.c, the one function of that TU (the reflection
+# look-at: libultra's guLookAtReflect). Its one caller is the model draw entry
+# (func_800DE498), which passes the camera's position (a global), the model's
+# position relative to the camera and the up direction (0, 1, 0).
+#
+# The function packs its nine scalars into three vectors, lets func_800F2984
+# (the camera's look_at_reflect) fill the two lights and a float matrix, and
+# converts the matrix with guMtxF2L into the Mtx at its first argument.
+#
+# The Mtx is an input of 16 words (it is written completely, or, where the
+# conversion stops the game, up to the pair of elements before the stop: the
+# adapter rebuilds those words, as the adapter of core1/mlmtx.c does). The lights
+# are an object of 32 bytes, as in bt_render/camera/look_at.toml.
+#
+# Callees outside the TU that run for real: the vector library (core2/1EC8070.c),
+# the look-at of core2/1ECBCC0.c, guMtxF2L and sqrtf.
+#
+# The scalars have two special values each (every combination runs first: 2^9);
+# b10 stays off, as in the look-at of the camera, for the reason below.
+
+module = "bt_render::model::reflection"
+tu = "core1/1E2B7B0.c"
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "LookAtLights"
+size = 0x20
+fields = [
+]
+
+[[function]]
+original = "func_80013C80"
+rust = "reflection_look_at"
+allow = ["func_800EFA4C", "func_800F2984", "func_800EFB24", "func_800EF368", "func_800EF334", "func_800EE97C", "func_800EF2A0", "func_800EEAA4", "func_800F274C", "guMtxF2L", "sqrtf"]
+b10 = "lengths and products of components just above the smallest normal float are subnormal (as in func_800F2984 and the vector library): the console flushes the subnormal result to zero, the port keeps it (B-10, DEVIATIONS §5). Unreachable: the one caller passes the camera position and the model's position relative to it. The special values here are 0 and 1 only."
+inputs = [
+  { name = "mtx", type = "u32[16]" },
+  { name = "look_at", type = "LookAtLights*" },
+  { name = "eye_x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "eye_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "eye_z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "at_x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "at_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "at_z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "up_x", type = "f32", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "up_y", type = "f32", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "up_z", type = "f32", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+notes = "The special values make degenerate input: eye == at, and an up vector along the view direction, give zero axes."
+
+[[function]]
+original = "func_80013C80"
+rust = "reflection_look_at (stops)"
+allow = ["func_800EFA4C", "func_800F2984", "func_800EFB24", "func_800EF368", "func_800EF334", "func_800EE97C", "func_800EF2A0", "func_800EEAA4", "func_800F274C", "guMtxF2L", "sqrtf"]
+traps = "float_to_int"
+b10 = "as above"
+inputs = [
+  { name = "mtx", type = "u32[16]" },
+  { name = "look_at", type = "LookAtLights*" },
+  { name = "eye_x", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 1.0] },
+  { name = "eye_y", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 1.0] },
+  { name = "eye_z", type = "f32", range = [-100000.0, 100000.0], special = [0.0, 1.0] },
+  { name = "at_x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "at_y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "at_z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, 1.0] },
+  { name = "up_x", type = "f32", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "up_y", type = "f32", range = [-1.0, 1.0], special = [0.0, 1.0] },
+  { name = "up_z", type = "f32", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+notes = "An eye far from the origin makes the translation of the matrix reach 32768, where the conversion stops the game after the lights are stored: the stop and what was stored before it are compared."

@@ -1,0 +1,126 @@
+# Harness specification for bt_render::model::points (docs/VERIFICATION.md §4):
+# the model point buffer of core2/1EB57A0.c, 7 of its 8 functions. func_800DC060
+# only returns what `defrag` makes of the block's address; the heap defragmentation
+# is replaced by Rust ownership (D-20), so the function is dropped (module doc).
+#
+# The buffer is a heap block of 0x118 bytes: a header word that no function of the
+# game touches, then 23 vectors of three floats. The index of a function comes from
+# the model's data or is a constant of the caller (the player model's bones,
+# the backpack's hand points); a valid model keeps it below 23, which the ranges
+# below do. The original does not check it (it reads and writes the heap behind the
+# block); the port panics.
+#
+# The heap functions of the game (heap_alloc, heap_free) are served by the runner
+# (I11); the adapter reports the Rust side's allocation and free in the same order.
+# The vector library (core2/1EC8070.c) runs for real (`allow`).
+
+module = "bt_render::model::points"
+tu = "core2/1EB57A0.c"
+# `snapshot`: the TU's functions read and write a defined block of memory. The mapping
+# has `command_list` from the module's suggestion (`bt_render::*`); no function of
+# this TU writes a display list, so the kind is changed (R-6.5).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "ModelPoints"
+size = 0x118
+fields = [
+  { offset = 0x0, type = "u32", name = "header" },
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# A buffer whose points reach beyond the range of an i32 now and then, so that the
+# integer conversion of func_800DBF38 stops on some components and not on others.
+[[layout]]
+name = "ModelPointsLarge"
+size = 0x118
+fields = [
+  { offset = 0x0, type = "u32", name = "header" },
+  { offset = 0x4, type = "f32[69]", name = "points", range = [-3.0e9, 3.0e9] },
+]
+
+[[function]]
+original = "func_800DBFF8"
+rust = "ModelPoints::new"
+returns = "ptr"
+allow = ["func_800EFD24"]
+notes = "Allocates the block and clears the 23 points. The block of the served heap is zero, so the header word is zero on both sides; the adapter reports the allocation with the bytes of the new buffer."
+
+[[function]]
+original = "func_800DBEB0"
+rust = "ModelPoints::clear"
+allow = ["func_800EFD24"]
+inputs = [
+  { name = "buffer", type = "ModelPoints*" },
+]
+
+[[function]]
+original = "func_800DBEFC"
+rust = "ModelPoints::get"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "buffer", type = "ModelPoints*" },
+  { name = "index", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_800DBF38"
+rust = "ModelPoints::get_as_int"
+allow = ["func_800EE904"]
+traps = "float_to_int"
+inputs = [
+  { name = "buffer", type = "ModelPoints*" },
+  { name = "index", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out", type = "i32[3]", range = [-1000.0, 1000.0], special = [0, -1, 1] },
+]
+notes = "Points in [-1000, 1000] with the special values 0, -0.0, 1 and -1 (and the B-10 values, which the conversion takes to zero). The conversion of a value beyond the i32 range stops the game: the second entry has such points."
+
+[[function]]
+original = "func_800DBF38"
+rust = "ModelPoints::get_as_int (large)"
+allow = ["func_800EE904"]
+traps = "float_to_int"
+inputs = [
+  { name = "buffer", type = "ModelPointsLarge*" },
+  { name = "index", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out", type = "i32[3]", range = [-1000.0, 1000.0], special = [0, -1, 1] },
+]
+notes = "Components of the point beyond the i32 range stop the game, mostly after the components before them were stored; both sides leave the same ones stored."
+
+[[function]]
+original = "func_800DBF74"
+rust = "ModelPoints::direction"
+allow = ["func_800EFB24", "func_800EF2A0", "sqrtf"]
+b10 = "the difference of two points just apart in the exponent range, and the squares in the normalisation, can be subnormal; the console flushes a subnormal result to zero, the port keeps it (B-10, DEVIATIONS §5). Unreachable: the points are positions of a model in the world, a few thousand units at most, and equal positions give an exact zero difference. With the values on, the comparison is made on the points that stay normal."
+inputs = [
+  { name = "buffer", type = "ModelPoints*" },
+  { name = "index_b", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "index_a", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+notes = "The direction is the difference of the points at index_a and index_b, normalised; the same index twice gives the zero vector, which the normalisation leaves alone. The decomp declares index_b as a pointer (s32 *) and uses it as an index."
+
+[[function]]
+original = "func_800DBFD8"
+rust = "ModelPoints::free"
+inputs = [
+  { name = "arg0", type = "ModelPoints*" },
+]
+notes = "heap_free of the block: the adapter reports the free of the case's object."
+
+[[function]]
+original = "func_800DC028"
+rust = "ModelPoints::set"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "buffer", type = "ModelPoints*" },
+  { name = "index", type = "i32", range = [0.0, 22.0], special = [0, 1, 21, 22] },
+  { name = "point", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]

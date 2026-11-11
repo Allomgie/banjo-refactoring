@@ -1,0 +1,262 @@
+# Harness specification for bt_render::model::anim_textures (docs/VERIFICATION.md §4):
+# the animated-texture slots of core2/1EB52C0.c, 9 of its 11 functions.
+# func_800DBB5C has an empty body and func_800DBB64 only hands the pool to
+# freelist_defrag; both are dropped with the heap defragmentation (D-20, module doc).
+#
+# State:
+# - D_8012C7E0, the pointer to the free list that holds the slots: a block of one
+#   pointer. It points to a pool of three slots (the head and two), every slot in use: the chain is empty, so taking a slot grows the pool.
+# - D_8012C760, the time step in seconds (core2/1EB2840.c, bt_core::time), which
+#   func_800DBC68 reads through func_800D8FF8. The game clamps it to 0.05.
+#
+# The free list is a heap block: a header (the element size 0x54 and the capacity, two
+# s16) and the slots of 0x54 bytes. Slot 0 is the head of the chain of free slots; the
+# first two bytes of a free slot are its link, which are also the stride of its first
+# entry (the port keeps the link beside the slot; the adapter lays it over the stride
+# of a free slot, as the adapter of bt_core::collections does). The head's link is 0: there is no free slot. The strides lie in -4096 to 4096 (a frame of a texture is a few KB at most), the first entry's too, since the slot is live and its first two bytes are a stride.
+#
+# Ranges: the strides, frame counts and speeds are those of a model's descriptors in
+# kind, not in value (the data is ROM content): the number of bytes of a frame, the
+# number of frames and the speed in frames per second. Frames are kept below 20 and the
+# frame counts at 1 to 12, so that the wrap of func_800DBC68 happens in about half of
+# the cases.
+#
+# The heap (I11) is served by the runner: the pool is created and grown with it, and the
+# adapter reports what the Rust side does in the same order. Callees outside the TU that
+# run for real: the free list (core2/freelist.c), the time getter and rare_memcpy.
+
+module = "bt_render::model::anim_textures"
+tu = "core2/1EB52C0.c"
+# `snapshot`: the functions read and write the pool the case builds. The mapping has
+# `command_list` from the module's suggestion; no function of this TU writes a display
+# list, so the kind is changed (R-6.5).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pool"
+global = "D_8012C7E0"
+layout = "PoolHolder"
+
+[[state]]
+name = "delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.05]
+
+[[layout]]
+name = "PoolHolder"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "Pool" },
+]
+
+[[layout]]
+name = "Pool"
+size = 0x100
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [84.0, 84.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [3.0, 3.0] },
+  { offset = 0x4, type = "i16", name = "s0_link_or_stride0", range = [0.0, 0.0] },
+  { offset = 0x6, type = "i16", name = "s0_frame_count0", range = [1.0, 12.0] },
+  { offset = 0x8, type = "f32", name = "s0_speed0", range = [-3.0, 3.0] },
+  { offset = 0xC, type = "i16", name = "s0_stride1", range = [-4096.0, 4096.0] },
+  { offset = 0xE, type = "i16", name = "s0_frame_count1", range = [1.0, 12.0] },
+  { offset = 0x10, type = "f32", name = "s0_speed1", range = [-3.0, 3.0] },
+  { offset = 0x14, type = "i16", name = "s0_stride2", range = [-4096.0, 4096.0] },
+  { offset = 0x16, type = "i16", name = "s0_frame_count2", range = [1.0, 12.0] },
+  { offset = 0x18, type = "f32", name = "s0_speed2", range = [-3.0, 3.0] },
+  { offset = 0x1C, type = "i16", name = "s0_stride3", range = [-4096.0, 4096.0] },
+  { offset = 0x1E, type = "i16", name = "s0_frame_count3", range = [1.0, 12.0] },
+  { offset = 0x20, type = "f32", name = "s0_speed3", range = [-3.0, 3.0] },
+  { offset = 0x24, type = "i16", name = "s0_stride4", range = [-4096.0, 4096.0] },
+  { offset = 0x26, type = "i16", name = "s0_frame_count4", range = [1.0, 12.0] },
+  { offset = 0x28, type = "f32", name = "s0_speed4", range = [-3.0, 3.0] },
+  { offset = 0x2C, type = "i16", name = "s0_stride5", range = [-4096.0, 4096.0] },
+  { offset = 0x2E, type = "i16", name = "s0_frame_count5", range = [1.0, 12.0] },
+  { offset = 0x30, type = "f32", name = "s0_speed5", range = [-3.0, 3.0] },
+  { offset = 0x34, type = "i16", name = "s0_stride6", range = [-4096.0, 4096.0] },
+  { offset = 0x36, type = "i16", name = "s0_frame_count6", range = [1.0, 12.0] },
+  { offset = 0x38, type = "f32", name = "s0_speed6", range = [-3.0, 3.0] },
+  { offset = 0x3C, type = "f32", name = "s0_frame0", range = [0.0, 20.0] },
+  { offset = 0x40, type = "f32", name = "s0_frame1", range = [0.0, 20.0] },
+  { offset = 0x44, type = "f32", name = "s0_frame2", range = [0.0, 20.0] },
+  { offset = 0x48, type = "f32", name = "s0_frame3", range = [0.0, 20.0] },
+  { offset = 0x4C, type = "f32", name = "s0_frame4", range = [0.0, 20.0] },
+  { offset = 0x50, type = "f32", name = "s0_frame5", range = [0.0, 20.0] },
+  { offset = 0x54, type = "f32", name = "s0_frame6", range = [0.0, 20.0] },
+  { offset = 0x58, type = "i16", name = "s1_link_or_stride0", range = [-4096.0, 4096.0] },
+  { offset = 0x5A, type = "i16", name = "s1_frame_count0", range = [1.0, 12.0] },
+  { offset = 0x5C, type = "f32", name = "s1_speed0", range = [-3.0, 3.0] },
+  { offset = 0x60, type = "i16", name = "s1_stride1", range = [-4096.0, 4096.0] },
+  { offset = 0x62, type = "i16", name = "s1_frame_count1", range = [1.0, 12.0] },
+  { offset = 0x64, type = "f32", name = "s1_speed1", range = [-3.0, 3.0] },
+  { offset = 0x68, type = "i16", name = "s1_stride2", range = [-4096.0, 4096.0] },
+  { offset = 0x6A, type = "i16", name = "s1_frame_count2", range = [1.0, 12.0] },
+  { offset = 0x6C, type = "f32", name = "s1_speed2", range = [-3.0, 3.0] },
+  { offset = 0x70, type = "i16", name = "s1_stride3", range = [-4096.0, 4096.0] },
+  { offset = 0x72, type = "i16", name = "s1_frame_count3", range = [1.0, 12.0] },
+  { offset = 0x74, type = "f32", name = "s1_speed3", range = [-3.0, 3.0] },
+  { offset = 0x78, type = "i16", name = "s1_stride4", range = [-4096.0, 4096.0] },
+  { offset = 0x7A, type = "i16", name = "s1_frame_count4", range = [1.0, 12.0] },
+  { offset = 0x7C, type = "f32", name = "s1_speed4", range = [-3.0, 3.0] },
+  { offset = 0x80, type = "i16", name = "s1_stride5", range = [-4096.0, 4096.0] },
+  { offset = 0x82, type = "i16", name = "s1_frame_count5", range = [1.0, 12.0] },
+  { offset = 0x84, type = "f32", name = "s1_speed5", range = [-3.0, 3.0] },
+  { offset = 0x88, type = "i16", name = "s1_stride6", range = [-4096.0, 4096.0] },
+  { offset = 0x8A, type = "i16", name = "s1_frame_count6", range = [1.0, 12.0] },
+  { offset = 0x8C, type = "f32", name = "s1_speed6", range = [-3.0, 3.0] },
+  { offset = 0x90, type = "f32", name = "s1_frame0", range = [0.0, 20.0] },
+  { offset = 0x94, type = "f32", name = "s1_frame1", range = [0.0, 20.0] },
+  { offset = 0x98, type = "f32", name = "s1_frame2", range = [0.0, 20.0] },
+  { offset = 0x9C, type = "f32", name = "s1_frame3", range = [0.0, 20.0] },
+  { offset = 0xA0, type = "f32", name = "s1_frame4", range = [0.0, 20.0] },
+  { offset = 0xA4, type = "f32", name = "s1_frame5", range = [0.0, 20.0] },
+  { offset = 0xA8, type = "f32", name = "s1_frame6", range = [0.0, 20.0] },
+  { offset = 0xAC, type = "i16", name = "s2_link_or_stride0", range = [-4096.0, 4096.0] },
+  { offset = 0xAE, type = "i16", name = "s2_frame_count0", range = [1.0, 12.0] },
+  { offset = 0xB0, type = "f32", name = "s2_speed0", range = [-3.0, 3.0] },
+  { offset = 0xB4, type = "i16", name = "s2_stride1", range = [-4096.0, 4096.0] },
+  { offset = 0xB6, type = "i16", name = "s2_frame_count1", range = [1.0, 12.0] },
+  { offset = 0xB8, type = "f32", name = "s2_speed1", range = [-3.0, 3.0] },
+  { offset = 0xBC, type = "i16", name = "s2_stride2", range = [-4096.0, 4096.0] },
+  { offset = 0xBE, type = "i16", name = "s2_frame_count2", range = [1.0, 12.0] },
+  { offset = 0xC0, type = "f32", name = "s2_speed2", range = [-3.0, 3.0] },
+  { offset = 0xC4, type = "i16", name = "s2_stride3", range = [-4096.0, 4096.0] },
+  { offset = 0xC6, type = "i16", name = "s2_frame_count3", range = [1.0, 12.0] },
+  { offset = 0xC8, type = "f32", name = "s2_speed3", range = [-3.0, 3.0] },
+  { offset = 0xCC, type = "i16", name = "s2_stride4", range = [-4096.0, 4096.0] },
+  { offset = 0xCE, type = "i16", name = "s2_frame_count4", range = [1.0, 12.0] },
+  { offset = 0xD0, type = "f32", name = "s2_speed4", range = [-3.0, 3.0] },
+  { offset = 0xD4, type = "i16", name = "s2_stride5", range = [-4096.0, 4096.0] },
+  { offset = 0xD6, type = "i16", name = "s2_frame_count5", range = [1.0, 12.0] },
+  { offset = 0xD8, type = "f32", name = "s2_speed5", range = [-3.0, 3.0] },
+  { offset = 0xDC, type = "i16", name = "s2_stride6", range = [-4096.0, 4096.0] },
+  { offset = 0xDE, type = "i16", name = "s2_frame_count6", range = [1.0, 12.0] },
+  { offset = 0xE0, type = "f32", name = "s2_speed6", range = [-3.0, 3.0] },
+  { offset = 0xE4, type = "f32", name = "s2_frame0", range = [0.0, 20.0] },
+  { offset = 0xE8, type = "f32", name = "s2_frame1", range = [0.0, 20.0] },
+  { offset = 0xEC, type = "f32", name = "s2_frame2", range = [0.0, 20.0] },
+  { offset = 0xF0, type = "f32", name = "s2_frame3", range = [0.0, 20.0] },
+  { offset = 0xF4, type = "f32", name = "s2_frame4", range = [0.0, 20.0] },
+  { offset = 0xF8, type = "f32", name = "s2_frame5", range = [0.0, 20.0] },
+  { offset = 0xFC, type = "f32", name = "s2_frame6", range = [0.0, 20.0] },
+]
+
+
+[[layout]]
+name = "AnimEntries"
+size = 0x38
+fields = [
+  { offset = 0x0, type = "i16", name = "stride0", range = [-3.0, 3.0] },
+  { offset = 0x2, type = "i16", name = "frame_count0", range = [1.0, 12.0] },
+  { offset = 0x4, type = "f32", name = "speed0", range = [-3.0, 3.0] },
+  { offset = 0x8, type = "i16", name = "stride1", range = [-3.0, 3.0] },
+  { offset = 0xA, type = "i16", name = "frame_count1", range = [1.0, 12.0] },
+  { offset = 0xC, type = "f32", name = "speed1", range = [-3.0, 3.0] },
+  { offset = 0x10, type = "i16", name = "stride2", range = [-3.0, 3.0] },
+  { offset = 0x12, type = "i16", name = "frame_count2", range = [1.0, 12.0] },
+  { offset = 0x14, type = "f32", name = "speed2", range = [-3.0, 3.0] },
+  { offset = 0x18, type = "i16", name = "stride3", range = [-3.0, 3.0] },
+  { offset = 0x1A, type = "i16", name = "frame_count3", range = [1.0, 12.0] },
+  { offset = 0x1C, type = "f32", name = "speed3", range = [-3.0, 3.0] },
+  { offset = 0x20, type = "i16", name = "stride4", range = [-3.0, 3.0] },
+  { offset = 0x22, type = "i16", name = "frame_count4", range = [1.0, 12.0] },
+  { offset = 0x24, type = "f32", name = "speed4", range = [-3.0, 3.0] },
+  { offset = 0x28, type = "i16", name = "stride5", range = [-3.0, 3.0] },
+  { offset = 0x2A, type = "i16", name = "frame_count5", range = [1.0, 12.0] },
+  { offset = 0x2C, type = "f32", name = "speed5", range = [-3.0, 3.0] },
+  { offset = 0x30, type = "i16", name = "stride6", range = [-3.0, 3.0] },
+  { offset = 0x32, type = "i16", name = "frame_count6", range = [1.0, 12.0] },
+  { offset = 0x34, type = "f32", name = "speed6", range = [-3.0, 3.0] },
+]
+
+[[function]]
+original = "func_800DB9D0"
+rust = "AnimTextures::slot"
+returns = "ptr"
+allow = ["freelist_at"]
+inputs = [
+  { name = "index", type = "u8", range = [0.0, 2.0], special = [0, 2] },
+]
+notes = "The slot's address: the pool's object and the offset of the slot."
+
+[[function]]
+original = "func_800DB9FC"
+rust = "AnimTextures::current_offset"
+returns = "i32"
+allow = ["freelist_at"]
+
+inputs = [
+  { name = "slot", type = "u8", range = [0.0, 2.0], special = [0, 2] },
+  { name = "entry", type = "i32", range = [0.0, 6.0], special = [0, 6] },
+  { name = "offset_out", type = "i32[1]", range = [-1000.0, 1000.0], special = [0, -1] },
+]
+notes = "Returns 1 and writes the offset for an entry with a stride, 0 and writes nothing otherwise."
+
+[[function]]
+original = "func_800DBA84"
+rust = "AnimTextures::allocate_slot"
+returns = "u8"
+allow = ["freelist_new", "freelist_next", "freelist_clear"]
+notes = "Creates the pool when there is none, grows it by ten slots when no slot is free, and clears the strides and frames of the slot it takes."
+
+[[function]]
+original = "func_800DBB24"
+rust = "AnimTextures::free_pool"
+allow = ["freelist_free"]
+
+[[function]]
+original = "func_800DBB9C"
+rust = "AnimTextures::release_slot"
+allow = ["freelist_erase", "freelist_used_count", "freelist_free"]
+inputs = [
+  { name = "slot", type = "u8", range = [1.0, 2.0], special = [1, 2] },
+]
+notes = "A slot of the pool beyond the head (the head is never given out). The pool is freed when no slot is in use afterwards."
+
+[[function]]
+original = "func_800DBBF8"
+rust = "AnimTextures::set_entries"
+allow = ["rare_memcpy", "freelist_at"]
+inputs = [
+  { name = "slot", type = "u8", range = [1.0, 2.0], special = [1, 2] },
+  { name = "src", type = "AnimEntries*" },
+]
+notes = "Copies the 56 bytes of descriptors from the model and sets the seven frames to 0. The slot is a live one (the game takes it from func_800DBA84 first): the original writes the first stride over the link of the head or of a free slot, which the port keeps beside the slot (module doc), so this file has only live slots."
+
+[[function]]
+original = "func_800DBC68"
+rust = "AnimTextures::advance"
+
+allow = ["func_800D8FF8", "freelist_at", "freelist_capacity", "freelist_is_element_alive"]
+b10 = "a frame plus speed times the time step, or a speed times a time step just above the smallest normal float, can be subnormal; the console flushes a subnormal result to zero, the port keeps it (B-10, DEVIATIONS §5). Unreachable: the time step is 1/60 or 1/30 of a second (or 0.05), the speeds are whole numbers or simple fractions, and frames start at 0."
+notes = "Advances the used entries of every live slot and wraps them; the head and the free slots are skipped."
+
+[[function]]
+original = "func_800DBE28"
+rust = "AnimTextures::frame_count"
+returns = "i32"
+allow = ["freelist_at"]
+inputs = [
+  { name = "slot", type = "u8", range = [0.0, 2.0], special = [0, 2] },
+  { name = "entry", type = "i32", range = [0.0, 6.0], special = [0, 6] },
+]
+
+[[function]]
+original = "func_800DBE60"
+rust = "AnimTextures::set_frame"
+allow = ["freelist_at"]
+inputs = [
+  { name = "slot", type = "u8", range = [0.0, 2.0], special = [0, 2] },
+  { name = "entry", type = "i32", range = [0.0, 6.0], special = [0, 6] },
+  { name = "frame", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1, 16777217] },
+]
+notes = "The frame is converted to a float, so 16777217 (2^24 + 1) shows the rounding."

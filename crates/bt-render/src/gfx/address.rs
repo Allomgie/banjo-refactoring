@@ -89,6 +89,32 @@ pub enum StaticData {
     /// The list that ends the copy of a frame image (`core2/1E99980.c`).
     #[doc(alias = "D_8011A840")]
     FrameCopyEnd,
+    /// The list that sets the blender for an opaque model draw in render
+    /// mode 0 (and 4); the model renderer's mode table
+    /// (`core2/1EB5E70.c`, `D_80122DC8`).
+    #[doc(alias = "D_8011B9B0")]
+    ModelOpaqueModes0,
+    /// The list for an opaque model draw in render mode 1.
+    #[doc(alias = "D_8011C830")]
+    ModelOpaqueModes1,
+    /// The list for an opaque model draw in render mode 2.
+    #[doc(alias = "D_8011D6B0")]
+    ModelOpaqueModes2,
+    /// The list for an opaque model draw in render mode 3.
+    #[doc(alias = "D_801210B0")]
+    ModelOpaqueModes3,
+    /// The list for a translucent model draw in render mode 0 (and 4).
+    #[doc(alias = "D_8011E530")]
+    ModelTranslucentModes0,
+    /// The list for a translucent model draw in render mode 1.
+    #[doc(alias = "D_8011F3B0")]
+    ModelTranslucentModes1,
+    /// The list for a translucent model draw in render mode 2.
+    #[doc(alias = "D_80120230")]
+    ModelTranslucentModes2,
+    /// The list for a translucent model draw in render mode 3.
+    #[doc(alias = "D_80121F30")]
+    ModelTranslucentModes3,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

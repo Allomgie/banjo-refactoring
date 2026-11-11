@@ -1,0 +1,89 @@
+# Harness specification for bt_render::model::anim_textures (docs/VERIFICATION.md §4):
+# the animated-texture slots of core2/1EB52C0.c, 9 of its 11 functions.
+# func_800DBB5C has an empty body and func_800DBB64 only hands the pool to
+# freelist_defrag; both are dropped with the heap defragmentation (D-20, module doc).
+#
+# State:
+# - D_8012C7E0, the pointer to the free list that holds the slots: a block of one
+#   pointer. NULL: there is no pool. The functions that read a slot would read through NULL and stop the game; they have no entry here.
+# - D_8012C760, the time step in seconds (core2/1EB2840.c, bt_core::time), which
+#   func_800DBC68 reads through func_800D8FF8. The game clamps it to 0.05.
+#
+# The free list is a heap block: a header (the element size 0x54 and the capacity, two
+# s16) and the slots of 0x54 bytes. Slot 0 is the head of the chain of free slots; the
+# first two bytes of a free slot are its link, which are also the stride of its first
+# entry (the port keeps the link beside the slot; the adapter lays it over the stride
+# of a free slot, as the adapter of bt_core::collections does). 
+#
+# Ranges: the strides, frame counts and speeds are those of a model's descriptors in
+# kind, not in value (the data is ROM content): the number of bytes of a frame, the
+# number of frames and the speed in frames per second. Frames are kept below 20 and the
+# frame counts at 1 to 12, so that the wrap of func_800DBC68 happens in about half of
+# the cases.
+#
+# The heap (I11) is served by the runner: the pool is created and grown with it, and the
+# adapter reports what the Rust side does in the same order. Callees outside the TU that
+# run for real: the free list (core2/freelist.c), the time getter and rare_memcpy.
+
+module = "bt_render::model::anim_textures"
+tu = "core2/1EB52C0.c"
+# `snapshot`: the functions read and write the pool the case builds. The mapping has
+# `command_list` from the module's suggestion; no function of this TU writes a display
+# list, so the kind is changed (R-6.5).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pool"
+global = "D_8012C7E0"
+layout = "PoolHolder"
+
+[[state]]
+name = "delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.05]
+
+[[layout]]
+name = "PoolHolder"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool" },
+]
+
+
+[[function]]
+original = "func_800DBA84"
+rust = "AnimTextures::allocate_slot"
+returns = "u8"
+allow = ["freelist_new", "freelist_next", "freelist_clear"]
+notes = "Creates the pool when there is none, grows it by ten slots when no slot is free, and clears the strides and frames of the slot it takes."
+
+[[function]]
+original = "func_800DBB24"
+rust = "AnimTextures::free_pool"
+allow = ["freelist_free"]
+
+[[function]]
+original = "func_800DBB9C"
+rust = "AnimTextures::release_slot"
+allow = ["freelist_erase", "freelist_used_count", "freelist_free"]
+inputs = [
+  { name = "slot", type = "u8", range = [1.0, 0.0], special = [1, 0] },
+]
+notes = "A slot of the pool beyond the head (the head is never given out). The pool is freed when no slot is in use afterwards."
+
+[[function]]
+original = "func_800DBC68"
+rust = "AnimTextures::advance"
+
+allow = ["func_800D8FF8", "freelist_at", "freelist_capacity", "freelist_is_element_alive"]
+b10 = "a frame plus speed times the time step, or a speed times a time step just above the smallest normal float, can be subnormal; the console flushes a subnormal result to zero, the port keeps it (B-10, DEVIATIONS §5). Unreachable: the time step is 1/60 or 1/30 of a second (or 0.05), the speeds are whole numbers or simple fractions, and frames start at 0."
+notes = "Advances the used entries of every live slot and wraps them; the head and the free slots are skipped."
