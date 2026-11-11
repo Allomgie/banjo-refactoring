@@ -6566,7 +6566,7 @@ unit = "1E88110"
 kind = "hasm"
 segment = "core2"
 module = "bt_render::model"
-note = "func_800AE820, called from the bone matrix list (1E875C0)."
+note = "The skeleton evaluation of core2/1E88110.s (bt_render::model::bone_evaluation), all seven functions ported and compared in the runner without a mismatch: func_800AE820 (evaluate_bone_matrices; the trait bone_matrices::BoneMatrixEvaluator is implemented by BoneEvaluation) with its three passes, func_800AE8A8 (accumulated rotation and scale of each joint), func_800AEAA0 (the rotation matrices) and func_800AEBA8 (the translations), and its three hooks func_800AEDA0, func_800AF04C and func_800AF2F0 (the rotation, scale and translation overrides: they save every register and call func_800E0CB4, func_800E0E94 and func_800E0FE8 of the bone override list, bt_render::model::bone_overrides). The passes and hooks are not called from outside the unit, so they are parts of one Rust function; their names are doc aliases of it. The rotation pass skips the product with the parent's quaternion if (0xFF800000 + w) | z | y | x is zero, apparently meant for the identity: it holds only for (0, 0, 0, 0x00800000), so the skip never happens (DEVIATIONS §1)."
 
 [[non_c]]
 unit = "1EB2C90"
@@ -6580,7 +6580,7 @@ unit = "1EB9DB0"
 kind = "hasm"
 segment = "core2"
 module = "bt_render::animation"
-note = "func_800E04C0 (keyframe interpolation), func_800E084C; needed by animation evaluation (1EB9940). Port from the assembly."
+note = "The keyframe interpolation and the pose store of core2/1EB9DB0.s (bt_render::animation::keyframes), both functions ported and compared in the runner without a mismatch: func_800E04C0 (evaluate_track; the trait bt_assets::anim::KeyframeEvaluator is implemented by KeyframeInterpolator) and func_800E084C (store_bone_transform; bt_assets::anim::BonePose is implemented for the pose of bt_render::model::bone_pose). func_800E04C0 interpolates linearly, or cubically through four values where a keyframe has a flag, with the animation wrapped by the span; the rotation channels (codes 9 to 15) bring consecutive values more than 360 degrees apart together by 720 degrees and reduce the result into 0 to 360."
 
 [[non_c]]
 unit = "1ECB9F0"
@@ -6594,7 +6594,7 @@ unit = "1EEFCA0"
 kind = "hasm"
 segment = "core2"
 module = "bt_render::model"
-note = "Called from the bone matrix list (1E875C0) and the vertex lighting/env-map code (1EE8860)."
+note = "The vertex and matrix kernels of core2/1EEFCA0.s, all five functions ported and compared in the runner without a mismatch: func_801163B0 (rotate_packed_normals), func_8011649C (project_vectors_on_axis), func_801164E0 (unpack_normals_with_projection) and func_80116568 (transform_points, transform_points_in_place) in bt_render::model::point_transforms, and func_80116684 (convert_to_fixed_point; the trait bone_matrices::MatrixPoolWriter is implemented for the frame's matrix arena) in bt_render::model::matrix_pool_writer. func_80116684 rounds to the nearest integer where guMtxF2L truncates, and writes the fourth column as 0, 0, 0, 1. The constant 1/127 (0x3C010204, D_80126630 and D_80126634) is a float literal of the assembly kept as a bit pattern; the author is asked to approve this reading (R-1.10a, report, category Q)."
 
 [[non_c]]
 unit = "1EF0140"

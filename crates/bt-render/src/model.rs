@@ -52,6 +52,23 @@
 //! - [`vertex_tints`]: the vertex colour tints, `core2/1E8A670.c` (3
 //!   functions).
 //!
+//! ## The hand-written assembly units
+//!
+//! Two units of hand-written assembly (no C source) belong to the model code
+//! and close the seams of the runtime part:
+//!
+//! - [`bone_evaluation`]: `core2/1E88110` (7 functions), the matrix of every
+//!   joint of a skeleton from a pose; it implements
+//!   [`bone_matrices::BoneMatrixEvaluator`].
+//! - [`point_transforms`] and [`matrix_pool_writer`]: `core2/1EEFCA0` (5
+//!   functions), the transforms of packed normals and points and the
+//!   conversion of the bone matrices to the RSP's fixed point; the latter
+//!   implements [`bone_matrices::MatrixPoolWriter`] for the frame's matrix
+//!   arena.
+//!
+//! (The third unit, `core2/1EB9DB0`, is [`crate::animation::keyframes`].)
+//! The findings are in `reports/porting/bt_render/hasm.md`.
+//!
 //! ## What is not ported, and what changes shape
 //!
 //! - **The heap and the handle table.** Most of this code keeps its data in
@@ -92,7 +109,7 @@
 //! Both talk to overlays that the original reaches through the loader (`dbzone`,
 //! `dbid`, `dbvtxnormal`); the port takes what they answer as arguments, a
 //! trait or a closure. The findings are in
-//! `reports/porting/bt_render/model_zones.md` and `model_zones.md`.
+//! `reports/porting/bt_render/model_zones.md`.
 //!
 //! # Part "effects": the vertex effects of the overlays
 //!
@@ -114,7 +131,8 @@
 //!   [`vertex_instances::VertexInstanceEnvironment::pack_vertices`] calls.
 //!
 //! The assembly transforms of points and normals (`func_80116568`,
-//! `func_801163B0` of `core2/1EEFCA0.s`, not ported) and the scratch buffers of
+//! `func_801163B0` of `core2/1EEFCA0.s`, ported in [`point_transforms`]) and
+//! the scratch buffers of
 //! `func_80100480` are reached through [`skinning::SkinningEnvironment`] and
 //! [`skinning::ScratchBuffers`]. `section_bytes` is a private helper of the
 //! three section parsers.
@@ -123,14 +141,17 @@
 
 pub mod actor_lighting;
 pub mod anim_textures;
+pub mod bone_evaluation;
 pub mod bone_matrices;
 pub mod bone_overrides;
 pub mod bone_pose;
 pub mod geometry;
+pub mod matrix_pool_writer;
 pub mod mesh_groups;
 pub mod mesh_kernels;
 pub mod morph;
 pub mod palette;
+pub mod point_transforms;
 pub mod points;
 pub mod reflection;
 mod section_bytes;

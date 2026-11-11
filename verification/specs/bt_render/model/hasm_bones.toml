@@ -1,0 +1,1001 @@
+# Harness specification for bt_render::model::bone_evaluation (docs/VERIFICATION.md §4).
+#
+# The seven functions of the hand-written assembly unit core2/1E88110 (no C
+# source; the runner finds them by their ELF symbols): func_800AE820, the
+# evaluation of a skeleton at a pose into one 4x4 float matrix per joint, with
+# its three passes (func_800AE8A8, func_800AEAA0, func_800AEBA8) and its three
+# hooks that apply a bone override list (func_800AEDA0, func_800AF04C,
+# func_800AF2F0). Only func_800AE820 is called from outside the unit (by
+# func_800AE160, func_800AE1E8, func_800AE290 and func_800AE40C of
+# core2/1E875C0.c); the other six are its parts, reached through it: each of
+# its entries runs all of them, and the specification compares the matrices
+# they write. Ranges and special values come from the callers and the formats
+# (bt_assets::model::skeleton, bt_render::model::bone_pose and bone_overrides);
+# no ROM data is written here (R-1.1).
+#
+# The pose. The original's pose is a header with a pointer to its bones (40
+# bytes each: the rotation quaternion, the scale at +0x10, the translation at
+# +0x1C). The pointer is an object of the case (the header's own address plus
+# 8 in the game: the function only follows the pointer). 109 bones, as many as a
+# skeleton may have; the joints name mostly the bones 0 to 3 (so that the override
+# lists, whose entries name the same bones, take effect) and, as special values, the
+# first and last bone of each of the four words of the bone set (31, 32, 63, 64, 95, 96,
+# 108). The layout with the smallest normal float has six bones (the joints of
+# Skeleton5Small name the bones 0 to 5). The quaternion is not normalised (the function does
+# not care): x, y and z within +-1 with 0 as a special value, w within +-1 with
+# 1, 0 and the smallest normal float as special values (the last with x, y and
+# z zero is the one quaternion the function's identity test lets through, see
+# the module documentation of bt_render::model::bone_evaluation). The scale is
+# within +-2, the translation within +-100.
+#
+# The skeleton. A float (the skeleton's scale), a signed halfword with the joint
+# count, a halfword nobody reads, and 16-byte joints (a position of three
+# floats, the bone and the parent). Five joints; the count is 1 to 5 (a count
+# of 0 or less would run the original's loops on without end). The parent of
+# joint k is -1 (the root) or the index of an earlier joint: the
+# skeletons of the game list a joint after its parent, and the original reads
+# the registers of a joint without a parent from garbage for a first joint
+# whose parent is 0 and the address of the bone's translation from the matrix of a
+# later parent (the port rejects both, the report lists them). The chain layout
+# makes every joint the child of the one before it, the case in which the original
+# keeps the parent's values in registers instead of loading them.
+#
+# The matrices. Five matrices of 16 floats, random on entry: the function writes
+# every element of the first `count` matrices and no other.
+#
+# The bone override list. A header (the pointer to the entries, the number in use,
+# the capacity, three flag bytes, the list's weight and the four words of
+# the set of bones) and eight entries of 20 bytes (a weight, three floats, the bone and
+# the kind 0, 3 or 6), as in runtime_overrides.toml. A hook runs for a bone when the
+# list's flag for the kind is set and the bone's bit is in the set: the flags are 0
+# or 1 and the set is a random word (bones 0 to 5 are bits 0 to 5 of its first word).
+# Each layout's entries are mostly of the kind it is named for; `Mixed` has all three.
+# The entries' bones are 0 to 5. A rotation's Euler angles are within +-180 degrees
+# (the callers pass wobbles and leans), a scale's factors within +-4, a translation
+# within +-100, the weights within +-2 with the neutral values as special values.
+#
+# Callees (R-7.4). The seven functions run for real (callees = "tu"); `allow`
+# adds the three override functions of core2/1EBA250.c that the hooks call and what
+# the rotation override calls (the quaternion library, the vector scale and the trig
+# unit). The sine table and the arcsine index are ROM content (D-18): the oracle test
+# installs them into the port.
+#
+# Float-to-int traps (R-4.5b): only the rotation override converts (the sine's turn
+# count), and the angles stay within +-180 degrees, so no case traps.
+
+module = "bt_render::model::bone_evaluation"
+tu = "core2/1E88110.s"
+# Confirmed `snapshot` (R-6.5): the unit writes two global scratch blocks (D_8011A4A0 and
+# D_8011A5A0, the registers and the value that the hooks pass to the C override functions); both
+# are written before they are read in every call, so there is no state word. The result is the
+# matrices written through the argument.
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "PoseHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones6" },
+]
+
+[[layout]]
+name = "PoseBones6"
+size = 4360
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "rotation_xyz_0", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xc, type = "f32", name = "rotation_w_0", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "rotation_xyz_1", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "rotation_w_1", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x50, type = "f32[3]", name = "rotation_xyz_2", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x5c, type = "f32", name = "rotation_w_2", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x78, type = "f32[3]", name = "rotation_xyz_3", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x84, type = "f32", name = "rotation_w_3", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[3]", name = "rotation_xyz_4", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xac, type = "f32", name = "rotation_w_4", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[3]", name = "rotation_xyz_5", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xd4, type = "f32", name = "rotation_w_5", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xf0, type = "f32[3]", name = "rotation_xyz_6", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xfc, type = "f32", name = "rotation_w_6", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x100, type = "f32[3]", name = "scale_6", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x10c, type = "f32[3]", name = "translation_6", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x118, type = "f32[3]", name = "rotation_xyz_7", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x124, type = "f32", name = "rotation_w_7", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x128, type = "f32[3]", name = "scale_7", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x134, type = "f32[3]", name = "translation_7", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x140, type = "f32[3]", name = "rotation_xyz_8", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x14c, type = "f32", name = "rotation_w_8", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x150, type = "f32[3]", name = "scale_8", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x15c, type = "f32[3]", name = "translation_8", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x168, type = "f32[3]", name = "rotation_xyz_9", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x174, type = "f32", name = "rotation_w_9", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x178, type = "f32[3]", name = "scale_9", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x184, type = "f32[3]", name = "translation_9", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x190, type = "f32[3]", name = "rotation_xyz_10", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x19c, type = "f32", name = "rotation_w_10", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1a0, type = "f32[3]", name = "scale_10", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1ac, type = "f32[3]", name = "translation_10", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x1b8, type = "f32[3]", name = "rotation_xyz_11", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x1c4, type = "f32", name = "rotation_w_11", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1c8, type = "f32[3]", name = "scale_11", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1d4, type = "f32[3]", name = "translation_11", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x1e0, type = "f32[3]", name = "rotation_xyz_12", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x1ec, type = "f32", name = "rotation_w_12", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1f0, type = "f32[3]", name = "scale_12", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1fc, type = "f32[3]", name = "translation_12", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x208, type = "f32[3]", name = "rotation_xyz_13", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x214, type = "f32", name = "rotation_w_13", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x218, type = "f32[3]", name = "scale_13", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x224, type = "f32[3]", name = "translation_13", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x230, type = "f32[3]", name = "rotation_xyz_14", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x23c, type = "f32", name = "rotation_w_14", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x240, type = "f32[3]", name = "scale_14", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x24c, type = "f32[3]", name = "translation_14", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x258, type = "f32[3]", name = "rotation_xyz_15", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x264, type = "f32", name = "rotation_w_15", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x268, type = "f32[3]", name = "scale_15", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x274, type = "f32[3]", name = "translation_15", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x280, type = "f32[3]", name = "rotation_xyz_16", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x28c, type = "f32", name = "rotation_w_16", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x290, type = "f32[3]", name = "scale_16", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x29c, type = "f32[3]", name = "translation_16", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x2a8, type = "f32[3]", name = "rotation_xyz_17", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x2b4, type = "f32", name = "rotation_w_17", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x2b8, type = "f32[3]", name = "scale_17", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x2c4, type = "f32[3]", name = "translation_17", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x2d0, type = "f32[3]", name = "rotation_xyz_18", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x2dc, type = "f32", name = "rotation_w_18", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x2e0, type = "f32[3]", name = "scale_18", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x2ec, type = "f32[3]", name = "translation_18", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x2f8, type = "f32[3]", name = "rotation_xyz_19", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x304, type = "f32", name = "rotation_w_19", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x308, type = "f32[3]", name = "scale_19", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x314, type = "f32[3]", name = "translation_19", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x320, type = "f32[3]", name = "rotation_xyz_20", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x32c, type = "f32", name = "rotation_w_20", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x330, type = "f32[3]", name = "scale_20", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x33c, type = "f32[3]", name = "translation_20", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x348, type = "f32[3]", name = "rotation_xyz_21", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x354, type = "f32", name = "rotation_w_21", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x358, type = "f32[3]", name = "scale_21", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x364, type = "f32[3]", name = "translation_21", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x370, type = "f32[3]", name = "rotation_xyz_22", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x37c, type = "f32", name = "rotation_w_22", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x380, type = "f32[3]", name = "scale_22", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x38c, type = "f32[3]", name = "translation_22", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x398, type = "f32[3]", name = "rotation_xyz_23", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x3a4, type = "f32", name = "rotation_w_23", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x3a8, type = "f32[3]", name = "scale_23", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x3b4, type = "f32[3]", name = "translation_23", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x3c0, type = "f32[3]", name = "rotation_xyz_24", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x3cc, type = "f32", name = "rotation_w_24", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x3d0, type = "f32[3]", name = "scale_24", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x3dc, type = "f32[3]", name = "translation_24", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x3e8, type = "f32[3]", name = "rotation_xyz_25", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x3f4, type = "f32", name = "rotation_w_25", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x3f8, type = "f32[3]", name = "scale_25", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x404, type = "f32[3]", name = "translation_25", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x410, type = "f32[3]", name = "rotation_xyz_26", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x41c, type = "f32", name = "rotation_w_26", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x420, type = "f32[3]", name = "scale_26", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x42c, type = "f32[3]", name = "translation_26", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x438, type = "f32[3]", name = "rotation_xyz_27", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x444, type = "f32", name = "rotation_w_27", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x448, type = "f32[3]", name = "scale_27", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x454, type = "f32[3]", name = "translation_27", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x460, type = "f32[3]", name = "rotation_xyz_28", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x46c, type = "f32", name = "rotation_w_28", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x470, type = "f32[3]", name = "scale_28", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x47c, type = "f32[3]", name = "translation_28", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x488, type = "f32[3]", name = "rotation_xyz_29", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x494, type = "f32", name = "rotation_w_29", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x498, type = "f32[3]", name = "scale_29", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x4a4, type = "f32[3]", name = "translation_29", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x4b0, type = "f32[3]", name = "rotation_xyz_30", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x4bc, type = "f32", name = "rotation_w_30", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x4c0, type = "f32[3]", name = "scale_30", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x4cc, type = "f32[3]", name = "translation_30", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x4d8, type = "f32[3]", name = "rotation_xyz_31", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x4e4, type = "f32", name = "rotation_w_31", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x4e8, type = "f32[3]", name = "scale_31", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x4f4, type = "f32[3]", name = "translation_31", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x500, type = "f32[3]", name = "rotation_xyz_32", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x50c, type = "f32", name = "rotation_w_32", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x510, type = "f32[3]", name = "scale_32", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x51c, type = "f32[3]", name = "translation_32", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x528, type = "f32[3]", name = "rotation_xyz_33", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x534, type = "f32", name = "rotation_w_33", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x538, type = "f32[3]", name = "scale_33", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x544, type = "f32[3]", name = "translation_33", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x550, type = "f32[3]", name = "rotation_xyz_34", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x55c, type = "f32", name = "rotation_w_34", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x560, type = "f32[3]", name = "scale_34", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x56c, type = "f32[3]", name = "translation_34", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x578, type = "f32[3]", name = "rotation_xyz_35", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x584, type = "f32", name = "rotation_w_35", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x588, type = "f32[3]", name = "scale_35", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x594, type = "f32[3]", name = "translation_35", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x5a0, type = "f32[3]", name = "rotation_xyz_36", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x5ac, type = "f32", name = "rotation_w_36", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x5b0, type = "f32[3]", name = "scale_36", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x5bc, type = "f32[3]", name = "translation_36", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x5c8, type = "f32[3]", name = "rotation_xyz_37", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x5d4, type = "f32", name = "rotation_w_37", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x5d8, type = "f32[3]", name = "scale_37", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x5e4, type = "f32[3]", name = "translation_37", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x5f0, type = "f32[3]", name = "rotation_xyz_38", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x5fc, type = "f32", name = "rotation_w_38", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x600, type = "f32[3]", name = "scale_38", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x60c, type = "f32[3]", name = "translation_38", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x618, type = "f32[3]", name = "rotation_xyz_39", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x624, type = "f32", name = "rotation_w_39", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x628, type = "f32[3]", name = "scale_39", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x634, type = "f32[3]", name = "translation_39", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x640, type = "f32[3]", name = "rotation_xyz_40", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x64c, type = "f32", name = "rotation_w_40", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x650, type = "f32[3]", name = "scale_40", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x65c, type = "f32[3]", name = "translation_40", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x668, type = "f32[3]", name = "rotation_xyz_41", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x674, type = "f32", name = "rotation_w_41", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x678, type = "f32[3]", name = "scale_41", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x684, type = "f32[3]", name = "translation_41", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x690, type = "f32[3]", name = "rotation_xyz_42", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x69c, type = "f32", name = "rotation_w_42", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x6a0, type = "f32[3]", name = "scale_42", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x6ac, type = "f32[3]", name = "translation_42", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x6b8, type = "f32[3]", name = "rotation_xyz_43", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x6c4, type = "f32", name = "rotation_w_43", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x6c8, type = "f32[3]", name = "scale_43", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x6d4, type = "f32[3]", name = "translation_43", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x6e0, type = "f32[3]", name = "rotation_xyz_44", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x6ec, type = "f32", name = "rotation_w_44", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x6f0, type = "f32[3]", name = "scale_44", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x6fc, type = "f32[3]", name = "translation_44", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x708, type = "f32[3]", name = "rotation_xyz_45", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x714, type = "f32", name = "rotation_w_45", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x718, type = "f32[3]", name = "scale_45", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x724, type = "f32[3]", name = "translation_45", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x730, type = "f32[3]", name = "rotation_xyz_46", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x73c, type = "f32", name = "rotation_w_46", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x740, type = "f32[3]", name = "scale_46", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x74c, type = "f32[3]", name = "translation_46", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x758, type = "f32[3]", name = "rotation_xyz_47", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x764, type = "f32", name = "rotation_w_47", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x768, type = "f32[3]", name = "scale_47", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x774, type = "f32[3]", name = "translation_47", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x780, type = "f32[3]", name = "rotation_xyz_48", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x78c, type = "f32", name = "rotation_w_48", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x790, type = "f32[3]", name = "scale_48", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x79c, type = "f32[3]", name = "translation_48", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x7a8, type = "f32[3]", name = "rotation_xyz_49", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x7b4, type = "f32", name = "rotation_w_49", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x7b8, type = "f32[3]", name = "scale_49", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x7c4, type = "f32[3]", name = "translation_49", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x7d0, type = "f32[3]", name = "rotation_xyz_50", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x7dc, type = "f32", name = "rotation_w_50", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x7e0, type = "f32[3]", name = "scale_50", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x7ec, type = "f32[3]", name = "translation_50", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x7f8, type = "f32[3]", name = "rotation_xyz_51", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x804, type = "f32", name = "rotation_w_51", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x808, type = "f32[3]", name = "scale_51", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x814, type = "f32[3]", name = "translation_51", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x820, type = "f32[3]", name = "rotation_xyz_52", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x82c, type = "f32", name = "rotation_w_52", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x830, type = "f32[3]", name = "scale_52", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x83c, type = "f32[3]", name = "translation_52", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x848, type = "f32[3]", name = "rotation_xyz_53", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x854, type = "f32", name = "rotation_w_53", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x858, type = "f32[3]", name = "scale_53", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x864, type = "f32[3]", name = "translation_53", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x870, type = "f32[3]", name = "rotation_xyz_54", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x87c, type = "f32", name = "rotation_w_54", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x880, type = "f32[3]", name = "scale_54", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x88c, type = "f32[3]", name = "translation_54", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x898, type = "f32[3]", name = "rotation_xyz_55", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x8a4, type = "f32", name = "rotation_w_55", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x8a8, type = "f32[3]", name = "scale_55", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x8b4, type = "f32[3]", name = "translation_55", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x8c0, type = "f32[3]", name = "rotation_xyz_56", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x8cc, type = "f32", name = "rotation_w_56", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x8d0, type = "f32[3]", name = "scale_56", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x8dc, type = "f32[3]", name = "translation_56", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x8e8, type = "f32[3]", name = "rotation_xyz_57", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x8f4, type = "f32", name = "rotation_w_57", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x8f8, type = "f32[3]", name = "scale_57", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x904, type = "f32[3]", name = "translation_57", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x910, type = "f32[3]", name = "rotation_xyz_58", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x91c, type = "f32", name = "rotation_w_58", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x920, type = "f32[3]", name = "scale_58", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x92c, type = "f32[3]", name = "translation_58", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x938, type = "f32[3]", name = "rotation_xyz_59", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x944, type = "f32", name = "rotation_w_59", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x948, type = "f32[3]", name = "scale_59", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x954, type = "f32[3]", name = "translation_59", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x960, type = "f32[3]", name = "rotation_xyz_60", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x96c, type = "f32", name = "rotation_w_60", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x970, type = "f32[3]", name = "scale_60", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x97c, type = "f32[3]", name = "translation_60", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x988, type = "f32[3]", name = "rotation_xyz_61", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x994, type = "f32", name = "rotation_w_61", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x998, type = "f32[3]", name = "scale_61", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x9a4, type = "f32[3]", name = "translation_61", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x9b0, type = "f32[3]", name = "rotation_xyz_62", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x9bc, type = "f32", name = "rotation_w_62", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x9c0, type = "f32[3]", name = "scale_62", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x9cc, type = "f32[3]", name = "translation_62", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x9d8, type = "f32[3]", name = "rotation_xyz_63", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x9e4, type = "f32", name = "rotation_w_63", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x9e8, type = "f32[3]", name = "scale_63", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x9f4, type = "f32[3]", name = "translation_63", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa00, type = "f32[3]", name = "rotation_xyz_64", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xa0c, type = "f32", name = "rotation_w_64", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xa10, type = "f32[3]", name = "scale_64", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xa1c, type = "f32[3]", name = "translation_64", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa28, type = "f32[3]", name = "rotation_xyz_65", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xa34, type = "f32", name = "rotation_w_65", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xa38, type = "f32[3]", name = "scale_65", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xa44, type = "f32[3]", name = "translation_65", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa50, type = "f32[3]", name = "rotation_xyz_66", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xa5c, type = "f32", name = "rotation_w_66", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xa60, type = "f32[3]", name = "scale_66", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xa6c, type = "f32[3]", name = "translation_66", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa78, type = "f32[3]", name = "rotation_xyz_67", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xa84, type = "f32", name = "rotation_w_67", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xa88, type = "f32[3]", name = "scale_67", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xa94, type = "f32[3]", name = "translation_67", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xaa0, type = "f32[3]", name = "rotation_xyz_68", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xaac, type = "f32", name = "rotation_w_68", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xab0, type = "f32[3]", name = "scale_68", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xabc, type = "f32[3]", name = "translation_68", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xac8, type = "f32[3]", name = "rotation_xyz_69", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xad4, type = "f32", name = "rotation_w_69", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xad8, type = "f32[3]", name = "scale_69", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xae4, type = "f32[3]", name = "translation_69", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xaf0, type = "f32[3]", name = "rotation_xyz_70", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xafc, type = "f32", name = "rotation_w_70", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xb00, type = "f32[3]", name = "scale_70", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xb0c, type = "f32[3]", name = "translation_70", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xb18, type = "f32[3]", name = "rotation_xyz_71", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xb24, type = "f32", name = "rotation_w_71", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xb28, type = "f32[3]", name = "scale_71", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xb34, type = "f32[3]", name = "translation_71", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xb40, type = "f32[3]", name = "rotation_xyz_72", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xb4c, type = "f32", name = "rotation_w_72", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xb50, type = "f32[3]", name = "scale_72", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xb5c, type = "f32[3]", name = "translation_72", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xb68, type = "f32[3]", name = "rotation_xyz_73", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xb74, type = "f32", name = "rotation_w_73", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xb78, type = "f32[3]", name = "scale_73", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xb84, type = "f32[3]", name = "translation_73", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xb90, type = "f32[3]", name = "rotation_xyz_74", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xb9c, type = "f32", name = "rotation_w_74", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xba0, type = "f32[3]", name = "scale_74", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xbac, type = "f32[3]", name = "translation_74", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xbb8, type = "f32[3]", name = "rotation_xyz_75", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xbc4, type = "f32", name = "rotation_w_75", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xbc8, type = "f32[3]", name = "scale_75", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xbd4, type = "f32[3]", name = "translation_75", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xbe0, type = "f32[3]", name = "rotation_xyz_76", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xbec, type = "f32", name = "rotation_w_76", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xbf0, type = "f32[3]", name = "scale_76", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xbfc, type = "f32[3]", name = "translation_76", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc08, type = "f32[3]", name = "rotation_xyz_77", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xc14, type = "f32", name = "rotation_w_77", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xc18, type = "f32[3]", name = "scale_77", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xc24, type = "f32[3]", name = "translation_77", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc30, type = "f32[3]", name = "rotation_xyz_78", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xc3c, type = "f32", name = "rotation_w_78", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xc40, type = "f32[3]", name = "scale_78", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xc4c, type = "f32[3]", name = "translation_78", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc58, type = "f32[3]", name = "rotation_xyz_79", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xc64, type = "f32", name = "rotation_w_79", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xc68, type = "f32[3]", name = "scale_79", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xc74, type = "f32[3]", name = "translation_79", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc80, type = "f32[3]", name = "rotation_xyz_80", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xc8c, type = "f32", name = "rotation_w_80", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xc90, type = "f32[3]", name = "scale_80", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xc9c, type = "f32[3]", name = "translation_80", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xca8, type = "f32[3]", name = "rotation_xyz_81", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xcb4, type = "f32", name = "rotation_w_81", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xcb8, type = "f32[3]", name = "scale_81", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xcc4, type = "f32[3]", name = "translation_81", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xcd0, type = "f32[3]", name = "rotation_xyz_82", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xcdc, type = "f32", name = "rotation_w_82", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xce0, type = "f32[3]", name = "scale_82", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xcec, type = "f32[3]", name = "translation_82", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xcf8, type = "f32[3]", name = "rotation_xyz_83", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xd04, type = "f32", name = "rotation_w_83", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xd08, type = "f32[3]", name = "scale_83", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xd14, type = "f32[3]", name = "translation_83", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xd20, type = "f32[3]", name = "rotation_xyz_84", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xd2c, type = "f32", name = "rotation_w_84", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xd30, type = "f32[3]", name = "scale_84", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xd3c, type = "f32[3]", name = "translation_84", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xd48, type = "f32[3]", name = "rotation_xyz_85", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xd54, type = "f32", name = "rotation_w_85", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xd58, type = "f32[3]", name = "scale_85", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xd64, type = "f32[3]", name = "translation_85", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xd70, type = "f32[3]", name = "rotation_xyz_86", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xd7c, type = "f32", name = "rotation_w_86", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xd80, type = "f32[3]", name = "scale_86", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xd8c, type = "f32[3]", name = "translation_86", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xd98, type = "f32[3]", name = "rotation_xyz_87", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xda4, type = "f32", name = "rotation_w_87", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xda8, type = "f32[3]", name = "scale_87", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xdb4, type = "f32[3]", name = "translation_87", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xdc0, type = "f32[3]", name = "rotation_xyz_88", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xdcc, type = "f32", name = "rotation_w_88", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xdd0, type = "f32[3]", name = "scale_88", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xddc, type = "f32[3]", name = "translation_88", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xde8, type = "f32[3]", name = "rotation_xyz_89", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xdf4, type = "f32", name = "rotation_w_89", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xdf8, type = "f32[3]", name = "scale_89", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xe04, type = "f32[3]", name = "translation_89", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xe10, type = "f32[3]", name = "rotation_xyz_90", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xe1c, type = "f32", name = "rotation_w_90", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xe20, type = "f32[3]", name = "scale_90", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xe2c, type = "f32[3]", name = "translation_90", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xe38, type = "f32[3]", name = "rotation_xyz_91", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xe44, type = "f32", name = "rotation_w_91", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xe48, type = "f32[3]", name = "scale_91", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xe54, type = "f32[3]", name = "translation_91", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xe60, type = "f32[3]", name = "rotation_xyz_92", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xe6c, type = "f32", name = "rotation_w_92", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xe70, type = "f32[3]", name = "scale_92", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xe7c, type = "f32[3]", name = "translation_92", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xe88, type = "f32[3]", name = "rotation_xyz_93", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xe94, type = "f32", name = "rotation_w_93", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xe98, type = "f32[3]", name = "scale_93", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xea4, type = "f32[3]", name = "translation_93", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xeb0, type = "f32[3]", name = "rotation_xyz_94", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xebc, type = "f32", name = "rotation_w_94", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xec0, type = "f32[3]", name = "scale_94", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xecc, type = "f32[3]", name = "translation_94", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xed8, type = "f32[3]", name = "rotation_xyz_95", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xee4, type = "f32", name = "rotation_w_95", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xee8, type = "f32[3]", name = "scale_95", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xef4, type = "f32[3]", name = "translation_95", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xf00, type = "f32[3]", name = "rotation_xyz_96", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xf0c, type = "f32", name = "rotation_w_96", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xf10, type = "f32[3]", name = "scale_96", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xf1c, type = "f32[3]", name = "translation_96", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xf28, type = "f32[3]", name = "rotation_xyz_97", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xf34, type = "f32", name = "rotation_w_97", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xf38, type = "f32[3]", name = "scale_97", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xf44, type = "f32[3]", name = "translation_97", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xf50, type = "f32[3]", name = "rotation_xyz_98", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xf5c, type = "f32", name = "rotation_w_98", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xf60, type = "f32[3]", name = "scale_98", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xf6c, type = "f32[3]", name = "translation_98", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xf78, type = "f32[3]", name = "rotation_xyz_99", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xf84, type = "f32", name = "rotation_w_99", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xf88, type = "f32[3]", name = "scale_99", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xf94, type = "f32[3]", name = "translation_99", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xfa0, type = "f32[3]", name = "rotation_xyz_100", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xfac, type = "f32", name = "rotation_w_100", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xfb0, type = "f32[3]", name = "scale_100", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xfbc, type = "f32[3]", name = "translation_100", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xfc8, type = "f32[3]", name = "rotation_xyz_101", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xfd4, type = "f32", name = "rotation_w_101", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xfd8, type = "f32[3]", name = "scale_101", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xfe4, type = "f32[3]", name = "translation_101", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xff0, type = "f32[3]", name = "rotation_xyz_102", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xffc, type = "f32", name = "rotation_w_102", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1000, type = "f32[3]", name = "scale_102", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x100c, type = "f32[3]", name = "translation_102", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x1018, type = "f32[3]", name = "rotation_xyz_103", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x1024, type = "f32", name = "rotation_w_103", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1028, type = "f32[3]", name = "scale_103", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1034, type = "f32[3]", name = "translation_103", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x1040, type = "f32[3]", name = "rotation_xyz_104", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x104c, type = "f32", name = "rotation_w_104", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1050, type = "f32[3]", name = "scale_104", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x105c, type = "f32[3]", name = "translation_104", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x1068, type = "f32[3]", name = "rotation_xyz_105", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x1074, type = "f32", name = "rotation_w_105", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x1078, type = "f32[3]", name = "scale_105", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1084, type = "f32[3]", name = "translation_105", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x1090, type = "f32[3]", name = "rotation_xyz_106", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x109c, type = "f32", name = "rotation_w_106", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x10a0, type = "f32[3]", name = "scale_106", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x10ac, type = "f32[3]", name = "translation_106", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x10b8, type = "f32[3]", name = "rotation_xyz_107", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x10c4, type = "f32", name = "rotation_w_107", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x10c8, type = "f32[3]", name = "scale_107", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x10d4, type = "f32[3]", name = "translation_107", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x10e0, type = "f32[3]", name = "rotation_xyz_108", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x10ec, type = "f32", name = "rotation_w_108", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x10f0, type = "f32[3]", name = "scale_108", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x10fc, type = "f32[3]", name = "translation_108", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "PoseHeaderTiny"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones6Tiny" },
+]
+
+[[layout]]
+name = "PoseBones6Tiny"
+size = 240
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "rotation_xyz_0", range = [0.0, 0.0], special = [0.5, -0.5] },
+  { offset = 0xc, type = "f32", name = "rotation_w_0", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [1.0, 1.0], special = [-1.0] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "rotation_xyz_1", range = [0.0, 0.0], special = [0.5, -0.5] },
+  { offset = 0x34, type = "f32", name = "rotation_w_1", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [1.0, 1.0], special = [-1.0] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x50, type = "f32[3]", name = "rotation_xyz_2", range = [0.0, 0.0], special = [0.5, -0.5] },
+  { offset = 0x5c, type = "f32", name = "rotation_w_2", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [1.0, 1.0], special = [-1.0] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x78, type = "f32[3]", name = "rotation_xyz_3", range = [0.0, 0.0], special = [0.5, -0.5] },
+  { offset = 0x84, type = "f32", name = "rotation_w_3", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [1.0, 1.0], special = [-1.0] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[3]", name = "rotation_xyz_4", range = [0.0, 0.0], special = [0.5, -0.5] },
+  { offset = 0xac, type = "f32", name = "rotation_w_4", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [1.0, 1.0], special = [-1.0] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[3]", name = "rotation_xyz_5", range = [0.0, 0.0], special = [0.5, -0.5] },
+  { offset = 0xd4, type = "f32", name = "rotation_w_5", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [1.0, 1.0], special = [-1.0] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "PoseHeaderRoot"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones6Root" },
+]
+
+[[layout]]
+name = "PoseBones6Root"
+size = 240
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "rotation_xyz_0", range = [0.0, 0.0], special = [] },
+  { offset = 0xc, type = "f32", name = "rotation_w_0", range = [1.0, 1.0], special = [1.1754944e-38, 0.0, 0.5] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "rotation_xyz_1", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "rotation_w_1", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x50, type = "f32[3]", name = "rotation_xyz_2", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x5c, type = "f32", name = "rotation_w_2", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x78, type = "f32[3]", name = "rotation_xyz_3", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0x84, type = "f32", name = "rotation_w_3", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[3]", name = "rotation_xyz_4", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xac, type = "f32", name = "rotation_w_4", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[3]", name = "rotation_xyz_5", range = [-1.0, 1.0], special = [0.0] },
+  { offset = 0xd4, type = "f32", name = "rotation_w_5", range = [-1.0, 1.0], special = [1.0, 0.0] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [-2.0, 2.0], special = [1.0, 0.0, 0.5] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Skeleton5"
+size = 88
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [0.25, 2.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x4, type = "i16", name = "count", range = [1.0, 5.0], special = [1, 5] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_0", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_1", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [-1.0, 0.0], special = [-1, 0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_2", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [-1.0, 1.0], special = [-1, 1] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_3", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [-1.0, 2.0], special = [-1, 2] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_4", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [-1.0, 3.0], special = [-1, 3] },
+]
+
+[[layout]]
+name = "Skeleton5Flat"
+size = 88
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [1.0, 1.0], special = [] },
+  { offset = 0x4, type = "i16", name = "count", range = [1.0, 5.0], special = [1, 5] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [0.0, 0.0], special = [10.0, -3.0, 25.0] },
+  { offset = 0x14, type = "i16", name = "bone_0", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [0.0, 0.0], special = [10.0, -3.0, 25.0] },
+  { offset = 0x24, type = "i16", name = "bone_1", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [0.0, 0.0], special = [10.0, -3.0, 25.0] },
+  { offset = 0x34, type = "i16", name = "bone_2", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [0.0, 0.0], special = [10.0, -3.0, 25.0] },
+  { offset = 0x44, type = "i16", name = "bone_3", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [0.0, 0.0], special = [10.0, -3.0, 25.0] },
+  { offset = 0x54, type = "i16", name = "bone_4", range = [0.0, 5.0], special = [0, 1] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [-1.0, -1.0], special = [-1, -1] },
+]
+
+[[layout]]
+name = "Skeleton5Link"
+size = 88
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [0.25, 2.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x4, type = "i16", name = "count", range = [1.0, 5.0], special = [1, 5] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_0", range = [0.0, 0.0] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_1", range = [1.0, 1.0] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [0.0, 0.0], special = [0, 0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_2", range = [2.0, 2.0] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [1.0, 1.0], special = [1, 1] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_3", range = [3.0, 3.0] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [2.0, 2.0], special = [2, 2] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_4", range = [4.0, 4.0] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [3.0, 3.0], special = [3, 3] },
+]
+
+[[layout]]
+name = "Skeleton5Chain"
+size = 88
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [0.25, 2.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x4, type = "i16", name = "count", range = [1.0, 5.0], special = [1, 5] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_0", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, -1.0], special = [-1, -1] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_1", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [0.0, 0.0], special = [0, 0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_2", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [1.0, 1.0], special = [1, 1] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_3", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [2.0, 2.0], special = [2, 2] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_4", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [3.0, 3.0], special = [3, 3] },
+]
+
+[[layout]]
+name = "EntriesRot"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [0.0, 0.0], special = [3, 6] },
+]
+
+[[layout]]
+name = "EntriesScale"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [3.0, 3.0], special = [0, 6] },
+]
+
+[[layout]]
+name = "EntriesTrans"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [6.0, 6.0], special = [0, 3] },
+]
+
+[[layout]]
+name = "EntriesMixed"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [0.0, 0.0] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [3.0, 3.0] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [6.0, 6.0] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [0.0, 0.0] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [3.0, 3.0] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [6.0, 6.0] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [0.0, 0.0] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0, 2.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 3.0], special = [31, 32, 63, 64, 95, 96, 108] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [3.0, 3.0] },
+]
+
+[[layout]]
+name = "ListRot"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesRot" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListScale"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesScale" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListTrans"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesTrans" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListMixed"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesMixed" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report)."
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+  { name = "skeleton", type = "Skeleton5*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "u32", range = [0.0, 0.0] },
+]
+notes = "Without an override list: the three passes over up to five joints. Each joint's matrix is the rotation of the accumulated quaternion with the accumulated scale, and its translation the parent's translation plus the parent's rotation of the bone's offset (the pose translation times the skeleton scale plus the joint position), less the joint's own rotation of the joint position. Callers: func_800AE160 and func_800AE1E8 (update from pose) of core2/1E875C0.c."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report)."
+inputs = [
+  { name = "pose", type = "PoseHeaderTiny*" },
+  { name = "skeleton", type = "Skeleton5Flat*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "u32", range = [0.0, 0.0] },
+]
+notes = "The identity test of the first pass: every joint is a root and every bone has the rotation (x, y, z, w) with w the smallest normal float, 0 or 1 and x, y, z zero or one half. Only (0, 0, 0, smallest normal float) passes the test, which makes the pass keep the parent quaternion; every other quaternion is multiplied on. The scales are 1 or -1 and the joint positions 0, 10, -3 or 25, so that no product is subnormal (the console flushes those, the host keeps them)."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report)."
+inputs = [
+  { name = "pose", type = "PoseHeaderRoot*" },
+  { name = "skeleton", type = "Skeleton5Link*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "u32", range = [0.0, 0.0] },
+]
+notes = "The identity test of the first pass seen through the next joint: a chain whose joint k has the bone k; the root's bone has the rotation (0, 0, 0, w) with w 1.0, the smallest normal float (the one value that passes the test, so the root's quaternion stays the identity), 0 or 0.5, and the other bones have ordinary rotations. A test that lets another w through leaves a product of the identity with a tiny w, which every later joint carries."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report)."
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+  { name = "skeleton", type = "Skeleton5Chain*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "u32", range = [0.0, 0.0] },
+]
+notes = "As the entry above, every joint the child of the one before it: the case where the original keeps the parent's values in registers."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report). The rotation override adds what bone_overrides.toml lists for func_800E0CB4 (the Euler conversion and the blend)."
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+  { name = "skeleton", type = "Skeleton5*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "ListRot*" },
+]
+notes = "With a bone override list whose entries are mostly rotation entries: the hook of each pass runs for the bones in the set when the list's flag is set, and the C override function changes the value the pass uses."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report). The rotation override adds what bone_overrides.toml lists for func_800E0CB4 (the Euler conversion and the blend)."
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+  { name = "skeleton", type = "Skeleton5*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "ListScale*" },
+]
+notes = "With a bone override list whose entries are mostly scale entries: the hook of each pass runs for the bones in the set when the list's flag is set, and the C override function changes the value the pass uses."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report). The rotation override adds what bone_overrides.toml lists for func_800E0CB4 (the Euler conversion and the blend)."
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+  { name = "skeleton", type = "Skeleton5*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "ListTrans*" },
+]
+notes = "With a bone override list whose entries are mostly translation entries: the hook of each pass runs for the bones in the set when the list's flag is set, and the C override function changes the value the pass uses."
+
+[[function]]
+original = "func_800AE820"
+rust = "evaluate_bone_matrices"
+allow = ["func_800E0CB4", "func_800E0E94", "func_800E0FE8", "func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "A product with a pose value just above the smallest normal float (the quaternion's w, a scale) can be subnormal; the console flushes it, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The pose values are the animation's sines and cosines and the actors' scales: exact zeros and ones, not values decaying to 1e-38 (latent, findings report). The rotation override adds what bone_overrides.toml lists for func_800E0CB4 (the Euler conversion and the blend)."
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+  { name = "skeleton", type = "Skeleton5*" },
+  { name = "matrices", type = "f32[80]", range = [-100.0, 100.0] },
+  { name = "overrides", type = "ListMixed*" },
+]
+notes = "With a bone override list whose entries are mostly rotation, scale and translation entries: the hook of each pass runs for the bones in the set when the list's flag is set, and the C override function changes the value the pass uses."

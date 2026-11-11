@@ -1,0 +1,170 @@
+# Harness specification for bt_render::model::point_transforms and
+# bt_render::model::matrix_pool_writer (docs/VERIFICATION.md §4).
+#
+# The five functions of the hand-written assembly unit core2/1EEFCA0 (no C
+# source; the runner finds them by their ELF symbols): the transform of packed
+# normals (func_801163B0), the dot product of float vectors with an axis
+# (func_8011649C), the unpacking of normals with a projection (func_801164E0),
+# the transform of halfword points (func_80116568) and the conversion of float
+# matrices to the fixed point of the RSP (func_80116684). The callers are the
+# environment map code of core2/1EE8860.c (func_801164E0, func_8011649C), the
+# bone matrix list of core2/1E875C0.c (func_80116684) and the morph and animation
+# overlays (func_801163B0 and func_80116568). Ranges and special values come from
+# those callers; no ROM data is written here (R-1.1).
+#
+# The arrays. The functions work on arrays of at most eight elements here (the callers'
+# counts are the vertex groups of a model, far larger; the elements are independent,
+# so eight cover the loop). A packed normal is a 4-byte record whose first three bytes
+# are signed (the fourth is not read: random); a vector is three floats; a point is
+# three signed halfwords. The counts run from 1 to 8, with 0 and -1 as special
+# values: the original's loops test the count at the end, so a count of 0 or less
+# processes one element, and the port does the same. The output arrays start random:
+# the functions must leave the elements beyond the count (and the unwritten
+# components of func_8011649C) alone.
+#
+# The matrices. func_801163B0 reads the nine elements of the upper-left 3x3,
+# func_80116568 those and the translation row. The elements are within +-3 (rotation
+# with scale, and translations of a model, which are small against the s16 points)
+# with 0, 1 and -1 as special values (0.5 too for the point transform, which makes
+# ties of the rounding). func_80116684 reads the first three columns; its elements
+# stay within +-32767 (the fixed-point integer part has 16 bits), with the ties of
+# the rounding (a half, one and a half, two and a half units of 1/65536) as special
+# values. Where the console stops (R-4.5b: a result of 2^31 or more, or below -2^31,
+# in the conversion to an integer) the port panics. func_80116568 has the layout
+# MatrixTraps, whose three translation elements take 1e12, 2^31, -2^31, the largest
+# float below 2^31, and -2^31 - 256 as special values each, so a conversion stops in
+# x, y or z, or just does not, and the stores before the stop show (x is stored
+# after y is rounded and before z is). func_80116684 has the layout
+# ThreeMatricesTrap, whose first element of each matrix takes 40000, -40000, 32768,
+# -32768, just below 32768 and just below -32768 as special values: the first
+# conversion of a matrix is the one that stops, so nothing of that matrix is stored
+# (a stop later in a matrix leaves part of it stored in the original: the port
+# does not reproduce that, the report says so). Inputs just above the smallest
+# normal float are not in the domain of the oracle's arithmetic for a second reason:
+# a subnormal operand stops the console (B-7), so no entry has one as a special
+# value.
+#
+# Callees (R-7.4). None of the five functions calls another.
+#
+# B-10: the special values just above the smallest normal float are switched off,
+# with the reason in `b10`, in the entries of func_801163B0, func_8011649C,
+# func_801164E0 and func_80116684 (a product of two small operands is subnormal,
+# which the console flushes and the host keeps, and the oracle shows it). They stay on
+# in the two entries of func_80116568, where the oracle shows no divergence (its sums
+# are rounded to integers). The functions of this file are in two modules of the
+# port: func_80116684 is bt_render::model::matrix_pool_writer, the others are
+# bt_render::model::point_transforms.
+
+module = "bt_render::model::point_transforms"
+tu = "core2/1EEFCA0.s"
+# Confirmed `pure` (R-6.5): no global state; every function writes only through
+# its arguments. (func_80116568 and func_80116684 set and clear the FR bit of the
+# status register and save $f20 to $f30: not state of the program.)
+verification = "pure"
+callees = "tu"
+cases = 1000
+
+[[layout]]
+name = "MatrixTraps"
+size = 64
+fields = [
+  { offset = 0x0, type = "f32[12]", name = "linear", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x30, type = "f32", name = "translation_x", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0, 1.0e12, 2147483648.0, -2147483648.0, 2147483520.0, -2147483904.0] },
+  { offset = 0x34, type = "f32", name = "translation_y", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0, 1.0e12, 2147483648.0, -2147483648.0, 2147483520.0, -2147483904.0] },
+  { offset = 0x38, type = "f32", name = "translation_z", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0, 1.0e12, 2147483648.0, -2147483648.0, 2147483520.0, -2147483904.0] },
+  { offset = 0x3C, type = "f32", name = "unused", range = [-3.0, 3.0] },
+]
+
+[[layout]]
+name = "ThreeMatricesTrap"
+size = 192
+fields = [
+  { offset = 0x0, type = "f32", name = "first_0", range = [-32767.0, 32767.0], special = [0.0, 1.0, 40000.0, -40000.0, 32768.0, -32768.0, 32767.998, -32768.00390625] },
+  { offset = 0x4, type = "f32[15]", name = "rest_0", range = [-32767.0, 32767.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x40, type = "f32", name = "first_1", range = [-32767.0, 32767.0], special = [0.0, 1.0, 40000.0, -40000.0, 32768.0, -32768.0, 32767.998, -32768.00390625] },
+  { offset = 0x44, type = "f32[15]", name = "rest_1", range = [-32767.0, 32767.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x80, type = "f32", name = "first_2", range = [-32767.0, 32767.0], special = [0.0, 1.0, 40000.0, -40000.0, 32768.0, -32768.0, 32767.998, -32768.00390625] },
+  { offset = 0x84, type = "f32[15]", name = "rest_2", range = [-32767.0, 32767.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[function]]
+original = "func_801163B0"
+rust = "rotate_packed_normals"
+b10 = "A product of an element just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The elements are normals (bytes over 127), rotation and scale entries and sines, not values decaying to 1e-38 (unreachable, findings report)."
+inputs = [
+  { name = "normals", type = "i8[32]", range = [-128.0, 127.0], special = [0, 127, -127, -128] },
+  { name = "matrix", type = "f32[16]", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0] },
+  { name = "out", type = "f32[24]", range = [-100.0, 100.0] },
+  { name = "count", type = "i32", range = [1.0, 8.0], special = [1, 8, 0, -1] },
+]
+notes = "Each packed normal (three signed bytes, 1/127 each) becomes the float vector nz*m[2][i] + (ny*m[1][i] + nx*m[0][i]) for i = 0 to 2, written as three floats. Callers: dbanim_entrypoint_1 of the db overlay (the normals of a morphing model)."
+
+[[function]]
+original = "func_8011649C"
+rust = "project_vectors_on_axis"
+b10 = "A product of an element just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The elements are normals (bytes over 127), rotation and scale entries and sines, not values decaying to 1e-38 (unreachable, findings report)."
+inputs = [
+  { name = "axis", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "vectors", type = "f32[24]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "count", type = "i32", range = [1.0, 8.0], special = [1, 8, 0, -1] },
+]
+notes = "The first component of each of the vectors (three floats, 12 bytes apart) becomes (v.x*a.x + v.y*a.y) + v.z*a.z; the other two stay. Caller: core2/1EE8860.c (the t texture coordinate of the environment map, from the vectors that func_801164E0 stored)."
+
+[[function]]
+original = "func_801164E0"
+rust = "unpack_normals_with_projection"
+b10 = "A product of an element just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The elements are normals (bytes over 127), rotation and scale entries and sines, not values decaying to 1e-38 (unreachable, findings report)."
+inputs = [
+  { name = "direction", type = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { name = "normals", type = "i8[32]", range = [-128.0, 127.0], special = [0, 127, -127, -128] },
+  { name = "vectors", type = "f32[24]", range = [-100.0, 100.0] },
+  { name = "projections", type = "f32[8]", range = [-100.0, 100.0] },
+  { name = "count", type = "i32", range = [1.0, 8.0], special = [1, 8, 0, -1] },
+]
+notes = "Each packed normal becomes a float vector (the bytes times 1/127, stored in the output vectors) and its dot product with the direction, (n.x*d.x + n.y*d.y) + n.z*d.z, goes to the projection array. The count is the fifth argument, on the stack. Caller: core2/1EE8860.c (the s texture coordinate of the environment map)."
+
+[[function]]
+original = "func_80116568"
+rust = "transform_points"
+inputs = [
+  { name = "matrix", type = "f32[16]", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "source", type = "i16[24]", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { name = "destination", type = "i16[24]", range = [-32768.0, 32767.0] },
+  { name = "count", type = "i32", range = [1.0, 8.0], special = [1, 8, 0, -1] },
+]
+notes = "Each point (three halfwords) is transformed by the matrix as ((x*m[0][i] + m[3][i]) + y*m[1][i]) + z*m[2][i] and rounded to the nearest integer (ties to even), the low 16 bits stored. Callers: dbanim_entrypoint_0 and _1 of the db overlay (separate source and destination) and the morph code (one array for both, see the oracle test in_place_call_matches_the_port)."
+
+[[function]]
+original = "func_80116568"
+rust = "transform_points"
+traps = "float_to_int"
+inputs = [
+  { name = "matrix", type = "MatrixTraps*" },
+  { name = "source", type = "i16[24]", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { name = "destination", type = "i16[24]", range = [-32768.0, 32767.0] },
+  { name = "count", type = "i32", range = [1.0, 8.0], special = [1, 8, 0, -1] },
+]
+notes = "As the entry above with a matrix whose translation elements may be 1e12: the rounding of that coordinate stops the game. The coordinates are rounded x, then y, then x is stored, then z is rounded, then y and z are stored, so the destination shows how far the original got."
+
+[[function]]
+original = "func_80116684"
+rust = "convert_to_fixed_point"
+b10 = "A product of an element just above the smallest normal float with a factor below 1 is subnormal; the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). The elements are normals (bytes over 127), rotation and scale entries and sines, not values decaying to 1e-38 (unreachable, findings report)."
+inputs = [
+  { name = "matrices", type = "f32[48]", range = [-32767.0, 32767.0], special = [0.0, 1.0, -1.0, 7.62939453125e-6, 2.288818359375e-5, 3.814697265625e-5, -3.814697265625e-5] },
+  { name = "pool", type = "u8[192]", range = [0.0, 255.0] },
+  { name = "count", type = "i32", range = [1.0, 3.0], special = [1, 3] },
+]
+notes = "Each float matrix (16 floats; the first three columns are read) becomes the 64 bytes of the RSP's matrix: the 16 integer halfwords, then the 16 fraction halfwords, each element 65536 times the float rounded to the nearest integer (ties to even); the fourth column is written as 0, 0, 0 and 1. A count of 0 would run the original 2^32 times and is left out. Caller: func_800AE598 of core2/1E875C0.c (the base matrix and the bone matrices of a model, to the matrix pool). The next entry runs the stops of the conversion."
+
+[[function]]
+original = "func_80116684"
+rust = "convert_to_fixed_point"
+traps = "float_to_int"
+b10 = "As the entry above."
+inputs = [
+  { name = "matrices", type = "ThreeMatricesTrap*" },
+  { name = "pool", type = "u8[192]", range = [0.0, 255.0] },
+  { name = "count", type = "i32", range = [1.0, 3.0], special = [1, 3] },
+]
+notes = "As the entry above with the first element of each matrix taking 40000 or -40000 as a special value: that is past the integer part's range (16 bits), where the console stops (R-4.5b). The first conversion of a matrix is the one that stops here, so the original has stored nothing of that matrix and everything of the matrices before it, which is what the port does. A stop later in a matrix leaves part of it stored in the original, which the port does not reproduce (report, category A)."

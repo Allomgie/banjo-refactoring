@@ -1,0 +1,255 @@
+# Harness specification for bt_render::animation::keyframes (docs/VERIFICATION.md §4).
+#
+# The two functions of the hand-written assembly unit core2/1EB9DB0 (no C
+# source; the runner finds them by their ELF symbols): func_800E04C0, the
+# interpolation of one animation track at a frame, and func_800E084C, the store
+# of a bone's nine floats into a pose. The callers are the animation
+# evaluation of core2/1EB9940.c (func_800E0050, func_800E0170, func_800E02F8).
+# Ranges and special values come from those callers and from the format of the
+# animation files (bt_assets::anim); no ROM data is written here (R-1.1).
+#
+# The track. A track is a 4-byte header (a 12-bit bone and a 4-bit channel code,
+# the code in the low four bits of the second byte), a signed halfword with the
+# number of keyframes, then the keyframes: a halfword (the frame in the low 14
+# bits, the flag 0x4000 for a cubic segment that starts at this keyframe, the
+# flag 0x8000 for one that ends in it) and a signed halfword with the value. The
+# layouts hold eight keyframes and a count of 1 to 8; the original reads the
+# first `count` ones only. A count of 0 is left out: the original then reads the
+# memory before the track and the port panics (no track of the ROM has none; the
+# report lists it). The animation files hold their keyframes sorted by frame,
+# which the search relies on (checked over every animation of the ROM, in the
+# oracle test render_hasm_assets), so the frame of keyframe k is a byte in the
+# range [10k, 10k + 9]; the high byte of the halfword holds only the two flag
+# bits (0x40, 0x80 or 0xC0 as special values, so that about one keyframe in four
+# has a flag; the animations of the ROM have cubic flags on almost every
+# track). The values are signed halfwords. The channel code is 0 to 8 in
+# `TrackPlain` and 9 to 15 in `TrackAngle` (the rotation channels: values more
+# than 360 degrees apart are brought together by 720 degrees, and the result is
+# reduced into 0 to 360); the other nibble of the second byte is the low part of
+# the bone, which the function does not read. `TrackAngleTurns` has values of
+# whole turns (23040 is 360 degrees), so the result is often exactly 360, 0 or
+# -360; `TrackTurnEdge` is two keyframes (0 and 360 degrees over ten frames)
+# evaluated in the last two millionths of a frame, where the result is a few
+# ulps below 360 and the reduction by the product with 1/360 is at the edge of a
+# turn (it fixes the constant 1/360 to the bit).
+#
+# The frame is a float from a little before the first keyframe to past the last
+# one (the callers pass the animation's frame between its first and last frame;
+# values outside are neighbours of the real range, which reach the wrap of the
+# span). It is truncated with trunc.w.s: 3.0e9 is past the i32 range, where the
+# console stops (R-4.5b), and the port panics. The span is the animation's frame
+# span (last frame minus first, 0 when the caller does not wrap).
+#
+# The pose of func_800E084C is the 8-byte header and six bones of 40 bytes;
+# `bone` is 0 to 5. `values` holds the nine floats of a bone's transform:
+# rotation (Euler angles in degrees), scale, translation.
+#
+# Callees (R-7.4). func_800E04C0 calls nothing. func_800E084C calls the sine
+# function of core1 three times (func_800137AC, which returns the cosine in $f0
+# and leaves the sine in $f2; its shared routine is func_80013818); it runs for
+# real, the sine table is ROM content (D-18) that the oracle test installs into
+# the port.
+#
+# B-10: the special values just above the smallest normal float are switched off
+# in every entry, with the reason in `b10`: the frame and the angles are never
+# that small without being zero, and the console flushes the subnormal products
+# the host keeps (the effect listed for the trig helpers, docs/DEVIATIONS.md
+# section 5).
+
+module = "bt_render::animation::keyframes"
+tu = "core2/1EB9DB0.s"
+# Confirmed `pure` (R-6.5): no global state; func_800E084C writes only through
+# the pose it is given.
+verification = "pure"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "TrackPlain"
+size = 36
+fields = [
+  { offset = 0x0, type = "u8", name = "bone_high", range = [0.0, 255.0] },
+  { offset = 0x1, type = "u8", name = "bone_low_and_code", range = [0.0, 8.0] },
+  { offset = 0x2, type = "i16", name = "count", range = [1.0, 8.0], special = [1, 2, 8] },
+  { offset = 0x4, type = "u8", name = "flags_0", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x5, type = "u8", name = "frame_0", range = [0.0, 9.0] },
+  { offset = 0x6, type = "i16", name = "value_0", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0x8, type = "u8", name = "flags_1", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x9, type = "u8", name = "frame_1", range = [10.0, 19.0] },
+  { offset = 0xA, type = "i16", name = "value_1", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0xC, type = "u8", name = "flags_2", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0xD, type = "u8", name = "frame_2", range = [20.0, 29.0] },
+  { offset = 0xE, type = "i16", name = "value_2", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0x10, type = "u8", name = "flags_3", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x11, type = "u8", name = "frame_3", range = [30.0, 39.0] },
+  { offset = 0x12, type = "i16", name = "value_3", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0x14, type = "u8", name = "flags_4", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x15, type = "u8", name = "frame_4", range = [40.0, 49.0] },
+  { offset = 0x16, type = "i16", name = "value_4", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0x18, type = "u8", name = "flags_5", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x19, type = "u8", name = "frame_5", range = [50.0, 59.0] },
+  { offset = 0x1A, type = "i16", name = "value_5", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0x1C, type = "u8", name = "flags_6", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x1D, type = "u8", name = "frame_6", range = [60.0, 69.0] },
+  { offset = 0x1E, type = "i16", name = "value_6", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+  { offset = 0x20, type = "u8", name = "flags_7", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x21, type = "u8", name = "frame_7", range = [70.0, 79.0] },
+  { offset = 0x22, type = "i16", name = "value_7", range = [-32768.0, 32767.0], special = [0, 64, -64, 32767, -32768] },
+]
+
+[[layout]]
+name = "TrackAngle"
+size = 36
+fields = [
+  { offset = 0x0, type = "u8", name = "bone_high", range = [0.0, 255.0] },
+  { offset = 0x1, type = "u8", name = "bone_low_and_code", range = [9.0, 15.0] },
+  { offset = 0x2, type = "i16", name = "count", range = [1.0, 8.0], special = [1, 2, 8] },
+  { offset = 0x4, type = "u8", name = "flags_0", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x5, type = "u8", name = "frame_0", range = [0.0, 9.0] },
+  { offset = 0x6, type = "i16", name = "value_0", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0x8, type = "u8", name = "flags_1", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x9, type = "u8", name = "frame_1", range = [10.0, 19.0] },
+  { offset = 0xA, type = "i16", name = "value_1", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0xC, type = "u8", name = "flags_2", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0xD, type = "u8", name = "frame_2", range = [20.0, 29.0] },
+  { offset = 0xE, type = "i16", name = "value_2", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0x10, type = "u8", name = "flags_3", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x11, type = "u8", name = "frame_3", range = [30.0, 39.0] },
+  { offset = 0x12, type = "i16", name = "value_3", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0x14, type = "u8", name = "flags_4", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x15, type = "u8", name = "frame_4", range = [40.0, 49.0] },
+  { offset = 0x16, type = "i16", name = "value_4", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0x18, type = "u8", name = "flags_5", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x19, type = "u8", name = "frame_5", range = [50.0, 59.0] },
+  { offset = 0x1A, type = "i16", name = "value_5", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0x1C, type = "u8", name = "flags_6", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x1D, type = "u8", name = "frame_6", range = [60.0, 69.0] },
+  { offset = 0x1E, type = "i16", name = "value_6", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+  { offset = 0x20, type = "u8", name = "flags_7", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x21, type = "u8", name = "frame_7", range = [70.0, 79.0] },
+  { offset = 0x22, type = "i16", name = "value_7", range = [-32768.0, 32767.0], special = [0, 23040, -23040, 23041, -23041, 32767, -32768] },
+]
+
+[[layout]]
+name = "TrackAngleTurns"
+size = 36
+fields = [
+  { offset = 0x0, type = "u8", name = "bone_high", range = [0.0, 255.0] },
+  { offset = 0x1, type = "u8", name = "bone_low_and_code", range = [9.0, 15.0] },
+  { offset = 0x2, type = "i16", name = "count", range = [1.0, 8.0], special = [1, 2, 8] },
+  { offset = 0x4, type = "u8", name = "flags_0", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x5, type = "u8", name = "frame_0", range = [0.0, 9.0] },
+  { offset = 0x6, type = "i16", name = "value_0", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0x8, type = "u8", name = "flags_1", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x9, type = "u8", name = "frame_1", range = [10.0, 19.0] },
+  { offset = 0xA, type = "i16", name = "value_1", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0xC, type = "u8", name = "flags_2", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0xD, type = "u8", name = "frame_2", range = [20.0, 29.0] },
+  { offset = 0xE, type = "i16", name = "value_2", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0x10, type = "u8", name = "flags_3", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x11, type = "u8", name = "frame_3", range = [30.0, 39.0] },
+  { offset = 0x12, type = "i16", name = "value_3", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0x14, type = "u8", name = "flags_4", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x15, type = "u8", name = "frame_4", range = [40.0, 49.0] },
+  { offset = 0x16, type = "i16", name = "value_4", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0x18, type = "u8", name = "flags_5", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x19, type = "u8", name = "frame_5", range = [50.0, 59.0] },
+  { offset = 0x1A, type = "i16", name = "value_5", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0x1C, type = "u8", name = "flags_6", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x1D, type = "u8", name = "frame_6", range = [60.0, 69.0] },
+  { offset = 0x1E, type = "i16", name = "value_6", range = [23040.0, 23040.0], special = [0, -23040] },
+  { offset = 0x20, type = "u8", name = "flags_7", range = [0.0, 0.0], special = [64, 128, 192] },
+  { offset = 0x21, type = "u8", name = "frame_7", range = [70.0, 79.0] },
+  { offset = 0x22, type = "i16", name = "value_7", range = [23040.0, 23040.0], special = [0, -23040] },
+]
+
+[[layout]]
+name = "TrackTurnEdge"
+size = 12
+fields = [
+  { offset = 0x0, type = "u8", name = "bone_high", range = [0.0, 0.0] },
+  { offset = 0x1, type = "u8", name = "bone_low_and_code", range = [9.0, 9.0] },
+  { offset = 0x2, type = "i16", name = "count", range = [2.0, 2.0] },
+  { offset = 0x4, type = "u8", name = "flags_0", range = [0.0, 0.0] },
+  { offset = 0x5, type = "u8", name = "frame_0", range = [0.0, 0.0] },
+  { offset = 0x6, type = "i16", name = "value_0", range = [0.0, 0.0] },
+  { offset = 0x8, type = "u8", name = "flags_1", range = [0.0, 0.0] },
+  { offset = 0x9, type = "u8", name = "frame_1", range = [10.0, 10.0] },
+  { offset = 0xA, type = "i16", name = "value_1", range = [23040.0, 23040.0] },
+]
+
+# The pose: the 8-byte header and six bones of 40 bytes (the rotation
+# quaternion at +0, the scale at +0x10, the translation at +0x1C); the function
+# adds 8 + 40 * bone to the pose's address. Random floats fill every bone, so a
+# word the function does not write must stay.
+[[layout]]
+name = "PoseBones6"
+size = 248
+fields = [
+  { offset = 0x8, type = "f32[60]", name = "bones", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800E04C0"
+rust = "evaluate_track"
+b10 = "A frame just above the smallest normal float: its difference to a keyframe and the quotient with the length of the segment are subnormal, which the console flushes to zero and the host keeps; and the angle channels truncate the result times 1/360, which the port rejects when it is subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The frame is the animation time times its frame range plus the first frame, from the controller; none of the callers produces a frame near 1e-38 without being zero (unreachable, findings report)."
+traps = "float_to_int"
+inputs = [
+  { name = "track", type = "TrackPlain*" },
+  { name = "frame", type = "f32", range = [-10.0, 100.0], special = [0.0, 5.0, 9.0, 10.0, 15.0, 19.5, 79.0, 80.0, 3.0e9] },
+  { name = "span", type = "i32", range = [0.0, 100.0], special = [0, 1, 70, 80] },
+]
+returns = "f32"
+notes = "A plain channel (codes 0 to 8): the value at the frame, linear between two keyframes or cubic through four when a flag is set, held at the ends for a span of 0 and wrapped for a span. One keyframe gives its value times 1/64 whatever the frame. Callers: func_800E0050, func_800E0170 and func_800E02F8 of core2/1EB9940.c."
+
+[[function]]
+original = "func_800E04C0"
+rust = "evaluate_track"
+b10 = "A frame just above the smallest normal float: its difference to a keyframe and the quotient with the length of the segment are subnormal, which the console flushes to zero and the host keeps; and the angle channels truncate the result times 1/360, which the port rejects when it is subnormal (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The frame is the animation time times its frame range plus the first frame, from the controller; none of the callers produces a frame near 1e-38 without being zero (unreachable, findings report)."
+traps = "float_to_int"
+inputs = [
+  { name = "track", type = "TrackAngle*" },
+  { name = "frame", type = "f32", range = [-10.0, 100.0], special = [0.0, 5.0, 9.0, 10.0, 15.0, 19.5, 79.0, 80.0, 3.0e9] },
+  { name = "span", type = "i32", range = [0.0, 100.0], special = [0, 1, 70, 80] },
+]
+returns = "f32"
+notes = "An angle channel (codes 9 to 15, the channels 0 to 6 of the rotation): the differences of consecutive values of more than 360 degrees are brought back by 720 degrees, and the result is reduced into 0 to 360 degrees (the whole turns cut off towards zero, a turn added to a negative result)."
+
+[[function]]
+original = "func_800E04C0"
+rust = "evaluate_track"
+traps = "float_to_int"
+b10 = "As the entries above."
+inputs = [
+  { name = "track", type = "TrackAngleTurns*" },
+  { name = "frame", type = "f32", range = [-10.0, 100.0], special = [0.0, 5.0, 9.0, 10.0, 15.0, 19.5, 79.0, 80.0, 3.0e9] },
+  { name = "span", type = "i32", range = [0.0, 100.0], special = [0, 1, 70, 80] },
+]
+returns = "f32"
+notes = "An angle channel whose values are whole turns (23040 is 360 degrees; 0 and -23040 are the others), so that the result is often exactly 360, 0 or -360 degrees: the reduction cuts off whole turns with the product of the result and 1/360, and the quotient is at the edge of a turn exactly there."
+
+[[function]]
+original = "func_800E04C0"
+rust = "evaluate_track"
+traps = "float_to_int"
+b10 = "As the entries above."
+inputs = [
+  { name = "track", type = "TrackTurnEdge*" },
+  { name = "frame", type = "f32", range = [9.99998, 10.0], special = [9.999999046325684, 9.999998092651367, 10.0] },
+  { name = "span", type = "i32", range = [0.0, 0.0] },
+]
+returns = "f32"
+notes = "An angle channel from 0 to 360 degrees over ten frames, evaluated in the last two millionths of a frame before the end: the result is a few ulps below 360, where the product with 1/360 is at the edge of a whole turn (9.999999 gives 359.99997, for which a constant one ulp larger cuts a turn off). It fixes the constant 1/360 (0x3B360B61) to the bit."
+
+[[function]]
+original = "func_800E084C"
+rust = "store_bone_transform"
+b10 = "An angle whose half is just above the smallest normal float: the sine function of the port rejects the subnormal phase, the console flushes it to zero (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). The angles are values of the animation channels (multiples of 1/64 degree, interpolated) which do not come near 1e-38 without being zero (unreachable, findings report)."
+traps = "float_to_int"
+allow = ["func_800137AC", "func_80013818"]
+inputs = [
+  { name = "pose", type = "PoseBones6*" },
+  { name = "values", type = "f32[9]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 90.0, -90.0, 360.0, 720.0, 1.0, 1.6e12] },
+  { name = "bone", type = "i32", range = [0.0, 5.0] },
+]
+notes = "Copies the scale (values 3 to 5) and the translation (values 6 to 8) into the pose's bone, then turns the rotation (values 0 to 2, Euler angles in degrees) into the bone's quaternion from the sines and cosines of the half angles. 1.6e12 degrees is a half angle of 8e11 degrees, past the turn count of the sine function (the stop; the scale and translation are stored by then). Callers: func_800E0170 of core2/1EB9940.c, once per bone."

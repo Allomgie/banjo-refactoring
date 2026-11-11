@@ -13,6 +13,7 @@
 //! | [`controller`] | the timeline of an animation: playback types, direction, subrange, transition, the queries | `core2/anctrl.c` |
 //! | [`instance`] | the animation object: evaluation into a pose, the cross-fade, the callback | `core2/1E64F00.c`, second part |
 //! | [`pose_cache`] | the pool of pose buffers with a time to live | `core2/1E64F00.c`, first part |
+//! | [`keyframes`] | the keyframe interpolation and the store of a bone's transform into a pose (hand-written assembly, 2 functions) | `core2/1EB9DB0` |
 //!
 //! # The shape of the port
 //!
@@ -35,10 +36,13 @@
 //!   (`core2/1E875C0.c`).
 //! - [`ControllerTiming`]: the time step of the controller's timing modes.
 //!
-//! The animation assets, the keyframe evaluation and the pose store are
-//! ported (`bt_assets::anim`) or belong to other units (`core2/1EB9DB0`, the
-//! hand-written keyframe evaluator and pose store, is mapped to this module
-//! but is not part of this unit).
+//! The animation assets and the walk over an animation's tracks are ported
+//! (`bt_assets::anim`). The keyframe evaluator and the pose store that walk
+//! calls, the two hand-written functions of `core2/1EB9DB0`, are
+//! [`keyframes`]: `keyframes::KeyframeInterpolator` implements
+//! `bt_assets::anim::KeyframeEvaluator` and
+//! `bt_render::model::bone_pose::BonePose` implements
+//! `bt_assets::anim::BonePose`.
 //!
 //! # Not ported here
 //!
@@ -51,6 +55,7 @@
 
 pub mod controller;
 pub mod instance;
+pub mod keyframes;
 pub mod pose_cache;
 
 /// The pose buffer library: the pool of bone-transform buffers behind the
