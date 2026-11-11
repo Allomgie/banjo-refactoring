@@ -1,0 +1,120 @@
+# Harness specification for bt_render::lighting::vertex_prelight (docs/VERIFICATION.md §4).
+#
+# overlays/db/light.c (decomp dd255b2, overlay dblight): the two pre-lighting
+# passes over the vertices that the light section of a map model lists. Their one
+# caller is the map set-up of overlays/gc/mapDll.c (dblight_entrypoint_0 with the
+# map's tint, dblight_entrypoint_1 with the model's normals).
+#
+# Objects (buffers, VERIFICATION I9): the pointers `section` and `model` are
+# buffers of the case. The generator makes zeroed buffers; tests/render_lighting_points.rs
+# fills them with a valid light section (a header, a cell table, a list of s16
+# vertex indices) and a vertex list (the 0x18-byte header and 32 vertices of 16
+# bytes), because a random section would read far outside the buffer. The vertex
+# list is read and written by the functions, so it is compared as bytes after the
+# call; the section is only read.
+#
+# dblight_entrypoint_1 also reads the light list (D_8012AB00, the block of
+# light_list.toml): the searches func_800C8760(0, 4) and func_800C878C(.., 0, 4)
+# and the getters func_800C8800, func_800C8898 and func_800C8900 run for real
+# under `allow`, with the predicate from the build's table D_8011A9C0 (func_800C8594).
+# The vector holds pointers into itself, so the test builds it, as it does for
+# light_list.toml.
+#
+# Stubs (R-7.4): _dbvtxnormal_entrypoint_0 (overlay dbvtxnormal, another overlay of the
+# same window, so it cannot run next to this one) returns the address of the normal of
+# a vertex: an object of four signed bytes for each vertex index below 32 (I18, one
+# object per value of the vertex index). The port takes a function from the index to
+# the three bytes (bt_render::lighting::vertex_prelight).
+#
+# Ranges: the colours and the normal bytes are any byte; the tint channels reach
+# beyond 255 (the product is formed in 32 bits unsigned).
+
+module = "bt_render::lighting::vertex_prelight"
+tu = "overlays/db/light.c"
+overlay = "dblight"
+# Nothing here writes a display list; the functions change the vertex colours
+# and read the light list: snapshot (R-6.5; the mapping's command_list is the auto
+# suggestion).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts (as in light_list.toml) ----
+
+[[layout]]
+name = "LightGlobals"
+size = 0x34
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "i32[3]", name = "map_ambient", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x10, type = "i32[3]", name = "map_secondary", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x1C, type = "i32[3]", name = "direction_color", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x28, type = "f32[3]", name = "direction", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "LightVector"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "PointLight"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x6, type = "i16", name = "inner_radius", range = [0.0, 100.0] },
+  { offset = 0x8, type = "i16", name = "outer_radius", range = [1.0, 200.0] },
+  { offset = 0xA, type = "u8[3]", name = "color", range = [0.0, 255.0] },
+  { offset = 0x10, type = "f32", name = "inverse_range", range = [0.001, 1.0] },
+  { offset = 0x14, type = "u8", name = "claimed", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 4, 0xB, 0xD] },
+  { offset = 0x16, type = "u8", name = "changed", range = [0.0, 2.0] },
+  { offset = 0x17, type = "u8", name = "lit", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "u8", name = "switched_off", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "moved", range = [0.0, 1.0] },
+]
+
+# ---- state ----
+
+# D_8012AB00, the block of the light list (see light_list.toml).
+[[state]]
+name = "light_globals"
+global = "D_8012AB00"
+layout = "LightGlobals"
+
+# ---- functions ----
+
+[[function]]
+original = "dblight_entrypoint_0"
+rust = "apply_tint"
+allow = ["func_800B2190"]
+inputs = [
+  { name = "section", type = "buffer", size = 256 },
+  { name = "model", type = "buffer", size = 536 },
+  { name = "tint", type = "u32[3]", range = [0.0, 400.0], special = [0, 255, 256, 1, 128] },
+]
+notes = "The tint is the map's second colour (func_800C87DC), 0 to 255 per channel in the game; the specification goes beyond so that the 32-bit product and the shift are seen. White (255 in every channel) skips the pass. The section and model are built by tests/render_lighting_points.rs: a valid light section whose index list names vertices of the model's 32."
+
+[[function]]
+original = "dblight_entrypoint_1"
+rust = "bake_static_lights"
+allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "section", type = "buffer", size = 256 },
+  { name = "model", type = "buffer", size = 536 },
+  { name = "normals_id", type = "i32", range = "any", special = [0, 1, -1, 2147483647] },
+]
+stubs = [
+  { callee = "_dbvtxnormal_entrypoint_0", args = ["i32", "i32"], returns = "ptr", object = { type = "i8[4]", per_arg = 1, count = 32 } },
+]
+notes = "Callers: overlays/gc/mapDll.c, for each of the map's two model layers, after dblight_entrypoint_0. The normals_id is the address of the model's normal section, which the stub receives and returns an entry of. The light list is built by the test (static lights have the flag bit 4)."

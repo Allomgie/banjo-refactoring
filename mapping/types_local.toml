@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 597, anonymous = 187, canonical = 321, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2136, shared = 205 }
+counts = { alias = 604, anonymous = 187, canonical = 327, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2123, shared = 205 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2792,7 +2792,7 @@ local = [
   { file = "src/overlays/co/themedll.c", line = 30, name = "ThemeTransition", kind = "struct", size = 0x42, class = "private", module = "bt_audio::music::level_theme", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/db/anim.c", line = 9, name = "Mass47DBAnimVertex", kind = "struct", size = 0x10, class = "private", module = "bt_render::model::skinning", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/db/id.c", line = 5, name = "DbIdRecord", kind = "struct", size = 0x6, class = "canonical", of = "VertexGroup", module = "bt_assets::model::vertex_groups", basis = "types.toml" },
-  { file = "src/overlays/db/light.c", line = 5, name = "LightMesh1400", kind = "struct", size = 0x18, class = "private", module = "bt_render::lighting::vertex_prelight", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/db/light.c", line = 5, name = "LightMesh1400", kind = "struct", size = 0x18, class = "alias", of = "LightSection", module = "bt_render::lighting::vertex_prelight", basis = "types.toml" },
   { file = "src/overlays/db/morph.c", line = 5, name = "DBMorphModel", kind = "struct", size = 0x18, class = "private", module = "bt_render::model::morph", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/db/skeleton.c", line = 5, name = "DbSkeletonJoint", kind = "struct", size = 0x10, class = "canonical", of = "Joint", module = "bt_assets::model::skeleton", basis = "types.toml" },
   { file = "src/overlays/db/skeleton.c", line = 10, name = "DbSkeleton", kind = "struct", size = 0x18, class = "canonical", of = "Skeleton", module = "bt_assets::model::skeleton", basis = "types.toml" },
@@ -3211,20 +3211,20 @@ local = [
   { file = "src/overlays/nc/pod/ucam.c", line = 37, name = "UCamSpline49", kind = "struct", size = 0x61, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/ucam.c", line = 54, name = "PodUserCameraState", kind = "struct", size = 0x61, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod/ucam.c", line = 61, name = "PodCameraState", kind = "struct", size = 0x61, class = "private", module = "bt_game::subsystems::camera::pod::node_cam", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 8, name = "RtLightGrid32_80800000_rtlight", kind = "struct", size = 0x10, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 14, name = "RtSrc", kind = "struct", size = 0x1C, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 21, name = "RtCell_rtlight_entrypoint_1", kind = "struct", size = 0x20, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 29, name = "RtLight_rtlight_entrypoint_1", kind = "struct", size = 0xC, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/rt/light.c", line = 8, name = "RtLightGrid32_80800000_rtlight", kind = "struct", size = 0x10, class = "alias", of = "GridBounds", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 14, name = "RtSrc", kind = "struct", size = 0x1C, class = "canonical", of = "LightSection", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 21, name = "RtCell_rtlight_entrypoint_1", kind = "struct", size = 0x20, class = "canonical", of = "LightCell", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 29, name = "RtLight_rtlight_entrypoint_1", kind = "struct", size = 0xC, class = "canonical", of = "VertexRecord", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
   { file = "src/overlays/rt/light.c", line = 35, name = "RtTblEntry_rtlight_entrypoint_1", kind = "struct", size = 0x10, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 40, name = "RtOut_rtlight_entrypoint_1", kind = "struct", size = 0x2C, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 49, name = "RtLightGrid32_8080036C_rtlight", kind = "struct", size = 0x10, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 55, name = "RtCell_8080036C_rtlight", kind = "struct", size = 0x20, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 63, name = "RtOut_8080036C_rtlight", kind = "struct", size = 0x2C, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 70, name = "RtCellList", kind = "struct", size = 0x25C, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 76, name = "RtCell_rtlight_entrypoint_2", kind = "struct", size = 0x20, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 84, name = "RtLight_rtlight_entrypoint_2", kind = "struct", size = 0xC, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/rt/light.c", line = 40, name = "RtOut_rtlight_entrypoint_1", kind = "struct", size = 0x2C, class = "canonical", of = "PointLightGrid", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 49, name = "RtLightGrid32_8080036C_rtlight", kind = "struct", size = 0x10, class = "canonical", of = "GridBounds", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 55, name = "RtCell_8080036C_rtlight", kind = "struct", size = 0x20, class = "alias", of = "LightCell", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 63, name = "RtOut_8080036C_rtlight", kind = "struct", size = 0x2C, class = "alias", of = "PointLightGrid", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 70, name = "RtCellList", kind = "struct", size = 0x25C, class = "canonical", of = "CellScratch", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 76, name = "RtCell_rtlight_entrypoint_2", kind = "struct", size = 0x20, class = "alias", of = "LightCell", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
+  { file = "src/overlays/rt/light.c", line = 84, name = "RtLight_rtlight_entrypoint_2", kind = "struct", size = 0xC, class = "alias", of = "VertexRecord", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
   { file = "src/overlays/rt/light.c", line = 90, name = "RtTblEntry_rtlight_entrypoint_2", kind = "struct", size = 0x10, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/rt/light.c", line = 96, name = "RtOut_rtlight_entrypoint_2", kind = "struct", size = 0x2C, class = "private", module = "bt_render::lighting::map_point_lights", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/rt/light.c", line = 96, name = "RtOut_rtlight_entrypoint_2", kind = "struct", size = 0x2C, class = "alias", of = "PointLightGrid", module = "bt_render::lighting::map_point_lights", basis = "types.toml" },
   { file = "src/overlays/sc/infobar.c", line = 6, name = "InfoBarSound", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::ui::infobar", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/sc/infobar.c", line = 17, name = "ScInfobarCallback", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::ui::infobar", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/sc/infobar.c", line = 23, name = "InfoBar", kind = "struct", size = 0x34, class = "private", module = "bt_game::subsystems::ui::infobar", basis = "no evidence that it views a shared type" },

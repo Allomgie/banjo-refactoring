@@ -18934,3 +18934,334 @@ name = "bone_transformed"
 meaning = "the draw has bone matrices and no animation block"
 confidence = "high"
 evidence = "func_8010EF70"
+
+# bt_render::lighting::light_section, ::map_point_lights (overlays/rt/light.c, overlays/db/light.c)
+
+[[type]]
+name = "LightSection"
+module = "bt_render::lighting::light_section"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/rt/light.c:RtSrc"]
+aliases = ["src/overlays/db/light.c:LightMesh1400"]
+source = "decomp"
+confidence = "high"
+summary = "The light section of a map model (the data behind the model header's word at +0x30, func_800B27BC): a 0x18-byte header, a table of (first, count) pairs one for each cell of the point-light grid, and then the s16 vertex indices that the cells' record ranges refer to. overlays/db/light.c reads it as LightMesh1400 (the pre-lighting walks the index list; its 'offset' at 0x10 is the cell count, as the index list starts behind the cell table) and overlays/rt/light.c as RtSrc (the grid builder). The first 0x10 bytes are the placement of the grid (GridBounds). Ported as a borrowed view over the file's bytes (bt_render::lighting::light_section::LightSection); compared against both overlays in the runner (reports/porting/bt_render/lighting.md, part 4)."
+fields_note = "Every byte of the header is covered by a field. The cell table (4 bytes a cell) starts at 0x18; the index list (2 bytes an index) follows it."
+
+[[type.field]]
+offset = 0x00
+name = "origin"
+c_name = "RtLightGrid32_8080036C_rtlight.origin"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the first cell of the grid, per axis, in cell units"
+confidence = "high"
+evidence = "overlays/rt/light.c func_80800000_rtlight (added to the cell coordinates), func_8080036C_rtlight (clamp and base of the cell range); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x06
+name = "last_cell"
+c_name = "RtLightGrid32_8080036C_rtlight.max"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the last cell of the grid, per axis (inclusive), in cell units"
+confidence = "high"
+evidence = "overlays/rt/light.c func_8080036C_rtlight (upper clamp of the cell range); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "stride_y"
+c_name = "stride_y"
+c_type = "u16"
+rust_type = "u16"
+meaning = "cells per row: the step of the cell index from one y to the next"
+confidence = "high"
+evidence = "overlays/rt/light.c func_80800000_rtlight, func_8080036C_rtlight; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0E
+name = "stride_z"
+c_name = "stride_z"
+c_type = "u16"
+rust_type = "u16"
+meaning = "cells per layer: the step of the cell index from one z to the next"
+confidence = "high"
+evidence = "overlays/rt/light.c func_80800000_rtlight, func_8080036C_rtlight; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "cell_count"
+c_name = "RtSrc.cell_count / LightMesh1400.offset"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the number of cells; also the offset of the index list in units of four bytes"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1 (cells to build), overlays/db/light.c dblight_entrypoint_0 and _1 (index list at 0x18 + offset * 4); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "cell_size"
+c_name = "RtSrc.cell_size"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the edge of a cell in world units"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1 (box of a cell, inverse), func_8080036C_rtlight (through the grid's inverse); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "vertex_count"
+c_name = "RtSrc.vertex_count / LightMesh1400.count"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of vertex indices (and so of records of the grid)"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1 (records to build), overlays/db/light.c dblight_entrypoint_0 and _1 (loop bound); compared against the original in the runner"
+
+[[type]]
+name = "GridBounds"
+module = "bt_render::lighting::map_point_lights"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/rt/light.c:RtLightGrid32_8080036C_rtlight"]
+aliases = ["src/overlays/rt/light.c:RtLightGrid32_80800000_rtlight"]
+source = "decomp"
+confidence = "high"
+summary = "The first 0x10 bytes of the light section: where the point-light grid lies (first and last cell per axis) and how a cell index maps to coordinates (the two strides). The grid block of the original holds a pointer to the section for these; the port copies the fields into the grid (PointLightGrid::bounds). The decomp has two views, one with the origin and the strides (func_80800000_rtlight) and one that also names the last cell (func_8080036C_rtlight)."
+fields_note = "Every byte is covered by a field (the six bytes at 0x0 and 0x6 are the two cell vectors)."
+
+[[type.field]]
+offset = 0x00
+name = "origin"
+c_name = "origin"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the first cell of the grid, per axis"
+confidence = "high"
+evidence = "overlays/rt/light.c func_80800000_rtlight, func_8080036C_rtlight; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x06
+name = "last_cell"
+c_name = "max"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the last cell of the grid, per axis (inclusive)"
+confidence = "high"
+evidence = "overlays/rt/light.c func_8080036C_rtlight; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "stride_y"
+c_name = "stride_y"
+c_type = "u16"
+rust_type = "u16"
+meaning = "cells per row"
+confidence = "high"
+evidence = "overlays/rt/light.c func_80800000_rtlight, func_8080036C_rtlight; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0E
+name = "stride_z"
+c_name = "stride_z"
+c_type = "u16"
+rust_type = "u16"
+meaning = "cells per layer"
+confidence = "high"
+evidence = "overlays/rt/light.c func_80800000_rtlight, func_8080036C_rtlight; compared against the original in the runner"
+
+[[type]]
+name = "LightCell"
+module = "bt_render::lighting::map_point_lights"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/rt/light.c:RtCell_rtlight_entrypoint_1"]
+aliases = ["src/overlays/rt/light.c:RtCell_8080036C_rtlight", "src/overlays/rt/light.c:RtCell_rtlight_entrypoint_2"]
+source = "decomp"
+confidence = "high"
+summary = "One cell of the point-light grid: 15 light slots, a dirty byte (-1 for a cell without vertices), the box of the cell (padded by 20 units) and the range of its records. The builder reads first and count as u16 (RtCell_rtlight_entrypoint_1), the per-frame update as s16 (RtCell_rtlight_entrypoint_2); a map has at most 32767 vertices, so the two agree."
+
+[[type.field]]
+offset = 0x00
+name = "slots"
+c_name = "slots"
+c_type = "u8[15]"
+rust_type = "[u8; LIGHT_SLOTS]"
+meaning = "the ids of the point lights that touch the cell; 0 is a free slot"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0F
+name = "dirty"
+c_name = "dirty"
+c_type = "s8"
+rust_type = "i8"
+meaning = "-1: the cell holds no vertices; otherwise the number of frames the vertex colours still have to be rewritten"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, func_8080036C_rtlight, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "min"
+c_name = "min"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the lower corner of the cell's box, padded by 20 units (passed to func_800E3DC0)"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x16
+name = "max"
+c_name = "max"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the upper corner of the cell's box, padded by 20 units"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "first"
+c_name = "first"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the first record of the cell, from the start of the records"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1E
+name = "count"
+c_name = "count"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the number of records of the cell (0: no vertices)"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type]]
+name = "VertexRecord"
+module = "bt_render::lighting::map_point_lights"
+kind = "struct"
+size = 0x0C
+origin = ["src/overlays/rt/light.c:RtLight_rtlight_entrypoint_1"]
+aliases = ["src/overlays/rt/light.c:RtLight_rtlight_entrypoint_2"]
+source = "decomp"
+confidence = "high"
+summary = "One vertex of a cell of the point-light grid: the colour sum of the frame being computed (three s16, unused until the first update), the index of the vertex and the vertex's colour at load. The builder does not name the sum (RtLight_rtlight_entrypoint_1 has six bytes of padding there)."
+fields_note = "The byte at 0xB is padding; the port does not model it."
+
+[[type.field]]
+offset = 0x00
+name = "sum"
+c_name = "sum"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the colour sum of the light update"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x06
+name = "vertex_index"
+c_name = "vertex_idx"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the index of the vertex in the model's vertex list"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x08
+name = "baked_color"
+c_name = "baked_col"
+c_type = "u8[3]"
+rust_type = "[u8; 3]"
+meaning = "the vertex colour at map load, after the pre-lighting"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type]]
+name = "PointLightGrid"
+module = "bt_render::lighting::map_point_lights"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/rt/light.c:RtOut_rtlight_entrypoint_1"]
+aliases = ["src/overlays/rt/light.c:RtOut_8080036C_rtlight", "src/overlays/rt/light.c:RtOut_rtlight_entrypoint_2"]
+source = "decomp"
+confidence = "high"
+summary = "The grid block that rtlight_entrypoint_1 allocates over a map model layer's light section: a 12-byte header, one 0x20-byte LightCell for each cell of the section and one 0x0C-byte VertexRecord for each vertex index of the section. The size is 12 + 32 * cell_count + 12 * vertex_count. Ported as an owned value (bt_render::lighting::map_point_lights::PointLightGrid); freeing it is rtlight_entrypoint_0. The header's pointer to the section is the copied GridBounds."
+fields_note = "The pointer at 0x0 is not a field of the port (the grid keeps a copy of the section's placement, GridBounds); the cells and records follow the header."
+
+[[type.field]]
+offset = 0x00
+name = "src"
+c_name = "src"
+c_type = "RtSrc *"
+rust_type = "PointLightGrid::bounds"
+meaning = "the light section the grid was built over (the port keeps its GridBounds)"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1 (stored), func_8080036C_rtlight (origin, last cell, strides); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x04
+name = "cell_size"
+c_name = "cell_size"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the edge of a cell in world units, copied from the section"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x06
+name = "cell_count"
+c_name = "cell_count"
+c_type = "u16"
+rust_type = "PointLightGrid::cells"
+meaning = "the number of cells (the length of the port's cell vector)"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x08
+name = "inverse_cell_size"
+c_name = "inv_cell_size"
+c_type = "f32"
+rust_type = "f32"
+meaning = "1 / cell_size in single precision"
+confidence = "high"
+evidence = "overlays/rt/light.c rtlight_entrypoint_1, func_8080036C_rtlight; compared against the original in the runner"
+
+[[type]]
+name = "CellScratch"
+module = "bt_render::lighting::map_point_lights"
+kind = "struct"
+size = 0x25C
+origin = ["src/overlays/rt/light.c:RtCellList"]
+source = "decomp"
+confidence = "high"
+summary = "The scratch list D_80135550: 150 pointers to cells and the end pointer, written by func_8080036C_rtlight (the cells that a light's sphere overlaps) and read by rtlight_entrypoint_2 right after. The port keeps cell indices in a value the caller owns (CellScratch) so that the leftover entries are those of the original."
+
+[[type.field]]
+offset = 0x000
+name = "list"
+c_name = "list"
+c_type = "RtCell_8080036C_rtlight *[150]"
+rust_type = "CellScratch::entry"
+meaning = "pointers to the overlapped cells (as indices in the port); the entries past the end pointer are leftovers"
+confidence = "high"
+evidence = "overlays/rt/light.c func_8080036C_rtlight, rtlight_entrypoint_2; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x258
+name = "cur"
+c_name = "cur"
+c_type = "RtCell_8080036C_rtlight **"
+rust_type = "CellScratch::len"
+meaning = "the end of the live entries (NULL until the first collection)"
+confidence = "high"
+evidence = "overlays/rt/light.c func_8080036C_rtlight; compared against the original in the runner"

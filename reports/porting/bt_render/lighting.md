@@ -428,8 +428,8 @@ by `workers/w8/scripts/gen_spec.py`; adapters `port_tests/src/render_lighting_mo
   third view. `LocalLight` of `1EE8100.c` is another record (0x28 bytes): `ModelSpaceLight`.
   `PackedVertex` (module `bt_render::model::vertex_instances` in the catalogue) lives in
   `bt_render::lighting::model_target` until that module is ported.
-- **[Q]** The functions `func_8010E358` and `func_800A266C` (and `func_800B38E8`, which the mapping
-  does not list) should be marked `none::replaced_by_std`.
+- **[Q, answered at integration]** The functions `func_8010E358` and `func_800A266C` are now
+  mapped to `none::replaced_by_std` (`func_800B38E8` already was).
 - **[Q]** `D_8013709C` has room for 9 entries and `D_80137250` for 5 (the space before the next symbol
   of the build); the callers' limits are not known (the callback argument of the actors). Whether a
   limit above them is reachable decides the G rows above.
@@ -552,4 +552,136 @@ coordinates, directions are unit vectors); the row is in `deviations_sec5.md`.
 ## Not ported
 
 - `func_8010F070` (deferred, see above).
-- `func_8010E358`, `func_800A266C` (heap defragmentation), `func_800B38E8` (not in the mapping).
+- `func_8010E358`, `func_800A266C` (heap defragmentation), `func_800B38E8` (mapped to `none::replaced_by_std` already).
+
+# Part 4: the map's point lights and the pre-lighting
+
+Status: **ported and compared**. This part covers `bt_render::lighting::vertex_prelight`
+(`overlays/db/light.c`, 2 functions) and `bt_render::lighting::map_point_lights`
+(`overlays/rt/light.c`, 7 functions), decomp `dd255b2`, and a small new module,
+`bt_render::lighting::light_section`, the borrowed view of the model's light
+section that both overlays read. All 9 functions are ported and compared; nothing
+is deferred.
+
+Verification kind: `snapshot` for both (the mapping's auto suggestion
+`command_list` is wrong: nothing here writes a display list).
+
+## Findings: bt_render::lighting::vertex_prelight and ::map_point_lights
+
+- **[E]** The light section is one block with four views in the decomp
+  (`LightMesh1400`, `RtSrc`, `RtLightGrid32_*`); the port has one view,
+  `LightSection`, with a checked constructor (`SectionTooShort`). `LightMesh1400::offset`
+  is the cell count (the index list starts behind the cell table).
+- **[E]** The grid block is an owned `PointLightGrid` (cells, records, and a copy of
+  the section's placement, `GridBounds`, instead of the pointer to the section);
+  the free is `PointLightGrid::release`. The vertex list is the slice
+  `&mut [N64Vertex]` (`func_800B2190` is the address of its first vertex).
+- **[E]** The scratch list `D_80135550` is a `CellScratch` that the caller owns
+  and passes in, with the capacity 150 as a constant and the cut at 150 as in the
+  original; its leftover entries and its NULL end pointer before the first
+  collection are modelled, because the oracle compares the global.
+- **[E]** The visibility test `func_800E3DC0` is a closure `(cell index, min, max)`
+  (the game passes `camera::current::short_box_is_visible` with the current
+  view). The cell index is there so that the adapter can say where the corners
+  lie in the grid block; the game ignores it.
+- **[E]** The normals of `dblight_entrypoint_1` (`_dbvtxnormal_entrypoint_0`, another
+  overlay) are a function from the vertex index to three signed bytes.
+- **[E]** `fixed_light_position` and `fixed_light_radii` write their results into
+  an out array one component at a time: the third conversion of
+  `func_808005AC_rtlight` can stop the console after two were written, and the oracle
+  compares the array after a trap (the first version returned an array and
+  differed on 19 of 300 cases: the oracle found it).
+- **[A]** Memory the original leaves unwritten (the fields of an empty cell besides
+  `dirty`, the sums before the first frame) is zero in the port; the oracle serves
+  zeroed heap memory, so it cannot see a difference. Nothing reads them before they
+  are written.
+- **[A]** A section is consistent (strides and last cell fit the cell count, records
+  inside the vertex count, a map has fewer than 32768 vertices and cells, so the
+  `u16`/`s16` views of `first`, `count` and the cell count agree); the port panics
+  otherwise where the original reads outside the block.
+- **[A]** One value of `func_800E3DC0` per case: the harness gives every call of a
+  stub in a case the same value, so a case sees all dirty cells visible or none
+  (two entries of `rtlight_entrypoint_2`). A case with some cells visible and some
+  not is not reached; the logic involved is one `continue`. The function itself is
+  compared in `camera/current.toml`.
+- **[A]** A light id above 255 is stored truncated in the `u8` slots (see
+  `deviations.md`); the oracle's lights have ids 1 to 7.
+- **[A]** The predicate of the searches: index 0 of the table `D_8011A9C0` is
+  `func_800C8594` (flags AND mask) and index 2 is `func_800C8560` (changed and flags
+  AND mask). The original runs the real table; the port passes the matching
+  predicate. This makes `LightList::find_first` and `find_next` compared
+  transitively with predicates 0 and 2 (part 1 had left them uncompared because it
+  assumed the runner could not follow the table: it can, under `allow`, when the
+  table is in the build's data). Predicate 1 (`func_800C8588`) is not reached.
+- **[D]** See `decomp_notes.md`: four views of the section, three of the cell, two
+  of the record, the unused third argument, the mapping's wrong "asm-only" note
+  (the C exists and is a different pass from `rt/light.c`).
+- **[G, latent]** See `deviations.md`: the unchecked cell index, the `u8` slots, the
+  wrapping squared distance, a cell size of 0.
+- **[Q]** The caller of `PointLightGrid::update` must pass the current view's
+  visibility closure and the same `CellScratch` for the grids of both layers (or
+  one each; the contents are dead between calls). Where the grid lives (`world::scene`
+  or the renderer) is the mapping's Q-5.
+
+| Function | Rust | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `dblight_entrypoint_0` | `vertex_prelight::apply_tint` | 1500 populated | 0 | 0 |
+| `dblight_entrypoint_1` | `vertex_prelight::bake_static_lights` | 1500 populated | 0 | 0 |
+| `func_80800000_rtlight` | `GridBounds::cell_coordinates` | 500, and the zero strides apart | 0 | 0 |
+| `rtlight_entrypoint_0` | `PointLightGrid::release` | 500 | 0 | 0 |
+| `rtlight_entrypoint_1` | `PointLightGrid::build` | 1500 populated | 0 | 0 |
+| `func_8080036C_rtlight` | `PointLightGrid::collect_overlapping_cells` | 1500 populated (a quarter with up to 216 cells, so that the list of 150 fills) | 32 | 0 |
+| `func_80800544_rtlight` | `fixed_light_position` | 1500 populated | 0 | 0 |
+| `func_808005AC_rtlight` | `fixed_light_radii` | 1500 populated | 11 | 0 |
+| `rtlight_entrypoint_2` | `PointLightGrid::update` | 2 x 1500 populated (cells visible, and none) | 57 and 29 | 0 |
+
+The cases are built by `tests/render_lighting_points.rs` of the runner (the section,
+the vertex list and the grid block are buffers of the case; the light vector is
+built as for `map_lights`). A stride of 0 stops the original in a division and the
+port panics; the harness compares the text of the outcome, so
+`division_by_zero_stops_both` compares the two ends. B-10: no entry switches the
+special values off; the oracle sees no subnormal difference.
+
+## Mutation check
+
+250 mutants of `map_point_lights.rs` (173), `vertex_prelight.rs` (61) and `light_section.rs`
+(16): every comparison, boundary, constant, loop bound, write, order, index and
+width of the ported functions, each run against the whole oracle test (driver
+`workers/w3/scripts/mutate_points.py`, not part of the repository, on a copy of
+both repositories). First run: 227 caught, 21 survived, 2 snippets missed the
+source after `rustfmt` (rerun: both caught). Of the survivors:
+
+- 3 were gaps and are closed, all caught by the rerun: the white-tint test on
+  channel 1 (the test only varied channel 2: now any channel); the byte order of the
+  section's vertex count (the adapter returned `undefined`, which the driver
+  skipped: an undefined populated case is now a mismatch); and
+  `radius[0] + 1 < dist` in the falloff (a light one unit beyond the inner sphere:
+  a placement with a squared distance of inner * inner + 1 is now generated).
+- 14 are equivalent: the four clamps `<` to `<=` in the cell range (the assigned
+  value is the same); the order of the three position writes (no trap among them);
+  `slots[..]` for `slots[first_used..]` (the slots before are 0 and skipped);
+  `>= 0xFF` for `>= 0x100` in both clamps (255 either way); `radius[0] <= dist`
+  (the falloff there is 0x4000, scale 0x10000, as the full scale); `n_dot_l <= 0`
+  (a zero cosine adds 0); `dist < radii[0]` (the falloff there is 1.0); the shifts of
+  the tint and of the colour sum with another signedness (the low byte or the `i16`
+  store is the same); `saturating_add` for the sum (cannot overflow); the shift of
+  the falloff product as unsigned (same after the later wrap, unreachable
+  overflow); the removed `assert` in `LightSection::cell` (callers stay in range).
+- 1 is a sensitivity limit: `NORMAL_SCALE` one digit lower (0.007874014): a change of
+  one unit in the last place of a factor that is truncated afterwards. Not seen in 1500
+  cases; the constant is the C literal (a value two digits higher is caught).
+
+## What is left of part 4
+
+Nothing is deferred. Open for the author: Q-5 (where the grid lives).
+
+## Changes outside the new modules
+
+- Port repository: `lighting.rs` (three `mod` lines and the module doc),
+  `lighting/light_section.rs` (new), `lighting/vertex_prelight.rs`,
+  `lighting/map_point_lights.rs`, the two specs.
+- Foundation (`gfx/*`, `address.rs`, ...): no additions.
+- Runner repository: `port_tests/src/render_lighting_points.rs` and
+  `render_lighting_prelight.rs` (adapters), `port_tests/tests/render_lighting_points.rs`
+  (three tests), `lib.rs` (two `pub mod` lines; no registry entry, the coordinator adds
+  them).

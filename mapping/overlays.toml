@@ -16391,13 +16391,11 @@ summary = "Pre-lighting of map/model vertex colours at map load. entrypoint_0 mu
 confidence = "high"
 evidence = "Only caller overlays/gc/mapDll.c gcmapDll_entrypoint_1: for both map layers it calls _dblight_entrypoint_0(model, vtx, tint from func_800C87DC) then _dblight_entrypoint_1(model, vtx, func_800B27A0(...)), next to rtlight and vpmodule. func_800C87DC is in core2/1EA1DA0 (light list -> bt_render::lighting). Callee func_800B2190 vertex list base."
 merge_with = ["overlays/gc/mapDll.c", "core2/1EA1DA0.c"]
-rust_notes = "Colour scale (c*t)>>8 must keep integer truncation. Runs once at map load, so it can be a pure function over a vertex slice."
+rust_notes = "bt_render::lighting::vertex_prelight: apply_tint (dblight_entrypoint_0) and bake_static_lights (dblight_entrypoint_1) over a slice of N64Vertex and a LightSection (bt_render::lighting::light_section, a borrowed view of the model's light section); the normals come from a function of the vertex index (the overlay dbvtxnormal, a stub of the oracle), the light list is a LightList searched with the predicate func_800C8594. Compared against the original (snapshot, not command_list: nothing here writes a display list): reports/porting/bt_render/lighting.md, part 4."
 asm_only = []
-open_questions = "dblight_entrypoint_1 is asm-only; its role (applying lights from the section to vertex colours) is inferred from the call site and its third argument (model section from func_800B27A0). Could be the same thing rt/light does."
 asm_review_note = "The asm of entrypoint_1 confirms the static-light bake and shows that it differs from rt/light (dynamic per-frame, no normals). Only the falloff formula could be shared."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting::vertex_prelight"
@@ -20283,12 +20281,11 @@ summary = "Real-time (dynamic) point-light relighting of the map mesh: at map lo
 confidence = "high"
 evidence = "rtlight_entrypoint_1 heap_allocs n*32 + m*12 + 12 bytes, fills cells from the source grid (origin, strides) and copies colours from func_800B2190(arg1) (map model vertex array, 1E8A670); entrypoint_0 heap_free. entrypoint_2 iterates lights with func_800C8760/func_800C878C(…,2,2) (light-list iterator with predicate, 1EA1DA0), reads position func_800C8800, radii func_800C883C/func_800C8898, colour func_800C8900, does a cell box query (func_8080036C, max 150 cells in D_80135550) and a view test func_800E3DC0(min,max) (1EBCFC0), falloff 0x4000 - ((d - r0) * invRange >> 8), sqrtf. Callers: gc/mapDll.c (create/free) and core2/1E97EF0.c (map model draw) for the per-frame update."
 merge_with = []
-rust_notes = "RtLightGrid { cells: Vec<Cell>, vertex_refs: Vec<VertexRef> } built per map; the 15-byte light-slot array per cell becomes a small ArrayVec<LightId, 15>; the static 150-entry scratch list D_80135550 becomes a local Vec. Keep the integer fixed-point falloff exactly (8.8 / 2.14 maths) so colours match. It writes into the map model's vertex colours, so the renderer must allow CPU-side vertex colour updates (or do the same maths in a shader with identical integer rounding). Note func_808005AC stores r[1] = r*r (a squared radius) next to r*256 and invRange*16384."
+rust_notes = "bt_render::lighting::map_point_lights: PointLightGrid (cells, records, the section's placement as GridBounds) built by PointLightGrid::build (rtlight_entrypoint_1), freed by release (rtlight_entrypoint_0), updated every frame by update (rtlight_entrypoint_2) with a CellScratch (D_80135550) the caller owns and a closure for func_800E3DC0 (the game passes camera::current::short_box_is_visible with the current view); fixed_light_position and fixed_light_radii are func_80800544_rtlight and func_808005AC_rtlight. Compared against the original (snapshot): reports/porting/bt_render/lighting.md, part 4. The oracle stubs func_800E3DC0 with one value for a whole case (all cells visible or none)."
 asm_only = []
-open_questions = "Q-5 style placement: it modifies map mesh vertices like the map mesh effects; it could also sit in world::scene (or world::mesh_fx). Which maps provide the light grid data (arg to entrypoint_1) is decided by gc/mapDll and level data, not by this TU."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "Q-5 style placement is left to the author: the grid modifies the map model's vertex colours (the vertex slice of the model layer), so the caller is the map model's draw (core2/1E97EF0.c)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting::map_point_lights"

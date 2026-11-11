@@ -1,0 +1,217 @@
+# Harness specification for bt_render::lighting::map_point_lights (docs/VERIFICATION.md §4).
+#
+# overlays/rt/light.c (decomp dd255b2, overlay rtlight): the cell grid over the map's
+# light section (rtlight_entrypoint_1 builds it at map load, rtlight_entrypoint_0 frees
+# it) and the per-frame update of the vertex colours (rtlight_entrypoint_2), with the
+# cell index, cell collection and fixed-point helpers. Callers: overlays/gc/mapDll.c and
+# core2/1E97EF0.c.
+#
+# Objects (buffers, VERIFICATION I9). The section (1024 bytes for the build; for the update and the
+# collection it is an extra buffer the test adds), the model (the 0x18-byte
+# vertex list header and 32 vertices, 536 bytes) and the grid (a 12-byte header, up to 27
+# cells of 32 bytes and up to 48 records of 12 bytes, 1456 bytes) are buffers: they have
+# fixed addresses, so the pointer the grid holds to its section (and the pointers of the
+# scratch list to the cells) are the same raw words on both sides. The generator makes
+# zeroed buffers; tests/render_lighting_points.rs fills them with a consistent section
+# (the strides and last cells fit the cell count, the records are ranges of the index
+# list), a grid block as rtlight_entrypoint_1 would build it (with cells in every state of
+# dirty and slots naming lights of the list), and a vertex list. Random bytes would read
+# far outside the buffers.
+#
+# The served heap (I11): rtlight_entrypoint_1 allocates the grid block; the oracle serves
+# zeroed memory, which is what the port's unwritten fields are [A].
+#
+# The scratch list D_80135550 (150 cell addresses and the end pointer) is a state block
+# that starts at zero, so that the entries past the live ones are zero too; the port keeps
+# it in a CellScratch that the adapter turns into the same words.
+#
+# The light list D_8012AB00 is the block of light_list.toml; the searches
+# func_800C8760(2, 2) and func_800C878C(.., 2, 2) and the getters run for real under
+# allow, with the predicate from the build's table D_8011A9C0 (func_800C8560). The vector
+# holds pointers into itself, so the test builds it.
+#
+# Stubs (R-7.4): func_800E3DC0 (the visibility of a box, core2/1EBCFC0.c, ported as
+# bt_render::camera::current::short_box_is_visible; its own oracle test covers it) is a
+# stub: it takes the two corners (pointers to the cell's min and max) and returns one
+# value for the whole case, so a case sees all cells visible (value 1) or none (value 0):
+# the two entries of rtlight_entrypoint_2. The harness gives every call of a stub in a case
+# the same value, so a case with some cells visible and some not is not reached [A].
+
+module = "bt_render::lighting::map_point_lights"
+tu = "overlays/rt/light.c"
+overlay = "rtlight"
+# Nothing here writes a display list; the functions build a block and change the vertex
+# colours: snapshot (R-6.5; the mapping's command_list is the auto suggestion).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# The start of a light section (the part func_80800000_rtlight reads).
+[[layout]]
+name = "GridHeader"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "origin", range = [-8.0, 8.0] },
+  { offset = 0xC, type = "u16", name = "stride_y", range = [1.0, 12.0], special = [1, 2] },
+  { offset = 0xE, type = "u16", name = "stride_z", range = [1.0, 150.0], special = [1, 2] },
+]
+
+# D_80135550: the scratch list of cells, 150 words, then the end pointer.
+[[layout]]
+name = "CellList"
+size = 0x25C
+fields = [
+  { offset = 0x0, type = "u32[150]", name = "list", range = [0.0, 0.0] },
+  { offset = 0x258, type = "u32", name = "cur", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "LightGlobals"
+size = 0x34
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "i32[3]", name = "map_ambient", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x10, type = "i32[3]", name = "map_secondary", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x1C, type = "i32[3]", name = "direction_color", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x28, type = "f32[3]", name = "direction", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "LightVector"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "PointLight"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x6, type = "i16", name = "inner_radius", range = [0.0, 100.0] },
+  { offset = 0x8, type = "i16", name = "outer_radius", range = [1.0, 200.0] },
+  { offset = 0xA, type = "u8[3]", name = "color", range = [0.0, 255.0] },
+  { offset = 0x10, type = "f32", name = "inverse_range", range = [0.001, 1.0] },
+  { offset = 0x14, type = "u8", name = "claimed", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 2, 4, 0xB, 0xD] },
+  { offset = 0x16, type = "u8", name = "changed", range = [0.0, 2.0] },
+  { offset = 0x17, type = "u8", name = "lit", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "u8", name = "switched_off", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "moved", range = [0.0, 1.0] },
+]
+
+# ---- state ----
+
+# D_8012AB00, the block of the light list (see light_list.toml).
+[[state]]
+name = "light_globals"
+global = "D_8012AB00"
+layout = "LightGlobals"
+
+# D_80135550, the scratch list of cells.
+[[state]]
+name = "cell_list"
+global = "D_80135550"
+layout = "CellList"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_rtlight"
+rust = "GridBounds::cell_coordinates"
+inputs = [
+  { name = "grid", type = "GridHeader*" },
+  { name = "cell_idx", type = "i32", range = [-1000.0, 100000.0], special = [0, 1, -1, 2147483647, -2147483648] },
+  { name = "coords", type = "i32[3]", range = [0.0, 0.0] },
+]
+notes = "The strides start at 1: with 0 the original stops in the division (break 7) and the port panics, which the harness cannot compare (it compares the text of the outcome); the oracle test checks the two ends separately. Only rtlight_entrypoint_1 calls it, with the strides of the section."
+
+[[function]]
+original = "rtlight_entrypoint_0"
+rust = "PointLightGrid::release"
+inputs = [
+  { name = "grid", type = "buffer", size = 1456 },
+]
+notes = "Frees the block heap_alloc made; the buffer stands for it and the free is compared as a reference."
+
+[[function]]
+original = "rtlight_entrypoint_1"
+rust = "PointLightGrid::build"
+returns = "ptr"
+allow = ["func_800B2190"]
+inputs = [
+  { name = "src", type = "buffer", size = 1024 },
+  { name = "model", type = "buffer", size = 536 },
+  { name = "unused", type = "i32", range = "any", special = [0, 1, -1] },
+]
+notes = "Returns the block of the served heap; its bytes at the end of the call are compared (the src pointer in it is the buffer's address). Built by tests/render_lighting_points.rs from a consistent section."
+
+[[function]]
+original = "func_8080036C_rtlight"
+rust = "PointLightGrid::collect_overlapping_cells"
+inputs = [
+  { name = "grid", type = "buffer", size = 12288 },
+  { name = "pos", type = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0, -1.0, 64.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 1.0, 20.0, 100.0] },
+  { name = "out_list", type = "u32[1]", range = [0.0, 0.0] },
+  { name = "out_end", type = "u32[1]", range = [0.0, 0.0] },
+]
+notes = "The out-parameters receive the address of the list and of its end; the list itself is the state cell_list (cell addresses, which are raw words on both sides). Only rtlight_entrypoint_2 calls it, with the position and the outer radius of a light."
+
+[[function]]
+original = "func_80800544_rtlight"
+rust = "fixed_light_position"
+allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0], special = [1, 2] },
+  { name = "out_pos", type = "i32[3]", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_808005AC_rtlight"
+rust = "fixed_light_radii"
+allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0], special = [1, 2] },
+  { name = "out", type = "i32[3]", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "rtlight_entrypoint_2"
+rust = "PointLightGrid::update"
+allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "grid", type = "buffer", size = 1456 },
+  { name = "model", type = "buffer", size = 536 },
+  { name = "unused", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "flag", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 127, 128, 255, -1] },
+]
+stubs = [
+  { callee = "func_800E3DC0", args = ["i16[3]", "i16[3]"], returns = "i32", value = 1 },
+]
+notes = "Every cell that needs it is visible (the stub says 1). Callers: core2/1E97EF0.c, for each of the map's two layers, with flag = func_800BEB98(0), the number of frames a changed cell is rewritten."
+
+[[function]]
+original = "rtlight_entrypoint_2"
+rust = "PointLightGrid::update"
+allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "grid", type = "buffer", size = 1456 },
+  { name = "model", type = "buffer", size = 536 },
+  { name = "unused", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "flag", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 127, 128, 255, -1] },
+]
+stubs = [
+  { callee = "func_800E3DC0", args = ["i16[3]", "i16[3]"], returns = "i32", value = 0 },
+]
+notes = "No cell is visible (the stub says 0): the lights are assigned to the cells, no colour is written and no dirty byte counts down."
