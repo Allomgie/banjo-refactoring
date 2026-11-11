@@ -343,9 +343,9 @@ same on both sides, while an argument is only known when the stub is
 called; the argument is in the log either way, so a port that asks for
 the wrong slot is a mismatch there. The price: two calls of one stub
 with different arguments get the same object. A function that needs two
-different ones from one callee (a loop over all slots that compares
-them) is not covered; neither is a pointer into the middle of an object,
-nor an object in the served heap.
+different ones from one callee (a loop over all slots) takes an object
+per argument value (I18, below). Not covered: a pointer into the middle
+of an object, and an object in the served heap.
 
 With `nullable` the output is NULL in about a quarter of the cases: the
 callee finds nothing, the candidate gets `None`, and a NULL test the
@@ -355,6 +355,56 @@ an object a stub hands out by the stub and its first call, and
 holds the first differing byte, with both values, for every object of a
 layout. The fuzz codec has no bytes for these objects: there the
 pointers are NULL. First used by `runner/tests/i17_stub_objects.rs`.
+
+**An object per argument value** (infrastructure step I18). A getter
+called in a loop (the view of slot 0, 1, 2; element i of a vector) has to
+hand each index its own object, the same one again when the index
+repeats, and the original and the candidate must agree on which object
+belongs to which index. The specification names the integer argument
+that chooses the object and the number of objects, `per_arg` and `count`
+in the output's `object` table (§4): the values 0 to `count - 1` have one
+object each. The harness builds them with the case, after every other
+object of the case (so the draws of a specification without such an
+output stay as they were), each like the one object of an I17 output and,
+with `nullable`, each NULL on its own (a slot without a view), and a
+table of them: a word per value, a reference to the value's object or
+NULL. The table is an object of the case that neither function sees; the
+output refers to it.
+- The original's stub reads the choosing argument at its entry (in the
+  bits of its type) and returns, or stores through the out-parameter, the
+  address of that value's object.
+- The candidate's call of the stub (`Call::stub_out`) does the same with
+  the argument the adapter passes, so `StubResult::object` and
+  `StubOut::object` give the index of that value's object in
+  `call.objects`. `Call::stub_object(callee, i)` and
+  `Call::stub_out_object(callee, out, i)` give it without a call, for an
+  adapter that builds the port's value (a slice of views, a vector's
+  elements) before the function runs; the calls are still logged through
+  `stub_out`, with the values the original passes.
+- Outputs with the same `name` share all their objects, value by value:
+  two calls with the same value, of one stub or of two, see each other's
+  writes on both sides.
+
+A value outside 0 to `count - 1` in a call of the original is a finding
+of the specification, not of the port, and not an object: the run of the
+case fails with an error that names the stub call, the argument and the
+value, and the specification raises `count` or narrows the inputs that
+lead to the value. NULL was rejected because the original would then
+take a path the game never takes and the port would have to copy it, a
+trap of the case for the same reason. A value of the candidate outside
+the range gets NULL; the log, which shows the value, is the mismatch.
+
+The objects of one output are separate objects of the case. They lie in
+the test arena in the order of the values, but a NULL value, an object a
+pointer field adds and the alignment leave gaps, so neither side may rely
+on their being adjacent: an array of objects that the original indexes
+itself is ordinary data of the case (a struct input or a field of one,
+I2, or a block of `count` structs in a global, I10), not this feature. `harness::describe` names such an
+object by its stub and value, for example `object 1 (View, returned by
+func_800A8984 for argument 0 = 2, first in stub call 2)`. The fuzz codec
+has no tables: there every value is NULL. Values that start elsewhere
+than 0 (an index from -1, an asset id) are not covered. First used by
+`runner/tests/i18_objects_per_value.rs`.
 
 **ROM stubs** (infrastructure step I9). A read of the cartridge cannot run:
 the PI bus and its DMA are hardware. A ROM stub replaces such a read and
@@ -734,6 +784,35 @@ notes = "..."
   function, seed, &mut objects)` gives the stubs' values and extras with
   the objects appended; or the test places an object itself and sets the
   stub's value to `Value::Ptr(object_ref(k, 0))`.
+
+  An object per value of an argument (I18, §3) takes `per_arg`, the
+  argument that chooses (counted from 0 in `args`, an integer of one
+  word), and `count`, the number of objects (at most 256): the values 0
+  to `count - 1` have one object each. With `nullable` each value is NULL
+  on its own. Outputs that share a `name` need the same type and `count`.
+
+  ```toml
+  stubs = [
+    # the view of each of the five slots, in a loop; a slot may have none
+    { callee = "func_800A8984", args = ["i32"], returns = "ptr",
+      object = { type = "View*", per_arg = 0, count = 5, nullable = true } },
+  ]
+  ```
+
+  The adapter calls the stub with the slot as before and gets that slot's
+  object; or it builds the port's values first and logs the calls as the
+  port makes them:
+
+  ```rust
+  let view = call.stub_out("func_800A8984", &[slot.into()]).object();   // the object of `slot`
+  let views: Vec<Option<usize>> =
+      (0..5).map(|slot| call.stub_object("func_800A8984", slot)).collect();
+  ```
+
+  `Call::stub_out_object(callee, out, i)` is the same for a pointer stored
+  through out-parameter `out`. A value the original passes outside 0 to
+  `count - 1` fails the test with the stub call and the value: raise
+  `count`, or narrow the inputs that lead to it.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of
