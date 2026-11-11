@@ -16325,12 +16325,11 @@ summary = "Level music theme data: maps the current map (with progress-flag over
 confidence = "high"
 evidence = "Called only from core2/1ED68A0.c (level_music_theme -> bt_audio::music) ep1-5 and core2/1EC3810.c ep0. Callees are the music track manager core2/1ED4E30 (func_800FC2C4/FC348/FC74C/FC884/FCCD4), 1ED68A0 and core1/1E2E730 music players (func_80016DA0/16DF8/17764). func_80800388 compares map ids 0xB8/0xBB/0xC6/0xC8/0xC9 (MT temple + kickball) and 0x127/0x12D-0x130 (HFP lava side + kickball). Flags 0x674/0x675 gate track reset."
 merge_with = ["core2/1ED68A0.c", "core2/1ED4E30.c"]
-rust_notes = "Data tables -> static arrays of `ThemeEntry { map, track: Option<TrackId>, variant }` and `ThemeOverride { map, flag, replacement }`; the callbacks become methods of the LevelTheme controller in 1ED68A0. track encoded as (value>>2, value&3) -> split fields."
+rust_notes = "Ported as bt_audio::music::level_theme (crates/bt-audio/src/music/level_theme.rs; all nine functions including the K&R func_80800388_cothemedll, which the dossier and the skeleton miss; verification/specs/bt_audio/music/level_theme.toml, overlay cothemedll). The callbacks are methods of Music (level_theme_entry, preload_level_theme, variation_entry_of_map, end_level_theme, set_up_level_theme, switch_level_theme, keep_theme_between_linked_maps, recheck_theme_track, theme_state_changed) on the theme state of bt_audio::music::theme; the state block the entry points take is Music::theme. The three tables (D_80800730, D_80800D34, D_80800CB4) are ROM content of the overlay: LevelThemeTables in MusicTables::level_theme, read by the caller. Snapshot confirmed (the functions read and write a defined state and call the music; no hardware)."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "Q-1 (typed reference into the ROM tables of track variations) is the one of core2/1ED68A0.c. The names of the arguments of cothemedll_entrypoint_5 (the game's state before and after a change) are inferred from what the function does with them."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::music::level_theme"

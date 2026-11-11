@@ -240,7 +240,9 @@ worlds each, all equivalent:
   entries; a typed table reference is a decision shared with wave 4.
 - The flag names (`refresh_channels`, `byte_ce`, `flag_674`, `flag_675`) are
   inferred from use.
-- The sfx trait for the ambient sources, shared with `bt_audio::sfx`.
+- The sfx trait for the ambient sources, shared with `bt_audio::sfx`
+  (answered in the second unit: there is no trait; the music calls the
+  sources directly).
 
 ### Assumptions [A]
 - A-1: `func_80016C00` is ported without an oracle entry (unit tests only).
@@ -254,13 +256,256 @@ worlds each, all equivalent:
 - The GameMessages interface is unused by the music.
 
 ## Deferred (`mapping/deferred.toml`)
+This is the state after the first unit. The second unit (below) ported the
+overlay `co/themedll`, `func_800FE740`, `func_800FE8BC`, `func_800FE8EC`,
+`func_800FF038` and `func_800FEDC4`; what is left:
 - `func_800FB968` waits for `func_800FDC58`.
 - `func_800FCFB0`, `func_800FD2A0`, `func_800FDBB8`, `func_800FDC58`: Q-1
   and the wave 4 queries.
-- `func_800FE740`, `func_800FE8BC`, `func_800FE8EC`, `func_800FF038`:
-  overlay calls (`func_800FE740` also clears `D_80135A10[6]`, `D_80135A08`
-  and `D_80135A0C` and calls entry points 3 and 1).
-- `func_800FEDC4` (ambient sources) calls into `bt_audio::sfx`.
-- The overlay `co/themedll` (`func_80800000`, `func_80800388`,
-  `func_80800524`, `cothemedll_entrypoint_0` to `_5`) waits for the sfx
-  interface and the overlay's tables.
+
+---
+
+# Second unit: the level theme, the ambient sources and the wiring (worker w3, audio-music-2)
+
+Ported and verified: the overlay `overlays/co/themedll.c` as
+`bt_audio::music::level_theme` (all nine functions, including the K&R
+`func_80800388_cothemedll`, which the dossier and the skeleton miss), the four
+functions of `core2/1ED68A0.c` that call it (`func_800FE740`, `func_800FE8BC`,
+`func_800FE8EC`, `func_800FF038`) and the ambient sound sources `func_800FEDC4`
+(`bt_audio::music::ambient`): 14 functions in two new specifications
+(`verification/specs/bt_audio/music/{level_theme,theme_overlay}.toml`), 0
+mismatches. The music and the sound effects are wired (below). Not ported, as
+the brief says: `func_800FB968` and the four functions that choose the theme's
+table entry (`func_800FCFB0`, `func_800FD2A0`, `func_800FDBB8`,
+`func_800FDC58`: Q-1 and wave 4).
+
+## Design
+
+- **Modules.** `music/level_theme.rs` (the overlay and the four wrappers, as
+  methods of `Music`), `music/ambient.rs` (`Music::set_ambient_source`). The
+  four wrappers are the same Rust functions as the entry points they call:
+  `Music::theme_state_changed` carries `cothemedll_entrypoint_5` and
+  `func_800FE8BC`, `switch_level_theme` `_4` and `func_800FE8EC`,
+  `end_level_theme` `_2` and `func_800FF038`; `set_up_level_theme` is `_3`, and
+  `init_level_theme` (`func_800FE740`) a function of its own, because it also
+  clears the pointer globals. Each original has its own oracle entry.
+- **The overlay's tables** (`D_80800730`, `D_80800D34`, `D_80800CB4`) are ROM
+  content of the overlay: `LevelThemeTables` in `MusicTables::level_theme`,
+  read by the caller. The adapter reads them as ROM words by symbol (814
+  halfwords in the spec); the ambient table `D_80123E64` is
+  `MusicTables::ambient_sounds` (12 words). Nothing is copied.
+- **Theme state.** `ThemeState` gained the fields the overlay sets:
+  `track_variant` (+0xC), `map_changed` (+0x12), `cleared_word` (+0x1C),
+  `variation_mode` (+0x20), `zone_group` (+0x28), `zone_volume` (+0x2C) and
+  `applied_entry` (`D_80135A08`, kept as the address: Q-1).
+- **Environment.** `MusicEnvironment` gained `take_progress_flag`
+  (`func_800DA9E4(flag, 0)`, which returns the flag and clears it: the overlay
+  clears the flags 0x674 and 0x675 when it leaves a map) and `current_map`
+  (`func_800EA05C`).
+- **The ambient sources** call the sound sources of `bt_audio::sfx` for real:
+  `Music::set_ambient_source` and `Music::end_level_theme` take the
+  `SoundSources` and their `Context` (the environment, the wave cache, the ROM
+  and the frame counter) as arguments. The ROM is passed on only (D-26). The
+  environment of `end_level_theme` must be a `MusicEnvironment` too.
+
+## The wiring of the two modules
+
+What changed:
+
+- **Music calls the sound sources** (12 calls, all in `func_800FEDC4`): direct
+  calls of `SoundSources` methods; there is no trait. The oracle runs the 12
+  functions and their callees (the TU `core2/1E9A960.c`, the wrappers of the
+  sound player, the wave cache, the maths) for real, with the sources' world in
+  the case (the 60 sources, the 16 voice handles, the settings).
+  `func_800C3648` is called with an argument it ignores: the port makes the first
+  `map_id` query and discards it, so that the stub log matches (D).
+- **The sound sources call the music** (4 calls: duck, restore, stop all,
+  unload): the trait `sfx::MusicRequests` stays, because the sources do not own
+  the music; `bt_audio::music::MusicLink` (a `&mut Music` and its
+  `&mut dyn MusicEnvironment`) implements it with `add_duck`, `remove_duck`,
+  `stop_all` and `unload_unused_tracks`. The game's environment for the sources
+  holds the link.
+- **Specs.** In the four sfx specs that stubbed `func_800FEC60` and
+  `func_800FECB8` (`sources`, `channel_pool`, `footsteps`, `sound_list`: 57
+  entries) the two stubs are gone; the entries allow `func_800FEC60`,
+  `func_800FECB8` and `func_800FEC28`, and the specs have the duck state of the
+  music as state words (`duck_counts` = `D_80135A10`, `ducks_changed` =
+  `D_80123E60`, `duck_scale` = `D_801359F0`, `game_mode` = `D_8012762C`;
+  appended, so the positions of the other words stay). The sfx adapter builds a
+  music with that state and its environment carries the requests out through
+  `MusicLink`. `func_80017244` and `func_80016E7C` (stop every slot, unload the
+  unused tracks) stay stubs in the one entry that calls them (`unload_music`):
+  their state is the six sequence players and the asset cache, a world that does
+  not fit a case of the sound sources; both are verified in `slots.toml`.
+- **The borrow.** The music is borrowed for the whole of `set_ambient_source`
+  and `end_level_theme`, so a source that ducks the music (the ones the theme
+  starts do not: `func_800C2E04` leaves `ducks_music` false; a handle left in the
+  state from before may name one) cannot ask the same `Music` through the
+  environment. Neither function touches the duck counters. In the new specs the
+  duck requests run for real as well: the adapter gives the environment a link
+  to a second music that carries the duck state of the case and copies the
+  counters back. The game's world has to keep the duck state apart from `Music`
+  or defer the requests (Q-6).
+
+## Verification
+
+Each entry runs 1000 worlds of the music (`tests/audio_music.rs`, `world_case`,
+extended) plus, for the three entries that reach the sound sources, a pool of
+sources: sources with every flag combination, voice handles with and without a
+sound, the ambient sounds' waves in the sound effects' pool (85 % of the
+worlds; a lookup that misses reads the ROM, which the sources' adapter counts as
+undefined), handles in the theme's state naming allocated sources, and the
+ambient sounds of the theme. The overlay's entry points take the address of the
+theme's state block (`D_801359C0`), which the adapter checks. The maps are drawn
+from the tables (a map of the table, a pseudo-map of the overrides, a map of the
+two groups that keep their ambient sources, any); the stub of `func_800EA05C`
+answers one of them (for `func_80800388_cothemedll` and
+`cothemedll_entrypoint_4` a map of the same group as the new map half of the
+time). The float inputs of `func_800FEDC4` include the smallest normal float
+(B-10); the specs keep the B-10 special values on.
+
+Adapters: `port_tests/src/audio_music_level_theme.rs` (`SPEC`, `candidate`;
+serves both specs) and the thin `audio_music_theme_calls.rs`. Helpers: the
+sound sources' world (`audio_sfx_world.rs`, whose `Env` now also implements
+`MusicEnvironment` and can carry the duck requests out) and `audio_music.rs`
+(`blank_music`, `GameModeOnly`).
+
+## Per function
+
+Worlds per entry: 1000. "Stale event bytes" and "Traps" as in the first unit;
+"Undefined" worlds are those where the port reports an unreadable memory (here
+the wave cache missed and would read the ROM); the original's trap in the same
+worlds is the stub it leaves.
+
+### `level_theme.toml` (9 functions)
+
+| Original | Rust | Worlds | Exact | Stale event bytes | Undefined | Traps | Mismatches |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `func_80800000_cothemedll` | `Music::level_theme_entry` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `cothemedll_entrypoint_0` | `Music::preload_level_theme` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `cothemedll_entrypoint_1` | `Music::variation_entry_of_map` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `cothemedll_entrypoint_2` | `Music::end_level_theme` | 1000 | 886 | 114 | 0 | 0 | 0 |
+| `cothemedll_entrypoint_3` | `Music::set_up_level_theme` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `cothemedll_entrypoint_4` | `Music::switch_level_theme` | 1000 | 893 | 107 | 0 | 0 | 0 |
+| `func_80800388_cothemedll` | `Music::keep_theme_between_linked_maps` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `func_80800524_cothemedll` | `Music::recheck_theme_track` | 1000 | 614 | 386 | 0 | 0 | 0 |
+| `cothemedll_entrypoint_5` | `Music::theme_state_changed` | 1000 | 887 | 113 | 0 | 0 | 0 |
+
+### `theme_overlay.toml` (5 functions)
+
+| Original | Rust | Worlds | Exact | Stale event bytes | Undefined | Traps | Mismatches |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `func_800FE740` | `Music::init_level_theme` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `func_800FE8BC` | `Music::theme_state_changed` | 1000 | 887 | 113 | 0 | 0 | 0 |
+| `func_800FE8EC` | `Music::switch_level_theme` | 1000 | 883 | 117 | 0 | 0 | 0 |
+| `func_800FF038` | `Music::end_level_theme` | 1000 | 886 | 114 | 0 | 0 | 0 |
+| `func_800FEDC4` | `Music::set_ambient_source` | 1000 | 988 | 0 | 12 | 12 | 0 |
+
+The four sound-effects specifications that carry the duck requests for real
+(`sources`, `channel_pool`, `footsteps`, `sound_list`) are green with 0
+mismatches in the harness's generated cases and in the worlds, with the same
+number of cases as before; the first four specifications of the music are
+unchanged (0 mismatches, the same counts as the first unit).
+
+## Mutation check
+
+191 mutants in all, on a copy of the repositories, each run against the entries
+of the changed function (every comparison, boundary, constant, loop bound,
+write and order of the 14 functions and the ambient code; the wiring).
+
+**Level theme and ambient sources (176):** 170 caught. Six survivors: five
+equivalent, one a gap in the oracle's inputs (#155), closed:
+- #17 (`& 1` for `& 3` in `ThemeMapEntry::variant`): every entry of the ROM's
+  table has a variant of 0 or 1, and the oracle reads the ROM's table. The unit
+  test of the track word covers variant 3.
+- #19 (`as u16` dropped before `& 3`): the same two bits.
+- #55 (a `break` after the last match of `D_80800CB4`): no map is in the table
+  twice.
+- #77 (the factor 0.5 for 1.0 in the silencing calls of `end_level_theme`): the
+  factor is not used for sound 0.
+- #113 (the `break` after a group in `keep_theme_between_linked_maps`): the two
+  groups share no map.
+- #155 (`fade_time > 0.0` for `!= 0.0` in `set_ambient_source`): differs for a
+  negative fade time only, which no caller passes: a gap in the inputs. The
+  oracle's inputs now include -1.0 (outside the callers' domain on purpose);
+  the mutant, and `< 0.0` for the same test, are caught.
+
+**Wiring (15):** 15 caught: `MusicLink::duck_music` and `restore_music` swapped,
+with another request, removed; the requests of `SoundSources::play`, the stop
+and the update with another number, swapped, negated or removed; the order of the
+two calls of `unload_music`. `MusicLink::stop_all_music` and `unload_unused_music`
+are not reached by the sources' oracle (the entry that calls them stubs both, see
+above); the unit test `the_link_stops_every_slot_and_unloads_the_tracks_no_slot_plays`
+covers them, and `Music::stop_all` and `Music::unload_unused_tracks` themselves
+are verified in `slots.toml`.
+
+## Findings
+
+### Bugs in the original [G]
+- **[G, latent]** `func_800FEDC4`: a sound number above 4 reads behind the table
+  `D_80123E64` (four records), a slot of 2 or more behind the theme's state. The
+  callers pass slots 0 and 1 and sounds 0 to 4. The port panics.
+- **[G, latent]** `cothemedll_entrypoint_3`, `func_80800000_cothemedll`: the loops
+  over the overlay's tables read on past a table without terminator; the volume
+  limit of the main track indexes `D_8003F600` with the track of the entry (at
+  most 0x86). The port panics.
+- **[G, latent, reproduced]** `func_800FEDC4`: the product of record volume and
+  factor is converted without a check; the port panics where the console stops.
+
+### Decomp artefacts [D]
+- `cothemedll_entrypoint_1` is declared without a parameter and calls
+  `func_80800000_cothemedll` without an argument: the map is the caller's `$a0`.
+  `cothemedll_entrypoint_0` and `func_800FE8EC` are called without their map (the
+  callers' `$a0`).
+- `func_800FE740` passes the map to `cothemedll_entrypoint_3`, which takes only the
+  state and asks `func_800EA05C` itself: the stub is called twice in a row.
+- `ThemeEntry` is one struct for two tables of different meaning (the themes and
+  the overrides), `ThemeEnt` and `ThemeOption` are casts of it; `ThemeTransition`
+  names bytes of the theme state that the other TU calls `D_801359CE`
+  (`keep_track`), `D_801359C8` (`track`) and `D_80135A01` (`unk_41`).
+- `func_80800388_cothemedll` has a K&R definition and is in neither the dossier
+  nor the skeleton; `cothemedll_entrypoint_5` calls `func_800FC348` with four
+  arguments, the function takes three.
+- `func_800FE8BC`, `func_800FE8EC` and `func_800FF038` are declared `int` without a
+  `return`.
+- `func_800FEDC4` passes the map to `func_800C3648`, which ignores it.
+  `D_80123E5E` is a linker symbol inside `D_80123E64`: `D_80123E5E[n][0]` is the
+  volume of record `n - 1`.
+
+### Open questions [Q]
+- Q-1 as before: the typed reference into the ROM tables; until then
+  `ThemeState::applied_entry` is the address `D_80135A08` holds.
+- Q-6: a source that ducks the music, started or stopped from inside a call of the
+  music (the ambient sources), asks the music through the environment while the
+  music is borrowed. The duck counters have to live apart from `Music` in the
+  world (or the requests be deferred). The port is the same either way.
+- The names of the arguments of `cothemedll_entrypoint_5` (`from`, `to`: the
+  game's state before and after a change; `gsworldDll_entrypoint_3` passes its
+  current and next value) are inferred from what the function does.
+- Should the world own `Music` and `SoundSources` side by side, as the wiring
+  assumes? Wave 4 decides.
+
+### Assumptions [A]
+- A-2: the sound sources start the ambient sounds from a wave cache that already
+  holds their waves (instrument 0, wave `sound - 1001`); a miss reads the ROM,
+  which the oracle does not run (undefined, counted).
+- A-3: a source the theme allocates does not duck the music (the allocation resets
+  the flag; the sources' own oracle covers that).
+- The stop callback of a source is the one the game registers (`func_8009D3F8`, a
+  stub), as in the sources' specifications.
+- The `ThemeState` fields `cleared_word` (+0x1C) and `map_changed` (+0x12) are
+  written and never read by any function of the build.
+
+### Equivalence decisions [E]
+- The wrappers are merged with their entry points (above).
+- `D_80135A10[6]` is cleared always; the original clears it when it is not 0.
+- The overlay's tables keep their terminators.
+- The first `map_id` query of `func_800FEDC4` is made and discarded.
+- `MusicLink` and the unchanged trait for the sources' requests (above).
+
+## Deferred (`integration/deferred.toml`)
+- Removed: the four calls of the overlay and the overlay's eight functions in the
+  entry. `func_800FEDC4` had no entry of its own; `func_80800388_cothemedll` was
+  not in the overlay's.
+- The entry of `func_800FCFB0`, `func_800FD2A0`, `func_800FDBB8`, `func_800FDC58`
+  is replaced by one without the ambient sources in its text.

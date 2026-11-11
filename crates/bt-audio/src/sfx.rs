@@ -62,8 +62,11 @@
 //! typed arguments of the call (the sound player's methods and the music's are
 //! the two groups the module's own traits [`SoundPlayback`] and
 //! [`MusicRequests`] name). The oracle replaces those callees with stubs
-//! (R-7.4). The wave cache of `bt_assets::sound` runs for real: the functions
-//! that look a sound up take it in a [`Context`].
+//! (R-7.4), except the music's duck requests: [`crate::music::MusicLink`]
+//! carries them out with the music's own functions, which run for real in the
+//! oracle (`bt_audio::music`, "The two modules"). The wave cache of
+//! `bt_assets::sound` runs for real: the functions that look a sound up take
+//! it in a [`Context`].
 //!
 //! # Equivalence decisions
 //!
@@ -644,8 +647,11 @@ pub trait SoundPlayback {
     fn post_sound_event(&mut self, sound: Option<SoundId>, kind: SoundEventKind, data: u32);
 }
 
-/// What the sources ask of the music (`bt_audio::music`, ported at the same
-/// time).
+/// What the sources ask of the music. [`crate::music::MusicLink`] implements
+/// it for a [`crate::music::Music`] and its environment, so that the requests
+/// are carried out by the music's own functions; the game's environment for
+/// the sources holds the link. (The sources do not own the music, hence the
+/// trait.)
 pub trait MusicRequests {
     /// Lowers the music for a source that ducks it (`func_800FEC60`).
     fn duck_music(&mut self, request: i32);
@@ -2458,17 +2464,17 @@ pub fn unload_music(env: &mut impl MusicRequests) {
 pub fn unused_source_hook(_unknown_0: i32, _unknown_1: i32) {}
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// An environment for the unit tests: the camera at the origin, no other
     /// player, a map 1, and a log of the calls the sources make.
     #[derive(Default)]
-    struct Mock {
-        log: Vec<String>,
-        delta: f32,
-        dialog: bool,
-        next_sound: Option<SoundId>,
+    pub(crate) struct Mock {
+        pub(crate) log: Vec<String>,
+        pub(crate) delta: f32,
+        pub(crate) dialog: bool,
+        pub(crate) next_sound: Option<SoundId>,
     }
 
     impl SoundPlayback for Mock {
@@ -2613,7 +2619,7 @@ mod tests {
         }
     }
 
-    fn sources() -> SoundSources {
+    pub(crate) fn sources() -> SoundSources {
         SoundSources::new(&InitialSettings {
             reverb_offset: 0.0,
             reverb_scale: 1.0,

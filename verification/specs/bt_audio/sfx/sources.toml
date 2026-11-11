@@ -34,7 +34,10 @@
 #    random stream) run for real, by `allow`.
 #  - Stubs at the interfaces of the module: the sound player (func_80020790 start,
 #    func_80020760 phase, func_80020A60 stop, func_80020C08 post an event), the
-#    music (func_800FEC60, func_800FECB8, func_80017244, func_80016E7C), the OS
+#    music (func_80017244, func_80016E7C: stopping every slot and unloading need the six
+#    players and the asset cache, which a case of this specification does not have; the
+#    duck requests func_800FEC60 and func_800FECB8 run for real, see the state words at the
+#    end of the list), the OS
 #    (osSetThreadPri), the camera (func_800E3980, func_800E3A58), the players and
 #    the camera of a player (func_800F5310, func_800F5EF8, func_800F5D18,
 #    func_8010FFA8, func_8010FFB0, func_8010FFD8, func_800A5490, the overlay's
@@ -327,6 +330,46 @@ global = "D_800459C8"
 type = "i32"
 range = [-50.0, 800.0]
 special = [0, 1, 200]
+
+# ---- the music's ducking (bt_audio::music, ported at the same time) ----
+
+# The sound sources ask the music to duck (func_800FEC60) and to take it back
+# (func_800FECB8) for a source that ducks it. These run for real, by `allow`, on the
+# music's duck state: D_80135A10, the 14 counters of the categories; D_80123E60, the
+# flag that the ducks changed; D_801359F0, the factor of category 3; and the game's
+# mode D_8012762C, which func_800FEC28 reads to place a request of 0. The sources ask
+# with request 4 only.
+[[layout]]
+name = "DuckCounts"
+size = 0xe
+fields = [
+  { offset = 0x0, type = "u8[14]", name = "count", range = [0.0, 3.0], special = [0, 255] },
+]
+
+[[state]]
+name = "duck_counts"
+global = "D_80135A10"
+layout = "DuckCounts"
+
+[[state]]
+name = "ducks_changed"
+global = "D_80123E60"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "duck_scale"
+global = "D_801359F0"
+type = "f32"
+range = [0.0, 1.0]
+special = [1.0]
+
+[[state]]
+name = "game_mode"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 20.0]
+special = [13, 0]
 
 [[function]]
 original = "func_800C1070"
@@ -929,7 +972,7 @@ inputs = [
 [[function]]
 original = "func_800C2000"
 rust = "SoundSources::update_source"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -948,7 +991,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -968,7 +1010,7 @@ inputs = [
 [[function]]
 original = "func_800C2000"
 rust = "SoundSources::update_source"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -987,7 +1029,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -1015,7 +1056,7 @@ inputs = [
 [[function]]
 original = "func_800C2718"
 rust = "SoundSources::update"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1034,7 +1075,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -1052,7 +1092,7 @@ inputs = []
 [[function]]
 original = "func_800C2718"
 rust = "SoundSources::update"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1071,7 +1111,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -1089,7 +1128,7 @@ inputs = []
 [[function]]
 original = "func_800C2840"
 rust = "SoundSources::play_sound"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1107,13 +1146,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1137,7 +1174,7 @@ inputs = []
 [[function]]
 original = "func_800C2900"
 rust = "SoundSources::stop_all_and_wait"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1156,7 +1193,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -1199,7 +1235,7 @@ inputs = []
 [[function]]
 original = "func_800C2A90"
 rust = "SoundSources::shut_down"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1218,7 +1254,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -1237,11 +1272,10 @@ inputs = []
 [[function]]
 original = "func_800C2AB8"
 rust = "SoundSources::free_finished_sources"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
 ]
 notes = "A finished source whose voice has not ended makes the original wait for the audio thread: undefined in the port."
@@ -1250,11 +1284,10 @@ inputs = []
 [[function]]
 original = "func_800C2B80"
 rust = "SoundSources::tick_countdowns"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
 ]
 inputs = []
@@ -1283,11 +1316,10 @@ inputs = []
 [[function]]
 original = "func_800C2E40"
 rust = "SoundSources::reinitialize_source"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
 ]
@@ -1299,11 +1331,10 @@ inputs = [
 original = "func_800C2FDC"
 rust = "SoundSources::finish"
 returns = "i32"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
 ]
 inputs = [
@@ -1652,7 +1683,7 @@ inputs = [
 [[function]]
 original = "func_800C3BDC"
 rust = "SoundSources::play"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1670,13 +1701,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1691,7 +1720,7 @@ inputs = [
 [[function]]
 original = "func_800C3BDC"
 rust = "SoundSources::play"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1709,13 +1738,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1730,11 +1757,10 @@ inputs = [
 [[function]]
 original = "func_800C3CE8"
 rust = "SoundSources::stop"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
 ]
 inputs = [
@@ -1760,7 +1786,7 @@ inputs = [
 [[function]]
 original = "func_800C3E88"
 rust = "SoundSources::play_default"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1778,13 +1804,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1798,7 +1822,7 @@ inputs = [
 [[function]]
 original = "func_800C3EB8"
 rust = "SoundSources::play_default_unaffected"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1816,13 +1840,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1836,7 +1858,7 @@ inputs = [
 [[function]]
 original = "func_800C3EE4"
 rust = "SoundSources::play_with_volume"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1854,13 +1876,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1875,7 +1895,7 @@ inputs = [
 [[function]]
 original = "func_800C3F14"
 rust = "SoundSources::play_with_pitch"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1893,13 +1913,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1914,7 +1932,7 @@ inputs = [
 [[function]]
 original = "func_800C3F48"
 rust = "SoundSources::play_packed"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1932,13 +1950,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1953,7 +1969,7 @@ inputs = [
 [[function]]
 original = "func_800C3FC0"
 rust = "SoundSources::play_with_pitch_and_volume"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -1971,13 +1987,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -1993,7 +2007,7 @@ inputs = [
 [[function]]
 original = "func_800C3FF0"
 rust = "SoundSources::play_with_pitch_and_volume_unaffected"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2011,13 +2025,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2033,7 +2045,7 @@ inputs = [
 [[function]]
 original = "func_800C401C"
 rust = "SoundSources::play_positional"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_800F5310", returns = "bool", value = false },
   { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
@@ -2051,13 +2063,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2078,7 +2088,7 @@ inputs = [
 [[function]]
 original = "func_800C401C"
 rust = "SoundSources::play_positional"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_800F5310", returns = "bool", value = "random" },
   { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
@@ -2097,13 +2107,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2124,7 +2132,7 @@ inputs = [
 [[function]]
 original = "func_800C4104"
 rust = "SoundSources::play_positional (mode 2)"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_800F5310", returns = "bool", value = false },
   { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
@@ -2142,13 +2150,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2168,7 +2174,7 @@ inputs = [
 [[function]]
 original = "func_800C4208"
 rust = "SoundSources::play_positional (mode 1)"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_800F5310", returns = "bool", value = false },
   { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
@@ -2186,13 +2192,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2212,7 +2216,7 @@ inputs = [
 [[function]]
 original = "func_800C4244"
 rust = "SoundSources::play_positional (mode 0)"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_800F5310", returns = "bool", value = false },
   { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
@@ -2230,13 +2234,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2256,7 +2258,7 @@ inputs = [
 [[function]]
 original = "func_800C4140"
 rust = "SoundSources::play_packed_positional"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_800F5310", returns = "bool", value = false },
   { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
@@ -2274,13 +2276,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2296,7 +2296,7 @@ inputs = [
 [[function]]
 original = "func_800C427C"
 rust = "SoundSources::update"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2315,7 +2315,6 @@ stubs = [
   { callee = "func_800C0638", returns = "bool", value = "random" },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
@@ -2375,7 +2374,7 @@ inputs = [
 original = "func_800C4350"
 rust = "SoundSources::run_script"
 returns = "i32"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2393,13 +2392,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2417,7 +2414,7 @@ inputs = [
 original = "func_800C4350"
 rust = "SoundSources::run_script"
 returns = "i32"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2435,13 +2432,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2459,7 +2454,7 @@ inputs = [
 original = "func_800C4350"
 rust = "SoundSources::run_script"
 returns = "i32"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2477,13 +2472,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2501,7 +2494,7 @@ inputs = [
 original = "func_800C4350"
 rust = "SoundSources::run_script"
 returns = "i32"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2519,13 +2512,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2542,7 +2533,7 @@ inputs = [
 [[function]]
 original = "func_800C4AF0"
 rust = "SoundSources::play_script"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2560,13 +2551,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]
@@ -2581,7 +2570,7 @@ inputs = [
 [[function]]
 original = "func_800C4AF0"
 rust = "SoundSources::play_script"
-allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+allow = ["func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC548", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214", "func_800FEC60", "func_800FECB8", "func_800FEC28"]
 stubs = [
   { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
   { callee = "func_800EA05C", returns = "i16", value = 1 },
@@ -2599,13 +2588,11 @@ stubs = [
   { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
   { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80020A60", args = ["ptr"] },
-  { callee = "func_800FECB8", args = ["i32"] },
   { callee = "func_8009D3F8", args = ["u8", "i32"] },
   { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
   { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
   { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
   { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
-  { callee = "func_800FEC60", args = ["i32"] },
   { callee = "osSetThreadPri", args = ["i32", "i32"] },
   { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
 ]

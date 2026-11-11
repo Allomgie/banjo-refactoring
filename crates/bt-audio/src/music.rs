@@ -15,7 +15,8 @@
 //! | `core2/1ED4E30.c`, the track manager | [`tracks`] |
 //! | `core2/1EA0AA0.c`, the zone music layer | [`zone`] |
 //! | `core2/1ED68A0.c`, the theme controller | [`theme`] |
-//! | `overlays/co/themedll.c`, the level theme | `level_theme`: not ported yet (deferred, see the report) |
+//! | `core2/1ED68A0.c`, the ambient sound sources | [`ambient`] |
+//! | `overlays/co/themedll.c`, the level theme, and the four functions of `core2/1ED68A0.c` that call it | [`level_theme`] |
 //!
 //! The rumble part of `core1/1E2F380.c` is `bt_input::controller` (ported),
 //! the environment-marker functions of `core2/1EA0AA0.c` go to
@@ -41,6 +42,33 @@
 //! | `D_801357D0` (the track manager's six slots), `D_801359B0` to `D_801359B8`, `D_80123E40` | [`Music::tracks`], [`Music::fades_pending`], [`Music::paused`], [`Music::default_pair`], [`Music::tracks_ready`] |
 //! | `D_801359C0` and the globals after it (the theme) | [`Music::theme`] |
 //! | `D_8012760C` (the zone layer), `D_8011A910` (its tracks) | [`Music::zone`], [`MusicTables::zone_tracks`] |
+//!
+//! # The two modules: music and sound effects
+//!
+//! `bt_audio::music` and `bt_audio::sfx` call each other; each call is real
+//! on the Rust side.
+//!
+//! - **The music calls the sound sources** in one place, the ambient sources
+//!   of the level theme ([`ambient`]): [`Music::set_ambient_source`] and
+//!   [`Music::end_level_theme`] take the [`SoundSources`](crate::sfx::SoundSources)
+//!   and their [`Context`](crate::sfx::Context) as arguments and call their
+//!   methods. There is no trait in between.
+//! - **The sound sources call the music** in four places, which the sources'
+//!   environment answers through [`MusicRequests`]
+//!   (duck, restore, stop all, unload). [`MusicLink`] implements that trait
+//!   for a [`Music`] and its environment; the trait stays, because the sound
+//!   sources do not own the music, and the game's environment for them holds
+//!   the link.
+//! - **A call from the music through the sources back into the music** cannot
+//!   be answered by a link to the same [`Music`]: it is borrowed for the whole
+//!   call. The ambient sources the theme starts do not duck the music; one that
+//!   the state names from before might. [`Music::set_ambient_source`] and
+//!   [`Music::end_level_theme`] never touch the duck counters themselves, so
+//!   the world can give the sources an environment whose link goes to the duck
+//!   state apart from the music (the oracle does: a second music that carries
+//!   the duck state of the case). That the game's world must be able to split
+//!   the duck state from the [`Music`], or defer the requests, is an open
+//!   question (Q-6 of the report).
 //!
 //! # Equivalence decisions
 //!
@@ -71,12 +99,15 @@
 //!
 //! [`GameMessages`]: crate::engine::seqplayer::GameMessages
 
+pub mod ambient;
+pub mod level_theme;
 pub mod slots;
 pub mod theme;
 pub mod tracks;
 pub mod zone;
 
 use crate::engine::seqplayer::{NoteLengths, OscillatorPool, SequencePlayer};
+use crate::sfx::MusicRequests;
 
 /// The number of sequence-player slots: the original's loops run to six.
 pub const SLOT_COUNT: usize = 6;
@@ -114,6 +145,12 @@ pub struct MusicTables {
     /// The fade time of each category of duck, and the time the fade out of
     /// the ducks takes to be applied (`D_80124314`, pairs of floats).
     pub duck_fades: Vec<[f32; 2]>,
+    /// The ambient sounds the theme can start (`D_80123E64`, 4 records of 8
+    /// bytes); sound number `n` of the theme is record `n - 1`.
+    pub ambient_sounds: Vec<ambient::AmbientSound>,
+    /// The tables of the overlay `overlays/co/themedll.c`: the theme of each
+    /// map.
+    pub level_theme: level_theme::LevelThemeTables,
 }
 
 /// One of the six slots (0x274 bytes in the original): a player, the track
@@ -190,6 +227,13 @@ pub trait MusicEnvironment {
     /// `func_800DA298`.
     fn progress_flag(&mut self, flag: i32) -> i32;
 
+    /// Sets a progress flag of the game to 0 and tells what it was, 0 or 1.
+    /// The original's `func_800DA9E4(flag, 0)`.
+    fn take_progress_flag(&mut self, flag: i32) -> i32;
+
+    /// The map the game is on. The original's `func_800EA05C`.
+    fn current_map(&mut self) -> i32;
+
     /// The game's mode byte (`D_8012762C`), which the theme reads: 0xD is
     /// the mode in which a duck request of 0 counts in category 7.
     fn game_mode(&mut self) -> u8;
@@ -242,4 +286,37 @@ pub struct Music {
     pub oscillators: OscillatorPool,
     /// The lengths of the last notes of the six players' channels.
     pub note_lengths: NoteLengths,
+}
+
+/// The music as the sound sources see it: the four requests of
+/// [`MusicRequests`], carried out by a [`Music`] and its environment. The
+/// game's environment for the sound sources hands out a link to its music
+/// where the sources ask for it (module documentation, "The two modules").
+pub struct MusicLink<'a> {
+    /// The music.
+    pub music: &'a mut Music,
+    /// What the music asks the rest of the game for.
+    pub env: &'a mut dyn MusicEnvironment,
+}
+
+impl MusicRequests for MusicLink<'_> {
+    /// [`Music::add_duck`] (`func_800FEC60`).
+    fn duck_music(&mut self, request: i32) {
+        self.music.add_duck(self.env, request as u32);
+    }
+
+    /// [`Music::remove_duck`] (`func_800FECB8`).
+    fn restore_music(&mut self, request: i32) {
+        self.music.remove_duck(self.env, request as u32);
+    }
+
+    /// [`Music::stop_all`] (`func_80017244`).
+    fn stop_all_music(&mut self) {
+        self.music.stop_all(self.env);
+    }
+
+    /// [`Music::unload_unused_tracks`] (`func_80016E7C`).
+    fn unload_unused_music(&mut self) {
+        self.music.unload_unused_tracks(self.env);
+    }
 }

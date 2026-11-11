@@ -79,35 +79,6 @@ wave = 3
 reason = "func_800FB968, the track manager's per-frame update (the pairs of the slots, the player update, the theme, the mute marks, the fades), calls func_800FDC58 in the middle of its work; the rest of the function needs the pause state of the game (func_80090200, func_800A5490) and the frame time, which are environment calls. Nothing else is missing."
 
 [[deferred]]
-module = "bt_audio::music"
-tu = "core2/1ED68A0.c"
-functions = ["func_800FCFB0", "func_800FD2A0", "func_800FDBB8", "func_800FDC58"]
-waits_for = ["func_800CBBE0", "func_800CBC00", "func_800CCEF4", "func_8008FE68"]
-waits_for_step = ["a decision on the theme's tables and their pointers (see the report, Q-1): D_80135A04 and D_80135A08 point into ROM tables of 12-byte entries that the functions assign and compare; and the traits for the player's position and the map zone queries (bt_game, wave 4)"]
-where = "the theme tables D_80123E84, D_80123F68, D_80123FC8, D_80124004 to D_80124124, D_8012419C, D_801241CC, D_801241D8 and D_80124224 (ROM content), the zone queries func_800CBBE0, func_800CBC00 and func_800CCEF4 (core2/1EA5180.c), the player's position (func_8008FE68), the distance helpers func_800EEAD4 and func_800EFFB4, the map section query _gcmapsects_entrypoint_7, and the ambient sound sources func_800FEDC4"
-wave = 4
-reason = "The track variation (func_800FD2A0), the aux track start (func_800FCFB0), the retry of the entry (func_800FDBB8) and the theme's per-frame update (func_800FDC58) choose an entry of ROM tables by the zone, the section and the progress flags, and keep the chosen entry in two pointer globals. The port needs a typed reference to a table entry (a table and an index) and the environment traits for the queries; both are decisions that the sound effects' port (worker w4, bt_audio::sfx) and the collision wave share."
-
-[[deferred]]
-module = "bt_audio::music"
-tu = "core2/1ED68A0.c"
-functions = ["func_800FE740", "func_800FE8BC", "func_800FE8EC", "func_800FF038"]
-waits_for = ["cothemedll_entrypoint_1", "cothemedll_entrypoint_2", "cothemedll_entrypoint_3", "cothemedll_entrypoint_4", "cothemedll_entrypoint_5"]
-where = "overlays/co/themedll.c (bt_audio::music::level_theme): the four functions are one-line calls of the overlay's entry points with the theme state"
-wave = 3
-reason = "func_800FE740 (a map change) calls the overlay's entry points 3 (with the theme state) and 1, both with the current map (func_800EA05C), and also clears D_80135A10[6], D_80135A08 and D_80135A0C (the theme controller's pointer globals, see Q-1); func_800FE8BC, func_800FE8EC and func_800FF038 only call entry points of the overlay of the level theme with the address of the theme state. They are ported with the overlay."
-
-[[deferred]]
-module = "bt_audio::music::level_theme"
-tu = "overlays/co/themedll.c"
-functions = ["func_80800000_cothemedll", "cothemedll_entrypoint_0", "cothemedll_entrypoint_1", "cothemedll_entrypoint_2", "cothemedll_entrypoint_3", "cothemedll_entrypoint_4", "func_80800524_cothemedll", "cothemedll_entrypoint_5"]
-waits_for = ["func_800FEDC4"]
-waits_for_step = ["the sound effects' interface for the ambient sources (bt_audio::sfx, worker w4)"]
-where = "core2/1ED68A0.c func_800FEDC4 (the two looping ambient sources, which call the sound effects' source API func_800C2E04, func_800C3058 and ten more) and the map query func_800EA05C"
-wave = 3
-reason = "The overlay's entry point 2 stops the ambient sources through func_800FEDC4, which drives sound sources of bt_audio::sfx (a trait of its own, to be settled with the other porter of this layer); the other entry points need the overlay's three tables (D_80800730, D_80800CB4, D_80800D34: ROM content of the overlay, read through their symbols) and the theme state of bt_audio::music::theme. Ported together once the trait exists."
-
-[[deferred]]
 module = "bt_render::sprite"
 tu = "core2/1E8F430.c"
 functions = ["func_800B7448"]
@@ -116,3 +87,13 @@ waits_for_step = ["a stub keyed by asset id (the original asks the cache for one
 where = "bt_render::sprite::print_queue (the draw of the queue)"
 wave = 3
 reason = "func_800B7448 draws every queued string: for each entry it prepares the render state (func_800B71F4), starts the entry (func_800B7174) and draws its characters (func_800B62CC, with func_800B60C0 for the inline icons, both ported and verified); the icon of each inline sprite is asked of the cache with the asset id the string holds, so one call asks for several ids, which the runner's one-answer-per-stub (I17) and the per-argument objects (I18) do not cover for ids that are not an input of the case. It is also waited for by func_800A73F4 (bt_render::gfx)."
+
+[[deferred]]
+module = "bt_audio::music"
+tu = "core2/1ED68A0.c"
+functions = ["func_800FCFB0", "func_800FD2A0", "func_800FDBB8", "func_800FDC58"]
+waits_for = ["func_800CBBE0", "func_800CBC00", "func_800CCEF4", "func_8008FE68"]
+waits_for_step = ["a decision on the theme's tables and their pointers (see the report, Q-1): D_80135A04 and D_80135A08 point into ROM tables of 12-byte entries that the functions assign and compare; and the traits for the player's position and the map zone queries (bt_game, wave 4)"]
+where = "the theme tables D_80123E84, D_80123F68, D_80123FC8, D_80124004 to D_80124124, D_8012419C, D_801241CC, D_801241D8 and D_80124224 (ROM content), the zone queries func_800CBBE0, func_800CBC00 and func_800CCEF4 (core2/1EA5180.c), the player's position (func_8008FE68), the distance helpers func_800EEAD4 and func_800EFFB4, and the map section query _gcmapsects_entrypoint_7"
+wave = 4
+reason = "The track variation (func_800FD2A0), the aux track start (func_800FCFB0), the retry of the entry (func_800FDBB8) and the theme's per-frame update (func_800FDC58) choose an entry of ROM tables by the zone, the section and the progress flags, and keep the chosen entry in two pointer globals (D_80135A04, D_80135A08; the port keeps the second as the address ThemeState::applied_entry, which func_800FE740 clears). The port needs a typed reference to a table entry (a table and an index) and the environment traits for the queries; both are decisions that the collision wave shares. The ambient sources they start (func_800FEDC4) and the overlay's tables are ported (bt_audio::music::ambient, bt_audio::music::level_theme)."

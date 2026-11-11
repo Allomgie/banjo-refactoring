@@ -19,11 +19,15 @@
 //!
 //! `func_800FF060` is `bt_core::math::motion::motion_profile_step`.
 //!
+//! The ambient sound sources (`func_800FEDC4`) are in [`super::ambient`] and
+//! the four functions that call the overlay of the level theme
+//! (`func_800FE740`, `func_800FE8BC`, `func_800FE8EC`, `func_800FF038`) are in
+//! [`super::level_theme`], with the overlay.
+//!
 //! Not ported yet (see the report): the per-frame update `func_800FDC58`, the
-//! track variation `func_800FD2A0`, the aux track `func_800FCFB0`, the retry
-//! of the entry `func_800FDBB8`, the
-//! ambient sound sources `func_800FEDC4` and the calls of the overlay
-//! (`func_800FE740`, `func_800FE8BC`, `func_800FE8EC`, `func_800FF038`).
+//! track variation `func_800FD2A0`, the aux track `func_800FCFB0` and the
+//! retry of the entry `func_800FDBB8`. They wait for a typed reference into
+//! the ROM's tables of track variations (Q-1).
 
 use bt_core::math::float::truncate_to_i32;
 
@@ -54,8 +58,13 @@ pub struct ThemeState {
     /// The volume the music is limited to while no duck holds (+0xA,
     /// `D_801359CA`).
     pub volume_limit: i16,
+    /// The low two bits of the level's table entry for the main track
+    /// (+0xC): bit 0 tells the change of the game's state which way to
+    /// restart the track (`bt_audio::music::level_theme`).
+    pub track_variant: i16,
     /// The byte `func_800FE844` sets and `func_800FE890` reads (+0xE,
-    /// `D_801359CE`).
+    /// `D_801359CE`). The level theme sets it to 1 when the next map plays
+    /// the track that is playing, so that the theme is left alone.
     pub byte_ce: u8,
     /// How many times the entry is tried again; `func_800FE89C` sets 1
     /// (+0xF, `D_801359CF`).
@@ -65,6 +74,10 @@ pub struct ThemeState {
     pub variant: u8,
     /// The map section the player was last in (+0x11, `D_801359D1`).
     pub section: i8,
+    /// A map change started (+0x12): set by the level theme when the game
+    /// changes the map, cleared when the theme is set up for a level. No
+    /// function reads it.
+    pub map_changed: bool,
     /// The theme's volume is set from outside (+0x13).
     pub volume_set: bool,
     /// The volume is applied to the tracks at the next update (+0x14).
@@ -78,11 +91,24 @@ pub struct ThemeState {
     pub suspended: bool,
     /// The entry is applied to the tracks again (+0x18, `D_801359D8`).
     pub reapply: bool,
+    /// A word the level theme clears when it sets the state up (+0x1C). No
+    /// function reads it.
+    pub cleared_word: i32,
+    /// How the track variation of the level is chosen: the second column of
+    /// the level theme's table of the maps, 0 for a map without an entry
+    /// (+0x20); the per-frame update of the theme switches on it.
+    pub variation_mode: i16,
     /// The entry of the theme table of the level for the main track (+0x22,
     /// `D_801359E2`).
     pub entry_index: i16,
     /// The volume the ducks left the tracks at last (+0x24, `D_801359E4`).
     pub last_duck_volume: i16,
+    /// The zone group the player was last found in, or -1 (+0x28,
+    /// `D_801359E8`; the cache words of the zone lookup).
+    pub zone_group: i32,
+    /// The zone volume that goes with [`ThemeState::zone_group`], or -1
+    /// (+0x2C, `D_801359EC`).
+    pub zone_volume: i32,
     /// The factor the volume of the third category is scaled by (+0x30,
     /// `D_801359F0`).
     pub duck_scale: f32,
@@ -113,6 +139,12 @@ pub struct ThemeState {
     /// The longest fade time of the ducks that were active when the ducks
     /// were last applied (`D_80135A0C`).
     pub duck_fade_time: f32,
+    /// The table entry the per-frame update last applied to the tracks, as
+    /// the address the original keeps (`D_80135A08`, a pointer into the
+    /// ROM's tables of variations), 0 for none. The per-frame update is
+    /// deferred until a decision on a typed reference to a table entry (Q-1
+    /// of the report); [`Music::init_level_theme`] clears it.
+    pub applied_entry: u32,
 }
 
 /// One entry of the theme's table of track variations: the channel mask and

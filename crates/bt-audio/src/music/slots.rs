@@ -759,7 +759,7 @@ impl Music {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use bt_assets::sound::PoolLimits;
 
     use super::*;
@@ -841,6 +841,12 @@ mod tests {
         fn progress_flag(&mut self, _: i32) -> i32 {
             0
         }
+        fn take_progress_flag(&mut self, _: i32) -> i32 {
+            0
+        }
+        fn current_map(&mut self) -> i32 {
+            0
+        }
         fn game_mode(&mut self) -> u8 {
             0
         }
@@ -851,7 +857,7 @@ mod tests {
     }
 
     /// A music in its start-up state, on an asset table with tracks up to 0x1EA0.
-    pub(super) fn started() -> Music {
+    pub(crate) fn started() -> Music {
         let (mut music, mut env) = start_up(0x1EA0);
         music.start_tracks(&mut env);
         music

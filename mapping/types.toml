@@ -12805,7 +12805,7 @@ globals = ["src/core2/1ED68A0.c:D_801359C0"]
 aliases_note = "D_801359C0 is one block seen through five views (a union): the state of the main track (FDC58State), the phase (G_FDC28), the reset (local_type), the ambient sound sources (AudioState) and a float. D_801359C8, D_801359CA, D_801359CE, D_801359CF, D_801359D1, D_801359D5 to D_801359D8, D_801359E2, D_801359E4 and D_801359F0 are fields of it, and D_80135A00 and D_80135A01 the two bytes at +0x40. The port covers the fields the 20 ported functions of core2/1ED68A0.c touch; the others are listed as they are ported."
 source = "decomp"
 confidence = "medium"
-summary = "The state of the level's music theme: the main track and its volume and tempo, the variant and retry counters of the entry that is applied, the ambient sound sources, and the flags the overlay co/themedll sets. The auxiliary tracks (D_80135A20 to D_80135A44) and the duck counters (D_80135A10) are fields of the Rust type too."
+summary = "The state of the level's music theme: the main track and its volume and tempo, the variant and retry counters of the entry that is applied, the ambient sound sources, and the flags the overlay co/themedll sets. The auxiliary tracks (D_80135A20 to D_80135A44), the duck counters (D_80135A10) and the table entry the per-frame update last applied (D_80135A08, applied_entry) are fields of the Rust type too."
 fields_note = "Only the fields of the ported functions are listed; the rest are as in the origin."
 
 [[type.field]]
@@ -12839,6 +12839,16 @@ confidence = "high"
 evidence = "core2/1ED68A0.c func_800FE7A8, func_800FE3EC; compared against the original in the runner"
 
 [[type.field]]
+offset = 0xC
+name = "track_variant"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the low two bits of the level's table entry for the main track; bit 0 tells the change of the game's state which way to restart the track"
+confidence = "medium"
+evidence = "overlays/co/themedll.c and core2/1ED68A0.c (the level theme); compared against the original in the runner"
+
+[[type.field]]
 offset = 0xE
 name = "byte_ce"
 c_name = "D_801359CE"
@@ -12867,6 +12877,16 @@ rust_type = "u8"
 meaning = "the variant the entry was last applied for; 0xFF forces a new application"
 confidence = "medium"
 evidence = "core2/1ED68A0.c func_800FE820, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "map_changed"
+c_name = "-"
+c_type = "u8"
+rust_type = "bool"
+meaning = "a map change started: set by the level theme when the game changes the map, cleared when the theme is set up; no function reads it"
+confidence = "medium"
+evidence = "overlays/co/themedll.c and core2/1ED68A0.c (the level theme); compared against the original in the runner"
 
 [[type.field]]
 offset = 0x13
@@ -12919,6 +12939,46 @@ confidence = "medium"
 evidence = "core2/1ED68A0.c func_800FDC28, func_800FE8AC, func_800FDC58; compared against the original in the runner"
 
 [[type.field]]
+offset = 0x1C
+name = "cleared_word"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "a word the level theme clears when it sets the state up; no function reads it"
+confidence = "medium"
+evidence = "overlays/co/themedll.c and core2/1ED68A0.c (the level theme); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "variation_mode"
+c_name = "value_20"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how the level's track variation is chosen: the second column of the level theme's table of maps, 0 for a map without an entry"
+confidence = "medium"
+evidence = "overlays/co/themedll.c and core2/1ED68A0.c (the level theme); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "zone_group"
+c_name = "value_28"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the zone group the player was last found in, or -1 (D_801359E8; cache of the zone lookup)"
+confidence = "medium"
+evidence = "overlays/co/themedll.c and core2/1ED68A0.c (the level theme); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2C
+name = "zone_volume"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the zone volume that goes with zone_group, or -1 (D_801359EC)"
+confidence = "medium"
+evidence = "overlays/co/themedll.c and core2/1ED68A0.c (the level theme); compared against the original in the runner"
+
+[[type.field]]
 offset = 0x30
 name = "duck_scale"
 c_name = "D_801359F0"
@@ -12937,7 +12997,6 @@ rust_type = "u8"
 meaning = "the phase of the level the theme is in; a change to 0 asks for the entry to be applied again"
 confidence = "medium"
 evidence = "core2/1ED68A0.c func_800FDC28, func_800FDBB8; compared against the original in the runner"
-
 [[type]]
 name = "ZoneState"
 module = "bt_audio::music::zone"
@@ -15676,3 +15735,140 @@ source = "mapping-evidence"
 confidence = "high"
 summary = "Rust type WeatherEffects. The globals of the weather dispatcher: the handles of the leaves and rain overlay instances, and the falling weather."
 fields_note = "D_801282B0 and D_801282B4 are adjacent words; func_800B7D14 clears both as an array of two."
+
+# bt_audio::music::level_theme and bt_audio::music::ambient (worker w3, wave 3 layer C,
+# audio-music-2). The overlay co/themedll declares one struct, ThemeEntry, for two tables
+# of different meaning (and ThemeEnt and ThemeOption as further views of the first); the
+# ambient sounds of core2/1ED68A0.c are the records of AudioRecord.
+#
+# ThemeState (bt_audio::music::theme) gained fields, which the entry of the earlier slice
+# does not list: track_variant (+0xC, s16), map_changed (+0x12, u8), cleared_word (+0x1C,
+# s32), variation_mode (+0x20, s16), zone_group (+0x28, s32), zone_volume (+0x2C, s32); and
+# applied_entry (D_80135A08, a u32 address). The coordinator adds them to that entry.
+
+[[type]]
+name = "ThemeMapEntry"
+module = "bt_audio::music::level_theme"
+kind = "struct"
+size = 0x6
+origin = ["src/overlays/co/themedll.c:ThemeEntry"]
+aliases = ["src/overlays/co/themedll.c:ThemeEnt", "src/overlays/co/themedll.c:ThemeOption"]
+globals = ["src/overlays/co/themedll.c:D_80800730_cothemedll"]
+aliases_note = "D_80800730_cothemedll is the table of 235 entries; D_80800732_cothemedll and D_80800734_cothemedll are the same table seen from its second and third halfword (linker symbols at +0x2 and +0x4). ThemeEnt and ThemeOption are views of the second halfword (and, for ThemeOption, of the entry after it) that the entry points cast the table to. ThemeEntry is also the declared type of the table of overrides (MapOverride)."
+source = "decomp"
+confidence = "high"
+summary = "The theme of a map: the map (0 ends the table), the track shifted left by 2 with the variant in the low two bits (-4 for no track), and the entry of the theme's table of track variations (core2/1ED68A0.c D_80123E84) the map uses. ROM content of the overlay."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the map; a negative value is a pseudo-map that only an override (MapOverride) produces"
+confidence = "high"
+evidence = "overlays/co/themedll.c func_80800000_cothemedll; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "track_word"
+c_name = "unk_2, track_flags"
+c_type = "s16"
+rust_type = "i16"
+meaning = "track << 2 | variant; -4 means no track"
+confidence = "high"
+evidence = "overlays/co/themedll.c cothemedll_entrypoint_0, _2, _3, _4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "variation_entry"
+c_name = "unk_4"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the entry of the theme's table of track variations that the map uses"
+confidence = "medium"
+evidence = "overlays/co/themedll.c cothemedll_entrypoint_1, core2/1ED68A0.c func_800FE740 (stored in ThemeState::entry_index)"
+
+[[type]]
+name = "MapOverride"
+module = "bt_audio::music::level_theme"
+kind = "struct"
+size = 0x6
+origin = []
+globals = ["src/overlays/co/themedll.c:D_80800D34_cothemedll"]
+aliases_note = "The decomp declares the table with the type ThemeEntry (the type of ThemeMapEntry), whose second and third halfword it calls unk_2 and unk_4; here they are the replacement map and the progress flag."
+source = "decomp"
+confidence = "high"
+summary = "A map that counts as another while a progress flag is set: the map (0 ends the table), the map or pseudo-map it counts as, and the flag. ROM content of the overlay."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the map the entry applies to"
+confidence = "high"
+evidence = "overlays/co/themedll.c func_80800000_cothemedll; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "replacement"
+c_name = "unk_2"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the map (or pseudo-map, -6 to -12) it counts as while the flag is set"
+confidence = "high"
+evidence = "overlays/co/themedll.c func_80800000_cothemedll; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "flag"
+c_name = "unk_4"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the progress flag (0x4EE to 0x4F3)"
+confidence = "high"
+evidence = "overlays/co/themedll.c func_80800000_cothemedll; compared against the original in the runner"
+
+[[type]]
+name = "AmbientSound"
+module = "bt_audio::music::ambient"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1ED68A0.c:AudioRecord"]
+globals = ["src/core2/1ED68A0.c:D_80123E64"]
+aliases_note = "D_80123E5E (a linker symbol at D_80123E50 + 0xE, declared s16[][4]) is the same table seen from the volume of record 0 with a stride of 8 bytes: D_80123E5E[n][0] is the volume of record n - 1."
+source = "decomp"
+confidence = "high"
+summary = "One ambient sound of the level theme: the sound of the sound effects, the volume it plays at before the theme's factor, and its pitch. Four records, ROM content."
+
+[[type.field]]
+offset = 0x0
+name = "sound"
+c_name = "field_0"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the sound number of bt_audio::sfx"
+confidence = "high"
+evidence = "core2/1ED68A0.c func_800FEDC4 (passed to func_800C301C); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "volume"
+c_name = "field_2"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume at factor 1"
+confidence = "high"
+evidence = "core2/1ED68A0.c func_800FEDC4 (passed to func_800C3058, times the factor); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "pitch"
+c_name = "field_4"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch"
+confidence = "high"
+evidence = "core2/1ED68A0.c func_800FEDC4 (passed to func_800C31DC); compared against the original in the runner"
