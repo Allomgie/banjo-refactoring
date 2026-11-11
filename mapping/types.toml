@@ -19562,3 +19562,93 @@ rust_type = "i16"
 meaning = "the number of normals in the stream, if the section has normals"
 confidence = "high"
 evidence = "overlays/db/anim.c dbanim_entrypoint_0, dbanim_entrypoint_1; compared against the original in the runner"
+
+# bt_render::model::geometry: the nodes of a model asset that the geometry commands walk, the
+# block of display lists of the model that their commands call, and the pair of cursors the
+# handlers write through (wave 3d, w6).
+
+[[type]]
+name = "ModelGeometryNode"
+module = "bt_render::model::geometry"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1EB5E70.c:SomeStruct"]
+globals = []
+aliases = ["src/core2/1EB5E70.c:GeoNode_800DC634", "src/core2/1EB5E70.c:GeoNode_800DC740", "src/core2/1EB5E70.c:GeoNode_800DC84C", "src/core2/1EB5E70.c:GeoCmd2", "src/core2/1EB5E70.c:GeoCmd5", "src/core2/1EB5E70.c:GeoNode_800DD214", "src/core2/1EB5E70.c:GeoCmdC", "src/core2/1EB5E70.c:GeoCmdX", "src/core2/1EB5E70.c:GeoNode_800DDC28", "src/core2/1EB5E70.c:GeoCmdE", "src/core2/1EB5E70.c:GeoCmdB", "src/core2/1EB5E70.c:GeoCmdY"]
+aliases_note = "The decomp defines one struct per handler for the body of a node; they all begin with the two words of the header. The bodies differ by command (the module doc of bt_render::model::geometry gives the offsets each handler reads)."
+source = "decomp"
+confidence = "high"
+summary = "The header of a node of a model asset's geometry tree: the command number that chooses the handler, and the byte offset of the next node of the chain (0 for the last). The port reads nodes as bytes of the model asset through ModelMemory and a ModelAddress; the header is read by NodeWalker::walk, the body by the handler of the command. Compared against the original in the runner."
+fields_note = "Command numbers are 0 to 24 (GeometryCommand); the body follows at +8."
+
+[[type.field]]
+offset = 0x0
+name = "command"
+c_name = "unk0"
+c_type = "s32"
+rust_type = "GeometryCommand"
+meaning = "the number of the command; the index into the draw's table of handlers"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DE2A4 (the handler is the entry of the draw's table at the node's first word), the three handler tables D_8012306C, D_801230D0 and D_80123134 (25 entries each)"
+
+[[type.field]]
+offset = 0x4
+name = "next_offset"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the byte offset from this node to the next node of the chain; 0 ends the chain"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DE2A4"
+
+[[type]]
+name = "ModelDisplayListBlock"
+module = "bt_render::model::geometry"
+kind = "struct"
+origin = ["src/core2/1EB5E70.c:GfxList"]
+globals = []
+source = "decomp"
+confidence = "medium"
+summary = "The block of display lists of a model asset (the context pointer at +0x18 of the render context): two words, then the commands of all the model's display lists one after the other. The geometry commands call a list by its index, the block address plus 8 plus 8 times the index. The port holds the block as a ModelAddress and a command's address as Address::ModelData."
+fields_note = "The size is the model asset's, not fixed. The two leading words are not read by the geometry commands."
+
+[[type.field]]
+offset = 0x8
+name = "commands"
+c_name = "list"
+c_type = "Gfx2[]"
+rust_type = "Address::ModelData"
+meaning = "the display-list commands of the model, 8 bytes each; a node names a list by the index of its first command"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DD024, func_800DD1C0, func_800DD07C, func_800DD65C, func_800DD728 (block + 8 + 8 * index, through osVirtualToPhysical)"
+
+[[type]]
+name = "ModelRenderBuffers"
+module = "bt_render::model::geometry"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1EB5E70.c:RenderBuffers"]
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "The pair of cursors the model renderer writes through: the display list and the pool of fixed-point matrices of the frame. The geometry handlers take it as their first argument (as a pointer or as an integer). In the port the list cursor is the DisplayList of the NodeWalker and the matrix cursor its MatrixPool."
+
+[[type.field]]
+offset = 0x0
+name = "list_cursor"
+c_name = "gfx"
+c_type = "Gfx2 *"
+rust_type = "&mut DisplayList"
+meaning = "the next command of the display list; each command moves it on by 8 bytes"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DC634, func_800DD024, func_800DD07C (the cursor word moves on by 8)"
+
+[[type.field]]
+offset = 0x4
+name = "matrix_cursor"
+c_name = "mtx"
+c_type = "FixedMatrixWords *"
+rust_type = "MatrixPool"
+meaning = "where the next fixed-point matrix goes; mlMtxApply writes there and the handler moves it on by 0x40 bytes"
+confidence = "high"
+evidence = "core2/1EB5E70.c func_800DC634 (mlMtxApply at the matrix cursor, then the cursor moves on by 0x40), func_800DD07C"

@@ -135,3 +135,146 @@ were caught at the first run. Three survived:
   specification (mode 4 of the table started equal to mode 0; the pose container word was never 0). Closed:
   specials for the mode-4 words and for `D_8012C840`; both are caught now.
 - *the selector index check allows 60*: equivalent (index 60 still panics on the 60-element array).
+
+## Part 2: the geometry handlers and the draw entry
+
+Decomp `dd255b2`. Worker w6, wave 3d. Module `bt_render::model::geometry`
+(`crates/bt-render/src/model/geometry.rs`), specifications
+`verification/specs/bt_render/model/geometry.toml` (the draw has bone matrices) and
+`geometry_no_bones.toml` (it has none), adapter `render_model_geometry` in the runner.
+
+### Status
+
+| TU | Functions | Ported | Deferred | Module |
+|---|---|---|---|---|
+| `core2/1EB5E70.c`, `func_800DC580` to `func_800DE2A4` | 36 | 36 (35 Rust items) | 0 | `model::geometry` |
+| `core2/1EB5E70.c`, `func_800DE448`, `func_800DE498`, `func_800DF944` | 3 | 0 | 3 (the draw entry and its two callers) | |
+
+The 36 functions are 2 helpers (`scaled_point`, `scaled_and_moved_point`), the 33 handlers of the 25
+commands in the three tables and the walker. The two empty handlers (`func_800DC61C`, `func_800DC628`) are
+one Rust item (`NodeWalker::skip_node`); every other original has an item of its own. The draw entry stays
+deferred (`mapping/deferred.toml`, entry updated in the fragment): it needs the lighting callbacks of
+`core2/1EE7960.c` (worker w8, at the same time), the commands `gSPLookAtX` and `gSPLookAtY`, and a decision on
+the callbacks held as function pointers. What it hands to the walker is `GeometryView`.
+
+### Design decisions a reviewer should check
+
+- **One walker struct.** `NodeWalker` holds what the handlers share for one run: the draw's settings
+  (`DrawSettings`: the render context, the table, the selectors, the level selector, the point buffer, the
+  zone state), the `GeometryView` the draw entry sets up, the matrix stack, the display list, the matrix pool
+  and the environment. A handler is a method; the oracle calls each directly, as the original's table does.
+- **The three tables are a `match`** on the table and the command (`NodeWalker::dispatch`,
+  `GeometryCommand`). The contents of `D_8012306C`, `D_801230D0` and `D_80123134` were read from the data
+  file of the decomp and are written as code, which the oracle verifies: each of the 25 commands runs as the
+  first node of a chain in all three tables (25 entries of `func_800DE2A4`). This is the previous porter's
+  design (see "What is deferred" above); the author should confirm that the dispatch counts as logic and
+  not as ROM data (R-1.10).
+- **Triplicates are three methods** with a private helper that places the points (`Placement`): the copies
+  differ in the operation that places a point (the matrix stack, the scale, the scale and the position) and
+  the level-of-detail and sort nodes of the first table have a branch the others lack (the level selector,
+  the bone flag), so one method with a parameter would hide a branch that only one copy has.
+- **The environment** (`GeometryEnvironment`) is eight methods: the bone matrix (`func_800ADE2C`), the point
+  store (`func_800DC028`), the two visibility tests of the camera (`func_800E3E8C`, `func_800E3D0C`), the two
+  overlay entries of the zone node (`_dbzone_entrypoint_0`, `_glzone_entrypoint_3`), the sphere-map pass of
+  the lighting callbacks (`func_8010F070`) and the render callback `D_8012CEC4`. `ModelMemory` reads the
+  nodes. The oracle runs the bone matrix, the vector library, the matrix stack, `mlMtxApply` and
+  `osVirtualToPhysical` for real and the rest as stubs.
+- **The matrix cursor** of `RenderBuffers` is the frame's `MatrixPool` (`write_stack_top` is `mlMtxApply`); the
+  original advances the cursor by 0x40 after the commands, the pool at the write; nothing writes into the
+  pool in between (the callbacks get no buffers).
+- **A command that pushes writes `0xDA380002`**, which is `Command::Matrix` with `Load` and the push flag
+  (F3DEX2 xors the push flag into the word). The first version of the port had the flag off; the oracle
+  found it at the first run.
+
+### Foundation additions
+
+- `gfx/address.rs`: `Address::ModelData { word }` (a place in the model being drawn, by the pointer word of
+  the original; arm `CaseAddresses::model_data` in `port_tests/src/display_list.rs`, by default the word as a
+  token), `Address::StaticAt { data, offset }` (an offset into a table of the build; arm in `operand`), and
+  `StaticData::ModelModeListsFlag2`, `ModelModeListsFlag128`, `ModelModeListsFlag256` (`D_80122DF0`,
+  `D_80122EB0`, `D_80122F70`, with `static_symbol` arms). No change to `display_list.rs`, `modes.rs`,
+  `combine.rs`, `gbi.rs` or the existing variants.
+
+### Findings
+
+- **[E]** The nodes are bytes of the model asset read through `ModelMemory` at the offsets of the decomp's
+  per-handler structs; the pointer arithmetic of the original (`node + offset`) is `ModelAddress::offset`.
+- **[E]** The two empty handlers are one function; the three copies of a handler are three methods (above).
+- **[E]** The handlers' intermediate vectors and the facing value (`D_8012CEC8`, `D_8012CED0` to `D_8012CF80`)
+  are locals. A search of the decomp finds no reader of any of them outside the TU, and in the TU each is
+  written before it is read \[A\]; the specification does not make them state words.
+- **[A]** The draw entry sets the display-list block, the bone matrices, the table of mode lists and the
+  point buffer before the walker starts; a node that needs one of them panics where the original reads
+  through a NULL pointer.
+- **[A]** The render callback `D_8012CEC4` is 0 in every case of the specifications: the runner cannot call a
+  function pointer that a case global holds. The paths that call it (`func_800DD65C`, `func_800DD728`,
+  `func_800DD998`, `func_800DE0D8`, `func_800DE1C4`) are implemented from the original and covered by the
+  unit tests only. `func_800DE0D8` does nothing without the callback, so its entry compares that it does
+  nothing.
+- **[A]** The sphere-map pass `func_8010F070` is a stub whose out-parameter is the value the handler passes by
+  pointer (`*offset += count` in the original); the entries compare the arguments (the matrix as a reference
+  into the stack, the value before the call, the count) and the order of the calls. Its effect on the model's
+  vertices is the lighting unit's (worker w8).
+- **[A]** The overlay entries of the zone node (`_dbzone_entrypoint_0`, `_glzone_entrypoint_3`) are stubs of
+  the resident loader functions, not the overlay's code: the entries compare the arguments (the zone list
+  pointer, the pointer to the node's zone numbers, the count) and the order. The overlay code itself belongs
+  to the zone unit.
+- **[G, latent]** Rows in the DEVIATIONS fragment: a command number beyond the table, a selector index
+  outside 60, a mode node without a table of mode lists, a bone matrix without bone matrices, a node that
+  runs itself (offset 0).
+- **[D]** Rows in the DECOMP_NOTES fragment: `func_800DE2A4` called with a third argument, the 64-bit casts
+  and the mask, the two empty functions, the type of `D_8012C820`.
+- **[Q]** Whether a model asset holds the commands that a scaled table skips (2, 5, 18, 21 to 24 in tables 2
+  and 3, and the zone node in table 3): the node is skipped as in the original. Open question in the mapping.
+- **[Q]** Which commands the models of the game use. The handlers are called through the tables only, so the
+  decomp's caller column is empty for all of them; whether the commands 4, 9, 11, 19 and 20 (no handler in
+  any table) occur in a model is not known.
+- **[A]** `D_8012C94C` (the position pointer of the render context) is read as the three floats at the
+  pointer; the port holds them as a value (`RenderContext::position`), taken when the draw starts. A handler
+  cannot change the vector the pointer names.
+- **[B-10]** `func_800DC580` and `func_800DC5BC` (the helpers) differ from the console with a point component
+  just above the smallest normal float: DEVIATIONS section 5 fragment (unreachable). The other entries pass
+  with the B-10 values on (they apply to the inputs of a function, and the handlers' floats are state and node
+  fields).
+
+### Functions without a caller (decomp `dd255b2`)
+
+None of the 36 has a direct caller: the walker and the draw entry reach them through the tables. They are not
+"no caller" in the sense of the guide; their documents do not say so.
+
+### Mutation check
+
+238 mutations of `geometry.rs` (one line each: every comparison and its boundary, the boolean and the
+logical operators, the matrix command's flags, the offsets of the node fields (+2), the arithmetic of the
+placement, and the deletion of every statement that calls the stack, the list, the pool or the walker) were
+run against all entries of the three specifications. A mutant is caught if the oracle test fails, or if the
+test hangs or crashes (12 of them: an endless walk or a read outside a node's object). The list was cut to one
+mutant per line, and the second and third batch took every other mutant of the lines from the walker on (the
+first 18 mutants of the lines before it are the first batch); the oracle takes seconds, the rebuild of the
+runner about 30.
+
+| Batch | Mutants | Caught | Survived |
+|---|---|---|---|
+| lines of the placement helpers, the matrix commands and the walker | 18 | 18 | 0 |
+| the handlers, even mutants | 110 | 104 | 6 |
+| the handlers, odd mutants | 110 | 104 | 6 |
+
+The 12 survivors, and how each was closed:
+
+- *The paths with the render callback* (8 mutants: the argument tests and the pop of `bone_callbacks`,
+  `matrix_callbacks` and the per-list callbacks, the value read by `bone_callbacks`): not reachable by the
+  oracle, because `D_8012CEC4` is 0 in every case (assumption above). Closed by four unit tests of the module
+  (`a_call_with_callbacks_...`, `the_bone_callbacks_...`, `the_matrix_callbacks_...`,
+  `several_lists_with_callbacks_...`); every one of the eight is caught by them.
+- *`<` against `<=` and `<=` against `<` in the distance test of the level-of-detail node* (2 mutants): a
+  gap of the specification (random floats are never equal). Closed by `geometry_edges.toml`: the camera at
+  (3, 0, 0), the node's point at the origin, and a minimum or a maximum of 3; both mutants are caught now.
+- *`facing < 0.0` against `<= 0.0` in the sort node* (1 mutant): a gap, for the same reason, and also because
+  the first test returns before the second is reached when the second child exists. Closed by the same file
+  (two equal points, a facing of -0, and no second child); caught now.
+- *`selector > 0` against `>= 0` in the select node* (1 mutant): equivalent, because a selector of 0 has
+  returned before.
+
+A gap in the first run that the mutation list could not show: the child offset of the bone node is a byte
+(`u8`), and every offset of the specification was below 128. The offset 128 is a special value of the field
+now, and the mutant that reads the byte as signed is caught (checked after the change).

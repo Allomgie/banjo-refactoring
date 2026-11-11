@@ -4,8 +4,8 @@
 //! Ported from `core2/1EB5E70.c` (decomp `dd255b2`): the setters and getters
 //! of the renderer's globals, the reset that clears them after every draw
 //! (`func_800DE318`), and the accessors that the draw callbacks use to read
-//! the render context. The draw entry and the geometry commands of the same
-//! TU are the draw entry and the geometry commands (not ported yet).
+//! the render context. The geometry commands of the same TU are
+//! [`super::geometry`]; its draw entry is not ported yet.
 //!
 //! # What the original does
 //!

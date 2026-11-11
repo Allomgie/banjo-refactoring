@@ -16,8 +16,10 @@
 //! - [`reflection`]: the reflection look-at of `core1/1E2B7B0.c`.
 //! - [`settings`]: the per-draw settings, their setters and getters, the reset
 //!   and the render-context accessors of the model renderer of
-//!   `core2/1EB5E70.c`. Its geometry-command interpreter and draw entry are
-//!   not ported yet (`mapping/deferred.toml`).
+//!   `core2/1EB5E70.c`. Its draw entry is not ported yet
+//!   (`mapping/deferred.toml`).
+//! - [`geometry`]: the geometry commands of a model's nodes and the node
+//!   walker of `core2/1EB5E70.c`.
 //! - [`actor_lighting`]: the actor model lighting setup of `core2/1EE0310.c`.
 //!
 //! Each submodule lists its functions, the globals that became fields and its
@@ -124,6 +126,7 @@ pub mod anim_textures;
 pub mod bone_matrices;
 pub mod bone_overrides;
 pub mod bone_pose;
+pub mod geometry;
 pub mod mesh_groups;
 pub mod mesh_kernels;
 pub mod morph;

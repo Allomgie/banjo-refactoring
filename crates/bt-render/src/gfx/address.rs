@@ -67,6 +67,24 @@ pub enum Address {
         /// the sum may lie before the asset (it wraps like the address).
         offset: i32,
     },
+    /// A place in the data of the model being drawn (its display-list
+    /// block): the original points into the model's block in the heap. The
+    /// word is the original's pointer, the model-memory address of
+    /// `bt_render::model::settings::ModelAddress`; the platform that owns
+    /// the model data gives it its meaning.
+    ModelData {
+        /// The original's pointer word.
+        word: u32,
+    },
+    /// A place at a byte offset into initialised data of the build (a
+    /// table of display lists), where [`Address::Static`] names the start
+    /// only.
+    StaticAt {
+        /// The data.
+        data: StaticData,
+        /// The offset from the data's start in bytes.
+        offset: u32,
+    },
 }
 
 /// The platform's name for a loaded asset, in the original the asset's id
@@ -191,6 +209,19 @@ pub enum StaticData {
     /// rectangle (`core2/1E93280.c`).
     #[doc(alias = "D_8011A6E0")]
     TintSetup,
+    /// The table of display lists the model renderer's mode node
+    /// (`func_800DCEC8`) calls into for a model with geometry flag 2
+    /// (`core2/1EB5E70.c`).
+    #[doc(alias = "D_80122DF0")]
+    ModelModeListsFlag2,
+    /// The table of display lists of the mode node for a model with
+    /// geometry flag 128.
+    #[doc(alias = "D_80122EB0")]
+    ModelModeListsFlag128,
+    /// The table of display lists of the mode node for a model with
+    /// geometry flag 256.
+    #[doc(alias = "D_80122F70")]
+    ModelModeListsFlag256,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

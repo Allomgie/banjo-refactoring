@@ -1,0 +1,1901 @@
+# Harness specification for bt_render::model::geometry (docs/VERIFICATION.md §4): the geometry
+# commands of a model's nodes and the node walker of core2/1EB5E70.c (func_800DC580 to
+# func_800DE2A4, 36 functions; the draw entry func_800DE448, func_800DE498 and func_800DF944 is
+# deferred). The draw has bone matrices (the pose container is an object of the case).
+#
+# The nodes are objects of the case: a struct with the node's command (fixed per layout: NodeN is
+# the node of command N for the handler's own entry, ChainN the same followed by a leaf, for the
+# walker), the offset of the next node, the body with the fields the handler reads, and three
+# leaf nodes at +0x60, +0x70 and +0x80: calls of display lists with the indices 1 to 8, 9 to 16
+# and 17 to 24, so that the output shows which child ran and in which order. The child offsets
+# of a body are fixed to a leaf (or 0 for none), so that no walk leaves the object; the ranges of
+# the other fields keep the matrices inside what the fixed-point conversion holds (a trap of
+# the conversion would end the call in the middle of a handler).
+#
+# State: every global the handlers read or write. The scratch vectors and the facing values of
+# the handlers (D_8012CEC8, D_8012CED0 to D_8012CF80) are not state words: nothing reads them
+# before a handler writes them [A] (module doc of bt_render::model::geometry). D_8012CEC4 (the
+# render callback) is fixed to 0: the runner cannot call a function pointer a case global
+# holds, so the paths with the callback are not compared; the unit tests of the module cover
+# them. The overlay entries of the zone node (_dbzone_entrypoint_0, _glzone_entrypoint_3), the
+# lighting pass (func_8010F070), the camera's visibility tests (func_800E3E8C, func_800E3D0C) and
+# the point buffer (func_800DC028) are stubs. The bone matrix (func_800ADE2C), the vector
+# library, the matrix stack and osVirtualToPhysical run for real.
+
+module = "bt_render::model::geometry"
+tu = "core2/1EB5E70.c"
+verification = "command_list"
+callees = "tu"
+cases = 300
+
+
+[[state]]
+name = "context"
+global = "D_8012C948"
+layout = "Context"
+
+[[state]]
+name = "view"
+global = "D_8012CE58"
+layout = "View"
+
+[[state]]
+name = "render_callback"
+global = "D_8012CEC4"
+type = "u32"
+range = [0.0, 0.0]
+
+[[state]]
+name = "mode_lists"
+global = "D_8012C820"
+type = "u32"
+range = [2148675056.0, 2148675056.0]
+special = [2148675248, 2148675440]
+
+[[state]]
+name = "point_buffer"
+global = "D_8012C844"
+type = "u32"
+special = [0, 1]
+
+[[state]]
+name = "zone_state"
+global = "D_8012C848"
+type = "i32"
+special = [0, 1]
+
+[[state]]
+name = "part_selectors"
+global = "D_8012C850"
+layout = "Selectors"
+
+[[state]]
+name = "lod"
+global = "D_8012CA38"
+layout = "Lod"
+
+[[state]]
+name = "geometry_table"
+global = "D_8012CF8C"
+type = "u32"
+range = [2148675692.0, 2148675692.0]
+special = [2148675792, 2148675892]
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+# The pointer to the top of the stack: the matrix at index 2, 16 or 29 (D_8007B4F0 is at
+# 0x8007B4F0 in the US build). A handler pushes at most one matrix, the child nodes none.
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988848.0, 2147988848.0]
+special = [2147989744, 2147990576]
+
+# The render context D_8012C948: the scale, and the pointers the handlers read through: the
+# position, the model's display-list block, the bone matrices (an object) and the zone list.
+[[layout]]
+name = "Context"
+size = 0x3C
+fields = [
+  { offset = 0x00, type = "f32", name = "scale", range = [0.1, 2.0], special = [1.0] },
+  { offset = 0x04, type = "ptr", name = "position", points_to = "Vec3F" },
+  { offset = 0x18, type = "ptr", name = "gfx_block", points_to = "Block" },
+  { offset = 0x20, type = "ptr", name = "bone_matrices", points_to = "Pose" },
+  { offset = 0x28, type = "ptr", name = "zone_block", points_to = "Block" },
+]
+
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "xyz", range = [-100.0, 100.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Block"
+size = 0x100
+fields = [
+  { offset = 0x00, type = "u8", name = "first_byte" },
+]
+
+# The pose container: the base matrix at +0x10 and four bone matrices from +0x50.
+[[layout]]
+name = "Pose"
+size = 0x150
+fields = [
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x50, type = "f32[64]", name = "bones", range = [-2.0, 2.0], special = [0.0, 1.0] },
+]
+
+# D_8012CE58 to D_8012CEB4: the model matrix, the camera's position and angles.
+[[layout]]
+name = "View"
+size = 0x5C
+fields = [
+  { offset = 0x00, type = "f32[16]", name = "model_matrix", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x40, type = "f32[3]", name = "camera_position", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x50, type = "f32", name = "camera_pitch", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x54, type = "f32", name = "camera_yaw", range = [-360.0, 360.0], special = [0.0, 90.0] },
+]
+
+[[layout]]
+name = "Selectors"
+size = 0xF0
+fields = [
+  { offset = 0x00, type = "i32[60]", name = "selectors", range = [-9.0, 5.0] },
+]
+
+[[layout]]
+name = "Lod"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "i16", name = "level", range = [0.0, 3.0], special = [0, 2] },
+  { offset = 0x02, type = "i16", name = "counter", range = [0.0, 3.0] },
+]
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0x00, type = "f32[16]", name = "elements", range = [-2.0, 2.0], special = [0.0, 1.0] },
+]
+
+# RenderBuffers: the display-list cursor and the matrix cursor.
+[[layout]]
+name = "Buffers"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "display_list", name = "gfx", size = 0x400 },
+  { offset = 0x04, type = "cursor", name = "mtx", size = 0x400 },
+]
+
+[[layout]]
+name = "Node0"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [0.0, 0.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x0A, type = "i16", name = "keep_pitch", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0C, type = "f32[3]", name = "center", range = [-100.0, 100.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain0"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [0.0, 0.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x0A, type = "i16", name = "keep_pitch", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0C, type = "f32[3]", name = "center", range = [-100.0, 100.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node1"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [1.0, 1.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "f32[3]", name = "first_point", range = [-100.0, 100.0] },
+  { offset = 0x14, type = "f32[3]", name = "second_point", range = [-100.0, 100.0] },
+  { offset = 0x20, type = "i8", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x21, type = "u8", name = "flags", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x22, type = "i16", name = "offset_a", range = [96.0, 96.0], special = [0] },
+  { offset = 0x24, type = "i32", name = "offset_b", range = [112.0, 112.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain1"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [1.0, 1.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "f32[3]", name = "first_point", range = [-100.0, 100.0] },
+  { offset = 0x14, type = "f32[3]", name = "second_point", range = [-100.0, 100.0] },
+  { offset = 0x20, type = "i8", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x21, type = "u8", name = "flags", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x22, type = "i16", name = "offset_a", range = [96.0, 96.0], special = [0] },
+  { offset = 0x24, type = "i32", name = "offset_b", range = [112.0, 112.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node2"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [2.0, 2.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "u8", name = "child_offset", range = [96.0, 96.0], special = [0, 112, 128] },
+  { offset = 0x09, type = "i8", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain2"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [2.0, 2.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "u8", name = "child_offset", range = [96.0, 96.0], special = [0, 112, 128] },
+  { offset = 0x09, type = "i8", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node3"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [3.0, 3.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "index", range = [0.0, 20.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain3"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [3.0, 3.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "index", range = [0.0, 20.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node4"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [4.0, 4.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain4"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [4.0, 4.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node5"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [5.0, 5.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain5"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [5.0, 5.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node6"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [6.0, 6.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i32", name = "target", range = [96.0, 96.0], special = [112, 128] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain6"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [6.0, 6.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i32", name = "target", range = [96.0, 96.0], special = [112, 128] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node7"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [7.0, 7.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x0A, type = "i16", name = "index", range = [0.0, 20.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain7"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [7.0, 7.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x0A, type = "i16", name = "index", range = [0.0, 20.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node8"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [8.0, 8.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "f32", name = "maximum", range = [300.0, 2000.0] },
+  { offset = 0x0C, type = "f32", name = "minimum", range = [0.0, 600.0] },
+  { offset = 0x10, type = "f32[3]", name = "point", range = [-100.0, 100.0] },
+  { offset = 0x1C, type = "i32", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain8"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [8.0, 8.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "f32", name = "maximum", range = [300.0, 2000.0] },
+  { offset = 0x0C, type = "f32", name = "minimum", range = [0.0, 600.0] },
+  { offset = 0x10, type = "f32[3]", name = "point", range = [-100.0, 100.0] },
+  { offset = 0x1C, type = "i32", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node9"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [9.0, 9.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain9"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [9.0, 9.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node10"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [10.0, 10.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "index", range = [0.0, 22.0] },
+  { offset = 0x0A, type = "i16", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x0C, type = "f32[3]", name = "point", range = [-100.0, 100.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain10"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [10.0, 10.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "index", range = [0.0, 22.0] },
+  { offset = 0x0A, type = "i16", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x0C, type = "f32[3]", name = "point", range = [-100.0, 100.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node11"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [11.0, 11.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain11"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [11.0, 11.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node12"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [12.0, 12.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "count", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x0A, type = "i16", name = "selector", range = [0.0, 5.0], special = [0, 1, 2, 3] },
+  { offset = 0x0C, type = "i32", name = "offset_0", range = [96.0, 96.0], special = [112, 128] },
+  { offset = 0x10, type = "i32", name = "offset_1", range = [112.0, 112.0], special = [96, 128] },
+  { offset = 0x14, type = "i32", name = "offset_2", range = [128.0, 128.0], special = [96, 112] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain12"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [12.0, 12.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "count", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x0A, type = "i16", name = "selector", range = [0.0, 5.0], special = [0, 1, 2, 3] },
+  { offset = 0x0C, type = "i32", name = "offset_0", range = [96.0, 96.0], special = [112, 128] },
+  { offset = 0x10, type = "i32", name = "offset_1", range = [112.0, 112.0], special = [96, 128] },
+  { offset = 0x14, type = "i32", name = "offset_2", range = [128.0, 128.0], special = [96, 112] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node13"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [13.0, 13.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16[3]", name = "min", range = [-100.0, 100.0] },
+  { offset = 0x0E, type = "i16[3]", name = "max", range = [-100.0, 100.0] },
+  { offset = 0x14, type = "i16", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain13"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [13.0, 13.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16[3]", name = "min", range = [-100.0, 100.0] },
+  { offset = 0x0E, type = "i16[3]", name = "max", range = [-100.0, 100.0] },
+  { offset = 0x14, type = "i16", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node14"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [14.0, 14.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16[3]", name = "center", range = [-100.0, 100.0] },
+  { offset = 0x0E, type = "i16", name = "radius", range = [0.0, 100.0] },
+  { offset = 0x10, type = "i16", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain14"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [14.0, 14.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16[3]", name = "center", range = [-100.0, 100.0] },
+  { offset = 0x0E, type = "i16", name = "radius", range = [0.0, 100.0] },
+  { offset = 0x10, type = "i16", name = "child", range = [96.0, 96.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "bone", range = [-1.0, 2.0], special = [-1, 0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node15"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [15.0, 15.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "child", range = [96.0, 96.0] },
+  { offset = 0x0A, type = "u8", name = "count", range = [0.0, 3.0] },
+  { offset = 0x0B, type = "u8", name = "flags", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x0C, type = "u8", name = "zone", range = [0.0, 5.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain15"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [15.0, 15.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "child", range = [96.0, 96.0] },
+  { offset = 0x0A, type = "u8", name = "count", range = [0.0, 3.0] },
+  { offset = 0x0B, type = "u8", name = "flags", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x0C, type = "u8", name = "zone", range = [0.0, 5.0], special = [0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node16"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [16.0, 16.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i32", name = "mode", range = [1.0, 2.0], special = [0, 1, 2, 3, -1] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain16"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [16.0, 16.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i32", name = "mode", range = [1.0, 2.0], special = [0, 1, 2, 3, -1] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node17"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [17.0, 17.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "index", range = [0.0, 20.0] },
+  { offset = 0x0A, type = "i16", name = "value", range = [-100.0, 100.0] },
+  { offset = 0x0C, type = "i16", name = "argument", range = [1.0, 20.0] },
+  { offset = 0x0E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain17"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [17.0, 17.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "index", range = [0.0, 20.0] },
+  { offset = 0x0A, type = "i16", name = "value", range = [-100.0, 100.0] },
+  { offset = 0x0C, type = "i16", name = "argument", range = [1.0, 20.0] },
+  { offset = 0x0E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node18"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [18.0, 18.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[6]", name = "previous_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x20, type = "i16[6]", name = "top_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x2C, type = "i16", name = "value", range = [-50.0, 50.0] },
+  { offset = 0x2E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain18"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [18.0, 18.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[6]", name = "previous_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x20, type = "i16[6]", name = "top_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x2C, type = "i16", name = "value", range = [-50.0, 50.0] },
+  { offset = 0x2E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node19"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [19.0, 19.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain19"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [19.0, 19.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node20"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [20.0, 20.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain20"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [20.0, 20.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node21"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [21.0, 21.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "count", range = [0.0, 3.0] },
+  { offset = 0x0A, type = "i16", name = "value", range = [0.0, 100.0] },
+  { offset = 0x0C, type = "i16[8]", name = "entries", range = [0.0, 2.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain21"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [21.0, 21.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "count", range = [0.0, 3.0] },
+  { offset = 0x0A, type = "i16", name = "value", range = [0.0, 100.0] },
+  { offset = 0x0C, type = "i16[8]", name = "entries", range = [0.0, 2.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node22"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [22.0, 22.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain22"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [22.0, 22.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node23"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [23.0, 23.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16", name = "value", range = [-100.0, 100.0] },
+  { offset = 0x0A, type = "i16", name = "top_argument", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x0C, type = "i16", name = "previous_argument", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x0E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain23"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [23.0, 23.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16", name = "value", range = [-100.0, 100.0] },
+  { offset = 0x0A, type = "i16", name = "top_argument", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x0C, type = "i16", name = "previous_argument", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x0E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Node24"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [24.0, 24.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [0.0, 0.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[6]", name = "previous_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x20, type = "i16[6]", name = "top_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x2C, type = "i16", name = "value", range = [-50.0, 50.0] },
+  { offset = 0x2E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[layout]]
+name = "Chain24"
+size = 0x90
+fields = [
+  { offset = 0x00, type = "i32", name = "command", range = [24.0, 24.0] },
+  { offset = 0x04, type = "i32", name = "next", range = [128.0, 128.0] },
+  { offset = 0x08, type = "i16[5]", name = "indices", range = [0.0, 6.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "end", range = [0.0, 0.0] },
+  { offset = 0x14, type = "i16[6]", name = "previous_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x20, type = "i16[6]", name = "top_arguments", range = [0.0, 20.0], special = [0, 3] },
+  { offset = 0x2C, type = "i16", name = "value", range = [-50.0, 50.0] },
+  { offset = 0x2E, type = "i16", name = "flags", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x60, type = "i32", name = "leaf_a_command", range = [3.0, 3.0] },
+  { offset = 0x64, type = "i32", name = "leaf_a_next", range = [0.0, 0.0] },
+  { offset = 0x68, type = "i16", name = "leaf_a_index", range = [1.0, 8.0] },
+  { offset = 0x70, type = "i32", name = "leaf_b_command", range = [3.0, 3.0] },
+  { offset = 0x74, type = "i32", name = "leaf_b_next", range = [0.0, 0.0] },
+  { offset = 0x78, type = "i16", name = "leaf_b_index", range = [9.0, 16.0] },
+  { offset = 0x80, type = "i32", name = "leaf_c_command", range = [3.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "leaf_c_next", range = [0.0, 0.0] },
+  { offset = 0x88, type = "i16", name = "leaf_c_index", range = [17.0, 24.0] },
+]
+
+[[function]]
+original = "func_800DC580"
+rust = "scaled_point"
+allow = []
+b10 = "the product of a point and the scale: with the point just above the smallest normal float the product is subnormal, which the console flushes to zero and the PC keeps; the points are coordinates of a model asset (a number that small is not authored), so the case is unreachable (DEVIATIONS section 5)"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "src", type = "f32[3]", range = [-100.0, 100.0] },
+]
+notes = "The point scaled by the context's scale."
+
+[[function]]
+original = "func_800DC5BC"
+rust = "scaled_and_moved_point"
+allow = []
+b10 = "the product of a point and the scale: with the point just above the smallest normal float the product is subnormal, which the console flushes to zero and the PC keeps; the points are coordinates of a model asset (a number that small is not authored), so the case is unreachable (DEVIATIONS section 5)"
+inputs = [
+  { name = "dst", type = "f32[3]", range = [-1000.0, 1000.0] },
+  { name = "src", type = "f32[3]", range = [-100.0, 100.0] },
+]
+notes = "The point scaled by the context's scale and moved by its position."
+
+[[function]]
+original = "func_800DC61C"
+rust = "NodeWalker::skip_node"
+allow = []
+inputs = [
+  { name = "buffers", type = "i32" },
+  { name = "node", type = "i32" },
+]
+notes = "An empty function."
+
+[[function]]
+original = "func_800DC628"
+rust = "NodeWalker::skip_node"
+allow = []
+inputs = [
+  { name = "buffers", type = "i32" },
+  { name = "node", type = "i32" },
+]
+notes = "An empty function."
+
+[[function]]
+original = "func_800DC634"
+rust = "NodeWalker::billboard_local"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node0*" },
+]
+notes = "A billboard node: pushes the placed center, the camera's yaw and, unless the flag is 1, its pitch, the scale and the negated center; writes the matrix, runs the child with the matrix loaded and pops."
+
+[[function]]
+original = "func_800DC740"
+rust = "NodeWalker::billboard_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node0*" },
+]
+notes = "A billboard node: pushes the placed center, the camera's yaw and, unless the flag is 1, its pitch, the scale and the negated center; writes the matrix, runs the child with the matrix loaded and pops."
+
+[[function]]
+original = "func_800DC84C"
+rust = "NodeWalker::billboard_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node0*" },
+]
+notes = "A billboard node: pushes the placed center, the camera's yaw and, unless the flag is 1, its pitch, the scale and the negated center; writes the matrix, runs the child with the matrix loaded and pops."
+
+[[function]]
+original = "func_800DC958"
+rust = "NodeWalker::sort_local"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node1*" },
+]
+notes = "A sort node: the two children in the order the camera's side gives (the first child has indices 1 to 8, the second 9 to 16). The bone flag (bit 1) of the local variant pushes the bone's matrix."
+
+[[function]]
+original = "func_800DCB58"
+rust = "NodeWalker::sort_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node1*" },
+]
+notes = "A sort node: the two children in the order the camera's side gives (the first child has indices 1 to 8, the second 9 to 16). The bone flag (bit 1) of the local variant pushes the bone's matrix."
+
+[[function]]
+original = "func_800DCD10"
+rust = "NodeWalker::sort_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node1*" },
+]
+notes = "A sort node: the two children in the order the camera's side gives (the first child has indices 1 to 8, the second 9 to 16). The bone flag (bit 1) of the local variant pushes the bone's matrix."
+
+[[function]]
+original = "func_800DCEC8"
+rust = "NodeWalker::call_mode_list"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x400 },
+  { name = "node", type = "Node16*" },
+]
+notes = "Calls the list at +0x68 (mode 1) or +0 (mode 2) of the table the draw chose."
+
+[[function]]
+original = "func_800DCF48"
+rust = "NodeWalker::bone_node"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node2*" },
+]
+notes = "A bone node: the bone's matrix around the child (the draw has bone matrices)."
+
+[[function]]
+original = "func_800DD024"
+rust = "NodeWalker::call_display_list"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x400 },
+  { name = "node", type = "Node3*" },
+]
+notes = "Calls display list `index` of the model's block (block + 8 + 8 * index)."
+
+[[function]]
+original = "func_800DD07C"
+rust = "NodeWalker::call_display_lists"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node5*" },
+]
+notes = "Calls the display lists up to a 0, the first without the matrix."
+
+[[function]]
+original = "func_800DD19C"
+rust = "NodeWalker::jump_to_node"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node6*" },
+]
+notes = "Runs the node at the offset the node holds."
+
+[[function]]
+original = "func_800DD1C0"
+rust = "NodeWalker::call_display_list_second_field"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x400 },
+  { name = "node", type = "Node7*" },
+]
+notes = "As func_800DD024 with the index at +0xA."
+
+[[function]]
+original = "func_800DD214"
+rust = "NodeWalker::level_of_detail_local"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node8*" },
+]
+notes = "A level-of-detail node: the child runs within the distance range (the local variant also by the level selector)."
+
+[[function]]
+original = "func_800DD2E8"
+rust = "NodeWalker::level_of_detail_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node8*" },
+]
+notes = "A level-of-detail node: the child runs within the distance range (the local variant also by the level selector)."
+
+[[function]]
+original = "func_800DD37C"
+rust = "NodeWalker::level_of_detail_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node8*" },
+]
+notes = "A level-of-detail node: the child runs within the distance range (the local variant also by the level selector)."
+
+[[function]]
+original = "func_800DD4AC"
+rust = "NodeWalker::store_point_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node10*" },
+]
+stubs = [
+  { callee = "func_800DC028", args = ["u32", "i32", "f32[3]"] },
+]
+notes = "A point node: stores the placed point (a stub of func_800DC028) if the draw has a point buffer."
+
+[[function]]
+original = "func_800DD504"
+rust = "NodeWalker::store_point_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node10*" },
+]
+stubs = [
+  { callee = "func_800DC028", args = ["u32", "i32", "f32[3]"] },
+]
+notes = "A point node: stores the placed point (a stub of func_800DC028) if the draw has a point buffer."
+
+[[function]]
+original = "func_800DD410"
+rust = "NodeWalker::store_point_local"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node10*" },
+]
+stubs = [
+  { callee = "func_800DC028", args = ["u32", "i32", "f32[3]"] },
+]
+notes = "A point node: stores the point transformed by the bone matrix and the stack (a stub of func_800DC028) if the draw has a point buffer."
+
+[[function]]
+original = "func_800DD56C"
+rust = "NodeWalker::select_children"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node12*" },
+]
+notes = "A select node: the part selector chooses children (a positive selector one child, a negative one a mask)."
+
+[[function]]
+original = "func_800DD65C"
+rust = "NodeWalker::call_display_list_with_callbacks"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x400 },
+  { name = "node", type = "Node17*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "Calls a display list after the sphere-map pass of the lighting callbacks (a stub of func_8010F070); the render callback D_8012CEC4 is 0."
+
+[[function]]
+original = "func_800DD728"
+rust = "NodeWalker::call_display_lists_with_callbacks"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node18*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "Calls the display lists up to a 0 with the lighting callbacks before each."
+
+[[function]]
+original = "func_800DD998"
+rust = "NodeWalker::call_display_lists_with_callbacks_matrix_first"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node24*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "As func_800DD728, each list followed by the matrix, at least one list."
+
+[[function]]
+original = "func_800DDB38"
+rust = "NodeWalker::call_display_lists_matrix_first"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node22*" },
+]
+notes = "Calls the display lists up to a 0, each followed by the matrix, at least one list."
+
+[[function]]
+original = "func_800DDC28"
+rust = "NodeWalker::box_cull_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node13*" },
+]
+stubs = [
+  { callee = "func_800E3D0C", args = ["f32[3]", "f32[3]"], returns = "i32", value = 1 },
+]
+notes = "A box node: the child runs if the box may be visible (the stub of func_800E3D0C returns 1)."
+
+[[function]]
+original = "func_800DDD14"
+rust = "NodeWalker::box_cull_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node13*" },
+]
+stubs = [
+  { callee = "func_800E3D0C", args = ["f32[3]", "f32[3]"], returns = "i32", value = 1 },
+]
+notes = "A box node: the child runs if the box may be visible (the stub of func_800E3D0C returns 1)."
+
+[[function]]
+original = "func_800DDF14"
+rust = "NodeWalker::sphere_cull_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 1 },
+]
+notes = "A sphere node: the child runs if the sphere may be visible (the stub of func_800E3E8C returns 1)."
+
+[[function]]
+original = "func_800DDFA0"
+rust = "NodeWalker::sphere_cull_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 1 },
+]
+notes = "A sphere node: the child runs if the sphere may be visible (the stub of func_800E3E8C returns 1)."
+
+[[function]]
+original = "func_800DDDC4"
+rust = "NodeWalker::sphere_cull_local"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 1 },
+]
+notes = "A sphere node: the child runs if the sphere may be visible (the stub of func_800E3E8C returns 1)."
+
+[[function]]
+original = "func_800DE03C"
+rust = "NodeWalker::zone_node"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node15*" },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_0", args = ["ptr", "ptr", "u32"], returns = "i32", value = 1 },
+  { callee = "_glzone_entrypoint_3", args = ["i32", "u32"] },
+]
+notes = "A zone node: the child runs if the zones are inside or outside as the flags say (the stub of _dbzone_entrypoint_0 returns 1)."
+
+[[function]]
+original = "func_800DDC28"
+rust = "NodeWalker::box_cull_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node13*" },
+]
+stubs = [
+  { callee = "func_800E3D0C", args = ["f32[3]", "f32[3]"], returns = "i32", value = 0 },
+]
+notes = "A box node: the child runs if the box may be visible (the stub of func_800E3D0C returns 0)."
+
+[[function]]
+original = "func_800DDD14"
+rust = "NodeWalker::box_cull_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node13*" },
+]
+stubs = [
+  { callee = "func_800E3D0C", args = ["f32[3]", "f32[3]"], returns = "i32", value = 0 },
+]
+notes = "A box node: the child runs if the box may be visible (the stub of func_800E3D0C returns 0)."
+
+[[function]]
+original = "func_800DDF14"
+rust = "NodeWalker::sphere_cull_scaled"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 0 },
+]
+notes = "A sphere node: the child runs if the sphere may be visible (the stub of func_800E3E8C returns 0)."
+
+[[function]]
+original = "func_800DDFA0"
+rust = "NodeWalker::sphere_cull_scaled_and_moved"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 0 },
+]
+notes = "A sphere node: the child runs if the sphere may be visible (the stub of func_800E3E8C returns 0)."
+
+[[function]]
+original = "func_800DDDC4"
+rust = "NodeWalker::sphere_cull_local"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 0 },
+]
+notes = "A sphere node: the child runs if the sphere may be visible (the stub of func_800E3E8C returns 0)."
+
+[[function]]
+original = "func_800DE03C"
+rust = "NodeWalker::zone_node"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node15*" },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_0", args = ["ptr", "ptr", "u32"], returns = "i32", value = 0 },
+  { callee = "_glzone_entrypoint_3", args = ["i32", "u32"] },
+]
+notes = "A zone node: the child runs if the zones are inside or outside as the flags say (the stub of _dbzone_entrypoint_0 returns 0)."
+
+[[function]]
+original = "func_800DE0D8"
+rust = "NodeWalker::bone_callbacks"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node21*" },
+]
+notes = "Does nothing while the render callback D_8012CEC4 is 0 (the case: the runner cannot call a function pointer)."
+
+[[function]]
+original = "func_800DE1C4"
+rust = "NodeWalker::matrix_callbacks"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Node23*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "Runs the lighting callbacks with the top matrix and the one below it; the render callback is 0."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 0)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain0*" },
+]
+notes = "The walker with a node of command 0 (billboard) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 1)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain1*" },
+]
+notes = "The walker with a node of command 1 (sort) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 2)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain2*" },
+]
+notes = "The walker with a node of command 2 (bone) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 3)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain3*" },
+]
+notes = "The walker with a node of command 3 (call_list) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 4)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain4*" },
+]
+notes = "The walker with a node of command 4 (unused4) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 5)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain5*" },
+]
+notes = "The walker with a node of command 5 (call_lists) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 6)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain6*" },
+]
+notes = "The walker with a node of command 6 (jump) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 7)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain7*" },
+]
+notes = "The walker with a node of command 7 (call_list_b) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 8)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain8*" },
+]
+notes = "The walker with a node of command 8 (lod) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 9)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain9*" },
+]
+notes = "The walker with a node of command 9 (unused9) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 10)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain10*" },
+]
+stubs = [
+  { callee = "func_800DC028", args = ["u32", "i32", "f32[3]"] },
+]
+notes = "The walker with a node of command 10 (point) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 11)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain11*" },
+]
+notes = "The walker with a node of command 11 (unused11) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 12)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain12*" },
+]
+notes = "The walker with a node of command 12 (select) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 13)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain13*" },
+]
+stubs = [
+  { callee = "func_800E3D0C", args = ["f32[3]", "f32[3]"], returns = "i32", value = 1 },
+]
+notes = "The walker with a node of command 13 (box) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 14)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain14*" },
+]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 1 },
+]
+notes = "The walker with a node of command 14 (sphere) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 15)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain15*" },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_0", args = ["ptr", "ptr", "u32"], returns = "i32", value = 1 },
+  { callee = "_glzone_entrypoint_3", args = ["i32", "u32"] },
+]
+notes = "The walker with a node of command 15 (zone) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 16)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain16*" },
+]
+notes = "The walker with a node of command 16 (mode) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 17)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain17*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "The walker with a node of command 17 (call_list_callbacks) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 18)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain18*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "The walker with a node of command 18 (call_lists_callbacks) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 19)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain19*" },
+]
+notes = "The walker with a node of command 19 (unused19) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 20)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain20*" },
+]
+notes = "The walker with a node of command 20 (unused20) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 21)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain21*" },
+]
+notes = "The walker with a node of command 21 (bone_callbacks) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 22)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain22*" },
+]
+notes = "The walker with a node of command 22 (call_lists_matrix_first) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 23)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain23*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "The walker with a node of command 23 (matrix_callbacks) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
+
+[[function]]
+original = "func_800DE2A4"
+rust = "NodeWalker::walk (command 24)"
+allow = ["osVirtualToPhysical", "func_800ADE2C", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxScale", "mlMtxTranslate", "mlMtxApply", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_800EFB24", "func_800EF3DC", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF334", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "mlMtxRotRoll", "guMtxF2L", "func_80018BC4"]
+inputs = [
+  { name = "buffers", type = "Buffers*" },
+  { name = "node", type = "Chain24*" },
+]
+stubs = [
+  { callee = "func_8010F070", args = ["ptr", { inout = "i32", range = [0.0, 100.0] }, "i32"] },
+]
+notes = "The walker with a node of command 24 (call_lists_callbacks_matrix_first) followed by a call-list leaf, in each of the three tables (D_8012CF8C takes the three addresses)."
