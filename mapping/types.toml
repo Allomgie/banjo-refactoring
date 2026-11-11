@@ -2354,76 +2354,6 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "AnimationController"
-module = "bt_render::animation"
-kind = "struct"
-size = 0x1
-origin = ["include/core2/anctrl.h:AnimCtrl"]
-source = "decomp"
-confidence = "medium"
-summary = "The animation playback controller of an animated model. It tracks a normalized playback timer and its subrange, the animation index, a playback type, a direction flag, a transition from the previous animation, and an embedded animation record that follows the controller in memory. Player, actor and cutscene animation code all drive it. Evidence: Usages in player_state_helpers, player_roster_api, actor_animation, player_anim, anim_seq and anim_ctrl itself. The reset, index setter and subrange setter write the offsets listed here, and the player code allocates the controller as the size query plus 0x1C. The 2-bit playback type is read from the word at 0x18 with shifts. Module bt_render::animation confirmed. (agent pass S3b). Checked by the verifier (corrected)."
-
-[[type.field]]
-offset = 0x00
-name = "timer"
-meaning = "Normalized playback position from 0 to 1. Reset to zero and advanced every frame from the frame delta."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x08
-name = "subrange_end"
-meaning = "Upper bound of the normalized timer. The playback code clamps and reverses against it when playing a subrange."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x14
-name = "transition_progress"
-meaning = "Blend progress for the smooth transition from the previous animation (inferred from the TU summary and the reset helper, which zeroes it)."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x18
-bit_offset = 3
-bit_width = 2
-name = "playback_type"
-meaning = "Two-bit playback type read from the word at 0x18 (once, loop, stopped, loop subrange as described in the TU summary). The value uses the bits above the index field in the big-endian layout."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x18
-bit_offset = 0
-bit_width = 16
-name = "animation_index"
-meaning = "Signed 16-bit asset id of the animation being played; written by the index setter."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x1A
-name = "reset_flag_byte"
-meaning = "Byte written as 2 by the reset helper. Its role is unconfirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x1B
-name = "direction_flag"
-meaning = "Single bit for playback direction (forward or backward), from the local struct's one-bit field. The exact bit position depends on the bitfield order."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x1C
-name = "embedded_animation"
-meaning = "Animation record that follows the controller; its size comes from the size query, so the whole controller is that size plus 0x1C."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
 name = "OptionMenuState"
 module = "bt_game::subsystems::ui::option_menu"
 kind = "struct"
@@ -17378,3 +17308,331 @@ rust_type = "ColorBlend::duration"
 meaning = "the colour's duration"
 confidence = "medium"
 evidence = "core2/1EC6180.c func_800ED144, func_800ED424, func_800ED79C"
+
+# bt_render::animation (core2/anctrl.c, core2/1E64F00.c): the playback controller, the animation
+# object embedded in it and the entry of the pose cache. The entry AnimationController replaces the
+# one of the catalogue (the first pass saw only the header's one-byte AnimCtrl): the fields are
+# complete and in offset order, the flag byte is split into its bits, and the size is the 0x3C
+# bytes that func_8008B4F4 gives (the 0x1C controller words plus the 0x20 animation object).
+
+[[type]]
+name = "AnimationController"
+module = "bt_render::animation"
+kind = "struct"
+size = 0x3C
+origin = ["include/core2/anctrl.h:AnimCtrl"]
+source = "decomp"
+confidence = "high"
+rust_type = "AnimationController"
+summary = "The animation playback controller of an animated model, 0x3C bytes (func_8008B4F4): the timeline words, the animation index, the playback type, a flag byte and the animation object embedded at +0x1C (AnimationInstance). The decomp's header declares only one byte; the local views of core2/anctrl.c (S8008B134 and its relatives) show the rest. Once per frame func_8008ADE4 moves the timer by the time step over the duration; func_8008B304 evaluates the animation into a pose. Player, actor and cutscene animation code all drive it through the anctrl_* functions."
+
+[[type.field]]
+offset = 0x00
+name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The controller's own timer: the animation object's timer as it was at the last update (from 0 to just under 1). anctrl_isAt compares it with the animation's timer now."
+confidence = "high"
+evidence = "func_8008AAC0, func_8008AFCC, anctrl_isAt, func_8008B2D4"
+
+[[type.field]]
+offset = 0x04
+name = "subrange_start"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The start of the subrange the controller plays, the fractional part of the value set (anctrl_setSubrange)."
+confidence = "high"
+evidence = "anctrl_setSubrange, func_8008AB84, func_8008B238"
+
+[[type.field]]
+offset = 0x08
+name = "subrange_end"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The end of the subrange: the fractional part of the value set, but exactly 1 stays 1. A run-once animation stops there, a subrange loop wraps there."
+confidence = "high"
+evidence = "anctrl_setSubrange, func_8008AC4C, func_8008AB84"
+
+[[type.field]]
+offset = 0x0C
+name = "duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The seconds one run over the whole range takes. The timer moves by the time step over this value each update."
+confidence = "high"
+evidence = "anctrl_setDuration, func_8008B2AC, func_8008AAC0, func_8008AB84, func_8008AC4C"
+
+[[type.field]]
+offset = 0x10
+name = "transition_duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The seconds the cross-fade from the previous animation takes: the blend factor of the animation object grows by the time step over this value."
+confidence = "high"
+evidence = "func_8008B1C8, func_8008AA0C"
+
+[[type.field]]
+offset = 0x14
+name = "start_position"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The timer value an animation starts at when the default start is off (set by anctrl_setStart)."
+confidence = "high"
+evidence = "anctrl_setStart, func_8008AFCC, anctrl_reset"
+
+[[type.field]]
+offset = 0x18
+name = "animation_index"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The asset id of the animation that anctrl_start plays; written by anctrl_setIndex."
+confidence = "high"
+evidence = "anctrl_setIndex, anctrl_start"
+
+[[type.field]]
+offset = 0x1A
+name = "playback_type"
+c_type = "u8"
+rust_type = "PlaybackType"
+meaning = "How the timer moves: 0 none, 1 once (then 3), 2 loop over the whole range, 3 stopped, 4 loop over the subrange."
+confidence = "high"
+evidence = "func_8008ADE4, anctrl_setPlaybackType, anctrl_reset, anctrl_isStopped"
+
+[[type.field]]
+offset = 0x1B
+bit_offset = 7
+bit_width = 1
+name = "direction"
+c_type = "u8"
+rust_type = "Direction"
+meaning = "1: the timer increases; 0: it decreases."
+confidence = "high"
+evidence = "func_8008B188, func_8008B28C, func_8008AAC0"
+
+[[type.field]]
+offset = 0x1B
+bit_offset = 6
+bit_width = 1
+name = "smooth_transition"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether a new animation cross-fades in from the old one."
+confidence = "high"
+evidence = "anctrl_setSmoothTransition, func_8008B29C, func_8008AA0C, anctrl_start"
+
+[[type.field]]
+offset = 0x1B
+bit_offset = 5
+bit_width = 1
+name = "default_start"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether an animation starts at the default position (0 going forward, just under 1 going backward) and not at the start position; anctrl_setStart clears it."
+confidence = "high"
+evidence = "func_8008AFCC, anctrl_setStart, anctrl_reset"
+
+[[type.field]]
+offset = 0x1B
+bit_offset = 3
+bit_width = 2
+name = "timing_mode"
+c_type = "u8"
+rust_type = "TimingMode"
+meaning = "Where the time step comes from: 0 the frame time, 1 a fixed 0.033333 seconds, 2 the intro synchronisation, 3 behaves as 0. A new or reset controller gets 2 when the default mode flag (func_800E6A00) is set."
+confidence = "high"
+evidence = "func_8008A990, func_8008B2E8, func_8008B518, anctrl_reset"
+
+[[type.field]]
+offset = 0x1B
+bit_offset = 2
+bit_width = 1
+name = "looping"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Set with the playback types loop and loop-subrange, cleared with once and stopped (anctrl_setPlaybackType); func_8008ADE4 passes it to the animation object as its use-span flag."
+confidence = "high"
+evidence = "anctrl_setPlaybackType, func_8008ADE4, func_8008B4A8, func_8008B4C4"
+
+[[type.field]]
+offset = 0x1C
+name = "animation"
+c_type = "u8[0x20]"
+rust_type = "AnimationInstance"
+meaning = "The animation object, embedded 0x1C bytes into the controller (func_8008AEDC gives its address)."
+confidence = "high"
+evidence = "func_8008AEDC, func_8008AD80, func_8008C0B8"
+
+[[type]]
+name = "AnimationInstance"
+module = "bt_render::animation"
+kind = "struct"
+size = 0x20
+origin = ["src/core2/1E64F00.c:LocalObject"]
+source = "decomp"
+confidence = "high"
+rust_type = "AnimationInstance"
+summary = "The animation object embedded in an animation controller, 0x20 bytes: the post-process callback and its argument, the current pose slot, three slots of the pose cache, the animation's timer and blend factor, its asset id, a few flags and a pending command. Per frame func_8008C038 evaluates the animation into the current pose, blends the previous pose in while the blend factor is below 1, and calls the callback. The decomp's local struct LocalObject covers only the first 0x1E bytes."
+
+[[type.field]]
+offset = 0x00
+name = "callback"
+c_type = "s32 (*)(s32, s32)"
+rust_type = "Option<PostProcess<E>>"
+meaning = "The function that post-processes the current pose after the evaluation (the player's bone scaling is one); NULL for none. Set by func_8008C1D4."
+confidence = "high"
+evidence = "func_8008C038, func_8008C1D4, func_8008AEE4"
+
+[[type.field]]
+offset = 0x04
+name = "callback_argument"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The second argument of the callback. Set by func_8008C1DC; func_8008C124 does not initialise it."
+confidence = "high"
+evidence = "func_8008C038, func_8008C1DC, func_8008AF04"
+
+[[type.field]]
+offset = 0x08
+name = "current_slot"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Which of the first two slots holds the current pose (0 or 1); the evaluation swaps it when a new animation fades in."
+confidence = "high"
+evidence = "func_8008BD94, func_8008BEB4, func_8008BCEC, func_8008BD3C"
+
+[[type.field]]
+offset = 0x0A
+name = "slot_0"
+c_type = "s16"
+rust_type = "PoseSlot"
+meaning = "The first slot of the pose cache: the index of its entry plus one."
+confidence = "high"
+evidence = "func_8008C124, func_8008BBF0, func_8008BCEC"
+
+[[type.field]]
+offset = 0x0C
+name = "slot_1"
+c_type = "s16"
+rust_type = "PoseSlot"
+meaning = "The second slot of the pose cache."
+confidence = "high"
+evidence = "func_8008C124, func_8008BCEC"
+
+[[type.field]]
+offset = 0x0E
+name = "slot_2"
+c_type = "s16"
+rust_type = "PoseSlot"
+meaning = "The third slot, claimed only when the mode byte is 1; it holds the animation's own pose while the current slot receives the blend."
+confidence = "high"
+evidence = "func_8008C124, func_8008BD74, func_8008BEB4, func_8008C0D8"
+
+[[type.field]]
+offset = 0x10
+name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The animation's normalised time, from 0 to just under 1; the controller moves it (func_8008C1C0), the evaluation reads it."
+confidence = "high"
+evidence = "func_8008C0C8, func_8008C1C0, func_8008BD94"
+
+[[type.field]]
+offset = 0x14
+name = "blend"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The blend factor of the cross-fade: 0 shows the previous pose, 1 the new one; a new object starts at 1."
+confidence = "high"
+evidence = "func_8008C0D0, func_8008C1E4, func_8008BD94, func_8008AA0C"
+
+[[type.field]]
+offset = 0x18
+name = "animation_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The asset id of the animation that is evaluated; 0 for none."
+confidence = "high"
+evidence = "func_8008C0C0, func_8008C1B8, func_8008BD94"
+
+[[type.field]]
+offset = 0x1A
+name = "transition_finished"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Set when the cross-fade reaches 1; the next three-slot evaluation blends once more and clears it."
+confidence = "high"
+evidence = "func_8008C1F0, func_8008BEB4, func_8008AA0C"
+
+[[type.field]]
+offset = 0x1B
+name = "command"
+c_type = "u8"
+rust_type = "PoseCommand"
+meaning = "The pose command for the next evaluation: 0 none, 1 swap the slots (a new animation fades in), 2 reset the current pose to the identity."
+confidence = "high"
+evidence = "func_8008C0AC, func_8008C270, func_8008BD94, func_8008BEB4"
+
+[[type.field]]
+offset = 0x1C
+name = "mode"
+c_type = "u8"
+rust_type = "PoseMode"
+meaning = "1: three slots and the three-slot evaluation (the controller's mode); anything else: two slots."
+confidence = "high"
+evidence = "func_8008C124, func_8008C038, func_8008C0D8"
+
+[[type.field]]
+offset = 0x1D
+name = "first_frame"
+c_type = "u8"
+rust_type = "bool"
+meaning = "1 until the first three-slot evaluation with an animation id other than 0."
+confidence = "high"
+evidence = "func_8008C124, func_8008BEB4"
+
+[[type.field]]
+offset = 0x1E
+name = "use_span"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Passed to the animation evaluation as the flag that asks for the frame span; the controller sets it to its looping flag every update (func_8008C1CC)."
+confidence = "high"
+evidence = "func_8008C1CC, func_8008ADE4, func_8008BD94"
+
+[[type]]
+name = "PoseCacheEntry"
+module = "bt_render::animation"
+kind = "struct"
+size = 0x6
+origin = ["src/core2/1E64F00.c:LocalEntry"]
+source = "decomp"
+confidence = "high"
+rust_type = "PoolEntry"
+summary = "One entry of the pose buffer cache D_80126CC0, 6 bytes: the handle of the pose buffer behind a slot, the frames left before the buffer is given back, and whether a slot has claimed the entry. The pool is a heap block of entries (10 at first, growing by 10); a slot is the entry's index plus one."
+
+[[type.field]]
+offset = 0x00
+name = "handle"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The handle of the pose buffer (the pose buffer library, core2/1EB93C0.c); 0 for none."
+confidence = "high"
+evidence = "func_8008B9C4, func_8008B954, func_8008B850"
+
+[[type.field]]
+offset = 0x02
+name = "time_to_live"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The frames left: set to 60 whenever the slot's buffer is asked for, counted down once per frame; the buffer goes back at 0."
+confidence = "high"
+evidence = "func_8008B9C4, func_8008B850, func_8008B6E0"
+
+[[type.field]]
+offset = 0x04
+name = "used"
+c_type = "s16"
+rust_type = "bool"
+meaning = "1 while a slot has claimed the entry, 0 for a free one."
+confidence = "high"
+evidence = "func_8008BAC0, func_8008B954, func_8008B64C"

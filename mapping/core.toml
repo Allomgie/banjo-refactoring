@@ -1419,11 +1419,10 @@ summary = "AnimCtrl: the animation playback controller (same API as Banjo-Kazooi
 confidence = "high"
 evidence = "Exported anctrl_* names (setIndex, reset, setPlaybackType, setDuration, setSubrange, setStart, start, isAt, isStopped, getAnimTimer) in include/core2/anctrl.h; delegates to Animation functions func_8008C0C8 (get timer), func_8008C1C0 (set timer), func_8008C1E4 (blend factor) in core2/1E64F00.c. Callers: baanim.c and ~40 player-state overlays (overlays/bs/*, overlays/ba/bounce, ckpack) plus actor code (1EDB4D0, 1EE73D0, 1E78BF0)."
 merge_with = ["core2/1E64F00.c", "core2/1EB93C0.c", "core2/1EB9940.c"]
-rust_notes = "Bitfield-packed flags at +0x18..+0x1B -> plain bools/enum PlaybackType {None, Once, Loop, Stopped, LoopSubrange}. Allocation heap_alloc(0x20+0x1C) + defrag relocation (func_8008AEB4) -> Box/owned struct, defrag disappears. Animation embedded at fixed offset -> struct field."
-open_questions = "Playback-type value 4 (func_8008AB84: loop within [start,end]) vs 2 naming; meaning of the 2-bit field set from func_800E6A00() (likely frame-rate/timing mode)."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "All 43 functions are bt_render::animation::controller (AnimationController owns its AnimationInstance as a field; the pose cache, the pose buffer library, the animation asset and the time steps come in as arguments and traits: PoseCache, PoseBuffers, AnimationEvaluator, PosedModelDrawing, ControllerTiming). func_8008AD80 and func_8008B518 are AnimationController::new, func_8008ADBC and func_8008B5E8 are AnimationController::free, func_8008AEB4 (defrag) is an empty method (D-20), func_8008B4F4 stays as byte_size. The playback type, the direction and the timing mode are enums with the original's values; the flag byte at +0x1B is split into direction, smooth transition, default start, timing mode and looping. Compared with the original in the runner without a mismatch (verification/specs/bt_render/animation/controller*.toml; kind snapshot confirmed: the TU writes no display list; reports/porting/bt_render/animation.md). The callback is a Rust function pointer (PostProcess); the oracle cannot call a function pointer a case holds, so the call is a unit test."
+open_questions = "Answered: playback type 4 is the loop over the subrange (2 loops over the whole range); the 2-bit field at +0x1B bits 4 and 3 is the timing mode (0 the frame time, 1 a fixed 0.033333 s, 2 the intro synchronisation, 3 behaves as 0), and func_800E6A00 (the default mode flag) makes a new or reset controller use 2. Open: what the default mode flag D_801275E0 means (bt_assets::anim)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::animation"
@@ -1441,11 +1440,10 @@ summary = "Two parts. (1) A small growable pool (D_80126CC0, 6-byte entries {han
 confidence = "high"
 evidence = "func_800DFD10 (1EB93C0) allocates 0x1110-byte buffer = 8 + 0x6D*0x28 bone transforms initialised to identity (func_800DFAD0); func_8008B9C4 sets TTL 0x3C and allocates on miss; func_8008B850 decrements TTL each frame (called from core2/1EC3810), func_8008B610/B64C/B768/BA5C called from core2/1E80A70 (game/map init, free, defrag). func_8008BD94/BEB4 call func_800E0170(animAsset, timer, flag, pose) and func_800DFD64(dst, a, b, blend). func_8008C038 invokes callback at +0 with arg +4 (set via anctrl func_8008AEE4/AF04; baanim installs __baanim_applyBottlesBonus). func_8008C200/C238 pass the current pose to core2/1E875C0 (model drawing)."
 merge_with = ["core2/anctrl.c", "core2/1EB93C0.c", "core2/1EB9940.c"]
-rust_notes = "Pool with 1-based s16 handles + heap_realloc growth -> slab/Vec<Option<Pose>> with generational handles; TTL expiry and defrag are memory-pressure tricks that can become a simple LRU or disappear. Function-pointer callback at +0 -> Box<dyn FnMut(&mut Pose)> or trait. Heavy raw-offset access (param_0 + 0x1B) is decompiler residue of a struct."
-open_questions = "Exact roles of byte fields +0x1A/+0x1D/+0x1E (done/first-frame/flags) and the 3-slot mode (+0x1C==1)."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "The pool of pose buffers is bt_render::animation::pose_cache::PoseCache (a Vec of 6-byte entries replaces the heap block and its two pointers D_80126CC0 and D_80126CC4; the growth by 10 and the minimum of 10 after a flush are kept; func_8008BA5C, the defragmentation, is an empty method, D-20; func_8008BAC0 and func_8008BBC0 are private). The animation object embedded in the controller is bt_render::animation::instance::AnimationInstance (the commands, the slots, the cross-fade, the callback). The pose buffer library (core2/1EB93C0.c, bt_render::model), the animation asset (func_800D674C) with its evaluation (func_800E0170) and the matrix builders of core2/1E875C0.c are the traits PoseBuffers, AnimationEvaluator and PosedModelDrawing, which a port of those units implements. Compared with the original in the runner without a mismatch (verification/specs/bt_render/animation/pose_cache*.toml and instance*.toml, with stubs for the traits' functions; kind snapshot confirmed). The callback call is a unit test."
+open_questions = "Answered: +0x1A is 'the transition has just finished' (the next three-slot evaluation blends once more), +0x1D 'first frame' (until an animation id other than 0 is evaluated), +0x1E the use-span flag the controller passes on; mode 1 is the three-slot evaluation (the controller's) and any other value the two-slot one. Open: the hand-written core2/1EB9DB0 (func_800E04C0, func_800E084C), which the mapping gives to bt_render::animation, is not part of this unit; bt_assets::anim waits for it through KeyframeEvaluator and BonePose."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::animation"

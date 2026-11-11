@@ -1,0 +1,282 @@
+# Harness specification for bt_render::animation::pose_cache (docs/VERIFICATION.md §4):
+# the pool of pose buffers of core2/1E64F00.c. Pool: 40 entries, only the first three can be claimed.
+#
+# State. D_80126CC0 is the pool: a block of two pointers, the start of the entries and their
+# end (D_80126CC4 is its second word). The entries (6 bytes: handle, time to live, used) are
+# the object PoolEntries; the end pointer points to the object PoolTail, which the harness
+# places right behind the entries (a multiple of 4 entries fills whole 8-byte steps), so it is
+# the one-past-the-end address of the C pointer. The handles are 0 to 5, the time to live
+# runs across the limits 0, 1, 58 to 60, `used` is 0 or 1.
+#
+# The heap (I11): the pool is created with heap_alloc, grows and shrinks with heap_realloc and
+# is freed with heap_free. A block from the heap is zero; the game's holds stale bytes, which
+# no function reads before it writes them.
+#
+# Stubs (R-7.4): the pose buffer library (core2/1EB93C0.c, another unit of the wave): the
+# release of a handle, the buffer of a handle (one object per handle, 0 to 5: I18) and the
+# allocation, which returns the handle 3 in every call of a case.
+#
+# Not compared: func_8008BA5C, which defragments the pool's block (the runner does not serve
+# the defragmenting heap; the port's method is empty, D-20). func_8008BAC0 and func_8008BBC0
+# run inside func_8008B8E0, whose result and heap events show them.
+#
+# Verification kind: `snapshot` (R-6.5): no function writes a display list; the functions
+# change the entries and the pool's pointers, which are compared.
+
+module = "bt_render::animation::pose_cache"
+tu = "core2/1E64F00.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 240
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x18, type = "i16", name = "e4.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x1a, type = "i16", name = "e4.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x1c, type = "i16", name = "e4.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x1e, type = "i16", name = "e5.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x20, type = "i16", name = "e5.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x22, type = "i16", name = "e5.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x24, type = "i16", name = "e6.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x26, type = "i16", name = "e6.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x28, type = "i16", name = "e6.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x2a, type = "i16", name = "e7.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2c, type = "i16", name = "e7.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x2e, type = "i16", name = "e7.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x30, type = "i16", name = "e8.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x32, type = "i16", name = "e8.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x34, type = "i16", name = "e8.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x36, type = "i16", name = "e9.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x38, type = "i16", name = "e9.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x3a, type = "i16", name = "e9.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x3c, type = "i16", name = "e10.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x3e, type = "i16", name = "e10.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x40, type = "i16", name = "e10.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "e11.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x44, type = "i16", name = "e11.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x46, type = "i16", name = "e11.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x48, type = "i16", name = "e12.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x4a, type = "i16", name = "e12.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4c, type = "i16", name = "e12.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x4e, type = "i16", name = "e13.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x50, type = "i16", name = "e13.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x52, type = "i16", name = "e13.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x54, type = "i16", name = "e14.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x56, type = "i16", name = "e14.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x58, type = "i16", name = "e14.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x5a, type = "i16", name = "e15.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x5c, type = "i16", name = "e15.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x5e, type = "i16", name = "e15.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x60, type = "i16", name = "e16.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x62, type = "i16", name = "e16.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x64, type = "i16", name = "e16.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x66, type = "i16", name = "e17.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x68, type = "i16", name = "e17.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x6a, type = "i16", name = "e17.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x6c, type = "i16", name = "e18.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x6e, type = "i16", name = "e18.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x70, type = "i16", name = "e18.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x72, type = "i16", name = "e19.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x74, type = "i16", name = "e19.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x76, type = "i16", name = "e19.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x78, type = "i16", name = "e20.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x7a, type = "i16", name = "e20.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x7c, type = "i16", name = "e20.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x7e, type = "i16", name = "e21.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x80, type = "i16", name = "e21.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x82, type = "i16", name = "e21.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x84, type = "i16", name = "e22.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x86, type = "i16", name = "e22.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x88, type = "i16", name = "e22.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x8a, type = "i16", name = "e23.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8c, type = "i16", name = "e23.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x8e, type = "i16", name = "e23.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x90, type = "i16", name = "e24.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x92, type = "i16", name = "e24.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x94, type = "i16", name = "e24.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x96, type = "i16", name = "e25.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x98, type = "i16", name = "e25.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x9a, type = "i16", name = "e25.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0x9c, type = "i16", name = "e26.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x9e, type = "i16", name = "e26.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa0, type = "i16", name = "e26.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xa2, type = "i16", name = "e27.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xa4, type = "i16", name = "e27.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa6, type = "i16", name = "e27.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xa8, type = "i16", name = "e28.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xaa, type = "i16", name = "e28.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xac, type = "i16", name = "e28.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xae, type = "i16", name = "e29.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xb0, type = "i16", name = "e29.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xb2, type = "i16", name = "e29.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xb4, type = "i16", name = "e30.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xb6, type = "i16", name = "e30.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xb8, type = "i16", name = "e30.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xba, type = "i16", name = "e31.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xbc, type = "i16", name = "e31.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xbe, type = "i16", name = "e31.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xc0, type = "i16", name = "e32.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xc2, type = "i16", name = "e32.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xc4, type = "i16", name = "e32.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xc6, type = "i16", name = "e33.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xc8, type = "i16", name = "e33.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xca, type = "i16", name = "e33.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xcc, type = "i16", name = "e34.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xce, type = "i16", name = "e34.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xd0, type = "i16", name = "e34.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xd2, type = "i16", name = "e35.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xd4, type = "i16", name = "e35.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xd6, type = "i16", name = "e35.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xd8, type = "i16", name = "e36.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xda, type = "i16", name = "e36.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xdc, type = "i16", name = "e36.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xde, type = "i16", name = "e37.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe0, type = "i16", name = "e37.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xe2, type = "i16", name = "e37.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xe4, type = "i16", name = "e38.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe6, type = "i16", name = "e38.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xe8, type = "i16", name = "e38.used", range = [0.0, 0.0], special = [0] },
+  { offset = 0xea, type = "i16", name = "e39.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xec, type = "i16", name = "e39.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xee, type = "i16", name = "e39.used", range = [0.0, 0.0], special = [0] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+[[layout]]
+name = "BufferCell"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "buffer" },
+]
+
+[[function]]
+original = "func_8008B610"
+rust = "PoseCache::initialise"
+notes = "Allocates 0x3C bytes, clears the ten entries and sets both pointers."
+
+[[function]]
+original = "func_8008B64C"
+rust = "PoseCache::free_all"
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "Gives the buffers of the claimed entries back, releases the entries and frees the block (also a pool that does not exist: heap_free of NULL)."
+
+[[function]]
+original = "func_8008B6E0"
+rust = "PoseCache::release_stale_buffers"
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "The entries with a buffer and a time to live of 0x3A or less give it back."
+
+[[function]]
+original = "func_8008B768"
+rust = "PoseCache::release_all_and_shrink"
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "Gives every claimed entry's buffer back (also handle 0), then reallocates the block to the last claimed entry, at least ten entries. The block is always reallocated."
+
+[[function]]
+original = "func_8008B850"
+rust = "PoseCache::age_buffers"
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "One frame: the time to live of the claimed entries with a buffer goes down; a buffer at 0 goes back."
+
+[[function]]
+original = "func_8008B8E0"
+rust = "PoseCache::claim_slot"
+returns = "i16"
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "Claims the first free entry (growing the pool by ten when it is full) and returns its 1-based index."
+
+[[function]]
+original = "func_8008B90C"
+rust = "PoseCache::slot_holds_buffer"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i16", range = [1.0, 40.0], special = [1, 40] },
+]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+
+[[function]]
+original = "func_8008B954"
+rust = "PoseCache::release_slot"
+inputs = [
+  { name = "slot", type = "i16", range = [1.0, 40.0], special = [1, 40] },
+]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "Frees the slot's buffer and releases the entry."
+
+[[function]]
+original = "func_8008B9C4"
+rust = "PoseCache::refresh_slot"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i16", range = [1.0, 40.0], special = [1, 40] },
+  { name = "out", type = "BufferCell*" },
+]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+]
+notes = "Sets the time to live to 60 and returns the buffer in the out-cell; allocates on a miss (returns 1)."

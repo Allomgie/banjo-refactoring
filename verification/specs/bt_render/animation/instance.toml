@@ -1,0 +1,546 @@
+# Harness specification for bt_render::animation::instance (docs/VERIFICATION.md §4): the
+# animation object of core2/1E64F00.c (the second part of the TU). Pool: 12 entries, mixed.
+#
+# The object (0x20 bytes, layout AnimationObject): the callback and its argument, the current
+# slot, three slots (1 to 12), the timer, the blend factor, the animation id (0 to 3), the
+# transition flag, the command (0 to 2), the mode (0 or 1: three slots), the first-frame flag
+# and the use-span flag. The callback word is 0: the oracle cannot take a function pointer
+# from a case; the setter gets 0 or a marker word, which the adapter maps to a Rust function.
+#
+# State and stubs as in pose_cache.toml and controller_pool.toml: the pool of D_80126CC0 (heap
+# block of entries, I11), the pose buffer library, the animation asset and its evaluation. The
+# stubs' log is compared in order: the allocations, the buffer lookups, the asset, the
+# evaluation, the identity and the blend. The buffers and assets are one object per handle and
+# id (I18).
+#
+# Verification kind: `snapshot` (R-6.5).
+#
+# The callback itself (func_8008C038 with a non-null word) cannot run in the oracle; it is a
+# unit test of the port [A].
+
+module = "bt_render::animation::instance"
+tu = "core2/1E64F00.c"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 72
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x18, type = "i16", name = "e4.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x1a, type = "i16", name = "e4.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x1c, type = "i16", name = "e4.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e, type = "i16", name = "e5.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x20, type = "i16", name = "e5.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x22, type = "i16", name = "e5.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x24, type = "i16", name = "e6.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x26, type = "i16", name = "e6.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x28, type = "i16", name = "e6.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2a, type = "i16", name = "e7.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2c, type = "i16", name = "e7.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x2e, type = "i16", name = "e7.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x30, type = "i16", name = "e8.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x32, type = "i16", name = "e8.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x34, type = "i16", name = "e8.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x36, type = "i16", name = "e9.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x38, type = "i16", name = "e9.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x3a, type = "i16", name = "e9.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3c, type = "i16", name = "e10.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x3e, type = "i16", name = "e10.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x40, type = "i16", name = "e10.used", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x42, type = "i16", name = "e11.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x44, type = "i16", name = "e11.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x46, type = "i16", name = "e11.used", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+[[layout]]
+name = "AnimationObject"
+size = 0x20
+fields = [
+  { offset = 0x00, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x04, type = "i32", name = "callback_argument" },
+  { offset = 0x08, type = "u8", name = "current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0a, type = "i16", name = "slot0", range = [1.0, 12.0] },
+  { offset = 0x0c, type = "i16", name = "slot1", range = [1.0, 12.0] },
+  { offset = 0x0e, type = "i16", name = "slot2", range = [1.0, 12.0] },
+  { offset = 0x10, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x14, type = "f32", name = "blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x18, type = "i16", name = "animation_id", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x1a, type = "u8", name = "transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1b, type = "u8", name = "command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x1c, type = "u8", name = "mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1d, type = "u8", name = "first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1e, type = "u8", name = "use_span", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_8008BBF0"
+rust = "AnimationInstance::reset_slot_pose"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "index", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Asks the cache for the slot's buffer; a buffer that already existed is reset to the identity (a new one is the identity already)."
+
+[[function]]
+original = "func_8008BC2C"
+rust = "AnimationInstance::reset_current_pose"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BC4C"
+rust = "AnimationInstance::reset_third_pose"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BC6C"
+rust = "AnimationInstance::slot_holds_pose"
+returns = "i32"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "index", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The original is declared int without a return and leaves the result of func_8008B90C in v0."
+
+[[function]]
+original = "func_8008BC94"
+rust = "AnimationInstance::current_pose_held"
+returns = "i32"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BCB4"
+rust = "AnimationInstance::other_pose_held"
+returns = "i32"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BCEC"
+rust = "AnimationInstance::slot_pose"
+returns = "ptr"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "index", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The slot's buffer; the cache allocates one on a miss."
+
+[[function]]
+original = "func_8008BD1C"
+rust = "AnimationInstance::current_pose"
+returns = "ptr"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BD3C"
+rust = "AnimationInstance::other_pose"
+returns = "ptr"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BD74"
+rust = "AnimationInstance::third_pose"
+returns = "ptr"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+
+[[function]]
+original = "func_8008BD94"
+rust = "AnimationInstance::evaluate_double_buffered"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The two-slot evaluation: the swap command, the evaluation into the current pose, the blend with the other while the blend factor is below 1."
+
+[[function]]
+original = "func_8008BEB4"
+rust = "AnimationInstance::evaluate_triple_buffered"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The three-slot evaluation (the controller's): the commands, the evaluation into the third pose, the blend of the other and the third into the current one, the first-frame flag."
+
+[[function]]
+original = "func_8008C038"
+rust = "AnimationInstance::evaluate"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Picks the evaluation by the mode; the callback word is 0 in the cases."
+
+[[function]]
+original = "func_8008C0AC"
+rust = "AnimationInstance::request_pose_swap"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+
+[[function]]
+original = "func_8008C0B8"
+rust = "AnimationInstance::byte_size"
+returns = "i32"
+notes = "The size of the object: 0x20."
+
+[[function]]
+original = "func_8008C0C0"
+rust = "AnimationInstance::animation_id"
+returns = "i32"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+
+[[function]]
+original = "func_8008C0C8"
+rust = "AnimationInstance::timer"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+
+[[function]]
+original = "func_8008C0D0"
+rust = "AnimationInstance::blend"
+returns = "f32"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+
+[[function]]
+original = "func_8008C0D8"
+rust = "AnimationInstance::release_slots"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Releases two slots, three in mode 1; each gives its buffer back."
+
+[[function]]
+original = "func_8008C124"
+rust = "AnimationInstance::new"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "mode", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Sets up the object and claims two slots, three in mode 1; the pool may grow. The argument and the stale bytes of the block are not set."
+
+[[function]]
+original = "func_8008C1B8"
+rust = "AnimationInstance::set_animation_id"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "anim_id", type = "i16", range = "any", special = [0, 1, 2, 3, -1] },
+]
+
+[[function]]
+original = "func_8008C1C0"
+rust = "AnimationInstance::set_timer"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "timer", type = "f32", range = [-2.0, 3.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_8008C1CC"
+rust = "AnimationInstance::set_use_span"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "flag", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "The original stores the low byte; the controller passes 0 or 1."
+
+[[function]]
+original = "func_8008C1D4"
+rust = "AnimationInstance::set_callback"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "callback", type = "u32", range = [0.0, 0.0], special = [0, 2148532224] },
+]
+notes = "The callback is the second argument. 0 or a marker word, which the adapter maps to a Rust function [A]."
+
+[[function]]
+original = "func_8008C1DC"
+rust = "AnimationInstance::set_callback_argument"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "argument", type = "i32", range = "any", special = [0, 1, -1, 2147483647] },
+]
+
+[[function]]
+original = "func_8008C1E4"
+rust = "AnimationInstance::set_blend"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "blend", type = "f32", range = [-1.0, 2.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_8008C1F0"
+rust = "AnimationInstance::mark_transition_finished"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+  { name = "unk_0", type = "i32", range = [0.0, 3.0], special = [0] },
+]
+
+[[function]]
+original = "func_8008C200"
+rust = "AnimationInstance::build_bone_matrices_with_overrides"
+inputs = [
+  { name = "matrix_list", type = "i16", range = [-5.0, 5.0], special = [0, 1, -1] },
+  { name = "skeleton", type = "u32", range = "any", special = [] },
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "func_800AE1E8", args = ["i32", "u32", "ptr"] },
+]
+notes = "The matrix builder with the model's overrides gets the list handle, the skeleton and the current pose. The original returns the junk of a void call."
+
+[[function]]
+original = "func_8008C238"
+rust = "AnimationInstance::build_bone_matrices"
+inputs = [
+  { name = "matrix_list", type = "i16", range = [-5.0, 5.0], special = [0, 1, -1] },
+  { name = "skeleton", type = "u32", range = "any", special = [] },
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+  { callee = "func_800AE290", args = ["i32", "u32", "ptr"] },
+]
+notes = "The plain matrix builder gets the list handle, the skeleton and the current pose."
+
+[[function]]
+original = "func_8008C270"
+rust = "AnimationInstance::request_pose_reset"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+
+[[function]]
+original = "func_8008C27C"
+rust = "AnimationInstance::current_pose (alias)"
+returns = "ptr"
+inputs = [
+  { name = "anim", type = "AnimationObject*" },
+]
+allow = ["func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "func_8008BBF0", "func_8008BC2C", "func_8008BC4C", "func_8008BC6C", "func_8008BC94", "func_8008BCB4", "func_8008BCEC", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008C27C"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The same call as func_8008BD1C; the decomp has no return."

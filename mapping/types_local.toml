@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 573, anonymous = 187, canonical = 300, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2178, shared = 208 }
+counts = { alias = 573, anonymous = 187, canonical = 302, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2177, shared = 207 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -454,10 +454,10 @@ local = [
   { file = "src/core1/1E44F80.c", line = 9, name = "TTVoiceD", kind = "struct", size = 0x54, class = "private", module = "bt_platform::audio_backend", basis = "no evidence that it views a shared type" },
   { file = "src/core1/crc.c", line = 19, name = "CrcValues", kind = "struct", size = 0xC, class = "shared", group = "crc.c:CrcValues", module = "bt_rom::verify", basis = "same layout in 2 TUs" },
   { file = "src/core1/crc.c", line = 25, name = "CrcEntry", kind = "struct", size = 0x6, class = "canonical", of = "CodeRegion", module = "bt_rom::verify", basis = "types.toml" },
-  { file = "src/core2/1E64F00.c", line = 8, name = "LocalEntry", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_render::animation", basis = "same layout in 6 TUs" },
+  { file = "src/core2/1E64F00.c", line = 8, name = "LocalEntry", kind = "struct", size = 0x6, class = "canonical", of = "PoseCacheEntry", module = "bt_render::animation", basis = "types.toml" },
   { file = "src/core2/1E64F00.c", line = 11, name = "LocalPool", kind = "struct", size = 0x8, class = "private", module = "bt_render::animation", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E64F00.c", line = 14, name = "Pool80126CC0", kind = "union", size = 0x8, class = "private", module = "bt_render::animation", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E64F00.c", line = 24, name = "LocalObject", kind = "struct", size = 0x1E, class = "private", module = "bt_render::animation", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E64F00.c", line = 24, name = "LocalObject", kind = "struct", size = 0x1E, class = "canonical", of = "AnimationInstance", module = "bt_render::animation", basis = "types.toml" },
   { file = "src/core2/1E67DA0.c", line = 7, name = "local_marker_8008E530", kind = "struct", size = 0x1A, class = "shared", group = "1E67DA0.c:local_marker_8008E530", module = "bt_game::actors::player::collision", basis = "same layout in 2 TUs" },
   { file = "src/core2/1E67DA0.c", line = 12, name = "local_actor", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::actors::player::collision", basis = "types.toml" },
   { file = "src/core2/1E67DA0.c", line = 29, name = "local_marker_8008E618", kind = "struct", size = 0x2C, class = "private", module = "bt_game::actors::player::collision", basis = "no evidence that it views a shared type" },
@@ -816,10 +816,10 @@ local = [
   { file = "src/core2/1EA78C0.c", line = 5, name = "ActorCDFD0", kind = "struct", size = 0x28, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA78C0.c", line = 9, name = "PropCDFD0", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA78C0.c", line = 29, name = "Struct_800CE308", kind = "struct", size = 0x2, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EA78C0.c", line = 33, name = "E_CE3F4", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_game::subsystems::timers", split_tu = true, basis = "same layout in 6 TUs" },
+  { file = "src/core2/1EA78C0.c", line = 33, name = "E_CE3F4", kind = "struct", size = 0x6, class = "shared", group = "1EA78C0.c:E_CE3F4", module = "bt_game::subsystems::timers", split_tu = true, basis = "same layout in 5 TUs" },
   { file = "src/core2/1EA78C0.c", line = 39, name = "S_CE438", kind = "struct", size = 0x12, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA78C0.c", line = 48, name = "LocalTimer", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EA78C0.c", line = 57, name = "LocalConfig_800CE628", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_game::subsystems::timers", split_tu = true, basis = "same layout in 6 TUs" },
+  { file = "src/core2/1EA78C0.c", line = 57, name = "LocalConfig_800CE628", kind = "struct", size = 0x6, class = "shared", group = "1EA78C0.c:E_CE3F4", module = "bt_game::subsystems::timers", split_tu = true, basis = "same layout in 5 TUs" },
   { file = "src/core2/1EA78C0.c", line = 68, name = "S_CE8D8", kind = "struct", size = 0x1C, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA78C0.c", line = 80, name = "ControlCEC94", kind = "struct", size = 0x17, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA78C0.c", line = 86, name = "AudioCEC94", kind = "struct", size = 0x122, class = "private", module = "bt_game::subsystems::timers", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -1919,7 +1919,7 @@ local = [
   { file = "src/overlays/ch/eato.c", line = 13, name = "CheatoSoundTimes", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::npc::cheato", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/eato.c", line = 16, name = "CheatoSoundIds", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::npc::cheato", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/eato.c", line = 25, name = "CheatoOptionDescriptor", kind = "struct", size = 0x6, class = "private", module = "bt_game::actors::npc::cheato", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/eatomenu.c", line = 6, name = "Opt6", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_game::subsystems::cheats::menu", basis = "same layout in 6 TUs" },
+  { file = "src/overlays/ch/eatomenu.c", line = 6, name = "Opt6", kind = "struct", size = 0x6, class = "shared", group = "1EA78C0.c:E_CE3F4", module = "bt_game::subsystems::cheats::menu", basis = "same layout in 5 TUs" },
   { file = "src/overlays/ch/eatopage.c", line = 7, name = "CheatoEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::collectibles::cheato_page", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/eel.c", line = 6, name = "EelMotion", kind = "struct", size = 0xDC, class = "private", module = "bt_game::actors::enemies::electric_eel", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/eel.c", line = 10, name = "EelActorFlags", kind = "struct", size = 0x74, class = "shared", group = "anglerboss.c:AnglerInitializationFlag1121", module = "bt_game::actors::enemies::electric_eel", basis = "same layout in 3 TUs" },
@@ -2451,7 +2451,7 @@ local = [
   { file = "src/overlays/ch/mumbo/pad.c", line = 21, name = "MumboPadInfo", kind = "struct", size = 0x2B, class = "shared", group = "pad.c:MumboPadInfo", module = "bt_game::interactables::mumbo_pad", basis = "same layout in 3 TUs" },
   { file = "src/overlays/ch/mumbo/padstatue.c", line = 5, name = "MumboPadStatueEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::interactables::mumbo_pad::statue", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/musicmenu.c", line = 5, name = "MusicCat76", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::environments::jolly_rogers_lagoon::jukebox", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/musicmenu.c", line = 15, name = "MusicStyle62", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_game::world::environments::jolly_rogers_lagoon::jukebox", split_tu = true, basis = "same layout in 6 TUs" },
+  { file = "src/overlays/ch/musicmenu.c", line = 15, name = "MusicStyle62", kind = "struct", size = 0x6, class = "shared", group = "1EA78C0.c:E_CE3F4", module = "bt_game::world::environments::jolly_rogers_lagoon::jukebox", split_tu = true, basis = "same layout in 5 TUs" },
   { file = "src/overlays/ch/musicmenu.c", line = 20, name = "MusicItem62", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::environments::jolly_rogers_lagoon::jukebox", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/musicmenu.c", line = 24, name = "MusicCategory62", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::environments::jolly_rogers_lagoon::jukebox", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/musicmenu.c", line = 31, name = "MusicEntry", kind = "struct", size = 0x4, class = "private", module = "bt_game::world::environments::jolly_rogers_lagoon::jukebox", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -2805,7 +2805,7 @@ local = [
   { file = "src/overlays/db/zone.c", line = 21, name = "ZoneEnt", kind = "struct", size = 0xE, class = "private", module = "bt_render::model::zones", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/db/zone.c", line = 25, name = "DbQueryZone1262_dbzone_entrypoint_3", kind = "struct", size = 0xE, class = "private", module = "bt_render::model::zones", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/db/zone.c", line = 30, name = "DbQueryZone1262_dbzone_entrypoint_4", kind = "struct", size = 0xE, class = "private", module = "bt_render::model::zones", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/egg.c", line = 6, name = "EggEffectRecord", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_game::subsystems::effects::egg_effects", basis = "same layout in 6 TUs" },
+  { file = "src/overlays/fx/egg.c", line = 6, name = "EggEffectRecord", kind = "struct", size = 0x6, class = "shared", group = "1EA78C0.c:E_CE3F4", module = "bt_game::subsystems::effects::egg_effects", basis = "same layout in 5 TUs" },
   { file = "src/overlays/fx/kern.c", line = 5, name = "FxKernPair59", kind = "struct", size = 0x4, class = "canonical", of = "KerningPair", module = "bt_render::sprite::kerned_text", basis = "types.toml" },
   { file = "src/overlays/fx/kern.c", line = 12, name = "KernPos", kind = "struct", size = 0x8, class = "canonical", of = "KernOffset", module = "bt_render::sprite::kerned_text", basis = "types.toml" },
   { file = "src/overlays/fx/kern.c", line = 21, name = "FxKernMetrics", kind = "struct", size = 0x8, class = "private", module = "bt_render::sprite::kerned_text", basis = "no evidence that it views a shared type" },
@@ -2977,7 +2977,7 @@ local = [
   { file = "src/overlays/gc/newoption.c", line = 265, name = "OptionTitleControl", kind = "struct", size = 0x240, class = "private", module = "bt_game::subsystems::ui::option_menu", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/newoption.c", line = 1616, kind = "union", class = "anonymous", module = "bt_game::subsystems::ui::option_menu", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/gc/newoption.c", line = 1617, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::subsystems::ui::option_menu", basis = "no name; part of another definition or a variable" },
-  { file = "src/overlays/gc/sectionDll.c", line = 7, name = "SectionRecord", kind = "struct", size = 0x6, class = "shared", group = "1E64F00.c:LocalEntry", module = "bt_game::world::manager::map_table", split_tu = true, basis = "same layout in 6 TUs" },
+  { file = "src/overlays/gc/sectionDll.c", line = 7, name = "SectionRecord", kind = "struct", size = 0x6, class = "shared", group = "1EA78C0.c:E_CE3F4", module = "bt_game::world::manager::map_table", split_tu = true, basis = "same layout in 5 TUs" },
   { file = "src/overlays/gc/sectionDll.c", line = 11, name = "SectionFlagsRecord", kind = "struct", size = 0x6, class = "private", module = "bt_game::world::manager::map_table", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/skyDll.c", line = 7, name = "SkyDef", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/skyDll.c", line = 14, name = "SkyPair", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },

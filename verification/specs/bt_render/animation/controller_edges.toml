@@ -1,0 +1,131 @@
+# Harness specification for bt_render::animation::controller (docs/VERIFICATION.md §4): the
+# timeline functions at the exact values where a comparison changes its answer. The time step
+# is 0.25 (D_8012C760), the duration 1, the transition duration 0.5, the subrange 0.25 to 0.75
+# (or 1, or 0.5 at the end), so that the animation's timer lands exactly on the end of the
+# subrange (0.5 + 0.25), on the last timer (just under 1 minus 0.25, plus 0.25), on 0 (0.25
+# going backward), and the blend factor reaches exactly 1 (0.5 + 0.25 / 0.5). Random cases
+# would almost never hit these sums. The flag byte (direction, smooth transition, timing mode,
+# looping) and the playback type stay random.
+
+module = "bt_render::animation::controller"
+tu = "core2/anctrl.c"
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.25, 0.25]
+
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+range = [0.0, 0.0]
+
+[[layout]]
+name = "AnimationController"
+size = 0x3c
+fields = [
+  { offset = 0x00, type = "f32", name = "timer", range = [0.5, 0.5] },
+  { offset = 0x04, type = "f32", name = "subrange_start", range = [0.25, 0.25] },
+  { offset = 0x08, type = "f32", name = "subrange_end", range = [0.75, 0.75], special = [0.75, 1.0, 0.5] },
+  { offset = 0x0c, type = "f32", name = "duration", range = [1.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "transition_duration", range = [0.5, 0.5] },
+  { offset = 0x14, type = "f32", name = "start_position", range = [0.0, 1.0] },
+  { offset = 0x18, type = "i16", name = "animation_index", range = [0.0, 3.0] },
+  { offset = 0x1a, type = "u8", name = "playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1b, type = "u8", name = "flags" },
+  { offset = 0x1c, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "callback_argument" },
+  { offset = 0x24, type = "u8", name = "current_slot", range = [0.0, 1.0] },
+  { offset = 0x26, type = "i16", name = "slot0", range = [1.0, 4.0] },
+  { offset = 0x28, type = "i16", name = "slot1", range = [1.0, 4.0] },
+  { offset = 0x2a, type = "i16", name = "slot2", range = [1.0, 4.0] },
+  { offset = 0x2c, type = "f32", name = "animation_timer", range = [0.5, 0.5], special = [0.5, 0.25, 0.7499989867210388, 0.75] },
+  { offset = 0x30, type = "f32", name = "blend", range = [0.5, 0.5], special = [0.5, 0.0, 1.0] },
+  { offset = 0x34, type = "i16", name = "animation_id", range = [0.0, 3.0] },
+  { offset = 0x36, type = "u8", name = "transition_finished", range = [0.0, 1.0] },
+  { offset = 0x37, type = "u8", name = "command", range = [0.0, 2.0] },
+  { offset = 0x38, type = "u8", name = "mode", range = [0.0, 1.0] },
+  { offset = 0x39, type = "u8", name = "first_frame", range = [0.0, 1.0] },
+  { offset = 0x3a, type = "u8", name = "use_span", range = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_8008AA0C"
+rust = "AnimationController::advance_transition"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+]
+traps = "float_to_int"
+notes = "The blend reaches exactly 1."
+
+[[function]]
+original = "func_8008AAC0"
+rust = "AnimationController::advance_looping"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+]
+traps = "float_to_int"
+notes = "The loop at exact sums."
+
+[[function]]
+original = "func_8008AB84"
+rust = "AnimationController::advance_subrange_looping"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+]
+traps = "float_to_int"
+notes = "The timer lands exactly on the end of the subrange."
+
+[[function]]
+original = "func_8008AC4C"
+rust = "AnimationController::advance_once"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+]
+traps = "float_to_int"
+notes = "Run once: the sums equal the end, the last timer and 0."
+
+[[function]]
+original = "func_8008ADE4"
+rust = "AnimationController::update"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC"]
+stubs = [
+  { callee = "_glintrosyncDll_entrypoint_5", returns = "f32", value = 0.0125 },
+]
+traps = "float_to_int"
+notes = "All playback types."
+
+[[function]]
+original = "anctrl_isAt"
+rust = "AnimationController::has_passed"
+returns = "i32"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+  { name = "target", type = "f32", range = [0.2, 0.8], special = [0.25, 0.5, 0.75, 0.7499989867210388] },
+]
+allow = ["func_800D8FF8", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC"]
+notes = "The target equals the controller's timer (0.5) or the animation's (0.25, 0.5, 0.75)."

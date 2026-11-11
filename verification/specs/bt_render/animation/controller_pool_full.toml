@@ -1,0 +1,244 @@
+# Harness specification for bt_render::animation::controller_pool (docs/VERIFICATION.md §4):
+# the functions of core2/anctrl.c that reach the pose cache: the creation and the free of a
+# controller, its evaluation and its current pose. 12 entries in the pool, every entry claimed.
+#
+# State. D_80126CC0 is the pool of pose buffers (core2/1E64F00.c): a block of two pointers, the
+# start of the entries and their end. The entries are the object PoolEntries; the end pointer
+# points to the object PoolTail, which the harness places right behind the entries (12 is a
+# multiple of 4, so there is no gap), so it is the one-past-the-end address of the C pointer.
+# D_801275E0 is the default mode flag, D_8012C760 the frame time.
+#
+# The heap (I11): a new controller is a heap_alloc of 0x3C bytes (a block of zeros here, stale
+# bytes in the game), the pool grows with heap_realloc, a controller is freed with heap_free.
+#
+# Stubs (R-7.4): the pose buffer library (core2/1EB93C0.c, another unit of the wave: the
+# release, the buffer of a handle, the allocation, the identity, the blend), the animation
+# asset (func_800D674C) and its evaluation (func_800E0170, ported in bt_assets::anim, which needs
+# the keyframe evaluator of the hand-written core2/1EB9DB0). The buffer of a handle and the
+# asset of an id are one object each (I18, handles 0 to 5 and ids 0 to 3); the allocation
+# returns the handle 3.
+#
+# Verification kind: `snapshot` (R-6.5).
+
+module = "bt_render::animation::controller_pool"
+tu = "core2/anctrl.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pool"
+global = "D_80126CC0"
+layout = "PoolHeader"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0166, 0.25]
+special = [0.016666668, 0.033333335, 0.05, 0.25]
+
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+special = [0, 1, 0x80, 0xFF]
+
+[[layout]]
+name = "PoolHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "start", points_to = "PoolEntries" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "PoolTail" },
+]
+
+[[layout]]
+name = "PoolEntries"
+size = 72
+fields = [
+  { offset = 0x0, type = "i16", name = "e0.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2, type = "i16", name = "e0.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x4, type = "i16", name = "e0.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x6, type = "i16", name = "e1.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x8, type = "i16", name = "e1.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0xa, type = "i16", name = "e1.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0xc, type = "i16", name = "e2.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0xe, type = "i16", name = "e2.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x10, type = "i16", name = "e2.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x12, type = "i16", name = "e3.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x14, type = "i16", name = "e3.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x16, type = "i16", name = "e3.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x18, type = "i16", name = "e4.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x1a, type = "i16", name = "e4.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x1c, type = "i16", name = "e4.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x1e, type = "i16", name = "e5.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x20, type = "i16", name = "e5.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x22, type = "i16", name = "e5.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x24, type = "i16", name = "e6.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x26, type = "i16", name = "e6.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x28, type = "i16", name = "e6.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x2a, type = "i16", name = "e7.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x2c, type = "i16", name = "e7.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x2e, type = "i16", name = "e7.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x30, type = "i16", name = "e8.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x32, type = "i16", name = "e8.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x34, type = "i16", name = "e8.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x36, type = "i16", name = "e9.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x38, type = "i16", name = "e9.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x3a, type = "i16", name = "e9.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x3c, type = "i16", name = "e10.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x3e, type = "i16", name = "e10.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x40, type = "i16", name = "e10.used", range = [1.0, 1.0], special = [1] },
+  { offset = 0x42, type = "i16", name = "e11.handle", range = [0.0, 5.0], special = [0, 3, 5] },
+  { offset = 0x44, type = "i16", name = "e11.time_to_live", range = [-2.0, 62.0], special = [0, 1, 2, -1, 58, 59, 60, 61, -32768] },
+  { offset = 0x46, type = "i16", name = "e11.used", range = [1.0, 1.0], special = [1] },
+]
+
+[[layout]]
+name = "PoolTail"
+size = 8
+
+[[layout]]
+name = "AnimationController"
+size = 0x3c
+fields = [
+  { offset = 0x00, type = "f32", name = "timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x04, type = "f32", name = "subrange_start", range = [0.0, 0.9], special = [0.0, 0.25, 0.5, 0.75] },
+  { offset = 0x08, type = "f32", name = "subrange_end", range = [0.05, 1.0], special = [1.0, 0.5, 0.75] },
+  { offset = 0x0c, type = "f32", name = "duration", range = [0.1, 8.0], special = [1.0, 2.5, 0.25] },
+  { offset = 0x10, type = "f32", name = "transition_duration", range = [0.05, 2.0], special = [0.2, 0.05] },
+  { offset = 0x14, type = "f32", name = "start_position", range = [0.0, 1.0], special = [0.0, 0.999999] },
+  { offset = 0x18, type = "i16", name = "animation_index", range = [-3.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x1a, type = "u8", name = "playback_type", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x1b, type = "u8", name = "flags" },
+  { offset = 0x1c, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "callback_argument" },
+  { offset = 0x24, type = "u8", name = "current_slot", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x26, type = "i16", name = "slot0", range = [1.0, 12.0] },
+  { offset = 0x28, type = "i16", name = "slot1", range = [1.0, 12.0] },
+  { offset = 0x2a, type = "i16", name = "slot2", range = [1.0, 12.0] },
+  { offset = 0x2c, type = "f32", name = "animation_timer", range = [0.0, 1.0], special = [0.0, 0.999999, 0.5] },
+  { offset = 0x30, type = "f32", name = "blend", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.99999994] },
+  { offset = 0x34, type = "i16", name = "animation_id", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x36, type = "u8", name = "transition_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x37, type = "u8", name = "command", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x38, type = "u8", name = "mode", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x39, type = "u8", name = "first_frame", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3a, type = "u8", name = "use_span", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[function]]
+original = "func_8008AD80"
+rust = "AnimationController::new"
+returns = "ptr"
+inputs = [
+  { name = "unk_0", type = "i32", range = [0.0, 3.0], special = [0] },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Allocates the controller (heap_alloc, 0x3C bytes) and sets it up; claiming the slots may grow the pool."
+
+[[function]]
+original = "func_8008B518"
+rust = "AnimationController::new (set-up of a block)"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+  { name = "unk_0", type = "i32", range = [0.0, 3.0], special = [0] },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The set-up of func_8008AD80 on a block of the case; the bytes it does not set keep their values (the adapter keeps them)."
+
+[[function]]
+original = "func_8008ADBC"
+rust = "AnimationController::free"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Releases the slots (the buffers go back) and frees the controller's block."
+
+[[function]]
+original = "func_8008B5E8"
+rust = "AnimationController::free (without the block)"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The release of the slots alone."
+
+[[function]]
+original = "func_8008B304"
+rust = "AnimationController::evaluate"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "Evaluates the animation (the callback word is 0 here)."
+
+[[function]]
+original = "func_8008B4D4"
+rust = "AnimationController::current_pose"
+returns = "ptr"
+inputs = [
+  { name = "ctrl", type = "AnimationController*" },
+]
+allow = ["func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0"]
+stubs = [
+  { callee = "func_800DFCC0", args = ["i32"] },
+  { callee = "func_800DFCE8", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 6 } },
+  { callee = "func_800DFD10", returns = "i32", value = 3 },
+  { callee = "func_800DFAD0", args = ["ptr"] },
+  { callee = "func_800DFD64", args = ["ptr", "ptr", "ptr", "f32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", per_arg = 0, count = 4 } },
+  { callee = "func_800E0170", args = ["ptr", "f32", "u32", "ptr"] },
+]
+notes = "The current pose buffer; the cache allocates one if the slot has none."
