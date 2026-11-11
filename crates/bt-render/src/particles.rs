@@ -1,5 +1,29 @@
 //! Particle emitters, the emitter script interpreter, particle drawing and
-//! weather.
+//! the weather of the core.
 //!
-//! Nothing is ported here yet. The TUs this module receives are listed under
-//! `bt_render::particles` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
+//! The submodules are the parts of the original:
+//!
+//! | Module | Ported from |
+//! |---|---|
+//! | [`emitter`] | `core2/1E93440.c` without the interpreter: the emitter, spawning, the setters |
+//! | [`script`] | `core2/1E93440.c`: the script interpreter and its wrappers |
+//! | [`manager`] | `core2/1E8DFA0.c`: the list of emitters, the update, the draw passes |
+//! | [`shared_emitters`] | `core2/1E8EFC0.c`, the slot functions of `core2/1E8DCD0.c` and `core2/1E8F430.c` |
+//! | [`draw`] | `core2/1E95650.c`: drawing the particles |
+//! | [`falling_weather`] | `core2/1E91790.c`: the falling weather of the core |
+//! | [`weather`] | `core2/1E8F430.c`: the weather dispatcher |
+//!
+//! The overlay submodules (flames, leaves, rain) are not part of this module;
+//! the dispatcher reaches the weather overlays through
+//! [`weather::WeatherOverlays`].
+//!
+//! The submodules' docs say what each ports, which original global became
+//! which field, and the equivalence decisions.
+
+pub mod draw;
+pub mod emitter;
+pub mod falling_weather;
+pub mod manager;
+pub mod script;
+pub mod shared_emitters;
+pub mod weather;

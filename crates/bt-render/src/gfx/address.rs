@@ -151,6 +151,16 @@ pub enum StaticData {
     /// content.
     #[doc(alias = "D_801281B0")]
     TextGradientStrip,
+    /// The list that sets the RSP and RDP up for the falling weather's
+    /// particles: the render state before the model of each particle is
+    /// called (`core2/1E91790.c`).
+    #[doc(alias = "D_8011A690")]
+    WeatherParticleSetup,
+    /// The three render-mode lists the falling weather's model chooses
+    /// from; the base of the segment the model's display list calls
+    /// (`core2/1E91790.c`).
+    #[doc(alias = "D_8011A6B0")]
+    WeatherParticleModes,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

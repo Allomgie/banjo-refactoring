@@ -1,0 +1,103 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the falling weather without an emitter (core2/1E91790.c).
+#
+# D_80127128 is NULL and the count 0 (the state the game is in before the first allocation and after freeing).
+#
+module = "bt_render::particles::falling_weather_null"
+tu = "core2/1E91790.c"
+# Confirmed `snapshot` (R-6.5): the functions do nothing without an emitter; the block and the heap are compared.
+verification = "snapshot"
+callees = "tu"
+cases = 200
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "weather"
+global = "D_80127128"
+layout = "WeatherBlock"
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+# The frame counter (core1/1E29B60.c) and the time step (core2/1ED8F00.c).
+[[state]]
+name = "frames"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 1000.0]
+special = [0, 1, 2, 3]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.05]
+
+# D_80127128: the block of the falling weather. The words are the views of the original's four
+# structs: the emitter pointer, the live count, a word nobody uses (+0x08), the cursor of the
+# distance check, the position the effect is centred on, the lowest height, and the working
+# storage of the drawing (the camera's position and rotation, the last tested particle relative
+# to the camera, the last drawn pivot, the model radius and the two places in the asset, NULL).
+[[layout]]
+name = "WeatherBlock"
+size = 0x5c
+fields = [
+  { offset = 0x0, type = "ptr", name = "emitter" },
+  { offset = 0x4, type = "i32", name = "count", range = [0.0, 0.0], special = [0] },
+  { offset = 0x8, type = "u32", name = "model" },
+  { offset = 0xc, type = "i32", name = "cursor", range = [0.0, 101.0], special = [0, 99, 100, 101] },
+  { offset = 0x10, type = "f32[3]", name = "focus", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1c, type = "f32", name = "height", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32[3]", name = "camera_position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "camera_rotation", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x38, type = "f32[3]", name = "view_offset", range = [-3000.0, 3000.0], special = [0.0] },
+  { offset = 0x44, type = "f32[3]", name = "pivot_world", range = [-3000.0, 3000.0], special = [0.0] },
+  { offset = 0x50, type = "f32", name = "radius", range = [0.0, 65535.0], special = [0.0] },
+  { offset = 0x54, type = "ptr", name = "model_list" },
+  { offset = 0x58, type = "ptr", name = "pivot_block" },
+]
+
+[[function]]
+original = "func_800B8FE0"
+rust = "FallingWeather::clear_particles"
+notes = "The count is already 0."
+
+[[function]]
+original = "func_800B8FEC"
+rust = "FallingWeather::free"
+notes = "Nothing to free."
+
+[[function]]
+original = "func_800B90C8"
+rust = "FallingWeather::start_spawning"
+notes = "Nothing happens without an emitter."
+
+[[function]]
+original = "func_800B90E8"
+rust = "FallingWeather::stop_spawning"
+notes = "Nothing happens without an emitter."
+
+[[function]]
+original = "func_800B9038"
+rust = "FallingWeather::allocate"
+notes = "Allocates the first emitter."
+
+[[function]]
+original = "func_800B9170"
+rust = "FallingWeather::update"
+allow = ["func_800D8FF8", "func_8001211C", "func_800B9108", "aligned4_memcpy", "func_800DC0C0", "func_800DC178", "func_800DC128", "func_800DC090", "func_800EEAD4", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_800A5490", returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3A80", returns = "f32", value = "random" },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+]
+notes = "Nothing happens without an emitter; no stub is called."
+

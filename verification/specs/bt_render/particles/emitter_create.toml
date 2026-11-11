@@ -1,0 +1,46 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the allocation of an emitter (core2/1E93440.c).
+#
+# func_800BA2E8 allocates an emitter block (heap_alloc, served by the runner), zeroes it and sets the defaults, which draws a random number and asks for the reflection plane. The block is compared with its bytes at the end of the call: the three pointers of the live range hold the block's heap address (the served heap starts at 0x80900000 and rounds sizes to 8).
+
+module = "bt_render::particles::emitter_create"
+tu = "core2/1E93440.c"
+# Confirmed `snapshot` (R-6.5): the function allocates a block and the block's bytes are compared.
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[heap]
+alloc = "heap_alloc"
+
+# The reflection plane (core2/1E8DFA0.c): D_80127F1D is the flag, D_80127F1A the height.
+[[state]]
+name = "plane_active"
+global = "D_80127F1D"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "plane_height"
+global = "D_80127F1A"
+type = "i16"
+range = [-300.0, 300.0]
+special = [0, -1, 1]
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+[[function]]
+original = "func_800BA2E8"
+rust = "Emitter::new"
+returns = "ptr"
+allow = ["rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090"]
+inputs = [
+  { name = "count", type = "i32", range = [0.0, 40.0], special = [0, 1, 2, 40] },
+]
+notes = "The block holds the settings and room for count particles."
+

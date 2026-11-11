@@ -1,0 +1,191 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the drawing of particle emitters (core2/1E95650.c).
+#
+# The emitters are objects of the settings with an empty live range (a pointer into the middle of an object is not covered by the harness), so what is compared is the set-up of the renderers, the dispatch by pass and by asset type, and the pulse of the scale; the model and sprite renderers (core2/1EB5E70.c, core2/1EBB4F0.c) are stubs, and the display list they write is not part of this unit.
+
+module = "bt_render::particles::draw"
+tu = "core2/1E95650.c"
+# Confirmed `snapshot` (R-6.5): the functions read the settings of an emitter and call the renderers; the stub calls are compared.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "ListEmitter"
+size = 0xd4
+fields = [
+  { offset = 0x0, type = "u16", name = "flags" },
+  { offset = 0x2, type = "u16", name = "asset_id", range = [1.0, 3.0], special = [1, 2, 3] },
+  { offset = 0x4, type = "u8", name = "velocity_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5, type = "u8", name = "spawn_shape", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x7, type = "u8", name = "spawn_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x8, type = "u8", name = "finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9, type = "u8", name = "free_when_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa, type = "u8", name = "asset_type", range = [0.0, 8.0], special = [0, 7, 8] },
+  { offset = 0xb, type = "u8", name = "frame_count" },
+  { offset = 0xc, type = "i16[3]", name = "spare_vector" },
+  { offset = 0x12, type = "i16[3]", name = "origin" },
+  { offset = 0x18, type = "f32", name = "fade_in_end", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1c, type = "f32", name = "fade_out_start", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32", name = "spawn_timer", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "duration", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i16[3]", name = "spawn_min" },
+  { offset = 0x2e, type = "i16[3]", name = "spawn_max" },
+  { offset = 0x34, type = "i16[3]", name = "acceleration_min" },
+  { offset = 0x3a, type = "i16[3]", name = "acceleration_max" },
+  { offset = 0x40, type = "i16[3]", name = "angular_velocity_min" },
+  { offset = 0x46, type = "i16[3]", name = "angular_velocity_max" },
+  { offset = 0x4c, type = "i16[3]", name = "initial_rotation" },
+  { offset = 0x52, type = "u8", name = "animation_mode" },
+  { offset = 0x53, type = "u8", name = "render_mode" },
+  { offset = 0x54, type = "f32", name = "interval_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x58, type = "f32", name = "interval_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x5c, type = "f32", name = "pulse_period", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x60, type = "f32[3]", name = "pulse_phase", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x6c, type = "f32[3]", name = "pulse_amplitude", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x78, type = "f32", name = "frame_rate_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x7c, type = "f32", name = "frame_rate_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x80, type = "u8[4]", name = "color" },
+  { offset = 0x84, type = "i16", name = "initial_frame_min" },
+  { offset = 0x86, type = "i16", name = "initial_frame_max" },
+  { offset = 0x88, type = "i32", name = "water_source" },
+  { offset = 0x8c, type = "u32", name = "live_start", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x90, type = "u32", name = "live_end", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x94, type = "u32", name = "spawn_limit", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x98, type = "i16", name = "water_offset" },
+  { offset = 0x9a, type = "i16", name = "start_size_min" },
+  { offset = 0x9c, type = "i16", name = "start_size_max" },
+  { offset = 0x9e, type = "i16", name = "end_size_min" },
+  { offset = 0xa0, type = "i16", name = "end_size_max" },
+  { offset = 0xa2, type = "i16", name = "lifetime_min" },
+  { offset = 0xa4, type = "i16", name = "lifetime_max" },
+  { offset = 0xa8, type = "u16", name = "bounce_count", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0xaa, type = "i16", name = "bounce_sound" },
+  { offset = 0xac, type = "i16", name = "min_y", special = [-32768, 0, -100] },
+  { offset = 0xae, type = "i16", name = "max_y", special = [32767, 0, 100] },
+  { offset = 0xb0, type = "f32", name = "restitution", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xb4, type = "f32", name = "bounce_pitch_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xb8, type = "f32", name = "bounce_pitch_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xbc, type = "i32", name = "bounce_volume" },
+  { offset = 0xc0, type = "u32", name = "last_bounce_callback", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc4, type = "i16[3]", name = "velocity_a" },
+  { offset = 0xca, type = "i16[3]", name = "velocity_b" },
+  { offset = 0xd0, type = "f32", name = "damping", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "func_800BBED8"
+rust = "pulse_scale"
+allow = ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800F13C4", "func_800F10B4", "mlAbsF", "func_800EFA4C"]
+b10 = "the pulse is computed from a period and phases of whole seconds: unreachable"
+inputs = [
+  { name = "emitter", type = "ListEmitter*" },
+  { name = "time", type = "f32", range = [0.0, 100.0], special = [0.0] },
+  { name = "scale", type = "f32[3]", range = [0.0, 10.0], special = [1.0] },
+]
+notes = "Pulses the scale of each axis with a nonzero amplitude by a triangle wave of the time. The pulse fields of the emitter are random floats within +-1000; a period of 0 and other values the callers do not set divide by zero or give infinities, which the console stops on, so the specification keeps the period within what the effects use."
+
+[[function]]
+original = "func_800BBD60"
+rust = "draw_model_particles"
+allow = ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800F13C4", "func_800F10B4", "mlAbsF", "func_800EFA4C"]
+inputs = [
+  { name = "emitter", type = "ListEmitter*" },
+  { name = "gfx", type = "u32", special = [0, 2150629376] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "i32", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800E2588", args = ["u32"] },
+  { callee = "func_800E24F8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E2440", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E24B4", args = ["i32"] },
+  { callee = "func_800E24D8", args = ["i32"] },
+  { callee = "func_800E2594", args = ["u32", "u32"] },
+  { callee = "func_800E2A14", args = ["u32"] },
+]
+notes = "The live range is empty: the asset is loaded and no particle is drawn."
+
+[[function]]
+original = "func_800BBFDC"
+rust = "draw_sprite_particles"
+allow = ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800F13C4", "func_800F10B4", "mlAbsF", "func_800EFA4C"]
+inputs = [
+  { name = "emitter", type = "ListEmitter*" },
+  { name = "gfx", type = "u32", special = [0, 2150629376] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "i32", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800E2588", args = ["u32"] },
+  { callee = "func_800E24F8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E2440", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E24B4", args = ["i32"] },
+  { callee = "func_800E24D8", args = ["i32"] },
+  { callee = "func_800E2594", args = ["u32", "u32"] },
+  { callee = "func_800E2A14", args = ["u32"] },
+]
+notes = "The sprite renderer is set up: the colour only if it is not opaque white (and flag 0x20 is clear), the mode, the flag, the batch."
+
+[[function]]
+original = "func_800BC358"
+rust = "draw_emitter"
+allow = ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800F13C4", "func_800F10B4", "mlAbsF", "func_800EFA4C"]
+inputs = [
+  { name = "emitter", type = "ListEmitter*" },
+  { name = "gfx", type = "u32", special = [0, 2150629376] },
+  { name = "pass", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "i32", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800E2588", args = ["u32"] },
+  { callee = "func_800E24F8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E2440", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E24B4", args = ["i32"] },
+  { callee = "func_800E24D8", args = ["i32"] },
+  { callee = "func_800E2594", args = ["u32", "u32"] },
+  { callee = "func_800E2A14", args = ["u32"] },
+]
+notes = "Draws the emitter if its pass bit equals pass, by its asset type (0 a model, 7 a sprite)."
+
+[[function]]
+original = "func_800BC3B8"
+rust = "draw_emitter_both_passes"
+allow = ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800F13C4", "func_800F10B4", "mlAbsF", "func_800EFA4C"]
+inputs = [
+  { name = "emitter", type = "ListEmitter*" },
+  { name = "gfx", type = "u32", special = [0, 2150629376] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800DF5D8", args = ["u32", "u32", "u32", "i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "i32", "u32"], returns = "i32", value = "random" },
+  { callee = "func_800E2588", args = ["u32"] },
+  { callee = "func_800E24F8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E2440", args = ["i32", "i32", "i32"] },
+  { callee = "func_800E24B4", args = ["i32"] },
+  { callee = "func_800E24D8", args = ["i32"] },
+  { callee = "func_800E2594", args = ["u32", "u32"] },
+  { callee = "func_800E2A14", args = ["u32"] },
+]
+notes = "Draws in both passes; declared int without a return, so the value is not compared."
+
+[[function]]
+original = "func_800BC3F0"
+rust = "defrag_emitter"
+returns = "ptr"
+inputs = [
+  { name = "emitter", type = "ListEmitter*" },
+]
+stubs = [
+  { callee = "defrag", args = ["ptr"], returns = "ptr", value = "random" },
+]
+notes = "Hands the emitter to the heap's defragmenter (a stub here, returning any pointer) and returns what it returned; the port has nothing to move."
+

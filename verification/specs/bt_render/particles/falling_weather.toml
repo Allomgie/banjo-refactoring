@@ -1,0 +1,92 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the falling weather of the core (core2/1E91790.c): allocation, freeing, start and stop.
+#
+# The emitter is a 0x20-byte block that points to 100 particles of 24 bytes; the allocation takes both from the
+# runner's heap (the first block at 0x80900000), the freeing frees both. The emitter's state is 0, 1 or 2.
+#
+module = "bt_render::particles::falling_weather"
+tu = "core2/1E91790.c"
+# Confirmed `snapshot` (R-6.5): the functions allocate and free the emitter and set its fields; the blocks and the heap are compared.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "weather"
+global = "D_80127128"
+layout = "WeatherBlock"
+
+# D_80127128: the block of the falling weather. The words are the views of the original's four
+# structs: the emitter pointer, the live count, a word nobody uses (+0x08), the cursor of the
+# distance check, the position the effect is centred on, the lowest height, and the working
+# storage of the drawing (the camera's position and rotation, the last tested particle relative
+# to the camera, the last drawn pivot, the model radius and the two places in the asset, NULL).
+[[layout]]
+name = "WeatherBlock"
+size = 0x5c
+fields = [
+  { offset = 0x0, type = "ptr", name = "emitter", points_to = "WeatherEmitter" },
+  { offset = 0x4, type = "i32", name = "count", range = [0.0, 100.0], special = [0, 1, 2, 100] },
+  { offset = 0x8, type = "u32", name = "model" },
+  { offset = 0xc, type = "i32", name = "cursor", range = [0.0, 101.0], special = [0, 99, 100, 101] },
+  { offset = 0x10, type = "f32[3]", name = "focus", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1c, type = "f32", name = "height", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32[3]", name = "camera_position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "camera_rotation", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x38, type = "f32[3]", name = "view_offset", range = [-3000.0, 3000.0], special = [0.0] },
+  { offset = 0x44, type = "f32[3]", name = "pivot_world", range = [-3000.0, 3000.0], special = [0.0] },
+  { offset = 0x50, type = "f32", name = "radius", range = [0.0, 65535.0], special = [0.0] },
+  { offset = 0x54, type = "ptr", name = "model_list" },
+  { offset = 0x58, type = "ptr", name = "pivot_block" },
+]
+
+# The emitter (0x20 bytes): its position and movement, the state byte (0, 1 or 2; the three bytes
+# after it are padding) and the pointer to the 100 particles.
+[[layout]]
+name = "WeatherEmitter"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xc, type = "f32[3]", name = "movement", range = [-30.0, 30.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "u8", name = "state", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x19, type = "u8[3]", name = "padding" },
+  { offset = 0x1c, type = "ptr", name = "particles", points_to = "WeatherParticles" },
+]
+
+# 100 particles of 24 bytes: the position (3 floats) and the velocity (3 floats) of each, in one
+# array of 600 floats.
+[[layout]]
+name = "WeatherParticles"
+size = 0x960
+fields = [
+  { offset = 0x0, type = "f32[600]", name = "particles", range = [-1500.0, 1500.0], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "func_800B8FE0"
+rust = "FallingWeather::clear_particles"
+notes = "The live count becomes 0; nothing is freed."
+
+[[function]]
+original = "func_800B8FEC"
+rust = "FallingWeather::free"
+notes = "Frees the particles and the emitter and clears the pointer and the count."
+
+[[function]]
+original = "func_800B9038"
+rust = "FallingWeather::allocate"
+notes = "Frees the old emitter, allocates a new one (0x20 bytes) and its particles (0x960), zeroes the position and movement, count 0, state 0."
+
+[[function]]
+original = "func_800B90C8"
+rust = "FallingWeather::start_spawning"
+notes = "State 1 if there is an emitter."
+
+[[function]]
+original = "func_800B90E8"
+rust = "FallingWeather::stop_spawning"
+notes = "State 2 if there is an emitter."
+

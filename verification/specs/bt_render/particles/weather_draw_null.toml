@@ -1,0 +1,123 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the drawing of the weather dispatcher without a falling-weather emitter (core2/1E8F430.c).
+#
+# D_80127128 is NULL: the falling weather's draw is not called.
+#
+module = "bt_render::particles::weather_draw_null"
+tu = "core2/1E8F430.c"
+# Confirmed `command_list` (R-6.5): the function calls the overlays' draws only; the stub calls are compared and the list stays empty.
+verification = "command_list"
+callees = "tu"
+cases = 200
+
+[[state]]
+name = "weather"
+global = "D_80127128"
+layout = "WeatherBlock"
+
+# The handles of the overlays' instances: D_801282B0 (leaves) and D_801282B4 (rain). 0 is none.
+[[state]]
+name = "leaves"
+global = "D_801282B0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+[[state]]
+name = "rain"
+global = "D_801282B4"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+# The matrix stack (core1/mlmtx.c), as in gfx/matrix.toml: the 31 matrices and the pointer to the top.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# D_80127128: the block of the falling weather. The words are the views of the original's four
+# structs: the emitter pointer, the live count, a word nobody uses (+0x08), the cursor of the
+# distance check, the position the effect is centred on, the lowest height, and the working
+# storage of the drawing (the camera's position and rotation, the last tested particle relative
+# to the camera, the last drawn pivot, the model radius and the two places in the asset, NULL).
+[[layout]]
+name = "WeatherBlock"
+size = 0x5c
+fields = [
+  { offset = 0x0, type = "ptr", name = "emitter" },
+  { offset = 0x4, type = "i32", name = "count", range = [0.0, 0.0], special = [0] },
+  { offset = 0x8, type = "u32", name = "model" },
+  { offset = 0xc, type = "i32", name = "cursor", range = [0.0, 101.0], special = [0, 99, 100, 101] },
+  { offset = 0x10, type = "f32[3]", name = "focus", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1c, type = "f32", name = "height", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32[3]", name = "camera_position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "camera_rotation", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x38, type = "f32[3]", name = "view_offset", range = [-3000.0, 3000.0], special = [0.0] },
+  { offset = 0x44, type = "f32[3]", name = "pivot_world", range = [-3000.0, 3000.0], special = [0.0] },
+  { offset = 0x50, type = "f32", name = "radius", range = [0.0, 65535.0], special = [0.0] },
+  { offset = 0x54, type = "ptr", name = "model_list" },
+  { offset = 0x58, type = "ptr", name = "pivot_block" },
+]
+
+# The model asset 0x9F4: a header of four offsets (+0x04 the pivot block, +0x08 a halfword for the
+# second data segment, +0x0C the display list, +0x10 the model data, at +0x14 of which a halfword
+# is the radius) and 0x200 bytes. The offsets point inside the asset; the pivot block is one of two
+# places with the pivot's three floats 0xC bytes into it.
+[[layout]]
+name = "ModelAsset"
+size = 0x200
+fields = [
+  { offset = 0x4, type = "i32", name = "pivot_block", range = [64.0, 64.0], special = [64, 128] },
+  { offset = 0x8, type = "i16", name = "second_segment", range = [0.0, 400.0], special = [0, 400] },
+  { offset = 0xc, type = "i32", name = "display_list", range = [0.0, 400.0], special = [0, 400] },
+  { offset = 0x10, type = "i32", name = "model_data", range = [32.0, 32.0], special = [32, 36, 100, 400] },
+  { offset = 0x4c, type = "f32[3]", name = "pivot_a", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x8c, type = "f32[3]", name = "pivot_b", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+# What a particle's pivot and display-list pointers point to when the drawing of one particle is
+# called alone: an object with the pivot's three floats 0xC bytes into it.
+[[layout]]
+name = "PivotBlock"
+size = 0x20
+fields = [
+  { offset = 0xc, type = "f32[3]", name = "pivot", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+# What func_800A7180 returns: the display list cursor and the matrix pool cursor.
+[[layout]]
+name = "DrawContext"
+size = 0x8
+fields = [
+  { offset = 0, type = "display_list", name = "gfx", size = 2560 },
+  { offset = 4, type = "cursor", name = "mtx", size = 6400 },
+]
+
+[[function]]
+original = "func_800B7BB0"
+rust = "WeatherEffects::draw (no emitter)"
+allow = ["func_800B97A4", "func_800B9108", "aligned4_memcpy", "func_800B2354", "func_800EFB24", "mlMtx_set_translation", "mlMtxApply", "guMtxF2L", "func_800193C4", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxTranslate", "osVirtualToPhysical", "func_800137F4", "func_80013788", "func_80013818", "func_800B956C"]
+b10 = "the matrix of a particle is composed from the stack's elements and the pivot: a product of a value just above the smallest normal float with one below 1 is subnormal; the console flushes it to zero and the conversion into the fixed-point matrix goes on, the port keeps the subnormal and its conversion panics (B-10, docs/DEVIATIONS.md section 5, as func_800F2D34 and gfx/matrix.toml). The stack's elements are rotations and translations of the game, none of them near 1e-38."
+stubs = [
+  { callee = "_fxleaves_entrypoint_1", args = ["u32"] },
+  { callee = "_fxrain_entrypoint_1", args = ["u32"] },
+  { callee = "func_800A7180", returns = "ptr", object = "DrawContext*" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ModelAsset*" },
+  { callee = "func_800E39A8", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }, { out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 1 },
+]
+notes = "The overlays' draws only."
+

@@ -1,0 +1,213 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the emitter script interpreter (core2/1E93440.c).
+#
+# The emitter is an object of the settings (its live range is empty: the pointers are one constant); the script is 14 random words and a zero tail. The opcodes that create an emitter allocate in the heap; a case in which one runs is undefined.
+
+module = "bt_render::particles::script"
+tu = "core2/1E93440.c"
+# Confirmed `snapshot` (R-6.5): the functions read a script and write the settings of an emitter, and the byte image is compared.
+verification = "snapshot"
+callees = "tu"
+cases = 4000
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# The array of emitters (empty: an opcode that creates an emitter adds to it, and such a case is
+# counted as undefined, not compared), the update switch and the bounce sound cooldown (the update that
+# func_800BBD18 runs reads them), the frame time and the random stream.
+[[state]]
+name = "list"
+global = "D_80127F10"
+layout = "ArrayRef"
+
+[[state]]
+name = "list_count"
+global = "D_80127F18"
+type = "i16"
+range = [0.0, 0.0]
+special = [0]
+
+[[state]]
+name = "cooldown"
+global = "D_80127F14"
+type = "f32"
+range = [0.0, 1.0]
+special = [0.0, 0.25]
+
+[[state]]
+name = "update_enabled"
+global = "D_80127F1C"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.05]
+
+# The reflection plane (core2/1E8DFA0.c): D_80127F1D is the flag, D_80127F1A the height.
+[[state]]
+name = "plane_active"
+global = "D_80127F1D"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "plane_height"
+global = "D_80127F1A"
+type = "i16"
+range = [-300.0, 300.0]
+special = [0, -1, 1]
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+[[layout]]
+name = "ArrayRef"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "array", points_to = "EmptyArray" },
+]
+
+[[layout]]
+name = "EmptyArray"
+size = 4
+
+[[layout]]
+name = "ScriptEmitter"
+size = 0xd4
+fields = [
+  { offset = 0x0, type = "u16", name = "flags" },
+  { offset = 0x2, type = "u16", name = "asset_id", range = [1.0, 3.0], special = [1, 2, 3] },
+  { offset = 0x4, type = "u8", name = "velocity_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5, type = "u8", name = "spawn_shape", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x7, type = "u8", name = "spawn_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x8, type = "u8", name = "finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9, type = "u8", name = "free_when_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa, type = "u8", name = "asset_type", range = [0.0, 8.0], special = [0, 7, 8] },
+  { offset = 0xb, type = "u8", name = "frame_count" },
+  { offset = 0xc, type = "i16[3]", name = "spare_vector" },
+  { offset = 0x12, type = "i16[3]", name = "origin" },
+  { offset = 0x18, type = "f32", name = "fade_in_end", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1c, type = "f32", name = "fade_out_start", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32", name = "spawn_timer", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "duration", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i16[3]", name = "spawn_min" },
+  { offset = 0x2e, type = "i16[3]", name = "spawn_max" },
+  { offset = 0x34, type = "i16[3]", name = "acceleration_min" },
+  { offset = 0x3a, type = "i16[3]", name = "acceleration_max" },
+  { offset = 0x40, type = "i16[3]", name = "angular_velocity_min" },
+  { offset = 0x46, type = "i16[3]", name = "angular_velocity_max" },
+  { offset = 0x4c, type = "i16[3]", name = "initial_rotation" },
+  { offset = 0x52, type = "u8", name = "animation_mode" },
+  { offset = 0x53, type = "u8", name = "render_mode" },
+  { offset = 0x54, type = "f32", name = "interval_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x58, type = "f32", name = "interval_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x5c, type = "f32", name = "pulse_period", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x60, type = "f32[3]", name = "pulse_phase", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x6c, type = "f32[3]", name = "pulse_amplitude", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x78, type = "f32", name = "frame_rate_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x7c, type = "f32", name = "frame_rate_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x80, type = "u8[4]", name = "color" },
+  { offset = 0x84, type = "i16", name = "initial_frame_min" },
+  { offset = 0x86, type = "i16", name = "initial_frame_max" },
+  { offset = 0x88, type = "i32", name = "water_source" },
+  { offset = 0x8c, type = "u32", name = "live_start", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x90, type = "u32", name = "live_end", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x94, type = "u32", name = "spawn_limit", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x98, type = "i16", name = "water_offset" },
+  { offset = 0x9a, type = "i16", name = "start_size_min" },
+  { offset = 0x9c, type = "i16", name = "start_size_max" },
+  { offset = 0x9e, type = "i16", name = "end_size_min" },
+  { offset = 0xa0, type = "i16", name = "end_size_max" },
+  { offset = 0xa2, type = "i16", name = "lifetime_min" },
+  { offset = 0xa4, type = "i16", name = "lifetime_max" },
+  { offset = 0xa8, type = "u16", name = "bounce_count", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0xaa, type = "i16", name = "bounce_sound" },
+  { offset = 0xac, type = "i16", name = "min_y", special = [-32768, 0, -100] },
+  { offset = 0xae, type = "i16", name = "max_y", special = [32767, 0, 100] },
+  { offset = 0xb0, type = "f32", name = "restitution", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xb4, type = "f32", name = "bounce_pitch_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xb8, type = "f32", name = "bounce_pitch_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xbc, type = "i32", name = "bounce_volume" },
+  { offset = 0xc0, type = "u32", name = "last_bounce_callback", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc4, type = "i16[3]", name = "velocity_a" },
+  { offset = 0xca, type = "i16[3]", name = "velocity_b" },
+  { offset = 0xd0, type = "f32", name = "damping", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "Script"
+size = 68
+fields = [
+  { offset = 0, type = "i16[14]", name = "words", range = [1.0, 13567.0] },
+  { offset = 28, type = "i16[20]", name = "end", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_800BABB8"
+rust = "run_script"
+returns = "ptr"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+b10 = "the scaled operands are whole numbers times a scale between 0.1 and 4: no subnormal result arises"
+inputs = [
+  { name = "emitter", type = "ScriptEmitter*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 0.5] },
+  { name = "script", type = "Script*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+notes = "Runs a script of random words on an emitter. A case in which the script creates an emitter (opcodes 0x10, 0x11, 0x1C) is counted as undefined, not compared: the port drops the emitters it replaces, whose blocks the original leaves in the heap."
+
+[[function]]
+original = "func_800BBCB8"
+rust = "create_from_script"
+returns = "ptr"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+inputs = [
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 0.5] },
+  { name = "count", type = "i32", range = [0.0, 20.0], special = [0, 1, 20] },
+  { name = "script", type = "Script*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+notes = "Creates an emitter (the array is reallocated, the emitter allocated), runs the script on it and spawns count particles: the block of the emitter is compared with its particles. Scripts that create another emitter are undefined cases."
+
+[[function]]
+original = "func_800BBD18"
+rust = "run_script_then_update"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+inputs = [
+  { name = "emitter", type = "ScriptEmitter*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 0.5] },
+  { name = "script", type = "Script*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+notes = "Runs the script on the emitter and updates it once (its live range is empty). Declared int without a return."
+

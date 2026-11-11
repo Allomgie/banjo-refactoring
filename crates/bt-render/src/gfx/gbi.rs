@@ -1107,7 +1107,7 @@ pub const fn viewport_halfwords(viewport: &RspViewport) -> [i16; 8] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::address::{FrameBuffer, ImageHandle, SegmentAddress, StaticData};
+    use crate::gfx::address::{AssetId, FrameBuffer, ImageHandle, SegmentAddress, StaticData};
     use crate::gfx::combine::CombineCycle;
 
     fn words(command: Command) -> (u32, u32) {
@@ -1185,6 +1185,12 @@ mod tests {
                 buffer: FrameBuffer::DisplayList,
                 offset: 0x40,
             },
+            Address::Asset {
+                asset: AssetId(0x9F4),
+                offset: 0x88,
+            },
+            Address::Static(StaticData::WeatherParticleSetup),
+            Address::Static(StaticData::WeatherParticleModes),
         ] {
             assert_eq!(
                 with_address(Command::CallList(address)),

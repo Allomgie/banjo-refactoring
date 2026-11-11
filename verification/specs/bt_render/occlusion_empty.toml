@@ -1,0 +1,137 @@
+# Harness specification for bt_render::occlusion (docs/VERIFICATION.md §4): no list of probes (D_8012D600 is NULL).
+#
+# The functions of core2/1EC1AD0.c that the mapping gives to bt_render::occlusion, 11 of
+# the 12 (func_800E81E0, the decode of the depth sample, is bt_platform::gfx_backend: a
+# stub here, ProbeEnvironment::linear_depth in the port).
+#
+# State. D_8012D600 is the pointer to the free list of probes and, behind it (the C reads
+# the words through a second struct view), the depth constants of ten views and the frame
+# index: one block of 0x80 bytes (layout OcclusionState), at D_8012D67C the frame.
+# The first registration creates the list (freelist_new, heap_alloc).
+#
+# The list is a heap block: a header (element size 0x244, capacity 5) and five slots of
+# 0x244 bytes, each a probe (position, tolerance, ten samples, mode). The first two bytes
+# of a slot in the chain of free slots are its link, which lie over the first bytes of the
+# probe's position. The slot 0 is the head of the chain.
+#
+# Stubs (R-7.4). The view slots of the frame driver (func_800A8984, one object per slot
+# and null for a slot without a view: I18), the depth buffer (func_8001A0C0, and
+# func_800E81E0 of this TU, which the mapping gives to the backend), the progress flags
+# (func_800DA298) and the entry of the jiggy minigame's overlay. A stub returns the same
+# value in every call of a case, so the entries that need different depths are separate.
+#
+# Callees that run for real (allow): the free list, bzero, mlAbsF, the vector functions,
+# the view's functions and the projection of core2/1E9E480.c.
+#
+# The heap (I11): the list is created with heap_alloc, grows with heap_realloc and is freed
+# with heap_free. A block from the heap is zero; the game's holds stale bytes, which no
+# function reads before it writes them.
+
+module = "bt_render::occlusion"
+tu = "core2/1EC1AD0.c"
+# Confirmed `snapshot` (R-6.5): the TU writes no display list; the functions change the
+# probes and the words behind D_8012D600, which are compared as a byte image.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "probes"
+global = "D_8012D600"
+layout = "OcclusionState"
+
+# The words at D_8012D600: the pointer to the list of probes (`probes`), then the depth
+# constants of ten views ({proj_a, proj_b, active}, [frame][slot]), then the frame index.
+# The pointer reaches the list of the case's pattern (a list the probes are chained as
+# described above).
+[[layout]]
+name = "OcclusionState"
+size = 0x80
+fields = [
+  { offset = 0, type = "ptr", name = "probes" },
+  { offset = 4, type = "f32", name = "views[0].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 8, type = "f32", name = "views[0].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 12, type = "i32", name = "views[0].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 16, type = "f32", name = "views[1].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 20, type = "f32", name = "views[1].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 24, type = "i32", name = "views[1].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 28, type = "f32", name = "views[2].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 32, type = "f32", name = "views[2].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 36, type = "i32", name = "views[2].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 40, type = "f32", name = "views[3].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 44, type = "f32", name = "views[3].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 48, type = "i32", name = "views[3].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 52, type = "f32", name = "views[4].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 56, type = "f32", name = "views[4].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 60, type = "i32", name = "views[4].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 64, type = "f32", name = "views[5].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 68, type = "f32", name = "views[5].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 72, type = "i32", name = "views[5].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 76, type = "f32", name = "views[6].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 80, type = "f32", name = "views[6].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 84, type = "i32", name = "views[6].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 88, type = "f32", name = "views[7].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 92, type = "f32", name = "views[7].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 96, type = "i32", name = "views[7].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 100, type = "f32", name = "views[8].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 104, type = "f32", name = "views[8].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 108, type = "i32", name = "views[8].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 112, type = "f32", name = "views[9].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 116, type = "f32", name = "views[9].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 120, type = "i32", name = "views[9].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7C, type = "i32", name = "frame", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# The view as far as the update reads it: the clip range, which must keep the depth
+# constants finite (near in front of far; with near equal to far, or a zero, the product is
+# an invalid operation on the console).
+[[layout]]
+name = "ClipView"
+size = 0x168
+fields = [
+  { offset = 236, type = "f32", name = "near", range = [1.0, 100.0], special = [1.0] },
+  { offset = 240, type = "f32", name = "far", range = [200.0, 20000.0], special = [10000.0] },
+]
+
+[[function]]
+original = "func_800E82EC"
+rust = "OcclusionProbes::update (no list)"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "freelist_new", "freelist_clear", "freelist_next", "_bzero", "mlAbsF", "func_800EFB24", "func_800EF334", "func_800EF04C", "func_800EE7F8", "func_800CA6D4"]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = { type = "ClipView*", per_arg = 0, count = 5, nullable = true } },
+  { callee = "func_800E81E0", args = ["i32", "i32", "f32", "f32"], returns = "f32", value = -100.0 },
+  { callee = "func_8001A0C0", args = ["i32", "i32"], returns = "u16", value = 65532 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "_chjiggygamenew_entrypoint_2" },
+]
+notes = "No list: only the depth constants and the frame index change."
+
+[[function]]
+original = "func_800E86DC"
+rust = "OcclusionProbes::release_all"
+allow = ["freelist_free"]
+notes = "Frees the list and clears the pointer, if there is a list. The result register holds whatever the callee left (the original is `int` without a return; no caller reads it), so it is not compared."
+
+[[function]]
+original = "func_800E8714"
+rust = "OcclusionProbes::register (first probe)"
+returns = "i32"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "freelist_new", "freelist_clear", "freelist_next", "_bzero", "mlAbsF", "func_800EFB24", "func_800EF334", "func_800EF04C", "func_800EE7F8", "func_800CA6D4"]
+inputs = [
+  { name = "mode", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1, 65537] },
+]
+notes = "Creates the list on the first call (capacity 5), takes the first free slot (the list grows by 10 slots when it is full), zeroes the probe, sets every sample unknown, the tolerance to 20 and the mode, and returns the slot index as a byte. Callers: core2/1EEC780.c, overlays/ch/cablespark.c, overlays/ch/digger/boss.c, overlays/ch/fantasy/onion.c, overlays/ch/lensflare.c, overlays/ch/light/halo.c."
+
+[[function]]
+original = "func_800E8A20"
+rust = "OcclusionProbes::defrag (no list)"
+stubs = [
+  { callee = "freelist_defrag", args = ["ptr"], returns = "u32", value = 0 },
+]
+notes = "No list: the original does not call the defragmenter."
+

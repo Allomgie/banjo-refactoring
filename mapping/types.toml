@@ -14270,3 +14270,1409 @@ globals = ["src/core2/1EC2350.c:D_8012D680"]
 source = "decomp"
 confidence = "high"
 summary = "The pool of animators (D_8012D680, a free list of FrameAnimator elements): NULL until the first animator, freed with the last."
+
+# Types of bt_render::occlusion and bt_render::particles (worker w8).
+
+[[type]]
+name = "OcclusionProbeSample"
+module = "bt_render::occlusion"
+kind = "struct"
+size = 56
+origin = ["src/core2/1EC1AD0.c:SampleE82", "src/core2/1EC1AD0.c:local_inner"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type ProbeSample. What one probe knows about one view slot in one frame: the screen position, the distance from the camera, the depth read from the z-buffer, the camera and probe positions at the projection, the point of the hit, the visibility state (1 visible, 0 occluded, -1 unknown) and the pending flag."
+fields_note = "All 0x38 bytes belong to a field."
+
+[[type.field]]
+offset = 0x0
+name = "screen"
+c_name = "screen_pos / screen_x, screen_y"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the probe's position on the screen when it was projected"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x8
+name = "distance"
+c_name = "screen_pos[2] / dist"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the probe's depth along the camera's view direction (func_800E3928)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0xC
+name = "depth"
+c_name = "depth"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the linear depth the depth buffer holds, negated (set by func_800E82EC in mode 1)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x10
+name = "camera_position"
+c_name = "unk_10"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the camera's position when the probe was projected"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "probe_position"
+c_name = "unk_1C"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the probe's position when it was projected"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x28
+name = "hit_position"
+c_name = "unk_28"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the point on the line from the camera through the probe at the depth the buffer holds"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x34
+name = "state"
+c_name = "state"
+c_type = "s16"
+rust_type = "i16"
+meaning = "-1 unknown, 0 occluded, 1 visible"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x36
+name = "pending"
+c_name = "pending"
+c_type = "s16"
+rust_type = "i16"
+meaning = "nonzero from the projection until the next update looks at the sample"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type]]
+name = "OcclusionProbe"
+module = "bt_render::occlusion"
+kind = "struct"
+size = 580
+origin = ["src/core2/1EC1AD0.c:EntryE82", "src/core2/1EC1AD0.c:local_type", "src/core2/1EC1AD0.c:local_outer"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type Probe. A probe of the z-buffer visibility test: the position of a point of the world, a tolerance, ten samples (two frames by five view slots) and a mode. A slot of the free list at D_8012D600; the first two bytes of a free slot hold the link of the chain."
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "pad_0[0xC]"
+c_type = "u8[12]"
+rust_type = "Vec3"
+meaning = "the position of the point (func_800E8830 copies a vector here; func_800E8918 reads it)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0xC
+name = "tolerance"
+c_name = "tolerance"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how far the depth buffer's depth may lie in front of the probe's distance for the probe to count as visible (20 by default)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x10
+name = "samples"
+c_name = "samples[2][5]"
+c_type = "SampleE82[2][5]"
+rust_type = "[[ProbeSample; 5]; 2]"
+meaning = "[frame][view slot]"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x240
+name = "mode"
+c_name = "mode"
+c_type = "s16"
+rust_type = "i16"
+meaning = "0: visible where nothing was drawn (the depth is 0xFFFC); 1: visible if not behind what was drawn"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x242
+name = "reserved"
+c_name = "unk_242"
+c_type = "u16"
+rust_type = "u16"
+meaning = "no function reads or writes it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type]]
+name = "OcclusionViewDepth"
+module = "bt_render::occlusion"
+kind = "struct"
+size = 12
+origin = ["src/core2/1EC1AD0.c:ViewE82"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type ViewDepthConstants. The constants that turn a depth buffer sample into a linear depth for one view slot in one frame."
+
+[[type.field]]
+offset = 0x0
+name = "proj_a"
+c_name = "proj_a"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the offset of the depth's reciprocal"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x4
+name = "proj_b"
+c_name = "proj_b"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the numerator of the depth's reciprocal"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x8
+name = "active"
+c_name = "active"
+c_type = "s32"
+rust_type = "i32"
+meaning = "whether the slot had a view when the constants were stored"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type]]
+name = "OcclusionProbeState"
+module = "bt_render::occlusion"
+kind = "struct"
+size = 128
+origin = ["src/core2/1EC1AD0.c:StateE82"]
+globals = ["src/core2/1EC1AD0.c:D_8012D600", "src/core2/1EC1AD0.c:D_8012D67C"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type OcclusionProbes. The probes' globals: the pointer to the free list, the depth constants of ten views, the frame index. The C reaches the words behind D_8012D600 through a second struct view."
+fields_note = "D_8012D604 to D_8012D67B are the views table."
+
+[[type.field]]
+offset = 0x0
+name = "probes"
+c_name = "freelist"
+c_type = "void *"
+rust_type = "Option<FreeListPool<Probe>>"
+meaning = "the free list of probes (NULL: none registered)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x4
+name = "views"
+c_name = "views[2][5]"
+c_type = "ViewE82[2][5]"
+rust_type = "[[ViewDepthConstants; 5]; 2]"
+meaning = "the depth constants, [frame][view slot]"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type.field]]
+offset = 0x7C
+name = "frame"
+c_name = "frame"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the frame the next samples are filed in, 0 or 1"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/occlusion.md)"
+
+[[type]]
+name = "ParticleEmitter"
+module = "bt_render::particles::emitter"
+kind = "struct"
+size = 212
+origin = ["src/core2/1E93440.c:Emitter", "src/core2/1E93440.c:Obj", "src/core2/1E8DFA0.c:Struct800B4790Emitter", "src/core2/1E95650.c:StateBBD60", "src/core2/1E95650.c:StateBF", "src/core2/1E95650.c:LocalPulse"]
+source = "decomp"
+confidence = "high"
+summary = "Rust types Emitter and EmitterSettings. A particle emitter: a heap block of 0xD4 bytes of settings followed by room for the particles (0x3C bytes each); three pointers in the settings delimit the particle array, the live particles and the room. The five local structs of core2/1E93440.c, core2/1E8DFA0.c and core2/1E95650.c are partial views of it."
+fields_note = "The byte at +0x06 and the two at +0xA6 are not read or written by any function."
+
+[[type.field]]
+offset = 0x0
+name = "flags"
+c_name = "flags"
+c_type = "u16"
+rust_type = "u16"
+meaning = "behaviour flags (bit meanings in bt_render::particles::emitter::flag)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x2
+name = "asset_id"
+c_name = "unk2"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the sprite or model the particles are drawn with"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x4
+name = "velocity_mode"
+c_name = "unk4"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 box, 1 cone, 2 radial"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x5
+name = "spawn_shape"
+c_name = "unk5"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 box, 1 sphere, 2 cylinder"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x7
+name = "spawn_mode"
+c_name = "unk7"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 continuous, 1 finite batch, 2 stopped"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8
+name = "finished"
+c_name = "-"
+c_type = "u8"
+rust_type = "bool"
+meaning = "set by the update when the emitter has run out and is to be freed"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x9
+name = "free_when_finished"
+c_name = "-"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the manager frees the emitter when it has run out; the cache clears it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xA
+name = "asset_type"
+c_name = "asset_type"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 model, 7 sprite"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xB
+name = "frame_count"
+c_name = "frame_count"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the number of frames of the sprite"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC
+name = "spare_vector"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "set by a script opcode and by func_800BA574; nothing reads it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x12
+name = "origin"
+c_name = "unk12"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "the position of the emitter"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x18
+name = "fade_in_end"
+c_name = "unk18"
+c_type = "f32"
+rust_type = "f32"
+meaning = "fraction of the life at which the fade-in ends"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "fade_out_start"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "fraction of the life at which the fade-out starts"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x20
+name = "spawn_timer"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "time until the next spawn"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x24
+name = "duration"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "time the emitter still emits, if positive"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x28
+name = "spawn_min"
+c_name = "unk28"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "lower corner of the spawn box (radii and heights for a sphere or cylinder)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x2E
+name = "spawn_max"
+c_name = "unk2E"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "upper corner of the spawn box"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x34
+name = "acceleration_min"
+c_name = "unk34"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "lower bound of a new particle's acceleration"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x3A
+name = "acceleration_max"
+c_name = "unk3A"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "upper bound of a new particle's acceleration"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x40
+name = "angular_velocity_min"
+c_name = "unk40"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "lower bound of a new particle's angular velocity"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x46
+name = "angular_velocity_max"
+c_name = "unk46"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "upper bound of a new particle's angular velocity"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x4C
+name = "initial_rotation"
+c_name = "unk4C"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "the rotation of a new particle, unless it is random"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x52
+name = "animation_mode"
+c_name = "unk52 / anim_mode"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 none, 1 loop, 2 hold the last frame"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x53
+name = "render_mode"
+c_name = "unk53 / unk_53"
+c_type = "u8"
+rust_type = "u8"
+meaning = "handed to the renderers as their mode"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x54
+name = "interval_min"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "shortest time between two spawns"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x58
+name = "interval_max"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "longest time between two spawns"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x5C
+name = "pulse_period"
+c_name = "period"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the period of the pulse of the sprite scale; 0 for none"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x60
+name = "pulse_phase"
+c_name = "phase[3]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the phase of the pulse per axis"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x6C
+name = "pulse_amplitude"
+c_name = "amplitude[3]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the amplitude of the pulse per axis"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x78
+name = "frame_rate_min"
+c_name = "unk78"
+c_type = "f32"
+rust_type = "f32"
+meaning = "lowest frame rate of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x7C
+name = "frame_rate_max"
+c_name = "unk7C"
+c_type = "f32"
+rust_type = "f32"
+meaning = "highest frame rate of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x80
+name = "color"
+c_name = "color[4]"
+c_type = "u8[4]"
+rust_type = "Rgba8"
+meaning = "colour and alpha the particles are drawn with"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x84
+name = "initial_frame_min"
+c_name = "unk84"
+c_type = "s16"
+rust_type = "i16"
+meaning = "lowest first frame of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x86
+name = "initial_frame_max"
+c_name = "unk86"
+c_type = "s16"
+rust_type = "i16"
+meaning = "highest first frame of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x88
+name = "water_source"
+c_name = "water_source"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the source of the water height particles are snapped to; 0 for none"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8C
+name = "live_start"
+c_name = "live_start / unk8C"
+c_type = "Particle *"
+rust_type = "(implicit: index 0)"
+meaning = "start of the particle array"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x90
+name = "live_end"
+c_name = "live_end / unk90"
+c_type = "Particle *"
+rust_type = "Emitter::live_end"
+meaning = "end of the live particles"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x94
+name = "spawn_limit"
+c_name = "spawn_limit / unk94"
+c_type = "Particle *"
+rust_type = "Emitter::spawn_limit"
+meaning = "end of the room"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x98
+name = "water_offset"
+c_name = "water_offset"
+c_type = "s16"
+rust_type = "i16"
+meaning = "offset from the water height"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x9A
+name = "start_size_min"
+c_name = "unk9A"
+c_type = "s16"
+rust_type = "i16"
+meaning = "smallest start size, 8.8 fixed point"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x9C
+name = "start_size_max"
+c_name = "unk9C"
+c_type = "s16"
+rust_type = "i16"
+meaning = "largest start size"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x9E
+name = "end_size_min"
+c_name = "unk9E"
+c_type = "s16"
+rust_type = "i16"
+meaning = "smallest end size"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xA0
+name = "end_size_max"
+c_name = "unkA0"
+c_type = "s16"
+rust_type = "i16"
+meaning = "largest end size"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xA2
+name = "lifetime_min"
+c_name = "unkA2"
+c_type = "s16"
+rust_type = "i16"
+meaning = "smallest lifetime, 8.8 fixed point"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xA4
+name = "lifetime_max"
+c_name = "unkA4"
+c_type = "s16"
+rust_type = "i16"
+meaning = "largest lifetime"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xA8
+name = "bounce_count"
+c_name = "unkA8"
+c_type = "u16"
+rust_type = "u16"
+meaning = "bounces of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xAA
+name = "bounce_sound"
+c_name = "bounce_sound"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the sound of a bounce; 0 for none"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xAC
+name = "min_y"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the lowest height a particle falls to; -0x8000 for none"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xAE
+name = "max_y"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the highest height a particle rises to; 0x7FFF for none"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xB0
+name = "restitution"
+c_name = "restitution"
+c_type = "f32"
+rust_type = "f32"
+meaning = "factor by which a bounce attenuates the velocity"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xB4
+name = "bounce_pitch_min"
+c_name = "pitch_min"
+c_type = "f32"
+rust_type = "f32"
+meaning = "lowest pitch of the bounce sound"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xB8
+name = "bounce_pitch_max"
+c_name = "pitch_max"
+c_type = "f32"
+rust_type = "f32"
+meaning = "highest pitch of the bounce sound"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xBC
+name = "bounce_volume"
+c_name = "volume"
+c_type = "s32"
+rust_type = "i32"
+meaning = "volume of the bounce sound"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC0
+name = "last_bounce_callback"
+c_name = "last_bounce_cb"
+c_type = "void (*)(Emitter *, f32 *)"
+rust_type = "Option<BounceCallback>"
+meaning = "called when the last bounce of a particle is over"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC4
+name = "velocity_a"
+c_name = "unkC4"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "first velocity parameters (per velocity mode)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xCA
+name = "velocity_b"
+c_name = "unkCA"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "second velocity parameters"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xD0
+name = "damping"
+c_name = "damping"
+c_type = "f32"
+rust_type = "f32"
+meaning = "factor by which an update damps velocity and rotation"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "EmitterParticle"
+module = "bt_render::particles::emitter"
+kind = "struct"
+size = 60
+origin = ["src/core2/1E93440.c:Particle", "src/core2/1E93440.c:ParticleEntry", "src/core2/1E8DFA0.c:Struct800B4790Particle", "src/core2/1E95650.c:EntryBBD60", "src/core2/1E95650.c:EntryBF"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type Particle. One particle of an emitter, 0x3C bytes."
+
+[[type.field]]
+offset = 0x0
+name = "acceleration"
+c_name = "accel / unk0"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "added to the velocity each update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x6
+name = "position"
+c_name = "pos / unk6"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the position"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC
+name = "fade"
+c_name = "fade / alpha / unkC"
+c_type = "f32"
+rust_type = "f32"
+meaning = "0 to 1, the alpha when drawn"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x10
+name = "rotation"
+c_name = "rot / unk10"
+c_type = "f32[3]"
+rust_type = "[f32; 3]"
+meaning = "rotation in degrees"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "age"
+c_name = "age / unk1C"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x20
+name = "angular_velocity"
+c_name = "ang_vel / unk20"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "change of the rotation per second"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x26
+name = "velocity"
+c_name = "vel / unk26"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "the velocity"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x2C
+name = "frame"
+c_name = "frame / unk2C"
+c_type = "s16"
+rust_type = "i16"
+meaning = "sprite frame, the frame number in the high byte"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x2E
+name = "frame_rate"
+c_name = "frame_rate / unk2E"
+c_type = "s16"
+rust_type = "i16"
+meaning = "change of the frame per second"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x30
+name = "size"
+c_name = "size / unk30"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the current size, 8.8 fixed point"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x32
+name = "size_start"
+c_name = "size_start / unk32"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the size at birth"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x34
+name = "size_delta"
+c_name = "size_delta / unk34"
+c_type = "s16"
+rust_type = "i16"
+meaning = "end size minus start size"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x36
+name = "lifetime"
+c_name = "lifetime / unk36"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the lifetime, 8.8 fixed point"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x38
+name = "bounces"
+c_name = "bounces / unk38"
+c_type = "u8"
+rust_type = "u8"
+meaning = "bounces left"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x39
+bit_offset = 7
+bit_width = 1
+name = "active"
+c_name = "active / visible_latch"
+c_type = "u8 : 1"
+rust_type = "bool"
+meaning = "set at spawn and when drawn, cleared by the update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x39
+bit_offset = 0
+bit_width = 7
+name = "flags_low"
+c_name = "low / unk_39"
+c_type = "u8 : 7"
+rust_type = "u8"
+meaning = "nothing uses it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "SharedEmitterSlot"
+module = "bt_render::particles::shared_emitters"
+kind = "struct"
+size = 12
+origin = ["src/core2/1E8EFC0.c:local_type_800B5758", "src/core2/1E8EFC0.c:local_type_800B56D0"]
+aliases = ["src/core2/1E8EFC0.c:S_B58D4", "src/core2/1E8EFC0.c:Struct800B5824", "src/core2/1E8EFC0.c:Sub_B5884", "src/core2/1E8EFC0.c:E_B5884"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type SharedEmitterSlot. One slot of the cache of shared emitters (D_80127F28, 45 slots, 0 unused): the keepalive, the emitter, and a word with the in-use bit, the particle capacity and 21 unused bits."
+
+[[type.field]]
+offset = 0x0
+name = "keepalive"
+c_name = "keepalive"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds the emitter stays while it is empty and stopped"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x4
+name = "emitter"
+c_name = "emitter"
+c_type = "s32"
+rust_type = "Option<EmitterId>"
+meaning = "the emitter; stale after a release"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8
+bit_offset = 31
+bit_width = 1
+name = "in_use"
+c_name = "in_use"
+c_type = "u32 : 1"
+rust_type = "bool"
+meaning = "the slot is reserved"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8
+bit_offset = 21
+bit_width = 10
+name = "capacity"
+c_name = "sprite_id"
+c_type = "u32 : 10"
+rust_type = "u16"
+meaning = "the number of particles of the emitter (the decomp calls it sprite_id)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8
+bit_offset = 0
+bit_width = 21
+name = "remainder"
+c_name = "unk_8"
+c_type = "u32 : 21"
+rust_type = "u32"
+meaning = "nothing uses it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "EmitterManagerState"
+module = "bt_render::particles::manager"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1E8DFA0.c:D_80127F10", "src/core2/1E8DFA0.c:D_80127F14", "src/core2/1E8DFA0.c:D_80127F18", "src/core2/1E8DFA0.c:D_80127F1A", "src/core2/1E8DFA0.c:D_80127F1C", "src/core2/1E8DFA0.c:D_80127F1D"]
+source = "mapping-evidence"
+confidence = "high"
+summary = "Rust type EmitterManager. The particle system's globals: the array of emitters and its count, the bounce sound cooldown, the update switch, the reflection plane."
+fields_note = "The globals are separate words; the Rust struct gathers them."
+
+[[type]]
+name = "SharedEmitterCacheState"
+module = "bt_render::particles::shared_emitters"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1E8EFC0.c:D_80127F28", "src/core2/1E8EFC0.c:D_80127F20", "src/core2/1E8DCD0.c:D_80127F00", "src/core2/1E8F430.c:D_80128150"]
+source = "mapping-evidence"
+confidence = "high"
+summary = "Rust type SharedEmitterCache. The globals of the cache of shared emitters and its groups: the slots, the slot being created, the three debris slots, the forty move slots."
+fields_note = "The globals are separate words; the Rust struct gathers them."
+
+[[type]]
+name = "MoveSlotCapacities"
+module = "bt_render::particles::shared_emitters"
+kind = "struct"
+size = 40
+origin = []
+source = "mapping-evidence"
+confidence = "medium"
+summary = "The particle counts of the forty emitters of the move states: the odd bytes of the game's table D_8011A5C2 (ROM content, read by the caller)."
+
+[[type.field]]
+offset = 0x0
+name = "capacities"
+c_name = "-"
+c_type = "u8[40]"
+rust_type = "[u8; 40]"
+meaning = "one count per slot of the move group"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "WeatherParticle"
+module = "bt_render::particles::falling_weather"
+kind = "struct"
+size = 24
+origin = ["src/core2/1E91790.c:LocalParticle", "src/core2/1E91790.c:ParticleB956C"]
+aliases = ["src/core2/1E91790.c:LocalParticle"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type WeatherParticle. One particle of the falling weather: a position and a velocity. (ParticleB956C names the position and the 12 bytes after it as padding.)"
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "position / pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the position in the world"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC
+name = "velocity"
+c_name = "velocity / pad_C"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the velocity in units per second (the drawing's view of the struct does not name it)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "WeatherEmitter"
+module = "bt_render::particles::falling_weather"
+kind = "struct"
+size = 32
+origin = ["src/core2/1E91790.c:LocalEmitter", "src/core2/1E91790.c:Struct800B9038Local", "src/core2/1E91790.c:PoolB956C", "src/core2/1E91790.c:H_B9108"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type WeatherEmitter. The emitter of the falling weather: where the focus was at the last update, how far it moved, whether it spawns (0 idle, 1 spawning, 2 stopped) and the pointer to the block of 100 particles of 0x18 bytes (0x960 bytes); the live count is a word of the global block."
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "pos_x, pos_y, pos_z / position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the focus at the last update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC
+name = "movement"
+c_name = "move_x, move_y, move_z / movement"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the focus minus the focus of the update before"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x18
+name = "spawning"
+c_name = "state"
+c_type = "u8"
+rust_type = "Spawning"
+meaning = "0 idle, 1 spawning, 2 stopped"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x19
+name = "padding"
+c_name = "pad_19"
+c_type = "u8[3]"
+rust_type = "-"
+meaning = "nothing uses it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "particles"
+c_name = "particles"
+c_type = "LocalParticle *"
+rust_type = "[WeatherParticle; 100]"
+meaning = "the block of particles; the first count are live"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "FallingWeather"
+module = "bt_render::particles::falling_weather"
+kind = "struct"
+size = 92
+origin = ["src/core2/1E91790.c:Union80127128", "src/core2/1E91790.c:Struct800B9038", "src/core2/1E91790.c:LocalWeather", "src/core2/1E91790.c:G_B9108", "src/core2/1E91790.c:StateB956C"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type FallingWeather. The global D_80127128 of the falling weather: one block that the original reads through four struct views (one per function) and the words after it that the drawing uses as working storage."
+fields_note = "D_80127128 to D_80127184: the symbols D_80127138, D_80127148, D_80127154, D_80127160 and D_8012716C are addresses inside this block."
+
+[[type.field]]
+offset = 0x0
+name = "emitter"
+c_name = "emitter"
+c_type = "LocalEmitter *"
+rust_type = "Option<WeatherEmitter>"
+meaning = "the emitter; NULL while it is not allocated"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x4
+name = "count"
+c_name = "count (G_B9108, StateB956C) / pad"
+c_type = "s32"
+rust_type = "WeatherEmitter::count"
+meaning = "the live count of the particles (D_8012712C)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8
+name = "model"
+c_name = "model / pad_8"
+c_type = "void *"
+rust_type = "-"
+meaning = "not used by any function"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC
+name = "cursor"
+c_name = "cursor (LocalWeather) / count (Struct800B9038)"
+c_type = "s32"
+rust_type = "i32"
+meaning = "which particle the next update checks for distance; the decomp's allocation view names this word count"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x10
+name = "focus"
+c_name = "position[3]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the position the effect is centred on (D_80127138)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "height"
+c_name = "height"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the height below which an undrawn particle is removed (the focus minus 300)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x20
+name = "camera_position"
+c_name = "D_80127148"
+c_type = "f32[3]"
+rust_type = "DrawScratch::camera_position"
+meaning = "the camera's position at the last draw"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x2C
+name = "camera_rotation"
+c_name = "D_80127154"
+c_type = "f32[3]"
+rust_type = "DrawScratch::camera_rotation"
+meaning = "the camera's rotation, pitch first"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x38
+name = "view_offset"
+c_name = "D_80127160"
+c_type = "f32[3]"
+rust_type = "DrawScratch::view_offset"
+meaning = "the last tested particle relative to the camera"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x44
+name = "pivot_world"
+c_name = "D_8012716C"
+c_type = "f32[3]"
+rust_type = "DrawScratch::pivot_world"
+meaning = "the pivot of the last drawn particle in the world"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x50
+name = "radius"
+c_name = "radius"
+c_type = "f32"
+rust_type = "DrawScratch::radius"
+meaning = "the model's radius for the visibility test"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x54
+name = "model_list"
+c_name = "model_dl"
+c_type = "void *"
+rust_type = "DrawScratch::model_list"
+meaning = "the model's display list in the asset"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x58
+name = "pivot_block"
+c_name = "unk_58"
+c_type = "void *"
+rust_type = "DrawScratch::pivot_block"
+meaning = "the particle's pivot block in the asset"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "WeatherModelHeader"
+module = "bt_render::particles::falling_weather"
+kind = "struct"
+size = 20
+origin = ["src/core2/1E91790.c:AssetB956C"]
+source = "decomp"
+confidence = "high"
+summary = "The header of the model asset 0x9F4 of the falling weather (ModelHeader in the port, private): four offsets into the asset."
+fields_note = "The halfword at +0xA is padding; the model data's radius is read by func_800B2354."
+
+[[type.field]]
+offset = 0x0
+name = "unknown"
+c_name = "pad_0"
+c_type = "s32"
+rust_type = "-"
+meaning = "not read"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x4
+name = "pivot"
+c_name = "unk_4"
+c_type = "s32"
+rust_type = "u32"
+meaning = "where the pivot block lies (three floats 0xC bytes into it)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x8
+name = "second_segment"
+c_name = "unk_8"
+c_type = "s16"
+rust_type = "u32"
+meaning = "the offset of the data of the second RSP segment, minus 0x10"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0xC
+name = "display_list"
+c_name = "unk_C"
+c_type = "s32"
+rust_type = "u32"
+meaning = "where the model's display list lies, 8 bytes before its call"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type.field]]
+offset = 0x10
+name = "model_data"
+c_name = "unk_10"
+c_type = "s32"
+rust_type = "u32"
+meaning = "where the model data lies; the halfword at +0x14 of it is the radius, the vertices are at +0x18"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particles.md)"
+
+[[type]]
+name = "WeatherEffectsState"
+module = "bt_render::particles::weather"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1E8F430.c:D_801282B0", "src/core2/1E8F430.c:D_801282B4", "src/core2/1E91790.c:D_80127128"]
+source = "mapping-evidence"
+confidence = "high"
+summary = "Rust type WeatherEffects. The globals of the weather dispatcher: the handles of the leaves and rain overlay instances, and the falling weather."
+fields_note = "D_801282B0 and D_801282B4 are adjacent words; func_800B7D14 clears both as an array of two."

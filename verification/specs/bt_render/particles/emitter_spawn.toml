@@ -1,0 +1,117 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): a new particle of an emitter (core2/1E93440.c).
+#
+# func_800B9B50 initialises a particle from the settings of its emitter: random numbers in the original's order, three spawn shapes and three velocity modes. The emitter and the particle are objects of the case.
+
+module = "bt_render::particles::emitter_spawn"
+tu = "core2/1E93440.c"
+# Confirmed `snapshot` (R-6.5): the function reads an emitter and writes a particle and two bytes of the emitter; the byte images are compared.
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+[[layout]]
+name = "SpawnEmitter"
+size = 0xd4
+fields = [
+  { offset = 0x0, type = "u16", name = "flags", special = [64, 1024, 32768, 8, 16, 0] },
+  { offset = 0x4, type = "u8", name = "velocity_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5, type = "u8", name = "spawn_shape", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x12, type = "i16[3]", name = "origin", special = [0] },
+  { offset = 0x18, type = "f32", name = "fade_in_end", range = [-1.0, 1.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i16[3]", name = "spawn_min", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x2e, type = "i16[3]", name = "spawn_max", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x34, type = "i16[3]", name = "acceleration_min" },
+  { offset = 0x3a, type = "i16[3]", name = "acceleration_max" },
+  { offset = 0x40, type = "i16[3]", name = "angular_velocity_min" },
+  { offset = 0x46, type = "i16[3]", name = "angular_velocity_max" },
+  { offset = 0x4c, type = "i16[3]", name = "initial_rotation" },
+  { offset = 0x52, type = "u8", name = "animation_mode" },
+  { offset = 0x53, type = "u8", name = "render_mode" },
+  { offset = 0x78, type = "f32", name = "frame_rate_min", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x7c, type = "f32", name = "frame_rate_max", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x84, type = "i16", name = "initial_frame_min", range = [-20.0, 20.0], special = [0] },
+  { offset = 0x86, type = "i16", name = "initial_frame_max", range = [-20.0, 20.0], special = [0] },
+  { offset = 0x9a, type = "i16", name = "start_size_min", special = [0] },
+  { offset = 0x9c, type = "i16", name = "start_size_max", special = [0] },
+  { offset = 0x9e, type = "i16", name = "end_size_min", special = [0] },
+  { offset = 0xa0, type = "i16", name = "end_size_max", special = [0] },
+  { offset = 0xa2, type = "i16", name = "lifetime_min", special = [0] },
+  { offset = 0xa4, type = "i16", name = "lifetime_max", special = [0] },
+  { offset = 0xa8, type = "u16", name = "bounce_count" },
+  { offset = 0xc4, type = "i16[3]", name = "velocity_a", special = [0] },
+  { offset = 0xca, type = "i16[3]", name = "velocity_b", special = [0] },
+]
+
+[[layout]]
+name = "SpawnEmitterAtTarget"
+size = 0xd4
+fields = [
+  { offset = 0x0, type = "u16", name = "flags", special = [64, 1024, 32768, 8, 16, 0] },
+  { offset = 0x4, type = "u8", name = "velocity_mode", range = [2.0, 2.0], special = [2] },
+  { offset = 0x5, type = "u8", name = "spawn_shape", range = [0.0, 0.0], special = [0] },
+  { offset = 0x12, type = "i16[3]", name = "origin", range = [0.0, 0.0], special = [0] },
+  { offset = 0x18, type = "f32", name = "fade_in_end", range = [-1.0, 1.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i16[3]", name = "spawn_min", range = [0.0, 0.0], special = [0] },
+  { offset = 0x2e, type = "i16[3]", name = "spawn_max", range = [0.0, 0.0], special = [0] },
+  { offset = 0x34, type = "i16[3]", name = "acceleration_min" },
+  { offset = 0x3a, type = "i16[3]", name = "acceleration_max" },
+  { offset = 0x40, type = "i16[3]", name = "angular_velocity_min" },
+  { offset = 0x46, type = "i16[3]", name = "angular_velocity_max" },
+  { offset = 0x4c, type = "i16[3]", name = "initial_rotation" },
+  { offset = 0x52, type = "u8", name = "animation_mode" },
+  { offset = 0x53, type = "u8", name = "render_mode" },
+  { offset = 0x78, type = "f32", name = "frame_rate_min", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x7c, type = "f32", name = "frame_rate_max", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x84, type = "i16", name = "initial_frame_min", range = [-20.0, 20.0], special = [0] },
+  { offset = 0x86, type = "i16", name = "initial_frame_max", range = [-20.0, 20.0], special = [0] },
+  { offset = 0x9a, type = "i16", name = "start_size_min", special = [0] },
+  { offset = 0x9c, type = "i16", name = "start_size_max", special = [0] },
+  { offset = 0x9e, type = "i16", name = "end_size_min", special = [0] },
+  { offset = 0xa0, type = "i16", name = "end_size_max", special = [0] },
+  { offset = 0xa2, type = "i16", name = "lifetime_min", special = [0] },
+  { offset = 0xa4, type = "i16", name = "lifetime_max", special = [0] },
+  { offset = 0xa8, type = "u16", name = "bounce_count" },
+  { offset = 0xc4, type = "i16", name = "speed_min", special = [0] },
+  { offset = 0xc6, type = "i16", name = "speed_max", special = [0] },
+  { offset = 0xc8, type = "i16", name = "target_x", range = [0.0, 0.0], special = [0] },
+  { offset = 0xca, type = "i16", name = "target_y", range = [0.0, 0.0], special = [0] },
+  { offset = 0xcc, type = "i16", name = "target_z", range = [0.0, 0.0], special = [0] },
+  { offset = 0xce, type = "i16", name = "unused", special = [0] },
+]
+
+[[layout]]
+name = "Particle"
+size = 0x3c
+fields = [
+  { offset = 0x0, type = "u8[60]", name = "bytes" },
+]
+
+[[function]]
+original = "func_800B9B50"
+rust = "spawn_particle"
+allow = ["func_800DC128", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE88C", "func_800EFE50", "func_800EE940", "func_800EFA4C", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+b10 = "the products of the random float functions with bounds near the smallest normal float are subnormal on the host and flushed on the console (B-10); unreachable: the ranges are whole numbers of frames and sizes"
+inputs = [
+  { name = "emitter", type = "SpawnEmitter*" },
+  { name = "particle", type = "Particle*" },
+]
+notes = "The three shapes (box, sphere, cylinder) and the three velocity modes occur with the random state; the absolute box (flag 0x40), the random rotation (0x400) and the inward velocity (0x8000) are bits of the flags. The origin, the ranges and the target of the radial velocity have the special value 0 so that the position equals the target in some cases."
+
+[[function]]
+original = "func_800B9B50"
+rust = "spawn_particle (radial, at the target)"
+allow = ["func_800DC128", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE88C", "func_800EFE50", "func_800EE940", "func_800EFA4C", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+b10 = "as the first entry"
+inputs = [
+  { name = "emitter", type = "SpawnEmitterAtTarget*" },
+  { name = "particle", type = "Particle*" },
+]
+notes = "A radial velocity for a particle that is exactly at the target (a box at the origin with no extent and the target 0, 0, 0): the original gives it no velocity and draws no random number for it. The first entry reaches this case with a probability near zero."
+

@@ -1,0 +1,547 @@
+# Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the setters of the emitter (core2/1E93440.c).
+#
+# The emitter is the struct of the 0xD4 bytes of settings (layout Emitter); the three pointers of the live range are one
+# constant, so that the range is empty and is never dereferenced (a pointer into the middle of an object is not covered by the harness, VERIFICATION §3: the loops over the live particles are compared where the
+# range is empty only). Every setter has an entry; those that read a callee run it (allow).
+
+module = "bt_render::particles::emitter"
+tu = "core2/1E93440.c"
+# Confirmed `snapshot` (R-6.5): every function reads and writes the settings of the emitter object, and the byte image is compared.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+free = "heap_free"
+
+# The reflection plane (core2/1E8DFA0.c): D_80127F1D is the flag, D_80127F1A the height.
+[[state]]
+name = "plane_active"
+global = "D_80127F1D"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "plane_height"
+global = "D_80127F1A"
+type = "i16"
+range = [-300.0, 300.0]
+special = [0, -1, 1]
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000]
+
+[[layout]]
+name = "Emitter"
+size = 0xd4
+fields = [
+  { offset = 0x0, type = "u16", name = "flags" },
+  { offset = 0x2, type = "u16", name = "asset_id", range = [1.0, 3.0], special = [1, 2, 3] },
+  { offset = 0x4, type = "u8", name = "velocity_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5, type = "u8", name = "spawn_shape", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x7, type = "u8", name = "spawn_mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x8, type = "u8", name = "finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9, type = "u8", name = "free_when_finished", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa, type = "u8", name = "asset_type", range = [0.0, 8.0], special = [0, 7, 8] },
+  { offset = 0xb, type = "u8", name = "frame_count" },
+  { offset = 0xc, type = "i16[3]", name = "spare_vector" },
+  { offset = 0x12, type = "i16[3]", name = "origin" },
+  { offset = 0x18, type = "f32", name = "fade_in_end", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1c, type = "f32", name = "fade_out_start", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32", name = "spawn_timer", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "duration", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i16[3]", name = "spawn_min" },
+  { offset = 0x2e, type = "i16[3]", name = "spawn_max" },
+  { offset = 0x34, type = "i16[3]", name = "acceleration_min" },
+  { offset = 0x3a, type = "i16[3]", name = "acceleration_max" },
+  { offset = 0x40, type = "i16[3]", name = "angular_velocity_min" },
+  { offset = 0x46, type = "i16[3]", name = "angular_velocity_max" },
+  { offset = 0x4c, type = "i16[3]", name = "initial_rotation" },
+  { offset = 0x52, type = "u8", name = "animation_mode" },
+  { offset = 0x53, type = "u8", name = "render_mode" },
+  { offset = 0x54, type = "f32", name = "interval_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x58, type = "f32", name = "interval_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x5c, type = "f32", name = "pulse_period", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x60, type = "f32[3]", name = "pulse_phase", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x6c, type = "f32[3]", name = "pulse_amplitude", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x78, type = "f32", name = "frame_rate_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x7c, type = "f32", name = "frame_rate_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x80, type = "u8[4]", name = "color" },
+  { offset = 0x84, type = "i16", name = "initial_frame_min" },
+  { offset = 0x86, type = "i16", name = "initial_frame_max" },
+  { offset = 0x88, type = "i32", name = "water_source" },
+  { offset = 0x8c, type = "u32", name = "live_start", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x90, type = "u32", name = "live_end", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x94, type = "u32", name = "spawn_limit", range = [2151677952.0, 2151677952.0] },
+  { offset = 0x98, type = "i16", name = "water_offset" },
+  { offset = 0x9a, type = "i16", name = "start_size_min" },
+  { offset = 0x9c, type = "i16", name = "start_size_max" },
+  { offset = 0x9e, type = "i16", name = "end_size_min" },
+  { offset = 0xa0, type = "i16", name = "end_size_max" },
+  { offset = 0xa2, type = "i16", name = "lifetime_min" },
+  { offset = 0xa4, type = "i16", name = "lifetime_max" },
+  { offset = 0xa8, type = "u16", name = "bounce_count", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0xaa, type = "i16", name = "bounce_sound" },
+  { offset = 0xac, type = "i16", name = "min_y", special = [-32768, 0, -100] },
+  { offset = 0xae, type = "i16", name = "max_y", special = [32767, 0, 100] },
+  { offset = 0xb0, type = "f32", name = "restitution", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xb4, type = "f32", name = "bounce_pitch_min", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xb8, type = "f32", name = "bounce_pitch_max", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xbc, type = "i32", name = "bounce_volume" },
+  { offset = 0xc0, type = "u32", name = "last_bounce_callback", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc4, type = "i16[3]", name = "velocity_a" },
+  { offset = 0xca, type = "i16[3]", name = "velocity_b" },
+  { offset = 0xd0, type = "f32", name = "damping", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+
+[[function]]
+original = "func_800BA3FC"
+rust = "EmitterSettings::set_asset"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "asset_id", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+notes = "Sets the asset and, if it differs, the type and the frame count of its sprite from the catalogue (three stubs)."
+
+[[function]]
+original = "func_800BA450"
+rust = "EmitterSettings::set_acceleration_range"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min_x", type = "i16" },
+  { name = "min_y", type = "i16" },
+  { name = "min_z", type = "i16" },
+  { name = "max_x", type = "i16" },
+  { name = "max_y", type = "i16" },
+  { name = "max_z", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA4B0"
+rust = "EmitterSettings::set_alpha"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "alpha", type = "u32", special = [0, 255, 256, 4294967295] },
+]
+notes = "Declared int without a return; the value in v0 is not used by any caller, so it is not compared. The port returns nothing."
+
+[[function]]
+original = "func_800BA4B8"
+rust = "EmitterSettings::set_bounce_sound"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "sound", type = "u32", special = [0, 65535, 65536, 4294967295] },
+  { name = "volume", type = "i32" },
+]
+
+[[function]]
+original = "func_800BA4C4"
+rust = "EmitterSettings::set_restitution"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "restitution", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA4D0"
+rust = "EmitterSettings::set_min_y"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min_y", type = "i16" },
+]
+notes = "Clamps to the reflection plane and sets two bounces if the emitter has none, while the plane is active."
+
+[[function]]
+original = "func_800BA544"
+rust = "EmitterSettings::set_last_bounce_callback"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "callback", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+notes = "The callback is a function pointer; the port keeps a Rust function, the adapter stands the word for it."
+
+[[function]]
+original = "func_800BA54C"
+rust = "EmitterSettings::set_bounce_count"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "count", type = "u32", special = [0, 1, 65535, 65536, 4294967295] },
+]
+
+[[function]]
+original = "func_800BA554"
+rust = "EmitterSettings::set_bounce_pitch_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA568"
+rust = "EmitterSettings::set_max_y"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "max_y", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA574"
+rust = "EmitterSettings::copy_spare_vector"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "source", type = "i16[3]" },
+]
+notes = "The original takes the emitter only and copies from the register of the caller's second argument (category D): the specification passes the source as the second input."
+
+[[function]]
+original = "func_800BA594"
+rust = "EmitterSettings::set_fade"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "fade_in_end", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "fade_out_start", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA5A8"
+rust = "EmitterSettings::set_flags"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "flags", type = "u32", special = [0, 65535, 65536, 4294967295] },
+]
+
+[[function]]
+original = "func_800BA5B0"
+rust = "EmitterSettings::set_initial_frame_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "i32" },
+  { name = "max", type = "i32" },
+]
+
+[[function]]
+original = "func_800BA5BC"
+rust = "EmitterSettings::set_frame_rate_range"
+b10 = "the original multiplies the first value by 1.0f (a leftover of the matching C), which stops the console on a subnormal operand; the port stores the operand. Unreachable: the values are frame rates of 0 to 100"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA5D0"
+rust = "Emitter::set_origin_height"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "y", type = "i16" },
+]
+notes = "The emitter has no live particle (start, end and limit are equal), so only the origin changes."
+
+[[function]]
+original = "func_800BA610"
+rust = "EmitterSettings::set_vertical_acceleration_range"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min_y", type = "i16" },
+  { name = "max_y", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA660"
+rust = "EmitterSettings::set_water_source"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "source", type = "i32" },
+  { name = "offset", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA670"
+rust = "EmitterSettings::set_asset_type_from"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "asset_id", type = "i32", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+]
+notes = "As func_800BA3FC without the frame count."
+
+[[function]]
+original = "func_800BA6B0"
+rust = "EmitterSettings::set_box_range"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min_x", type = "i16" },
+  { name = "min_y", type = "i16" },
+  { name = "min_z", type = "i16" },
+  { name = "max_x", type = "i16" },
+  { name = "max_y", type = "i16" },
+  { name = "max_z", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA714"
+rust = "EmitterSettings::set_sphere_radius_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "i16" },
+  { name = "max", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA730"
+rust = "EmitterSettings::set_cylinder_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "a", type = "i16" },
+  { name = "b", type = "i16" },
+  { name = "c", type = "i16" },
+  { name = "d", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA75C"
+rust = "EmitterSettings::set_origin"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "position", type = "f32[3]", range = [-30000.0, 30000.0], special = [0.0, -0.0] },
+]
+notes = "The original takes the emitter only and converts from the register of the caller's second argument (category D): the specification passes the position as the second input."
+
+[[function]]
+original = "func_800BA77C"
+rust = "EmitterSettings::set_initial_rotation"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "x", type = "i16" },
+  { name = "y", type = "i16" },
+  { name = "z", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA7C4"
+rust = "EmitterSettings::set_start_size_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+  { name = "max", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA7FC"
+rust = "EmitterSettings::set_end_size_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+  { name = "max", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA834"
+rust = "EmitterSettings::set_angular_velocity_range"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min_x", type = "i16" },
+  { name = "min_y", type = "i16" },
+  { name = "min_z", type = "i16" },
+  { name = "max_x", type = "i16" },
+  { name = "max_y", type = "i16" },
+  { name = "max_z", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA894"
+rust = "EmitterSettings::set_interval_range"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+b10 = "the time to the next spawn is drawn from the new range with the random float function, whose product with a range of subnormal-sized bounds is a subnormal result: flushed to zero by the console, kept by the port (B-10, DEVIATIONS section 5). Unreachable: the callers pass intervals of 0 to a few seconds"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "max", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+notes = "Draws the time to the next spawn from the new range if none is set or it is longer than the maximum (the random stream is a state word)."
+
+[[function]]
+original = "func_800BA8F8"
+rust = "EmitterSettings::set_lifetime_range"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+  { name = "max", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA930"
+rust = "EmitterSettings::set_velocity_box"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min_x", type = "i16" },
+  { name = "min_y", type = "i16" },
+  { name = "min_z", type = "i16" },
+  { name = "max_x", type = "i16" },
+  { name = "max_y", type = "i16" },
+  { name = "max_z", type = "i16" },
+]
+
+[[function]]
+original = "func_800BA994"
+rust = "EmitterSettings::set_velocity_cone"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "p1", type = "i16", range = [-1000.0, 1000.0], special = [0, 360, -360, 90] },
+  { name = "p2", type = "i16", range = [-1000.0, 1000.0], special = [0, 360, -360, 90] },
+  { name = "p3", type = "i16", range = [-1000.0, 1000.0], special = [0, 360, -360, 90] },
+  { name = "p4", type = "i16", range = [-1000.0, 1000.0], special = [0, 360, -360, 90] },
+  { name = "p5", type = "i16", range = [-1000.0, 1000.0], special = [0, 360, -360, 90] },
+  { name = "p6", type = "i16", range = [-1000.0, 1000.0], special = [0, 360, -360, 90] },
+]
+notes = "Four of the six angles are normalised through func_800136E4 (an entry label of mlNormalizeAngle)."
+
+[[function]]
+original = "func_800BAA60"
+rust = "EmitterSettings::set_velocity_radial"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "point", type = "f32[3]", range = [-30000.0, 30000.0], special = [0.0, -0.0] },
+  { name = "speed_min", type = "i16" },
+  { name = "speed_max", type = "i16" },
+]
+
+[[function]]
+original = "func_800BAA9C"
+rust = "EmitterSettings::set_size_range_same"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "size", type = "f32", range = [-120.0, 120.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BAAE4"
+rust = "EmitterSettings::set_pulse_amplitude"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BAB1C"
+rust = "EmitterSettings::set_pulse_phase"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "y", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+  { name = "z", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BAB54"
+rust = "EmitterSettings::set_pulse_period"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "period", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BAB60"
+rust = "EmitterSettings::set_color_rgb"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "source", type = "u8[3]" },
+]
+notes = "The original copies into the emitter's colour from the register of the caller's second argument (category D)."
+
+[[function]]
+original = "func_800BAB80"
+rust = "EmitterSettings::set_color"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "source", type = "u8[4]" },
+]
+
+[[function]]
+original = "func_800BABA0"
+rust = "EmitterSettings::start_for"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "duration", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_800BA198"
+rust = "Emitter::live_particle_count"
+returns = "i32"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+]
+notes = "An empty live range: the original returns 0."
+
+[[function]]
+original = "func_800BA28C"
+rust = "Emitter::is_finished"
+returns = "i32"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+]
+notes = "An empty live range: the emitter has run out if it is stopped."
+
+[[function]]
+original = "func_800BA1D0"
+rust = "Emitter::spawn_in_box"
+allow = ["func_800EFA6C", "func_800EE940", "func_800EE814", "func_800EFA4C", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800136D0", "func_800F2EA0", "func_800F2EBC"]
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "min", type = "f32[3]", range = [-30000.0, 30000.0], special = [0.0, -0.0] },
+  { name = "max", type = "f32[3]", range = [-30000.0, 30000.0], special = [0.0, -0.0] },
+  { name = "count", type = "u32", range = [0.0, 6.0], special = [0, 1] },
+]
+notes = "Sets the box and spawns up to count particles; the room is full (end equals limit), so none is spawned."
+
+[[function]]
+original = "func_800BA22C"
+rust = "Emitter::spawn"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+  { name = "count", type = "i32", range = [-2.0, 6.0], special = [0, 1] },
+]
+notes = "The room is full: nothing is spawned."
+
+[[function]]
+original = "func_800BA2C4"
+rust = "Emitter::free"
+returns = "i32"
+inputs = [
+  { name = "emitter", type = "Emitter*" },
+]
+notes = "Hands the emitter to the heap (heap_free) and returns 0."
+

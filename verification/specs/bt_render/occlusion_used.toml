@@ -1,0 +1,393 @@
+# Harness specification for bt_render::occlusion (docs/VERIFICATION.md §4): the list with every slot in use.
+#
+# The functions of core2/1EC1AD0.c that the mapping gives to bt_render::occlusion, 11 of
+# the 12 (func_800E81E0, the decode of the depth sample, is bt_platform::gfx_backend: a
+# stub here, ProbeEnvironment::linear_depth in the port).
+#
+# State. D_8012D600 is the pointer to the free list of probes and, behind it (the C reads
+# the words through a second struct view), the depth constants of ten views and the frame
+# index: one block of 0x80 bytes (layout OcclusionState), at D_8012D67C the frame.
+# Registering takes the growth path: the list grows by ten slots (heap_realloc).
+#
+# The list is a heap block: a header (element size 0x244, capacity 5) and five slots of
+# 0x244 bytes, each a probe (position, tolerance, ten samples, mode). The first two bytes
+# of a slot in the chain of free slots are its link, which lie over the first bytes of the
+# probe's position. The slot 0 is the head of the chain.
+#
+# Stubs (R-7.4). The view slots of the frame driver (func_800A8984, one object per slot
+# and null for a slot without a view: I18), the depth buffer (func_8001A0C0, and
+# func_800E81E0 of this TU, which the mapping gives to the backend), the progress flags
+# (func_800DA298) and the entry of the jiggy minigame's overlay. A stub returns the same
+# value in every call of a case, so the entries that need different depths are separate.
+#
+# Callees that run for real (allow): the free list, bzero, mlAbsF, the vector functions,
+# the view's functions and the projection of core2/1E9E480.c.
+#
+# The heap (I11): the list is created with heap_alloc, grows with heap_realloc and is freed
+# with heap_free. A block from the heap is zero; the game's holds stale bytes, which no
+# function reads before it writes them.
+
+module = "bt_render::occlusion"
+tu = "core2/1EC1AD0.c"
+# Confirmed `snapshot` (R-6.5): the TU writes no display list; the functions change the
+# probes and the words behind D_8012D600, which are compared as a byte image.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "probes"
+global = "D_8012D600"
+layout = "OcclusionState"
+
+[[layout]]
+name = "ProbePoolUsed"
+size = 2904
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [580.0, 580.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [5.0, 5.0] },
+  { offset = 0x4, type = "i16", name = "slot0.next_free", range = [0.0, 0.0] },
+  { offset = 0x248, type = "f32[3]", name = "slot1.position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x254, type = "f32", name = "slot1.tolerance", range = [0.0, 100.0], special = [0.0, 10.0, 20.0] },
+  { offset = 0x258, type = "f32", name = "slot1.samples[0][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x25c, type = "f32", name = "slot1.samples[0][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x260, type = "f32", name = "slot1.samples[0][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x264, type = "f32[10]", name = "slot1.samples[0][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x28c, type = "i16", name = "slot1.samples[0][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x28e, type = "i16", name = "slot1.samples[0][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x290, type = "f32", name = "slot1.samples[0][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x294, type = "f32", name = "slot1.samples[0][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x298, type = "f32", name = "slot1.samples[0][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x29c, type = "f32[10]", name = "slot1.samples[0][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x2c4, type = "i16", name = "slot1.samples[0][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2c6, type = "i16", name = "slot1.samples[0][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2c8, type = "f32", name = "slot1.samples[0][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x2cc, type = "f32", name = "slot1.samples[0][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x2d0, type = "f32", name = "slot1.samples[0][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x2d4, type = "f32[10]", name = "slot1.samples[0][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x2fc, type = "i16", name = "slot1.samples[0][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x2fe, type = "i16", name = "slot1.samples[0][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x300, type = "f32", name = "slot1.samples[0][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x304, type = "f32", name = "slot1.samples[0][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x308, type = "f32", name = "slot1.samples[0][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x30c, type = "f32[10]", name = "slot1.samples[0][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x334, type = "i16", name = "slot1.samples[0][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x336, type = "i16", name = "slot1.samples[0][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x338, type = "f32", name = "slot1.samples[0][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x33c, type = "f32", name = "slot1.samples[0][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x340, type = "f32", name = "slot1.samples[0][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x344, type = "f32[10]", name = "slot1.samples[0][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x36c, type = "i16", name = "slot1.samples[0][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x36e, type = "i16", name = "slot1.samples[0][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x370, type = "f32", name = "slot1.samples[1][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x374, type = "f32", name = "slot1.samples[1][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x378, type = "f32", name = "slot1.samples[1][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x37c, type = "f32[10]", name = "slot1.samples[1][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x3a4, type = "i16", name = "slot1.samples[1][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3a6, type = "i16", name = "slot1.samples[1][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3a8, type = "f32", name = "slot1.samples[1][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x3ac, type = "f32", name = "slot1.samples[1][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x3b0, type = "f32", name = "slot1.samples[1][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x3b4, type = "f32[10]", name = "slot1.samples[1][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x3dc, type = "i16", name = "slot1.samples[1][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x3de, type = "i16", name = "slot1.samples[1][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3e0, type = "f32", name = "slot1.samples[1][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x3e4, type = "f32", name = "slot1.samples[1][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x3e8, type = "f32", name = "slot1.samples[1][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x3ec, type = "f32[10]", name = "slot1.samples[1][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x414, type = "i16", name = "slot1.samples[1][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x416, type = "i16", name = "slot1.samples[1][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x418, type = "f32", name = "slot1.samples[1][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x41c, type = "f32", name = "slot1.samples[1][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x420, type = "f32", name = "slot1.samples[1][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x424, type = "f32[10]", name = "slot1.samples[1][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x44c, type = "i16", name = "slot1.samples[1][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x44e, type = "i16", name = "slot1.samples[1][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x450, type = "f32", name = "slot1.samples[1][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x454, type = "f32", name = "slot1.samples[1][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x458, type = "f32", name = "slot1.samples[1][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x45c, type = "f32[10]", name = "slot1.samples[1][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x484, type = "i16", name = "slot1.samples[1][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x486, type = "i16", name = "slot1.samples[1][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x488, type = "i16", name = "slot1.mode", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x48c, type = "f32[3]", name = "slot2.position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x498, type = "f32", name = "slot2.tolerance", range = [0.0, 100.0], special = [0.0, 10.0, 20.0] },
+  { offset = 0x49c, type = "f32", name = "slot2.samples[0][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x4a0, type = "f32", name = "slot2.samples[0][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x4a4, type = "f32", name = "slot2.samples[0][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x4a8, type = "f32[10]", name = "slot2.samples[0][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x4d0, type = "i16", name = "slot2.samples[0][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x4d2, type = "i16", name = "slot2.samples[0][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4d4, type = "f32", name = "slot2.samples[0][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x4d8, type = "f32", name = "slot2.samples[0][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x4dc, type = "f32", name = "slot2.samples[0][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x4e0, type = "f32[10]", name = "slot2.samples[0][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x508, type = "i16", name = "slot2.samples[0][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x50a, type = "i16", name = "slot2.samples[0][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x50c, type = "f32", name = "slot2.samples[0][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x510, type = "f32", name = "slot2.samples[0][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x514, type = "f32", name = "slot2.samples[0][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x518, type = "f32[10]", name = "slot2.samples[0][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x540, type = "i16", name = "slot2.samples[0][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x542, type = "i16", name = "slot2.samples[0][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x544, type = "f32", name = "slot2.samples[0][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x548, type = "f32", name = "slot2.samples[0][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x54c, type = "f32", name = "slot2.samples[0][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x550, type = "f32[10]", name = "slot2.samples[0][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x578, type = "i16", name = "slot2.samples[0][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x57a, type = "i16", name = "slot2.samples[0][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x57c, type = "f32", name = "slot2.samples[0][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x580, type = "f32", name = "slot2.samples[0][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x584, type = "f32", name = "slot2.samples[0][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x588, type = "f32[10]", name = "slot2.samples[0][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x5b0, type = "i16", name = "slot2.samples[0][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x5b2, type = "i16", name = "slot2.samples[0][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5b4, type = "f32", name = "slot2.samples[1][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x5b8, type = "f32", name = "slot2.samples[1][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x5bc, type = "f32", name = "slot2.samples[1][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x5c0, type = "f32[10]", name = "slot2.samples[1][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x5e8, type = "i16", name = "slot2.samples[1][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x5ea, type = "i16", name = "slot2.samples[1][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5ec, type = "f32", name = "slot2.samples[1][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x5f0, type = "f32", name = "slot2.samples[1][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x5f4, type = "f32", name = "slot2.samples[1][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x5f8, type = "f32[10]", name = "slot2.samples[1][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x620, type = "i16", name = "slot2.samples[1][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x622, type = "i16", name = "slot2.samples[1][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x624, type = "f32", name = "slot2.samples[1][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x628, type = "f32", name = "slot2.samples[1][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x62c, type = "f32", name = "slot2.samples[1][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x630, type = "f32[10]", name = "slot2.samples[1][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x658, type = "i16", name = "slot2.samples[1][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x65a, type = "i16", name = "slot2.samples[1][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x65c, type = "f32", name = "slot2.samples[1][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x660, type = "f32", name = "slot2.samples[1][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x664, type = "f32", name = "slot2.samples[1][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x668, type = "f32[10]", name = "slot2.samples[1][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x690, type = "i16", name = "slot2.samples[1][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x692, type = "i16", name = "slot2.samples[1][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x694, type = "f32", name = "slot2.samples[1][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x698, type = "f32", name = "slot2.samples[1][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x69c, type = "f32", name = "slot2.samples[1][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x6a0, type = "f32[10]", name = "slot2.samples[1][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x6c8, type = "i16", name = "slot2.samples[1][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x6ca, type = "i16", name = "slot2.samples[1][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6cc, type = "i16", name = "slot2.mode", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x6d0, type = "f32[3]", name = "slot3.position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x6dc, type = "f32", name = "slot3.tolerance", range = [0.0, 100.0], special = [0.0, 10.0, 20.0] },
+  { offset = 0x6e0, type = "f32", name = "slot3.samples[0][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x6e4, type = "f32", name = "slot3.samples[0][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x6e8, type = "f32", name = "slot3.samples[0][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x6ec, type = "f32[10]", name = "slot3.samples[0][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x714, type = "i16", name = "slot3.samples[0][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x716, type = "i16", name = "slot3.samples[0][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x718, type = "f32", name = "slot3.samples[0][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x71c, type = "f32", name = "slot3.samples[0][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x720, type = "f32", name = "slot3.samples[0][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x724, type = "f32[10]", name = "slot3.samples[0][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x74c, type = "i16", name = "slot3.samples[0][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x74e, type = "i16", name = "slot3.samples[0][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x750, type = "f32", name = "slot3.samples[0][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x754, type = "f32", name = "slot3.samples[0][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x758, type = "f32", name = "slot3.samples[0][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x75c, type = "f32[10]", name = "slot3.samples[0][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x784, type = "i16", name = "slot3.samples[0][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x786, type = "i16", name = "slot3.samples[0][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x788, type = "f32", name = "slot3.samples[0][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x78c, type = "f32", name = "slot3.samples[0][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x790, type = "f32", name = "slot3.samples[0][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x794, type = "f32[10]", name = "slot3.samples[0][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x7bc, type = "i16", name = "slot3.samples[0][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x7be, type = "i16", name = "slot3.samples[0][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7c0, type = "f32", name = "slot3.samples[0][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x7c4, type = "f32", name = "slot3.samples[0][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x7c8, type = "f32", name = "slot3.samples[0][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x7cc, type = "f32[10]", name = "slot3.samples[0][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x7f4, type = "i16", name = "slot3.samples[0][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x7f6, type = "i16", name = "slot3.samples[0][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7f8, type = "f32", name = "slot3.samples[1][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x7fc, type = "f32", name = "slot3.samples[1][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x800, type = "f32", name = "slot3.samples[1][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x804, type = "f32[10]", name = "slot3.samples[1][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x82c, type = "i16", name = "slot3.samples[1][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x82e, type = "i16", name = "slot3.samples[1][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x830, type = "f32", name = "slot3.samples[1][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x834, type = "f32", name = "slot3.samples[1][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x838, type = "f32", name = "slot3.samples[1][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x83c, type = "f32[10]", name = "slot3.samples[1][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x864, type = "i16", name = "slot3.samples[1][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x866, type = "i16", name = "slot3.samples[1][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x868, type = "f32", name = "slot3.samples[1][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x86c, type = "f32", name = "slot3.samples[1][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x870, type = "f32", name = "slot3.samples[1][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x874, type = "f32[10]", name = "slot3.samples[1][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x89c, type = "i16", name = "slot3.samples[1][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x89e, type = "i16", name = "slot3.samples[1][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8a0, type = "f32", name = "slot3.samples[1][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x8a4, type = "f32", name = "slot3.samples[1][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x8a8, type = "f32", name = "slot3.samples[1][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x8ac, type = "f32[10]", name = "slot3.samples[1][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x8d4, type = "i16", name = "slot3.samples[1][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x8d6, type = "i16", name = "slot3.samples[1][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8d8, type = "f32", name = "slot3.samples[1][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x8dc, type = "f32", name = "slot3.samples[1][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x8e0, type = "f32", name = "slot3.samples[1][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x8e4, type = "f32[10]", name = "slot3.samples[1][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x90c, type = "i16", name = "slot3.samples[1][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x90e, type = "i16", name = "slot3.samples[1][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x910, type = "i16", name = "slot3.mode", range = [0.0, 1.0], special = [0, 1, 2] },
+  { offset = 0x914, type = "f32[3]", name = "slot4.position", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { offset = 0x920, type = "f32", name = "slot4.tolerance", range = [0.0, 100.0], special = [0.0, 10.0, 20.0] },
+  { offset = 0x924, type = "f32", name = "slot4.samples[0][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x928, type = "f32", name = "slot4.samples[0][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x92c, type = "f32", name = "slot4.samples[0][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x930, type = "f32[10]", name = "slot4.samples[0][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x958, type = "i16", name = "slot4.samples[0][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x95a, type = "i16", name = "slot4.samples[0][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x95c, type = "f32", name = "slot4.samples[0][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x960, type = "f32", name = "slot4.samples[0][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x964, type = "f32", name = "slot4.samples[0][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x968, type = "f32[10]", name = "slot4.samples[0][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x990, type = "i16", name = "slot4.samples[0][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x992, type = "i16", name = "slot4.samples[0][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x994, type = "f32", name = "slot4.samples[0][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x998, type = "f32", name = "slot4.samples[0][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x99c, type = "f32", name = "slot4.samples[0][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x9a0, type = "f32[10]", name = "slot4.samples[0][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0x9c8, type = "i16", name = "slot4.samples[0][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0x9ca, type = "i16", name = "slot4.samples[0][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9cc, type = "f32", name = "slot4.samples[0][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0x9d0, type = "f32", name = "slot4.samples[0][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0x9d4, type = "f32", name = "slot4.samples[0][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0x9d8, type = "f32[10]", name = "slot4.samples[0][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xa00, type = "i16", name = "slot4.samples[0][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xa02, type = "i16", name = "slot4.samples[0][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa04, type = "f32", name = "slot4.samples[0][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0xa08, type = "f32", name = "slot4.samples[0][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0xa0c, type = "f32", name = "slot4.samples[0][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0xa10, type = "f32[10]", name = "slot4.samples[0][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xa38, type = "i16", name = "slot4.samples[0][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xa3a, type = "i16", name = "slot4.samples[0][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa3c, type = "f32", name = "slot4.samples[1][0].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0xa40, type = "f32", name = "slot4.samples[1][0].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0xa44, type = "f32", name = "slot4.samples[1][0].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0xa48, type = "f32[10]", name = "slot4.samples[1][0].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xa70, type = "i16", name = "slot4.samples[1][0].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xa72, type = "i16", name = "slot4.samples[1][0].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa74, type = "f32", name = "slot4.samples[1][1].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0xa78, type = "f32", name = "slot4.samples[1][1].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0xa7c, type = "f32", name = "slot4.samples[1][1].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0xa80, type = "f32[10]", name = "slot4.samples[1][1].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xaa8, type = "i16", name = "slot4.samples[1][1].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xaaa, type = "i16", name = "slot4.samples[1][1].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xaac, type = "f32", name = "slot4.samples[1][2].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0xab0, type = "f32", name = "slot4.samples[1][2].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0xab4, type = "f32", name = "slot4.samples[1][2].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0xab8, type = "f32[10]", name = "slot4.samples[1][2].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xae0, type = "i16", name = "slot4.samples[1][2].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xae2, type = "i16", name = "slot4.samples[1][2].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xae4, type = "f32", name = "slot4.samples[1][3].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0xae8, type = "f32", name = "slot4.samples[1][3].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0xaec, type = "f32", name = "slot4.samples[1][3].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0xaf0, type = "f32[10]", name = "slot4.samples[1][3].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xb18, type = "i16", name = "slot4.samples[1][3].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xb1a, type = "i16", name = "slot4.samples[1][3].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb1c, type = "f32", name = "slot4.samples[1][4].screen_x", range = [-20.0, 330.0], special = [0.0, -0.0, 303.99997, 304.0, -0.5] },
+  { offset = 0xb20, type = "f32", name = "slot4.samples[1][4].screen_y", range = [-20.0, 250.0], special = [0.0, -0.0, 227.99998, 228.0, -0.5] },
+  { offset = 0xb24, type = "f32", name = "slot4.samples[1][4].distance", range = [0.5, 5000.0], special = [1.0] },
+  { offset = 0xb28, type = "f32[10]", name = "slot4.samples[1][4].depth_and_vectors", range = [-5000.0, 5000.0], special = [0.0] },
+  { offset = 0xb50, type = "i16", name = "slot4.samples[1][4].state", range = [-1.0, 1.0], special = [-1, 0, 1] },
+  { offset = 0xb52, type = "i16", name = "slot4.samples[1][4].pending", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb54, type = "i16", name = "slot4.mode", range = [0.0, 1.0], special = [0, 1, 2] },
+]
+
+# The words at D_8012D600: the pointer to the list of probes (`probes`), then the depth
+# constants of ten views ({proj_a, proj_b, active}, [frame][slot]), then the frame index.
+# The pointer reaches the list of the case's pattern (a list the probes are chained as
+# described above).
+[[layout]]
+name = "OcclusionState"
+size = 0x80
+fields = [
+  { offset = 0, type = "ptr", name = "probes", points_to = "ProbePoolUsed" },
+  { offset = 4, type = "f32", name = "views[0].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 8, type = "f32", name = "views[0].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 12, type = "i32", name = "views[0].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 16, type = "f32", name = "views[1].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 20, type = "f32", name = "views[1].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 24, type = "i32", name = "views[1].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 28, type = "f32", name = "views[2].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 32, type = "f32", name = "views[2].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 36, type = "i32", name = "views[2].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 40, type = "f32", name = "views[3].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 44, type = "f32", name = "views[3].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 48, type = "i32", name = "views[3].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 52, type = "f32", name = "views[4].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 56, type = "f32", name = "views[4].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 60, type = "i32", name = "views[4].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 64, type = "f32", name = "views[5].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 68, type = "f32", name = "views[5].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 72, type = "i32", name = "views[5].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 76, type = "f32", name = "views[6].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 80, type = "f32", name = "views[6].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 84, type = "i32", name = "views[6].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 88, type = "f32", name = "views[7].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 92, type = "f32", name = "views[7].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 96, type = "i32", name = "views[7].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 100, type = "f32", name = "views[8].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 104, type = "f32", name = "views[8].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 108, type = "i32", name = "views[8].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 112, type = "f32", name = "views[9].proj_a", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 116, type = "f32", name = "views[9].proj_b", range = [-10000.0, 10000.0], special = [0.0] },
+  { offset = 120, type = "i32", name = "views[9].active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7C, type = "i32", name = "frame", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# The view as far as the update reads it: the clip range, which must keep the depth
+# constants finite (near in front of far; with near equal to far, or a zero, the product is
+# an invalid operation on the console).
+[[layout]]
+name = "ClipView"
+size = 0x168
+fields = [
+  { offset = 236, type = "f32", name = "near", range = [1.0, 100.0], special = [1.0] },
+  { offset = 240, type = "f32", name = "far", range = [200.0, 20000.0], special = [10000.0] },
+]
+
+[[function]]
+original = "func_800E82EC"
+rust = "OcclusionProbes::update (every slot in use)"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "freelist_new", "freelist_clear", "freelist_next", "_bzero", "mlAbsF", "func_800EFB24", "func_800EF334", "func_800EF04C", "func_800EE7F8", "func_800CA6D4"]
+stubs = [
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = { type = "ClipView*", per_arg = 0, count = 5, nullable = true } },
+  { callee = "func_800E81E0", args = ["i32", "i32", "f32", "f32"], returns = "f32", value = -100.0 },
+  { callee = "func_8001A0C0", args = ["i32", "i32"], returns = "u16", value = 65532 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_chjiggygamenew_entrypoint_2" },
+]
+notes = "Every slot of the list is alive."
+
+[[function]]
+original = "func_800E8714"
+rust = "OcclusionProbes::register (growth)"
+returns = "i32"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "freelist_new", "freelist_clear", "freelist_next", "_bzero", "mlAbsF", "func_800EFB24", "func_800EF334", "func_800EF04C", "func_800EE7F8", "func_800CA6D4"]
+inputs = [
+  { name = "mode", type = "i32", range = [0.0, 1.0], special = [0, 1, 2, -1, 65537] },
+]
+notes = "Creates the list on the first call (capacity 5), takes the first free slot (the list grows by 10 slots when it is full), zeroes the probe, sets every sample unknown, the tolerance to 20 and the mode, and returns the slot index as a byte. Callers: core2/1EEC780.c, overlays/ch/cablespark.c, overlays/ch/digger/boss.c, overlays/ch/fantasy/onion.c, overlays/ch/lensflare.c, overlays/ch/light/halo.c."
+
+[[function]]
+original = "func_800E87E0"
+rust = "OcclusionProbes::unregister (every slot in use)"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "freelist_new", "freelist_clear", "freelist_next", "_bzero", "mlAbsF", "func_800EFB24", "func_800EF334", "func_800EF04C", "func_800EE7F8", "func_800CA6D4"]
+inputs = [
+  { name = "handle", type = "u8", range = [1.0, 4.0], special = [1, 2, 3, 4] },
+]
+notes = "Puts the slot at the front of the chain; frees the list when no slot is in use. The handle is a slot in use: erasing a slot twice makes the chain a cycle, on which the original and the port loop for ever."
+
