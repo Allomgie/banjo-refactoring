@@ -1,0 +1,167 @@
+# Harness specification for bt_render::model::zones, the zone section of a model
+# (overlays/db/zone.c, the overlay dbzone): boxes in model space and the tests of a
+# point against them. docs/VERIFICATION.md section 4.
+#
+# The zone list is the object of the case: a count byte, a padding byte and four
+# 14-byte entries (a box of six s16 and an inside byte), 58 bytes. ZoneListFull always
+# says 4 zones (dbzone_entrypoint_0 takes zone ids, which must name a zone of the list:
+# the original reads past it otherwise, and the port panics); ZoneListN says 0 to 4
+# (the entries behind the count are present in the object and never touched). Boxes
+# are ordered (the minimum corner from -20 to 0, the maximum from 0 to 20), so that several
+# contain a point and a point from -30 to 30 is inside some of them
+# and outside others; the borders are reached by the integer positions.
+#
+# Callees (R-7.4). func_800EE940 (the vector conversion to s16, bt_core::math::vec3)
+# runs for real on both sides (allow). Its trap (a NaN or an infinity, a value outside
+# the i32 range) is the port's panic (float_to_int).
+
+module = "bt_render::model::zones"
+tu = "overlays/db/zone.c"
+overlay = "dbzone"
+# The functions read and write the bytes of the zone list: snapshot (R-6.5), confirmed
+# (the mapping suggested command_list; nothing here writes a display list).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+[[layout]]
+name = "ZoneListFull"
+size = 58
+fields = [
+  { offset = 0x0, type = "u8", name = "count", range = [4.0, 4.0], special = [] },
+  { offset = 2, type = "i16[3]", name = "min0", range = [-20.0, 0.0], special = [] },
+  { offset = 8, type = "i16[3]", name = "max0", range = [0.0, 20.0], special = [] },
+  { offset = 14, type = "u8", name = "inside0", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 16, type = "i16[3]", name = "min1", range = [-20.0, 0.0], special = [] },
+  { offset = 22, type = "i16[3]", name = "max1", range = [0.0, 20.0], special = [] },
+  { offset = 28, type = "u8", name = "inside1", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 30, type = "i16[3]", name = "min2", range = [-20.0, 0.0], special = [] },
+  { offset = 36, type = "i16[3]", name = "max2", range = [0.0, 20.0], special = [] },
+  { offset = 42, type = "u8", name = "inside2", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 44, type = "i16[3]", name = "min3", range = [-20.0, 0.0], special = [] },
+  { offset = 50, type = "i16[3]", name = "max3", range = [0.0, 20.0], special = [] },
+  { offset = 56, type = "u8", name = "inside3", range = [0.0, 3.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "ZoneListN"
+size = 58
+fields = [
+  { offset = 0x0, type = "u8", name = "count", range = [0.0, 4.0], special = [] },
+  { offset = 2, type = "i16[3]", name = "min0", range = [-20.0, 0.0], special = [] },
+  { offset = 8, type = "i16[3]", name = "max0", range = [0.0, 20.0], special = [] },
+  { offset = 14, type = "u8", name = "inside0", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 16, type = "i16[3]", name = "min1", range = [-20.0, 0.0], special = [] },
+  { offset = 22, type = "i16[3]", name = "max1", range = [0.0, 20.0], special = [] },
+  { offset = 28, type = "u8", name = "inside1", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 30, type = "i16[3]", name = "min2", range = [-20.0, 0.0], special = [] },
+  { offset = 36, type = "i16[3]", name = "max2", range = [0.0, 20.0], special = [] },
+  { offset = 42, type = "u8", name = "inside2", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 44, type = "i16[3]", name = "min3", range = [-20.0, 0.0], special = [] },
+  { offset = 50, type = "i16[3]", name = "max3", range = [0.0, 20.0], special = [] },
+  { offset = 56, type = "u8", name = "inside3", range = [0.0, 3.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "BoxBounds"
+size = 12
+fields = [
+  { offset = 0x0, type = "i16[6]", name = "bounds", range = [-20.0, 20.0], special = [-20, 20, 0] },
+]
+
+[[layout]]
+name = "BoxNarrow"
+size = 12
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "min", range = [-2.0, 0.0], special = [] },
+  { offset = 0x6, type = "i16[3]", name = "max", range = [0.0, 2.0], special = [] },
+]
+
+[[layout]]
+name = "Position"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-30.0, 30.0], special = [0.0, 20.0, -20.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-30.0, 30.0], special = [0.0, 20.0, -20.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-30.0, 30.0], special = [0.0, 20.0, -20.0] },
+]
+[[function]]
+original = "dbzone_entrypoint_0"
+rust = "ZoneList::any_inside"
+returns = "i32"
+inputs = [
+  { name = "list", type = "ZoneListFull*" },
+  { name = "ids", type = "u8[6]", range = [0.0, 3.0], special = [] },
+  { name = "count", type = "u32", range = [0.0, 6.0], special = [0, 1, 6] },
+]
+notes = "Whether any of the first `count` zone ids names a zone whose inside byte is nonzero. The ids are 0 to 3 (the list has four zones), the count 0 to 6 (the array has six ids)."
+
+[[function]]
+original = "func_8080010C_dbzone"
+rust = "Zone::contains"
+returns = "i32"
+inputs = [
+  { name = "zone", type = "BoxBounds*" },
+  { name = "point", type = "i16[3]", range = [-20.0, 20.0], special = [-20, 20, 0] },
+]
+notes = "The point test against a box of six s16 (the minimum, then the maximum, of x, y and z); the bounds and the point are drawn from -20 to 20 with the borders as special values."
+
+[[function]]
+original = "func_8080010C_dbzone"
+rust = "Zone::contains"
+returns = "i32"
+inputs = [
+  { name = "zone", type = "BoxNarrow*" },
+  { name = "point", type = "i16[3]", range = [-3.0, 3.0], special = [-2, -1, 0, 1, 2] },
+]
+notes = "The same test with small ordered boxes and points, so that the borders are hit in every axis."
+
+[[function]]
+original = "dbzone_entrypoint_1"
+rust = "ZoneList::update_inside_flags"
+traps = "float_to_int"
+allow = []
+inputs = [
+  { name = "list", type = "ZoneListN*" },
+  { name = "pos", type = "Position*" },
+  { name = "scale", type = "f32", range = [0.25, 4.0], special = [1.0, 2.0, 0.0] },
+  { name = "origin", type = "Position*" },
+]
+notes = "Sets every zone's inside byte to 0 or 1 for the position moved into model space. Scale 0 gives an infinity (a trap, or a NaN)."
+
+[[function]]
+original = "dbzone_entrypoint_2"
+rust = "ZoneList::zone_contains"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800EE940"]
+inputs = [
+  { name = "zones", type = "ZoneListFull*" },
+  { name = "pos", type = "Position*" },
+  { name = "index", type = "i32", range = [0.0, 3.0], special = [0, 3] },
+]
+notes = "Declared void in the C; the result of the point test stays in the return register, and glzone_entrypoint_5 reads it (category D). The entries start two bytes into the object (zones[index].box is at +2). The list always has four zones: the index must name one (the original reads past the list otherwise)."
+
+[[function]]
+original = "dbzone_entrypoint_3"
+rust = "ZoneList::first_zone_containing"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800EE940"]
+inputs = [
+  { name = "list", type = "ZoneListN*" },
+  { name = "pos", type = "Position*" },
+]
+notes = "The index of the first zone that contains the position, or -1."
+
+[[function]]
+original = "dbzone_entrypoint_4"
+rust = "ZoneList::zones_containing"
+returns = "i32"
+traps = "float_to_int"
+allow = ["func_800EE940"]
+inputs = [
+  { name = "list", type = "ZoneListN*" },
+  { name = "pos", type = "Position*" },
+  { name = "out", type = "u8[4]", range = [0.0, 0.0], special = [] },
+]
+notes = "Writes the indices of all zones that contain the position and returns how many. The out array holds the four zones at most."

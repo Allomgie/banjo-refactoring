@@ -18345,3 +18345,113 @@ rust_type = "usize"
 meaning = "how many slots are in use"
 confidence = "high"
 evidence = "core2/1EA1DA0.c; the declaration of D_8012AB54 is a u8; compared against the original in the runner"
+
+# bt_render::model::zones and bt_render::model::mesh_groups (worker w5, wave 3d)
+[[type]]
+name = "ModelZone"
+module = "bt_render::model::zones"
+kind = "struct"
+size = 0xE
+origin = ["src/overlays/db/zone.c:ZoneEntry"]
+aliases = ["src/overlays/db/zone.c:DbZoneFlag27", "src/overlays/db/zone.c:DbQueryZone1262_dbzone_entrypoint_3", "src/overlays/db/zone.c:DbQueryZone1262_dbzone_entrypoint_4"]
+aliases_note = "The same 14-byte entry seen as the whole box (the two query views read the first twelve bytes as box[7]), or as the flag at 0xC (DbZoneFlag27)."
+source = "porter"
+confidence = "high"
+summary = "One zone of a model: an axis-aligned box of six signed 16-bit bounds in model space (the minimum, then the maximum, of x, y and z) and a result byte, the inside flag, that the update writes with 0 or 1."
+
+[[type.field]]
+offset = 0x00
+name = "bounds"
+meaning = "six signed 16-bit values: min x, min y, min z, max x, max y, max z"
+confidence = "high"
+evidence = "the point test and the update"
+
+[[type.field]]
+offset = 0x0C
+name = "inside"
+meaning = "nonzero if the last point was inside the box; written with 0 or 1 by the update"
+confidence = "high"
+evidence = "dbzone_entrypoint_0 reads it, dbzone_entrypoint_1 writes it"
+
+[[type]]
+name = "ModelZoneList"
+module = "bt_render::model::zones"
+kind = "struct"
+size = 0x12
+origin = ["src/overlays/db/zone.c:ZoneList"]
+aliases = []
+source = "porter"
+confidence = "high"
+summary = "The zone section of a model: a count byte, a padding byte and that many ModelZone entries (the C declares one entry and indexes past it)."
+
+[[type.field]]
+offset = 0x00
+name = "count"
+meaning = "the number of zones"
+confidence = "high"
+evidence = "the loops of the queries"
+
+[[type.field]]
+offset = 0x02
+name = "entries"
+meaning = "the ModelZone entries, 14 bytes each"
+confidence = "high"
+evidence = "the loops of the queries"
+
+[[type]]
+name = "MeshGroupChunk"
+module = "bt_render::model::mesh_groups"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/gl/id.c:GlIdChunk_glid_entrypoint_0"]
+aliases = ["src/overlays/gl/id.c:GlIdChunk_glid_entrypoint_1"]
+aliases_note = "The header of one group in a mesh-group instance; the runs follow it, then the copy of the original vertices. The port owns the data (GroupChunk) and does not keep the self-relative size."
+source = "porter"
+confidence = "high"
+summary = "The header of one vertex group of a mesh-group instance: the group id, the number of runs, and the size of the whole chunk in bytes (the offset to the next chunk)."
+
+[[type.field]]
+offset = 0x00
+name = "group_id"
+meaning = "the id of the group in the model's id section"
+confidence = "high"
+evidence = "glid_entrypoint_0, glidmake_entrypoint_5"
+
+[[type.field]]
+offset = 0x02
+name = "run_count"
+meaning = "the number of runs of consecutive vertices"
+confidence = "high"
+evidence = "glid_entrypoint_0, glidmake_entrypoint_5"
+
+[[type.field]]
+offset = 0x04
+name = "size"
+meaning = "the size of the chunk in bytes: the header, the runs and the copied vertices"
+confidence = "high"
+evidence = "glid_entrypoint_0 steps to the next chunk by it"
+
+[[type]]
+name = "MeshGroupRun"
+module = "bt_render::model::mesh_groups"
+kind = "struct"
+size = 0x4
+origin = ["src/overlays/gl/id.c:GlIdItem_glid_entrypoint_0"]
+aliases = ["src/overlays/gl/id.c:GlIdItem_glid_entrypoint_1"]
+source = "porter"
+confidence = "high"
+summary = "A run of consecutive vertices of the model's vertex list: the number of the first and the count."
+
+[[type.field]]
+offset = 0x00
+name = "first"
+meaning = "the number of the first vertex of the run"
+confidence = "high"
+evidence = "glid_entrypoint_0"
+
+[[type.field]]
+offset = 0x02
+name = "count"
+meaning = "the number of vertices of the run"
+confidence = "high"
+evidence = "glid_entrypoint_0"

@@ -71,15 +71,35 @@
 //!   [`bt_core::math::matrix_stack::MatrixStack`], passed in.
 //!
 //! The findings are in `reports/porting/bt_render/model_runtime.md`.
+//!
+//! # Part "zones and mesh groups"
+//!
+//! Two submodules that serve the renderer and the mesh effects, 27 functions
+//! of four overlay TUs (decomp `dd255b2`):
+//!
+//! - [`zones`]: the zone section of a model (boxes in model space) and the
+//!   set of the zones that are active this frame, `overlays/db/zone.c` (6
+//!   functions) and `overlays/gl/zone.c` (7).
+//! - [`mesh_groups`]: the instance that remembers which vertices belong to a
+//!   vertex group, the iteration over them with a callback, and the
+//!   measurements of a group, `overlays/gl/id.c` (7) and `overlays/gl/idmake.c`
+//!   (7).
+//!
+//! Both talk to overlays that the original reaches through the loader (`dbzone`,
+//! `dbid`, `dbvtxnormal`); the port takes what they answer as arguments, a
+//! trait or a closure. The findings are in
+//! `reports/porting/bt_render/model_zones.md` and `model_zones.md`.
 
 pub mod actor_lighting;
 pub mod anim_textures;
 pub mod bone_matrices;
 pub mod bone_overrides;
 pub mod bone_pose;
+pub mod mesh_groups;
 pub mod mesh_kernels;
 pub mod points;
 pub mod reflection;
 pub mod settings;
 pub mod vertex_instances;
 pub mod vertex_tints;
+pub mod zones;

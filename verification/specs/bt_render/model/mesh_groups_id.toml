@@ -1,0 +1,172 @@
+# Harness specification for bt_render::model::mesh_groups, the iteration over the
+# vertex groups of a mesh instance (overlays/gl/id.c, the overlay glid).
+# docs/VERIFICATION.md section 4.
+#
+# The instance. The object of the case is the instance block as glidmake builds it:
+# the header (the model id at +0, the chunk count at +4, the two vertex-list
+# addresses at +0x14 and +0x18) and two chunks at +0x1C and +0x9C. A chunk is the
+# group id (0 to 2), the run count (0 to 2), the chunk's size in bytes (fixed at 0x80,
+# which holds the 8 bytes of header, two runs and 6 vertices), the runs {first vertex
+# 0 to 5, count 0 to 3} and, behind the run count's worth of runs, the copy of the
+# original vertices (random bytes: the runs' second slot overlaps them when the run
+# count is 1, which both sides read alike). The count byte-pair of a run is 0 in some
+# cases. The vertex lists are objects of 12 vertices behind a 0x18-byte header
+# (func_800B2190 adds the header, resident, allowed).
+#
+# The callbacks. The original calls the callback through a function pointer; the
+# runner cannot call a function of the port. The callback is therefore the address of
+# an unrelated resident function (a special value of the input, the address of
+# func_800EFD24, func_800EFD3C, func_800EE84C, func_800EE8E8 or func_800EE904 in this
+# build) which the specification replaces by a stub: its arguments are logged (the
+# group id, the first original vertex of the run, the first vertex of the run, the
+# count, the argument) and compared with the closure calls of the port. The pointers
+# are objects of the case at offsets. The adapter takes the position of an
+# argument from the chunk it parsed (assumption A: a run with no vertices); the
+# bytes behind it from the slice the port passed.
+
+module = "bt_render::model::mesh_groups"
+tu = "overlays/gl/id.c"
+overlay = "glid"
+# The functions read the instance and call out: snapshot (R-6.5), confirmed
+# (the mapping suggested command_list; nothing here writes a display list).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "GlidHeader"
+size = 0x20
+fields = [
+  { offset = 0x14, type = "i32", name = "vertex_list", range = "any", special = [0, -1] },
+  { offset = 0x18, type = "i32", name = "other_vertex_list", range = "any", special = [0, -1] },
+]
+
+[[layout]]
+name = "GlidVertices"
+size = 0xD8
+fields = []
+
+[[layout]]
+name = "NormalsModel"
+size = 0x48
+fields = [
+  { offset = 0x38, type = "u32", name = "vertex_normals", range = [64.0, 64.0], special = [] },
+]
+
+[[layout]]
+name = "GlidInstance"
+size = 0x11C
+fields = [
+  { offset = 0x0, type = "i32", name = "model", range = "any", special = [] },
+  { offset = 0x4, type = "i32", name = "chunk_count", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x14, type = "ptr", name = "vertex_list", points_to = "GlidVertices" },
+  { offset = 0x18, type = "ptr", name = "other_vertex_list", points_to = "GlidVertices" },
+  { offset = 0x1C, type = "i16", name = "id0", range = [0.0, 2.0], special = [] },
+  { offset = 0x1E, type = "i16", name = "run_count0", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x20, type = "i32", name = "size0", range = [128.0, 128.0], special = [] },
+  { offset = 0x24, type = "i16", name = "first00", range = [0.0, 5.0], special = [] },
+  { offset = 0x26, type = "i16", name = "count00", range = [0.0, 3.0], special = [0] },
+  { offset = 0x28, type = "i16", name = "first01", range = [0.0, 5.0], special = [] },
+  { offset = 0x2A, type = "i16", name = "count01", range = [0.0, 3.0], special = [0] },
+  { offset = 0x9C, type = "i16", name = "id1", range = [0.0, 2.0], special = [] },
+  { offset = 0x9E, type = "i16", name = "run_count1", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0xA0, type = "i32", name = "size1", range = [128.0, 128.0], special = [] },
+  { offset = 0xA4, type = "i16", name = "first10", range = [0.0, 5.0], special = [] },
+  { offset = 0xA6, type = "i16", name = "count10", range = [0.0, 3.0], special = [0] },
+  { offset = 0xA8, type = "i16", name = "first11", range = [0.0, 5.0], special = [] },
+  { offset = 0xAA, type = "i16", name = "count11", range = [0.0, 3.0], special = [0] },
+]
+
+[[function]]
+original = "glid_entrypoint_5"
+rust = "MeshGroups::set_vertex_list"
+inputs = [
+  { name = "inst", type = "GlidHeader*" },
+  { name = "value", type = "i32", range = "any", special = [0, -1, -2147483648] },
+]
+notes = "Stores the value at +0x14 of the header (inst[5])."
+
+[[function]]
+original = "glid_entrypoint_6"
+rust = "MeshGroups::set_other_vertex_list"
+inputs = [
+  { name = "inst", type = "GlidHeader*" },
+  { name = "value", type = "i32", range = "any", special = [0, -1, -2147483648] },
+]
+notes = "Stores the value at +0x18 of the header (inst[6]); written with extra temporaries in the C to match the build."
+
+[[function]]
+original = "glid_entrypoint_0"
+rust = "MeshGroups::for_each_run"
+stubs = [
+  { callee = "func_800EFD24", args = ["i32", "u8[16]", "u8[16]", "i32", "i32"] },
+]
+allow = ["func_800B2190"]
+inputs = [
+  { name = "inst", type = "GlidInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3] },
+  { name = "callback", type = "u32", range = [2148465956.0, 2148465956.0], special = [] },
+  { name = "arg", type = "i32", range = "any", special = [0, -1] },
+]
+notes = "K&R definition. Calls the callback for each run of the first chunk with this group id (none if there is no such chunk): the group id, the run's original vertices, its vertices, its count, the argument."
+
+[[function]]
+original = "glid_entrypoint_1"
+rust = "MeshGroups::for_each_run_in_both_lists"
+stubs = [
+  { callee = "func_800EFD3C", args = ["u8[16]", "u8[16]", "u8[16]", "i32", "i32"] },
+]
+allow = ["func_800B2190"]
+inputs = [
+  { name = "inst", type = "GlidInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3] },
+  { name = "callback", type = "u32", range = [2148465980.0, 2148465980.0], special = [] },
+  { name = "arg", type = "i32", range = "any", special = [0, -1] },
+]
+notes = "K&R definition. Like entrypoint_0, with the run of both vertex lists (the original vertices, the first list's, the second's, the count, the argument)."
+
+[[function]]
+original = "glid_entrypoint_2"
+rust = "MeshGroups::for_each_vertex"
+stubs = [
+  { callee = "func_800EE84C", args = ["i32", "u8[16]", "u8[16]", "i32"] },
+]
+allow = ["func_800B2190"]
+inputs = [
+  { name = "inst", type = "GlidInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3] },
+  { name = "callback", type = "u32", range = [2148460620.0, 2148460620.0], special = [] },
+  { name = "arg", type = "i32", range = "any", special = [0, -1] },
+]
+notes = "K&R definition. Calls the callback for each vertex of the group: the group id, the original vertex, the vertex, the argument."
+
+[[function]]
+original = "glid_entrypoint_3"
+rust = "MeshGroups::for_each_vertex_with_normals"
+allow = ["func_800B2190", "func_800B27A0"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "NormalsModel*" },
+  { callee = "_dbvtxnormal_entrypoint_0", args = ["ptr", "i32"], returns = "ptr", object = "u8[48]" },
+  { callee = "func_800EE8E8", args = ["u8[16]", "u8[16]", "i32", "u8[4]"] },
+]
+inputs = [
+  { name = "inst", type = "GlidInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 2.0], special = [0, 1, 2, 3] },
+  { name = "callback", type = "u32", range = [2148460776.0, 2148460776.0], special = [] },
+  { name = "arg", type = "i32", range = "any", special = [0, -1] },
+]
+notes = "K&R definition. Like entrypoint_2, with the normals of the run: the model's normal section (the asset cache and func_800B27A0) and the normals from the overlay dbvtxnormal are stubs; the adapter hands the port the object the second stub gives, and the callback gets the normal of its vertex."
+
+[[function]]
+original = "glid_entrypoint_4"
+rust = "MeshGroups::for_each_vertex_of_all_groups"
+stubs = [
+  { callee = "func_800EE904", args = ["i32", "u8[16]", "u8[16]", "i32"] },
+]
+allow = ["func_800B2190"]
+inputs = [
+  { name = "inst", type = "GlidInstance*" },
+  { name = "callback", type = "u32", range = [2148460804.0, 2148460804.0], special = [] },
+  { name = "arg", type = "i32", range = "any", special = [0, -1] },
+]
+notes = "K&R definition. Calls the callback for each vertex of every chunk, in the order of the chunks."

@@ -1,0 +1,191 @@
+# Harness specification for bt_render::model::zones, the set of the active zones of a
+# model (overlays/gl/zone.c, the overlay glzone). docs/VERIFICATION.md section 4.
+# The zone section it asks (the overlay dbzone) is zones.toml.
+#
+# The set is a heap byte array: the count, then one flag byte per zone. The objects of
+# the case are sets of up to 8 zones (ZoneSetN, 9 bytes: the count 0 to 8, the flags 0
+# to 2, so that a flag other than 0 and 1 is read). glzone_entrypoint_3 and _4 index the
+# byte array directly (a zone number from 1, or 0 for the count byte itself); the zone
+# argument is drawn from 0 to the count. glzone_entrypoint_6 adds one to its 0-based ids.
+#
+# Callees (R-7.4). The heap (heap_alloc, heap_free) is served (I11): the new set and
+# the free are compared like a result. glzone_entrypoint_5 asks the overlay dbzone
+# through the loader (_dbzone_entrypoint_2, _dbzone_entrypoint_3). Only one overlay is
+# loaded in a run, so they are stubs (an interface of the architecture): their
+# arguments are logged and their results are fixed per entry; the port takes the two
+# queries as a trait (ZoneQueries) and the adapter answers them with the stubs. The real
+# queries are zones.toml.
+
+module = "bt_render::model::zones"
+tu = "overlays/gl/zone.c"
+overlay = "glzone"
+# The functions read and write the bytes of the set: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "ZoneCountByte"
+size = 4
+fields = [
+  { offset = 0x0, type = "u8", name = "zone_count", range = [0.0, 12.0], special = [0, 1, 255] },
+]
+
+[[layout]]
+name = "ZoneSetN"
+size = 9
+fields = [
+  { offset = 0x0, type = "u8", name = "count", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x1, type = "u8[8]", name = "flags", range = [0.0, 2.0], special = [] },
+]
+
+[[layout]]
+name = "ZoneListPlaceholder"
+size = 58
+fields = [
+  { offset = 0x0, type = "u8", name = "count", range = [0.0, 4.0], special = [] },
+]
+
+[[layout]]
+name = "Position"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-30.0, 30.0], special = [] },
+  { offset = 0x4, type = "f32", name = "y", range = [-30.0, 30.0], special = [] },
+  { offset = 0x8, type = "f32", name = "z", range = [-30.0, 30.0], special = [] },
+]
+
+[[function]]
+original = "glzone_entrypoint_0"
+rust = "ZoneSet::new"
+returns = "ptr"
+inputs = [
+  { name = "src", type = "ZoneCountByte*" },
+]
+notes = "Allocates count + 1 bytes, stores the count and clears the flags (glzone_entrypoint_2). The returned block is an object after the case's, compared with its bytes."
+
+[[function]]
+original = "glzone_entrypoint_1"
+rust = "drop(ZoneSet)"
+inputs = [
+  { name = "set", type = "ZoneSetN*" },
+]
+notes = "Frees the block. No caller in the game (decomp dd255b2). The free is compared as a reference."
+
+[[function]]
+original = "glzone_entrypoint_2"
+rust = "ZoneSet::clear"
+inputs = [
+  { name = "set", type = "ZoneSetN*" },
+]
+notes = "K&R definition. Clears the flags of the zones the count byte names."
+
+[[function]]
+original = "glzone_entrypoint_3"
+rust = "ZoneSet::mark"
+inputs = [
+  { name = "set", type = "ZoneSetN*" },
+  { name = "zone", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+notes = "Sets the byte `zone` to 1. The C declares an s32 result without a return; the port returns nothing and the register is not compared."
+
+[[function]]
+original = "glzone_entrypoint_4"
+rust = "ZoneSet::flag"
+returns = "i32"
+inputs = [
+  { name = "set", type = "ZoneSetN*" },
+  { name = "zone", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+notes = "The byte `zone` of the set (an address in the C)."
+
+[[function]]
+original = "glzone_entrypoint_6"
+rust = "ZoneSet::any_active"
+returns = "i32"
+inputs = [
+  { name = "set", type = "ZoneSetN*" },
+  { name = "ids", type = "u8[4]", range = [0.0, 7.0], special = [] },
+  { name = "count", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+]
+notes = "Whether the flag of one of the first `count` ids (0-based) is set."
+[[function]]
+original = "glzone_entrypoint_5"
+rust = "locate_zone"
+returns = "i32"
+inputs = [
+  { name = "zones", type = "ZoneListPlaceholder*" },
+  { name = "pos", type = "Position*" },
+  { name = "prev", type = "i32", range = [0.0, 5.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_2", args = ["ptr", "ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "_dbzone_entrypoint_3", args = ["ptr", "ptr"], returns = "i32", value = -1 },
+]
+notes = "The zone number (1-based) that contains the position: the previous zone while the position is still inside it (the stub says 1 for that test), else the first zone the other stub finds (-1) plus one."
+
+[[function]]
+original = "glzone_entrypoint_5"
+rust = "locate_zone"
+returns = "i32"
+inputs = [
+  { name = "zones", type = "ZoneListPlaceholder*" },
+  { name = "pos", type = "Position*" },
+  { name = "prev", type = "i32", range = [0.0, 5.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_2", args = ["ptr", "ptr", "i32"], returns = "i32", value = 0 },
+  { callee = "_dbzone_entrypoint_3", args = ["ptr", "ptr"], returns = "i32", value = -1 },
+]
+notes = "The zone number (1-based) that contains the position: the previous zone while the position is still inside it (the stub says 0 for that test), else the first zone the other stub finds (-1) plus one."
+
+[[function]]
+original = "glzone_entrypoint_5"
+rust = "locate_zone"
+returns = "i32"
+inputs = [
+  { name = "zones", type = "ZoneListPlaceholder*" },
+  { name = "pos", type = "Position*" },
+  { name = "prev", type = "i32", range = [0.0, 5.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_2", args = ["ptr", "ptr", "i32"], returns = "i32", value = 0 },
+  { callee = "_dbzone_entrypoint_3", args = ["ptr", "ptr"], returns = "i32", value = 0 },
+]
+notes = "The zone number (1-based) that contains the position: the previous zone while the position is still inside it (the stub says 0 for that test), else the first zone the other stub finds (0) plus one."
+
+[[function]]
+original = "glzone_entrypoint_5"
+rust = "locate_zone"
+returns = "i32"
+inputs = [
+  { name = "zones", type = "ZoneListPlaceholder*" },
+  { name = "pos", type = "Position*" },
+  { name = "prev", type = "i32", range = [0.0, 5.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_2", args = ["ptr", "ptr", "i32"], returns = "i32", value = 0 },
+  { callee = "_dbzone_entrypoint_3", args = ["ptr", "ptr"], returns = "i32", value = 3 },
+]
+notes = "The zone number (1-based) that contains the position: the previous zone while the position is still inside it (the stub says 0 for that test), else the first zone the other stub finds (3) plus one."
+
+[[function]]
+original = "glzone_entrypoint_5"
+rust = "locate_zone"
+returns = "i32"
+inputs = [
+  { name = "zones", type = "ZoneListPlaceholder*" },
+  { name = "pos", type = "Position*" },
+  { name = "prev", type = "i32", range = [0.0, 5.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "_dbzone_entrypoint_2", args = ["ptr", "ptr", "i32"], returns = "i32", value = 1 },
+  { callee = "_dbzone_entrypoint_3", args = ["ptr", "ptr"], returns = "i32", value = 2 },
+]
+notes = "The zone number (1-based) that contains the position: the previous zone while the position is still inside it (the stub says 1 for that test), else the first zone the other stub finds (2) plus one."
+
+

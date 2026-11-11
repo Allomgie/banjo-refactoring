@@ -1,0 +1,207 @@
+# Harness specification for bt_render::model::mesh_groups, the measurements of a
+# vertex group and the release of an instance (overlays/gl/idmake.c, the overlay
+# glidmake). docs/VERIFICATION.md section 4. The iteration (overlays/gl/id.c) is
+# mesh_groups_id.toml.
+#
+# Not in this specification: glidmake_entrypoint_5, the builder of the instance
+# (MeshGroups::build). Its block holds the address of the model's vertex list at +0x14,
+# and the runner cannot name the address of an object that a stub hands out (pointer
+# fields inside a new block are compared as raw bytes); its callees
+# _dbid_entrypoint_0/1/2 are in another overlay, so they would be stubs whose
+# results fix the block's size and layout. The port has unit tests; this is
+# assumption A of the report.
+#
+# The instance (MakeInstance): the model id at +0, the translation of the box at +8
+# (three f32; MakeInstanceZero has zeros, so that the zero case, which skips the
+# addition, is reached), the vertex list at +0x14 (a pointer to an object of 8 vertices
+# behind the 0x18-byte header; func_800B2190 adds the header, resident, allowed).
+#
+# The model and the id section. The overlay glidmake asks the asset cache for the model
+# (func_800D674C, a stub: a pointer to an object of the case), takes its vertex-group
+# section with func_800B274C (resident, allowed: the word at +0x24 is an offset, 0 for
+# none) and asks the overlay dbid, through the loader, for the group (_dbid_entrypoint_2,
+# a stub: a pointer to an IdGroup object or NULL). Only one overlay is loaded in a run,
+# so the group comes from the stub and the port is given the same group: the adapter
+# makes the two calls in the original's order, builds the id section the stub's object
+# stands for (one group with the asked id, the object's count and its 0 to 7 vertex
+# numbers) and hands it to the port; the port looks the group up by id and measures it.
+# The group's vertex numbers are 0 to 7 (the vertex list has 8), its count 0 to 4.
+
+module = "bt_render::model::mesh_groups"
+tu = "overlays/gl/idmake.c"
+overlay = "glidmake"
+# The functions read the instance and the vertices and write the box: snapshot
+# (R-6.5), confirmed (the mapping suggested command_list).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+free = "heap_free"
+
+[[layout]]
+name = "MakeVertices"
+size = 0x98
+fields = []
+
+[[layout]]
+name = "MakeInstance"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i32", name = "model", range = "any", special = [] },
+  { offset = 0x8, type = "f32", name = "tx", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0xC, type = "f32", name = "ty", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x10, type = "f32", name = "tz", range = [-30.0, 30.0], special = [0.0] },
+  { offset = 0x14, type = "ptr", name = "vertex_list", points_to = "MakeVertices" },
+]
+
+[[layout]]
+name = "MakeInstanceZero"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i32", name = "model", range = "any", special = [] },
+  { offset = 0x8, type = "f32", name = "tx", range = [0.0, 0.0], special = [] },
+  { offset = 0xC, type = "f32", name = "ty", range = [0.0, 0.0], special = [] },
+  { offset = 0x10, type = "f32", name = "tz", range = [0.0, 0.0], special = [] },
+  { offset = 0x14, type = "ptr", name = "vertex_list", points_to = "MakeVertices" },
+]
+
+[[layout]]
+name = "IdModelFixed"
+size = 0x48
+fields = [
+  { offset = 0x24, type = "u32", name = "vertex_groups", range = [64.0, 64.0], special = [] },
+]
+
+[[layout]]
+name = "IdModelMaybe"
+size = 0x48
+fields = [
+  { offset = 0x24, type = "u32", name = "vertex_groups", range = [64.0, 64.0], special = [0] },
+]
+
+[[layout]]
+name = "IdGroup"
+size = 0xC
+fields = [
+  { offset = 0x2, type = "i16", name = "count", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x4, type = "i16[4]", name = "indices", range = [0.0, 7.0], special = [] },
+]
+
+[[function]]
+original = "func_80800000_glidmake"
+rust = "MeshGroups::applied_translation"
+returns = "ptr"
+allow = ["func_800EEEA8"]
+inputs = [
+  { name = "inst", type = "MakeInstance*" },
+]
+notes = "The address of the translation at +8, or NULL when it is the zero vector (an instance with a zero translation is reached through its own entry)."
+
+[[function]]
+original = "func_80800000_glidmake"
+rust = "MeshGroups::applied_translation"
+returns = "ptr"
+allow = ["func_800EEEA8"]
+inputs = [
+  { name = "inst", type = "MakeInstanceZero*" },
+]
+notes = "The zero translation."
+
+[[function]]
+original = "glidmake_entrypoint_0"
+rust = "MeshGroups::group_center"
+allow = ["func_800B274C", "func_800B2190", "func_800EFD4C", "func_800EEEA8", "func_800EF0B4"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "IdModelFixed*" },
+  { callee = "_dbid_entrypoint_2", args = ["ptr", "i32"], returns = "ptr", object = { type = "IdGroup*", nullable = true } },
+]
+inputs = [
+  { name = "inst", type = "MakeInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "center", type = "i16[3]", range = "any", special = [] },
+]
+notes = "The centre of the group's box, written through the third argument. The C declares an int result and an s16 array for the group id; the id is an int (category D)."
+
+[[function]]
+original = "glidmake_entrypoint_0"
+rust = "MeshGroups::group_center"
+allow = ["func_800B274C", "func_800B2190", "func_800EFD4C", "func_800EEEA8", "func_800EF0B4"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "IdModelFixed*" },
+  { callee = "_dbid_entrypoint_2", args = ["ptr", "i32"], returns = "ptr", object = { type = "IdGroup*", nullable = true } },
+]
+inputs = [
+  { name = "inst", type = "MakeInstanceZero*" },
+  { name = "group_id", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "center", type = "i16[3]", range = "any", special = [] },
+]
+notes = "As above, with no translation."
+
+[[function]]
+original = "glidmake_entrypoint_1"
+rust = "vertex_group_section_offset"
+returns = "ptr"
+allow = ["func_800B274C"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "IdModelMaybe*" },
+]
+inputs = [
+  { name = "inst", type = "MakeInstance*" },
+]
+notes = "The address of the model's vertex-group section, or 0. The C declares an int result without a return; the register still holds the section pointer."
+
+[[function]]
+original = "glidmake_entrypoint_2"
+rust = "MeshGroups::group_bounding_box"
+allow = ["func_800B274C", "func_800B2190", "func_800EFD4C", "func_800EEEA8", "func_800EF0B4"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "IdModelFixed*" },
+  { callee = "_dbid_entrypoint_2", args = ["ptr", "i32"], returns = "ptr", object = { type = "IdGroup*", nullable = true } },
+]
+inputs = [
+  { name = "inst", type = "MakeInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "bbox_min", type = "i16[3]", range = "any", special = [] },
+  { name = "bbox_max", type = "i16[3]", range = "any", special = [] },
+]
+notes = "K&R definition. The bounding box of the group's vertices (cleared first), moved by the translation when it is not zero. Both corners are zero when there is no group."
+
+[[function]]
+original = "glidmake_entrypoint_2"
+rust = "MeshGroups::group_bounding_box"
+allow = ["func_800B274C", "func_800B2190", "func_800EFD4C", "func_800EEEA8", "func_800EF0B4"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "IdModelFixed*" },
+  { callee = "_dbid_entrypoint_2", args = ["ptr", "i32"], returns = "ptr", object = { type = "IdGroup*", nullable = true } },
+]
+inputs = [
+  { name = "inst", type = "MakeInstanceZero*" },
+  { name = "group_id", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "bbox_min", type = "i16[3]", range = "any", special = [] },
+  { name = "bbox_max", type = "i16[3]", range = "any", special = [] },
+]
+notes = "As above, with no translation."
+
+[[function]]
+original = "glidmake_entrypoint_3"
+rust = "group_vertex_count"
+returns = "i16"
+allow = ["func_800B274C"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "IdModelFixed*" },
+  { callee = "_dbid_entrypoint_2", args = ["ptr", "i32"], returns = "ptr", object = { type = "IdGroup*", nullable = true } },
+]
+inputs = [
+  { name = "inst", type = "MakeInstance*" },
+  { name = "group_id", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+]
+notes = "The vertex count of the group, 0 when there is none."
+
+[[function]]
+original = "glidmake_entrypoint_4"
+rust = "drop(MeshGroups)"
+inputs = [
+  { name = "inst", type = "MakeInstance*" },
+]
+notes = "Frees the instance's block; compared as a reference."

@@ -16589,12 +16589,11 @@ summary = "Model 'zone' section: a list of s16 axis-aligned boxes in model space
 confidence = "high"
 evidence = "Callers core2/1EB5E70.c (model_render: ep0 any-zone-active, ep1 update flags), core2/1E6B900.c (player model: ep4 collect zones of the player position), overlays/gl/zone.c (ep2/ep3). Callee func_800EE940 (vec3 f32->s16, core2/1EC8070)."
 merge_with = ["core2/1EB5E70.c", "overlays/gl/zone.c"]
-rust_notes = "Zone list -> Vec<Aabb<i16>> plus a Vec<bool> of inside flags owned by the model instance (the original writes the result byte into the model data). Point conversion truncates f32 to s16 after scaling by 1/scale."
+rust_notes = "Ported 2026-11-11 (w5) as bt_render::model::zones: ZoneList::{any_inside, update_inside_flags, zone_contains, first_zone_containing, zones_containing}, Zone::contains (func_8080010C). dbzone_entrypoint_2 returns the point test (the C says void; glzone_entrypoint_5 reads the register). Report reports/porting/bt_render/model_zones.md."
 asm_only = []
 open_questions = ""
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::zones"
@@ -18157,12 +18156,11 @@ summary = "Vertex-group iteration for model meshes ('id' groups): given a mesh-g
 confidence = "high"
 evidence = "func_800B2190 (core2/1E8A670 vertex list base), _dbvtxnormal_entrypoint_0, func_800D674C/func_800B27A0 (model asset). Callers: core2/1EC6180 (mesh_group_animator), 1EDED00 (per-actor glid effects), 1E97EF0/1E995C0 (map model, sky: 5/6), all id/* effect overlays (bounce, flame, glow, scroll, twinkle, water, wave, wibble...) and ~25 ch actors."
 merge_with = ["overlays/gl/idmake.c", "core2/1EDED00.c", "core2/1EC6180.c"]
-rust_notes = "Replace callback-pointer iteration with iterator adaptors (`group(n).vertices_mut()`), and the kernels with closures. glid_entrypoint_6 is an obfuscated setter of field 6 (offset 0x18) produced by the permuter; it is just `inst.field_18 = v`. Vertex size is 16 bytes (N64 Vtx)."
+rust_notes = "Ported 2026-11-11 (w5) as bt_render::model::mesh_groups::MeshGroups: for_each_run (ep0), for_each_run_in_both_lists (ep1), for_each_vertex (ep2), for_each_vertex_with_normals (ep3), for_each_vertex_of_all_groups (ep4), set_vertex_list (ep5), set_other_vertex_list (ep6). The callbacks are closures, the vertices are slices the caller resolves. Report reports/porting/bt_render/model_zones.md."
 asm_only = []
 open_questions = "Q-5: whether map-mesh effects go to world::mesh_fx. This TU is generic (used by actors, sky and map model), so it is placed in bt_render::model; the id/* effect kernels can still live in world::mesh_fx and call it."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::mesh_groups"
@@ -18180,12 +18178,11 @@ summary = "Builder for mesh-group instances: entrypoint_5 creates the per-model 
 confidence = "high"
 evidence = "_dbid_entrypoint_0/1/2 (db/id parser), func_800B274C/func_800B2840 (model header sections, core2/1E8BFE0), func_800EE7F8/func_800EFD24/func_800EF0B4/func_800EFD4C (core2/1EC8070 vec/matrix), heap_alloc. Callers: core2/1EC6180, 1EDED00, gc/mapDll, gc/skyDll, gc/mapsects, id/* overlays, ch/bouncycastle, ch/poolkids, ch/idgoldhorde."
 merge_with = ["overlays/gl/id.c", "core2/1EDED00.c", "core2/1EC6180.c"]
-rust_notes = "Build an owned `MeshGroups { groups: Vec<Group { id, runs: Vec<Range>, original: Vec<Vtx> }> }` instead of one heap blob with self-relative offsets. Bounding box with optional transform becomes a method returning (min,max)."
+rust_notes = "Ported 2026-11-11 (w5) as bt_render::model::mesh_groups: MeshGroups::{applied_translation (func_80800000), group_center (ep0), group_bounding_box (ep2, K&R), build (ep5)}, vertex_group_section_offset (ep1), group_vertex_count (ep3); ep4 is dropping the MeshGroups. glidmake_entrypoint_5 (build) is not compared against the original (the block holds the address of an object of the case, the id section comes from another overlay), unit tests only. Report reports/porting/bt_render/model_zones.md."
 asm_only = []
-open_questions = "Same Q-5 note as gl/id. func_80800000 returns a pointer to the transform only if it is not identity (func_800EEEA8); the K&R version returns the pointer as int."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "glidmake_entrypoint_5 is not oracle-verified: it needs a second overlay (dbid) in the image, or a way to name the address of an object a stub hands out (runner infrastructure)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::mesh_groups"
@@ -18560,12 +18557,11 @@ summary = "Model zone visibility sets: a heap byte array [count, flag per zone] 
 confidence = "medium"
 evidence = "Callers: core2/1EB5E70 (model renderer: 2 clear, 3 set), core2/1E6B900 (player model: 6), gc/mapDll (0 create from the map model's zone count, 1 free), su/baddie/zone (4 get, 5 locate via _dbzone_entrypoint_2/3)."
 merge_with = ["core2/1EB5E70.c"]
-rust_notes = "A `ZoneSet(BitVec)` or `Vec<bool>` sized from the model; locate-with-hysteresis becomes a method taking the previous zone as Option<ZoneId>. The 1-based zone index (0 = none) of entrypoint_5 should become Option."
+rust_notes = "Ported 2026-11-11 (w5) as bt_render::model::zones: ZoneSet (new = ep0, drop = ep1, clear = ep2 (K&R), mark = ep3, flag = ep4, any_active = ep6) and locate_zone (ep5) over the trait ZoneQueries (ZoneList::locator is the real pair). The set keeps the byte layout (count, flags) because ep3/ep4 index it directly. Report reports/porting/bt_render/model_zones.md."
 asm_only = []
 open_questions = "Whether zones are render-visibility rooms or gameplay areas: su/baddie/zone uses them to keep enemies inside their area, so world::spatial would also fit; placed next to the model renderer that fills them."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::zones"
