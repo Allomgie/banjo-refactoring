@@ -85,6 +85,17 @@ pub enum Address {
         /// The offset from the data's start in bytes.
         offset: u32,
     },
+    /// A place in the ring of reflection look-ats of the model renderer
+    /// (`D_8012CA40`, 32 slots of 32 bytes: the light of the x axis, then
+    /// the light of the y axis, 16 bytes each). The ring is state of the
+    /// renderer, not initialised data of the build.
+    LookAtRing {
+        /// The slot, 0 to 31.
+        slot: u8,
+        /// The offset in the slot in bytes: 0 for the first light, 16 for
+        /// the second.
+        offset: u8,
+    },
 }
 
 /// The platform's name for a loaded asset, in the original the asset's id
@@ -222,6 +233,11 @@ pub enum StaticData {
     /// geometry flag 256.
     #[doc(alias = "D_80122F70")]
     ModelModeListsFlag256,
+    /// The display list that ends the mode lists of a model: the draw
+    /// entry calls it after the model's geometry when the model's geometry
+    /// flags chose a table of mode lists (`core2/1EB5E70.c`).
+    #[doc(alias = "D_80122DB0")]
+    ModelEndModes,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

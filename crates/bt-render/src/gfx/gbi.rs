@@ -28,9 +28,9 @@ use super::display_list::Command;
 use super::matrix::FixedPointMatrix;
 use super::modes::{
     AlphaCompare, Blend, BlendAlpha, BlendColor, BlendWeight, ColorDither, CoverageMode, CycleType,
-    DepthMode, DepthPixel, FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget,
-    PixelSize, RenderMode, Rgba5551, ScissorMode, ScreenCoord, TexelCoord, TextureFilter,
-    TextureLod, TextureLut, TileIndex, TileWrap,
+    DepthMode, DepthPixel, FillColor, GeometryMode, ImageFormat, LookAtAxis, MatrixOperation,
+    MatrixTarget, PipelineMode, PixelSize, RenderMode, Rgba5551, ScissorMode, ScreenCoord,
+    TexelCoord, TextureFilter, TextureLod, TextureLut, TileIndex, TileWrap,
 };
 use super::viewport::RspViewport;
 
@@ -111,6 +111,14 @@ const G_DL_PUSH: u32 = 0;
 const G_MW_SEGMENT: u32 = 0x06;
 /// `G_MV_VIEWPORT`: the index of the viewport for `G_MOVEMEM`.
 const G_MV_VIEWPORT: u32 = 8;
+/// `G_MV_LIGHT`: the index of the lights for `G_MOVEMEM` (F3DEX2).
+const G_MV_LIGHT: u32 = 10;
+/// `G_MVO_LOOKATX`, `G_MVO_LOOKATY`: the offsets of the look-at's two
+/// lights in the RSP's light block.
+const G_MVO_LOOKATX: u32 = 0;
+const G_MVO_LOOKATY: u32 = 24;
+/// `sizeof(Light)`: the bytes of a light (libultra's `Light_t`).
+const LIGHT_BYTES: u32 = 16;
 /// `sizeof(Vp)`: the bytes of a viewport.
 const VIEWPORT_BYTES: u32 = 16;
 /// `G_MW_PERSPNORM`: the index of the perspective normalisation for
@@ -147,6 +155,8 @@ const G_MDSFT_TEXTPERSP: u32 = 19;
 const TEXTPERSP_BITS: u32 = 1;
 const G_MDSFT_CYCLETYPE: u32 = 20;
 const CYCLETYPE_BITS: u32 = 2;
+const G_MDSFT_PIPELINE: u32 = 23;
+const PIPELINE_BITS: u32 = 1;
 
 /// `_SHIFTL(value, shift, width)` of `gbi.h`: the low `width` bits of
 /// `value`, moved up by `shift`.
@@ -283,6 +293,10 @@ pub fn encode(command: &Command) -> Encoded {
         Command::SetColorDither(mode) => {
             other_mode_high(G_MDSFT_RGBDITHER, RGBDITHER_BITS, color_dither_code(mode))
         }
+        Command::SetPipelineMode(mode) => {
+            other_mode_high(G_MDSFT_PIPELINE, PIPELINE_BITS, pipeline_mode_code(mode))
+        }
+        Command::SetLookAt { axis, light } => set_look_at(axis, light),
         Command::Texture {
             scale_s,
             scale_t,
@@ -512,6 +526,38 @@ const fn color_dither_code(mode: ColorDither) -> u32 {
         ColorDither::Noise => 2,
         ColorDither::Disabled => 3,
     }
+}
+
+/// `G_PM_*`, before the shift to its field.
+const fn pipeline_mode_code(mode: PipelineMode) -> u32 {
+    match mode {
+        PipelineMode::ManyPrimitives => 0,
+        PipelineMode::OnePrimitive => 1,
+    }
+}
+
+/// `gSPLookAtX` and `gSPLookAtY` (F3DEX2): `gDma2p(G_MOVEMEM, light,
+/// sizeof(Light), G_MV_LIGHT, G_MVO_LOOKATX or G_MVO_LOOKATY)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_MOVEMEM` |
+/// | 0 | 19–23 | `(sizeof(Light) - 1) / 8`: 1 |
+/// | 0 | 8–15 | the offset in the light block divided by 8: 0 (x) or 3 (y) |
+/// | 0 | 0–7 | `G_MV_LIGHT` |
+/// | 1 | | the light |
+const fn set_look_at(axis: LookAtAxis, light: Address) -> Encoded {
+    let offset = match axis {
+        LookAtAxis::X => G_MVO_LOOKATX,
+        LookAtAxis::Y => G_MVO_LOOKATY,
+    };
+    Encoded::address(
+        opcode(G_MOVEMEM)
+            | field((LIGHT_BYTES - 1) / 8, 19, 5)
+            | field(offset / 8, 8, 8)
+            | field(G_MV_LIGHT, 0, 8),
+        light,
+    )
 }
 
 /// `gSPPerspNormalize(scale)`: `gMoveWd(G_MW_PERSPNORM, 0, scale)`, which
@@ -2308,6 +2354,23 @@ mod tests {
         assert_eq!(mode(AlphaCompare::None), (0xE2001E01, 0));
         assert_eq!(mode(AlphaCompare::Threshold), (0xE2001E01, 1));
         assert_eq!(mode(AlphaCompare::Dither), (0xE2001E01, 3));
+    }
+
+    #[test]
+    fn the_pipeline_mode_is_one_bit_of_the_high_other_mode_word() {
+        let mode = |mode| words(Command::SetPipelineMode(mode));
+        assert_eq!(mode(PipelineMode::ManyPrimitives), (0xE300_0800, 0));
+        assert_eq!(mode(PipelineMode::OnePrimitive), (0xE300_0800, 0x0080_0000));
+    }
+
+    #[test]
+    fn a_look_at_loads_a_light_at_the_offset_of_its_axis() {
+        let light = Address::LookAtRing { slot: 3, offset: 0 };
+        let look_at = |axis| encode(&Command::SetLookAt { axis, light });
+        let x = look_at(LookAtAxis::X);
+        let y = look_at(LookAtAxis::Y);
+        assert_eq!((x.w0, x.w1), (0xDC08_000A, Operand::Address(light)));
+        assert_eq!((y.w0, y.w1), (0xDC08_030A, Operand::Address(light)));
     }
 
     #[test]

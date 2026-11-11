@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 616, anonymous = 187, canonical = 330, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2110, shared = 203 }
+counts = { alias = 617, anonymous = 187, canonical = 330, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2109, shared = 203 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -925,7 +925,7 @@ local = [
   { file = "src/core2/1EB5E70.c", line = 159, name = "GeoCmdB", kind = "struct", size = 0x10, class = "alias", of = "ModelGeometryNode", module = "bt_render::model", basis = "types.toml" },
   { file = "src/core2/1EB5E70.c", line = 166, name = "GeoCmdY", kind = "struct", size = 0x10, class = "alias", of = "ModelGeometryNode", module = "bt_render::model", basis = "types.toml" },
   { file = "src/core2/1EB5E70.c", line = 174, name = "SomeStruct", kind = "struct", size = 0x8, class = "canonical", of = "ModelGeometryNode", module = "bt_render::model", basis = "types.toml" },
-  { file = "src/core2/1EB5E70.c", line = 221, name = "ModelBinHeader", kind = "struct", size = 0x3C, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EB5E70.c", line = 221, name = "ModelBinHeader", kind = "struct", size = 0x3C, class = "alias", of = "Model", module = "bt_render::model", basis = "types.toml" },
   { file = "src/core2/1EB5E70.c", line = 239, name = "FixedMatrixWords", kind = "struct", size = 0x40, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EB5E70.c", line = 242, name = "RenderBuffers", kind = "struct", size = 0x8, class = "canonical", of = "ModelRenderBuffers", module = "bt_render::model", basis = "types.toml" },
   { file = "src/core2/1EB5E70.c", line = 252, name = "__OSBlockInfo", kind = "struct", size = 0x24, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },

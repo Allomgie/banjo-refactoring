@@ -49,6 +49,29 @@ pub enum ColorDither {
     Disabled,
 }
 
+/// How the RDP handles state changes between primitives (`G_PM_*`, the
+/// pipeline field of `gDPPipelineMode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PipelineMode {
+    /// The RDP may keep several primitives in its pipeline
+    /// (`G_PM_NPRIMITIVE`).
+    ManyPrimitives,
+    /// The RDP finishes one primitive before it takes the next
+    /// (`G_PM_1PRIMITIVE`).
+    OnePrimitive,
+}
+
+/// Which light of a look-at a command loads (`G_MVO_LOOKATX`,
+/// `G_MVO_LOOKATY`): the look-at holds two lights, whose directions are the
+/// x and y axes of the view that environment mapping uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookAtAxis {
+    /// The light of the x axis (`gSPLookAtX`).
+    X,
+    /// The light of the y axis (`gSPLookAtY`).
+    Y,
+}
+
 /// How texels are sampled (`G_TF_*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextureFilter {

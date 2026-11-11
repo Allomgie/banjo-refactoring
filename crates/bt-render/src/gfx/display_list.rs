@@ -52,9 +52,9 @@ pub use super::address::{
 };
 pub use super::combine::CombineMode;
 pub use super::modes::{
-    AlphaCompare, ColorDither, CycleType, FillColor, GeometryMode, ImageFormat, MatrixOperation,
-    MatrixTarget, PixelSize, RenderMode, ScissorMode, ScreenCoord, TexelCoord, TextureFilter,
-    TextureLod, TextureLut, TileIndex, TileWrap,
+    AlphaCompare, ColorDither, CycleType, FillColor, GeometryMode, ImageFormat, LookAtAxis,
+    MatrixOperation, MatrixTarget, PipelineMode, PixelSize, RenderMode, ScissorMode, ScreenCoord,
+    TexelCoord, TextureFilter, TextureLod, TextureLut, TileIndex, TileWrap,
 };
 
 use bt_core::math::color::Rgba8;
@@ -308,6 +308,18 @@ pub enum Command {
     SetAlphaCompare(AlphaCompare),
     /// Sets the dither of the colour of a pixel (`gDPSetColorDither`).
     SetColorDither(ColorDither),
+    /// Sets whether the RDP keeps one or several primitives in its pipeline
+    /// (`gDPPipelineMode`).
+    SetPipelineMode(PipelineMode),
+    /// Loads one light of a look-at (the two lights, 16 bytes each, that
+    /// environment mapping reads its axes from) into the RSP
+    /// (`gSPLookAtX`, `gSPLookAtY`); `light` is that light's address.
+    SetLookAt {
+        /// Which of the two lights.
+        axis: LookAtAxis,
+        /// The light.
+        light: Address,
+    },
     /// Sets the fog colour (`gDPSetFogColor`).
     SetFogColor(Rgba8),
     /// Sets the multiplier and the offset the RSP turns the depth of a

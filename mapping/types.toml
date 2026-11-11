@@ -8284,117 +8284,6 @@ summary = "The byte D_801275E0, read by func_800E6A00 and by six users (the anim
 # flag in the top bit), `texture: [i16; 2]`, `color: [u8; 4]`.
 
 [[type]]
-name = "Model"
-module = "bt_assets::model"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "One inflated model asset (asset type 0): a header of offsets at the start of the file, then the sections the offsets lead to. A section is reached by adding its offset to the address of the file; an offset of 0 means the model has no such section. The port keeps the file's bytes and returns offsets (`Model::section_offset`, `unchecked_section_offset`), never pointers. 1145 models in the supported ROM."
-fields_note = "The header words the accessors of core2/1E8BFE0.c read: a halfword at +0x08 (the offset of the texture section, a signed offset added without a test, passed to the dbtex overlay), a halfword at +0x0A (no caller), the section offsets from +0x0C to +0x40 (one word each), and a float at +0x48 (no caller). The port names a section only where the game's use shows what it is; the others are named by their header offset."
-
-[[type.field]]
-offset = 0x08
-name = "texture_section_offset"
-c_name = "-"
-c_type = "s16"
-rust_type = "i32"
-meaning = "signed offset of the texture section from the start of the file, added without a test for 0"
-confidence = "medium"
-evidence = "core2/1E8BFE0.c func_800B27FC; gc/mapDll passes the result to _dbtex_entrypoint_0; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x0C
-name = "section_0c"
-c_name = "-"
-c_type = "s32"
-rust_type = "u32"
-meaning = "offset of a section whose use is not known; added without a test for 0 (func_800B2714, no caller)"
-confidence = "low"
-evidence = "core2/1E8BFE0.c func_800B2714; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x10
-name = "vertex_list"
-c_name = "-"
-c_type = "s32"
-rust_type = "u32"
-meaning = "offset of the vertex list (VertexList); added without a test for 0, every model of the ROM has one"
-confidence = "high"
-evidence = "core2/1E8BFE0.c func_800B2840; its result is passed to the vertex-list functions of core2/1E8A670.c; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x14
-name = "section_14"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of a section whose use is not known (func_800B2824; its C parameter is an Actor *), 0 if absent"
-confidence = "low"
-evidence = "core2/1E8BFE0.c func_800B2824; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x18
-name = "skeleton"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of the skeleton section (Skeleton), 0 if absent (445 models)"
-confidence = "high"
-evidence = "core2/1E8BFE0.c func_800B27E0; its result is the argument of every dbskeleton entry point; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x1C
-name = "collision"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of the collision list, 0 if absent"
-confidence = "medium"
-evidence = "core2/1E8BFE0.c func_800B2720; used by gc/water and core2/1EC3810.c next to the collision calls"
-
-[[type.field]]
-offset = 0x20
-name = "section_20"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of a section whose use is not known (func_800B284C; gc/mapDll reads it for a map model), 0 if absent"
-confidence = "low"
-evidence = "core2/1E8BFE0.c func_800B284C; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x24
-name = "vertex_groups"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of the vertex-group section (VertexGroups), 0 if absent (187 models)"
-confidence = "high"
-evidence = "core2/1E8BFE0.c func_800B274C; the argument of dbid_entrypoint_2 in gl/idmake; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x30
-name = "lights"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of the light data of a map model, 0 if absent"
-confidence = "medium"
-evidence = "core2/1E8BFE0.c func_800B27BC; gc/mapDll passes it to the dblight and rtlight overlays"
-
-[[type.field]]
-offset = 0x38
-name = "vertex_normals"
-c_name = "-"
-c_type = "s32"
-rust_type = "Option<u32>"
-meaning = "offset of the vertex normals (VertexNormals), 0 if absent (320 models)"
-confidence = "high"
-evidence = "core2/1E8BFE0.c func_800B27A0; copied by dbvtxnormal_entrypoint_2; compared against the original in the runner"
-
-[[type]]
 name = "VertexList"
 module = "bt_assets::model"
 kind = "struct"
@@ -19652,3 +19541,120 @@ rust_type = "MatrixPool"
 meaning = "where the next fixed-point matrix goes; mlMtxApply writes there and the handler moves it on by 0x40 bytes"
 confidence = "high"
 evidence = "core2/1EB5E70.c func_800DC634 (mlMtxApply at the matrix cursor, then the cursor moves on by 0x40), func_800DD07C"
+
+# bt_render::model::draw (part 3, the draw entry of core2/1EB5E70.c): the types it touches are in the
+# catalogue already (ModelRenderBuffers and ModelRenderContext, part 2). The header struct that the draw
+# entry reads the model through, ModelBinHeader of core2/1EB5E70.c, is a view of the model asset: it is
+# an alias of Model (a complete copy of that entry with the alias added; nothing else changes).
+
+[[type]]
+name = "Model"
+module = "bt_assets::model"
+kind = "struct"
+size = "unknown"
+origin = []
+aliases = ["src/core2/1EB5E70.c:ModelBinHeader"]
+source = "decomp"
+confidence = "medium"
+summary = "One inflated model asset (asset type 0): a header of offsets at the start of the file, then the sections the offsets lead to. A section is reached by adding its offset to the address of the file; an offset of 0 means the model has no such section. The port keeps the file's bytes and returns offsets (`Model::section_offset`, `unchecked_section_offset`), never pointers. 1145 models in the supported ROM."
+fields_note = "The header words the accessors of core2/1E8BFE0.c read: a halfword at +0x08 (the offset of the texture section, a signed offset added without a test, passed to the dbtex overlay), a halfword at +0x0A (no caller), the section offsets from +0x0C to +0x40 (one word each), and a float at +0x48 (no caller). The port names a section only where the game's use shows what it is; the others are named by their header offset."
+
+[[type.field]]
+offset = 0x08
+name = "texture_section_offset"
+c_name = "-"
+c_type = "s16"
+rust_type = "i32"
+meaning = "signed offset of the texture section from the start of the file, added without a test for 0"
+confidence = "medium"
+evidence = "core2/1E8BFE0.c func_800B27FC; gc/mapDll passes the result to _dbtex_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "section_0c"
+c_name = "-"
+c_type = "s32"
+rust_type = "u32"
+meaning = "offset of a section whose use is not known; added without a test for 0 (func_800B2714, no caller)"
+confidence = "low"
+evidence = "core2/1E8BFE0.c func_800B2714; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "vertex_list"
+c_name = "-"
+c_type = "s32"
+rust_type = "u32"
+meaning = "offset of the vertex list (VertexList); added without a test for 0, every model of the ROM has one"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B2840; its result is passed to the vertex-list functions of core2/1E8A670.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "section_14"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of a section whose use is not known (func_800B2824; its C parameter is an Actor *), 0 if absent"
+confidence = "low"
+evidence = "core2/1E8BFE0.c func_800B2824; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "skeleton"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the skeleton section (Skeleton), 0 if absent (445 models)"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B27E0; its result is the argument of every dbskeleton entry point; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "collision"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the collision list, 0 if absent"
+confidence = "medium"
+evidence = "core2/1E8BFE0.c func_800B2720; used by gc/water and core2/1EC3810.c next to the collision calls"
+
+[[type.field]]
+offset = 0x20
+name = "section_20"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of a section whose use is not known (func_800B284C; gc/mapDll reads it for a map model), 0 if absent"
+confidence = "low"
+evidence = "core2/1E8BFE0.c func_800B284C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "vertex_groups"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the vertex-group section (VertexGroups), 0 if absent (187 models)"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B274C; the argument of dbid_entrypoint_2 in gl/idmake; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+name = "lights"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the light data of a map model, 0 if absent"
+confidence = "medium"
+evidence = "core2/1E8BFE0.c func_800B27BC; gc/mapDll passes it to the dblight and rtlight overlays"
+
+[[type.field]]
+offset = 0x38
+name = "vertex_normals"
+c_name = "-"
+c_type = "s32"
+rust_type = "Option<u32>"
+meaning = "offset of the vertex normals (VertexNormals), 0 if absent (320 models)"
+confidence = "high"
+evidence = "core2/1E8BFE0.c func_800B27A0; copied by dbvtxnormal_entrypoint_2; compared against the original in the runner"

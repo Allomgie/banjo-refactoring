@@ -102,40 +102,12 @@ reason = "In Rust the redirection is a move of the frame's DisplayList into the 
 
 [[deferred]]
 module = "bt_render::effects"
-tu = "core2/1E95F80.c"
-functions = ["func_800BC948"]
-waits_for = ["func_800DE498"]
-waits_for_step = ["a cursor that is set back to the caller's list and a list that lies inside the mirror's block (as func_800BC8F8)"]
-where = "func_800BC948 closes the mirror's buffer with an end-of-list command, restores the caller's cursor, builds two small lists inside the mirror's block (func_800E4640, func_800BCC90), writes the calls of the buffered scene and the mirror matrix, and draws the mirror surface's model (func_800DE498, core2/1EB5E70.c) with the render settings of the surface"
-wave = 4
-reason = "The model draw (func_800DE498) writes into the list, so it cannot be a stub (porting guide §6.9), and it is not ported (the draw entry of bt_render::model, wave 4); the cursor and the lists inside the mirror's block are as for func_800BC8F8. The functions it calls that are ported (func_800E4640, func_800E46E0, func_800E7FF8, func_800CAA24, func_800B21CC, func_800B2840, func_800BCC90) are named in the module doc of bt_render::effects::mirror."
-
-[[deferred]]
-module = "bt_render::effects"
-tu = "core2/1E7F6A0.c"
-functions = ["func_800A5DB0", "func_800A6250", "func_800A69F0", "func_800A6B24"]
-waits_for = ["func_800DE448"]
-where = "func_800A5DB0 draws the blob shadow (the model 0x637 through func_800DE448 at the floor, scaled by the height); func_800A6250 renders the player's model (and the backpack's) through func_800DE448 into the off-screen image along the light's direction and blits it (func_800A5EC4, ported); func_800A69F0 casts the ray for the floor normal and calls func_800A6250; func_800A6B24 chooses up to two point lights (the light list, ported) or the default light and calls func_800A69F0"
-wave = 4
-reason = "All four call the model draw (func_800DE448 of core2/1EB5E70.c), which appends the model's commands to the list: a callee that writes into the list cannot be a stub (porting guide §6.9), and the draw entry is not ported (wave 4). func_800A6250 also asks the player and the backpack (core2/1E72180.c and the overlays: func_800F53D0, func_800F5410, func_80092B04, func_80092BE8, func_8009BFCC, baroll_get, func_80092E80, func_80092738, _babackpack_*), and func_800A6B24 the shadow actor's owner (func_800F5A00, func_800F5BC4): bt_game, wave 4. The parts they compute themselves (the oblique projection I - n lᵀ / (n · l), the tilt for shallow light, the screen bounds of the eight corners clamped to 304 by 228, the choice of the lights and their distance fade) are ported with them when the entry is taken up."
-
-[[deferred]]
-module = "bt_render::effects"
 tu = "core2/1EA1DA0.c"
 functions = ["func_800C9358", "func_800C940C"]
 waits_for = ["gctransitionDll_entrypoint_0", "func_800A8BD4"]
 where = "overlays/gc/transitionDll.c gctransitionDll_entrypoint_0 (bt_render::effects::transition, the draw of one transition object), and for func_800C9358 also func_800A8BD4 (bt_render::gfx::split_screen: the step to the next pane, which writes into the frame's list and is deferred itself)"
 wave = 3
 reason = "func_800C940C draws the main transition (id 4) through the overlay's draw and func_800C9358 draws the others, stepping the pane in between. Both write into the frame's list through the overlay's draw, which is not ported (see the next entry). Nothing else is missing in the pool: the objects they draw are ported."
-
-[[deferred]]
-module = "bt_render::effects::transition"
-tu = "overlays/gc/transitionDll.c"
-functions = ["gctransitionDll_entrypoint_0", "func_80800098_gctransitionDll"]
-waits_for = ["func_800DE448"]
-where = "func_800DE448 (bt_render::model, the model draw, deferred in core2/1EB5E70.c): the draw shows a model with it; and an adapter that sets up the camera of the view (bt_render::camera::view::View, ViewContext, MatrixStack) which the draw saves, replaces, loads and restores"
-wave = 3
-reason = "Not finished in the porting session of w1 (budget): the draw calls ported functions that need their state in the case (the view context and its matrix stack, the model settings, the tint's fog and frame state, the split screen for the pane scale) and one function that writes into the list but takes no list (func_800DE448, which the particles' ParticleRenderer also models as a trait method). The rest of the overlay is ported and compared, and so is the pool: they are the draw's state. func_80800098_gctransitionDll scales a size by the pane's aspect ratio (bt_render::gfx::split_screen::SplitScreen::aspect_ratio) and is called by the draw only."
 
 [[deferred]]
 module = "bt_render::lighting"
@@ -147,11 +119,32 @@ wave = 3
 reason = "The per-batch environment-map coordinates call two loops of the assembly unit core2/1EEFCA0 and the scratch pool of core2/1EDCA30, none of them ported. A callee is not stubbed to get around that. The begin and end callbacks of the same TU (func_8010EF70, func_8010F270) are ported and compared in bt_render::lighting::environment_map."
 
 [[deferred]]
-module = "bt_render::model"
-tu = "core2/1EB5E70.c"
-functions = ["func_800DE448", "func_800DE498", "func_800DF944"]
-waits_for = ["func_800AE160", "func_800AE598", "func_800D2C54", "func_800E4640"]
-waits_for_step = "the lighting callbacks of core2/1EE7960.c (func_8010EF70, func_8010F270 and the callback tables D_80123030 and D_80123038, worker w8 of wave 3d) and a decision on the callbacks held as function pointers (D_8012C9A8, D_8012C9B0, D_8012CEC4): their paths through the runner stay unverified"
-where = "the draw entry calls the runtime part of bt_render::model (func_800ADCD0, func_800AE160, func_800AE598), the vertex-instance and sprite-side render callbacks (func_8010EF70, func_8010F270, the callback tables D_80123030 and D_80123038 of the lighting callbacks of core2/1EE7960.c), the zone entries of the db overlays (_dbzone_entrypoint_1), func_800D2C54 of the occlusion unit and the camera func_800E4640 (bt_render::camera::current); it fills the GeometryView (the model matrix, the camera position and angles, the table of mode lists, the render callback) and starts NodeWalker::walk of bt_render::model::geometry"
+module = "bt_render::effects"
+tu = "core2/1E95F80.c"
+functions = ["func_800BC948"]
+waits_for = []
+waits_for_step = ["a cursor that is set back to the caller's list and a list that lies inside the mirror's block (as func_800BC8F8), which the frame driver of bt_game holds (wave 4)"]
+where = "func_800BC948 closes the mirror's buffer with an end-of-list command, restores the caller's cursor, builds two small lists inside the mirror's block (func_800E4640, func_800BCC90), writes the calls of the buffered scene and the mirror matrix, and draws the mirror surface's model (func_800DE498, core2/1EB5E70.c, ported: bt_render::model::draw::ModelDraw::draw) with the render settings of the surface"
+wave = 4
+reason = "The model draw is ported (ModelDraw::draw takes the list and the matrix pool it writes into), so it no longer blocks. What waits is the redirection of the cursor into the mirror's block, which is the frame driver's (bt_render::gfx::frame, bt_game, wave 4): the observable result is the cursor's new value, a pointer outside every object of the case, and every command the caller writes afterwards, which the oracle cannot attribute to a list. The functions it calls that are ported (func_800E4640, func_800E46E0, func_800E7FF8, func_800CAA24, func_800B21CC, func_800B2840, func_800BCC90, func_800DE498) are named in the module doc of bt_render::effects::mirror."
+
+[[deferred]]
+module = "bt_render::effects"
+tu = "core2/1E7F6A0.c"
+functions = ["func_800A5DB0", "func_800A6250", "func_800A69F0", "func_800A6B24"]
+waits_for = []
+waits_for_step = ["the player and the backpack of bt_game (core2/1E72180.c and the overlays: func_800F53D0, func_800F5410, func_80092B04, func_80092BE8, func_8009BFCC, baroll_get, func_80092E80, func_80092738, _babackpack_*) and the shadow actor's owner (func_800F5A00, func_800F5BC4), wave 4"]
+where = "func_800A5DB0 draws the blob shadow (the model 0x637 through func_800DE448, ported: bt_render::model::draw::ModelDraw::draw, at the floor, scaled by the height); func_800A6250 renders the player's model (and the backpack's) through func_800DE448 into the off-screen image along the light's direction and blits it (func_800A5EC4, ported); func_800A69F0 casts the ray for the floor normal and calls func_800A6250; func_800A6B24 chooses up to two point lights (the light list, ported) or the default light and calls func_800A69F0"
+wave = 4
+reason = "The model draw (func_800DE448 of core2/1EB5E70.c) is ported and no longer blocks: it takes the list and the matrix pool it writes into. func_800A6250 also asks the player and the backpack, and func_800A6B24 the shadow actor's owner: bt_game, wave 4. The parts they compute themselves (the oblique projection I - n lᵀ / (n · l), the tilt for shallow light, the screen bounds of the eight corners clamped to 304 by 228, the choice of the lights and their distance fade) are ported with them when the entry is taken up."
+
+# The overlay's draw waits for nothing now: it can be ported in the next batch of the effects.
+
+[[deferred]]
+module = "bt_render::effects::transition"
+tu = "overlays/gc/transitionDll.c"
+functions = ["gctransitionDll_entrypoint_0", "func_80800098_gctransitionDll"]
+waits_for = []
+where = "the draw of one transition object: it shows a model with the model draw (func_800DE448, ported: bt_render::model::draw::ModelDraw::draw) and needs an adapter that sets up the camera of the view (bt_render::camera::view::View, ViewContext, MatrixStack) which the draw saves, replaces, loads and restores"
 wave = 3
-reason = "The geometry handlers and the node walker are ported (bt_render::model::geometry). The draw entry needs a trait for the callees named in where, the commands it writes that Command does not have yet (gSPLookAtX and gSPLookAtY, gSPSegment with the model block addresses; the render-mode and pipe-sync commands are there) and a decision on the callbacks stored as function pointers (D_8012C9A8, D_8012C9B0, D_80123030): the port stores them as ids (DrawHook) and the environment resolves them; the oracle cannot call a function pointer a case global holds, so those paths stay unverified."
+reason = "Not finished in the porting session of w1 (budget): the draw calls ported functions that need their state in the case (the view context and its matrix stack, the model settings, the tint's fog and frame state, the split screen for the pane scale). The model draw it waited for is ported now (the draw entry takes the list and the pool). The rest of the overlay is ported and compared, and so is the pool: they are the draw's state. func_80800098_gctransitionDll scales a size by the pane's aspect ratio (bt_render::gfx::split_screen::SplitScreen::aspect_ratio) and is called by the draw only."
