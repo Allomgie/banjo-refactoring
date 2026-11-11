@@ -17420,12 +17420,10 @@ summary = "Map light set-up from the map setup file: (re)creates the light vecto
 confidence = "high"
 evidence = "Only caller core2/1EA1DA0.c (light list -> bt_render::lighting) eps 0-3. Callees light list API in 1EA1DA0 (func_800C8A98, C8B84, C8C90 ambient, C8CB8 position, C8D4C radii, C8E84 colour, C8F08, C8F64, C911C), vector_*, gs/maker stream reader eps 16,17,20,22, vector maths."
 merge_with = ["core2/1EA1DA0.c"]
-rust_notes = "Stream parse -> typed `MapLight` records from bt_assets::level, then inserted into `Vec<PointLight>`; the Vector of 0x1C-byte lights becomes Vec<PointLight>."
+rust_notes = "bt_render::lighting::map_lights: free functions on the LightList (create_light_list, free_light_list, reset_light_list, parse_lights, nearest_light, new_light, set_map_secondary_color, light_list_handle); the overlay's initialised data (ambient and second colour, direction) is MapLightDefaults (ROM words); the set-up stream is bt_assets::level::stream::Reader. Compared against the original through the wrappers of core2/1EA1DA0.c (snapshot, not command_list: nothing here writes a display list): create, free, handle, nearest, new_light, set_second_colour; gclightsDll_entrypoint_2 (parse_lights, func_800C90F4) and func_80800000 (its only caller) are ported and unit-tested but not compared: the stream reader is the gsmaker overlay, which cannot be loaded next to this one, and the runner has no stub that answers per tag."
 asm_only = []
-open_questions = "Light set-up parsing could instead live with the setup-file reader (gs/maker -> bt_assets::level); the queries ep3/ep4 might be used for actor lighting."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting::map_lights"
@@ -21763,12 +21761,11 @@ summary = "Light animation manager: a pool of tween slots that animate a point l
 confidence = "high"
 evidence = "Callers: core2/1EC3810.c (world update, entrypoint_9), gs/worldDll (free, entrypoint_8), in/drv_lights (intro cutscene, entrypoints 1 and 3). Light API func_800C883C/8900/8D4C/8E84 (core2/1EA1DA0 light list); callback table D_80800A00 (update, on_finish) per kind 1-5; storage core2 global D_80127EF0 (vector of 0x3C bytes)."
 merge_with = ["core2/1EA1DA0.c"]
-rust_notes = "`enum LightTween { Colour, Position, Flicker, PingPongColour, PingPongPosition }` with an update method replaces the function-pointer table; slots in a Vec owned by the lighting state."
+rust_notes = "bt_render::lighting::animator: LightAnimator owns the pool (Option<Vec<TweenSlot>>, None is the NULL pointer); a TweenSlot holds a Tween (Free, ColorFade, RadiiFade, ColorFlicker, ColorPingPong, RadiiPingPong), and a match on the kind replaces the callback table D_80800A00. All 17 functions are compared against the original (snapshot, not command_list), func_80800000 through the entrypoints that call it (private `start`)."
 asm_only = []
-open_questions = "Kinds 2 and 5 interpolate only two components of the position (x, y?); check whether that is intended."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "Resolved: kinds 2 and 5 do not move a position. They fade or ping-pong the two radii of the light (inner and outer), which is why only two components are used; the decomp's LightPositionState and LightMotionState names are wrong (decomp_notes.md)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting::animator"

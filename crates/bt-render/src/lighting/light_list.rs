@@ -190,6 +190,13 @@ impl LightList {
         }
     }
 
+    /// Empties the vector of lights (the map set-up frees the vector and
+    /// creates a new, empty one); the four global words are not touched.
+    /// Added for `map_lights`.
+    pub fn clear_lights(&mut self) {
+        self.lights.clear();
+    }
+
     /// The lights in slot order.
     pub fn lights(&self) -> &[PointLight] {
         &self.lights

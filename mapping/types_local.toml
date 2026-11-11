@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 565, anonymous = 187, canonical = 290, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2196, shared = 208 }
+counts = { alias = 573, anonymous = 187, canonical = 291, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2187, shared = 208 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3421,16 +3421,16 @@ local = [
   { file = "src/overlays/su/kickball.c", line = 21, name = "Broad51KickballData", kind = "struct", size = 0x3A, class = "private", module = "bt_game::subsystems::minigame::kickball", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/kickball.c", line = 32, name = "KickballScores", kind = "struct", size = 0x39, class = "private", module = "bt_game::subsystems::minigame::kickball", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/kickball.c", line = 41, name = "KickBallVector", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::minigame::kickball", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 7, name = "LightSlot", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 20, name = "LightColorStep", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 30, name = "LightPositionState", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 40, name = "LightState30", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 51, name = "LightS", kind = "struct", size = 0x38, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 58, name = "LightMotionState", kind = "struct", size = 0x38, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 64, name = "LightUpdate27", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/lights.c", line = 7, name = "LightSlot", kind = "struct", size = 0x3C, class = "canonical", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 20, name = "LightColorStep", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 30, name = "LightPositionState", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 40, name = "LightState30", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 51, name = "LightS", kind = "struct", size = 0x38, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 58, name = "LightMotionState", kind = "struct", size = 0x38, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 64, name = "LightUpdate27", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
   { file = "src/overlays/su/lights.c", line = 70, name = "LightCallbacks27", kind = "struct", size = 0x8, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 78, name = "CodexLightTween", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/lights.c", line = 85, name = "LightColorTransition", kind = "struct", size = 0x3C, class = "private", module = "bt_render::lighting::animator", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/lights.c", line = 78, name = "CodexLightTween", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
+  { file = "src/overlays/su/lights.c", line = 85, name = "LightColorTransition", kind = "struct", size = 0x3C, class = "alias", of = "LightTweenSlot", module = "bt_render::lighting::animator", basis = "types.toml" },
   { file = "src/overlays/su/missilehome.c", line = 11, name = "MissileHomeTarget", kind = "struct", size = 0xD, class = "private", module = "bt_game::subsystems::combat::homing", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/missilehome.c", line = 23, name = "MissileS", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::combat::homing", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/mole.c", line = 215, name = "Arg2", kind = "union", class = "private", module = "bt_game::actors::npc::jamjars", basis = "no evidence that it views a shared type" },

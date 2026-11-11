@@ -16813,3 +16813,97 @@ rust_type = "[u8; 3]"
 meaning = "padding; kept with the slot"
 confidence = "high"
 evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+# bt_render::lighting::animator (overlays/su/lights.c)
+
+[[type]]
+name = "LightTweenSlot"
+naming = "provisional"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x3C
+origin = ["src/overlays/su/lights.c:LightSlot"]
+aliases = ["src/overlays/su/lights.c:LightColorStep", "src/overlays/su/lights.c:LightPositionState", "src/overlays/su/lights.c:LightState30", "src/overlays/su/lights.c:LightS", "src/overlays/su/lights.c:LightMotionState", "src/overlays/su/lights.c:LightUpdate27", "src/overlays/su/lights.c:CodexLightTween", "src/overlays/su/lights.c:LightColorTransition"]
+source = "decomp"
+confidence = "medium"
+summary = "A tween slot of the light animator, one element of the pool D_80127EF0 (a vector of 0x3C-byte slots, kind 0 = free). The decomp has nine views of it, one per use; the fields below are their union. Which integer or float fields are meaningful depends on the kind: 1 colour fade and 4 colour ping-pong use the integer vectors at 0x4 and 0x10 (start and delta), 3 colour flicker uses them as centre and range with the speed in 0x38, 2 radii fade and 5 radii ping-pong use the float pairs at 0x1C and 0x28 (the inner and outer radius of the light; the decomp's names LightPositionState and LightMotionState suggest a position, which is wrong). Compared against the original in the runner (reports/porting/bt_render/lighting.md)."
+
+[[type.field]]
+offset = 0x00
+name = "kind"
+c_name = "kind"
+c_type = "u8"
+rust_type = "Tween"
+meaning = "0 free, 1 colour fade, 2 radii fade, 3 colour flicker, 4 colour ping-pong, 5 radii ping-pong"
+confidence = "high"
+evidence = "func_80800000_sulights takes the first slot with 0; the entrypoints write 1 to 5; sulights_entrypoint_9 indexes the callback table with kind - 1"
+
+[[type.field]]
+offset = 0x01
+name = "light"
+c_name = "light"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the low byte of the id of the light the tween drives"
+confidence = "high"
+evidence = "func_80800000_sulights stores the id as a byte; sulights_entrypoint_7 compares the byte"
+
+[[type.field]]
+offset = 0x04
+name = "start"
+c_name = "start[0..3]"
+c_type = "s32[3]"
+rust_type = "[i32; 3]"
+meaning = "colour kinds: the colour the tween starts from (the centre of a flicker)"
+confidence = "high"
+evidence = "func_808000D8_sulights, func_8080021C_sulights, sulights_entrypoint_0, _4, _5"
+
+[[type.field]]
+offset = 0x10
+name = "delta"
+c_name = "delta[0..3]"
+c_type = "s32[3]"
+rust_type = "[i32; 3]"
+meaning = "colour kinds: the change from start to the end colour (the range of a flicker)"
+confidence = "high"
+evidence = "func_808000D8_sulights, func_80800340_sulights, sulights_entrypoint_0, _4, _5"
+
+[[type.field]]
+offset = 0x1C
+name = "radiiStart"
+c_name = "start[0..2]"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "radii kinds: the inner and outer radius the tween starts from"
+confidence = "high"
+evidence = "func_80800194_sulights passes them to func_800C8D4C; sulights_entrypoint_2 reads them with func_800C883C"
+
+[[type.field]]
+offset = 0x28
+name = "radiiDelta"
+c_name = "delta[0..2]"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "radii kinds: the change from the start radii to the end radii"
+confidence = "high"
+evidence = "func_8080038C_sulights, sulights_entrypoint_2, _6"
+
+[[type.field]]
+offset = 0x34
+name = "elapsed"
+c_name = "elapsed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds since the tween started (restarted at 0 by a flicker update and by the ping-pong finish)"
+confidence = "high"
+evidence = "sulights_entrypoint_9 adds the frame's time step and clamps it to the duration"
+
+[[type.field]]
+offset = 0x38
+name = "duration"
+c_name = "duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds the tween (or one trip of a ping-pong) lasts; for a flicker the speed (4 / duration of the call)"
+confidence = "high"
+evidence = "sulights_entrypoint_0 to _6 store it with a lower bound of 0.001; func_8080021C_sulights reads it as speed"

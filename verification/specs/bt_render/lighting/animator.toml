@@ -1,0 +1,288 @@
+# Harness specification for bt_render::lighting::animator (docs/VERIFICATION.md §4).
+#
+# overlays/su/lights.c (decomp dd255b2, overlay sulights): the pool of tween
+# slots of the light animator. D_80127EF0 points to a core2/vector.c vector of
+# 0x3C-byte slots. The standard generator can only make a NULL pointer (a
+# vector holds pointers into itself), so tests/render_lighting_maps.rs
+# (the `animator` test) decodes a case as usual and then gives it a light list
+# (a vector of lights, ids 1 to n) and, for the functions that use the pool,
+# either no pool or a pool with slots of every kind (room for eight; a push
+# beyond that is undefined in the adapter, as for the light list).
+#
+# func_80800000_sulights (the slot allocator) is private in the port (`start`)
+# and compared through the seven entrypoints that call it: the pool is made
+# (vector_new(0x3C, 1), a block of the served heap) when the pointer is NULL,
+# reuses the first free slot, or pushes.
+#
+# The callbacks of the table D_80800A00 (the update and finish functions) are
+# in the overlay's data; the original calls them through the table in
+# sulights_entrypoint_9 and the port with a match on the kind, so that entry is
+# the comparison of the dispatch. Slots hold kinds 0 to 5 only: only the
+# entrypoints write a kind; the table has a sixth entry without callbacks.
+
+module = "bt_render::lighting::animator"
+tu = "overlays/su/lights.c"
+overlay = "sulights"
+# The functions read and write the pool and the light state; none writes a
+# display list: snapshot (R-6.5; the mapping's command_list is the auto
+# suggestion).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[layout]]
+name = "LightGlobals"
+size = 0x34
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "i32[3]", name = "map_ambient", range = [0.0, 255.0] },
+  { offset = 0x10, type = "i32[3]", name = "map_secondary", range = [0.0, 255.0] },
+  { offset = 0x1C, type = "i32[3]", name = "direction_color", range = [0.0, 255.0] },
+  { offset = 0x28, type = "f32[3]", name = "direction", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "LightVector"
+size = 0x100
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "PointLight"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x6, type = "i16", name = "inner_radius", range = [0.0, 100.0] },
+  { offset = 0x8, type = "i16", name = "outer_radius", range = [1.0, 200.0] },
+  { offset = 0xA, type = "u8[3]", name = "color", range = [0.0, 255.0] },
+  { offset = 0x10, type = "f32", name = "inverse_range", range = [0.001, 1.0] },
+  { offset = 0x14, type = "u8", name = "claimed", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 0xB, 0xD] },
+  { offset = 0x16, type = "u8", name = "changed", range = [0.0, 2.0] },
+  { offset = 0x17, type = "u8", name = "lit", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "u8", name = "switched_off", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "moved", range = [0.0, 1.0] },
+]
+
+# D_80127EF0: the pointer to the pool's vector.
+[[layout]]
+name = "TweenPool"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The pool's vector: the header and room for eight 0x3C-byte slots.
+[[layout]]
+name = "TweenVector"
+size = 0x200
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [60.0, 60.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# A tween slot seen through every view of the C source: the kind and the light
+# (bytes), the integer vectors of the colour kinds, the float pairs of the
+# radii kinds, the elapsed time and the duration (the speed of a flicker).
+[[layout]]
+name = "Tween"
+size = 0x3C
+fields = [
+  { offset = 0x0, type = "u8", name = "kind", range = [0.0, 5.0] },
+  { offset = 0x1, type = "u8", name = "light", range = [1.0, 8.0] },
+  { offset = 0x4, type = "i32[3]", name = "start", range = [0.0, 255.0] },
+  { offset = 0x10, type = "i32[3]", name = "delta", range = [-255.0, 255.0] },
+  { offset = 0x1C, type = "f32[2]", name = "radii_start", range = [0.0, 200.0] },
+  { offset = 0x28, type = "f32[2]", name = "radii_delta", range = [-100.0, 100.0] },
+  { offset = 0x34, type = "f32", name = "elapsed", range = [0.0, 1.0], special = [0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "duration", range = [0.01, 1.0], special = [1.0] },
+]
+
+[[state]]
+name = "tween_pool"
+global = "D_80127EF0"
+layout = "TweenPool"
+
+[[state]]
+name = "light_globals"
+global = "D_8012AB00"
+layout = "LightGlobals"
+
+# The frame's time step (core1/time, read by func_800D8FF8) and the seed of
+# the primary random stream.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.5]
+special = [0.0, 0.016666668, 0.05]
+
+[[state]]
+name = "rng_primary"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF]
+
+[[function]]
+original = "func_808000D0_sulights"
+rust = "TweenSlot::release"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "slot", type = "Tween*" },
+]
+notes = "Frees the slot: the kind byte is set to 0. The original returns nothing (K&R)."
+
+[[function]]
+original = "func_808000D8_sulights"
+rust = "TweenSlot::update_color"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "slot", type = "Tween*" },
+]
+notes = "The slot is a colour tween (kind 1 or 4, set by the test)."
+
+[[function]]
+original = "func_80800194_sulights"
+rust = "TweenSlot::update_radii"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "slot", type = "Tween*" },
+]
+notes = "The slot is a radii tween (kind 2 or 5)."
+
+[[function]]
+original = "func_8080021C_sulights"
+rust = "TweenSlot::update_flicker"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "slot", type = "Tween*" },
+]
+notes = "The slot is a flicker (kind 3); draws one number of the primary stream."
+
+[[function]]
+original = "func_80800340_sulights"
+rust = "TweenSlot::restart_color_ping_pong"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "slot", type = "Tween*" },
+]
+notes = "The slot is a colour ping-pong (kind 4)."
+
+[[function]]
+original = "func_8080038C_sulights"
+rust = "TweenSlot::restart_radii_ping_pong"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "slot", type = "Tween*" },
+]
+notes = "The slot is a radii ping-pong (kind 5)."
+
+[[function]]
+original = "sulights_entrypoint_0"
+rust = "LightAnimator::fade_color"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "from", type = "i32[3]", range = [0.0, 255.0] },
+  { name = "to", type = "i32[3]", range = [0.0, 255.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+
+[[function]]
+original = "sulights_entrypoint_1"
+rust = "LightAnimator::fade_color_from_current"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "to", type = "i32[3]", range = [0.0, 255.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+notes = "Declared with an s32 `to`; it is the pointer that sulights_entrypoint_0 reads. No return statement in the original."
+
+[[function]]
+original = "sulights_entrypoint_2"
+rust = "LightAnimator::fade_radii"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "from", type = "f32[2]", range = [0.0, 200.0] },
+  { name = "to", type = "f32[2]", range = [0.0, 200.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+
+[[function]]
+original = "sulights_entrypoint_3"
+rust = "LightAnimator::fade_radii_from_current"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "to", type = "f32[2]", range = [0.0, 200.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+notes = "Declared with an s32 `to`; it is the pointer that sulights_entrypoint_2 reads. No return statement in the original."
+
+[[function]]
+original = "sulights_entrypoint_4"
+rust = "LightAnimator::flicker_color"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "center", type = "i32[3]", range = [0.0, 255.0] },
+  { name = "range", type = "i32[3]", range = [0.0, 100.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+
+[[function]]
+original = "sulights_entrypoint_5"
+rust = "LightAnimator::ping_pong_color"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "from", type = "i32[3]", range = [0.0, 255.0] },
+  { name = "to", type = "i32[3]", range = [0.0, 255.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+
+[[function]]
+original = "sulights_entrypoint_6"
+rust = "LightAnimator::ping_pong_radii"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [1.0, 8.0] },
+  { name = "from", type = "f32[2]", range = [0.0, 200.0] },
+  { name = "to", type = "f32[2]", range = [0.0, 200.0] },
+  { name = "duration", type = "f32", range = [0.0, 3.0], special = [0.0, 0.001, 0.0009999999, 0.002, 1.0] },
+]
+notes = "Declared with an `s32[3]` light; it is the light id (the call to the slot allocator passes it as a word)."
+
+[[function]]
+original = "sulights_entrypoint_7"
+rust = "LightAnimator::cancel"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light", type = "i32", range = [0.0, 300.0], special = [0, 1, 255, 256, 257, -1] },
+]
+notes = "Compares the id with the slot's byte, so an id above 255 matches nothing."
+
+[[function]]
+original = "sulights_entrypoint_8"
+rust = "LightAnimator::free"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+notes = "Frees the pool and clears the pointer. No return statement in the original."
+
+[[function]]
+original = "sulights_entrypoint_9"
+rust = "LightAnimator::update"
+allow = ["vector_new", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "vector_free", "func_800C8E84", "func_800C8D4C", "func_800C8900", "func_800C883C", "func_800C911C", "func_800DC0C0", "func_800D8FF8", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+notes = "The caller checks that the pool exists (core2/1EC3810.c); a NULL pool is not run."
