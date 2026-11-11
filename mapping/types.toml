@@ -15872,3 +15872,116 @@ rust_type = "f32"
 meaning = "the pitch"
 confidence = "high"
 evidence = "core2/1ED68A0.c func_800FEDC4 (passed to func_800C31DC); compared against the original in the runner"
+
+# bt_render::lighting::light_list (core2/1EA1DA0.c, overlays/gc/lightsDll.c)
+
+[[type]]
+name = "PointLight"
+naming = "provisional"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/gc/lightsDll.c:LightEntry29"]
+source = "decomp"
+confidence = "medium"
+summary = "A dynamic point light, one element of the light list (the vector D_8012AB00, 0x1C bytes per element, addressed by a 1-based id). The decomp has no complete struct: gclightsDll views it as LightEntry29 (position as s32[3] and three flag bytes), which disagrees with the setters of core2/1EA1DA0.c (func_800C8CB8 stores an s16 position at 0). Evidence: the setters func_800C8CB8, func_800C8D4C, func_800C8E84, func_800C8F64 and func_800C8FE0, the allocator func_800C8A98 and the per-frame clean-up func_800C8A08; compared against the original in the runner (reports/porting/bt_render/lighting.md)."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "light[0..3]"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "position in world units"
+confidence = "high"
+evidence = "func_800C8CB8 converts the float position to s16 and stores it here; func_800C8800 reads it back as floats"
+
+[[type.field]]
+offset = 0x06
+name = "innerRadius"
+c_type = "s16"
+rust_type = "i16"
+meaning = "radius inside which the light is at full strength"
+confidence = "high"
+evidence = "func_800C8D4C, func_800C883C"
+
+[[type.field]]
+offset = 0x08
+name = "outerRadius"
+c_type = "s16"
+rust_type = "i16"
+meaning = "radius at which the light has faded out; always greater than the inner radius"
+confidence = "high"
+evidence = "func_800C8D4C raises it to the inner radius and then by one when they are equal"
+
+[[type.field]]
+offset = 0x0A
+name = "color"
+c_type = "u8[3]"
+rust_type = "Rgb8"
+meaning = "red, green, blue"
+confidence = "high"
+evidence = "func_800C8E84, func_800C8900"
+
+[[type.field]]
+offset = 0x10
+name = "inverseRange"
+c_type = "f32"
+rust_type = "f32"
+meaning = "1 / (outer radius - inner radius)"
+confidence = "high"
+evidence = "func_800C8D4C stores it, func_800C8898 reads it"
+
+[[type.field]]
+offset = 0x14
+name = "claimed"
+c_type = "u8"
+rust_type = "u8"
+meaning = "set to 1 by the map set-up once a light is claimed; lights never claimed are released again"
+confidence = "medium"
+evidence = "gclightsDll_entrypoint_4 sets it and clears the flags of the unclaimed; func_800C8C18 counts it"
+
+[[type.field]]
+offset = 0x15
+name = "flags"
+c_type = "u8"
+rust_type = "u8"
+meaning = "flag bits of the light; 0 marks a free slot (func_800C8A98 starts a light with 0xB, the map set-up with 0xD)"
+confidence = "medium"
+evidence = "func_800C8A98 takes the first slot with 0; func_800C8560 and func_800C8594 mask it"
+
+[[type.field]]
+offset = 0x16
+name = "changed"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 unchanged, 1 changed since the last frame, 2 to be released at the end of the frame"
+confidence = "high"
+evidence = "the setters set 1, func_800C8B84 sets 2, func_800C8A08 releases 2 and clears 1"
+
+[[type.field]]
+offset = 0x17
+name = "lit"
+c_type = "u8"
+rust_type = "u8"
+meaning = "whether the light is switched on"
+confidence = "high"
+evidence = "func_800C8FE0, func_800C9044, func_800C8900 (black when 0)"
+
+[[type.field]]
+offset = 0x18
+name = "switchedOff"
+c_type = "u8"
+rust_type = "u8"
+meaning = "set when the light was switched to 0, cleared at the end of the frame"
+confidence = "medium"
+evidence = "func_800C8FE0, func_800C8A08"
+
+[[type.field]]
+offset = 0x19
+name = "moved"
+c_type = "u8"
+rust_type = "u8"
+meaning = "set when the position or the radii changed, cleared at the end of the frame"
+confidence = "medium"
+evidence = "func_800C8CB8, func_800C8D4C, func_800C89D8"

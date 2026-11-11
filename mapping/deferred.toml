@@ -97,3 +97,13 @@ waits_for_step = ["a decision on the theme's tables and their pointers (see the 
 where = "the theme tables D_80123E84, D_80123F68, D_80123FC8, D_80124004 to D_80124124, D_8012419C, D_801241CC, D_801241D8 and D_80124224 (ROM content), the zone queries func_800CBBE0, func_800CBC00 and func_800CCEF4 (core2/1EA5180.c), the player's position (func_8008FE68), the distance helpers func_800EEAD4 and func_800EFFB4, and the map section query _gcmapsects_entrypoint_7"
 wave = 4
 reason = "The track variation (func_800FD2A0), the aux track start (func_800FCFB0), the retry of the entry (func_800FDBB8) and the theme's per-frame update (func_800FDC58) choose an entry of ROM tables by the zone, the section and the progress flags, and keep the chosen entry in two pointer globals (D_80135A04, D_80135A08; the port keeps the second as the address ThemeState::applied_entry, which func_800FE740 clears). The port needs a typed reference to a table entry (a table and an index) and the environment traits for the queries; both are decisions that the collision wave shares. The ambient sources they start (func_800FEDC4) and the overlay's tables are ported (bt_audio::music::ambient, bt_audio::music::level_theme)."
+
+[[deferred]]
+module = "bt_render::lighting"
+tu = "core2/1EA1DA0.c"
+functions = ["func_800C90AC", "func_800C90D0", "func_800C90F4", "func_800C911C", "func_800C9128"]
+waits_for = ["bt_render::lighting::map_lights"]
+where = "overlays/gc/lightsDll.c"
+wave = 3
+reason = "wrappers around the gclightsDll entrypoints and the address of D_8012AB00; they go with the map set-up port"
+

@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 556, anonymous = 187, canonical = 279, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2216, shared = 208 }
+counts = { alias = 556, anonymous = 187, canonical = 280, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2215, shared = 208 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2900,7 +2900,7 @@ local = [
   { file = "src/overlays/gc/introtext.c", line = 5, name = "IntroTextRecord", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::ui::intro_text", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/level.c", line = 6, name = "LevelRule1322", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::manager::level", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/level.c", line = 13, name = "GcLevelEntry", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::world::manager::level", basis = "same layout in 6 TUs" },
-  { file = "src/overlays/gc/lightsDll.c", line = 12, name = "LightEntry29", kind = "struct", size = 0x1C, class = "private", module = "bt_render::lighting::map_lights", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/lightsDll.c", line = 12, name = "LightEntry29", kind = "struct", size = 0x1C, class = "canonical", of = "PointLight", module = "bt_render::lighting::map_lights", basis = "types.toml" },
   { file = "src/overlays/gc/mapDll.c", line = 5, name = "MapEnt", kind = "struct", size = 0xE, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapDll.c", line = 10, name = "GCMapLights", kind = "struct", size = 0x66, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapDll.c", line = 40, name = "MapBoundingRecord", kind = "struct", size = 0x2C, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },

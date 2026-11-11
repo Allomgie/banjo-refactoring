@@ -1,0 +1,449 @@
+# Harness specification for bt_render::lighting::light_list (docs/VERIFICATION.md §4).
+#
+# The light list and the global light state of core2/1EA1DA0.c (decomp dd255b2):
+# 33 functions are ported, 29 compared here. Not compared: the four
+# searches with a predicate (func_800C85A0, func_800C8678, func_800C8760,
+# func_800C878C), whose predicate comes from a table of function pointers in the
+# build's data (D_8011A9C0), which the runner cannot take from a case global
+# (VERIFICATION §3). Ranges come from the callers (R-7.3).
+#
+# D_8012AB00 is a block of 0x34 bytes: the pointer to the light vector
+# (core2/vector.c, replaced by Vec<T>), two map colours, the colour of the
+# directional light and its direction. The standard generator can only make a
+# NULL vector (a vector holds pointers into itself), so the functions that
+# touch the vector run on cases that tests/render_lighting.rs builds: it decodes
+# a case as usual and replaces the vector by a block of the layout
+# "LightVector" (a 16-byte header, room for eight 0x1C-byte lights). The
+# functions that do not touch the vector (the colour and direction accessors)
+# also run through the standard generator.
+#
+# The defaults a new or reset light gets (D_8011A9CC .. D_8011AA00) are
+# initialised data: ROM words, read from the build.
+
+module = "bt_render::lighting::light_list"
+tu = "core2/1EA1DA0.c"
+# Every function reads or writes the light state: snapshot (R-6.5), confirmed
+# (the mapping's "command_list" is the auto suggestion; nothing here writes a
+# display list).
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+[[layout]]
+name = "LightGlobals"
+size = 0x34
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "i32[3]", name = "map_ambient", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x10, type = "i32[3]", name = "map_secondary", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x1C, type = "i32[3]", name = "direction_color", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x28, type = "f32[3]", name = "direction", range = [-1.0, 1.0] },
+]
+
+# The vector (core2/vector.c): element size, begin, end, end of the room, then
+# the lights, here room for eight. The pointers are set by the test.
+[[layout]]
+name = "LightVector"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+# A light of the list (0x1C bytes).
+[[layout]]
+name = "PointLight"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x6, type = "i16", name = "inner_radius", range = [0.0, 100.0] },
+  { offset = 0x8, type = "i16", name = "outer_radius", range = [1.0, 200.0] },
+  { offset = 0xA, type = "u8[3]", name = "color", range = [0.0, 255.0] },
+  { offset = 0x10, type = "f32", name = "inverse_range", range = [0.001, 1.0] },
+  { offset = 0x14, type = "u8", name = "claimed", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 0xB, 0xD] },
+  { offset = 0x16, type = "u8", name = "changed", range = [0.0, 2.0] },
+  { offset = 0x17, type = "u8", name = "lit", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "u8", name = "switched_off", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "moved", range = [0.0, 1.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "light_globals"
+global = "D_8012AB00"
+layout = "LightGlobals"
+
+[[rom]]
+name = "new_position_0"
+global = "D_8011A9CC+0"
+type = "f32"
+
+[[rom]]
+name = "new_position_1"
+global = "D_8011A9CC+4"
+type = "f32"
+
+[[rom]]
+name = "new_position_2"
+global = "D_8011A9CC+8"
+type = "f32"
+
+[[rom]]
+name = "new_radii_0"
+global = "D_8011A9D8+0"
+type = "f32"
+
+[[rom]]
+name = "new_radii_1"
+global = "D_8011A9D8+4"
+type = "f32"
+
+[[rom]]
+name = "new_color_0"
+global = "D_8011A9E0+0"
+type = "u32"
+
+[[rom]]
+name = "new_color_1"
+global = "D_8011A9E0+4"
+type = "u32"
+
+[[rom]]
+name = "new_color_2"
+global = "D_8011A9E0+8"
+type = "u32"
+
+[[rom]]
+name = "reset_position_0"
+global = "D_8011A9EC+0"
+type = "f32"
+
+[[rom]]
+name = "reset_position_1"
+global = "D_8011A9EC+4"
+type = "f32"
+
+[[rom]]
+name = "reset_position_2"
+global = "D_8011A9EC+8"
+type = "f32"
+
+[[rom]]
+name = "reset_radii_0"
+global = "D_8011A9F8+0"
+type = "f32"
+
+[[rom]]
+name = "reset_radii_1"
+global = "D_8011A9F8+4"
+type = "f32"
+
+[[rom]]
+name = "reset_color_0"
+global = "D_8011AA00+0"
+type = "u32"
+
+[[rom]]
+name = "reset_color_1"
+global = "D_8011AA00+4"
+type = "u32"
+
+[[rom]]
+name = "reset_color_2"
+global = "D_8011AA00+8"
+type = "u32"
+
+[[function]]
+original = "func_800C8560"
+rust = "PointLight::changed_flags_match"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "i32"
+inputs = [
+  { name = "light", type = "PointLight*" },
+  { name = "mask", type = "i32", range = "any", special = [0, 1, 2, 4, 8, 0xB, 0xD, -1, 256] },
+]
+notes = "No return on the unchanged path: the leftover 0 of the original; see the module doc."
+
+[[function]]
+original = "func_800C8588"
+rust = "PointLight::claimed_byte"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "u8"
+inputs = [
+  { name = "light", type = "PointLight*" },
+  { name = "unk_0", type = "u8", range = "any" },
+]
+
+[[function]]
+original = "func_800C8594"
+rust = "PointLight::masked_flags"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "i32"
+inputs = [
+  { name = "light", type = "PointLight*" },
+  { name = "mask", type = "u32", range = "any", special = [0, 1, 2, 4, 8, 0xB, 0xD, 0xFFFFFFFF, 256] },
+]
+
+[[function]]
+original = "func_800C87B8"
+rust = "LightList::copy_map_ambient_color"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any" },
+]
+
+[[function]]
+original = "func_800C87DC"
+rust = "LightList::copy_map_secondary_color"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "dst", type = "i32[3]", range = "any" },
+]
+
+[[function]]
+original = "func_800C8800"
+rust = "LightList::position"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+
+[[function]]
+original = "func_800C883C"
+rust = "LightList::radii"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "out", type = "f32[2]", range = [-1000.0, 1000.0] },
+]
+
+[[function]]
+original = "func_800C8898"
+rust = "LightList::radii_and_inverse_range"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+
+[[function]]
+original = "func_800C8900"
+rust = "LightList::color_or_black"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "dst", type = "i32[3]", range = "any" },
+]
+
+[[function]]
+original = "func_800C8960"
+rust = "LightList::directional_light"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "ambient_out", type = "i32[3]", range = "any" },
+  { name = "direction_out", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+
+[[function]]
+original = "func_800C8960"
+rust = "LightList::directional_light (color only)"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "ambient_out", type = "i32[3]", range = "any" },
+  { name = "direction_out", type = "u32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_800C8960"
+rust = "LightList::directional_light (direction only)"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "ambient_out", type = "u32", range = [0.0, 0.0] },
+  { name = "direction_out", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+
+[[function]]
+original = "func_800C89A8"
+rust = "LightList::flags"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "u8"
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+]
+
+[[function]]
+original = "func_800C89D8"
+rust = "LightList::moved"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "i32"
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+]
+
+[[function]]
+original = "func_800C8A08"
+rust = "LightList::end_frame"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+]
+
+[[function]]
+original = "func_800C8A98"
+rust = "LightList::allocate"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "i32"
+inputs = [
+]
+traps = "float_to_int"
+notes = "The test keeps the room of the vector zeroed (see the module doc on a new light from vector_push_back) and never fills the vector, so the growth by the served heap is not compared."
+
+[[function]]
+original = "func_800C8B84"
+rust = "LightList::reset_to_defaults"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+]
+
+[[function]]
+original = "func_800C8BF4"
+rust = "LightList::slot_count"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "i32"
+inputs = [
+]
+
+[[function]]
+original = "func_800C8C18"
+rust = "LightList::claimed_count"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "i32"
+inputs = [
+]
+
+[[function]]
+original = "func_800C8C90"
+rust = "LightList::set_map_ambient_color"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "src", type = "i32[3]", range = "any" },
+]
+
+[[function]]
+original = "func_800C8CB8"
+rust = "LightList::set_position"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "pos", type = "f32[3]", range = [-300.0, 300.0], special = [0.0, 0.5, -0.5, 1.0, 32767.0, 32768.0, -32768.0, -32769.0, 65537.0] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "func_800C8D4C"
+rust = "LightList::set_radii"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "radii", type = "f32[2]", range = [-10.0, 200.0], special = [0.0, 1.0, 32767.0, 32768.0, -1.0, 65536.0] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "func_800C8E54"
+rust = "LightList::set_radii_pair"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "inner", type = "f32", range = [-10.0, 200.0], special = [0.0, 1.0, 32767.0, 32768.0] },
+  { name = "outer", type = "f32", range = [-10.0, 200.0], special = [0.0, 1.0, 32767.0, 32768.0] },
+]
+traps = "float_to_int"
+
+[[function]]
+original = "func_800C8E84"
+rust = "LightList::set_color"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "rgb", type = "u32[3]", range = [0.0, 255.0], special = [0, 255, 256, 0xFFFFFF00, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "func_800C8F08"
+rust = "LightList::set_directional_light"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "ambient", type = "i32[3]", range = "any" },
+  { name = "direction", type = "f32[3]", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5] },
+]
+b10 = "normalising a vector whose components are all just above the smallest normal underflows to 0 / 0, which traps on the console; the callers pass unit-scale directions of the map"
+
+[[function]]
+original = "func_800C8F08"
+rust = "LightList::set_directional_light (color only)"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "ambient", type = "i32[3]", range = "any" },
+  { name = "direction", type = "u32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_800C8F08"
+rust = "LightList::set_directional_light (direction only)"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "ambient", type = "u32", range = [0.0, 0.0] },
+  { name = "direction", type = "f32[3]", range = [-100.0, 100.0], special = [1.0, -1.0, 0.5] },
+]
+b10 = "normalising a vector whose components are all just above the smallest normal underflows to 0 / 0, which traps on the console; the callers pass unit-scale directions of the map"
+
+[[function]]
+original = "func_800C8F64"
+rust = "LightList::set_flags"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "flags", type = "i32", range = "any", special = [0, 1, 0xB, 0xD, 0xFF, 256, -1] },
+]
+
+[[function]]
+original = "func_800C8FB0"
+rust = "LightList::set_color (components)"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "red", type = "u32", range = "any", special = [0, 255, 256, 0xFFFFFFFF] },
+  { name = "green", type = "u32", range = "any", special = [0, 255, 256, 0xFFFFFFFF] },
+  { name = "blue", type = "u32", range = "any", special = [0, 255, 256, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "func_800C8FE0"
+rust = "LightList::set_lit"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+  { name = "value", type = "i32", range = "any", special = [0, 1, 2, 255, 256, -1] },
+]
+
+[[function]]
+original = "func_800C9044"
+rust = "LightList::lit"
+allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+returns = "u8"
+inputs = [
+  { name = "light_id", type = "i32", range = [1.0, 6.0], special = [1, 2] },
+]

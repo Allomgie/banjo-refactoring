@@ -219,6 +219,7 @@ The starting list comes from the assembly review
 | `core2/1ED68A0.c` `func_800FEDC4` (`bt_audio::music::ambient`) | The product of the record's volume and the caller's factor is converted to an integer without a check: a factor that makes it leave the `s32` range (or a NaN) stops the console | latent (the callers pass factors from 0.7 to 1 and the volumes the per-frame update computes; the per-frame update is deferred) | reproduced (`truncate_to_i32` panics where the console stops) |
 | `overlays/co/themedll.c` (`bt_audio::music::level_theme`, `Music::level_theme_entry`, `set_up_level_theme`) | The loops over the three tables stop at a terminator (a map of 0, a first halfword of -1) and read on past the table if there is none | latent (the tables of the ROM have their terminators) | deviation: the port panics (index out of range) |
 | `overlays/co/themedll.c` `cothemedll_entrypoint_3` (`Music::set_up_level_theme`) | The volume limit of the main track is read from `D_8003F600` with the track of the map's entry; a track of 168 or more reads behind the table | latent (the tracks of the overlay's table are at most 0x86) | deviation: the port panics (index out of range) |
+| `func_800C8A98` | `core2/1EA1DA0.c` | A light pushed by `vector_push_back` is not cleared, and the defaults are compared against its stale bytes; whether the light is marked moved depends on heap contents. The port starts a pushed light from zero. | latent (unknown heap contents; the freshly allocated block of a new vector) | assumption \[A\], see the report |
 
 ## 2. Cut content
 
