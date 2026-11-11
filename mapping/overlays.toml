@@ -17014,12 +17014,10 @@ summary = "Indexed list of user-interface / jingle sound effects: plays sound D_
 confidence = "high"
 evidence = "Callers ch/cactusofstrength, ch/dino/switches, ch/swit, gc/dialog/exec, gc/newpause, gc/transitionDll, gc/zoombox. Callees func_800C4AF0 / func_800C4B70 in core2/1E9A960.c (sfx_source -> bt_audio::sfx)."
 merge_with = ["core2/1E9A960.c"]
-rust_notes = "Table -> `enum UiSound` mapped to SfxId; play(UiSound) on the sfx module."
+rust_notes = "Ported as bt_audio::sfx::sound_list (crates/bt-audio/src/sfx/sound_list.rs; both functions, verification/specs/bt_audio/sfx/sound_list.toml, overlay gcaudiolist): SoundList holds the eight sound scripts of the overlay's table (ROM content, read by the caller), play and play_with_volume run one on a new source (SoundSources::play_script). func_800C4B70's parameter is the default volume that the scripts' opcode 30 sets."
 asm_only = []
-open_questions = "What func_800C4B70's parameter is (volume, pitch or delay) is not read here."
-status = "planned"
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::sfx::sound_list"

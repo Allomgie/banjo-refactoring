@@ -1,0 +1,736 @@
+# Harness specification for bt_audio::sfx::channel_pool (docs/VERIFICATION.md §4).
+#
+# The six functions of core2/1EE7080.c: the pool of positional sound channels, 13
+# categories of 2 channels (a source and the frame it was started at each), whose
+# play function takes the channel that was started longest ago. Ranges and special
+# values come from the decompiled C and its callers (R-7.3); no ROM data is
+# written here (R-1.1).
+#
+# The state, the layouts of the sources and the stubs are those of sources.toml
+# (the decomp's globals of core2/1E9A960.c, the wave cache, the frame time and the
+# secondary random stream). The functions of core2/1E9A960.c and core2/1EB5C70.c
+# that these functions call run for real, by `allow`, with the ported maths
+# and the wave cache; the interfaces of the module are stubs (the sound player, the
+# music, the OS, the camera, the players, the map and its zones, the stop
+# callback).
+#
+# func_8010DA30 is a K&R definition that the decomp's dossier misses. It calls
+# func_800C2FDC with three arguments (the callee takes one).
+
+module = "bt_audio::sfx::channel_pool"
+tu = "core2/1EE7080.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+
+# A position the caller owns (a vector of three floats), an object of the case.
+[[layout]]
+name = "Position"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-2000.0, 2000.0], special = [0.0] },
+]
+
+# ---- the sources ----
+
+# One sound source, 0x80 bytes (D_80128B90 has 60; source 0 is never handed
+# out). The fields are those the functions touch; bytes 0x1E to 0x27 are left
+# as they are. Ranges and special values come from what the functions and their
+# callers store (R-7.3):
+#  - positions are within 2000 units, the radii are squared distances (the
+#    defaults are 250 squared and 1200 squared, 0 and the defaults are special);
+#  - the sound is a game sound number from 1001 on (the lookup of the wave cache
+#    keeps inside its table for 1001 to 1040);
+#  - the volumes are 0 to 32767 with the edges of the tests (99 and 100 are the
+#    quiet limit, 100 and 101 the audible limit);
+#  - the flag bytes at 0x7A and 0x7B pack the release policy (bits 7 to 5 of
+#    0x7A), the state (bits 4 to 2), the pitch mode (bits 1 and 0 of 0x7A over
+#    bits 7 and 6 of 0x7B) and the flags stopping, timed, envelope, ducks music,
+#    release (bits 5 to 1 of 0x7B); the special values are the combinations the
+#    code uses;
+#  - the pending changes are any bits, the special values are single bits and
+#    the typical sets;
+#  - the stop callback is none or the one function the game registers
+#    (func_8009D3F8 of the player's sound code, a stub here);
+#  - the voice handle is 0 to 16.
+[[layout]]
+name = "Source"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0xC, type = "f32", name = "inner_radius_squared", range = [0.0, 1.0e6], special = [0.0, 62500.0] },
+  { offset = 0x10, type = "f32", name = "outer_radius_squared", range = [0.0, 4.0e6], special = [0.0, 1440000.0] },
+  { offset = 0x14, type = "f32", name = "pan", range = [0.0, 127.0], special = [64.0, 0.0, 127.0] },
+  { offset = 0x18, type = "i16", name = "far_volume", range = [0.0, 200.0], special = [10, 0, 32767] },
+  { offset = 0x1A, type = "u8", name = "smooth_pan", range = [0.0, 1.0] },
+  { offset = 0x1B, type = "u8", name = "positional", range = [0.0, 1.0] },
+  { offset = 0x1C, type = "u8", name = "behind_listener", range = [0.0, 1.0] },
+  { offset = 0x1D, type = "u8", name = "always_behind", range = [0.0, 1.0] },
+  { offset = 0x20, type = "i32", name = "zone_group", range = [-1.0, 3.0] },
+  { offset = 0x24, type = "i32", name = "zone_volume", range = [-1.0, 3.0] },
+  { offset = 0x28, type = "f32[6]", name = "pitch_parameters", range = [-2.0, 4.0], special = [0.0, 1.0] },
+  { offset = 0x40, type = "f32", name = "attack", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x44, type = "f32", name = "decay", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "hold", range = [0.0, 3.0], special = [0.0, 3.0] },
+  { offset = 0x4C, type = "i16", name = "minimum_volume", range = [0.0, 32767.0], special = [0, 22000, 32767] },
+  { offset = 0x4E, type = "i16", name = "maximum_volume", range = [0.0, 32767.0], special = [0, 22000, 32767] },
+  { offset = 0x50, type = "f32", name = "drift", range = [0.0, 3000.0], special = [0.0] },
+  { offset = 0x54, type = "f32", name = "elapsed", range = [0.0, 6.0], special = [0.0] },
+  { offset = 0x58, type = "i16", name = "sound", range = [1001.0, 1040.0], special = [1001, 1040] },
+  { offset = 0x5A, type = "i16", name = "volume", range = [0.0, 32767.0], special = [0, 99, 100, 101, 22000, 32767] },
+  { offset = 0x5C, type = "i16", name = "applied_volume", range = [0.0, 32767.0], special = [0, 99, 100, 101, 22000, 32767] },
+  { offset = 0x5E, type = "i16", name = "context", range = [0.0, 2.0] },
+  { offset = 0x60, type = "u8", name = "reverb", range = [0.0, 127.0], special = [0, 127, 255] },
+  { offset = 0x61, type = "u8", name = "fixed_pan", range = [0.0, 127.0], special = [63, 0, 127] },
+  { offset = 0x62, type = "u8", name = "countdown", range = [0.0, 2.0], special = [255, 0, 1] },
+  { offset = 0x63, type = "u8", name = "distance_falloff", range = [0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "stop_callback", range = [0.0, 0.0], special = [2148127736] },
+  { offset = 0x68, type = "i32", name = "callback_argument", range = [-3.0, 3.0] },
+  { offset = 0x6C, type = "f32", name = "pitch", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x70, type = "f32[2]", name = "listener_volume", range = [0.0, 1.0], special = [0.2, 0.1, 0.0, 1.0] },
+  { offset = 0x78, type = "u8", name = "in_use", range = [0.0, 1.0] },
+  { offset = 0x79, type = "u8", name = "voice_handle", range = [0.0, 16.0], special = [0, 1, 16] },
+  { offset = 0x7A, type = "u8", name = "flags_high", special = [0, 4, 8, 12, 32, 36, 40, 44, 64, 68, 72, 76, 96, 100, 104, 108, 37, 1] },
+  { offset = 0x7B, type = "u8", name = "flags_low", special = [0, 2, 8, 10, 32, 34, 16, 18, 24, 26, 4, 6, 64, 128, 192, 72, 136, 200] },
+  { offset = 0x7C, type = "u16", name = "pending", special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 192, 256, 512, 1024, 2048, 28, 65535, 12, 14, 34] },
+]
+
+# ---- the voice handles ----
+
+# A sound of the sound player (its state, 0x48 bytes): the sound_api entries pass
+# one to the wrappers; the sources only hold a pointer to one and hand it to the
+# sound player's functions (stubs), so the bytes are random and opaque.
+[[layout]]
+name = "PlayingSound"
+size = 0x48
+
+# One voice handle (D_80128B10 has 16): the sound the handle follows (the sound
+# player sets it when a sound starts and clears it when the sound ends) and the
+# word that says a source holds the handle (0 or 1). The generator's pointer
+# field is NULL (no `points_to`): a table the game can have, with every handle
+# free of a sound; the stub of func_80020790 stores pointers to objects here,
+# and the oracle test's worlds point entries at sounds of their own
+# (tests/audio_sfx.rs).
+[[layout]]
+name = "VoiceHandle"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "sound" },
+  { offset = 0x4, type = "i32", name = "in_use", range = [0.0, 1.0] },
+]
+
+# ---- the channels ----
+
+# D_80136F90: 13 categories of 2 entries of 8 bytes: the source of the channel (a
+# source number, 0 for none) and the frame counter when it was started (-1 for a
+# free channel). The block is 26 entries.
+[[layout]]
+name = "ChannelEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "u8", name = "source", range = [0.0, 59.0], special = [0, 1, 2] },
+  { offset = 0x4, type = "i32", name = "start_time", range = [-1.0, 1000.0], special = [-1, 0, 500] },
+]
+
+# D_80124730: the number of channels in use per category. It is initialised data
+# (ROM content) that the code reads and never writes; the game has 1 and 2. As a
+# state word it takes those values, so that a category with one channel and one
+# with two are both tested.
+[[layout]]
+name = "ChannelCounts"
+size = 13
+fields = [
+  { offset = 0x0, type = "u8[13]", name = "counts", range = [1.0, 2.0] },
+]
+
+# ---- the wave cache (bt_assets::sound) ----
+
+# The cache block D_8012D690 (see bt_audio/engine/sndplayer.toml for the whole
+# layout). The sources look a sound up by its number (instrument 0, wave
+# number = sound - 1001): the lookup table holds slots 47, 48 and 49 only (a hit,
+# never a ROM read), and the three wave records have a decay time of -1
+# (sustained) or not. The instrument table's first entry has a wave count.
+[[layout]]
+name = "CacheBlock"
+size = 0x4ED0
+fields = [
+  { offset = 0x0, type = "u8[79]", name = "refcount", range = [0.0, 3.0], special = [0, 255] },
+  { offset = 0x50, type = "i32[79]", name = "last_used", range = [0.0, 600.0], special = [0, 1] },
+  { offset = 0x190, type = "i16[79]", name = "slot_instrument", range = [0.0, 119.0], special = [-1] },
+  { offset = 0x230, type = "i16[79]", name = "slot_wave", range = [0.0, 39.0], special = [0] },
+  { offset = 0x2b50, type = "i32", name = "slot47.attack_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2b54, type = "i32", name = "slot47.decay_time", range = [0.0, 3000.0], special = [-1, 0, 1] },
+  { offset = 0x2b58, type = "i32", name = "slot47.release_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2c28, type = "i32", name = "slot48.attack_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2c2c, type = "i32", name = "slot48.decay_time", range = [0.0, 3000.0], special = [-1, 0, 1] },
+  { offset = 0x2c30, type = "i32", name = "slot48.release_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2d00, type = "i32", name = "slot49.attack_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x2d04, type = "i32", name = "slot49.decay_time", range = [0.0, 3000.0], special = [-1, 0, 1] },
+  { offset = 0x2d08, type = "i32", name = "slot49.release_time", range = [0.0, 3000.0], special = [0, 1, -1] },
+  { offset = 0x4650, type = "i16", name = "instrument_count", range = [0.0, 120.0] },
+  { offset = 0x4666, type = "i16", name = "instrument0.wave_count", range = [0.0, 40.0], special = [0, 1, 40] },
+  { offset = 0x4EC8, type = "i32[2]", name = "used_count", range = [0.0, 50.0], special = [0, 31, 32, 46, 47] },
+]
+
+# The first-wave table D_80132560. The key of a lookup is the first wave of the
+# instrument plus the sound's number less 1001 (0 to 39 here), which has to stay
+# in the 940 entries of the lookup table.
+[[layout]]
+name = "FirstWaveTable"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u16[120]", name = "first_wave", range = [0.0, 900.0], special = [0, 900] },
+]
+
+# The lookup table D_80132650: every wave is cached in one of the three slots.
+[[layout]]
+name = "WaveSlotMap"
+size = 0x758
+fields = [
+  { offset = 0x0, type = "u8[1880]", name = "slot_of", range = [47.0, 49.0] },
+]
+
+# D_80123514 and D_8012351C are initialised data (the end and the first slot of
+# each pool) that the original never writes. They are ROM content the code
+# indexes at run time (R-1.10): the adapter builds the cache's pool limits from
+# these four words, as in bt_audio/engine/sndplayer.toml.
+[[rom]]
+name = "pool_end_0"
+global = "D_80123514"
+type = "i32"
+
+[[rom]]
+name = "pool_end_1"
+global = "D_80123514+4"
+type = "i32"
+
+[[rom]]
+name = "pool_first_0"
+global = "D_8012351C"
+type = "i32"
+
+[[rom]]
+name = "pool_first_1"
+global = "D_8012351C+4"
+type = "i32"
+
+# ---- the state words ----
+
+[[state]]
+name = "sources"
+global = "D_80128B90"
+layout = "Source"
+count = 60
+
+[[state]]
+name = "voices"
+global = "D_80128B10"
+layout = "VoiceHandle"
+count = 16
+
+# D_8011A870, D_8011A874: the reverb offset and scale; D_8011A878: the factor on
+# every source's volume, eased between 0.5 and 1.
+[[state]]
+name = "reverb_offset"
+global = "D_8011A870"
+type = "f32"
+range = [-2.0, 2.0]
+special = [0.0]
+
+[[state]]
+name = "reverb_scale"
+global = "D_8011A874"
+type = "f32"
+range = [0.0, 3.0]
+special = [1.0, 0.0]
+
+[[state]]
+name = "duck_factor"
+global = "D_8011A878"
+type = "f32"
+range = [0.5, 1.0]
+special = [0.5, 1.0]
+
+# D_8012A990, D_8012A994, D_8012A996: the defaults that script opcodes 29, 30
+# and 33 set.
+[[state]]
+name = "default_pitch"
+global = "D_8012A990"
+type = "f32"
+range = [0.25, 4.0]
+special = [1.0]
+
+[[state]]
+name = "default_volume"
+global = "D_8012A994"
+type = "i16"
+range = [0.0, 32767.0]
+special = [0, 22000, 32767]
+
+[[state]]
+name = "default_sound"
+global = "D_8012A996"
+type = "i16"
+range = [1001.0, 1040.0]
+special = [-1, 1001]
+
+# D_8012C760: the frame time in seconds (func_800D8FF8 returns it, bt_core::time);
+# D_8012C7F4: the seed of the secondary random stream (func_800DC264 and
+# func_800DC214 advance it, bt_core::math::rng). The port's environment answers
+# from them.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+[[state]]
+name = "cache"
+global = "D_8012D690"
+layout = "CacheBlock"
+
+[[state]]
+name = "first_wave"
+global = "D_80132560"
+layout = "FirstWaveTable"
+
+[[state]]
+name = "slot_of"
+global = "D_80132650"
+layout = "WaveSlotMap"
+
+# The frame counter (bt_core::time::FrameCounter), which the wave cache stores
+# as the last use of a slot.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [-50.0, 800.0]
+special = [0, 1, 200]
+
+[[state]]
+name = "channels"
+global = "D_80136F90"
+layout = "ChannelEntry"
+count = 26
+
+[[state]]
+name = "channel_counts"
+global = "D_80124730"
+layout = "ChannelCounts"
+
+[[function]]
+original = "func_8010D790"
+rust = "ChannelPool::reset"
+notes = "Frees every channel without stopping its source."
+inputs = []
+
+[[function]]
+original = "func_8010D7EC"
+rust = "ChannelPool::free_finished"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+]
+notes = "Frees the channels whose source has stopped playing (func_800C3D78), finishing each (func_800C2FDC)."
+inputs = []
+
+[[function]]
+original = "func_8010D89C"
+rust = "ChannelPool::free_all"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+]
+inputs = []
+
+[[function]]
+original = "func_8010DA30"
+rust = "ChannelPool::free_channel"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+]
+notes = "The entry is passed by its address; the original calls func_800C2FDC with three arguments and the callee takes one."
+inputs = [
+  { name = "entry", type = "u32", range = [2148757392.0, 2148757392.0], special = [2148757400, 2148757408, 2148757432, 2148757592] },
+]
+
+[[function]]
+original = "func_8010DA70"
+rust = "ChannelPool::oldest_channel"
+returns = "ptr"
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays a script with a position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "Position*" },
+  { name = "script", type = "i16[32]", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays a script with a position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "Position*" },
+  { name = "script", type = "i16[32]", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays no script with a position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "Position*" },
+  { name = "script", type = "u32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays no script with a position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "Position*" },
+  { name = "script", type = "u32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays a script with no position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "u32", range = [0.0, 0.0] },
+  { name = "script", type = "i16[32]", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays a script with no position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "u32", range = [0.0, 0.0] },
+  { name = "script", type = "i16[32]", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays no script with no position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "u32", range = [0.0, 0.0] },
+  { name = "script", type = "u32", range = [0.0, 0.0] },
+]
+
+[[function]]
+original = "func_8010D930"
+rust = "ChannelPool::play"
+returns = "i32"
+allow = ["func_800C1070", "func_800C1104", "func_800C11F8", "func_800C1210", "func_800C122C", "func_800C13A0", "func_800C13B0", "func_800C13C4", "func_800C13D0", "func_800C13E4", "func_800C1414", "func_800C1430", "func_800C1448", "func_800C145C", "func_800C1568", "func_800C157C", "func_800C15BC", "func_800C16A4", "func_800C16F8", "func_800C1860", "func_800C18C8", "func_800C191C", "func_800C1950", "func_800C1984", "func_800C19E4", "func_800C1AA4", "func_800C1CCC", "func_800C1D80", "func_800C2000", "func_800C269C", "func_800C2718", "func_800C2840", "func_800C28D8", "func_800C2900", "func_800C2A08", "func_800C2A5C", "func_800C2A68", "func_800C2A90", "func_800C2AB8", "func_800C2B80", "func_800C2C4C", "func_800C2E04", "func_800C2E40", "func_800C2FDC", "func_800C301C", "func_800C3058", "func_800C30B8", "func_800C316C", "func_800C31DC", "func_800C3224", "func_800C32C4", "func_800C330C", "func_800C334C", "func_800C3394", "func_800C33DC", "func_800C3418", "func_800C34CC", "func_800C3528", "func_800C3584", "func_800C35E8", "func_800C3648", "func_800C368C", "func_800C36F4", "func_800C3730", "func_800C3798", "func_800C37E0", "func_800C3868", "func_800C38E4", "func_800C3920", "func_800C395C", "func_800C39A0", "func_800C39D0", "func_800C3A40", "func_800C3AE0", "func_800C3B8C", "func_800C3BDC", "func_800C3CE8", "func_800C3D78", "func_800C3E00", "func_800C3E88", "func_800C3EB8", "func_800C3EE4", "func_800C3F14", "func_800C3F48", "func_800C3FC0", "func_800C3FF0", "func_800C401C", "func_800C4104", "func_800C4140", "func_800C4208", "func_800C4244", "func_800C427C", "func_800C429C", "func_800C42E0", "func_800C4308", "func_800C431C", "func_800C4350", "func_800C4AF0", "func_800C4B64", "func_800C4B70", "func_800DC380", "func_800DC3D4", "func_800DC42C", "func_800DC454", "func_800DC48C", "func_800DC4B0", "func_800DC4D4", "func_800DC508", "func_800DC528", "func_800DC548", "func_800C4B7C", "func_800E9320", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_8001211C", "rare_memcpy", "func_800EE7F8", "func_800EFB24", "func_800EEFD4", "func_800EEAD4", "sqrtf", "func_800EEB40", "func_800EFD24", "func_800EF7B0", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_800F0E28", "func_800F1418", "func_800F13F0", "func_800F0E00", "func_800F0D50", "func_800F10B4", "func_800D8FF8", "func_800DC264", "func_800DC1AC", "func_800DC214"]
+stubs = [
+  { callee = "func_80020C08", args = ["ptr", "u32", "u32"] },
+  { callee = "func_800EA05C", returns = "i16", value = 1 },
+  { callee = "func_800A8184", returns = "i16", value = 0 },
+  { callee = "func_800F5310", returns = "bool", value = false },
+  { callee = "func_800EA068", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }, "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFA8", args = ["i32"], returns = "i16", value = "random" },
+  { callee = "func_8010FFB0", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }, { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800F5D18", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8010FFD8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A5490", returns = "bool", value = "random" },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0] }] },
+  { callee = "func_80020760", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_80020A60", args = ["ptr"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_8009D3F8", args = ["u8", "i32"] },
+  { callee = "func_800CCEF4", args = ["ptr", { inout = "i32", range = [-1.0, 3.0] }, { inout = "i32", range = [-1.0, 3.0] }, "i32", "i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBC00", args = ["i32"], returns = "bool", value = "random" },
+  { callee = "func_800CBBE0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80020790", args = ["i16", "u16", "u8", "f32", "u8", "i32", { out = "ptr", object = { type = "u8[16]", nullable = true, name = "sound" } }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "osSetThreadPri", args = ["i32", "i32"] },
+  { callee = "func_800E8E70", args = ["ptr", "u32", "u32", "i32"], serve = "rom_dma" },
+  { callee = "func_800C0638", returns = "bool", value = "random" },
+]
+traps = "float_to_int"
+b10 = "Diverges for a camera rotation just above the smallest normal float (about 1.2e-38): its product with 1/360 in the sine and cosine is subnormal, which the console flushes to zero or stops on, and the port computes with (B-10, docs/DEVIATIONS.md section 5, as for func_800EF7B0 in bt_core/math/vec3.toml). Unreachable here: the stub stands for the camera's rotation, an angle of the game in degrees."
+budget = 2000000
+notes = "Plays no script with no position in the channel of the category that was started longest ago (the oracle test puts programs into the script)."
+inputs = [
+  { name = "category", type = "i32", range = [0.0, 12.0], special = [0, 1, 2, 9, 12] },
+  { name = "pan_mode", type = "i32", range = [-1.0, 1.0], special = [-1, 0, 1, 2] },
+  { name = "pos", type = "u32", range = [0.0, 0.0] },
+  { name = "script", type = "u32", range = [0.0, 0.0] },
+]

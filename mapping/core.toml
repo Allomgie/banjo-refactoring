@@ -3576,11 +3576,10 @@ summary = "The SFX source system. It keeps a pool of 59 usable 0x80-byte sound-s
 confidence = "high"
 evidence = "func_800C16F8 starts a voice through func_800DC3D4, which forwards to core1 func_80020790. func_800C1950, func_800C1984, func_800C191C and func_800C18C8 set channel params through func_800DC42C/454/4B0/48C (func_80020C08 with masks 0x10/8/4/0x100). func_800C1860 stops a voice through func_800DC4D4. The volume clamp is 0x7FFF and the default volume is 0x55F0. Squared radii default to 250^2 (6.25e4) and 1200^2 (1.44e6). func_800C1AA4 computes pan as 64 +/- angle*0.7 relative to the camera (func_800E3980/func_800E3A58). The players' bs/ba overlays (shock, stilt, alarm, buzz, van) and many ch overlays call the setter API (func_800C2E04 alloc, func_800C301C id, func_800C3058 volume, func_800C31DC pitch, func_800C3BDC play). core2/1ED68A0.c (music/audio state) also drives sources through the same API. The packed ids in func_800C3F48/func_800C4140 match BK's SFX encoding."
 merge_with = []
-rust_notes = "Turn the global slot array plus the handle table into a SfxSourcePool (Vec or arena with generational ids instead of u8 indices, where 0 means none). The bitfield word at +0x78 (policy/state/mode/flags) becomes enums plus a bitflags type. The u16 dirty-flag word at +0x7C becomes a bitflags type. The stop callback (fn(u8,s32)) becomes a Box<dyn FnMut> or an enum. The func_800C4350 bytecode becomes an enum SoundOp parsed from the s16 stream. osSetThreadPri(0,0x33/0x14) around voice start is a libultra audio-thread priority hack and goes away. The globals D_8011A870/874 (reverb offset/scale), D_8011A878 (ducking factor, ramped between 0.5 and 1.0) and D_8012A990/994/996 (defaults) become fields on the pool. func_800C11F8, func_800C1210 and func_800C13A0..func_800C13D0 are bitfield accessors that become methods."
-open_questions = "_plsu_entrypoint_0, func_800F5310 and func_800F5EF8 pick the listener in multiplayer/split mode (nearest player?), but it is unclear what the overlay returns. Some sfx functions (e.g. func_800C2B80, a countdown in field 0x5F) have no known callers."
-status = "planned"
+rust_notes = "Ported as bt_audio::sfx (crates/bt-audio/src/sfx.rs and sfx/script.rs; 101 functions, compared against the original in the runner, verification/specs/bt_audio/sfx/sources.toml). The 60 sources are SoundSources::sources (SoundSource, 0x80 bytes with typed fields and enums for the bit field at +0x78: ReleasePolicy, SourceState, PitchMode, PendingChanges for the halfword at +0x7C), the 16 voice handles VoiceTable (it implements the sound player's SoundHandles), the six settings globals SourceSettings. A source is a SourceId (a u8, 0 none). Everything outside the module is the trait Environment (the sound player, the listener, the camera, the map and its zones, the frame time, the random stream, the thread priority; one method per call of the original; the oracle's stubs) with MusicRequests for the music; the wave cache runs for real through a Context. The sound-script interpreter func_800C4350 is SoundSources::run_script over the enum Opcode / SoundOp. func_800C4B7C is a K&R definition the skeletons miss. No interrupt masking; the busy waits of func_800C15BC, func_800C2AB8 and func_800C2900 panic (the original waits for the audio thread)."
+open_questions = "Whether the audio thread model of the port lets the sources wait (func_800C15BC: 16 handles for 59 sources; func_800C2AB8 and func_800C2900), or whether the port frees a handle another way. Whether a script uses opcode 31 (always behind the listener): func_800C1AA4 reads an uninitialised stack word for such a source (DEVIATIONS section 1). The meaning of the three listener modes (0 none, 1 muffled while the listener is above the water, 2 muffled while it is under water) is read from func_800C1CCC and func_800C2C4C, not from the callers. The initial values of D_8011A870, D_8011A874 and D_8011A878 (0.0, 1.0, 1.0) are ROM content now; they follow from IEEE 754 and could be proposed under R-1.10a."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::sfx"
@@ -4549,11 +4548,9 @@ summary = "Game-side wrapper around the core1 sound player: init with fixed conf
 confidence = "medium"
 evidence = "func_800DC380 is called from core1/1E2A0E0 boot and fills a config struct (0x32, 0x100, 0x40, 0x18, func_80012EDC heap) passed to func_8001EB10 (core1/1E36640 sound player init). func_800DC3D4 -> func_80020790 (play), func_800DC42C/DC454/DC48C/DC4B0 -> func_80020C08 with mask 0x10/0x8/0x100/0x4, func_800DC4D4 -> func_80020760 (is alive) + func_80020A60 (stop). Only game caller: 1E9A960 (sfx source manager)."
 merge_with = ["core2/1E9A960.c"]
-rust_notes = "Parameter-mask setter (func_80020C08) -> enum SoundParam; handle ids -> typed SoundHandle. Init config numbers are N64 voice/heap budgets; keep as defaults for the backend."
-open_questions = "Exact meaning of the param masks 0x4/0x10/0x100 (pitch/pan/fx?) and of func_800DC548 checking func_800E9320()[1]==-1."
-status = "planned"
+rust_notes = "Ported as bt_audio::sfx::sound_api (crates/bt-audio/src/sfx/sound_api.rs; all 10 functions, verification/specs/bt_audio/sfx/sound_api.toml): free functions over the trait SoundPlayback, which the sound player implements for the game (play with the owner handle, the phase, stop, post an event with the original's masks: pitch 0x10, volume 0x8 clamped to 0x7FFF, effect mix 0x100, pan 0x4). func_800DC4B0 posts the pan, not the pitch (decomp comment wrong). func_800DC380 is the player's fixed PlayerConfig; the heap block disappears (D-20). func_800DC508 and func_800DC548 are declared without parameters and pass on their callers' registers; func_800DC548 asks the wave cache (bt_assets::sound, for real) whether a sound's wave has no decay."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::sfx"
@@ -5709,9 +5706,8 @@ summary = "Per-actor floor-information records (a 0x2C-byte freelist referenced 
 confidence = "medium"
 evidence = "func_80104350 calls freelist_new(0x2C, 8); the handle is at actor+0x8E. func_80104E78/func_80104F2C/func_80105010 raycast with func_800BEF00 (collision) and pass the hit triangle (local_3+8 = flags) to func_801045AC, which stores the vertices (func_800AAD28/func_800AAAE0 from 1E83B90) and a packed normal (x127). func_801049B4 projects the position onto the triangle and interpolates field_18 colours (barycentric via edge cross products). It returns white when flag 0x200000 is set and greys when 0x4000000 is set. func_80104D80/func_80104E24 brighten and clamp, and the result goes to _subaddiefade_entrypoint_11, or white via entrypoint_12 on a miss. func_80104780 smooths actor+0x98..0x9A as (3*old+new)/4. func_80105230 checks func_80101E14 (anim at frame) against a -1.0-terminated frame list. It calls _fxstep_entrypoint_15(material from func_800C84B0 floor flags) and sets sfx params via func_800C4B64/70/7C, then plays through func_8010D930 (1EE7080) within 1500 units of the player (2.25e6 squared). It is called from ch/crystalbaddie.c and su/coaster.c."
 merge_with = []
-rust_notes = "The pool and s16 handle map to Option<FloorInfo> on the actor. func_80104410 returns a static dummy record (D_80136E88) when the actor has none, so use Option or a default value instead. Colours are kept as s32 triples, so use [u8; 3] or [i32; 3]. The floor-colour sampling is pure geometry and could be a helper in world::spatial."
-open_questions = "Whether the ground tint is the BT version of BK's 'actor shading from floor vertex colours' (likely) or used for something else. func_80104668's consumers (1EE4270, 1EE06E0 via func_80104580/func_801045AC) were not checked. The footstep part could instead be grouped with fx/step overlay code in bt_game::subsystems::effects."
-status = "planned"
+rust_notes = "func_80105230 and func_801053D4 (the footsteps) are ported as bt_audio::sfx::footsteps (crates/bt-audio/src/sfx/footsteps.rs, verification/specs/bt_audio/sfx/footsteps.toml): play_footsteps and floor_material over an ActorRef and the trait FootstepEnvironment (the actor's position and pan flag, its animation at a frame, the floor's flags, the game mode, the player's position, the surface of floor flags, the sound of a step on a surface); the frame list D_80124420 and the step script D_8012442C are ROM content (FootstepData). func_801053D4 is declared without parameters and passes on the actor in $a0. The other 26 functions (the per-actor floor record, the ground tint) stay for bt_game::actors::framework."
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5980,11 +5976,10 @@ summary = "Pooled positional sound-effect channels. D_80136F90[13][2] holds per-
 confidence = "high"
 evidence = "Uses the 1E9A960 sfx-source API: func_800C2E04 (new source), func_800C2E40 (reuse), func_800C3584 (min/max distance 0x43480000=200.0f, 0x453B8000=3000.0f), func_800C330C, func_800C3418, func_800C32C4, func_800C4350 (set position/sound), func_800C3BDC (play), func_800C3D78 (is playing), func_800C2FDC (free). func_8001211C (core1 time/frame counter) stamps slots for LRU stealing. Callers: 1EE27C0 hit sounds (func_80108F08), 1EDDC40, overlays/ba/bee.c. The per-frame cleanup func_8010D7EC is called from 1EC3810."
 merge_with = []
-rust_notes = "A fixed 13x2 global array becomes a struct holding [Vec<Slot>; N] or an array keyed by a SfxCategory enum, owned by the audio system. Float parameters are passed as raw hex bit patterns (0x43480000), so use f32 constants. Timestamp-based LRU ports directly."
-open_questions = "The meaning of the 13 categories and of param_1 (sign selects mode 0/1/2 for func_800C3418, likely looping or attenuation type) are not confirmed."
-status = "planned"
+rust_notes = "Ported as bt_audio::sfx::channel_pool (crates/bt-audio/src/sfx/channel_pool.rs; all 6 functions, verification/specs/bt_audio/sfx/channel_pool.toml; func_8010DA30 is a K&R definition that the dossier misses): ChannelPool owns the 13 x 2 channels (Channel: a SourceId and the frame it started at) and the per-category counts (D_80124730, ROM content, an argument of ChannelPool::new). play takes the channel that started longest ago, reinitialises its source or allocates one, and runs the sound script on it."
+open_questions = "What the 13 categories are and what a pan mode of 0, 1 or negative means for the player are read from func_8010D930 (listener modes 2, 1 and 0; reverb 0x40 for mode 1); the callers' meaning was not traced."
+status = "verified"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_audio::sfx"

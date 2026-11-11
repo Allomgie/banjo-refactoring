@@ -86,7 +86,6 @@ aliases = [
   "src/core2/1E7F6A0.c:LocalActor",
   "src/core2/1E7F6A0.c:S800A6FF0",
   "src/core2/1E7F6A0.c:S_A70D0",
-  "src/core2/1E9A960.c:local_type_800C2B80",
   "src/core2/1EA6B20.c:LocalActor",
   "src/core2/1EC3810.c:ActorEA_800EA628",
   "src/core2/1EC3810.c:ActorEA_800EAA2C",
@@ -12971,3 +12970,615 @@ rust_type = "i8"
 meaning = "how many times the layer has been suspended (warp pads, cutscenes), nesting; 0 is running"
 confidence = "high"
 evidence = "core2/1EA0AA0.c func_800C76E8, func_800C775C; compared against the original in the runner"
+
+# Type catalogue section of bt_audio::sfx (core2/1E9A960.c, 1EB5C70.c, 1EE7080.c and
+# overlays/gc/audiolist.c), appended at integration (R-5.4). The decomp's views
+# of the 0x80-byte sound source are local to core2/1E9A960.c (the matching code
+# reads raw offsets through a dozen partial structs); the port has one type.
+
+
+[[type]]
+name = "SoundSource"
+module = "bt_audio::sfx"
+kind = "struct"
+size = 0x80
+origin = ["src/core2/1E9A960.c:SoundC"]
+aliases = [
+  "src/core2/1E9A960.c:Sub_C13E4", "src/core2/1E9A960.c:local_type_800C145C",
+  "src/core2/1E9A960.c:LocalSound_800C16F8", "src/core2/1E9A960.c:Struct_800C1CCC",
+  "src/core2/1E9A960.c:LocalSound_800C2000", "src/core2/1E9A960.c:local_type_800C2718",
+  "src/core2/1E9A960.c:SoundSlotC", "src/core2/1E9A960.c:S800C316C", "src/core2/1E9A960.c:SomeStruct",
+  "src/core2/1E9A960.c:S_C3B8C", "src/core2/1E9A960.c:local_type_800C3BDC", "src/core2/1E9A960.c:C4350State", "src/core2/1E9A960.c:local_type_800C2B80",
+]
+aliases_note = "Thirteen views of the same 0x80 bytes in one TU, all partial (core2/1E9A960.c reads raw offsets through them): the pool D_80128B90 has 60 of them, and E_C13E4 is four. local_type_800C2B80 is a fourteenth (the automatic classification had listed it as an alias of Actor because it shares a bitfield by accident; moved here at integration). The views disagree on three names: the word at +0x6C is an s32 in LocalSound_800C16F8 and an f32 in SoundC (it is the pitch factor; the call that passes it to func_800DC3D4 hands over its bits in a register), the byte at +0x1B is called field1B, local_5[1] and positional, and the bitfield at +0x7A is cut in four ways. Source 0 is never handed out (func_800C145C starts at 1); D_80128C08 and D_80128C10 are the in-use byte of source 0 and source 1."
+source = "decomp"
+confidence = "high"
+summary = "One sound source: a game sound with a position, a volume envelope, a pitch mode and a release policy, played on a voice of the sound player. The pool is D_80128B90 (60 of them); a game object holds the number (a u8, 0 for none) and sets the source up with the setters of core2/1E9A960.c; the per-frame update applies the pending changes to the voice."
+fields_note = "The fields are listed by offset; the bitfields are the 32-bit word at +0x78 (IDO, big-endian), highest bit first. Bytes 0x1E to 0x27 are not used by any function."
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "local_0"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the sound comes from; zero for a source without a position"
+confidence = "high"
+evidence = "func_800C35E8 copies a position in (func_800EE7F8); func_800C19E4 and func_800C1AA4 read it; func_800C1D80, func_800C2000 and the setters of core2/1E9A960.c; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xc
+name = "inner_radius_squared"
+c_name = "local_1"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the squared distance up to which the volume is the full one; 250 squared by default"
+confidence = "high"
+evidence = "func_800C3584 stores min_dist squared; func_800C19E4 compares the squared distance with it"
+
+[[type.field]]
+offset = 0x10
+name = "outer_radius_squared"
+c_name = "local_2"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the squared distance from which the volume is the far volume; 1200 squared by default"
+confidence = "high"
+evidence = "func_800C3584; func_800C19E4"
+
+[[type.field]]
+offset = 0x14
+name = "pan"
+c_name = "local_3"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pan as a float, 0 (left) to 127 (right), 64 in the middle; smoothed over updates when smooth_pan is set"
+confidence = "high"
+evidence = "func_800C1AA4 computes it from the angle to the camera and passes (s32) of it to func_800C191C"
+
+[[type.field]]
+offset = 0x18
+name = "far_volume"
+c_name = "local_4"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume beyond the outer radius; 10 by default"
+confidence = "high"
+evidence = "func_800C19E4 blends from the volume to it; func_800C2C4C stores 10"
+
+[[type.field]]
+offset = 0x1a
+name = "smooth_pan"
+c_name = "local_5[0]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "nonzero: the pan moves towards its target by 7 percent of the distance at each update"
+confidence = "high"
+evidence = "func_800C1AA4; script opcode 9 sets it"
+
+[[type.field]]
+offset = 0x1b
+name = "positional"
+c_name = "local_5[1]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "nonzero: the volume and pan follow the listener"
+confidence = "high"
+evidence = "func_800C33DC stores it; func_800C1AA4 and func_800C122C read it"
+
+[[type.field]]
+offset = 0x1c
+name = "behind_listener"
+c_name = "local_5[2]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "nonzero: the source is behind the listener (adds 128 to the effect mix of a positional source)"
+confidence = "high"
+evidence = "func_800C1AA4 sets it from the angle or from always_behind"
+
+[[type.field]]
+offset = 0x1d
+name = "always_behind"
+c_name = "local_5[3]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "nonzero: counts as behind the listener always; set by script opcode 31"
+confidence = "high"
+evidence = "func_800C1AA4 copies it into behind_listener; opcode 31 of func_800C4350"
+
+[[type.field]]
+offset = 0x20
+name = "zone_group"
+c_name = "field20"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the map zone group of the source, cached for the zone query; -1 when unknown"
+confidence = "high"
+evidence = "func_800C16F8 sets -1 and passes the address to func_800CCEF4"
+
+[[type.field]]
+offset = 0x24
+name = "zone_volume"
+c_name = "field24"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the volume number inside that zone group, cached likewise; -1 when unknown"
+confidence = "high"
+evidence = "func_800C16F8; func_800CCEF4 writes it"
+
+[[type.field]]
+offset = 0x28
+name = "pitch_parameters"
+c_name = "field_28 .. field_3C"
+c_type = "f32[6]"
+rust_type = "[f32; 6]"
+meaning = "the parameters of the pitch mode: sweep speed and limit, wobble bounds and step, curve times and pitches, rise-hold-fall times and pitches"
+confidence = "high"
+evidence = "func_800C2000 (switch on the mode), func_800C3730, func_800C37E0, func_800C3868 and the opcodes 11, 12, 14 and 35 of func_800C4350"
+
+[[type.field]]
+offset = 0x40
+name = "attack"
+c_name = "local_6"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds of the volume envelope attack"
+confidence = "high"
+evidence = "func_800C2000, func_800C3A40"
+
+[[type.field]]
+offset = 0x44
+name = "decay"
+c_name = "local_7"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds of the envelope decay, and of the fade-out of a stopping source"
+confidence = "high"
+evidence = "func_800C2000, func_800C3A40"
+
+[[type.field]]
+offset = 0x48
+name = "hold"
+c_name = "local_8"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds of the envelope hold; 3 by default"
+confidence = "high"
+evidence = "func_800C2000, func_800C3A40"
+
+[[type.field]]
+offset = 0x4c
+name = "minimum_volume"
+c_name = "local_9"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the lower bound of the envelope volume"
+confidence = "high"
+evidence = "func_800C316C, func_800C3058, func_800C3A40"
+
+[[type.field]]
+offset = 0x4e
+name = "maximum_volume"
+c_name = "local_10"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the upper bound of the envelope volume"
+confidence = "high"
+evidence = "func_800C316C, func_800C3058, func_800C3A40"
+
+[[type.field]]
+offset = 0x50
+name = "drift"
+c_name = "local_11"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how far the volume drifts at random during the hold"
+confidence = "high"
+evidence = "func_800C2000 multiplies a random number in [-1, 1] by it"
+
+[[type.field]]
+offset = 0x54
+name = "elapsed"
+c_name = "local_12"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds since the source started"
+confidence = "high"
+evidence = "func_800C2000 adds the time step; func_800C2B80 and func_800C3A40 reset it"
+
+[[type.field]]
+offset = 0x58
+name = "sound"
+c_name = "local_13"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the game sound number, from 1001 on"
+confidence = "high"
+evidence = "func_800C301C stores it; func_800C16F8 subtracts 1001 for the sound player"
+
+[[type.field]]
+offset = 0x5a
+name = "volume"
+c_name = "local_14"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume the owner set, 0 to 0x7FFF; 0x55F0 by default"
+confidence = "high"
+evidence = "func_800C3058; func_800C1D80"
+
+[[type.field]]
+offset = 0x5c
+name = "applied_volume"
+c_name = "local_15"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume last given to the voice (after distance and listener scaling)"
+confidence = "high"
+evidence = "func_800C1D80 stores it"
+
+[[type.field]]
+offset = 0x5e
+name = "context"
+c_name = "local_16"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the map the source belongs to; a source whose map is not the current one keeps its last volume"
+confidence = "high"
+evidence = "func_800C35E8 and func_800C3648 store the current map; func_800C1D80 compares it"
+
+[[type.field]]
+offset = 0x60
+name = "reverb"
+c_name = "local_17"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the reverb, 0 to 127"
+confidence = "high"
+evidence = "func_800C32C4; func_800C122C"
+
+[[type.field]]
+offset = 0x61
+name = "fixed_pan"
+c_name = "local_18"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the pan of a source that has a fixed one; 0x3F by default"
+confidence = "high"
+evidence = "func_800C334C; func_800C1D80 passes it to func_800C191C"
+
+[[type.field]]
+offset = 0x62
+name = "countdown"
+c_name = "local_19"
+c_type = "u8"
+rust_type = "u8"
+meaning = "updates until the source stops; 255 means never"
+confidence = "high"
+evidence = "func_800C36F4 stores it; func_800C2B80 counts it down"
+
+[[type.field]]
+offset = 0x63
+name = "distance_falloff"
+c_name = "local_20"
+c_type = "u8"
+rust_type = "u8"
+meaning = "nonzero: the volume falls off with the distance of a positional source"
+confidence = "high"
+evidence = "func_800C431C; func_800C1D80 and func_800C39D0 test it"
+
+[[type.field]]
+offset = 0x64
+name = "stop_callback"
+c_name = "local_21"
+c_type = "void (*)(u8, s32)"
+rust_type = "Option<StopCallback>"
+meaning = "the function called when the voice stops; the game registers one (func_8009D3F8, player sounds)"
+confidence = "high"
+evidence = "func_800C3394 stores it, func_800C3CE8 and script opcode 18 call it"
+
+[[type.field]]
+offset = 0x68
+name = "callback_argument"
+c_name = "local_22"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the second argument of the stop callback"
+confidence = "high"
+evidence = "func_800C3394"
+
+[[type.field]]
+offset = 0x6c
+name = "pitch"
+c_name = "local_23"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch factor; 1 by default. LocalSound_800C16F8 views it as an s32 and passes it on as the bits of the float"
+confidence = "high"
+evidence = "func_800C31DC; func_800C16F8 passes it to func_800DC3D4 in a register"
+
+[[type.field]]
+offset = 0x70
+name = "listener_volume"
+c_name = "unk70, unk74"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the volume factors for a listener above the water and under water; 0.2 and 0.1 by default"
+confidence = "high"
+evidence = "func_800C3798 stores them; func_800C1CCC multiplies by one of them"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 24
+bit_width = 8
+name = "in_use"
+c_name = "local_1"
+c_type = "u32:8"
+rust_type = "bool"
+meaning = "the source is allocated"
+confidence = "high"
+evidence = "func_800C145C sets it, func_800C16A4 and func_800C13E4 clear it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 16
+bit_width = 8
+name = "voice_handle"
+c_name = "field79"
+c_type = "u32:8"
+rust_type = "VoiceHandle"
+meaning = "the voice handle of the source, 1 to 16, 0 none"
+confidence = "high"
+evidence = "func_800C16F8 stores it, func_800C16A4 releases it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 13
+bit_width = 3
+name = "policy"
+c_name = "policy"
+c_type = "u32:3"
+rust_type = "ReleasePolicy"
+meaning = "when the pool frees the source by itself: 0 never, 1 when its voice has ended, 2 when the owner has not played it again, 3 never (held)"
+confidence = "high"
+evidence = "func_800C11F8 sets it, func_800C2000 switches on it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 10
+bit_width = 3
+name = "state"
+c_name = "state"
+c_type = "u32:3"
+rust_type = "SourceState"
+meaning = "what the source does with its voice: 0 idle, 1 playing, 2 stopping, 3 finished"
+confidence = "high"
+evidence = "func_800C1210 sets it, func_800C1860, func_800C2FDC and func_800C2000 test it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 6
+bit_width = 4
+name = "mode"
+c_name = "mode"
+c_type = "u32:4"
+rust_type = "PitchMode"
+meaning = "how the pitch changes: 0 constant, 1 sweep, 2 wobble, 3 curve, 4 rise-hold-fall"
+confidence = "high"
+evidence = "the switch of func_800C2000; the opcodes 11, 12, 14 and 35 of func_800C4350"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 5
+bit_width = 1
+name = "stopping"
+c_name = "stopping"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "the volume ramps down to the end"
+confidence = "high"
+evidence = "func_800C2B80 sets it, func_800C2000 tests it first"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 4
+bit_width = 1
+name = "timed"
+c_name = "timed"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "the end of the source is timed by its envelope"
+confidence = "high"
+evidence = "func_800C3A40 sets it, func_800C2000 tests it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 3
+bit_width = 1
+name = "envelope"
+c_name = "envelope"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "the volume follows the envelope"
+confidence = "high"
+evidence = "func_800C316C and func_800C3A40 set it, func_800C3058 tests it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 2
+bit_width = 1
+name = "ducks_music"
+c_name = "enabled"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "the source ducks the music while it plays; set by script opcode 28"
+confidence = "high"
+evidence = "func_800C3BDC and func_800C3CE8 call the music (func_800FEC60, func_800FECB8) when it is set"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 1
+bit_width = 1
+name = "release_when_timed_out"
+c_name = "bit"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "the source is freed when its timed envelope ends"
+confidence = "high"
+evidence = "func_800C3B8C sets it, func_800C2000 tests it"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 0
+bit_width = 1
+name = "unused_flag"
+c_name = "pad_7C"
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "the lowest bit of the word, which no function reads or writes"
+confidence = "medium"
+evidence = "no reference in core2/1E9A960.c"
+
+[[type.field]]
+offset = 0x7c
+name = "pending"
+c_name = "slot[0x3E]"
+c_type = "u16"
+rust_type = "PendingChanges"
+meaning = "the changes not yet applied to the voice: 0x1 played again, 0x2 positional, 0x4 pitch, 0x8 volume, 0x10 reverb, 0x20 waiting for a voice, 0x40 and 0x80 listener volume, 0x100 pan, 0x200 unscaled volume, 0x400 raw reverb, 0x800 always audible"
+confidence = "high"
+evidence = "func_800C13A0, func_800C13B0, func_800C13C4 and func_800C13D0 access it as a halfword; the masks are those the callers pass"
+
+[[type]]
+name = "VoiceHandleEntry"
+module = "bt_audio::sfx"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1E9A960.c:local_type_800C15BC"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type VoiceEntry. One entry of the voice handle table D_80128B10 (16 of them). A source holds a handle (1 to 16, the entry number plus one) for as long as it has a voice; the address of the entry is the `owner` variable that func_80020790 of the sound player stores the sound in and clears when the sound ends."
+
+[[type.field]]
+offset = 0x0
+name = "sound"
+c_name = "local_0"
+c_type = "s32"
+rust_type = "Option<SoundId>"
+meaning = "the sound of the sound player that the handle follows; the sound player writes it when the sound starts and clears it when the sound ends"
+confidence = "high"
+evidence = "func_800C1448 returns it; func_800C15BC waits for it to be 0 before it hands the entry out again; the oracle's stub of func_80020790 stores through the pointer"
+
+[[type.field]]
+offset = 0x4
+name = "in_use"
+c_name = "local_1"
+c_type = "s32"
+rust_type = "bool"
+meaning = "a source holds the handle"
+confidence = "high"
+evidence = "func_800C15BC sets 1, func_800C1568 and func_800C157C clear it"
+
+[[type]]
+name = "SoundChannel"
+module = "bt_audio::sfx::channel_pool"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1EE7080.c:SoundEntry"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type Channel. One channel of the pool of positional sound channels (D_80136F90 has 13 categories of 2): the source that plays in it and the frame it was started at. A new sound in a category takes the channel that was started longest ago."
+
+[[type.field]]
+offset = 0x0
+name = "source"
+c_name = "source"
+c_type = "u8"
+rust_type = "SourceId"
+meaning = "the source number, 0 for a free channel"
+confidence = "high"
+evidence = "func_8010D930 stores the result of func_800C2E04; func_8010DA30 clears it"
+
+[[type.field]]
+offset = 0x4
+name = "start_time"
+c_name = "start_time"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the frame counter when the channel was started; -1 for a free channel"
+confidence = "high"
+evidence = "func_8010D930 stamps func_8001211C; func_8010DA70 picks the smallest"
+
+[[type]]
+name = "SoundSourceSettings"
+module = "bt_audio::sfx"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = [
+  "src/core2/1E9A960.c:D_8011A870", "src/core2/1E9A960.c:D_8011A874", "src/core2/1E9A960.c:D_8011A878",
+  "src/core2/1E9A960.c:D_8012A990", "src/core2/1E9A960.c:D_8012A994", "src/core2/1E9A960.c:D_8012A996",
+]
+source = "decomp"
+confidence = "high"
+summary = "Rust type SourceSettings. The six globals that configure the sound sources: the reverb offset and scale (D_8011A870, D_8011A874), the factor on every volume that eases between 0.5 and 1 while a dialog is active (D_8011A878), and the pitch, volume and sound that script opcodes 29, 30 and 33 set (D_8012A990, D_8012A994, D_8012A996, which C4350Defaults views as one struct). The first three are initialised data (0.0, 1.0, 1.0): ROM content that the caller of SoundSources::new supplies."
+fields_note = "The globals are not contiguous; the fields are listed in the order of the globals."
+
+[[type.field]]
+offset = 0x0
+name = "reverb_offset"
+c_name = "D_8011A870"
+c_type = "f32"
+rust_type = "f32"
+meaning = "added (times 127) to the reverb of a source that is not positional behind the listener"
+confidence = "high"
+evidence = "func_800C122C; set by func_800C4308"
+
+[[type.field]]
+offset = 0x4
+name = "reverb_scale"
+c_name = "D_8011A874"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the factor of that reverb"
+confidence = "high"
+evidence = "func_800C122C; set by func_800C4308"
+
+[[type.field]]
+offset = 0x8
+name = "duck_factor"
+c_name = "D_8011A878"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the factor on the volume of every source; func_800C2718 eases it down to 0.5 by the time step while func_800C0638 says a dialog is active, and up to 1 otherwise"
+confidence = "high"
+evidence = "func_800C2718, func_800C1984"
+
+[[type.field]]
+offset = 0xC
+name = "default_pitch"
+c_name = "D_8012A990"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pitch that script opcode 29 sets"
+confidence = "high"
+evidence = "func_800C4350; set by func_800C4B64 (the footstep function sets it before it plays a script)"
+
+[[type.field]]
+offset = 0x10
+name = "default_volume"
+c_name = "D_8012A994"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume that script opcode 30 sets"
+confidence = "high"
+evidence = "func_800C4350; set by func_800C4B70"
+
+[[type.field]]
+offset = 0x12
+name = "default_sound"
+c_name = "D_8012A996"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the sound that script opcode 33 sets"
+confidence = "high"
+evidence = "func_800C4350; set by func_800C4B7C"
