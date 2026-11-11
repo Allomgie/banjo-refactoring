@@ -106,3 +106,13 @@ waits_for_step = ["the sound effects' interface for the ambient sources (bt_audi
 where = "core2/1ED68A0.c func_800FEDC4 (the two looping ambient sources, which call the sound effects' source API func_800C2E04, func_800C3058 and ten more) and the map query func_800EA05C"
 wave = 3
 reason = "The overlay's entry point 2 stops the ambient sources through func_800FEDC4, which drives sound sources of bt_audio::sfx (a trait of its own, to be settled with the other porter of this layer); the other entry points need the overlay's three tables (D_80800730, D_80800CB4, D_80800D34: ROM content of the overlay, read through their symbols) and the theme state of bt_audio::music::theme. Ported together once the trait exists."
+
+[[deferred]]
+module = "bt_render::sprite"
+tu = "core2/1E8F430.c"
+functions = ["func_800B7448"]
+waits_for = []
+waits_for_step = ["a stub keyed by asset id (the original asks the cache for one icon per glyph, with a different id each, in one call): the runner has no such stub; or the asset cache under allow with its state in the case, whose interplay with the render-state cache under allow (both are state of the case) has to be settled first"]
+where = "bt_render::sprite::print_queue (the draw of the queue)"
+wave = 3
+reason = "func_800B7448 draws every queued string: for each entry it prepares the render state (func_800B71F4), starts the entry (func_800B7174) and draws its characters (func_800B62CC, with func_800B60C0 for the inline icons, both ported and verified); the icon of each inline sprite is asked of the cache with the asset id the string holds, so one call asks for several ids, which the runner's one-answer-per-stub (I17) and the per-argument objects (I18) do not cover for ids that are not an input of the case. It is also waited for by func_800A73F4 (bt_render::gfx)."

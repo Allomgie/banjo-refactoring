@@ -27,9 +27,10 @@ use super::combine::{
 use super::display_list::Command;
 use super::matrix::FixedPointMatrix;
 use super::modes::{
-    Blend, BlendAlpha, BlendColor, BlendWeight, CoverageMode, CycleType, DepthMode, DepthPixel,
-    FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget, PixelSize, RenderMode,
-    Rgba5551, ScissorMode, ScreenCoord, TexelCoord, TextureFilter, TextureLut, TileIndex, TileWrap,
+    AlphaCompare, Blend, BlendAlpha, BlendColor, BlendWeight, ColorDither, CoverageMode, CycleType,
+    DepthMode, DepthPixel, FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget,
+    PixelSize, RenderMode, Rgba5551, ScissorMode, ScreenCoord, TexelCoord, TextureFilter,
+    TextureLut, TileIndex, TileWrap,
 };
 use super::viewport::RspViewport;
 
@@ -68,6 +69,7 @@ impl Encoded {
 }
 
 // The opcodes (`gbi.h`, the F3DEX2 block and the RDP commands).
+const G_POPMTX: u32 = 0xD8;
 const G_GEOMETRYMODE: u32 = 0xD9;
 const G_MTX: u32 = 0xDA;
 const G_MOVEWORD: u32 = 0xDB;
@@ -80,15 +82,20 @@ const G_SETOTHERMODE_H: u32 = 0xE3;
 const G_TEXRECT: u32 = 0xE4;
 const G_RDPLOADSYNC: u32 = 0xE6;
 const G_RDPPIPESYNC: u32 = 0xE7;
+const G_RDPTILESYNC: u32 = 0xE8;
 const G_RDPFULLSYNC: u32 = 0xE9;
 const G_SETSCISSOR: u32 = 0xED;
+const G_LOADTLUT: u32 = 0xF0;
 const G_RDPHALF_2: u32 = 0xF1;
 const G_SETTILESIZE: u32 = 0xF2;
+const G_LOADBLOCK: u32 = 0xF3;
 const G_LOADTILE: u32 = 0xF4;
 const G_SETTILE: u32 = 0xF5;
 const G_FILLRECT: u32 = 0xF6;
 const G_SETFILLCOLOR: u32 = 0xF7;
+const G_SETBLENDCOLOR: u32 = 0xF9;
 const G_SETPRIMCOLOR: u32 = 0xFA;
+const G_SETENVCOLOR: u32 = 0xFB;
 const G_SETCOMBINE: u32 = 0xFC;
 const G_SETTIMG: u32 = 0xFD;
 const G_SETZIMG: u32 = 0xFE;
@@ -118,6 +125,10 @@ const MTX_SIZE: u32 = 64;
 
 // The fields of the other-mode words (`G_MDSFT_*`): the shift of each
 // field in its word, and its width in bits.
+const G_MDSFT_ALPHACOMPARE: u32 = 0;
+const ALPHACOMPARE_BITS: u32 = 2;
+const G_MDSFT_RGBDITHER: u32 = 6;
+const RGBDITHER_BITS: u32 = 2;
 const G_MDSFT_RENDERMODE: u32 = 3;
 const RENDERMODE_BITS: u32 = 29;
 const G_MDSFT_TEXTFILT: u32 = 12;
@@ -241,6 +252,27 @@ pub fn encode(command: &Command) -> Encoded {
             push,
         } => load_matrix(matrix, target, operation, push),
         Command::PerspectiveNormalize(scale) => perspective_normalize(scale),
+        Command::PopMatrix { count } => pop_matrix(count),
+        Command::TileSync => no_parameter(G_RDPTILESYNC),
+        Command::LoadBlock {
+            tile,
+            left,
+            top,
+            last_texel,
+            dxt,
+        } => load_block(tile, left, top, last_texel, dxt),
+        Command::LoadTlut { tile, count } => load_tlut(tile, count),
+        Command::SetEnvColor(color) => set_color(G_SETENVCOLOR, color),
+        Command::SetBlendColor(color) => set_color(G_SETBLENDCOLOR, color),
+        Command::SetAlphaCompare(mode) => other_mode(
+            G_SETOTHERMODE_L,
+            G_MDSFT_ALPHACOMPARE,
+            ALPHACOMPARE_BITS,
+            alpha_compare_code(mode),
+        ),
+        Command::SetColorDither(mode) => {
+            other_mode_high(G_MDSFT_RGBDITHER, RGBDITHER_BITS, color_dither_code(mode))
+        }
     }
 }
 
@@ -299,6 +331,90 @@ const fn matrix_operation_code(operation: MatrixOperation) -> u32 {
     match operation {
         MatrixOperation::Multiply => 0,
         MatrixOperation::Load => G_MTX_LOAD,
+    }
+}
+
+/// `gSPPopMatrixN(n, num)`: `gDma2p(G_POPMTX, num * 64, 64, 2, 0)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_POPMTX` |
+/// | 0 | 19–23 | the size in 8-byte units minus one: `(sizeof(Mtx) - 1) / 8` |
+/// | 0 | 8–15 | the offset, 0 |
+/// | 0 | 0–7 | 2 |
+/// | 1 | | `num * sizeof(Mtx)`: the bytes to pop |
+const fn pop_matrix(count: u8) -> Encoded {
+    Encoded::data(
+        opcode(G_POPMTX) | field((MTX_SIZE - 1) / 8, 19, 5) | field(0, 8, 8) | field(2, 0, 8),
+        count as u32 * MTX_SIZE,
+    )
+}
+
+/// `gDPLoadBlock(tile, uls, ult, lrs, dxt)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_LOADBLOCK` |
+/// | 0 | 12–23 | the first texel's column |
+/// | 0 | 0–11 | the first texel's row |
+/// | 1 | 24–26 | the tile |
+/// | 1 | 12–23 | the last texel |
+/// | 1 | 0–11 | `dxt` |
+const fn load_block(tile: TileIndex, left: u16, top: u16, last_texel: u16, dxt: u16) -> Encoded {
+    Encoded::data(
+        opcode(G_LOADBLOCK) | field(left as u32, 12, 12) | field(top as u32, 0, 12),
+        field(tile.number() as u32, 24, 3)
+            | field(last_texel as u32, 12, 12)
+            | field(dxt as u32, 0, 12),
+    )
+}
+
+/// `gDPLoadTLUTCmd(tile, count)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_LOADTLUT` |
+/// | 1 | 24–26 | the tile |
+/// | 1 | 14–23 | the number of colours minus one |
+const fn load_tlut(tile: TileIndex, count: u16) -> Encoded {
+    Encoded::data(
+        opcode(G_LOADTLUT),
+        field(tile.number() as u32, 24, 3) | field(count as u32, 14, 10),
+    )
+}
+
+/// `gDPSetEnvColor` and `gDPSetBlendColor`: `gDPSetColor(cmd, packed)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_SETENVCOLOR` or `G_SETBLENDCOLOR` |
+/// | 1 | 24–31, 16–23, 8–15, 0–7 | red, green, blue, alpha |
+const fn set_color(op: u32, color: Rgba8) -> Encoded {
+    Encoded::data(
+        opcode(op),
+        field(color.r as u32, 24, 8)
+            | field(color.g as u32, 16, 8)
+            | field(color.b as u32, 8, 8)
+            | field(color.a as u32, 0, 8),
+    )
+}
+
+/// `G_AC_*`, before the shift to its field.
+const fn alpha_compare_code(mode: AlphaCompare) -> u32 {
+    match mode {
+        AlphaCompare::None => 0,
+        AlphaCompare::Threshold => 1,
+        AlphaCompare::Dither => 3,
+    }
+}
+
+/// `G_CD_*`, before the shift to its field.
+const fn color_dither_code(mode: ColorDither) -> u32 {
+    match mode {
+        ColorDither::MagicSquare => 0,
+        ColorDither::Bayer => 1,
+        ColorDither::Noise => 2,
+        ColorDither::Disabled => 3,
     }
 }
 
@@ -1957,5 +2073,101 @@ mod tests {
             translate: [-5, 6, 7, 8],
         };
         assert_eq!(viewport_halfwords(&viewport), [1, 2, 3, 4, -5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn a_popped_matrix_is_its_bytes() {
+        assert_eq!(words(Command::PopMatrix { count: 1 }), (0xD838_0002, 64));
+        assert_eq!(words(Command::PopMatrix { count: 3 }), (0xD838_0002, 192));
+        assert_eq!(
+            words(Command::PopMatrix { count: 255 }),
+            (0xD838_0002, 255 * 64)
+        );
+    }
+
+    #[test]
+    fn a_tile_sync_is_a_command_without_parameters() {
+        assert_eq!(words(Command::TileSync), (0xE800_0000, 0));
+    }
+
+    #[test]
+    fn a_block_load_has_its_fields_and_limits_the_last_texel() {
+        let load = |tile, left, top, last, dxt| {
+            words(Command::load_block(
+                TileIndex::new(tile),
+                left,
+                top,
+                last,
+                dxt,
+            ))
+        };
+        // Each field alone at its largest value.
+        assert_eq!(load(0, 0xFFF, 0, 0, 0), (0xF3FF_F000, 0));
+        assert_eq!(load(0, 0, 0xFFF, 0, 0), (0xF300_0FFF, 0));
+        assert_eq!(load(7, 0, 0, 0, 0), (0xF300_0000, 0x0700_0000));
+        assert_eq!(load(0, 0, 0, 2047, 0), (0xF300_0000, 0x007F_F000));
+        assert_eq!(load(0, 0, 0, 0, 0xFFF), (0xF300_0000, 0x0000_0FFF));
+        // The last texel is limited to 2047, the others wrap at 12 bits.
+        assert_eq!(load(0, 0, 0, 5000, 0), (0xF300_0000, 0x007F_F000));
+        assert_eq!(load(0, 0x1000, 0x1001, 0, 0x1002), (0xF300_0001, 2));
+        // A negative count is the macro's `_SHIFTL(-1, 12, 12)`.
+        assert_eq!(load(0, 0, 0, -1, 0), (0xF300_0000, 0x00FF_F000));
+    }
+
+    #[test]
+    fn a_palette_load_has_its_tile_and_count() {
+        let load = |tile, count| {
+            words(Command::LoadTlut {
+                tile: TileIndex::new(tile),
+                count,
+            })
+        };
+        assert_eq!(load(0, 0), (0xF000_0000, 0));
+        assert_eq!(load(7, 0), (0xF000_0000, 0x0700_0000));
+        assert_eq!(load(0, 15), (0xF000_0000, 15 << 14));
+        assert_eq!(load(0, 255), (0xF000_0000, 255 << 14));
+        assert_eq!(load(0, 1023), (0xF000_0000, 1023 << 14));
+        // Ten bits.
+        assert_eq!(load(0, 1024), (0xF000_0000, 0));
+    }
+
+    #[test]
+    fn the_environment_and_the_blend_colour_have_a_byte_per_field() {
+        let color = Rgba8::new(0x11, 0x22, 0x33, 0x44);
+        assert_eq!(
+            words(Command::SetEnvColor(color)),
+            (0xFB00_0000, 0x1122_3344)
+        );
+        assert_eq!(
+            words(Command::SetBlendColor(color)),
+            (0xF900_0000, 0x1122_3344)
+        );
+        for (r, g, b, a, word) in [
+            (0xFF, 0, 0, 0, 0xFF00_0000),
+            (0, 0xFF, 0, 0, 0x00FF_0000),
+            (0, 0, 0xFF, 0, 0x0000_FF00),
+            (0, 0, 0, 0xFF, 0x0000_00FF),
+        ] {
+            let color = Rgba8::new(r, g, b, a);
+            assert_eq!(words(Command::SetEnvColor(color)), (0xFB00_0000, word));
+            assert_eq!(words(Command::SetBlendColor(color)), (0xF900_0000, word));
+        }
+    }
+
+    #[test]
+    fn the_alpha_compare_is_a_field_of_the_low_other_mode_word() {
+        let mode = |mode| words(Command::SetAlphaCompare(mode));
+        assert_eq!(mode(AlphaCompare::None), (0xE2001E01, 0));
+        assert_eq!(mode(AlphaCompare::Threshold), (0xE2001E01, 1));
+        assert_eq!(mode(AlphaCompare::Dither), (0xE2001E01, 3));
+    }
+
+    #[test]
+    fn the_colour_dither_is_a_field_of_the_high_other_mode_word() {
+        let mode = |mode| words(Command::SetColorDither(mode));
+        assert_eq!(mode(ColorDither::MagicSquare), (0xE300_1801, 0));
+        assert_eq!(mode(ColorDither::Bayer), (0xE300_1801, 0x40));
+        assert_eq!(mode(ColorDither::Noise), (0xE300_1801, 0x80));
+        assert_eq!(mode(ColorDither::Disabled), (0xE300_1801, 0xC0));
     }
 }

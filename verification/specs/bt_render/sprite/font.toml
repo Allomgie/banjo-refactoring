@@ -1,0 +1,178 @@
+# Harness specification for bt_render::sprite::font (docs/VERIFICATION.md §4):
+# the font part of core2/1EAC810.c, the 8 functions the mapping gives to
+# bt_render::sprite (func_800D34A0 to func_800D3724). The cube culling of the
+# same TU is another module.
+#
+# State.
+# - D_8011B560, the four font descriptors (8 bytes each): the asset id of the
+#   glyph sheet (s16, any), the default glyph width (u8, any), a byte the
+#   functions never touch (random, must stay), and the loaded sheet. Here
+#   every sheet is loaded: the pointer refers to an object of 0x800 random
+#   bytes, so the functions that load a sheet on first use do not call
+#   func_800D674C (font_unloaded.toml has the fonts without a sheet).
+#   The sheet is 0x800 bytes because encoding 2 has glyphs up to 0xFC, whose
+#   entry (0xC + 8 * glyph) has its width byte at 0x7EE.
+# - D_8011B580, the own character set, a string of 52 bytes with the zero at
+#   the end. The game's holds 51 printable characters; the case draws bytes
+#   from 32 to 100 (so that many of the 128 characters are in it) with a zero
+#   now and then (special value), which ends the string early (R-7.3: the
+#   function only compares characters with the string's).
+# - D_8012B370, the glyph map of the own character set (128 s8). The game's
+#   holds -1 or an index below 51; the case draws -1 to 60.
+#
+# Callees (R-7.4). func_800D3524, which loads a sheet on first use, calls
+# func_800D674C of the asset cache (bt_assets::cache, a stub here: its state is
+# the cache's and one call asks for one id): it returns an object of 0x800
+# bytes, or NULL where the cache cannot load. func_800D3724 asks the cache
+# whether the sheet is still held (func_800D6C34, a stub, the port gets a flag:
+# the entries run with 0 and with 1). func_800D36C4 runs func_800D35D0,
+# func_800D3524, func_800D3574 and the glyph accessor func_800B0D6C of
+# core2/1E8A640.c (ported in bt_assets::texture) for real. func_800D34A0 asks
+# func_800E7188 (strlen, replaced by the standard library) for the length of the
+# character set.
+#
+# Fonts are 0 to 3, characters are bytes (the callers pass the font set by
+# func_800B8C98 and func_800B7B38, constants, and bytes of strings). A font
+# outside the table and a negative character index memory that is not the
+# font's: the port panics there, which the specification leaves out [A].
+
+module = "bt_render::sprite::font"
+tu = "core2/1EAC810.c"
+# Confirmed `snapshot` for this part (R-6.5): the skeleton's `command_list`
+# comes from the TU's cube drawing; the font functions write no display list,
+# they read and write the globals above.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "FontSheet"
+size = 0x800
+
+[[layout]]
+name = "FontEntry"
+size = 8
+fields = [
+  { offset = 0, type = "i16", name = "asset_id" },
+  { offset = 2, type = "u8", name = "default_width" },
+  { offset = 4, type = "ptr", name = "texture", points_to = "FontSheet" },
+]
+
+[[layout]]
+name = "Charset"
+size = 52
+fields = [
+  { offset = 0, type = "u8[51]", name = "characters", range = [32.0, 100.0], special = [0, 48, 65, 90] },
+  { offset = 51, type = "u8", name = "terminator", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "GlyphMap"
+size = 128
+fields = [
+  { offset = 0, type = "i8[128]", name = "glyph", range = [-1.0, 60.0], special = [-1, 0, 50, 127, -128] },
+]
+
+[[state]]
+name = "fonts"
+global = "D_8011B560"
+layout = "FontEntry"
+count = 4
+
+[[state]]
+name = "charset"
+global = "D_8011B580"
+layout = "Charset"
+
+[[state]]
+name = "glyph_map"
+global = "D_8012B370"
+layout = "GlyphMap"
+
+[[function]]
+original = "func_800D34A0"
+rust = "FontTable::build_glyph_map"
+allow = ["func_800E7188"]
+notes = "Builds the map from the character set: the position of each character's first occurrence, else -1. The string ends at the first zero."
+
+[[function]]
+original = "func_800D3524"
+rust = "FontTable::texture"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "u8[2048]" },
+]
+notes = "Every sheet is loaded: the sheet's pointer is returned and the cache is not asked."
+
+[[function]]
+original = "func_800D3574"
+rust = "FontTable::scaled_default_width"
+returns = "i32"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "The default width times 0.8, truncated: at most 204."
+
+[[function]]
+original = "func_800D35BC"
+rust = "FontTable::default_width"
+returns = "u8"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+[[function]]
+original = "func_800D35D0"
+rust = "FontTable::glyph_index"
+returns = "i32"
+inputs = [
+  { name = "encoding", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 4, -1, 5, 100, -100, 2147483647, -2147483648] },
+  { name = "ch", type = "i32", range = [0.0, 255.0], special = [0, 1, 0x20, 0x21, 0x2F, 0x30, 0x3A, 0x3B, 0x40, 0x41, 0x5A, 0x5B, 0x60, 0x61, 0x7A, 0x7B, 0x7F, 0x80, 0xFC, 0xFD, 0xFE, 0xFF] },
+]
+notes = "Callers pass the font number as the encoding and a byte as the character. The own character set is read through the glyph map, whose entries are -1 to 60 here."
+
+[[function]]
+original = "func_800D36A8"
+rust = "FontTable::drop_textures"
+notes = "Zeroes the four sheet pointers."
+
+[[function]]
+original = "func_800D36C4"
+rust = "FontTable::glyph_width"
+returns = "i32"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "ch", type = "i32", range = [0.0, 255.0], special = [0, 1, 0x20, 0x21, 0x30, 0x3A, 0x3B, 0x41, 0x61, 0x7A, 0x7B, 0x7F, 0x80, 0xFC, 0xFD, 0xFF] },
+]
+allow = ["func_800B0D6C"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "u8[2048]" },
+]
+notes = "The decomp declares one parameter and calls func_800D35D0 without arguments: the font stays in $a0 and the character in $a1, which is how the three callers pass them (D). The width byte of the glyph's entry, or the scaled default width for a character without a glyph."
+
+[[function]]
+original = "func_800D3724"
+rust = "FontTable::is_loaded"
+returns = "i32"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 0 },
+]
+notes = "The sheet is loaded: the cache is asked, and says no."
+
+[[function]]
+original = "func_800D3724"
+rust = "FontTable::is_loaded"
+returns = "i32"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 1 },
+]
+notes = "The sheet is loaded: the cache is asked, and says yes."

@@ -1,0 +1,389 @@
+# Harness specification for bt_render::sprite::bitmap_font (docs/VERIFICATION.md
+# §4): the two functions of core2/1E91790.c that load the gradient texture of the
+# text, func_800B7F14 (begin) and func_800B7EA0. The state is that of
+# bitmap_font.toml (see there), with a gradient id of 1 to 8 in the style (the
+# game's gradients are the sprites 0xC25 and up).
+#
+# Stubs (R-7.4). func_800D674C is the asset cache's get: it returns an object of
+# the layout Sprite (0x300 bytes, as in frame_texture.toml; the frame 0's entry
+# is the only one of the frame directory that the function reads), whose address
+# is written into the commands as "object k at offset o". func_800D6C34 asks the
+# cache whether the font's sheet is still held (the font is loaded here); the two
+# entries of func_800B7F14 with a font run it with 0 and 1.
+#
+# Callees that run for real: func_800AF614 of core2/1E88E90.c and its accessors,
+# the font functions of core2/1EAC810.c.
+
+module = "bt_render::sprite::bitmap_font"
+tu = "core2/1E91790.c"
+verification = "command_list"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "FontSheet"
+size = 0x400
+fields = [
+  { offset = 0x02, type = "i16", name = "format_flags", range = [512.0, 512.0], special = [0x800, 0x100, 0x40, 0x20, 0, 4, 0x400] },
+  { offset = 0x08, type = "i32", name = "data_base", range = [0.0, 512.0] },
+  { offset = 0xc, type = "u8", name = "glyph0.source_width", range = [1.0, 40.0] },
+  { offset = 0xd, type = "u8", name = "glyph0.source_height", range = [1.0, 40.0] },
+  { offset = 0xe, type = "u8", name = "glyph0.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xf, type = "u8", name = "glyph0.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x10, type = "i32", name = "glyph0.image_offset", range = [0.0, 256.0] },
+  { offset = 0x14, type = "u8", name = "glyph1.source_width", range = [1.0, 40.0] },
+  { offset = 0x15, type = "u8", name = "glyph1.source_height", range = [1.0, 40.0] },
+  { offset = 0x16, type = "u8", name = "glyph1.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x17, type = "u8", name = "glyph1.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x18, type = "i32", name = "glyph1.image_offset", range = [0.0, 256.0] },
+  { offset = 0x1c, type = "u8", name = "glyph2.source_width", range = [1.0, 40.0] },
+  { offset = 0x1d, type = "u8", name = "glyph2.source_height", range = [1.0, 40.0] },
+  { offset = 0x1e, type = "u8", name = "glyph2.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x1f, type = "u8", name = "glyph2.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x20, type = "i32", name = "glyph2.image_offset", range = [0.0, 256.0] },
+  { offset = 0x24, type = "u8", name = "glyph3.source_width", range = [1.0, 40.0] },
+  { offset = 0x25, type = "u8", name = "glyph3.source_height", range = [1.0, 40.0] },
+  { offset = 0x26, type = "u8", name = "glyph3.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x27, type = "u8", name = "glyph3.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x28, type = "i32", name = "glyph3.image_offset", range = [0.0, 256.0] },
+  { offset = 0x2c, type = "u8", name = "glyph4.source_width", range = [1.0, 40.0] },
+  { offset = 0x2d, type = "u8", name = "glyph4.source_height", range = [1.0, 40.0] },
+  { offset = 0x2e, type = "u8", name = "glyph4.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x2f, type = "u8", name = "glyph4.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x30, type = "i32", name = "glyph4.image_offset", range = [0.0, 256.0] },
+  { offset = 0x34, type = "u8", name = "glyph5.source_width", range = [1.0, 40.0] },
+  { offset = 0x35, type = "u8", name = "glyph5.source_height", range = [1.0, 40.0] },
+  { offset = 0x36, type = "u8", name = "glyph5.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x37, type = "u8", name = "glyph5.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x38, type = "i32", name = "glyph5.image_offset", range = [0.0, 256.0] },
+  { offset = 0x3c, type = "u8", name = "glyph6.source_width", range = [1.0, 40.0] },
+  { offset = 0x3d, type = "u8", name = "glyph6.source_height", range = [1.0, 40.0] },
+  { offset = 0x3e, type = "u8", name = "glyph6.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x3f, type = "u8", name = "glyph6.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x40, type = "i32", name = "glyph6.image_offset", range = [0.0, 256.0] },
+  { offset = 0x44, type = "u8", name = "glyph7.source_width", range = [1.0, 40.0] },
+  { offset = 0x45, type = "u8", name = "glyph7.source_height", range = [1.0, 40.0] },
+  { offset = 0x46, type = "u8", name = "glyph7.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x47, type = "u8", name = "glyph7.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x48, type = "i32", name = "glyph7.image_offset", range = [0.0, 256.0] },
+  { offset = 0x4c, type = "u8", name = "glyph8.source_width", range = [1.0, 40.0] },
+  { offset = 0x4d, type = "u8", name = "glyph8.source_height", range = [1.0, 40.0] },
+  { offset = 0x4e, type = "u8", name = "glyph8.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x4f, type = "u8", name = "glyph8.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x50, type = "i32", name = "glyph8.image_offset", range = [0.0, 256.0] },
+  { offset = 0x54, type = "u8", name = "glyph9.source_width", range = [1.0, 40.0] },
+  { offset = 0x55, type = "u8", name = "glyph9.source_height", range = [1.0, 40.0] },
+  { offset = 0x56, type = "u8", name = "glyph9.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x57, type = "u8", name = "glyph9.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x58, type = "i32", name = "glyph9.image_offset", range = [0.0, 256.0] },
+  { offset = 0x5c, type = "u8", name = "glyph10.source_width", range = [1.0, 40.0] },
+  { offset = 0x5d, type = "u8", name = "glyph10.source_height", range = [1.0, 40.0] },
+  { offset = 0x5e, type = "u8", name = "glyph10.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x5f, type = "u8", name = "glyph10.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x60, type = "i32", name = "glyph10.image_offset", range = [0.0, 256.0] },
+  { offset = 0x64, type = "u8", name = "glyph11.source_width", range = [1.0, 40.0] },
+  { offset = 0x65, type = "u8", name = "glyph11.source_height", range = [1.0, 40.0] },
+  { offset = 0x66, type = "u8", name = "glyph11.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x67, type = "u8", name = "glyph11.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x68, type = "i32", name = "glyph11.image_offset", range = [0.0, 256.0] },
+  { offset = 0x6c, type = "u8", name = "glyph12.source_width", range = [1.0, 40.0] },
+  { offset = 0x6d, type = "u8", name = "glyph12.source_height", range = [1.0, 40.0] },
+  { offset = 0x6e, type = "u8", name = "glyph12.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x6f, type = "u8", name = "glyph12.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x70, type = "i32", name = "glyph12.image_offset", range = [0.0, 256.0] },
+  { offset = 0x74, type = "u8", name = "glyph13.source_width", range = [1.0, 40.0] },
+  { offset = 0x75, type = "u8", name = "glyph13.source_height", range = [1.0, 40.0] },
+  { offset = 0x76, type = "u8", name = "glyph13.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x77, type = "u8", name = "glyph13.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x78, type = "i32", name = "glyph13.image_offset", range = [0.0, 256.0] },
+  { offset = 0x7c, type = "u8", name = "glyph14.source_width", range = [1.0, 40.0] },
+  { offset = 0x7d, type = "u8", name = "glyph14.source_height", range = [1.0, 40.0] },
+  { offset = 0x7e, type = "u8", name = "glyph14.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x7f, type = "u8", name = "glyph14.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x80, type = "i32", name = "glyph14.image_offset", range = [0.0, 256.0] },
+  { offset = 0x84, type = "u8", name = "glyph15.source_width", range = [1.0, 40.0] },
+  { offset = 0x85, type = "u8", name = "glyph15.source_height", range = [1.0, 40.0] },
+  { offset = 0x86, type = "u8", name = "glyph15.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x87, type = "u8", name = "glyph15.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x88, type = "i32", name = "glyph15.image_offset", range = [0.0, 256.0] },
+  { offset = 0x8c, type = "u8", name = "glyph16.source_width", range = [1.0, 40.0] },
+  { offset = 0x8d, type = "u8", name = "glyph16.source_height", range = [1.0, 40.0] },
+  { offset = 0x8e, type = "u8", name = "glyph16.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x8f, type = "u8", name = "glyph16.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x90, type = "i32", name = "glyph16.image_offset", range = [0.0, 256.0] },
+  { offset = 0x94, type = "u8", name = "glyph17.source_width", range = [1.0, 40.0] },
+  { offset = 0x95, type = "u8", name = "glyph17.source_height", range = [1.0, 40.0] },
+  { offset = 0x96, type = "u8", name = "glyph17.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x97, type = "u8", name = "glyph17.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x98, type = "i32", name = "glyph17.image_offset", range = [0.0, 256.0] },
+  { offset = 0x9c, type = "u8", name = "glyph18.source_width", range = [1.0, 40.0] },
+  { offset = 0x9d, type = "u8", name = "glyph18.source_height", range = [1.0, 40.0] },
+  { offset = 0x9e, type = "u8", name = "glyph18.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x9f, type = "u8", name = "glyph18.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xa0, type = "i32", name = "glyph18.image_offset", range = [0.0, 256.0] },
+  { offset = 0xa4, type = "u8", name = "glyph19.source_width", range = [1.0, 40.0] },
+  { offset = 0xa5, type = "u8", name = "glyph19.source_height", range = [1.0, 40.0] },
+  { offset = 0xa6, type = "u8", name = "glyph19.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xa7, type = "u8", name = "glyph19.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xa8, type = "i32", name = "glyph19.image_offset", range = [0.0, 256.0] },
+  { offset = 0xac, type = "u8", name = "glyph20.source_width", range = [1.0, 40.0] },
+  { offset = 0xad, type = "u8", name = "glyph20.source_height", range = [1.0, 40.0] },
+  { offset = 0xae, type = "u8", name = "glyph20.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xaf, type = "u8", name = "glyph20.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xb0, type = "i32", name = "glyph20.image_offset", range = [0.0, 256.0] },
+  { offset = 0xb4, type = "u8", name = "glyph21.source_width", range = [1.0, 40.0] },
+  { offset = 0xb5, type = "u8", name = "glyph21.source_height", range = [1.0, 40.0] },
+  { offset = 0xb6, type = "u8", name = "glyph21.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xb7, type = "u8", name = "glyph21.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xb8, type = "i32", name = "glyph21.image_offset", range = [0.0, 256.0] },
+  { offset = 0xbc, type = "u8", name = "glyph22.source_width", range = [1.0, 40.0] },
+  { offset = 0xbd, type = "u8", name = "glyph22.source_height", range = [1.0, 40.0] },
+  { offset = 0xbe, type = "u8", name = "glyph22.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xbf, type = "u8", name = "glyph22.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xc0, type = "i32", name = "glyph22.image_offset", range = [0.0, 256.0] },
+  { offset = 0xc4, type = "u8", name = "glyph23.source_width", range = [1.0, 40.0] },
+  { offset = 0xc5, type = "u8", name = "glyph23.source_height", range = [1.0, 40.0] },
+  { offset = 0xc6, type = "u8", name = "glyph23.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xc7, type = "u8", name = "glyph23.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xc8, type = "i32", name = "glyph23.image_offset", range = [0.0, 256.0] },
+  { offset = 0xcc, type = "u8", name = "glyph24.source_width", range = [1.0, 40.0] },
+  { offset = 0xcd, type = "u8", name = "glyph24.source_height", range = [1.0, 40.0] },
+  { offset = 0xce, type = "u8", name = "glyph24.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xcf, type = "u8", name = "glyph24.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xd0, type = "i32", name = "glyph24.image_offset", range = [0.0, 256.0] },
+  { offset = 0xd4, type = "u8", name = "glyph25.source_width", range = [1.0, 40.0] },
+  { offset = 0xd5, type = "u8", name = "glyph25.source_height", range = [1.0, 40.0] },
+  { offset = 0xd6, type = "u8", name = "glyph25.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xd7, type = "u8", name = "glyph25.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xd8, type = "i32", name = "glyph25.image_offset", range = [0.0, 256.0] },
+  { offset = 0xdc, type = "u8", name = "glyph26.source_width", range = [1.0, 40.0] },
+  { offset = 0xdd, type = "u8", name = "glyph26.source_height", range = [1.0, 40.0] },
+  { offset = 0xde, type = "u8", name = "glyph26.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xdf, type = "u8", name = "glyph26.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xe0, type = "i32", name = "glyph26.image_offset", range = [0.0, 256.0] },
+  { offset = 0xe4, type = "u8", name = "glyph27.source_width", range = [1.0, 40.0] },
+  { offset = 0xe5, type = "u8", name = "glyph27.source_height", range = [1.0, 40.0] },
+  { offset = 0xe6, type = "u8", name = "glyph27.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xe7, type = "u8", name = "glyph27.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xe8, type = "i32", name = "glyph27.image_offset", range = [0.0, 256.0] },
+  { offset = 0xec, type = "u8", name = "glyph28.source_width", range = [1.0, 40.0] },
+  { offset = 0xed, type = "u8", name = "glyph28.source_height", range = [1.0, 40.0] },
+  { offset = 0xee, type = "u8", name = "glyph28.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xef, type = "u8", name = "glyph28.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xf0, type = "i32", name = "glyph28.image_offset", range = [0.0, 256.0] },
+  { offset = 0xf4, type = "u8", name = "glyph29.source_width", range = [1.0, 40.0] },
+  { offset = 0xf5, type = "u8", name = "glyph29.source_height", range = [1.0, 40.0] },
+  { offset = 0xf6, type = "u8", name = "glyph29.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xf7, type = "u8", name = "glyph29.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xf8, type = "i32", name = "glyph29.image_offset", range = [0.0, 256.0] },
+  { offset = 0xfc, type = "u8", name = "glyph30.source_width", range = [1.0, 40.0] },
+  { offset = 0xfd, type = "u8", name = "glyph30.source_height", range = [1.0, 40.0] },
+  { offset = 0xfe, type = "u8", name = "glyph30.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xff, type = "u8", name = "glyph30.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x100, type = "i32", name = "glyph30.image_offset", range = [0.0, 256.0] },
+  { offset = 0x104, type = "u8", name = "glyph31.source_width", range = [1.0, 40.0] },
+  { offset = 0x105, type = "u8", name = "glyph31.source_height", range = [1.0, 40.0] },
+  { offset = 0x106, type = "u8", name = "glyph31.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x107, type = "u8", name = "glyph31.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x108, type = "i32", name = "glyph31.image_offset", range = [0.0, 256.0] },
+  { offset = 0x10c, type = "u8", name = "glyph32.source_width", range = [1.0, 40.0] },
+  { offset = 0x10d, type = "u8", name = "glyph32.source_height", range = [1.0, 40.0] },
+  { offset = 0x10e, type = "u8", name = "glyph32.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x10f, type = "u8", name = "glyph32.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x110, type = "i32", name = "glyph32.image_offset", range = [0.0, 256.0] },
+  { offset = 0x114, type = "u8", name = "glyph33.source_width", range = [1.0, 40.0] },
+  { offset = 0x115, type = "u8", name = "glyph33.source_height", range = [1.0, 40.0] },
+  { offset = 0x116, type = "u8", name = "glyph33.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x117, type = "u8", name = "glyph33.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x118, type = "i32", name = "glyph33.image_offset", range = [0.0, 256.0] },
+  { offset = 0x11c, type = "u8", name = "glyph34.source_width", range = [1.0, 40.0] },
+  { offset = 0x11d, type = "u8", name = "glyph34.source_height", range = [1.0, 40.0] },
+  { offset = 0x11e, type = "u8", name = "glyph34.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x11f, type = "u8", name = "glyph34.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x120, type = "i32", name = "glyph34.image_offset", range = [0.0, 256.0] },
+  { offset = 0x124, type = "u8", name = "glyph35.source_width", range = [1.0, 40.0] },
+  { offset = 0x125, type = "u8", name = "glyph35.source_height", range = [1.0, 40.0] },
+  { offset = 0x126, type = "u8", name = "glyph35.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x127, type = "u8", name = "glyph35.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x128, type = "i32", name = "glyph35.image_offset", range = [0.0, 256.0] },
+  { offset = 0x12c, type = "u8", name = "glyph36.source_width", range = [1.0, 40.0] },
+  { offset = 0x12d, type = "u8", name = "glyph36.source_height", range = [1.0, 40.0] },
+  { offset = 0x12e, type = "u8", name = "glyph36.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x12f, type = "u8", name = "glyph36.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x130, type = "i32", name = "glyph36.image_offset", range = [0.0, 256.0] },
+  { offset = 0x134, type = "u8", name = "glyph37.source_width", range = [1.0, 40.0] },
+  { offset = 0x135, type = "u8", name = "glyph37.source_height", range = [1.0, 40.0] },
+  { offset = 0x136, type = "u8", name = "glyph37.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x137, type = "u8", name = "glyph37.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x138, type = "i32", name = "glyph37.image_offset", range = [0.0, 256.0] },
+  { offset = 0x13c, type = "u8", name = "glyph38.source_width", range = [1.0, 40.0] },
+  { offset = 0x13d, type = "u8", name = "glyph38.source_height", range = [1.0, 40.0] },
+  { offset = 0x13e, type = "u8", name = "glyph38.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x13f, type = "u8", name = "glyph38.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x140, type = "i32", name = "glyph38.image_offset", range = [0.0, 256.0] },
+  { offset = 0x144, type = "u8", name = "glyph39.source_width", range = [1.0, 40.0] },
+  { offset = 0x145, type = "u8", name = "glyph39.source_height", range = [1.0, 40.0] },
+  { offset = 0x146, type = "u8", name = "glyph39.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x147, type = "u8", name = "glyph39.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x148, type = "i32", name = "glyph39.image_offset", range = [0.0, 256.0] },
+  { offset = 0x14c, type = "u8", name = "glyph40.source_width", range = [1.0, 40.0] },
+  { offset = 0x14d, type = "u8", name = "glyph40.source_height", range = [1.0, 40.0] },
+  { offset = 0x14e, type = "u8", name = "glyph40.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x14f, type = "u8", name = "glyph40.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x150, type = "i32", name = "glyph40.image_offset", range = [0.0, 256.0] },
+  { offset = 0x154, type = "u8", name = "glyph41.source_width", range = [1.0, 40.0] },
+  { offset = 0x155, type = "u8", name = "glyph41.source_height", range = [1.0, 40.0] },
+  { offset = 0x156, type = "u8", name = "glyph41.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x157, type = "u8", name = "glyph41.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x158, type = "i32", name = "glyph41.image_offset", range = [0.0, 256.0] },
+  { offset = 0x15c, type = "u8", name = "glyph42.source_width", range = [1.0, 40.0] },
+  { offset = 0x15d, type = "u8", name = "glyph42.source_height", range = [1.0, 40.0] },
+  { offset = 0x15e, type = "u8", name = "glyph42.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x15f, type = "u8", name = "glyph42.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x160, type = "i32", name = "glyph42.image_offset", range = [0.0, 256.0] },
+  { offset = 0x164, type = "u8", name = "glyph43.source_width", range = [1.0, 40.0] },
+  { offset = 0x165, type = "u8", name = "glyph43.source_height", range = [1.0, 40.0] },
+  { offset = 0x166, type = "u8", name = "glyph43.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x167, type = "u8", name = "glyph43.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x168, type = "i32", name = "glyph43.image_offset", range = [0.0, 256.0] },
+  { offset = 0x16c, type = "u8", name = "glyph44.source_width", range = [1.0, 40.0] },
+  { offset = 0x16d, type = "u8", name = "glyph44.source_height", range = [1.0, 40.0] },
+  { offset = 0x16e, type = "u8", name = "glyph44.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x16f, type = "u8", name = "glyph44.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x170, type = "i32", name = "glyph44.image_offset", range = [0.0, 256.0] },
+  { offset = 0x174, type = "u8", name = "glyph45.source_width", range = [1.0, 40.0] },
+  { offset = 0x175, type = "u8", name = "glyph45.source_height", range = [1.0, 40.0] },
+  { offset = 0x176, type = "u8", name = "glyph45.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x177, type = "u8", name = "glyph45.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x178, type = "i32", name = "glyph45.image_offset", range = [0.0, 256.0] },
+  { offset = 0x17c, type = "u8", name = "glyph46.source_width", range = [1.0, 40.0] },
+  { offset = 0x17d, type = "u8", name = "glyph46.source_height", range = [1.0, 40.0] },
+  { offset = 0x17e, type = "u8", name = "glyph46.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x17f, type = "u8", name = "glyph46.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x180, type = "i32", name = "glyph46.image_offset", range = [0.0, 256.0] },
+  { offset = 0x184, type = "u8", name = "glyph47.source_width", range = [1.0, 40.0] },
+  { offset = 0x185, type = "u8", name = "glyph47.source_height", range = [1.0, 40.0] },
+  { offset = 0x186, type = "u8", name = "glyph47.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x187, type = "u8", name = "glyph47.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x188, type = "i32", name = "glyph47.image_offset", range = [0.0, 256.0] },
+  { offset = 0x18c, type = "u8", name = "glyph48.source_width", range = [1.0, 40.0] },
+  { offset = 0x18d, type = "u8", name = "glyph48.source_height", range = [1.0, 40.0] },
+  { offset = 0x18e, type = "u8", name = "glyph48.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x18f, type = "u8", name = "glyph48.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x190, type = "i32", name = "glyph48.image_offset", range = [0.0, 256.0] },
+]
+[[layout]]
+name = "TextStyle"
+size = 0x18
+fields = [
+  { offset = 0x00, type = "u8", name = "red" },
+  { offset = 0x01, type = "u8", name = "green" },
+  { offset = 0x02, type = "u8", name = "blue" },
+  { offset = 0x03, type = "u8", name = "alpha" },
+  { offset = 0x04, type = "u8", name = "shakiness", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x05, type = "u8", name = "drawing", range = [0.0, 1.0], special = [0, 1, 255] },
+  { offset = 0x06, type = "u8", name = "font", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x07, type = "u8", name = "proportional", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x08, type = "u8", name = "first_glyph_placed", range = [0.0, 1.0], special = [0, 1, 255] },
+  { offset = 0x09, type = "u8", name = "gradient", range = [1.0, 8.0], special = [1, 2, 8] },
+  { offset = 0x0A, type = "u8", name = "gradient_width" },
+  { offset = 0x0B, type = "u8", name = "gradient_height" },
+  { offset = 0x0C, type = "u8", name = "font_ready", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x10, type = "i32", name = "glyph_format" },
+  { offset = 0x14, type = "f32", name = "scale", range = [0.25, 4.0], special = [1.0, 0.5, 2.0, 0.75, 3.0, 4.0, 0.25] },
+]
+
+[[layout]]
+name = "FontEntry"
+size = 8
+fields = [
+  { offset = 0, type = "i16", name = "asset_id", range = [3104.0, 3107.0] },
+  { offset = 2, type = "u8", name = "default_width" },
+  { offset = 4, type = "ptr", name = "texture", points_to = "FontSheet" },
+]
+
+[[layout]]
+name = "GlyphMap"
+size = 128
+fields = [
+  { offset = 0, type = "i8[128]", name = "glyph", range = [-1.0, 48.0], special = [-1, 0, 20, 48] },
+]
+
+[[layout]]
+name = "Text"
+size = 16
+fields = [
+  { offset = 0, type = "u8[15]", name = "bytes", range = [33.0, 48.0], special = [0, 0, 0, 0x21, 0x30, 0x20] },
+  { offset = 15, type = "u8", name = "terminator", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Sprite"
+size = 0x300
+fields = [
+  { offset = 0x02, type = "i16", name = "format_flags", range = [0.0, 0.0], special = [0x800, 0x400, 0x200, 4, 0x100, 0x40, 1, 0x80, 0x20] },
+  { offset = 0x08, type = "i16", name = "width", range = [1.0, 64.0], special = [8, 16, 32, 64] },
+  { offset = 0x0A, type = "i16", name = "height", range = [1.0, 64.0], special = [8, 16, 32, 64] },
+  { offset = 0x12, type = "i16", name = "image_base", range = [0.0, 256.0] },
+  { offset = 0x22, type = "i16", name = "frame0.palette_offset", range = [0.0, 64.0] },
+  { offset = 0x24, type = "i32", name = "frame0.image_offset", range = [0.0, 256.0] },
+]
+
+[[state]]
+name = "style"
+global = "D_801282C0"
+layout = "TextStyle"
+
+[[state]]
+name = "fonts"
+global = "D_8011B560"
+layout = "FontEntry"
+count = 4
+
+[[state]]
+name = "glyph_map"
+global = "D_8012B370"
+layout = "GlyphMap"
+
+[[state]]
+name = "rng_seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[function]]
+original = "func_800B7EA0"
+rust = "TextStyle::load_gradient_texture"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x100 },
+  { name = "asset_id", type = "i32", range = [3109.0, 3116.0], special = [3109, 3110, 3111, 3112] },
+]
+allow = ["func_800D35D0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D36C4", "func_800D3724", "func_800B0D58", "func_800B0D60", "func_800B0D6C", "func_800E7188", "func_800AF614", "func_800AF5D8", "func_800AF5FC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Sprite*" },
+]
+notes = "Loads the sprite as the gradient: frame 0 to word 0x100, render tile 1, clamped; the frame size goes into the style."
+[[function]]
+original = "func_800B7F14"
+rust = "TextStyle::begin"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x200 },
+]
+allow = ["func_800D35D0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D36C4", "func_800D3724", "func_800B0D58", "func_800B0D60", "func_800B0D6C", "func_800E7188", "func_800AF614", "func_800AF5D8", "func_800AF5FC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Sprite*" },
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 0 },
+]
+notes = "The set-up commands with the gradient: The font reports that it is not held."
+[[function]]
+original = "func_800B7F14"
+rust = "TextStyle::begin"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x200 },
+]
+allow = ["func_800D35D0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D36C4", "func_800D3724", "func_800B0D58", "func_800B0D60", "func_800B0D6C", "func_800E7188", "func_800AF614", "func_800AF5D8", "func_800AF5FC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Sprite*" },
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 1 },
+]
+notes = "The set-up commands with the gradient: The font reports that it is held."

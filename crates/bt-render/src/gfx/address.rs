@@ -39,7 +39,24 @@ pub enum Address {
         /// The slot, 0 to 31.
         slot: u8,
     },
+    /// A place inside an asset the cache holds (a sprite's pixels and
+    /// display lists, a font's glyph sheet): the original points into the
+    /// asset's block in the heap.
+    Asset {
+        /// The asset.
+        asset: AssetId,
+        /// The offset from the start of the asset in bytes. The original
+        /// adds signed offsets from the asset's header to its address, so
+        /// the sum may lie before the asset (it wraps like the address).
+        offset: i32,
+    },
 }
+
+/// The platform's name for a loaded asset, in the original the asset's id
+/// in the table of the ROM (`bt_rom::tables`): a command that points into an
+/// asset names it, and the platform finds the asset's block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AssetId(pub u32);
 
 /// The buffers the game fills every frame (the three arenas that
 /// `func_8001A4B8` of `core1/1E31B40.c` hands out).
@@ -115,6 +132,25 @@ pub enum StaticData {
     /// The list for a translucent model draw in render mode 3.
     #[doc(alias = "D_80121F30")]
     ModelTranslucentModes3,
+    /// The list that sets the RDP and the RSP up for a batch of sprite
+    /// draws (`core2/1EBB4F0.c`).
+    #[doc(alias = "D_801231B0")]
+    SpriteSetup,
+    /// The list that sets the RSP and the RDP up for drawing text
+    /// (`core2/1E91790.c`).
+    #[doc(alias = "D_8011A630")]
+    TextSetup,
+    /// The list that puts the RSP and the RDP back after text
+    /// (`core2/1E91790.c`).
+    #[doc(alias = "D_8011A668")]
+    TextEnd,
+    /// The strip of the gradient texture that the text printer fills with
+    /// rows of increasing intensity (`core2/1E8F430.c`). Unlike the other
+    /// names this is a buffer of the build's bss, not initialised data: its
+    /// contents are the printer's state (`TextGradient::rows`), not ROM
+    /// content.
+    #[doc(alias = "D_801281B0")]
+    TextGradientStrip,
 }
 
 /// The platform's name for an image in memory: the frame buffer, the depth

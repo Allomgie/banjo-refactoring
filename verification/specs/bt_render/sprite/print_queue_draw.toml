@@ -1,0 +1,726 @@
+# Harness specification for bt_render::sprite::print_queue (docs/VERIFICATION.md
+# §4): the character and the inline icon of core2/1E8F430.c: func_800B62CC and func_800B60C0.
+#
+# State.
+# - D_80128180, the print state (0x2C bytes, layout PrintState): NULL here, the font-ready
+#   word, the gradient rows (1 to 7), the default colour and flags (the flags 0 or 1), the
+#   default font (0 to 3), the default gradient y (-0x7FFF and others), the default scale
+#   (0.25 to 4), the mode of the control-code machine (0 to 8), the marker, the jitter and
+#   centred flags, the font (0 to 3), the fixed-spacing flag, the gradient y, the colour (bytes
+#   +0x24 to +0x27, D_801281A4) and the icon id and size.
+# - D_801281B0, the gradient strip (256 bytes, random).
+# - The fonts D_8011B560 and the glyph map D_8012B370, as in bitmap_font.toml (the sheets of
+#   the layout FontSheet; every font is loaded), and the random seed D_8012C7F0.
+# - D_8012D580, the render-state cache (layout RenderState of gfx/render_state.toml).
+#
+# The renderer's state (D_8012D470, the matrix stack, the projection state) is as in renderer.toml; the
+# icon is drawn through func_800E2E48 with the sprite func_800D674C hands out (an object of the layout
+# Sprite; icon sizes 1 to 4 give the frames 0 to 3). Stubs: func_800D674C, func_800D6C34 (the font is
+# still held: 0 or 1), the pane's aspect ratio and guOrtho / guMtxIdent.
+# Callees that run for real: the font functions, the glyph accessors, the random stream, and the
+# render-state cache of core2/1EC0F10.c (bt_render::gfx::render_state) with the colour library.
+# osWritebackDCache is a stub (libultra): the port asks through PrintEnvironment.
+
+module = "bt_render::sprite::print_queue"
+tu = "core2/1E8F430.c"
+# Confirmed `command_list` (R-6.5): the drawing functions write display lists; the setters change
+# the print state.
+verification = "command_list"
+callees = "tu"
+cases = 2500
+
+[[layout]]
+name = "FontSheet"
+size = 0x400
+fields = [
+  { offset = 0x02, type = "i16", name = "format_flags", range = [512.0, 512.0], special = [0x800, 0x100, 0x40, 0x20, 0, 4, 0x400, 1, 0x80, 5] },
+  { offset = 0x08, type = "i32", name = "data_base", range = [0.0, 512.0] },
+  { offset = 0xc, type = "u8", name = "glyph0.source_width", range = [1.0, 40.0] },
+  { offset = 0xd, type = "u8", name = "glyph0.source_height", range = [1.0, 40.0] },
+  { offset = 0xe, type = "u8", name = "glyph0.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xf, type = "u8", name = "glyph0.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x10, type = "i32", name = "glyph0.image_offset", range = [0.0, 256.0] },
+  { offset = 0x14, type = "u8", name = "glyph1.source_width", range = [1.0, 40.0] },
+  { offset = 0x15, type = "u8", name = "glyph1.source_height", range = [1.0, 40.0] },
+  { offset = 0x16, type = "u8", name = "glyph1.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x17, type = "u8", name = "glyph1.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x18, type = "i32", name = "glyph1.image_offset", range = [0.0, 256.0] },
+  { offset = 0x1c, type = "u8", name = "glyph2.source_width", range = [1.0, 40.0] },
+  { offset = 0x1d, type = "u8", name = "glyph2.source_height", range = [1.0, 40.0] },
+  { offset = 0x1e, type = "u8", name = "glyph2.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x1f, type = "u8", name = "glyph2.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x20, type = "i32", name = "glyph2.image_offset", range = [0.0, 256.0] },
+  { offset = 0x24, type = "u8", name = "glyph3.source_width", range = [1.0, 40.0] },
+  { offset = 0x25, type = "u8", name = "glyph3.source_height", range = [1.0, 40.0] },
+  { offset = 0x26, type = "u8", name = "glyph3.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x27, type = "u8", name = "glyph3.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x28, type = "i32", name = "glyph3.image_offset", range = [0.0, 256.0] },
+  { offset = 0x2c, type = "u8", name = "glyph4.source_width", range = [1.0, 40.0] },
+  { offset = 0x2d, type = "u8", name = "glyph4.source_height", range = [1.0, 40.0] },
+  { offset = 0x2e, type = "u8", name = "glyph4.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x2f, type = "u8", name = "glyph4.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x30, type = "i32", name = "glyph4.image_offset", range = [0.0, 256.0] },
+  { offset = 0x34, type = "u8", name = "glyph5.source_width", range = [1.0, 40.0] },
+  { offset = 0x35, type = "u8", name = "glyph5.source_height", range = [1.0, 40.0] },
+  { offset = 0x36, type = "u8", name = "glyph5.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x37, type = "u8", name = "glyph5.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x38, type = "i32", name = "glyph5.image_offset", range = [0.0, 256.0] },
+  { offset = 0x3c, type = "u8", name = "glyph6.source_width", range = [1.0, 40.0] },
+  { offset = 0x3d, type = "u8", name = "glyph6.source_height", range = [1.0, 40.0] },
+  { offset = 0x3e, type = "u8", name = "glyph6.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x3f, type = "u8", name = "glyph6.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x40, type = "i32", name = "glyph6.image_offset", range = [0.0, 256.0] },
+  { offset = 0x44, type = "u8", name = "glyph7.source_width", range = [1.0, 40.0] },
+  { offset = 0x45, type = "u8", name = "glyph7.source_height", range = [1.0, 40.0] },
+  { offset = 0x46, type = "u8", name = "glyph7.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x47, type = "u8", name = "glyph7.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x48, type = "i32", name = "glyph7.image_offset", range = [0.0, 256.0] },
+  { offset = 0x4c, type = "u8", name = "glyph8.source_width", range = [1.0, 40.0] },
+  { offset = 0x4d, type = "u8", name = "glyph8.source_height", range = [1.0, 40.0] },
+  { offset = 0x4e, type = "u8", name = "glyph8.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x4f, type = "u8", name = "glyph8.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x50, type = "i32", name = "glyph8.image_offset", range = [0.0, 256.0] },
+  { offset = 0x54, type = "u8", name = "glyph9.source_width", range = [1.0, 40.0] },
+  { offset = 0x55, type = "u8", name = "glyph9.source_height", range = [1.0, 40.0] },
+  { offset = 0x56, type = "u8", name = "glyph9.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x57, type = "u8", name = "glyph9.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x58, type = "i32", name = "glyph9.image_offset", range = [0.0, 256.0] },
+  { offset = 0x5c, type = "u8", name = "glyph10.source_width", range = [1.0, 40.0] },
+  { offset = 0x5d, type = "u8", name = "glyph10.source_height", range = [1.0, 40.0] },
+  { offset = 0x5e, type = "u8", name = "glyph10.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x5f, type = "u8", name = "glyph10.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x60, type = "i32", name = "glyph10.image_offset", range = [0.0, 256.0] },
+  { offset = 0x64, type = "u8", name = "glyph11.source_width", range = [1.0, 40.0] },
+  { offset = 0x65, type = "u8", name = "glyph11.source_height", range = [1.0, 40.0] },
+  { offset = 0x66, type = "u8", name = "glyph11.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x67, type = "u8", name = "glyph11.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x68, type = "i32", name = "glyph11.image_offset", range = [0.0, 256.0] },
+  { offset = 0x6c, type = "u8", name = "glyph12.source_width", range = [1.0, 40.0] },
+  { offset = 0x6d, type = "u8", name = "glyph12.source_height", range = [1.0, 40.0] },
+  { offset = 0x6e, type = "u8", name = "glyph12.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x6f, type = "u8", name = "glyph12.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x70, type = "i32", name = "glyph12.image_offset", range = [0.0, 256.0] },
+  { offset = 0x74, type = "u8", name = "glyph13.source_width", range = [1.0, 40.0] },
+  { offset = 0x75, type = "u8", name = "glyph13.source_height", range = [1.0, 40.0] },
+  { offset = 0x76, type = "u8", name = "glyph13.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x77, type = "u8", name = "glyph13.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x78, type = "i32", name = "glyph13.image_offset", range = [0.0, 256.0] },
+  { offset = 0x7c, type = "u8", name = "glyph14.source_width", range = [1.0, 40.0] },
+  { offset = 0x7d, type = "u8", name = "glyph14.source_height", range = [1.0, 40.0] },
+  { offset = 0x7e, type = "u8", name = "glyph14.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x7f, type = "u8", name = "glyph14.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x80, type = "i32", name = "glyph14.image_offset", range = [0.0, 256.0] },
+  { offset = 0x84, type = "u8", name = "glyph15.source_width", range = [1.0, 40.0] },
+  { offset = 0x85, type = "u8", name = "glyph15.source_height", range = [1.0, 40.0] },
+  { offset = 0x86, type = "u8", name = "glyph15.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x87, type = "u8", name = "glyph15.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x88, type = "i32", name = "glyph15.image_offset", range = [0.0, 256.0] },
+  { offset = 0x8c, type = "u8", name = "glyph16.source_width", range = [1.0, 40.0] },
+  { offset = 0x8d, type = "u8", name = "glyph16.source_height", range = [1.0, 40.0] },
+  { offset = 0x8e, type = "u8", name = "glyph16.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x8f, type = "u8", name = "glyph16.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x90, type = "i32", name = "glyph16.image_offset", range = [0.0, 256.0] },
+  { offset = 0x94, type = "u8", name = "glyph17.source_width", range = [1.0, 40.0] },
+  { offset = 0x95, type = "u8", name = "glyph17.source_height", range = [1.0, 40.0] },
+  { offset = 0x96, type = "u8", name = "glyph17.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x97, type = "u8", name = "glyph17.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x98, type = "i32", name = "glyph17.image_offset", range = [0.0, 256.0] },
+  { offset = 0x9c, type = "u8", name = "glyph18.source_width", range = [1.0, 40.0] },
+  { offset = 0x9d, type = "u8", name = "glyph18.source_height", range = [1.0, 40.0] },
+  { offset = 0x9e, type = "u8", name = "glyph18.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x9f, type = "u8", name = "glyph18.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xa0, type = "i32", name = "glyph18.image_offset", range = [0.0, 256.0] },
+  { offset = 0xa4, type = "u8", name = "glyph19.source_width", range = [1.0, 40.0] },
+  { offset = 0xa5, type = "u8", name = "glyph19.source_height", range = [1.0, 40.0] },
+  { offset = 0xa6, type = "u8", name = "glyph19.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xa7, type = "u8", name = "glyph19.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xa8, type = "i32", name = "glyph19.image_offset", range = [0.0, 256.0] },
+  { offset = 0xac, type = "u8", name = "glyph20.source_width", range = [1.0, 40.0] },
+  { offset = 0xad, type = "u8", name = "glyph20.source_height", range = [1.0, 40.0] },
+  { offset = 0xae, type = "u8", name = "glyph20.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xaf, type = "u8", name = "glyph20.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xb0, type = "i32", name = "glyph20.image_offset", range = [0.0, 256.0] },
+  { offset = 0xb4, type = "u8", name = "glyph21.source_width", range = [1.0, 40.0] },
+  { offset = 0xb5, type = "u8", name = "glyph21.source_height", range = [1.0, 40.0] },
+  { offset = 0xb6, type = "u8", name = "glyph21.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xb7, type = "u8", name = "glyph21.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xb8, type = "i32", name = "glyph21.image_offset", range = [0.0, 256.0] },
+  { offset = 0xbc, type = "u8", name = "glyph22.source_width", range = [1.0, 40.0] },
+  { offset = 0xbd, type = "u8", name = "glyph22.source_height", range = [1.0, 40.0] },
+  { offset = 0xbe, type = "u8", name = "glyph22.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xbf, type = "u8", name = "glyph22.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xc0, type = "i32", name = "glyph22.image_offset", range = [0.0, 256.0] },
+  { offset = 0xc4, type = "u8", name = "glyph23.source_width", range = [1.0, 40.0] },
+  { offset = 0xc5, type = "u8", name = "glyph23.source_height", range = [1.0, 40.0] },
+  { offset = 0xc6, type = "u8", name = "glyph23.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xc7, type = "u8", name = "glyph23.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xc8, type = "i32", name = "glyph23.image_offset", range = [0.0, 256.0] },
+  { offset = 0xcc, type = "u8", name = "glyph24.source_width", range = [1.0, 40.0] },
+  { offset = 0xcd, type = "u8", name = "glyph24.source_height", range = [1.0, 40.0] },
+  { offset = 0xce, type = "u8", name = "glyph24.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xcf, type = "u8", name = "glyph24.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xd0, type = "i32", name = "glyph24.image_offset", range = [0.0, 256.0] },
+  { offset = 0xd4, type = "u8", name = "glyph25.source_width", range = [1.0, 40.0] },
+  { offset = 0xd5, type = "u8", name = "glyph25.source_height", range = [1.0, 40.0] },
+  { offset = 0xd6, type = "u8", name = "glyph25.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xd7, type = "u8", name = "glyph25.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xd8, type = "i32", name = "glyph25.image_offset", range = [0.0, 256.0] },
+  { offset = 0xdc, type = "u8", name = "glyph26.source_width", range = [1.0, 40.0] },
+  { offset = 0xdd, type = "u8", name = "glyph26.source_height", range = [1.0, 40.0] },
+  { offset = 0xde, type = "u8", name = "glyph26.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xdf, type = "u8", name = "glyph26.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xe0, type = "i32", name = "glyph26.image_offset", range = [0.0, 256.0] },
+  { offset = 0xe4, type = "u8", name = "glyph27.source_width", range = [1.0, 40.0] },
+  { offset = 0xe5, type = "u8", name = "glyph27.source_height", range = [1.0, 40.0] },
+  { offset = 0xe6, type = "u8", name = "glyph27.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xe7, type = "u8", name = "glyph27.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xe8, type = "i32", name = "glyph27.image_offset", range = [0.0, 256.0] },
+  { offset = 0xec, type = "u8", name = "glyph28.source_width", range = [1.0, 40.0] },
+  { offset = 0xed, type = "u8", name = "glyph28.source_height", range = [1.0, 40.0] },
+  { offset = 0xee, type = "u8", name = "glyph28.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xef, type = "u8", name = "glyph28.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xf0, type = "i32", name = "glyph28.image_offset", range = [0.0, 256.0] },
+  { offset = 0xf4, type = "u8", name = "glyph29.source_width", range = [1.0, 40.0] },
+  { offset = 0xf5, type = "u8", name = "glyph29.source_height", range = [1.0, 40.0] },
+  { offset = 0xf6, type = "u8", name = "glyph29.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xf7, type = "u8", name = "glyph29.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0xf8, type = "i32", name = "glyph29.image_offset", range = [0.0, 256.0] },
+  { offset = 0xfc, type = "u8", name = "glyph30.source_width", range = [1.0, 40.0] },
+  { offset = 0xfd, type = "u8", name = "glyph30.source_height", range = [1.0, 40.0] },
+  { offset = 0xfe, type = "u8", name = "glyph30.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0xff, type = "u8", name = "glyph30.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x100, type = "i32", name = "glyph30.image_offset", range = [0.0, 256.0] },
+  { offset = 0x104, type = "u8", name = "glyph31.source_width", range = [1.0, 40.0] },
+  { offset = 0x105, type = "u8", name = "glyph31.source_height", range = [1.0, 40.0] },
+  { offset = 0x106, type = "u8", name = "glyph31.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x107, type = "u8", name = "glyph31.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x108, type = "i32", name = "glyph31.image_offset", range = [0.0, 256.0] },
+  { offset = 0x10c, type = "u8", name = "glyph32.source_width", range = [1.0, 40.0] },
+  { offset = 0x10d, type = "u8", name = "glyph32.source_height", range = [1.0, 40.0] },
+  { offset = 0x10e, type = "u8", name = "glyph32.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x10f, type = "u8", name = "glyph32.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x110, type = "i32", name = "glyph32.image_offset", range = [0.0, 256.0] },
+  { offset = 0x114, type = "u8", name = "glyph33.source_width", range = [1.0, 40.0] },
+  { offset = 0x115, type = "u8", name = "glyph33.source_height", range = [1.0, 40.0] },
+  { offset = 0x116, type = "u8", name = "glyph33.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x117, type = "u8", name = "glyph33.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x118, type = "i32", name = "glyph33.image_offset", range = [0.0, 256.0] },
+  { offset = 0x11c, type = "u8", name = "glyph34.source_width", range = [1.0, 40.0] },
+  { offset = 0x11d, type = "u8", name = "glyph34.source_height", range = [1.0, 40.0] },
+  { offset = 0x11e, type = "u8", name = "glyph34.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x11f, type = "u8", name = "glyph34.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x120, type = "i32", name = "glyph34.image_offset", range = [0.0, 256.0] },
+  { offset = 0x124, type = "u8", name = "glyph35.source_width", range = [1.0, 40.0] },
+  { offset = 0x125, type = "u8", name = "glyph35.source_height", range = [1.0, 40.0] },
+  { offset = 0x126, type = "u8", name = "glyph35.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x127, type = "u8", name = "glyph35.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x128, type = "i32", name = "glyph35.image_offset", range = [0.0, 256.0] },
+  { offset = 0x12c, type = "u8", name = "glyph36.source_width", range = [1.0, 40.0] },
+  { offset = 0x12d, type = "u8", name = "glyph36.source_height", range = [1.0, 40.0] },
+  { offset = 0x12e, type = "u8", name = "glyph36.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x12f, type = "u8", name = "glyph36.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x130, type = "i32", name = "glyph36.image_offset", range = [0.0, 256.0] },
+  { offset = 0x134, type = "u8", name = "glyph37.source_width", range = [1.0, 40.0] },
+  { offset = 0x135, type = "u8", name = "glyph37.source_height", range = [1.0, 40.0] },
+  { offset = 0x136, type = "u8", name = "glyph37.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x137, type = "u8", name = "glyph37.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x138, type = "i32", name = "glyph37.image_offset", range = [0.0, 256.0] },
+  { offset = 0x13c, type = "u8", name = "glyph38.source_width", range = [1.0, 40.0] },
+  { offset = 0x13d, type = "u8", name = "glyph38.source_height", range = [1.0, 40.0] },
+  { offset = 0x13e, type = "u8", name = "glyph38.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x13f, type = "u8", name = "glyph38.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x140, type = "i32", name = "glyph38.image_offset", range = [0.0, 256.0] },
+  { offset = 0x144, type = "u8", name = "glyph39.source_width", range = [1.0, 40.0] },
+  { offset = 0x145, type = "u8", name = "glyph39.source_height", range = [1.0, 40.0] },
+  { offset = 0x146, type = "u8", name = "glyph39.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x147, type = "u8", name = "glyph39.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x148, type = "i32", name = "glyph39.image_offset", range = [0.0, 256.0] },
+  { offset = 0x14c, type = "u8", name = "glyph40.source_width", range = [1.0, 40.0] },
+  { offset = 0x14d, type = "u8", name = "glyph40.source_height", range = [1.0, 40.0] },
+  { offset = 0x14e, type = "u8", name = "glyph40.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x14f, type = "u8", name = "glyph40.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x150, type = "i32", name = "glyph40.image_offset", range = [0.0, 256.0] },
+  { offset = 0x154, type = "u8", name = "glyph41.source_width", range = [1.0, 40.0] },
+  { offset = 0x155, type = "u8", name = "glyph41.source_height", range = [1.0, 40.0] },
+  { offset = 0x156, type = "u8", name = "glyph41.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x157, type = "u8", name = "glyph41.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x158, type = "i32", name = "glyph41.image_offset", range = [0.0, 256.0] },
+  { offset = 0x15c, type = "u8", name = "glyph42.source_width", range = [1.0, 40.0] },
+  { offset = 0x15d, type = "u8", name = "glyph42.source_height", range = [1.0, 40.0] },
+  { offset = 0x15e, type = "u8", name = "glyph42.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x15f, type = "u8", name = "glyph42.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x160, type = "i32", name = "glyph42.image_offset", range = [0.0, 256.0] },
+  { offset = 0x164, type = "u8", name = "glyph43.source_width", range = [1.0, 40.0] },
+  { offset = 0x165, type = "u8", name = "glyph43.source_height", range = [1.0, 40.0] },
+  { offset = 0x166, type = "u8", name = "glyph43.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x167, type = "u8", name = "glyph43.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x168, type = "i32", name = "glyph43.image_offset", range = [0.0, 256.0] },
+  { offset = 0x16c, type = "u8", name = "glyph44.source_width", range = [1.0, 40.0] },
+  { offset = 0x16d, type = "u8", name = "glyph44.source_height", range = [1.0, 40.0] },
+  { offset = 0x16e, type = "u8", name = "glyph44.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x16f, type = "u8", name = "glyph44.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x170, type = "i32", name = "glyph44.image_offset", range = [0.0, 256.0] },
+  { offset = 0x174, type = "u8", name = "glyph45.source_width", range = [1.0, 40.0] },
+  { offset = 0x175, type = "u8", name = "glyph45.source_height", range = [1.0, 40.0] },
+  { offset = 0x176, type = "u8", name = "glyph45.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x177, type = "u8", name = "glyph45.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x178, type = "i32", name = "glyph45.image_offset", range = [0.0, 256.0] },
+  { offset = 0x17c, type = "u8", name = "glyph46.source_width", range = [1.0, 40.0] },
+  { offset = 0x17d, type = "u8", name = "glyph46.source_height", range = [1.0, 40.0] },
+  { offset = 0x17e, type = "u8", name = "glyph46.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x17f, type = "u8", name = "glyph46.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x180, type = "i32", name = "glyph46.image_offset", range = [0.0, 256.0] },
+  { offset = 0x184, type = "u8", name = "glyph47.source_width", range = [1.0, 40.0] },
+  { offset = 0x185, type = "u8", name = "glyph47.source_height", range = [1.0, 40.0] },
+  { offset = 0x186, type = "u8", name = "glyph47.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x187, type = "u8", name = "glyph47.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x188, type = "i32", name = "glyph47.image_offset", range = [0.0, 256.0] },
+  { offset = 0x18c, type = "u8", name = "glyph48.source_width", range = [1.0, 40.0] },
+  { offset = 0x18d, type = "u8", name = "glyph48.source_height", range = [1.0, 40.0] },
+  { offset = 0x18e, type = "u8", name = "glyph48.width", range = [0.0, 40.0], special = [0, 1, 7, 8, 9, 16] },
+  { offset = 0x18f, type = "u8", name = "glyph48.height", range = [0.0, 40.0], special = [0, 1, 8] },
+  { offset = 0x190, type = "i32", name = "glyph48.image_offset", range = [0.0, 256.0] },
+]
+[[layout]]
+name = "PrintState"
+size = 0x2C
+fields = [
+  { offset = 0x00, type = "ptr", name = "entries" },
+  { offset = 0x04, type = "i32", name = "entry_font_ready" },
+  { offset = 0x08, type = "i32", name = "gradient_rows", range = [1.0, 7.0], special = [1, 7] },
+  { offset = 0x0C, type = "u8[4]", name = "default_color" },
+  { offset = 0x10, type = "u8", name = "default_background", range = [0.0, 1.0] },
+  { offset = 0x11, type = "u8", name = "default_font", range = [0.0, 3.0] },
+  { offset = 0x12, type = "u8", name = "default_fixed_spacing", range = [0.0, 1.0] },
+  { offset = 0x13, type = "u8", name = "default_jitter", range = [0.0, 1.0] },
+  { offset = 0x14, type = "i16", name = "default_gradient_y", range = [-40.0, 240.0], special = [-32767, 0] },
+  { offset = 0x18, type = "f32", name = "default_scale", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x1C, type = "u8", name = "mode", range = [0.0, 8.0], special = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { offset = 0x1D, type = "u8", name = "marker", range = [0.0, 2.0] },
+  { offset = 0x1E, type = "u8", name = "jitter", range = [0.0, 1.0] },
+  { offset = 0x1F, type = "u8", name = "centered", range = [0.0, 1.0] },
+  { offset = 0x20, type = "u8", name = "font", range = [0.0, 3.0] },
+  { offset = 0x21, type = "u8", name = "fixed_spacing", range = [0.0, 1.0] },
+  { offset = 0x22, type = "i16", name = "gradient_y", range = [-40.0, 240.0], special = [-32767, 0] },
+  { offset = 0x24, type = "u8[4]", name = "color" },
+  { offset = 0x28, type = "i16", name = "icon_id", range = [0.0, 0.0], special = [0, 0xB59, 1, 255, 256, 0x1B59] },
+  { offset = 0x2A, type = "i16", name = "icon_size", range = [0.0, 0.0], special = [0, 1, 2, 3, 4] },
+]
+
+[[layout]]
+name = "FontEntry"
+size = 8
+fields = [
+  { offset = 0, type = "i16", name = "asset_id", range = [3104.0, 3107.0] },
+  { offset = 2, type = "u8", name = "default_width" },
+  { offset = 4, type = "ptr", name = "texture", points_to = "FontSheet" },
+]
+
+[[layout]]
+name = "GlyphMap"
+size = 128
+fields = [
+  { offset = 0, type = "i8[128]", name = "glyph", range = [-1.0, 48.0], special = [-1, 0, 20, 48] },
+]
+
+[[layout]]
+name = "Strip"
+size = 256
+fields = [
+  { offset = 0, type = "u8[256]", name = "rows" },
+]
+
+[[layout]]
+name = "Block"
+size = 0x10
+fields = [
+]
+
+[[layout]]
+name = "RenderState"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "u32[4]", name = "prim_color", range = [0.0, 1.0] },
+  { offset = 0x10, type = "u32", name = "texture_lut", range = [0.0, 0.0], special = [0x8000, 0xC000] },
+  { offset = 0x14, type = "u32", name = "cycle_type", range = [0.0, 0.0], special = [0x100000, 0x200000, 0x300000, 0xFFFFFFFF] },
+  { offset = 0x18, type = "u32", name = "filtering_mode", range = [0.0, 0.0], special = [0x2000, 0x3000, 0xFFFFFFFF] },
+  { offset = 0x1C, type = "u32", name = "texture_persp", range = [0.0, 0.0], special = [0x80000] },
+  { offset = 0x20, type = "u32", name = "combiner", range = [0.0, 2.0], special = [0xFFFFFFFF] },
+  { offset = 0x24, type = "u8", name = "needs_pipesync", range = [0.0, 1.0] },
+  { offset = 0x25, type = "u8", name = "unk25", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "PrintEntry"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "i16", name = "x", range = [-20.0, 300.0] },
+  { offset = 0x02, type = "i16", name = "y", range = [-20.0, 230.0] },
+  { offset = 0x04, type = "i16", name = "gradient_y", range = [-40.0, 240.0], special = [-32767, 0] },
+  { offset = 0x06, type = "u8", name = "font_and_flags", range = [0.0, 63.0] },
+  { offset = 0x08, type = "f32", name = "scale", range = [0.25, 4.0], special = [1.0] },
+  { offset = 0x10, type = "u8[4]", name = "color" },
+]
+
+[[layout]]
+name = "ImageOut"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "image" },
+]
+
+[[state]]
+name = "print"
+global = "D_80128180"
+layout = "PrintState"
+
+[[state]]
+name = "gradient_head"
+global = "D_801281B0"
+type = "u32"
+special = [0]
+
+[[state]]
+name = "fonts"
+global = "D_8011B560"
+layout = "FontEntry"
+count = 4
+
+[[state]]
+name = "glyph_map"
+global = "D_8012B370"
+layout = "GlyphMap"
+
+[[state]]
+name = "rng_seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "cache"
+global = "D_8012D580"
+layout = "RenderState"
+
+[[layout]]
+name = "Sprite"
+size = 0x300
+fields = [
+  { offset = 0x02, type = "i16", name = "format_flags" },
+  { offset = 0x04, type = "i16", name = "icon_width", range = [1.0, 100.0], special = [16, 32, 64, 8, 1] },
+  { offset = 0x06, type = "i16", name = "icon_height", range = [1.0, 100.0], special = [16, 32, 64, 8, 1] },
+  { offset = 0x08, type = "i16", name = "quarter_width", range = [1.0, 25.0], special = [4, 8, 16, 1] },
+  { offset = 0x0A, type = "i16", name = "quarter_height", range = [1.0, 25.0], special = [4, 8, 16, 1] },
+  { offset = 0x12, type = "i16", name = "image_base", range = [0.0, 256.0] },
+  { offset = 0x14, type = "i32", name = "vertex_base", range = [0.0, 256.0] },
+  { offset = 0x18, type = "i32", name = "display_list_base", range = [0.0, 256.0] },
+  { offset = 0x1c, type = "i16", name = "frame0.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1e, type = "i16", name = "frame0.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x20, type = "i16", name = "frame0.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x28, type = "i16", name = "frame1.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x2a, type = "i16", name = "frame1.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x2c, type = "i16", name = "frame1.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x34, type = "i16", name = "frame2.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x36, type = "i16", name = "frame2.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x38, type = "i16", name = "frame2.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x40, type = "i16", name = "frame3.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x42, type = "i16", name = "frame3.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x44, type = "i16", name = "frame3.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x4c, type = "i16", name = "frame4.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x4e, type = "i16", name = "frame4.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x50, type = "i16", name = "frame4.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x58, type = "i16", name = "frame5.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x5a, type = "i16", name = "frame5.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x5c, type = "i16", name = "frame5.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x64, type = "i16", name = "frame6.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x66, type = "i16", name = "frame6.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x68, type = "i16", name = "frame6.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x70, type = "i16", name = "frame7.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x72, type = "i16", name = "frame7.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x74, type = "i16", name = "frame7.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x7c, type = "i16", name = "frame8.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x7e, type = "i16", name = "frame8.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x80, type = "i16", name = "frame8.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x88, type = "i16", name = "frame9.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x8a, type = "i16", name = "frame9.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x8c, type = "i16", name = "frame9.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x94, type = "i16", name = "frame10.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x96, type = "i16", name = "frame10.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x98, type = "i16", name = "frame10.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xa0, type = "i16", name = "frame11.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xa2, type = "i16", name = "frame11.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xa4, type = "i16", name = "frame11.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xac, type = "i16", name = "frame12.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xae, type = "i16", name = "frame12.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xb0, type = "i16", name = "frame12.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xb8, type = "i16", name = "frame13.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xba, type = "i16", name = "frame13.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xbc, type = "i16", name = "frame13.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xc4, type = "i16", name = "frame14.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xc6, type = "i16", name = "frame14.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xc8, type = "i16", name = "frame14.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xd0, type = "i16", name = "frame15.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xd2, type = "i16", name = "frame15.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xd4, type = "i16", name = "frame15.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xdc, type = "i16", name = "frame16.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xde, type = "i16", name = "frame16.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xe0, type = "i16", name = "frame16.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xe8, type = "i16", name = "frame17.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xea, type = "i16", name = "frame17.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xec, type = "i16", name = "frame17.display_list_index", range = [0.0, 8.0] },
+  { offset = 0xf4, type = "i16", name = "frame18.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xf6, type = "i16", name = "frame18.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0xf8, type = "i16", name = "frame18.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x100, type = "i16", name = "frame19.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x102, type = "i16", name = "frame19.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x104, type = "i16", name = "frame19.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x10c, type = "i16", name = "frame20.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x10e, type = "i16", name = "frame20.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x110, type = "i16", name = "frame20.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x118, type = "i16", name = "frame21.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x11a, type = "i16", name = "frame21.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x11c, type = "i16", name = "frame21.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x124, type = "i16", name = "frame22.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x126, type = "i16", name = "frame22.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x128, type = "i16", name = "frame22.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x130, type = "i16", name = "frame23.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x132, type = "i16", name = "frame23.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x134, type = "i16", name = "frame23.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x13c, type = "i16", name = "frame24.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x13e, type = "i16", name = "frame24.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x140, type = "i16", name = "frame24.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x148, type = "i16", name = "frame25.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x14a, type = "i16", name = "frame25.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x14c, type = "i16", name = "frame25.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x154, type = "i16", name = "frame26.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x156, type = "i16", name = "frame26.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x158, type = "i16", name = "frame26.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x160, type = "i16", name = "frame27.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x162, type = "i16", name = "frame27.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x164, type = "i16", name = "frame27.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x16c, type = "i16", name = "frame28.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x16e, type = "i16", name = "frame28.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x170, type = "i16", name = "frame28.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x178, type = "i16", name = "frame29.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x17a, type = "i16", name = "frame29.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x17c, type = "i16", name = "frame29.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x184, type = "i16", name = "frame30.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x186, type = "i16", name = "frame30.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x188, type = "i16", name = "frame30.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x190, type = "i16", name = "frame31.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x192, type = "i16", name = "frame31.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x194, type = "i16", name = "frame31.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x19c, type = "i16", name = "frame32.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x19e, type = "i16", name = "frame32.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1a0, type = "i16", name = "frame32.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1a8, type = "i16", name = "frame33.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1aa, type = "i16", name = "frame33.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1ac, type = "i16", name = "frame33.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1b4, type = "i16", name = "frame34.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1b6, type = "i16", name = "frame34.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1b8, type = "i16", name = "frame34.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1c0, type = "i16", name = "frame35.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1c2, type = "i16", name = "frame35.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1c4, type = "i16", name = "frame35.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1cc, type = "i16", name = "frame36.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1ce, type = "i16", name = "frame36.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1d0, type = "i16", name = "frame36.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1d8, type = "i16", name = "frame37.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1da, type = "i16", name = "frame37.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1dc, type = "i16", name = "frame37.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1e4, type = "i16", name = "frame38.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1e6, type = "i16", name = "frame38.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1e8, type = "i16", name = "frame38.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1f0, type = "i16", name = "frame39.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1f2, type = "i16", name = "frame39.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1f4, type = "i16", name = "frame39.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x1fc, type = "i16", name = "frame40.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x1fe, type = "i16", name = "frame40.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x200, type = "i16", name = "frame40.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x208, type = "i16", name = "frame41.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x20a, type = "i16", name = "frame41.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x20c, type = "i16", name = "frame41.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x214, type = "i16", name = "frame42.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x216, type = "i16", name = "frame42.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x218, type = "i16", name = "frame42.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x220, type = "i16", name = "frame43.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x222, type = "i16", name = "frame43.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x224, type = "i16", name = "frame43.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x22c, type = "i16", name = "frame44.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x22e, type = "i16", name = "frame44.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x230, type = "i16", name = "frame44.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x238, type = "i16", name = "frame45.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x23a, type = "i16", name = "frame45.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x23c, type = "i16", name = "frame45.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x244, type = "i16", name = "frame46.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x246, type = "i16", name = "frame46.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x248, type = "i16", name = "frame46.display_list_index", range = [0.0, 8.0] },
+  { offset = 0x250, type = "i16", name = "frame47.offset_x", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x252, type = "i16", name = "frame47.offset_y", range = [-10.0, 10.0], special = [0, 0, 0] },
+  { offset = 0x254, type = "i16", name = "frame47.display_list_index", range = [0.0, 8.0] },
+]
+
+[[layout]]
+name = "RenderSettings"
+size = 0x88
+fields = [
+  { offset = 0x00, type = "i16", name = "width", range = [0.0, 100.0], special = [0, 0, 16, 32, 64, 8] },
+  { offset = 0x02, type = "i16", name = "height", range = [0.0, 100.0], special = [0, 0, 16, 32, 64, 8] },
+  { offset = 0x04, type = "i32[3]", name = "env_color", range = [0.0, 300.0], special = [0, 255, 256, -1] },
+  { offset = 0x10, type = "i32[3]", name = "prim_color", range = [0.0, 300.0], special = [0, 255, 256, -1] },
+  { offset = 0x1C, type = "i16", name = "alpha", range = [0.0, 255.0], special = [0, 255, 256, -1, 32767, -32768, 128] },
+  { offset = 0x1E, type = "u8", name = "combine_mode", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5, 6, 255] },
+  { offset = 0x1F, type = "u8", name = "dither", range = [0.0, 1.0], special = [0, 1, 255] },
+  { offset = 0x20, type = "u8", name = "blend_alpha", range = [0.0, 0.0], special = [0, 1, 0x80, 255] },
+  { offset = 0x21, type = "u8", name = "keep_small", range = [0.0, 1.0], special = [0, 1, 255] },
+  { offset = 0x22, type = "u8", name = "fade_enabled", range = [0.0, 1.0], special = [0, 1, 255] },
+  { offset = 0x23, type = "u8", name = "adjust_aspect", range = [0.0, 1.0], special = [0, 1, 255] },
+  { offset = 0x24, type = "i32", name = "draw_distance", range = [20000.0, 20000.0], special = [20000, 0, 100, 1000, 100000, -1, 30] },
+  { offset = 0x28, type = "f32", name = "roll", range = [-360.0, 360.0], special = [0.0, 0.0, 90.0, -0.0] },
+  { offset = 0x2C, type = "f32", name = "scale_x", range = [0.25, 4.0], special = [1.0, 1.0, 2.0] },
+  { offset = 0x30, type = "f32", name = "scale_y", range = [0.25, 4.0], special = [1.0, 1.0, 2.0] },
+  { offset = 0x34, type = "f32", name = "depth", range = [-100.0, 100.0], special = [-10.0] },
+  { offset = 0x38, type = "f32[16]", name = "scale_matrix", range = [-100.0, 100.0] },
+  { offset = 0x78, type = "u32", name = "callback", range = [0.0, 0.0] },
+  { offset = 0x7C, type = "i32", name = "callback_argument" },
+  { offset = 0x80, type = "ptr", name = "batch_sprite" },
+  { offset = 0x84, type = "ptr", name = "screen_batch_sprite" },
+]
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "Mtx"
+size = 0x40
+fields = [
+]
+
+[[layout]]
+name = "MatrixPointer"
+size = 0x4
+fields = [
+  { offset = 0, type = "ptr", name = "matrix", points_to = "Mtx" },
+]
+
+[[layout]]
+name = "ViewPointer"
+size = 0x4
+fields = [
+  { offset = 0, type = "ptr", name = "view", points_to = "View" },
+]
+
+# The view object of core2/1EA3AA0.c, 0x168 bytes. Only the position, the forward
+# vector, the camera-to-world matrix and the scale are read by the sprite renderer.
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 356, type = "f32", name = "scale", range = [0.1, 10.0], special = [1.0] },
+]
+
+[[layout]]
+name = "Draw"
+size = 0x8
+fields = [
+  { offset = 0, type = "display_list", name = "dl", size = 0x400 },
+  { offset = 4, type = "cursor", name = "mtx", size = 0x400 },
+]
+
+
+[[state]]
+name = "settings"
+global = "D_8012D470"
+layout = "RenderSettings"
+
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+
+[[state]]
+name = "projection_override"
+global = "D_8012D508"
+type = "i32"
+range = [0.0, 1.0]
+special = [0, 1]
+
+
+[[state]]
+name = "orthographic_matrix"
+global = "D_8012D554"
+layout = "MatrixPointer"
+
+
+[[state]]
+name = "view_projection_matrix"
+global = "D_8012D558"
+layout = "MatrixPointer"
+
+
+[[state]]
+name = "widescreen_enabled"
+global = "widescreen_enabled"
+type = "i16"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[function]]
+original = "func_800B62CC"
+rust = "PrintState::draw_character"
+inputs = [
+  { name = "draw", type = "Draw*" },
+  { name = "ch", type = "u8", range = [33.0, 48.0], special = [0, 0x20] },
+  { name = "cursor_x", type = "f32[1]", range = [-50.0, 350.0] },
+  { name = "cursor_y", type = "f32[1]", range = [-50.0, 280.0] },
+  { name = "scale", type = "f32", range = [0.25, 4.0], special = [1.0] },
+]
+allow = ["func_800D35D0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D36C4", "func_800D3724", "func_800B0D58", "func_800B0D60", "func_800B0D6C", "func_800E7188", "func_800DC178", "func_800DC0C0", "func_800E7620", "func_800E765C", "func_800E7694", "func_800E76A4", "func_800E7778", "func_800E7828", "func_800E78C8", "func_800E7928", "func_800E7988", "func_800E79E8", "func_800E7A2C", "func_800E7A4C", "func_800F2EFC", "func_800F371C", "func_800F2E7C", "func_800F2EBC", "mlMtxSet", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale_xyz", "func_800191F8", "func_80019CD4", "func_80019D78", "func_80019AA0", "func_80019BB8", "func_80018C50", "mlMtxApply", "guMtxF2L", "func_800F274C", "func_800F26B0", "func_800F31DC", "func_800EFA4C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800139F8", "func_800E8078", "osVirtualToPhysical", "func_800AF5D8", "func_800AF5E4", "func_800AF5F0", "func_800AF5FC", "func_800E3928", "func_800CA704", "func_800EFB24", "func_800EEAA4", "func_800E42C0", "func_800CA6E8", "func_800E401C", "func_800CA7A4", "func_800EE7F8", "func_800E42F0", "func_800E4640", "func_800E1C00", "func_800E1DF4", "func_800E204C", "func_800E2180", "func_800E2260", "func_800E22F0", "func_800E23A4", "func_800E2434", "func_800E2440", "func_800E2478", "func_800E24F8", "func_800E253C", "func_800E2568", "func_800E257C", "func_800E2DF0", "func_800E2E48", "func_800AF5B0"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Sprite*" },
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800A89F8", returns = "i32", value = 1 },
+  { callee = "func_800A8AF0", args = ["i32"], returns = "f32", value = 1.3333334 },
+  { callee = "guOrtho", args = ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32"] },
+  { callee = "guMtxIdent", args = ["ptr"] },
+]
+b10 = "A scale, position or float of the state just above the smallest normal float: a product the console flushes (B-10, DEVIATIONS section 5); unreachable: constants and screen positions."
+notes = "A character: the glyph with its tiles, the gradient strip and the rectangle, or the inline icon the control codes set up; the cursor moves. The font is still held."
+[[function]]
+original = "func_800B60C0"
+rust = "PrintState::draw_icon"
+inputs = [
+  { name = "draw", type = "Draw*" },
+  { name = "cursor_x", type = "f32[1]", range = [-50.0, 350.0] },
+  { name = "cursor_y", type = "f32[1]", range = [-50.0, 280.0] },
+  { name = "scale", type = "f32", range = [0.25, 4.0], special = [1.0] },
+]
+allow = ["func_800D35D0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D36C4", "func_800D3724", "func_800B0D58", "func_800B0D60", "func_800B0D6C", "func_800E7188", "func_800DC178", "func_800DC0C0", "func_800E7620", "func_800E765C", "func_800E7694", "func_800E76A4", "func_800E7778", "func_800E7828", "func_800E78C8", "func_800E7928", "func_800E7988", "func_800E79E8", "func_800E7A2C", "func_800E7A4C", "func_800F2EFC", "func_800F371C", "func_800F2E7C", "func_800F2EBC", "mlMtxSet", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale_xyz", "func_800191F8", "func_80019CD4", "func_80019D78", "func_80019AA0", "func_80019BB8", "func_80018C50", "mlMtxApply", "guMtxF2L", "func_800F274C", "func_800F26B0", "func_800F31DC", "func_800EFA4C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800139F8", "func_800E8078", "osVirtualToPhysical", "func_800AF5D8", "func_800AF5E4", "func_800AF5F0", "func_800AF5FC", "func_800E3928", "func_800CA704", "func_800EFB24", "func_800EEAA4", "func_800E42C0", "func_800CA6E8", "func_800E401C", "func_800CA7A4", "func_800EE7F8", "func_800E42F0", "func_800E4640", "func_800E1C00", "func_800E1DF4", "func_800E204C", "func_800E2180", "func_800E2260", "func_800E22F0", "func_800E23A4", "func_800E2434", "func_800E2440", "func_800E2478", "func_800E24F8", "func_800E253C", "func_800E2568", "func_800E257C", "func_800E2DF0", "func_800E2E48", "func_800AF5B0"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Sprite*" },
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800A89F8", returns = "i32", value = 1 },
+  { callee = "func_800A8AF0", args = ["i32"], returns = "f32", value = 1.3333334 },
+  { callee = "guOrtho", args = ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32"] },
+  { callee = "guMtxIdent", args = ["ptr"] },
+]
+b10 = "A scale, position or float of the state just above the smallest normal float: a product the console flushes (B-10, DEVIATIONS section 5); unreachable: constants and screen positions."
+notes = "The inline icon as a screen sprite of the sprite renderer, with the perspective on."

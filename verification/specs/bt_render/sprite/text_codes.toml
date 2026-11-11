@@ -1,0 +1,90 @@
+# Harness specification for bt_render::sprite::text_codes (docs/VERIFICATION.md
+# §4): the five functions of overlays/fx/fontstring.c. They append the printer's
+# control codes (0xFD and a letter, with arguments for some) to a string.
+#
+# Strings. The original appends at the end of a string in a caller's buffer and
+# ends it with a zero; the port appends to a Vec<u8> without a terminator
+# (bt_core::util's convention). The adapter builds the Vec from the bytes before
+# the first zero, runs the port and writes the result back followed by a zero, so
+# the comparison of the whole buffer also checks that the original writes nothing
+# else. The buffer is the layout Text (32 bytes): the bytes are 0 or 1 with the
+# special values 0, 1, 0xFD, 0x68 and 0xFF, so the string in front of the append
+# is short (a zero ends it at the first byte in one case of two) and the longest
+# append (five bytes) fits with a margin; the original does not check lengths.
+#
+# Values. The alpha and the colour channels of the helpers are any int: the
+# helper clamps to 1 to 255 (the callers, none in the game, pass what they
+# like). The icon id is the sprite's asset id (the dialog box passes the id of a
+# table of 16-bit entries), any 32 bits here; its low 16 bits are written. The
+# size is the dialog box's float size cut to an int, any int here.
+#
+# The return values. fxfontstring_entrypoint_2 is declared to return a pointer
+# and fxfontstring_entrypoint_3 an int, but neither has a return statement; the
+# caller in the game (the dialog box, entry 3) ignores the result, so the
+# specification does not compare it and the port returns nothing (D). Only
+# func_80800000_fxfontstring returns its result, the address of the zero.
+
+module = "bt_render::sprite::text_codes"
+tu = "overlays/fx/fontstring.c"
+overlay = "fxfontstring"
+# Confirmed `snapshot` for this module (R-6.5): the skeleton's `command_list`
+# comes from the mapping's guess; the helpers write bytes into a string and no
+# display list.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "Text"
+size = 32
+fields = [
+  { offset = 0, type = "u8[32]", name = "bytes", range = [0.0, 1.0], special = [0, 1, 0xFD, 0x68, 0xFF] },
+]
+
+[[function]]
+original = "func_80800000_fxfontstring"
+rust = "end_of_string"
+returns = "ptr"
+inputs = [
+  { name = "str", type = "Text*" },
+]
+notes = "The address of the first zero byte; the port returns its index. A buffer of 32 bytes without a zero is possible (the probability is below 1e-9) and the specification does not keep it out."
+
+[[function]]
+original = "fxfontstring_entrypoint_0"
+rust = "append_jitter"
+inputs = [
+  { name = "str", type = "Text*" },
+  { name = "high", type = "i32", range = [-2.0, 2.0], special = [0, 1, -1, 2147483647, -2147483648] },
+]
+notes = "0xFD 'h' for a high not zero, else 0xFD 'l'."
+
+[[function]]
+original = "fxfontstring_entrypoint_1"
+rust = "append_alpha"
+inputs = [
+  { name = "str", type = "Text*" },
+  { name = "n", type = "i32", range = [-300.0, 600.0], special = [0, 1, 2, 254, 255, 256, 257, -1, 2147483647, -2147483648] },
+]
+notes = "0xFD 'a' n, with n clamped to 1 to 255."
+
+[[function]]
+original = "fxfontstring_entrypoint_2"
+rust = "append_colour"
+inputs = [
+  { name = "str", type = "Text*" },
+  { name = "r", type = "i32", range = [-300.0, 600.0], special = [0, 1, 2, 254, 255, 256, 257, -1, 2147483647, -2147483648] },
+  { name = "g", type = "i32", range = [-300.0, 600.0], special = [0, 1, 255, 256, -1, 2147483647, -2147483648] },
+  { name = "b", type = "i32", range = [-300.0, 600.0], special = [0, 1, 255, 256, -1, 2147483647, -2147483648] },
+]
+notes = "0xFD 'c' r g b, each clamped to 1 to 255."
+
+[[function]]
+original = "fxfontstring_entrypoint_3"
+rust = "append_icon"
+inputs = [
+  { name = "str", type = "Text*" },
+  { name = "icon_id", type = "u32", range = [0.0, 70000.0], special = [0, 1, 255, 256, 0xB59, 0xFFFF, 0x10000, 0x10001, 0xFFFFFFFF, 0x80000000] },
+  { name = "size", type = "i32", range = [-2.0, 300.0], special = [0, 1, 254, 255, 256, -1, 2147483647, -2147483648] },
+]
+notes = "0xFD 'i', the id's low byte, its second byte, and size + 1 as one byte."

@@ -21,6 +21,34 @@ pub enum CycleType {
     Fill,
 }
 
+/// What the RDP does with the alpha of a pixel before it is written
+/// (`G_AC_*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlphaCompare {
+    /// No alpha test (`G_AC_NONE`).
+    None,
+    /// A pixel whose alpha is below the blend colour's alpha is dropped
+    /// (`G_AC_THRESHOLD`).
+    Threshold,
+    /// A pixel whose alpha is below a random value is dropped
+    /// (`G_AC_DITHER`).
+    Dither,
+}
+
+/// How the RDP dithers the colour of a pixel when it writes a 16-bit
+/// colour (`G_CD_*`, the RGB dither field of `gDPSetColorDither`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorDither {
+    /// A magic square (`G_CD_MAGICSQ`).
+    MagicSquare,
+    /// A Bayer matrix (`G_CD_BAYER`).
+    Bayer,
+    /// Noise (`G_CD_NOISE`).
+    Noise,
+    /// No dither (`G_CD_DISABLE`).
+    Disabled,
+}
+
 /// How texels are sampled (`G_TF_*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextureFilter {
@@ -254,6 +282,13 @@ impl TexelCoord {
     /// 12 bits, so a texel past 1023 wraps.
     pub const fn from_texels(texel: i32) -> TexelCoord {
         TexelCoord((texel.wrapping_shl(2) & TexelCoord::MAX_QUARTERS as i32) as u16)
+    }
+
+    /// The coordinate of `quarters` quarter texels, as the commands of
+    /// `gbi.h` take them when the caller has already shifted: the command
+    /// keeps the low 12 bits.
+    pub const fn from_quarters_wrapping(quarters: i32) -> TexelCoord {
+        TexelCoord((quarters & TexelCoord::MAX_QUARTERS as i32) as u16)
     }
 
     /// The coordinate in quarter texels, 0 to 4095.

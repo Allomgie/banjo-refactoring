@@ -16706,13 +16706,12 @@ summary = "Helpers that append Rare's inline text control codes to a string and 
 confidence = "high"
 evidence = "No callers found in the fact sheets. Code bytes 0xFD 0x68/0x6C, 0xFD 0x61 n, 0xFD 0x69 lo hi n+1; func_80800000 is strlen-to-end. The bitmap-font printer that interprets such codes is core2/1E91790.c / 1E8F430.c (bt_render::sprite)."
 merge_with = ["core2/1E91790.c"]
-rust_notes = "Becomes a small `TextBuilder` that pushes typed `TextCode` enums; the printer decodes them. Keep the clamp (<=0 -> 1, >255 -> 255) of the 'a' code."
+rust_notes = "bt_render::sprite::text_codes: TextCode and EscapeLetter, the four append helpers (a Vec<u8> string) and the string end finder. Verified against the original in the runner (text_codes.toml)."
 asm_only = []
-open_questions = "Exact meaning of the codes 'h'/'l' (ep0) and 'a' n (ep1) still has to be confirmed in the text printer (core2/1E8F430 / 1E91790). Callers of ep0-ep2 are unknown: no C caller, and the zoombox computes but never uses the colour, so ep2 may be dead in retail."
+open_questions = "'h' and 'l' are jitter on and off (the printer's func_800B5E74): the question of the first mapping is answered. fxfontstring_entrypoint_2 and _3 declare a return value and have no return statement (D)."
 asm_review_note = "ep2 is the 'c' r,g,b colour code. The overlay's only known caller is gc/zoombox func_80800E44, which uses ep3 to expand icon characters 0x7F-0x87 into 0xFD 'i' codes. Confidence raised."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::sprite::text_codes"
@@ -16761,12 +16760,11 @@ summary = "Kerned text printing: computes per-character x/y offsets for a string
 confidence = "high"
 evidence = "Callers overlays/ch/intro/text.c (ep1-3), overlays/gc/newpause.c (ep1, ep2). Callees func_800D36C4 (glyph width, core2/1EAC810 fonts -> bt_render::sprite), func_800B7F14/B811C/B8C50/B8C98/B8CF0/B8DEC (text printer, core2/1E91790 -> bt_render::sprite). Centring constant 304.0 = text screen width used by 1E91790."
 merge_with = ["core2/1E91790.c", "core2/1EAC810.c"]
-rust_notes = "Kerning table -> const [(u8 left, u8 right, i8 dx, i8 dy)]; layout buffer (64 entries) becomes a local Vec. Keep the -4 px base spacing and half-width sums."
+rust_notes = "bt_render::sprite::kerned_text: KernedText (the scale and the 65 offsets, passed in), kerning (the ROM table as an argument), the layout and the prints. Verified against the original in the runner (kerned_text.toml)."
 asm_only = []
-open_questions = ""
-status = "planned"
+open_questions = "func_80800224_fxkern, fxkern_entrypoint_0 and fxkern_entrypoint_2 are declared int and have no return statement (D)."
+status = "ported"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::sprite::kerned_text"

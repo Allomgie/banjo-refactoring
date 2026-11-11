@@ -1,0 +1,237 @@
+# Harness specification for bt_render::sprite::frame_animator (docs/VERIFICATION.md
+# §4): the animator part of core2/1EC2350.c, with a pool whose chain is random.
+#
+# State.
+# - D_8012D680, the pool of animators: a pointer to a free list of the game's heap
+#   (layout AnimPool: s16 element size 0x50, s16 capacity 8, and eight slots of 0x50
+#   bytes; the chain of free slots is random: slot k links to a slot below it, slot 0 to any, and 0 (the end) in one case of eight at each place). A free slot's link overlays the first halfword of its element, the
+#   frame count; the chain is acyclic by construction (a free slot's link is the slot
+#   it was chained in front of).
+# - D_80123500, the two keys a new animator's curve gets (ROM content in the game;
+#   random floats from 0 to 1 here, which the port takes as an argument).
+# An animator: key count 1 to 8, phase 0 to 1, duration 0.1 to 4 (1 as a special value),
+# value 0 to 1, keys 0 to 1. The frame count of an alive slot is its first halfword.
+#
+# The heap (I11): freelist_new allocates the pool, freelist_next grows it (a new block,
+# the old one freed), freelist_free and the last erase free it; the adapter reports the
+# port's allocations in the same order.
+#
+# Stubs (R-7.4). func_800D8FF8 (the frame's time, core2/1EB2840.c, bt_core::time) is a
+# float of the entry; func_800D674C (the asset cache's get, bt_assets::cache) hands out
+# the sprite, an object of 4 bytes of which the first halfword is the frame count.
+# Callees that run for real: the free list (core2/freelist.c), the curve lookup
+# (func_800F3780 of core2/1ECD070.c with its remap), rare_memcpy and bzero.
+#
+# func_800E8B3C (the defragmentation of the pool) is not compared: the runner does not
+# serve the defragmenting heap, and the port drops it (D-20).
+
+module = "bt_render::sprite::frame_animator"
+tu = "core2/1EC2350.c"
+# Confirmed `snapshot` (R-6.5): the functions change the pool and the animators.
+verification = "snapshot"
+callees = "tu"
+cases = 800
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[layout]]
+name = "AnimPool"
+size = 644
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [80.0, 80.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [8.0, 8.0] },
+  { offset = 0x4, type = "i16", name = "slot0.link", range = [0.0, 7.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "slot0.key_count", range = [1.0, 8.0] },
+  { offset = 0x8, type = "f32", name = "slot0.phase", range = [0.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "slot0.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x10, type = "f32", name = "slot0.value", range = [0.0, 1.0] },
+  { offset = 0x14, type = "f32[16]", name = "slot0.keys", range = [0.0, 1.0] },
+  { offset = 0x54, type = "i16", name = "slot1.link", range = [0.0, 0.0], special = [0] },
+  { offset = 0x56, type = "i16", name = "slot1.key_count", range = [1.0, 8.0] },
+  { offset = 0x58, type = "f32", name = "slot1.phase", range = [0.0, 1.0] },
+  { offset = 0x5c, type = "f32", name = "slot1.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x60, type = "f32", name = "slot1.value", range = [0.0, 1.0] },
+  { offset = 0x64, type = "f32[16]", name = "slot1.keys", range = [0.0, 1.0] },
+  { offset = 0xa4, type = "i16", name = "slot2.link", range = [0.0, 1.0], special = [0] },
+  { offset = 0xa6, type = "i16", name = "slot2.key_count", range = [1.0, 8.0] },
+  { offset = 0xa8, type = "f32", name = "slot2.phase", range = [0.0, 1.0] },
+  { offset = 0xac, type = "f32", name = "slot2.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0xb0, type = "f32", name = "slot2.value", range = [0.0, 1.0] },
+  { offset = 0xb4, type = "f32[16]", name = "slot2.keys", range = [0.0, 1.0] },
+  { offset = 0xf4, type = "i16", name = "slot3.link", range = [0.0, 2.0], special = [0] },
+  { offset = 0xf6, type = "i16", name = "slot3.key_count", range = [1.0, 8.0] },
+  { offset = 0xf8, type = "f32", name = "slot3.phase", range = [0.0, 1.0] },
+  { offset = 0xfc, type = "f32", name = "slot3.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x100, type = "f32", name = "slot3.value", range = [0.0, 1.0] },
+  { offset = 0x104, type = "f32[16]", name = "slot3.keys", range = [0.0, 1.0] },
+  { offset = 0x144, type = "i16", name = "slot4.link", range = [0.0, 3.0], special = [0] },
+  { offset = 0x146, type = "i16", name = "slot4.key_count", range = [1.0, 8.0] },
+  { offset = 0x148, type = "f32", name = "slot4.phase", range = [0.0, 1.0] },
+  { offset = 0x14c, type = "f32", name = "slot4.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x150, type = "f32", name = "slot4.value", range = [0.0, 1.0] },
+  { offset = 0x154, type = "f32[16]", name = "slot4.keys", range = [0.0, 1.0] },
+  { offset = 0x194, type = "i16", name = "slot5.link", range = [0.0, 4.0], special = [0] },
+  { offset = 0x196, type = "i16", name = "slot5.key_count", range = [1.0, 8.0] },
+  { offset = 0x198, type = "f32", name = "slot5.phase", range = [0.0, 1.0] },
+  { offset = 0x19c, type = "f32", name = "slot5.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x1a0, type = "f32", name = "slot5.value", range = [0.0, 1.0] },
+  { offset = 0x1a4, type = "f32[16]", name = "slot5.keys", range = [0.0, 1.0] },
+  { offset = 0x1e4, type = "i16", name = "slot6.link", range = [0.0, 5.0], special = [0] },
+  { offset = 0x1e6, type = "i16", name = "slot6.key_count", range = [1.0, 8.0] },
+  { offset = 0x1e8, type = "f32", name = "slot6.phase", range = [0.0, 1.0] },
+  { offset = 0x1ec, type = "f32", name = "slot6.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x1f0, type = "f32", name = "slot6.value", range = [0.0, 1.0] },
+  { offset = 0x1f4, type = "f32[16]", name = "slot6.keys", range = [0.0, 1.0] },
+  { offset = 0x234, type = "i16", name = "slot7.link", range = [0.0, 6.0], special = [0] },
+  { offset = 0x236, type = "i16", name = "slot7.key_count", range = [1.0, 8.0] },
+  { offset = 0x238, type = "f32", name = "slot7.phase", range = [0.0, 1.0] },
+  { offset = 0x23c, type = "f32", name = "slot7.duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x240, type = "f32", name = "slot7.value", range = [0.0, 1.0] },
+  { offset = 0x244, type = "f32[16]", name = "slot7.keys", range = [0.0, 1.0] },
+]
+
+
+[[layout]]
+name = "PoolPointer"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "pool", points_to = "AnimPool" },
+]
+
+[[layout]]
+name = "NoPool"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "pool" },
+]
+
+[[layout]]
+name = "DefaultKeys"
+size = 16
+fields = [
+  { offset = 0, type = "f32[4]", name = "keys", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Animator"
+size = 80
+fields = [
+  { offset = 0x0, type = "i16", name = "frame_count", range = [0.0, 20.0], special = [0, 1, 6] },
+  { offset = 0x2, type = "i16", name = "key_count", range = [1.0, 8.0] },
+  { offset = 0x4, type = "f32", name = "phase", range = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0xC, type = "f32", name = "value", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32[16]", name = "keys", range = [0.0, 1.0] },
+]
+
+[[state]]
+name = "pool"
+global = "D_8012D680"
+layout = "PoolPointer"
+
+[[state]]
+name = "default_keys"
+global = "D_80123500"
+layout = "DefaultKeys"
+
+[[function]]
+original = "func_800E8A68"
+rust = "FrameAnimators::advance_all"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D8FF8", returns = "f32", value = 0.033 },
+]
+notes = "Advances every live animator by 0.033 seconds."
+[[function]]
+original = "func_800E8A68"
+rust = "FrameAnimators::advance_all"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D8FF8", returns = "f32", value = 1.5 },
+]
+notes = "Advances every live animator by 1.5 seconds."
+[[function]]
+original = "func_800E8B04"
+rust = "FrameAnimators::free"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+notes = "Frees the pool."
+[[function]]
+original = "func_800E8B74"
+rust = "FrameAnimators::create"
+returns = "u8"
+inputs = [
+  { name = "sprite_id", type = "u32", range = [0.0, 0.0], special = [0, 2905, 2903] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D674C", args = ["u32"], returns = "ptr", object = "u8[4]" },
+]
+notes = "A new animator: the sprite id 0 zeroes the element; the chain is empty in one case of eight, which grows the pool."
+[[function]]
+original = "func_800E8C58"
+rust = "FrameAnimators::frame"
+returns = "i32"
+inputs = [
+  { name = "id", type = "u8", range = [1.0, 7.0], special = [1, 7] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+notes = "The frame the animator shows, at most the last."
+[[function]]
+original = "func_800E8CB0"
+rust = "FrameAnimators::animator"
+returns = "ptr"
+inputs = [
+  { name = "id", type = "u8", range = [1.0, 7.0], special = [1, 7] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+notes = "The address of the slot."
+[[function]]
+original = "func_800E8CDC"
+rust = "FrameAnimators::reset"
+inputs = [
+  { name = "id", type = "u8", range = [1.0, 7.0], special = [1, 7] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+notes = "Phase 0, duration 1, the default keys."
+[[function]]
+original = "func_800E8D28"
+rust = "FrameAnimators::set_duration"
+inputs = [
+  { name = "id", type = "u8", range = [1.0, 7.0], special = [1, 7] },
+  { name = "duration", type = "f32", range = [0.1, 4.0], special = [1.0] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+b10 = "A key or a duration just above the smallest normal float makes a product of the curve lookup or the remap subnormal: the console flushes it to zero, the port keeps it (B-10, DEVIATIONS section 5). Unreachable: the keys are the game's tuning values and durations are seconds."
+notes = "Sets the duration."
+[[function]]
+original = "func_800E8D5C"
+rust = "FrameAnimators::set_keys"
+inputs = [
+  { name = "id", type = "u8", range = [1.0, 7.0], special = [1, 7] },
+  { name = "keys", type = "f32[16]", range = [0.0, 1.0] },
+  { name = "key_count", type = "i16", range = [1.0, 8.0], special = [1, 8] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+b10 = "A key or a duration just above the smallest normal float makes a product of the curve lookup or the remap subnormal: the console flushes it to zero, the port keeps it (B-10, DEVIATIONS section 5). Unreachable: the keys are the game's tuning values and durations are seconds."
+notes = "Copies the keys and evaluates the curve."
+[[function]]
+original = "func_800E8DE4"
+rust = "FrameAnimator::advance"
+inputs = [
+  { name = "anim", type = "Animator*" },
+  { name = "dt", type = "f32", range = [0.0, 0.1], special = [0.0, 0.033, 1.5] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+b10 = "A key or a duration just above the smallest normal float makes a product of the curve lookup or the remap subnormal: the console flushes it to zero, the port keeps it (B-10, DEVIATIONS section 5). Unreachable: the keys are the game's tuning values and durations are seconds."
+notes = "The phase advances by dt / duration and keeps its fraction; the curve is evaluated."
+[[function]]
+original = "func_800E8E3C"
+rust = "FrameAnimator::evaluate"
+inputs = [
+  { name = "anim", type = "Animator*" },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+notes = "The curve at the phase."

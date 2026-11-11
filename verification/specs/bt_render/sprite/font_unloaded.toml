@@ -1,0 +1,92 @@
+# Harness specification for bt_render::sprite::font (docs/VERIFICATION.md §4):
+# the functions of font.toml that ask for a glyph sheet, with the four fonts
+# *without* a sheet (D_8011B560[i].texture is 0, as at the start of the game and
+# after func_800D36A8). The state is the same as in font.toml except for the
+# sheet pointers, which are NULL here, and a function that needs a sheet asks
+# the asset cache for it (func_800D674C, a stub, see font.toml): the cache
+# answers with an object of 0x800 bytes, or with NULL in about a quarter of the
+# cases (the asset cannot be loaded), and the font keeps asking.
+
+module = "bt_render::sprite::font"
+tu = "core2/1EAC810.c"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "FontEntry"
+size = 8
+fields = [
+  { offset = 0, type = "i16", name = "asset_id" },
+  { offset = 2, type = "u8", name = "default_width" },
+  { offset = 4, type = "ptr", name = "texture" },
+]
+
+[[layout]]
+name = "Charset"
+size = 52
+fields = [
+  { offset = 0, type = "u8[51]", name = "characters", range = [32.0, 100.0], special = [0, 48, 65, 90] },
+  { offset = 51, type = "u8", name = "terminator", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "GlyphMap"
+size = 128
+fields = [
+  { offset = 0, type = "i8[128]", name = "glyph", range = [-1.0, 60.0], special = [-1, 0, 50, 127, -128] },
+]
+
+[[state]]
+name = "fonts"
+global = "D_8011B560"
+layout = "FontEntry"
+count = 4
+
+[[state]]
+name = "charset"
+global = "D_8011B580"
+layout = "Charset"
+
+[[state]]
+name = "glyph_map"
+global = "D_8012B370"
+layout = "GlyphMap"
+
+[[function]]
+original = "func_800D3524"
+rust = "FontTable::texture"
+returns = "ptr"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[2048]", nullable = true } },
+]
+notes = "The sheet is asked for with the font's asset id, and kept if the cache has it."
+
+[[function]]
+original = "func_800D36C4"
+rust = "FontTable::glyph_width"
+returns = "i32"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "ch", type = "i32", range = [0.0, 255.0], special = [0, 1, 0x20, 0x21, 0x30, 0x3A, 0x3B, 0x41, 0x61, 0x7A, 0x7B, 0x7F, 0x80, 0xFC, 0xFD, 0xFF] },
+]
+allow = ["func_800B0D6C"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[2048]", nullable = true } },
+]
+notes = "The sheet is asked for even where the character has no glyph; without a sheet the scaled default width is the answer."
+
+[[function]]
+original = "func_800D3724"
+rust = "FontTable::is_loaded"
+returns = "i32"
+inputs = [
+  { name = "font", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = 0 },
+]
+notes = "No sheet: 1, and the cache is not asked."

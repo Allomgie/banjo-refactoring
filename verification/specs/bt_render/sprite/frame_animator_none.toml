@@ -1,0 +1,108 @@
+# Harness specification for bt_render::sprite::frame_animator (docs/VERIFICATION.md
+# §4): the animator part of core2/1EC2350.c, with no pool (D_8012D680 is NULL).
+#
+# State.
+# - D_8012D680, the pool of animators: a pointer to a free list of the game's heap
+#   (layout AnimPool: s16 element size 0x50, s16 capacity 8, and eight slots of 0x50
+#   bytes; NULL here). A free slot's link overlays the first halfword of its element, the
+#   frame count; the chain is acyclic by construction (a free slot's link is the slot
+#   it was chained in front of).
+# - D_80123500, the two keys a new animator's curve gets (ROM content in the game;
+#   random floats from 0 to 1 here, which the port takes as an argument).
+# An animator: key count 1 to 8, phase 0 to 1, duration 0.1 to 4 (1 as a special value),
+# value 0 to 1, keys 0 to 1. The frame count of an alive slot is its first halfword.
+#
+# The heap (I11): freelist_new allocates the pool, freelist_next grows it (a new block,
+# the old one freed), freelist_free and the last erase free it; the adapter reports the
+# port's allocations in the same order.
+#
+# Stubs (R-7.4). func_800D8FF8 (the frame's time, core2/1EB2840.c, bt_core::time) is a
+# float of the entry; func_800D674C (the asset cache's get, bt_assets::cache) hands out
+# the sprite, an object of 4 bytes of which the first halfword is the frame count.
+# Callees that run for real: the free list (core2/freelist.c), the curve lookup
+# (func_800F3780 of core2/1ECD070.c with its remap), rare_memcpy and bzero.
+#
+# func_800E8B3C (the defragmentation of the pool) is not compared: the runner does not
+# serve the defragmenting heap, and the port drops it (D-20).
+
+module = "bt_render::sprite::frame_animator"
+tu = "core2/1EC2350.c"
+# Confirmed `snapshot` (R-6.5): the functions change the pool and the animators.
+verification = "snapshot"
+callees = "tu"
+cases = 800
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+
+[[layout]]
+name = "PoolPointer"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "pool", points_to = "AnimPool" },
+]
+
+[[layout]]
+name = "NoPool"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "pool" },
+]
+
+[[layout]]
+name = "DefaultKeys"
+size = 16
+fields = [
+  { offset = 0, type = "f32[4]", name = "keys", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Animator"
+size = 80
+fields = [
+  { offset = 0x0, type = "i16", name = "frame_count", range = [0.0, 20.0], special = [0, 1, 6] },
+  { offset = 0x2, type = "i16", name = "key_count", range = [1.0, 8.0] },
+  { offset = 0x4, type = "f32", name = "phase", range = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "duration", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0xC, type = "f32", name = "value", range = [0.0, 1.0] },
+  { offset = 0x10, type = "f32[16]", name = "keys", range = [0.0, 1.0] },
+]
+
+[[state]]
+name = "pool"
+global = "D_8012D680"
+layout = "NoPool"
+
+[[state]]
+name = "default_keys"
+global = "D_80123500"
+layout = "DefaultKeys"
+
+[[function]]
+original = "func_800E8A68"
+rust = "FrameAnimators::advance_all"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D8FF8", returns = "f32", value = 0.033 },
+]
+notes = "No pool: nothing to advance (the time is asked first)."
+[[function]]
+original = "func_800E8B04"
+rust = "FrameAnimators::free"
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+notes = "No pool: nothing to free."
+[[function]]
+original = "func_800E8B74"
+rust = "FrameAnimators::create"
+returns = "u8"
+inputs = [
+  { name = "sprite_id", type = "u32", range = [0.0, 0.0], special = [0, 2905, 2903] },
+]
+allow = ["freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_new", "freelist_next", "freelist_erase", "freelist_used_count", "freelist_free", "freelist_clear", "_bzero", "rare_memcpy", "func_800F3780", "func_800F10B4"]
+stubs = [
+  { callee = "func_800D674C", args = ["u32"], returns = "ptr", object = "u8[4]" },
+]
+notes = "The first animator creates the pool of two slots."

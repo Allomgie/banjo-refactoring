@@ -2908,9 +2908,9 @@ summary = "Sprite asset accessors (frame count, format flags, sizes, offsets to 
 confidence = "high"
 evidence = "Format flag constants 0x800 RGBA32, 0x400 RGBA16, 0x200 IA16, 4 CI8, 0x100 IA8, 0x40 I8, 1 CI4, 0x80 IA4, 0x20 I4 tested on sprite+2 (same as BK sprite formats); raw G_SETTIMG (0xFD), G_SETTILE (0xF5), G_LOADBLOCK (0xF3), G_SETTILESIZE (0xF2), G_LOADTLUT (0xF0) words. func_800AF5A0 (frame count) feeds the particle emitter's sprite frame count in 1E93440.c; func_800AF5A8 format flags & 0xB00 test in 1E993C0.c; func_800AF5B0 gives width/height for inline icons in the text printer (1E8F430.c); func_800AF614 is called from 1E91790.c; func_800B0CFC radius in 1EC4CC0.c."
 merge_with = ["core2/1E8A640.c"]
-rust_notes = "Accessors are SpriteHeader (parsed once from the asset bytes) and its methods; the four functions that return an address into the asset return the offset from the asset start (frame_entry_offset, segment_2_offset, segment_1_offset, display_list_offset). func_800B0CFC is billboard_extent(Option<&SpriteHeader>). Ported and verified against the original: reports/porting/bt_assets/texture.md. func_800AF614 (bt_render::sprite) is still to do."
-open_questions = "func_800AF5B0 (reads +4/+6) and func_800AF5C4 (reads +8/+0xA) both return a width/height pair; which is frame vs. sprite size is unconfirmed. In the callers +8/+0xA are in units of four pixels (the sprite renderer multiplies them by 4); +4/+6 are what the text printer uses for inline icons. The three offsets +0x12 (s16), +0x14 and +0x18 (s32) are the bases the renderer binds to RDP segment 2, segment 1 and the display list that the frame entries index (core2/1EBB4F0.c); the sign of the three 32-bit offsets is not seen by the oracle (reports/porting/bt_assets/texture.md)."
-status = "in_progress"
+rust_notes = "The accessors are bt_assets::texture (SpriteHeader and the entry offsets). func_800AF614 is bt_render::sprite::frame_texture::load_frame_texture (typed commands; the two out-parameters are its return value, FrameSize). Verified against the original in the runner (port_tests render_sprite, frame_texture.toml): reports/porting/bt_render/sprite.md."
+open_questions = "The render tile of a CI4 frame is described as RGBA 4 bits (format 0), where IA4 and I4 name their format (D, probably the indexed format was meant)."
+status = "ported"
 verification = "pure"
 
 [[tu.target]]
@@ -3260,11 +3260,10 @@ summary = "Three units. (1) 40 shared particle-emitter slots with sprite ids fro
 confidence = "medium"
 evidence = "Text: print state D_80128180 (entries vector of 0x14-byte entries, default rgba/font/spacing/jitter/gradientY/scale at +0xC..+0x18, setters write D_8012818F..D_80128198), glyph lookup via font accessors 1E8A640.c and font manager 1EAC810.c (func_800D3524 texture, func_800D35BC fixed width, func_800D3724 font loaded), gDPSetTextureImage/gDPSetTile/G_TEXRECT with RDPHALF words, gDPScisFillRectangle background, gDPLoadTLUT_pal16/pal256, gradient rows written to D_801281B0 + osWritebackDCache. Weather: _fxleaves_entrypoint_* and _fxrain_entrypoint_* with handles D_801282B0/D_801282B4, update/draw called from the game loop 1EC3810.c (func_800B7BB0, func_800B7E38). Emitter slots: func_800B5758/func_800B58D4/func_800B56D0 (1E8EFC0.c); func_800B5BE4 called from bs/ban/packwhack, bs/kaz/torpedo, bs/kaz/wingwhack, fx/dlsmoke, fx/mumbo."
 merge_with = ["core2/1E91790.c", "core2/1EAC810.c", "core2/1E8EFC0.c"]
-rust_notes = "Print queue -> Vec<PrintEntry> owned by a TextRenderer; the global D_80128180 union (one struct viewed through many typedefs) -> one struct. Glyph drawing hand-assembles GBI words (texrect with clipped S/T, 1024/scale DsDx); the port should emit a 'textured quad' command and leave GBI to the backend. The control-code state machine (0xFD prefix, multi-byte args for icon id and color) should become an explicit tokenizer. Weather handles are overlay instance pointers -> Option<Box<dyn AmbientEffect>> (trait with update/draw/reset)."
-open_questions = "func_800B5DF4/func_800B5DFC are empty lifecycle hooks (called from 1E80A70.c). The third weather effect in 1E91790.c (gated by D_80127128) is unidentified. Whether weather belongs in bt_render::effects or a gameplay-side subsystems module depends on whether fxrain/fxleaves affect gameplay, which cannot be seen here."
-status = "planned"
+rust_notes = "22 of the 23 functions are bt_render::sprite::print_queue (PrintState passed in: the queue as a Vec of PrintEntry, the style defaults, the control-code state machine, the gradient strip; the fonts, the renderer, the projection, the render-state cache and the random stream as arguments). Verified against the original in the runner (print_queue.toml, print_queue_free.toml, print_queue_draw.toml, print_queue_draw_unheld.toml) except func_800B798C (queue), whose heap block holds the vector library's interior pointers and the caller's string pointer, which the harness cannot express: it is covered by unit tests [A]. func_800B7448 (the draw of the whole queue) is deferred."
+open_questions = "func_800B7448: the stub for the cache's answers per asset id (or the cache under allow together with the render-state cache under allow) is the author's call. func_800B798C: the queue stores the caller's pointer, the port copies the string (the callers' strings stay put until the draw)."
+status = "in_progress"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::particles"
@@ -3297,9 +3296,9 @@ summary = "Two unrelated parts. (1) A bitmap-font text printer: global text stat
 confidence = "medium"
 evidence = "Text: func_800B8C50 reset comments (Color/Shakiness/Font/Size) and setters func_800B8C8C..func_800B8CF0; func_800B8148/func_800B8CFC/func_800B8E28 call font glyph lookup/width functions in core2/1EAC810.c (func_800D35D0, func_800D36C4, func_800D3574, func_800D35BC; 1EAC810 contains the string table '0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ...'); func_800B81CC selects G_IM_FMT/SIZ by glyph format and emits G_TEXRECT with clipping; func_800B8F88 centers with (0x130 - width)/2 (304 px screen). overlays/gc/newpause.c calls func_800B8CE0(0xC28) (set text color). Weather: all weather entry points are called only from core2/1E8F430.c, interleaved with _fxrain_entrypoint_* calls (weather manager); func_800B9038 allocs 0x20 + 0x960; func_800B9170 caps count at 100, spawns 100..1300 units away around D_80127138 (camera position via func_8008FE68), velocity y in [-150,-50], removes particles > 1300 away; func_800B97A4 uses mlMtx translate/yaw/pitch + gSPMatrix/gSPDisplayList and func_800E3E8C visibility test."
 merge_with = ["core2/1EAC810.c", "core2/1E8F430.c"]
-rust_notes = "Two singletons of global mutable state (D_801282C0 text style, D_80127128 union reused under 4 different struct views) -> TextStyle struct passed to a TextRenderer and a WeatherParticles struct owned by the weather manager. Fixed pool of 100 particles -> Vec with capacity/ArrayVec, swap_remove replaces func_800B9108's aligned4_memcpy. Raw GBI word construction (texture tile upload, texrect, 1024/scale dsdx) becomes backend-agnostic quad draw commands with texture format enum. K0/physical address arithmetic (-0x80000000, osVirtualToPhysical) disappears."
-open_questions = "Which weather the D_80127128 system is (snow vs. leaves vs. debris) is not identifiable without the asset 0x9F4; fx/leaves.c and fx/rain.c overlays exist separately. Text gradient-texture index base 0xC24 is an asset id whose content is unknown. Merge target 1EAC810.c is itself mixed (font tables + cube/prop drawing func_800D3104), so only its font part should merge with the text printer."
-status = "planned"
+rust_notes = "The text part (18 functions) is bt_render::sprite::bitmap_font (TextStyle passed in; the fonts and the random stream passed in); verified against the original in the runner (bitmap_font.toml, bitmap_font_gradient.toml). The weather particles of the TU (func_800B8FE0 and the rest) are bt_render::particles, not ported here."
+open_questions = "func_800B8DEC is declared int and returns nothing (D). The glyph formats of func_800B81CC are RGBA32, IA16, IA8, I8 and I4; a sheet with another flag (CI8, RGBA16) draws nothing."
+status = "in_progress"
 verification = "command_list"
 verification_source = "auto"
 
@@ -4132,9 +4131,9 @@ summary = "Two parts. (1) Cube-grid visibility culling: it computes the cube ran
 confidence = "high"
 evidence = "func_800D3104 is called from cube TU 1E96E60 with the grid struct. It uses camera position/direction (func_800E3980/func_800E3958), the draw-distance multiplier func_800E42C0, frustum AABB test func_800E3D0C, and per-cube prop drawing func_800EB5E0 (1EC4CC0). Font: D_8011B560 = {0x0C21,8},{0x0C22,0x10},{0x0C20,0x10},{0x0C23,6} (asset id, default width). The charset string is \"0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ@%?()<>\\\".;-!/'\". Texture loading goes through func_800D674C (1EAF950 image loader). Callers 1E8F430/1E91790 are the text printers (PrintState, entries with font/rgba)."
 merge_with = ["core2/1E8F430.c"]
-rust_notes = "Font cache: [Option<TextureHandle>;4] lazily loaded. The charset reverse map D_8012B370[128] can be a const fn-built table. Culling: plain loops over cube indices; func_800F0E28 is a clamp. The magic 150/300 cube padding and 0.8 width factor should be kept as named constants."
-open_questions = "Encodings 0..3 in func_800D35D0 are inferred from ranges; which font uses which encoding is set by callers."
-status = "planned"
+rust_notes = "The font part (8 functions) is bt_render::sprite::font (FontTable: descriptors from the ROM, the glyph map, the sheets as AssetData; the asset cache through SpriteAssets); verified against the original in the runner (font.toml, font_unloaded.toml). The cube culling of the TU is another module."
+open_questions = "func_800D36C4 is declared with one parameter and calls func_800D35D0 without arguments: the font stays in $a0 and the character in $a1, which is how its callers pass them (D); the font number is the encoding."
+status = "in_progress"
 verification = "command_list"
 verification_source = "auto"
 
@@ -4676,11 +4675,10 @@ summary = "Sprite renderer with a global 'current sprite render settings' block 
 confidence = "high"
 evidence = "The functions emit raw GBI words: 0xDE (gSPDisplayList D_801231B0), 0xFA/0xFB (prim/env color), 0xE2001C (render mode variants), 0xDB06 (segment 8/4 = func_800AF5D8/func_800AF5E4 of the sprite asset), 0xDA38 (matrix). func_800AF5FC(sprite, frame) gets the frame header, and func_800AF5F0 gets the frame display list. func_800E1C00 culls by distance against viewport func_800E3928 * draw scale func_800E42C0 (default limit 20000, fade over 500 units). 2D path: func_800E42F0 (ortho) and func_800E2E48/func_800E30E0/func_800E32CC. Callers: gc/newpause.c (func_800E30E0, 2D), ch/clockworkmouse.c and ch/handcart.c (func_800E2594/func_800E2720/func_800E2A14 begin/draw/end batches), 1E95650/1E993C0/1E8F430. Same design as Banjo-Kazooie's spriteRender_* API."
 merge_with = []
-rust_notes = "Global mutable settings block -> a SpriteRenderer struct passed explicitly, with a builder-like settings value that is reset after each draw (func_800E23A4). The callback pointer at +0x78/+0x7C (func_800E24E4) becomes Option<Box<dyn FnMut>>. The emitted GBI words become calls on an abstract draw-list API; keep the colour/combine variants as an enum (local_3 cases 1..5). func_800E1C00 also mutates the global alpha D_8012D48C as a side effect. Many K&R and implicit-int signatures have no real return values."
-open_questions = "The meaning of the five combine/render-mode variants (local_3 = 1..5) and of the 0x4E20-specific cull rule in func_800E1C00 (it rejects tiny far sprites only with the default distance)."
-status = "planned"
+rust_notes = "All 39 functions are bt_render::sprite::renderer (SpriteRenderer passed in; the frame's list, matrices and the matrix stack through DrawTarget and SpriteMatrices; the view, the projection (ViewContext) and the pane's aspect ratio as arguments). Verified against the original in the runner (renderer.toml, renderer_batch.toml). The callback of func_800E24E4 is an Option<SpriteCallback>; the runner cannot call a function pointer of a case, so its call is covered by a unit test only [A]."
+open_questions = "func_800E1C00 stores the world position, not an offset, into its output (the decomp calls it view_pos, D). func_800E3220 calls func_800E1DF4 without arguments (D). The five combine modes: 1 to 4 use the depth buffer (translucent, opaque, translucent with depth update and blend alpha 0x80, translucent with coverage save), 5 and 0 do not."
+status = "ported"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::sprite"
@@ -4917,9 +4915,9 @@ summary = "Two unrelated parts. (1) A sprite-frame animator: a freelist of 0x50-
 confidence = "high"
 evidence = "Animator: func_800E8B74 gets the frame count from the first s16 of func_800D674C(id), the sprite/ImageStruct asset getter in 1EAF950. gc/newpause.c creates animators for sprites 0xB59/0xB57 (ShowBButton, JoystickIndicator), sets keys with func_800E8D5C and reads func_800E8C58. func_800E8A68 is called from the world update func_800EA170 (1EC3810) with dt from func_800D8FF8. Audio part: core1/1E411A0.c types the results of func_800E93AC and func_800E9300 as TTInstrI* and TTWaveI*. core1/1E36640.c uses pool 0 (func_800E9320) with refcount inc/dec (func_800E9070/func_800E90A4). Boot (core1/1E2E730) calls func_800E9574. Eviction func_800E96B0 runs with an age of 200 frames. ROM symbols unknown2_ROM_START (0x1A14580) and unknown3_ROM_START (0x1A46560) come from baserom.us.yaml."
 merge_with = []
-rust_notes = "Split into two Rust modules. The animator freelist becomes a slotmap of SpriteAnim (bt_render::sprite, not yet ported). The audio part is ported as bt_assets::sound::SoundBanks (D-23: what the game can see is kept): the instrument table (header, 119 entries on the supported ROM, first-wave index per instrument) is read at start-up; the wave-record cache keeps its two pools, refcounts, frame ages and lookup table, because a full pool hands out another wave than the one asked for. Not kept: the PI handles and DMA queues (pool argument of func_800E8E70), the staging area D_8012D960 and the 0x12-byte heap block of func_800E9438 (reads go straight to the slot, D-20). The ROM pointer relocation (+unknown3_ROM_START) is kept as a wrapping add on the sample address of the record. D_8012D690 (the block the decomp types through three views) is the fields of SoundBanks; the instrument table header (D_80131CE0), entries (D_80131CF6) and the pool counters (D_80132558) lie inside that block. func_800E9300 and func_800E9320 return the wave record pointer (a WaveSlot) although declared void. func_800E8A60 is an empty function (bt_render::sprite)."
-open_questions = "Whether the two pools (param 0/1) are sfx vs music/sequence instruments: the callers say pool 0 serves the sound player's sound effects (core1/1E36640.c via func_800E9320) and pool 1 the sequence player's instrument waves (core1/1E411A0.c via func_800E9300); the port names them SoundEffects and Sequences. What func_800E8F68 is for (it has no caller anywhere; it returns the offset 0x20 of a wave record if its words 8 and 9 differ). Whether func_800E90D8 returning the first slot of a full pool, whatever it holds, ever happens in play (category G, unknown). Whether func_800E8A60 is a real (empty) init hook or a leftover (bt_render::sprite)."
-status = "in_progress"
+rust_notes = "All 14 functions are bt_render::sprite::frame_animator (FrameAnimators owns the pool, a bt_core::collections::FreeListPool of FrameAnimator elements of 0x50 bytes; the cache through SpriteAssets, the default keys D_80123500 and the frame time as arguments). Verified against the original in the runner (frame_animator.toml and the _none, _one and _two variants, which differ in the pool the case starts with), the block bytes of the pool included. func_800E8B3C (the defragmentation of the pool's block) is a no-op in the port (D-20) and is not compared: the harness has no defragmenting heap."
+open_questions = "func_800E8B3C and func_800E8DE4 are declared int and return nothing (D)."
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]

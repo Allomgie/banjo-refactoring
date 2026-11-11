@@ -13582,3 +13582,691 @@ rust_type = "i16"
 meaning = "the sound that script opcode 33 sets"
 confidence = "high"
 evidence = "func_800C4350; set by func_800C4B7C"
+
+# bt_render::sprite (worker w7, wave 3b layer B): the text printer's style, the fonts,
+# the sprite renderer's settings, the sprite assets, the kerned text, the print queue and the frame animators.
+
+[[type]]
+name = "TextStyle"
+module = "bt_render::sprite::bitmap_font"
+kind = "struct"
+size = 0x18
+origin = []
+globals = ["src/core2/1E91790.c:D_801282C0"]
+source = "decomp"
+confidence = "high"
+summary = "The text printer's style, 0x18 bytes: the colour and alpha, whether the glyphs shake, the begin flag, the font, the spacing mode, the first-glyph flag of a proportional string, the gradient texture's id (the asset id minus 0xC24) and its size, the font-ready byte that the begin of the text sets, the pixel format flags of the last glyph's sheet and the size factor. D_801282C5, D_801282C6, D_801282D0 and D_801282D4 are bytes and words of the same block. The port passes it in (bt_render::sprite::bitmap_font); verified against the original in the runner."
+
+[[type.field]]
+offset = 0x00
+name = "red"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Red of the primitive colour of the glyphs; red, green and blue are bytes 0 to 2."
+confidence = "high"
+evidence = "func_800B7F14, func_800B80D0, func_800B8CBC"
+
+[[type.field]]
+offset = 0x03
+name = "alpha"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Alpha of the primitive colour."
+confidence = "high"
+evidence = "func_800B8C8C"
+
+[[type.field]]
+offset = 0x04
+name = "shakiness"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether the glyphs shake by up to two pixels in each direction."
+confidence = "high"
+evidence = "func_800B81CC, func_800B8CA4"
+
+[[type.field]]
+offset = 0x05
+name = "drawing"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Set by the begin of the text (func_800B7F14), cleared by its end (func_800B811C); nothing in the TU reads it."
+confidence = "medium"
+evidence = "func_800B7F14, func_800B811C"
+
+[[type.field]]
+offset = 0x06
+name = "font"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The font, 0 to 3, which is also the encoding of the character to glyph mapping."
+confidence = "high"
+evidence = "func_800B8C98, func_800B8148"
+
+[[type.field]]
+offset = 0x07
+name = "proportional"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Proportional spacing if not zero, else the font's fixed width."
+confidence = "high"
+evidence = "func_800B8E28, func_800B81CC"
+
+[[type.field]]
+offset = 0x08
+name = "first_glyph_placed"
+c_type = "u8"
+rust_type = "u8"
+meaning = "In proportional spacing: the first glyph of the string has been placed, so the following are centred on their position."
+confidence = "high"
+evidence = "func_800B8E28, func_800B81CC, func_800B8DEC"
+
+[[type.field]]
+offset = 0x09
+name = "gradient"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The id of the gradient texture, the asset id minus 0xC24; 0 for none."
+confidence = "high"
+evidence = "func_800B8CE0, func_800B7F14"
+
+[[type.field]]
+offset = 0x0A
+name = "gradient_width"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The width of the gradient texture; no function reads it (the height follows at +0xB)."
+confidence = "medium"
+evidence = "func_800B7EA0"
+
+[[type.field]]
+offset = 0x0C
+name = "font_ready"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether the font's glyph sheet is usable, as the begin of the text found (the answer of func_800D3724 stored into a byte); the drawing functions test it."
+confidence = "high"
+evidence = "func_800B7F14, func_800B8DEC, func_800B8E28"
+
+[[type.field]]
+offset = 0x10
+name = "glyph_format"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The pixel format flags of the sheet of the last glyph looked up (D_801282D0)."
+confidence = "high"
+evidence = "func_800B8148, func_800B81CC"
+
+[[type.field]]
+offset = 0x14
+name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The size factor of the glyphs (D_801282D4)."
+confidence = "high"
+evidence = "func_800B8CF0, func_800B81CC"
+
+[[type]]
+name = "FontTable"
+module = "bt_render::sprite::font"
+kind = "struct"
+size = 0x20
+origin = ["src/core2/1EAC810.c:Entry_8011B560"]
+globals = ["src/core2/1EAC810.c:D_8011B560", "src/core2/1EAC810.c:D_8012B370"]
+source = "decomp"
+confidence = "high"
+summary = "The four bitmap fonts: for each the asset id of its glyph sheet, its default glyph width and its sheet once loaded (D_8011B560, 8 bytes each), and the glyph map of the game's own character set (D_8012B370, 128 signed bytes, built from the string D_8011B580). The descriptors are ROM content; the port keeps the sheets as AssetData."
+
+[[type]]
+name = "FontDescriptor"
+module = "bt_render::sprite::font"
+kind = "struct"
+size = 0x4
+origin = ["src/core2/1EAC810.c:Entry_8011B560"]
+source = "decomp"
+confidence = "high"
+summary = "The ROM part of an entry of D_8011B560: the asset id of the font's glyph sheet and its default glyph width. The entry's third byte is never read and the sheet pointer is the Font's texture."
+
+[[type.field]]
+offset = 0x00
+name = "asset_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The asset id of the glyph sheet (0xC20 to 0xC23 in the game)."
+confidence = "high"
+evidence = "func_800D3524, func_800D3724"
+
+[[type.field]]
+offset = 0x02
+name = "default_width"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The width of a glyph that has none of its own."
+confidence = "high"
+evidence = "func_800D3574, func_800D35BC"
+
+[[type]]
+name = "GlyphEntry"
+module = "bt_render::sprite::font"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1E91790.c:B81CCGlyph", "src/core2/1E8F430.c:B62CCGlyph"]
+source = "decomp"
+confidence = "high"
+summary = "A glyph's entry in a font's glyph sheet (8 bytes at 0xC + 8 * index): the size of its image in the sheet, the extent it is drawn with and the offset of its pixels from the sheet's data base."
+
+[[type.field]]
+offset = 0x00
+name = "source_width"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The width of the glyph's image in texels (the texture image's width)."
+confidence = "high"
+evidence = "func_800B81CC"
+
+[[type.field]]
+offset = 0x01
+name = "source_height"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The height of the glyph's image; the glyph is centred vertically on it."
+confidence = "high"
+evidence = "func_800B81CC"
+
+[[type.field]]
+offset = 0x02
+name = "width"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The width the glyph is drawn with, and its width in the spacing."
+confidence = "high"
+evidence = "func_800B81CC, func_800D36C4"
+
+[[type.field]]
+offset = 0x03
+name = "height"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The height the glyph is drawn with."
+confidence = "high"
+evidence = "func_800B81CC"
+
+[[type.field]]
+offset = 0x04
+name = "image_offset"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The offset of the glyph's pixels from the sheet's data base."
+confidence = "high"
+evidence = "func_800B81CC"
+
+[[type]]
+name = "SpriteRenderer"
+module = "bt_render::sprite::renderer"
+kind = "struct"
+size = 0x88
+origin = ["src/core2/1EBB4F0.c:Union_D_8012D470"]
+globals = ["src/core2/1EBB4F0.c:D_8012D470", "src/core2/1EBB4F0.c:D_8012D4F0", "src/core2/1EBB4F0.c:D_8012D4F4", "src/core2/1EBB4F0.c:D_8012D4A8"]
+aliases = ["src/core2/1EBB4F0.c:StateE", "src/core2/1EBB4F0.c:RenderE1DF4", "src/core2/1EBB4F0.c:StateE204C", "src/core2/1EBB4F0.c:local_type", "src/core2/1EBB4F0.c:StateE2E48", "src/core2/1EBB4F0.c:StateE32CC"]
+source = "decomp"
+confidence = "high"
+summary = "The current settings of the sprite renderer (0x88 bytes, the six views of the decomp are one struct): the size override, the environment and primitive colours, the alpha, the combine mode and the flags, the draw distance, the roll, the scales, the depth, the scale matrix of the last resized draw, the callback and its argument, and the sprites of the two open batches. D_8012D480, D_8012D48C to D_8012D498, D_8012D4A4, D_8012D4A8, D_8012D4F0 and D_8012D4F4 are fields of the same block. The port passes it in (bt_render::sprite::renderer); verified against the original in the runner."
+
+[[type.field]]
+offset = 0x00
+name = "width"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The width to draw sprites at; 0 is the sprite's own."
+confidence = "high"
+evidence = "func_800E204C, func_800E2568"
+
+[[type.field]]
+offset = 0x02
+name = "height"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The height to draw sprites at; 0 is the sprite's own."
+confidence = "high"
+evidence = "func_800E204C, func_800E2568"
+
+[[type.field]]
+offset = 0x04
+name = "env_color"
+c_type = "s32[3]"
+rust_type = "[i32; 3]"
+meaning = "The environment colour; the render state keeps the low byte of each."
+confidence = "high"
+evidence = "func_800E1DF4, func_800E2440"
+
+[[type.field]]
+offset = 0x10
+name = "prim_color"
+c_type = "s32[3]"
+rust_type = "[i32; 3]"
+meaning = "The primitive colour (D_8012D480); the render state keeps the low byte of each."
+confidence = "high"
+evidence = "func_800E1DF4, func_800E24F8"
+
+[[type.field]]
+offset = 0x1C
+name = "alpha"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The alpha of the primitive colour (D_8012D48C); fades near the draw distance."
+confidence = "high"
+evidence = "func_800E1C00, func_800E257C"
+
+[[type.field]]
+offset = 0x1E
+name = "combine_mode"
+c_type = "u8"
+rust_type = "u8"
+meaning = "1 to 4 choose a render mode with the depth buffer, 5 and 0 a flat one."
+confidence = "high"
+evidence = "func_800E1DF4, func_800E2588"
+
+[[type.field]]
+offset = 0x1F
+name = "dither"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The render state turns the colour dither off while this is 0."
+confidence = "high"
+evidence = "func_800E1DF4, func_800E22F0, func_800E24B4"
+
+[[type.field]]
+offset = 0x20
+name = "blend_alpha"
+c_type = "u8"
+rust_type = "u8"
+meaning = "If not 0, an alpha test and a blend colour of this alpha are set; combine mode 3 sets it to 0x80."
+confidence = "high"
+evidence = "func_800E1DF4, func_800E2434"
+
+[[type.field]]
+offset = 0x21
+name = "keep_small"
+c_type = "u8"
+rust_type = "u8"
+meaning = "If not 0, small far sprites are not culled."
+confidence = "high"
+evidence = "func_800E1C00, func_800E24D8"
+
+[[type.field]]
+offset = 0x22
+name = "fade_enabled"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether a sprite within 500 units of the draw distance fades out."
+confidence = "high"
+evidence = "func_800E1C00, func_800E24C0"
+
+[[type.field]]
+offset = 0x23
+name = "adjust_aspect"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Whether the horizontal scale is corrected for the pane's aspect ratio."
+confidence = "high"
+evidence = "func_800E2DF0, func_800E24CC"
+
+[[type.field]]
+offset = 0x24
+name = "draw_distance"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The distance beyond which sprites are not drawn (default 20000)."
+confidence = "high"
+evidence = "func_800E1C00, func_800E249C"
+
+[[type.field]]
+offset = 0x28
+name = "roll"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The roll of the quad in degrees."
+confidence = "high"
+evidence = "func_800E2530"
+
+[[type.field]]
+offset = 0x2C
+name = "scale_x"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The horizontal scale."
+confidence = "high"
+evidence = "func_800E253C, func_800E2554"
+
+[[type.field]]
+offset = 0x30
+name = "scale_y"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The vertical scale."
+confidence = "high"
+evidence = "func_800E253C, func_800E2554"
+
+[[type.field]]
+offset = 0x34
+name = "depth"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The depth of a screen sprite (default -10)."
+confidence = "high"
+evidence = "func_800E24A8, func_800E2E48"
+
+[[type.field]]
+offset = 0x38
+name = "scale_matrix"
+c_type = "f32[4][4]"
+rust_type = "Mat4"
+meaning = "The scale matrix of the last resized draw (D_8012D4A8)."
+confidence = "high"
+evidence = "func_800E204C"
+
+[[type.field]]
+offset = 0x78
+name = "callback"
+c_type = "s32"
+rust_type = "Option<SpriteCallback>"
+meaning = "A function the cull calls before the draw if no batch is open."
+confidence = "high"
+evidence = "func_800E1C00, func_800E24E4"
+
+[[type.field]]
+offset = 0x7C
+name = "callback_argument"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The callback's argument."
+confidence = "high"
+evidence = "func_800E24E4"
+
+[[type.field]]
+offset = 0x80
+name = "batch_sprite"
+c_type = "void *"
+rust_type = "Option<SpriteAsset>"
+meaning = "The sprite of the open batch in the world (D_8012D4F0), NULL outside a batch."
+confidence = "high"
+evidence = "func_800E2594, func_800E2A14"
+
+[[type.field]]
+offset = 0x84
+name = "screen_batch_sprite"
+c_type = "void *"
+rust_type = "Option<SpriteAsset>"
+meaning = "The sprite of the open batch on the screen (D_8012D4F4), NULL outside a batch."
+confidence = "high"
+evidence = "func_800E3220, func_800E368C"
+
+[[type]]
+name = "SpriteAsset"
+module = "bt_render::sprite"
+kind = "struct"
+size = "unknown"
+origin = ["include/core2/1EAF950.h:ImageStruct"]
+source = "decomp"
+confidence = "medium"
+summary = "A loaded sprite asset as the sprite code holds it: the cache's bytes and the asset id the display-list commands name it by. The header accessors are bt_assets::texture::SpriteHeader; the frame directory entries are FrameEntry."
+
+[[type]]
+name = "FrameEntry"
+module = "bt_render::sprite"
+kind = "struct"
+size = 0xC
+origin = ["src/core2/1EBB4F0.c:FrameE", "src/core2/1EBB4F0.c:FrameE32CC"]
+source = "decomp"
+confidence = "high"
+summary = "An entry of a sprite's frame directory (12 bytes at 0x1C + 12 * frame): the frame's offset, the index of its display list in the sprite's list of commands, and the offsets of its palette and its image."
+
+[[type.field]]
+offset = 0x00
+name = "offset_x"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The frame's horizontal offset."
+confidence = "high"
+evidence = "func_800E30E0, func_800E32CC"
+
+[[type.field]]
+offset = 0x02
+name = "offset_y"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The frame's vertical offset."
+confidence = "high"
+evidence = "func_800E30E0, func_800E32CC"
+
+[[type.field]]
+offset = 0x04
+name = "display_list_index"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The index of the frame's display list, in commands of 8 bytes from the sprite's list."
+confidence = "high"
+evidence = "func_800E2180, func_800E2630"
+
+[[type.field]]
+offset = 0x06
+name = "palette_offset"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The offset of the palette from the frame's image."
+confidence = "high"
+evidence = "func_800AF614"
+
+[[type.field]]
+offset = 0x08
+name = "image_offset"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The offset of the frame's image from the sprite's image base."
+confidence = "high"
+evidence = "func_800AF614"
+
+[[type]]
+name = "FrameSize"
+module = "bt_render::sprite::frame_texture"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The width and height of a sprite frame in texels (the halfwords at +8 and +0xA of the sprite), which func_800AF614 stores through its two out-parameters."
+
+[[type]]
+name = "KerningPair"
+module = "bt_render::sprite::kerned_text"
+kind = "struct"
+size = 0x4
+origin = ["src/overlays/fx/kern.c:FxKernPair59"]
+globals = ["src/overlays/fx/kern.c:D_80800420_fxkern"]
+source = "decomp"
+confidence = "high"
+summary = "An entry of the kerning table of the overlay fx/kern (initialised data, ROM content): the character before (or * for any; 0 ends the table), the character, and the horizontal and vertical correction in pixels."
+
+[[type.field]]
+offset = 0x00
+name = "previous"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The character before, * for any; 0 ends the table."
+confidence = "high"
+evidence = "func_80800000_fxkern"
+
+[[type.field]]
+offset = 0x01
+name = "current"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The character."
+confidence = "high"
+evidence = "func_80800000_fxkern"
+
+[[type.field]]
+offset = 0x02
+name = "dx"
+c_type = "s8"
+rust_type = "i8"
+meaning = "The horizontal correction in pixels."
+confidence = "high"
+evidence = "func_80800000_fxkern"
+
+[[type.field]]
+offset = 0x03
+name = "dy"
+c_type = "s8"
+rust_type = "i8"
+meaning = "The vertical correction in pixels."
+confidence = "high"
+evidence = "func_80800000_fxkern"
+
+[[type]]
+name = "KernedText"
+module = "bt_render::sprite::kerned_text"
+kind = "struct"
+size = 0x20C
+origin = []
+globals = ["src/overlays/fx/kern.c:B_80800480_fxkern", "src/overlays/fx/kern.c:B_80800488_fxkern"]
+source = "decomp"
+confidence = "high"
+summary = "The state of the overlay fx/kern: the scale of the spacing (f32) and the 65 offsets of the characters of the last layout, each an x and a y (KernOffset, 8 bytes); the layout stops at the 64th character."
+
+[[type]]
+name = "KernOffset"
+module = "bt_render::sprite::kerned_text"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/fx/kern.c:KernPos"]
+source = "decomp"
+confidence = "high"
+summary = "The offset of one character from the start of a kerned string: x and y as floats."
+
+[[type]]
+name = "TextCode"
+module = "bt_render::sprite::text_codes"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "An escape sequence of the game's text format that the helpers of overlays/fx/fontstring.c append: 0xFD and a letter, with arguments for some (jitter off 'l', jitter on 'h', alpha 'a' n, colour 'c' r g b, icon 'i' lo hi size+1). The printer's parser reads the letters through EscapeLetter."
+
+[[type]]
+name = "EscapeLetter"
+module = "bt_render::sprite::text_codes"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The letters that follow the escape byte 0xFD in a string, as func_800B5E74 reads them: l, h, j, a, c, i and p."
+
+[[type]]
+name = "PrintState"
+module = "bt_render::sprite::print_queue"
+kind = "struct"
+size = 0x2C
+origin = ["src/core2/1E8F430.c:Union_D_80128180"]
+aliases = ["src/core2/1E8F430.c:PrintState_800B5C7C", "src/core2/1E8F430.c:PrintState_800B5E74", "src/core2/1E8F430.c:PrintState_800B60C0", "src/core2/1E8F430.c:B62CCState", "src/core2/1E8F430.c:PrintState_800B7174", "src/core2/1E8F430.c:PrintState_800B7448", "src/core2/1E8F430.c:PrintState_800B798C"]
+globals = ["src/core2/1E8F430.c:D_80128180", "src/core2/1E8F430.c:D_8012818F", "src/core2/1E8F430.c:D_801281A4", "src/core2/1E8F430.c:D_801281B0"]
+source = "decomp"
+confidence = "high"
+summary = "The text print state, 0x2C bytes (seen through nine structs in the decomp): the queue pointer, the entry-font flag, the gradient's rows minus one, the defaults that queued strings copy (colour, background, font, fixed spacing, jitter, gradient y, scale), and the per-string state of the draw (the control-code mode and marker, jitter, centring, font, spacing, gradient y, colour, the icon id and size). The gradient strip D_801281B0 (0x100 bytes) is a field of the port's struct."
+
+[[type]]
+name = "PrintEntry"
+module = "bt_render::sprite::print_queue"
+kind = "struct"
+size = 0x14
+origin = ["src/core2/1E8F430.c:PrintEntry_800B7174"]
+aliases = ["src/core2/1E8F430.c:PrintEntry_800B71F4", "src/core2/1E8F430.c:PrintEntry_800B7448", "src/core2/1E8F430.c:PrintEntry_800B798C"]
+source = "decomp"
+confidence = "high"
+summary = "One queued string, 0x14 bytes: x, y, the gradient's y, the flags halfword (font in the high nibble, then fixed spacing, background and jitter), the scale, the string pointer and the colour."
+
+[[type]]
+name = "FrameAnimator"
+module = "bt_render::sprite::frame_animator"
+kind = "struct"
+size = 0x50
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One sprite frame animator, an element of the pool D_8012D680 (0x50 bytes): the sprite's frame count, the number of keys, the phase of the loop, its duration in seconds, the curve's value at the phase and room for eight keys (a phase and a value each). The decomp names no struct for it: the original reaches an animator through a void pointer."
+
+[[type.field]]
+offset = 0x00
+name = "frame_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The number of frames of the sprite (the first halfword of the sprite asset); the link of a free slot overlays it."
+confidence = "high"
+evidence = "func_800E8B74, func_800E8C58, func_800E8DB0"
+
+[[type.field]]
+offset = 0x02
+name = "key_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The number of keys of the curve in use."
+confidence = "high"
+evidence = "func_800E8D5C, func_800E8E3C"
+
+[[type.field]]
+offset = 0x04
+name = "phase"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The phase of the loop, from 0 to 1."
+confidence = "high"
+evidence = "func_800E8CDC, func_800E8DE4"
+
+[[type.field]]
+offset = 0x08
+name = "duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The duration of one loop in seconds."
+confidence = "high"
+evidence = "func_800E8D28, func_800E8DE4"
+
+[[type.field]]
+offset = 0x0C
+name = "value"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The curve's value at the phase; the frame shown is this times the frame count."
+confidence = "high"
+evidence = "func_800E8C58, func_800E8E3C"
+
+[[type.field]]
+offset = 0x10
+name = "keys"
+c_type = "f32[8][2]"
+rust_type = "[AnimationKey; 8]"
+meaning = "The keys of the curve: phase and value each."
+confidence = "high"
+evidence = "func_800E8D5C, func_800E8E3C"
+
+[[type]]
+name = "AnimationKey"
+module = "bt_render::sprite::frame_animator"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One key of an animator's curve: a phase from 0 to 1 and the value there (the points func_800F3780 interpolates between)."
+
+[[type]]
+name = "FrameAnimators"
+module = "bt_render::sprite::frame_animator"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/core2/1EC2350.c:D_8012D680"]
+source = "decomp"
+confidence = "high"
+summary = "The pool of animators (D_8012D680, a free list of FrameAnimator elements): NULL until the first animator, freed with the last."

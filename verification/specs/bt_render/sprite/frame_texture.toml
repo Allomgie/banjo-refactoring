@@ -1,0 +1,77 @@
+# Harness specification for bt_render::sprite::frame_texture (docs/VERIFICATION.md
+# §4): func_800AF614 of core2/1E88E90.c, which writes the commands that load one
+# frame of a sprite as a texture. The accessors of the same TU are
+# bt_assets::texture (verified there).
+#
+# The sprite is an object of the case (an asset of the cache in the game). Its
+# header fields, all big-endian halfwords or words:
+# - +2, the format flags: one bit per format. The game's sprites carry one flag
+#   (the nine formats); the specification draws a single flag as special values,
+#   and two combinations that no sprite has (the first set flag in the order of
+#   the function decides) and 0 (no format: only the palette commands are
+#   written, if a flag asks for them).
+# - +8 and +0xA, the width and height of a frame in texels: 1 to 100, and the
+#   sizes that are multiples of 8 (whose masks are the logarithm of the size) as
+#   special values. A size of 0, or a negative multiple of 8, makes the
+#   original's loop for the mask run forever (the arithmetic shift of -1 never
+#   reaches 0); no sprite has one and the port panics there [A].
+# - +0x12, the offset of the image base from the start of the asset: 0 to 0x100.
+# - the frame directory at +0x1C, 12 bytes per frame; the specification keeps
+#   the frames 0 to 3 in range: the palette offset (+6) 0 to 0x40, the image
+#   offset (+8) 0 to 0x100. Every address the function writes (the image, the
+#   palette) therefore lies inside the 0x300 bytes of the object, which the
+#   harness shows as "object k at offset o".
+# All other bytes are random and unused.
+#
+# The two out-parameters are arrays of one int each: the frame's width and
+# height. The callers pass locals; the original stores through the pointers.
+#
+# The callers (core2/1E91790.c, the bubble overlay) pass the tile 1 or 0, the
+# wrap modes 2 (clamp) and 0x100 as the texture memory word; the specification
+# also runs the other values (the original masks them to 3 bits, 2 bits and 9
+# bits).
+#
+# Callees outside the function that run for real: func_800AF5D8 and func_800AF5FC
+# of the same TU.
+
+module = "bt_render::sprite::frame_texture"
+tu = "core2/1E88E90.c"
+# Confirmed `command_list` for this part (R-6.5): the TU's other functions are
+# accessors (`pure`, bt_assets::texture); this one writes a display list.
+verification = "command_list"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "Sprite"
+size = 0x300
+fields = [
+  { offset = 0x02, type = "i16", name = "format_flags", range = [0.0, 0.0], special = [0x800, 0x400, 0x200, 4, 0x100, 0x40, 1, 0x80, 0x20, 0, 0xA00, 0x5, 0x501, 0x21] },
+  { offset = 0x08, type = "i16", name = "width", range = [1.0, 100.0], special = [8, 16, 24, 32, 64, 128, 256, 1024, 1, 7, 9, 15, 17, 4096] },
+  { offset = 0x0A, type = "i16", name = "height", range = [1.0, 100.0], special = [8, 16, 24, 32, 64, 128, 256, 1024, 1, 7, 9, 15, 17, 4096] },
+  { offset = 0x12, type = "i16", name = "image_base", range = [0.0, 256.0] },
+  { offset = 0x22, type = "i16", name = "frame0.palette_offset", range = [0.0, 64.0] },
+  { offset = 0x24, type = "i32", name = "frame0.image_offset", range = [0.0, 256.0] },
+  { offset = 0x2E, type = "i16", name = "frame1.palette_offset", range = [0.0, 64.0] },
+  { offset = 0x30, type = "i32", name = "frame1.image_offset", range = [0.0, 256.0] },
+  { offset = 0x3A, type = "i16", name = "frame2.palette_offset", range = [0.0, 64.0] },
+  { offset = 0x3C, type = "i32", name = "frame2.image_offset", range = [0.0, 256.0] },
+  { offset = 0x46, type = "i16", name = "frame3.palette_offset", range = [0.0, 64.0] },
+  { offset = 0x48, type = "i32", name = "frame3.image_offset", range = [0.0, 256.0] },
+]
+
+[[function]]
+original = "func_800AF614"
+rust = "load_frame_texture"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x100 },
+  { name = "sprite", type = "Sprite*" },
+  { name = "frame", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "tmem", type = "i32", range = [0.0, 1023.0], special = [0, 256, 511, 512, 1023, -1] },
+  { name = "rtile", type = "i32", range = [0.0, 7.0], special = [0, 1, 7, 8, 9, -1] },
+  { name = "cms", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 4, 5, -1] },
+  { name = "cmt", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3, 4, 5, -1] },
+  { name = "width", type = "i32[1]" },
+  { name = "height", type = "i32[1]" },
+]
+notes = "Up to 14 commands: the palette sequence of 7 and the 7 of the texture."

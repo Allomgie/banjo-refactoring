@@ -47,12 +47,14 @@
 //! This module has no original function of its own. The functions that
 //! write lists are in the sibling modules of [`gfx`](super).
 
-pub use super::address::{Address, FrameBuffer, ImageHandle, Segment, SegmentAddress, StaticData};
+pub use super::address::{
+    Address, AssetId, FrameBuffer, ImageHandle, Segment, SegmentAddress, StaticData,
+};
 pub use super::combine::CombineMode;
 pub use super::modes::{
-    CycleType, FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget, PixelSize,
-    RenderMode, ScissorMode, ScreenCoord, TexelCoord, TextureFilter, TextureLut, TileIndex,
-    TileWrap,
+    AlphaCompare, ColorDither, CycleType, FillColor, GeometryMode, ImageFormat, MatrixOperation,
+    MatrixTarget, PixelSize, RenderMode, ScissorMode, ScreenCoord, TexelCoord, TextureFilter,
+    TextureLut, TileIndex, TileWrap,
 };
 
 use bt_core::math::color::Rgba8;
@@ -263,6 +265,49 @@ pub enum Command {
     /// division, so that the division keeps its precision
     /// (`gSPPerspNormalize`).
     PerspectiveNormalize(u16),
+    /// Takes `count` matrices off the model-view stack
+    /// (`gSPPopMatrix`, `gSPPopMatrixN`).
+    PopMatrix {
+        /// How many matrices.
+        count: u8,
+    },
+    /// Waits until the RDP has finished the tile descriptors it is using,
+    /// before a tile is described again (`gDPTileSync`).
+    TileSync,
+    /// Loads a run of texels of the texture image into a tile in one go
+    /// (`gDPLoadBlock`). The macro takes the last texel as an int, keeps at
+    /// most 2047 of it and the low 12 bits of every field;
+    /// [`Command::load_block`] does that.
+    LoadBlock {
+        /// The tile.
+        tile: TileIndex,
+        /// The first texel's column (12 bits).
+        left: u16,
+        /// The first texel's row (12 bits).
+        top: u16,
+        /// The last texel to load, at most 2047 (12 bits).
+        last_texel: u16,
+        /// The increase of the line counter per 64-bit word, which the RDP
+        /// uses to find the line breaks of the texture (12 bits).
+        dxt: u16,
+    },
+    /// Loads a palette into the texture memory from the texture image
+    /// (`gDPLoadTLUTCmd`).
+    LoadTlut {
+        /// The tile whose memory offset says where the palette goes.
+        tile: TileIndex,
+        /// The number of colours minus one (10 bits).
+        count: u16,
+    },
+    /// Sets the environment colour (`gDPSetEnvColor`).
+    SetEnvColor(Rgba8),
+    /// Sets the blend colour (`gDPSetBlendColor`).
+    SetBlendColor(Rgba8),
+    /// Sets what happens to the alpha of a pixel before it is written
+    /// (`gDPSetAlphaCompare`).
+    SetAlphaCompare(AlphaCompare),
+    /// Sets the dither of the colour of a pixel (`gDPSetColorDither`).
+    SetColorDither(ColorDither),
 }
 
 impl Command {
@@ -273,6 +318,26 @@ impl Command {
         match self {
             Command::TextureRectangle { .. } => 3,
             _ => 1,
+        }
+    }
+
+    /// The `gDPLoadBlock` of the arguments as the macro uses them: the last
+    /// texel is limited to 2047 (`G_TX_LDBLK_MAX_TXL`, the build is not for
+    /// hardware version 1), and every field keeps its low 12 bits.
+    pub const fn load_block(
+        tile: TileIndex,
+        left: i32,
+        top: i32,
+        last_texel: i32,
+        dxt: i32,
+    ) -> Command {
+        let last_texel = if last_texel < 2047 { last_texel } else { 2047 };
+        Command::LoadBlock {
+            tile,
+            left: (left & 0xFFF) as u16,
+            top: (top & 0xFFF) as u16,
+            last_texel: (last_texel & 0xFFF) as u16,
+            dxt: (dxt & 0xFFF) as u16,
         }
     }
 
