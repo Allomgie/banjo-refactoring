@@ -12454,3 +12454,520 @@ rust_type = "Option<ModelAddress>"
 meaning = "the matrices of a skinned model: given by the caller, or made by the draw entry"
 confidence = "high"
 evidence = "core2/1EB5E70.c func_800DF714, func_800DE498; compared against the original in the runner"
+
+# bt_audio::music (worker w3, wave 3 layer C). The six music slots of
+# core1/1E2E730.c, the track manager's slots and volume requests of
+# core2/1ED4E30.c, the theme and zone state of core2/1ED68A0.c and
+# core2/1EA0AA0.c. The decomp declares the slot once per function (a union of
+# four views, Struct_9FA0, Struct80016ED0, Struct1713C, Struct17330, and the
+# raw byte arrays D_80079FA2, D_8007A198, D_8007A1AC, D_8007A1B0, D_8007A20C,
+# which are addresses inside the slots).
+
+[[type]]
+name = "MusicSlot"
+module = "bt_audio::music"
+kind = "struct"
+size = 0x274
+origin = ["src/core1/1E2E730.c:Union80079FA0"]
+aliases = ["src/core1/1E2E730.c:Struct_9FA0", "src/core1/1E2E730.c:Struct80016ED0", "src/core1/1E2E730.c:Struct1713C", "src/core1/1E2E730.c:Struct17330", "src/core1/1E2E730.c:Struct80016DF8", "src/core1/1E2E730.c:Struct800175A0"]
+globals = ["src/core1/1E2E730.c:D_80079FA0"]
+aliases_note = "Six slots in D_80079FA0, each the same 0x274 bytes seen through several TU-local views; D_80079FA2, D_8007A198, D_8007A1AC, D_8007A1B0 and D_8007A20C are addresses of the change flag, the player's target, state and channel mask, and the track of a slot, indexed with slot * 0x274. Compared against the original in the runner."
+source = "decomp"
+confidence = "medium"
+summary = "A slot of the music: the flags of the change that waits for the per-frame update, the sequence struct and sequence player of the slot (a SequencePlayer that owns its CompactSequence), and the track the slot has loaded and the one it switches to. The names of the flags are inferred from the update (muted, change pending, settle counter, hold)."
+
+[[type.field]]
+offset = 0x0
+name = "volume"
+c_name = "volume"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the volume the slot asks the player for: the default volume of the track when it is queued (from D_8003F600), 0 while the slot is muted"
+confidence = "high"
+evidence = "core1/1E2E730.c func_800172D4, func_80017404; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "change_pending"
+c_name = "pending"
+c_type = "u8"
+rust_type = "bool"
+meaning = "a change waits for the update: to stop the player, to play it again, or to switch to pending_track"
+confidence = "medium"
+evidence = "core1/1E2E730.c func_800175F0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3
+name = "muted"
+c_name = "unk_3"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the slot is muted: its player has been told to stop, the track stays loaded, and the next volume above 0 plays it again"
+confidence = "medium"
+evidence = "core1/1E2E730.c func_80017330, func_800173B0, func_80017778, func_800177C4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "settle_frames"
+c_name = "timer"
+c_type = "u8"
+rust_type = "u8"
+meaning = "frames the update waits before it acts again; 2 after the player has been told to play"
+confidence = "high"
+evidence = "core1/1E2E730.c func_80016ED0, func_800175F0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x5
+name = "hold"
+c_name = "unk_5"
+c_type = "u8"
+rust_type = "bool"
+meaning = "holds the update off for one frame"
+confidence = "medium"
+evidence = "core1/1E2E730.c func_800175F0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "player.sequence"
+c_name = "pad_6[2]"
+c_type = "TTCSeq (0x1D8 bytes)"
+rust_type = "SequencePlayer::sequence: Option<CompactSequence>"
+meaning = "the sequence struct of the slot (CompactSequence); the player's target points to it"
+confidence = "high"
+evidence = "core1/1E2E730.c func_80016ED0 (func_80024EE0 of the slot + 8); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1E0
+name = "player"
+c_name = "player"
+c_type = "u8[0x8E] (the player and its padding)"
+rust_type = "SequencePlayer"
+meaning = "the sequence player of the slot (0x8C bytes, see SequencePlayer)"
+confidence = "high"
+evidence = "core1/1E2E730.c func_80016C00 (func_800221B0 per slot); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x26C
+name = "track"
+c_name = "track"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the track the slot has loaded, or -1"
+confidence = "high"
+evidence = "core1/1E2E730.c func_80016ED0, func_80017108; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x26E
+name = "pending_track"
+c_name = "pending_track"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the track the update switches to, or -1"
+confidence = "high"
+evidence = "core1/1E2E730.c func_800172D4, func_800173B0, func_80017330, func_800175F0; compared against the original in the runner"
+
+[[type]]
+name = "TrackSlot"
+module = "bt_audio::music::tracks"
+kind = "struct"
+size = 0x50
+origin = ["src/core2/1ED4E30.c:LocalState_800FB6E0"]
+aliases = ["src/core2/1ED4E30.c:local_type_800FB808", "src/core2/1ED4E30.c:LocalTrack", "src/core2/1ED4E30.c:LocalState_800FBF9C", "src/core2/1ED4E30.c:LocalState_800FC1CC", "src/core2/1ED4E30.c:local_type_800FC508", "src/core2/1ED4E30.c:EntryFC9B4", "src/core2/1ED4E30.c:S_FCA90", "src/core2/1ED4E30.c:LocalState_800FCED0", "src/core2/1ED4E30.c:S_FB650"]
+globals = ["src/core2/1ED4E30.c:D_801357D0"]
+aliases_note = "Six slots in D_801357D0 (D_80135960 is the sixth, the dedicated one; D_80135964, D_80135980, D_80135988 and D_8013598A are fields of it); about a dozen TU-local views of the same 0x50 bytes. The bitfield views name the two nibbles of the byte at +0x30 in opposite orders (pad_30 / unk_30_lo, unk_30_hi / unk_30_lo): the high nibble is the keep mark, the low nibble the custom-pair mark. Compared against the original in the runner."
+source = "decomp"
+confidence = "medium"
+summary = "A slot of the track manager: the track, its volume and the fade of it, the pairs of values its tempo and effect mix move to (normal while the game runs, paused while it is paused, and the current one), the channel mask, the marks, and the list of volume requests of the track's owners."
+
+[[type.field]]
+offset = 0x0
+name = "delay"
+c_name = "delay"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds the fade waits before it starts"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FCB9C, func_800FB968"
+
+[[type.field]]
+offset = 0x4
+name = "elapsed"
+c_name = "elapsed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds since the track was started or last asked for"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FB968 (min with 600), func_800FC124"
+
+[[type.field]]
+offset = 0x8
+name = "normal"
+c_name = "normal_0, normal_1"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the pair of values the track's tempo and effect mix move to while the game runs"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FB968, func_800FC934; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "paused"
+c_name = "paused_0, paused_1"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the same pair while the game is paused"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FC97C, func_800FC8EC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "current"
+c_name = "current_0, current_1"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the pair as it is now, moving 5 percent of the way to the normal or paused one every frame"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FB968"
+
+[[type.field]]
+offset = 0x20
+name = "volume"
+c_name = "volume"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the track's volume"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FC508, func_800FCB9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "target"
+c_name = "target"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the volume the fade moves to"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FCB9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "track"
+c_name = "track"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the track the slot plays, or -1"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FB5F8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2A
+name = "step"
+c_name = "step"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the step of the fade, below 0 for a fade out"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FCB9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2C
+name = "mask"
+c_name = "mask"
+c_type = "u32"
+rust_type = "u32"
+meaning = "the channels of the track that are switched on"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FCDE0, func_800FCDB4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+bit_offset = 4
+bit_width = 4
+name = "keep_mark"
+c_name = "unk_30_hi, pad_30"
+c_type = "u8 bitfield"
+rust_type = "u8"
+meaning = "a mark other than 0 keeps the track out of the bulk fade and stop of the unmarked tracks"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FC2C4, func_800FC884, func_800FC788; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+bit_offset = 0
+bit_width = 4
+name = "custom_pair"
+c_name = "unk_30_lo"
+c_type = "u8 bitfield"
+rust_type = "u8"
+meaning = "not 0 once the game has set the track's normal pair"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FC934, func_800FC9B4, func_800FB6E0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x31
+name = "stop_at_zero"
+c_name = "stop_at_zero"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the track stops when its fade reaches 0"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FCA90; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x32
+name = "mask_applied"
+c_name = "unk_32"
+c_type = "u8"
+rust_type = "bool"
+meaning = "whether the channel mask of the slot has been applied to its player"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FCDE0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x33
+name = "heard"
+c_name = "heard"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the track has been heard: its duck is on and its progress flag set"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FB540, func_800FB5BC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x34
+name = "muted"
+c_name = "muted"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the slot's player is muted"
+confidence = "medium"
+evidence = "core2/1ED4E30.c func_800FC508, func_800FCA90; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x38
+name = "requests"
+c_name = "requests"
+c_type = "FreeList *"
+rust_type = "FreeListPool<VolumeRequest>"
+meaning = "the requests for the track's volume (a heap block of four 8-byte elements)"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FB808, func_800FB650, func_800FBF9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3C
+name = "request_numbers"
+c_name = "unk_3C"
+c_type = "s32[5]"
+rust_type = "[i32; 5]"
+meaning = "the number of the request each owner holds, or 0"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FCB00, func_800FBF9C; compared against the original in the runner"
+
+[[type]]
+name = "VolumeRequest"
+module = "bt_audio::music::tracks"
+kind = "struct"
+size = 0x8
+origin = ["src/core2/1ED4E30.c:R_FB650"]
+aliases = ["src/core2/1ED4E30.c:LocalEntry"]
+aliases_note = "Two TU-local declarations of the same two words. Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "One request for the volume of a track: the volume asked for and the step of the fade towards it. The element of a slot's list of requests."
+
+[[type.field]]
+offset = 0x0
+name = "volume"
+c_name = "volume"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the volume asked for"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FBEC8, func_800FBF9C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "step"
+c_name = "step"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the step of the fade towards it"
+confidence = "high"
+evidence = "core2/1ED4E30.c func_800FBEC8, func_800FBF9C; compared against the original in the runner"
+
+[[type]]
+name = "ThemeState"
+module = "bt_audio::music::theme"
+kind = "struct"
+size = 0x42
+origin = ["src/core2/1ED68A0.c:FDC58State"]
+aliases = ["src/core2/1ED68A0.c:G_FDC28", "src/core2/1ED68A0.c:local_type", "src/core2/1ED68A0.c:AudioState", "src/core2/1ED68A0.c:Union_D_801359C0"]
+globals = ["src/core2/1ED68A0.c:D_801359C0"]
+aliases_note = "D_801359C0 is one block seen through five views (a union): the state of the main track (FDC58State), the phase (G_FDC28), the reset (local_type), the ambient sound sources (AudioState) and a float. D_801359C8, D_801359CA, D_801359CE, D_801359CF, D_801359D1, D_801359D5 to D_801359D8, D_801359E2, D_801359E4 and D_801359F0 are fields of it, and D_80135A00 and D_80135A01 the two bytes at +0x40. The port covers the fields the 20 ported functions of core2/1ED68A0.c touch; the others are listed as they are ported."
+source = "decomp"
+confidence = "medium"
+summary = "The state of the level's music theme: the main track and its volume and tempo, the variant and retry counters of the entry that is applied, the ambient sound sources, and the flags the overlay co/themedll sets. The auxiliary tracks (D_80135A20 to D_80135A44) and the duck counters (D_80135A10) are fields of the Rust type too."
+fields_note = "Only the fields of the ported functions are listed; the rest are as in the origin."
+
+[[type.field]]
+offset = 0x0
+name = "volume"
+c_name = "value_00"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the volume of the theme's tracks, as a factor (0.2 by default)"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FF000, func_800FF01C, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "tempo_factor"
+c_name = "value_04"
+c_type = "f32"
+rust_type = "f32"
+meaning = "1 over the speed the overlay sets; scales the tempo of the entry"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FE820, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "main_track"
+c_name = "value_08"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the theme's main track, or -1"
+confidence = "high"
+evidence = "core2/1ED68A0.c func_800FE7A8, func_800FE3EC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xE
+name = "byte_ce"
+c_name = "D_801359CE"
+c_type = "u8"
+rust_type = "u8"
+meaning = "a byte the game sets (func_800FE844) and the overlay reads (func_800FE890)"
+confidence = "low"
+evidence = "core2/1ED68A0.c func_800FE844, func_800FE890; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xF
+name = "retry"
+c_name = "value_0F"
+c_type = "u8"
+rust_type = "u8"
+meaning = "how many times the entry is tried again; func_800FE89C sets 1"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FE89C, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "variant"
+c_name = "value_10"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the variant the entry was last applied for; 0xFF forces a new application"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FE820, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x13
+name = "volume_set"
+c_name = "value_13"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the theme's volume is set from outside"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FF000, func_800FF01C; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "volume_dirty"
+c_name = "value_14"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the volume is applied to the tracks at the next update"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FF01C, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x16
+name = "active"
+c_name = "value_16"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the theme runs"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FE614, func_800FE6F8, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x17
+name = "suspended"
+c_name = "value_17"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the theme is suspended: it does not stop"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FE734, func_800FE4E4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "reapply"
+c_name = "value_18"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the entry is applied to the tracks again at the next update"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FDC28, func_800FE8AC, func_800FDC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x30
+name = "duck_scale"
+c_name = "D_801359F0"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the factor the volume of duck category 3 is scaled by"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FEC1C, func_800FEC60, func_800FE914; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x40
+name = "phase"
+c_name = "unk40, D_80135A00"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the phase of the level the theme is in; a change to 0 asks for the entry to be applied again"
+confidence = "medium"
+evidence = "core2/1ED68A0.c func_800FDC28, func_800FDBB8; compared against the original in the runner"
+
+[[type]]
+name = "ZoneState"
+module = "bt_audio::music::zone"
+kind = "struct"
+size = 0x2
+origin = ["src/core2/1EA0AA0.c:LocalState"]
+aliases = ["src/core2/1EA0AA0.c:D_8012760C_unk"]
+globals = ["src/core2/1EA0AA0.c:D_8012760C"]
+aliases_note = "Two TU-local views of the two bytes at D_8012760C (the second is also named D_8012760D). Compared against the original in the runner."
+source = "decomp"
+confidence = "high"
+summary = "The zone music layer: the state (0 none, 1 the main theme, 2 to 8 a zone with a track of its own) and the suspend counter, which nests."
+
+[[type.field]]
+offset = 0x0
+name = "state"
+c_name = "state"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 none, 1 the main theme, 2 to 8 a zone whose track is D_8011A910[state]"
+confidence = "high"
+evidence = "core2/1EA0AA0.c func_800C77DC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "suspended"
+c_name = "suspend, disabled"
+c_type = "s8"
+rust_type = "i8"
+meaning = "how many times the layer has been suspended (warp pads, cutscenes), nesting; 0 is running"
+confidence = "high"
+evidence = "core2/1EA0AA0.c func_800C76E8, func_800C775C; compared against the original in the runner"

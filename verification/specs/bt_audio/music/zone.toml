@@ -1,0 +1,1904 @@
+# Harness specification for bt_audio::music, the zone music layer (docs/VERIFICATION.md §4).
+#
+# Covers the ten music functions of core2/1EA0AA0.c (func_800C75A0 .. func_800C7900);
+# the other functions of the TU are bt_game::world::manager. Ranges and special
+# values come from the decompiled C and its callers (R-7.3); no ROM data is
+# written here (R-1.1).
+#
+# The cases are worlds as in tracks.toml, with the zone state of
+# D_8012760C (two bytes) and the table of the zones' tracks (ROM content). The
+# zone layer calls the track manager, the theme's ducks and the music slots,
+# which run for real; the stubs are those of tracks.toml.
+module = "bt_audio::music"
+tu = "core2/1EA0AA0.c"
+# Reads and writes a defined state (the track slots, the music slots, the theme
+# state) and has no hardware: snapshot (R-6.5), confirmed. The auto-suggested
+# kind was snapshot.
+verification = "snapshot"
+# Callee boundary (R-7.4).
+#  - Run for real, by `allow`: the track manager of core2/1ED4E30.c, the music slots of core1/1E2E730.c and the music
+#    part of core1/1E2F380.c, the free lists of core2/freelist.c, the theme's
+#    small functions of core2/1ED68A0.c, the sequence player's API and its queue
+#    (core1/1E3C9C0.c, 1E3D9B0.c, 1E3DAA0.c, 1E3DBE0.c, 1E3DC30.c, 1E3DE60.c,
+#    1E3DEF0.c, 1E42810.c), the compact sequence (1E3CA10.c and func_8002ABE0),
+#    the sound banks' eviction (core2/1EC2350.c) and the track manager's slot
+#    search (core2/1ED4E30.c: func_800FB5F8 and func_800FCDB4, which the
+#    music of this unit calls).
+#  - Stubs: the asset cache of core2/1EAF950.c, which hands the music the
+#    bytes of a track (see above), and the OS (osGetTime, osSetIntMask).
+callees = "tu"
+cases = 500
+
+
+# ---- layouts ----
+
+
+# One slot, 0x274 bytes. +0x0 the volume, +0x2 a change waits, +0x3 muted,
+# +0x4 the settle counter, +0x5 hold; +0x8 the sequence struct (libultra's
+# ALCSeq, 0x1D8 bytes: +0x0 the data, +0x4 the tracks that have not ended,
+# +0x8 the quarter notes per tick, +0xC and +0x10 ticks, +0x14 a flag, +0x18
+# a cursor per track and +0x98 a back-reference cursor per track; see
+# bt_audio/engine/cseq.toml); +0x1E0 the player (0x8C bytes, see
+# bt_audio/engine/seqplayer.toml); +0x26C the track and +0x26E the pending one.
+[[layout]]
+name = "Slot"
+size = 0x274
+fields = [
+  { offset = 0x0, type = "i16", name = "volume", range = [0.0, 32767.0], special = [0, 1, 32767] },
+  { offset = 0x2, type = "u8", name = "change_pending", range = [0.0, 1.0] },
+  { offset = 0x3, type = "u8", name = "muted", range = [0.0, 1.0] },
+  { offset = 0x4, type = "u8", name = "settle_frames", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x5, type = "u8", name = "hold", range = [0.0, 1.0] },
+  { offset = 0x8, type = "ptr", name = "sequence.data" },
+  { offset = 0x10, type = "f32", name = "sequence.quarter_notes_per_tick", range = [0.002, 0.05] },
+  { offset = 0x20, type = "ptr", name = "sequence.cursor0" },
+  { offset = 0x24, type = "ptr", name = "sequence.cursor1" },
+  { offset = 0x28, type = "ptr", name = "sequence.cursor2" },
+  { offset = 0x2c, type = "ptr", name = "sequence.cursor3" },
+  { offset = 0x30, type = "ptr", name = "sequence.cursor4" },
+  { offset = 0x34, type = "ptr", name = "sequence.cursor5" },
+  { offset = 0x38, type = "ptr", name = "sequence.cursor6" },
+  { offset = 0x3c, type = "ptr", name = "sequence.cursor7" },
+  { offset = 0x40, type = "ptr", name = "sequence.cursor8" },
+  { offset = 0x44, type = "ptr", name = "sequence.cursor9" },
+  { offset = 0x48, type = "ptr", name = "sequence.cursor10" },
+  { offset = 0x4c, type = "ptr", name = "sequence.cursor11" },
+  { offset = 0x50, type = "ptr", name = "sequence.cursor12" },
+  { offset = 0x54, type = "ptr", name = "sequence.cursor13" },
+  { offset = 0x58, type = "ptr", name = "sequence.cursor14" },
+  { offset = 0x5c, type = "ptr", name = "sequence.cursor15" },
+  { offset = 0x60, type = "ptr", name = "sequence.cursor16" },
+  { offset = 0x64, type = "ptr", name = "sequence.cursor17" },
+  { offset = 0x68, type = "ptr", name = "sequence.cursor18" },
+  { offset = 0x6c, type = "ptr", name = "sequence.cursor19" },
+  { offset = 0x70, type = "ptr", name = "sequence.cursor20" },
+  { offset = 0x74, type = "ptr", name = "sequence.cursor21" },
+  { offset = 0x78, type = "ptr", name = "sequence.cursor22" },
+  { offset = 0x7c, type = "ptr", name = "sequence.cursor23" },
+  { offset = 0x80, type = "ptr", name = "sequence.cursor24" },
+  { offset = 0x84, type = "ptr", name = "sequence.cursor25" },
+  { offset = 0x88, type = "ptr", name = "sequence.cursor26" },
+  { offset = 0x8c, type = "ptr", name = "sequence.cursor27" },
+  { offset = 0x90, type = "ptr", name = "sequence.cursor28" },
+  { offset = 0x94, type = "ptr", name = "sequence.cursor29" },
+  { offset = 0x98, type = "ptr", name = "sequence.cursor30" },
+  { offset = 0x9c, type = "ptr", name = "sequence.cursor31" },
+  { offset = 0xa0, type = "ptr", name = "sequence.cursor32" },
+  { offset = 0xa4, type = "ptr", name = "sequence.cursor33" },
+  { offset = 0xa8, type = "ptr", name = "sequence.cursor34" },
+  { offset = 0xac, type = "ptr", name = "sequence.cursor35" },
+  { offset = 0xb0, type = "ptr", name = "sequence.cursor36" },
+  { offset = 0xb4, type = "ptr", name = "sequence.cursor37" },
+  { offset = 0xb8, type = "ptr", name = "sequence.cursor38" },
+  { offset = 0xbc, type = "ptr", name = "sequence.cursor39" },
+  { offset = 0xc0, type = "ptr", name = "sequence.cursor40" },
+  { offset = 0xc4, type = "ptr", name = "sequence.cursor41" },
+  { offset = 0xc8, type = "ptr", name = "sequence.cursor42" },
+  { offset = 0xcc, type = "ptr", name = "sequence.cursor43" },
+  { offset = 0xd0, type = "ptr", name = "sequence.cursor44" },
+  { offset = 0xd4, type = "ptr", name = "sequence.cursor45" },
+  { offset = 0xd8, type = "ptr", name = "sequence.cursor46" },
+  { offset = 0xdc, type = "ptr", name = "sequence.cursor47" },
+  { offset = 0xe0, type = "ptr", name = "sequence.cursor48" },
+  { offset = 0xe4, type = "ptr", name = "sequence.cursor49" },
+  { offset = 0xe8, type = "ptr", name = "sequence.cursor50" },
+  { offset = 0xec, type = "ptr", name = "sequence.cursor51" },
+  { offset = 0xf0, type = "ptr", name = "sequence.cursor52" },
+  { offset = 0xf4, type = "ptr", name = "sequence.cursor53" },
+  { offset = 0xf8, type = "ptr", name = "sequence.cursor54" },
+  { offset = 0xfc, type = "ptr", name = "sequence.cursor55" },
+  { offset = 0x100, type = "ptr", name = "sequence.cursor56" },
+  { offset = 0x104, type = "ptr", name = "sequence.cursor57" },
+  { offset = 0x108, type = "ptr", name = "sequence.cursor58" },
+  { offset = 0x10c, type = "ptr", name = "sequence.cursor59" },
+  { offset = 0x110, type = "ptr", name = "sequence.cursor60" },
+  { offset = 0x114, type = "ptr", name = "sequence.cursor61" },
+  { offset = 0x118, type = "ptr", name = "sequence.cursor62" },
+  { offset = 0x11c, type = "ptr", name = "sequence.cursor63" },
+  { offset = 0x1e0, type = "ptr", name = "player.client.next" },
+  { offset = 0x1e4, type = "ptr", name = "player.client.player" },
+  { offset = 0x1e8, type = "u32", name = "player.client.handler", special = [2147622428] },
+  { offset = 0x1f4, type = "ptr", name = "player.synth" },
+  { offset = 0x1f8, type = "ptr", name = "player.target" },
+  { offset = 0x1fc, type = "i32", name = "player.time", range = [0.0, 100000.0], special = [0] },
+  { offset = 0x204, type = "i32", name = "player.microseconds_per_tick", range = [0.0, 5000.0], special = [488, 0] },
+  { offset = 0x208, type = "i32", name = "player.next_delta", range = [0.0, 40000.0] },
+  { offset = 0x20c, type = "i32", name = "player.state", range = [0.0, 2.0] },
+  { offset = 0x210, type = "u32", name = "player.channel_mask", special = [4294967295, 0] },
+  { offset = 0x214, type = "i16", name = "player.volume", special = [32767, 0, -1] },
+  { offset = 0x216, type = "u8", name = "player.channel_count", range = [32.0, 32.0] },
+  { offset = 0x218, type = "i16", name = "player.next_event.type", range = [0.0, 25.0], special = [9, -1] },
+  { offset = 0x228, type = "ptr", name = "player.queue.free.next", points_to = "Item" },
+  { offset = 0x22c, type = "ptr", name = "player.queue.free.prev" },
+  { offset = 0x230, type = "ptr", name = "player.queue.posted.next", points_to = "Item" },
+  { offset = 0x234, type = "ptr", name = "player.queue.posted.prev" },
+  { offset = 0x238, type = "i32", name = "player.queue.count", range = [0.0, 0.0] },
+  { offset = 0x23c, type = "i32", name = "player.frame_time", range = [16000.0, 16000.0] },
+  { offset = 0x240, type = "ptr", name = "player.channels", points_to = "Channels" },
+  { offset = 0x244, type = "ptr", name = "player.mapped_head" },
+  { offset = 0x248, type = "ptr", name = "player.mapped_tail" },
+  { offset = 0x24c, type = "ptr", name = "player.free_head" },
+  { offset = 0x250, type = "u32", name = "player.start_oscillator", special = [0, 2147622028] },
+  { offset = 0x254, type = "u32", name = "player.update_oscillator", range = [2147622428.0, 2147622428.0] },
+  { offset = 0x258, type = "u32", name = "player.stop_oscillator", range = [2147623008.0, 2147623008.0] },
+  { offset = 0x25c, type = "f32", name = "player.fx_mix_offset", range = [-0.5, 0.5], special = [0.0] },
+  { offset = 0x260, type = "f32", name = "player.fx_mix_scale", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x264, type = "u32", name = "player.message_queue", range = [0.0, 0.0] },
+  { offset = 0x268, type = "u8", name = "player.max_voices", range = [0.0, 24.0] },
+  { offset = 0x269, type = "u8", name = "player.voice_count", range = [0.0, 24.0] },
+  { offset = 0x26c, type = "i16", name = "track", range = [-1.0, 167.0], special = [-1, 0, 16, 24, 167] },
+  { offset = 0x26e, type = "i16", name = "pending_track", range = [-1.0, 167.0], special = [-1, 0, 16, 24, 167] },
+]
+
+# One slot of the track manager (core2/1ED4E30.c, D_801357D0), 0x50 bytes:
+# eight floats (+0x0 to +0x1C), the volume and its target, the track and the
+# step, the channel mask, the bytes at +0x30 to +0x34 (the top nibble of
+# +0x30, stop at zero, ?, heard, muted), the requests (+0x38, a pointer to a
+# list of the heap) and five words of request numbers.
+[[layout]]
+name = "TrackSlot"
+size = 0x50
+fields = [
+  { offset = 0x0, type = "f32", name = "delay", range = [0.0, 2.0], special = [0.0] },
+  { offset = 0x4, type = "f32", name = "elapsed", range = [0.0, 700.0], special = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "normal_0", range = [0.0, 2.0], special = [0.0] },
+  { offset = 0xc, type = "f32", name = "normal_1", range = [0.0, 2.0], special = [1.0] },
+  { offset = 0x10, type = "f32", name = "paused_0", range = [0.0, 2.0], special = [0.0] },
+  { offset = 0x14, type = "f32", name = "paused_1", range = [0.0, 2.0], special = [1.0] },
+  { offset = 0x18, type = "f32", name = "current_0", range = [0.0, 2.0], special = [0.0] },
+  { offset = 0x1c, type = "f32", name = "current_1", range = [0.0, 2.0], special = [1.0] },
+  { offset = 0x20, type = "i32", name = "volume", range = [0.0, 32767.0], special = [0] },
+  { offset = 0x24, type = "i32", name = "target", range = [0.0, 32767.0], special = [0] },
+  { offset = 0x28, type = "i16", name = "track", range = [-1.0, 160.0], special = [-1, 0] },
+  { offset = 0x2a, type = "i16", name = "step", range = [-100.0, 100.0], special = [0] },
+  { offset = 0x2c, type = "u32", name = "mask", special = [4294967295, 0] },
+  { offset = 0x30, type = "u8", name = "flag_30" },
+  { offset = 0x31, type = "u8", name = "stop_at_zero", range = [0.0, 1.0] },
+  { offset = 0x33, type = "u8", name = "heard", range = [0.0, 1.0] },
+  { offset = 0x34, type = "u8", name = "muted", range = [0.0, 1.0] },
+  { offset = 0x38, type = "ptr", name = "requests" },
+  { offset = 0x3c, type = "i32[5]", name = "request_numbers", range = [0.0, 3.0], special = [0] },
+]
+
+# The 32 channels of a player (see bt_audio/engine/seqplayer.toml). Only the
+# floats are listed: they must be numbers.
+[[layout]]
+name = "Channels"
+size = 0x700
+fields = [
+  { offset = 0xc, type = "f32", name = "channel0.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32", name = "channel0.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x44, type = "f32", name = "channel1.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x4c, type = "f32", name = "channel1.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x7c, type = "f32", name = "channel2.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x84, type = "f32", name = "channel2.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0xb4, type = "f32", name = "channel3.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0xbc, type = "f32", name = "channel3.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0xec, type = "f32", name = "channel4.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0xf4, type = "f32", name = "channel4.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x124, type = "f32", name = "channel5.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x12c, type = "f32", name = "channel5.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x15c, type = "f32", name = "channel6.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x164, type = "f32", name = "channel6.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x194, type = "f32", name = "channel7.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x19c, type = "f32", name = "channel7.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x1cc, type = "f32", name = "channel8.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x1d4, type = "f32", name = "channel8.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x204, type = "f32", name = "channel9.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x20c, type = "f32", name = "channel9.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x23c, type = "f32", name = "channel10.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x244, type = "f32", name = "channel10.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x274, type = "f32", name = "channel11.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x27c, type = "f32", name = "channel11.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x2ac, type = "f32", name = "channel12.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x2b4, type = "f32", name = "channel12.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x2e4, type = "f32", name = "channel13.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x2ec, type = "f32", name = "channel13.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x31c, type = "f32", name = "channel14.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x324, type = "f32", name = "channel14.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x354, type = "f32", name = "channel15.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x35c, type = "f32", name = "channel15.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x38c, type = "f32", name = "channel16.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x394, type = "f32", name = "channel16.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x3c4, type = "f32", name = "channel17.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x3cc, type = "f32", name = "channel17.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x3fc, type = "f32", name = "channel18.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x404, type = "f32", name = "channel18.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x434, type = "f32", name = "channel19.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x43c, type = "f32", name = "channel19.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x46c, type = "f32", name = "channel20.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x474, type = "f32", name = "channel20.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x4a4, type = "f32", name = "channel21.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x4ac, type = "f32", name = "channel21.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x4dc, type = "f32", name = "channel22.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x4e4, type = "f32", name = "channel22.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x514, type = "f32", name = "channel23.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x51c, type = "f32", name = "channel23.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x54c, type = "f32", name = "channel24.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x554, type = "f32", name = "channel24.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x584, type = "f32", name = "channel25.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x58c, type = "f32", name = "channel25.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x5bc, type = "f32", name = "channel26.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x5c4, type = "f32", name = "channel26.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x5f4, type = "f32", name = "channel27.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x5fc, type = "f32", name = "channel27.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x62c, type = "f32", name = "channel28.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x634, type = "f32", name = "channel28.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x664, type = "f32", name = "channel29.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x66c, type = "f32", name = "channel29.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x69c, type = "f32", name = "channel30.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x6a4, type = "f32", name = "channel30.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x6d4, type = "f32", name = "channel31.fade_step", range = [0.0, 40.0], special = [0.0, 1.0] },
+  { offset = 0x6dc, type = "f32", name = "channel31.pitch_bend", range = [0.5, 2.0], special = [1.0] },
+]
+
+# A queue item, 0x1C bytes: next, prev, the delay, and the 16 bytes of the
+# event, which are data (see bt_audio/engine/seqplayer.toml).
+[[layout]]
+name = "Item"
+size = 0x1c
+fields = [
+  { offset = 0x0, type = "ptr", name = "next" },
+  { offset = 0x4, type = "ptr", name = "prev" },
+  { offset = 0x8, type = "i32", name = "delta", range = [0.0, 40000.0], special = [0, 1] },
+  { offset = 0xc, type = "i16", name = "event.type", range = [0.0, 25.0], special = [-1] },
+]
+
+# The mark of a world of the oracle test (see the head of the file).
+[[layout]]
+name = "World"
+size = 0x4
+
+# D_8007AE80: the level a channel returns to.
+[[layout]]
+name = "ChannelLevels"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u8[32]", name = "level", range = [255.0, 255.0], special = [0, 255] },
+]
+
+# D_8007AEA0 and D_8007AEB8: the tempo a slot ramps to (-1: none) and the
+# step.
+[[layout]]
+name = "TempoTargets"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "i32[6]", name = "target", range = [-1.0, 2000000.0], special = [-1, 0] },
+]
+
+[[layout]]
+name = "TempoSteps"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "i32[6]", name = "step", range = [-5000.0, 5000.0], special = [0] },
+]
+
+# D_8007AED0: the channels of a slot that were audible.
+[[layout]]
+name = "AudibleChannels"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "u32[6]", name = "mask", special = [4294967295, 0] },
+]
+
+# D_8007AEE8: every channel of a slot is written next.
+[[layout]]
+name = "RefreshFlags"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "u8[6]", name = "refresh", range = [0.0, 1.0] },
+]
+
+# The wave cache of core2/1EC2350.c, as in bt_audio/engine/seqplayer.toml:
+# the update of the slots evicts the sound effects' waves nobody asked for.
+[[layout]]
+name = "CacheBlock"
+size = 0x4ed0
+fields = [
+  { offset = 0x0, type = "u8[79]", name = "refcount", range = [0.0, 3.0] },
+  { offset = 0x50, type = "i32[79]", name = "last_used", range = [0.0, 600.0] },
+  { offset = 0x190, type = "i16[79]", name = "slot_instrument", range = [0.0, 119.0], special = [-1] },
+  { offset = 0x230, type = "i16[79]", name = "slot_wave", range = [0.0, 39.0] },
+  { offset = 0x4650, type = "i16", name = "instrument_count", range = [0.0, 120.0] },
+  { offset = 0x4ec8, type = "i32[2]", name = "used_count", range = [0.0, 50.0] },
+]
+
+[[layout]]
+name = "FirstWaveTable"
+size = 0xf0
+fields = [
+  { offset = 0x0, type = "u16[120]", name = "first_wave", range = [0.0, 900.0] },
+]
+
+[[layout]]
+name = "WaveSlotMap"
+size = 0x758
+fields = [
+  { offset = 0x0, type = "u8[1880]", name = "slot_of", range = [47.0, 49.0] },
+]
+
+
+# ---- state ----
+
+[[state]]
+name = "slots"
+global = "D_80079FA0"
+layout = "Slot"
+count = 6
+
+# The number of tracks the asset table holds (the start-up counts them).
+[[state]]
+name = "track_count"
+global = "D_8007AE78"
+type = "u16"
+range = [1.0, 251.0]
+special = [1, 161, 251]
+
+[[state]]
+name = "channel_levels"
+global = "D_8007AE80"
+layout = "ChannelLevels"
+
+[[state]]
+name = "tempo_target"
+global = "D_8007AEA0"
+layout = "TempoTargets"
+
+[[state]]
+name = "tempo_step"
+global = "D_8007AEB8"
+layout = "TempoSteps"
+
+[[state]]
+name = "audible_channels"
+global = "D_8007AED0"
+layout = "AudibleChannels"
+
+[[state]]
+name = "refresh_channels"
+global = "D_8007AEE8"
+layout = "RefreshFlags"
+
+[[state]]
+name = "tracks"
+global = "D_801357D0"
+layout = "TrackSlot"
+count = 6
+
+[[state]]
+name = "cache"
+global = "D_8012D690"
+layout = "CacheBlock"
+
+[[state]]
+name = "first_wave"
+global = "D_80132560"
+layout = "FirstWaveTable"
+
+[[state]]
+name = "slot_of"
+global = "D_80132650"
+layout = "WaveSlotMap"
+
+# The cartridge offset of the wave records (a lookup that misses reads it;
+# the update only evicts).
+[[state]]
+name = "wave_records_rom"
+global = "D_80123524"
+type = "u32"
+range = [27346312.0, 27350912.0]
+special = [27346312]
+
+# The frame counter (bt_core::time::FrameCounter), which the eviction reads.
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [-50.0, 800.0]
+special = [0, 1, 200]
+
+
+# ---- the ROM words ----
+
+# D_8003F600: the default volume of each track (168 halfwords), initialised
+# data of core1/1E2E730.c: ROM content (R-1.1), read from the build.
+[[rom]]
+name = "track_volume_0"
+global = "D_8003F600+0"
+type = "u16"
+
+[[rom]]
+name = "track_volume_1"
+global = "D_8003F600+2"
+type = "u16"
+
+[[rom]]
+name = "track_volume_2"
+global = "D_8003F600+4"
+type = "u16"
+
+[[rom]]
+name = "track_volume_3"
+global = "D_8003F600+6"
+type = "u16"
+
+[[rom]]
+name = "track_volume_4"
+global = "D_8003F600+8"
+type = "u16"
+
+[[rom]]
+name = "track_volume_5"
+global = "D_8003F600+10"
+type = "u16"
+
+[[rom]]
+name = "track_volume_6"
+global = "D_8003F600+12"
+type = "u16"
+
+[[rom]]
+name = "track_volume_7"
+global = "D_8003F600+14"
+type = "u16"
+
+[[rom]]
+name = "track_volume_8"
+global = "D_8003F600+16"
+type = "u16"
+
+[[rom]]
+name = "track_volume_9"
+global = "D_8003F600+18"
+type = "u16"
+
+[[rom]]
+name = "track_volume_10"
+global = "D_8003F600+20"
+type = "u16"
+
+[[rom]]
+name = "track_volume_11"
+global = "D_8003F600+22"
+type = "u16"
+
+[[rom]]
+name = "track_volume_12"
+global = "D_8003F600+24"
+type = "u16"
+
+[[rom]]
+name = "track_volume_13"
+global = "D_8003F600+26"
+type = "u16"
+
+[[rom]]
+name = "track_volume_14"
+global = "D_8003F600+28"
+type = "u16"
+
+[[rom]]
+name = "track_volume_15"
+global = "D_8003F600+30"
+type = "u16"
+
+[[rom]]
+name = "track_volume_16"
+global = "D_8003F600+32"
+type = "u16"
+
+[[rom]]
+name = "track_volume_17"
+global = "D_8003F600+34"
+type = "u16"
+
+[[rom]]
+name = "track_volume_18"
+global = "D_8003F600+36"
+type = "u16"
+
+[[rom]]
+name = "track_volume_19"
+global = "D_8003F600+38"
+type = "u16"
+
+[[rom]]
+name = "track_volume_20"
+global = "D_8003F600+40"
+type = "u16"
+
+[[rom]]
+name = "track_volume_21"
+global = "D_8003F600+42"
+type = "u16"
+
+[[rom]]
+name = "track_volume_22"
+global = "D_8003F600+44"
+type = "u16"
+
+[[rom]]
+name = "track_volume_23"
+global = "D_8003F600+46"
+type = "u16"
+
+[[rom]]
+name = "track_volume_24"
+global = "D_8003F600+48"
+type = "u16"
+
+[[rom]]
+name = "track_volume_25"
+global = "D_8003F600+50"
+type = "u16"
+
+[[rom]]
+name = "track_volume_26"
+global = "D_8003F600+52"
+type = "u16"
+
+[[rom]]
+name = "track_volume_27"
+global = "D_8003F600+54"
+type = "u16"
+
+[[rom]]
+name = "track_volume_28"
+global = "D_8003F600+56"
+type = "u16"
+
+[[rom]]
+name = "track_volume_29"
+global = "D_8003F600+58"
+type = "u16"
+
+[[rom]]
+name = "track_volume_30"
+global = "D_8003F600+60"
+type = "u16"
+
+[[rom]]
+name = "track_volume_31"
+global = "D_8003F600+62"
+type = "u16"
+
+[[rom]]
+name = "track_volume_32"
+global = "D_8003F600+64"
+type = "u16"
+
+[[rom]]
+name = "track_volume_33"
+global = "D_8003F600+66"
+type = "u16"
+
+[[rom]]
+name = "track_volume_34"
+global = "D_8003F600+68"
+type = "u16"
+
+[[rom]]
+name = "track_volume_35"
+global = "D_8003F600+70"
+type = "u16"
+
+[[rom]]
+name = "track_volume_36"
+global = "D_8003F600+72"
+type = "u16"
+
+[[rom]]
+name = "track_volume_37"
+global = "D_8003F600+74"
+type = "u16"
+
+[[rom]]
+name = "track_volume_38"
+global = "D_8003F600+76"
+type = "u16"
+
+[[rom]]
+name = "track_volume_39"
+global = "D_8003F600+78"
+type = "u16"
+
+[[rom]]
+name = "track_volume_40"
+global = "D_8003F600+80"
+type = "u16"
+
+[[rom]]
+name = "track_volume_41"
+global = "D_8003F600+82"
+type = "u16"
+
+[[rom]]
+name = "track_volume_42"
+global = "D_8003F600+84"
+type = "u16"
+
+[[rom]]
+name = "track_volume_43"
+global = "D_8003F600+86"
+type = "u16"
+
+[[rom]]
+name = "track_volume_44"
+global = "D_8003F600+88"
+type = "u16"
+
+[[rom]]
+name = "track_volume_45"
+global = "D_8003F600+90"
+type = "u16"
+
+[[rom]]
+name = "track_volume_46"
+global = "D_8003F600+92"
+type = "u16"
+
+[[rom]]
+name = "track_volume_47"
+global = "D_8003F600+94"
+type = "u16"
+
+[[rom]]
+name = "track_volume_48"
+global = "D_8003F600+96"
+type = "u16"
+
+[[rom]]
+name = "track_volume_49"
+global = "D_8003F600+98"
+type = "u16"
+
+[[rom]]
+name = "track_volume_50"
+global = "D_8003F600+100"
+type = "u16"
+
+[[rom]]
+name = "track_volume_51"
+global = "D_8003F600+102"
+type = "u16"
+
+[[rom]]
+name = "track_volume_52"
+global = "D_8003F600+104"
+type = "u16"
+
+[[rom]]
+name = "track_volume_53"
+global = "D_8003F600+106"
+type = "u16"
+
+[[rom]]
+name = "track_volume_54"
+global = "D_8003F600+108"
+type = "u16"
+
+[[rom]]
+name = "track_volume_55"
+global = "D_8003F600+110"
+type = "u16"
+
+[[rom]]
+name = "track_volume_56"
+global = "D_8003F600+112"
+type = "u16"
+
+[[rom]]
+name = "track_volume_57"
+global = "D_8003F600+114"
+type = "u16"
+
+[[rom]]
+name = "track_volume_58"
+global = "D_8003F600+116"
+type = "u16"
+
+[[rom]]
+name = "track_volume_59"
+global = "D_8003F600+118"
+type = "u16"
+
+[[rom]]
+name = "track_volume_60"
+global = "D_8003F600+120"
+type = "u16"
+
+[[rom]]
+name = "track_volume_61"
+global = "D_8003F600+122"
+type = "u16"
+
+[[rom]]
+name = "track_volume_62"
+global = "D_8003F600+124"
+type = "u16"
+
+[[rom]]
+name = "track_volume_63"
+global = "D_8003F600+126"
+type = "u16"
+
+[[rom]]
+name = "track_volume_64"
+global = "D_8003F600+128"
+type = "u16"
+
+[[rom]]
+name = "track_volume_65"
+global = "D_8003F600+130"
+type = "u16"
+
+[[rom]]
+name = "track_volume_66"
+global = "D_8003F600+132"
+type = "u16"
+
+[[rom]]
+name = "track_volume_67"
+global = "D_8003F600+134"
+type = "u16"
+
+[[rom]]
+name = "track_volume_68"
+global = "D_8003F600+136"
+type = "u16"
+
+[[rom]]
+name = "track_volume_69"
+global = "D_8003F600+138"
+type = "u16"
+
+[[rom]]
+name = "track_volume_70"
+global = "D_8003F600+140"
+type = "u16"
+
+[[rom]]
+name = "track_volume_71"
+global = "D_8003F600+142"
+type = "u16"
+
+[[rom]]
+name = "track_volume_72"
+global = "D_8003F600+144"
+type = "u16"
+
+[[rom]]
+name = "track_volume_73"
+global = "D_8003F600+146"
+type = "u16"
+
+[[rom]]
+name = "track_volume_74"
+global = "D_8003F600+148"
+type = "u16"
+
+[[rom]]
+name = "track_volume_75"
+global = "D_8003F600+150"
+type = "u16"
+
+[[rom]]
+name = "track_volume_76"
+global = "D_8003F600+152"
+type = "u16"
+
+[[rom]]
+name = "track_volume_77"
+global = "D_8003F600+154"
+type = "u16"
+
+[[rom]]
+name = "track_volume_78"
+global = "D_8003F600+156"
+type = "u16"
+
+[[rom]]
+name = "track_volume_79"
+global = "D_8003F600+158"
+type = "u16"
+
+[[rom]]
+name = "track_volume_80"
+global = "D_8003F600+160"
+type = "u16"
+
+[[rom]]
+name = "track_volume_81"
+global = "D_8003F600+162"
+type = "u16"
+
+[[rom]]
+name = "track_volume_82"
+global = "D_8003F600+164"
+type = "u16"
+
+[[rom]]
+name = "track_volume_83"
+global = "D_8003F600+166"
+type = "u16"
+
+[[rom]]
+name = "track_volume_84"
+global = "D_8003F600+168"
+type = "u16"
+
+[[rom]]
+name = "track_volume_85"
+global = "D_8003F600+170"
+type = "u16"
+
+[[rom]]
+name = "track_volume_86"
+global = "D_8003F600+172"
+type = "u16"
+
+[[rom]]
+name = "track_volume_87"
+global = "D_8003F600+174"
+type = "u16"
+
+[[rom]]
+name = "track_volume_88"
+global = "D_8003F600+176"
+type = "u16"
+
+[[rom]]
+name = "track_volume_89"
+global = "D_8003F600+178"
+type = "u16"
+
+[[rom]]
+name = "track_volume_90"
+global = "D_8003F600+180"
+type = "u16"
+
+[[rom]]
+name = "track_volume_91"
+global = "D_8003F600+182"
+type = "u16"
+
+[[rom]]
+name = "track_volume_92"
+global = "D_8003F600+184"
+type = "u16"
+
+[[rom]]
+name = "track_volume_93"
+global = "D_8003F600+186"
+type = "u16"
+
+[[rom]]
+name = "track_volume_94"
+global = "D_8003F600+188"
+type = "u16"
+
+[[rom]]
+name = "track_volume_95"
+global = "D_8003F600+190"
+type = "u16"
+
+[[rom]]
+name = "track_volume_96"
+global = "D_8003F600+192"
+type = "u16"
+
+[[rom]]
+name = "track_volume_97"
+global = "D_8003F600+194"
+type = "u16"
+
+[[rom]]
+name = "track_volume_98"
+global = "D_8003F600+196"
+type = "u16"
+
+[[rom]]
+name = "track_volume_99"
+global = "D_8003F600+198"
+type = "u16"
+
+[[rom]]
+name = "track_volume_100"
+global = "D_8003F600+200"
+type = "u16"
+
+[[rom]]
+name = "track_volume_101"
+global = "D_8003F600+202"
+type = "u16"
+
+[[rom]]
+name = "track_volume_102"
+global = "D_8003F600+204"
+type = "u16"
+
+[[rom]]
+name = "track_volume_103"
+global = "D_8003F600+206"
+type = "u16"
+
+[[rom]]
+name = "track_volume_104"
+global = "D_8003F600+208"
+type = "u16"
+
+[[rom]]
+name = "track_volume_105"
+global = "D_8003F600+210"
+type = "u16"
+
+[[rom]]
+name = "track_volume_106"
+global = "D_8003F600+212"
+type = "u16"
+
+[[rom]]
+name = "track_volume_107"
+global = "D_8003F600+214"
+type = "u16"
+
+[[rom]]
+name = "track_volume_108"
+global = "D_8003F600+216"
+type = "u16"
+
+[[rom]]
+name = "track_volume_109"
+global = "D_8003F600+218"
+type = "u16"
+
+[[rom]]
+name = "track_volume_110"
+global = "D_8003F600+220"
+type = "u16"
+
+[[rom]]
+name = "track_volume_111"
+global = "D_8003F600+222"
+type = "u16"
+
+[[rom]]
+name = "track_volume_112"
+global = "D_8003F600+224"
+type = "u16"
+
+[[rom]]
+name = "track_volume_113"
+global = "D_8003F600+226"
+type = "u16"
+
+[[rom]]
+name = "track_volume_114"
+global = "D_8003F600+228"
+type = "u16"
+
+[[rom]]
+name = "track_volume_115"
+global = "D_8003F600+230"
+type = "u16"
+
+[[rom]]
+name = "track_volume_116"
+global = "D_8003F600+232"
+type = "u16"
+
+[[rom]]
+name = "track_volume_117"
+global = "D_8003F600+234"
+type = "u16"
+
+[[rom]]
+name = "track_volume_118"
+global = "D_8003F600+236"
+type = "u16"
+
+[[rom]]
+name = "track_volume_119"
+global = "D_8003F600+238"
+type = "u16"
+
+[[rom]]
+name = "track_volume_120"
+global = "D_8003F600+240"
+type = "u16"
+
+[[rom]]
+name = "track_volume_121"
+global = "D_8003F600+242"
+type = "u16"
+
+[[rom]]
+name = "track_volume_122"
+global = "D_8003F600+244"
+type = "u16"
+
+[[rom]]
+name = "track_volume_123"
+global = "D_8003F600+246"
+type = "u16"
+
+[[rom]]
+name = "track_volume_124"
+global = "D_8003F600+248"
+type = "u16"
+
+[[rom]]
+name = "track_volume_125"
+global = "D_8003F600+250"
+type = "u16"
+
+[[rom]]
+name = "track_volume_126"
+global = "D_8003F600+252"
+type = "u16"
+
+[[rom]]
+name = "track_volume_127"
+global = "D_8003F600+254"
+type = "u16"
+
+[[rom]]
+name = "track_volume_128"
+global = "D_8003F600+256"
+type = "u16"
+
+[[rom]]
+name = "track_volume_129"
+global = "D_8003F600+258"
+type = "u16"
+
+[[rom]]
+name = "track_volume_130"
+global = "D_8003F600+260"
+type = "u16"
+
+[[rom]]
+name = "track_volume_131"
+global = "D_8003F600+262"
+type = "u16"
+
+[[rom]]
+name = "track_volume_132"
+global = "D_8003F600+264"
+type = "u16"
+
+[[rom]]
+name = "track_volume_133"
+global = "D_8003F600+266"
+type = "u16"
+
+[[rom]]
+name = "track_volume_134"
+global = "D_8003F600+268"
+type = "u16"
+
+[[rom]]
+name = "track_volume_135"
+global = "D_8003F600+270"
+type = "u16"
+
+[[rom]]
+name = "track_volume_136"
+global = "D_8003F600+272"
+type = "u16"
+
+[[rom]]
+name = "track_volume_137"
+global = "D_8003F600+274"
+type = "u16"
+
+[[rom]]
+name = "track_volume_138"
+global = "D_8003F600+276"
+type = "u16"
+
+[[rom]]
+name = "track_volume_139"
+global = "D_8003F600+278"
+type = "u16"
+
+[[rom]]
+name = "track_volume_140"
+global = "D_8003F600+280"
+type = "u16"
+
+[[rom]]
+name = "track_volume_141"
+global = "D_8003F600+282"
+type = "u16"
+
+[[rom]]
+name = "track_volume_142"
+global = "D_8003F600+284"
+type = "u16"
+
+[[rom]]
+name = "track_volume_143"
+global = "D_8003F600+286"
+type = "u16"
+
+[[rom]]
+name = "track_volume_144"
+global = "D_8003F600+288"
+type = "u16"
+
+[[rom]]
+name = "track_volume_145"
+global = "D_8003F600+290"
+type = "u16"
+
+[[rom]]
+name = "track_volume_146"
+global = "D_8003F600+292"
+type = "u16"
+
+[[rom]]
+name = "track_volume_147"
+global = "D_8003F600+294"
+type = "u16"
+
+[[rom]]
+name = "track_volume_148"
+global = "D_8003F600+296"
+type = "u16"
+
+[[rom]]
+name = "track_volume_149"
+global = "D_8003F600+298"
+type = "u16"
+
+[[rom]]
+name = "track_volume_150"
+global = "D_8003F600+300"
+type = "u16"
+
+[[rom]]
+name = "track_volume_151"
+global = "D_8003F600+302"
+type = "u16"
+
+[[rom]]
+name = "track_volume_152"
+global = "D_8003F600+304"
+type = "u16"
+
+[[rom]]
+name = "track_volume_153"
+global = "D_8003F600+306"
+type = "u16"
+
+[[rom]]
+name = "track_volume_154"
+global = "D_8003F600+308"
+type = "u16"
+
+[[rom]]
+name = "track_volume_155"
+global = "D_8003F600+310"
+type = "u16"
+
+[[rom]]
+name = "track_volume_156"
+global = "D_8003F600+312"
+type = "u16"
+
+[[rom]]
+name = "track_volume_157"
+global = "D_8003F600+314"
+type = "u16"
+
+[[rom]]
+name = "track_volume_158"
+global = "D_8003F600+316"
+type = "u16"
+
+[[rom]]
+name = "track_volume_159"
+global = "D_8003F600+318"
+type = "u16"
+
+[[rom]]
+name = "track_volume_160"
+global = "D_8003F600+320"
+type = "u16"
+
+[[rom]]
+name = "track_volume_161"
+global = "D_8003F600+322"
+type = "u16"
+
+[[rom]]
+name = "track_volume_162"
+global = "D_8003F600+324"
+type = "u16"
+
+[[rom]]
+name = "track_volume_163"
+global = "D_8003F600+326"
+type = "u16"
+
+[[rom]]
+name = "track_volume_164"
+global = "D_8003F600+328"
+type = "u16"
+
+[[rom]]
+name = "track_volume_165"
+global = "D_8003F600+330"
+type = "u16"
+
+[[rom]]
+name = "track_volume_166"
+global = "D_8003F600+332"
+type = "u16"
+
+[[rom]]
+name = "track_volume_167"
+global = "D_8003F600+334"
+type = "u16"
+
+# D_80041720: the float constant (1e6 in the build) of core1/1E2F380.c.
+[[rom]]
+name = "microseconds_per_second"
+global = "D_80041720"
+type = "f32"
+
+# D_80041D18 and D_80041D1C: the ratios of a semitone, which a sequence player
+# of the port holds (bt_audio::engine::seqplayer::SemitoneRatios).
+[[rom]]
+name = "semitone_up"
+global = "D_80041D18"
+type = "u32"
+
+[[rom]]
+name = "semitone_down"
+global = "D_80041D1C"
+type = "u32"
+
+# D_80123514 and D_8012351C: the end and the first slot of each pool of the
+# wave cache (bt_assets::sound::PoolLimits).
+[[rom]]
+name = "pool_end_0"
+global = "D_80123514"
+type = "i32"
+
+[[rom]]
+name = "pool_end_1"
+global = "D_80123514+4"
+type = "i32"
+
+[[rom]]
+name = "pool_first_0"
+global = "D_8012351C"
+type = "i32"
+
+[[rom]]
+name = "pool_first_1"
+global = "D_8012351C+4"
+type = "i32"
+
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# The list of the volume requests of a slot (core2/freelist.c): s16 element
+# size (8), s16 capacity, then `capacity` elements of 8 bytes (volume, step),
+# each starting with its next_free link. A case holds lists of 5 slots (the
+# game's, 4 requests and the head) and of 9 (one growth).
+[[layout]]
+name = "RequestList"
+size = 0x4c
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [8.0, 8.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [5.0, 9.0], special = [5, 9] },
+]
+
+# D_801359B0 and D_801359B1: a fade has to be stepped, the game is paused.
+[[layout]]
+name = "TrackFlags"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "u8", name = "fades_pending", range = [0.0, 1.0] },
+  { offset = 0x1, type = "u8", name = "paused", range = [0.0, 1.0] },
+]
+
+# D_801359C0: the theme's state (0x42 bytes), see bt_audio::music::theme::ThemeState.
+[[layout]]
+name = "ThemeBlock"
+size = 0x44
+fields = [
+  { offset = 0x0, type = "f32", name = "volume", range = [0.0, 1.0], special = [0.0, 0.2] },
+  { offset = 0x4, type = "f32", name = "tempo_factor", range = [0.5, 2.0], special = [1.0] },
+  { offset = 0x8, type = "i16", name = "main_track", range = [-1.0, 160.0], special = [-1, 0, 16] },
+  { offset = 0xa, type = "i16", name = "volume_limit", range = [0.0, 32767.0] },
+  { offset = 0xe, type = "u8", name = "byte_ce" },
+  { offset = 0xf, type = "u8", name = "retry", range = [0.0, 1.0] },
+  { offset = 0x10, type = "u8", name = "variant", range = [0.0, 1.0], special = [255] },
+  { offset = 0x11, type = "i8", name = "section", range = [-1.0, 5.0] },
+  { offset = 0x13, type = "u8", name = "volume_set", range = [0.0, 1.0] },
+  { offset = 0x14, type = "u8", name = "volume_dirty", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "aux_started", range = [0.0, 1.0] },
+  { offset = 0x16, type = "u8", name = "active", range = [0.0, 1.0] },
+  { offset = 0x17, type = "u8", name = "suspended", range = [0.0, 1.0] },
+  { offset = 0x18, type = "u8", name = "reapply", range = [0.0, 1.0] },
+  { offset = 0x22, type = "i16", name = "entry_index", range = [-1.0, 18.0] },
+  { offset = 0x24, type = "i16", name = "last_duck_volume", range = [0.0, 32767.0] },
+  { offset = 0x30, type = "f32", name = "duck_scale", range = [0.0, 1.0], special = [1.0] },
+  { offset = 0x34, type = "u8[2]", name = "ambient_handles" },
+  { offset = 0x36, type = "i16[2]", name = "ambient_sounds", range = [0.0, 4.0] },
+  { offset = 0x40, type = "u8", name = "phase", range = [0.0, 22.0] },
+  { offset = 0x41, type = "u8", name = "stopped", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "AuxTracks"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "i32[3]", name = "track", range = [0.0, 160.0], special = [0, 16] },
+]
+
+[[layout]]
+name = "AuxFadeTimes"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "fade", range = [0.0, 2.0], special = [0.0] },
+]
+
+[[layout]]
+name = "AuxMarked"
+size = 0x3
+fields = [
+  { offset = 0x0, type = "u8[3]", name = "marked", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "DuckCounts"
+size = 0xe
+fields = [
+  { offset = 0x0, type = "u8[14]", name = "count", range = [0.0, 3.0], special = [0, 255] },
+]
+
+[[state]]
+name = "track_flags"
+global = "D_801359B0"
+layout = "TrackFlags"
+
+[[state]]
+name = "default_normal_0"
+global = "D_801359B4"
+type = "f32"
+range = [0.0, 1.0]
+special = [0.0, 0.2]
+
+[[state]]
+name = "default_normal_1"
+global = "D_801359B8"
+type = "f32"
+range = [1.0, 1.0]
+
+[[state]]
+name = "tracks_ready"
+global = "D_80123E40"
+type = "u8"
+range = [0.0, 1.0]
+
+[[state]]
+name = "theme"
+global = "D_801359C0"
+layout = "ThemeBlock"
+
+[[state]]
+name = "aux_tracks"
+global = "D_80135A20"
+layout = "AuxTracks"
+
+[[state]]
+name = "aux_fade_times"
+global = "D_80135A30"
+layout = "AuxFadeTimes"
+
+[[state]]
+name = "aux_marked"
+global = "D_80135A3C"
+layout = "AuxMarked"
+
+[[state]]
+name = "aux_count"
+global = "D_80135A40"
+type = "i32"
+range = [-1.0, 3.0]
+special = [-1, 0, 1]
+
+[[state]]
+name = "duck_counts"
+global = "D_80135A10"
+layout = "DuckCounts"
+
+[[state]]
+name = "ducks_changed"
+global = "D_80123E60"
+type = "i32"
+range = [0.0, 1.0]
+
+# The game's mode byte, which the ducks read (a global of another module).
+[[state]]
+name = "game_mode"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 20.0]
+special = [13, 0]
+
+# D_80123DE0: the tracks that set a progress flag when they are heard (48
+# halfwords), initialised data of core2/1ED4E30.c: ROM content, read from the
+# build.
+[[rom]]
+name = "progress_track_0"
+global = "D_80123DE0+0"
+type = "i16"
+
+[[rom]]
+name = "progress_track_1"
+global = "D_80123DE0+2"
+type = "i16"
+
+[[rom]]
+name = "progress_track_2"
+global = "D_80123DE0+4"
+type = "i16"
+
+[[rom]]
+name = "progress_track_3"
+global = "D_80123DE0+6"
+type = "i16"
+
+[[rom]]
+name = "progress_track_4"
+global = "D_80123DE0+8"
+type = "i16"
+
+[[rom]]
+name = "progress_track_5"
+global = "D_80123DE0+10"
+type = "i16"
+
+[[rom]]
+name = "progress_track_6"
+global = "D_80123DE0+12"
+type = "i16"
+
+[[rom]]
+name = "progress_track_7"
+global = "D_80123DE0+14"
+type = "i16"
+
+[[rom]]
+name = "progress_track_8"
+global = "D_80123DE0+16"
+type = "i16"
+
+[[rom]]
+name = "progress_track_9"
+global = "D_80123DE0+18"
+type = "i16"
+
+[[rom]]
+name = "progress_track_10"
+global = "D_80123DE0+20"
+type = "i16"
+
+[[rom]]
+name = "progress_track_11"
+global = "D_80123DE0+22"
+type = "i16"
+
+[[rom]]
+name = "progress_track_12"
+global = "D_80123DE0+24"
+type = "i16"
+
+[[rom]]
+name = "progress_track_13"
+global = "D_80123DE0+26"
+type = "i16"
+
+[[rom]]
+name = "progress_track_14"
+global = "D_80123DE0+28"
+type = "i16"
+
+[[rom]]
+name = "progress_track_15"
+global = "D_80123DE0+30"
+type = "i16"
+
+[[rom]]
+name = "progress_track_16"
+global = "D_80123DE0+32"
+type = "i16"
+
+[[rom]]
+name = "progress_track_17"
+global = "D_80123DE0+34"
+type = "i16"
+
+[[rom]]
+name = "progress_track_18"
+global = "D_80123DE0+36"
+type = "i16"
+
+[[rom]]
+name = "progress_track_19"
+global = "D_80123DE0+38"
+type = "i16"
+
+[[rom]]
+name = "progress_track_20"
+global = "D_80123DE0+40"
+type = "i16"
+
+[[rom]]
+name = "progress_track_21"
+global = "D_80123DE0+42"
+type = "i16"
+
+[[rom]]
+name = "progress_track_22"
+global = "D_80123DE0+44"
+type = "i16"
+
+[[rom]]
+name = "progress_track_23"
+global = "D_80123DE0+46"
+type = "i16"
+
+[[rom]]
+name = "progress_track_24"
+global = "D_80123DE0+48"
+type = "i16"
+
+[[rom]]
+name = "progress_track_25"
+global = "D_80123DE0+50"
+type = "i16"
+
+[[rom]]
+name = "progress_track_26"
+global = "D_80123DE0+52"
+type = "i16"
+
+[[rom]]
+name = "progress_track_27"
+global = "D_80123DE0+54"
+type = "i16"
+
+[[rom]]
+name = "progress_track_28"
+global = "D_80123DE0+56"
+type = "i16"
+
+[[rom]]
+name = "progress_track_29"
+global = "D_80123DE0+58"
+type = "i16"
+
+[[rom]]
+name = "progress_track_30"
+global = "D_80123DE0+60"
+type = "i16"
+
+[[rom]]
+name = "progress_track_31"
+global = "D_80123DE0+62"
+type = "i16"
+
+[[rom]]
+name = "progress_track_32"
+global = "D_80123DE0+64"
+type = "i16"
+
+[[rom]]
+name = "progress_track_33"
+global = "D_80123DE0+66"
+type = "i16"
+
+[[rom]]
+name = "progress_track_34"
+global = "D_80123DE0+68"
+type = "i16"
+
+[[rom]]
+name = "progress_track_35"
+global = "D_80123DE0+70"
+type = "i16"
+
+[[rom]]
+name = "progress_track_36"
+global = "D_80123DE0+72"
+type = "i16"
+
+[[rom]]
+name = "progress_track_37"
+global = "D_80123DE0+74"
+type = "i16"
+
+[[rom]]
+name = "progress_track_38"
+global = "D_80123DE0+76"
+type = "i16"
+
+[[rom]]
+name = "progress_track_39"
+global = "D_80123DE0+78"
+type = "i16"
+
+[[rom]]
+name = "progress_track_40"
+global = "D_80123DE0+80"
+type = "i16"
+
+[[rom]]
+name = "progress_track_41"
+global = "D_80123DE0+82"
+type = "i16"
+
+[[rom]]
+name = "progress_track_42"
+global = "D_80123DE0+84"
+type = "i16"
+
+[[rom]]
+name = "progress_track_43"
+global = "D_80123DE0+86"
+type = "i16"
+
+[[rom]]
+name = "progress_track_44"
+global = "D_80123DE0+88"
+type = "i16"
+
+[[rom]]
+name = "progress_track_45"
+global = "D_80123DE0+90"
+type = "i16"
+
+[[rom]]
+name = "progress_track_46"
+global = "D_80123DE0+92"
+type = "i16"
+
+[[rom]]
+name = "progress_track_47"
+global = "D_80123DE0+94"
+type = "i16"
+
+
+
+# D_8012760C: the zone layer's state, a byte, and its suspend counter, a signed
+# byte; D_8012760D is the counter as the original also names it.
+[[layout]]
+name = "ZoneBlock"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "u8", name = "state", range = [0.0, 9.0], special = [0, 1, 2, 8] },
+  { offset = 0x1, type = "i8", name = "suspended", range = [-1.0, 3.0], special = [0, 1, 127, -128] },
+]
+
+[[state]]
+name = "zone"
+global = "D_8012760C"
+layout = "ZoneBlock"
+
+# D_8011A910: the track of each zone state (16 halfwords), initialised data of
+# core2/1EA0AA0.c: ROM content, read from the build.
+[[rom]]
+name = "zone_track_0"
+global = "D_8011A910+0"
+type = "i16"
+
+[[rom]]
+name = "zone_track_1"
+global = "D_8011A910+2"
+type = "i16"
+
+[[rom]]
+name = "zone_track_2"
+global = "D_8011A910+4"
+type = "i16"
+
+[[rom]]
+name = "zone_track_3"
+global = "D_8011A910+6"
+type = "i16"
+
+[[rom]]
+name = "zone_track_4"
+global = "D_8011A910+8"
+type = "i16"
+
+[[rom]]
+name = "zone_track_5"
+global = "D_8011A910+10"
+type = "i16"
+
+[[rom]]
+name = "zone_track_6"
+global = "D_8011A910+12"
+type = "i16"
+
+[[rom]]
+name = "zone_track_7"
+global = "D_8011A910+14"
+type = "i16"
+
+[[rom]]
+name = "zone_track_8"
+global = "D_8011A910+16"
+type = "i16"
+
+[[rom]]
+name = "zone_track_9"
+global = "D_8011A910+18"
+type = "i16"
+
+[[rom]]
+name = "zone_track_10"
+global = "D_8011A910+20"
+type = "i16"
+
+[[rom]]
+name = "zone_track_11"
+global = "D_8011A910+22"
+type = "i16"
+
+[[rom]]
+name = "zone_track_12"
+global = "D_8011A910+24"
+type = "i16"
+
+[[rom]]
+name = "zone_track_13"
+global = "D_8011A910+26"
+type = "i16"
+
+[[rom]]
+name = "zone_track_14"
+global = "D_8011A910+28"
+type = "i16"
+
+[[rom]]
+name = "zone_track_15"
+global = "D_8011A910+30"
+type = "i16"
+
+# ---- functions ----
+
+[[function]]
+original = "func_800C75A0"
+rust = "MusicTables::zone_track"
+returns = "i32"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "state", type = "i32", range = [0.0, 15.0], special = [0, 1, 2, 8, 15] },
+]
+
+[[function]]
+original = "func_800C75B4"
+rust = "Music::zone_state"
+returns = "u8"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+]
+
+[[function]]
+original = "func_800C75C0"
+rust = "Music::end_zone_music"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+
+[[function]]
+original = "func_800C75E8"
+rust = "Music::reset_zone_music"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+
+[[function]]
+original = "func_800C7618"
+rust = "Music::fade_zone_track"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+inputs = [
+  { name = "track", type = "i32", range = [0.0, 160.0], special = [0, 16, 31, 32, 100, 101, 102, 126, 130] },
+  { name = "mode", type = "i32", range = [-1.0, 2.0], special = [-1, 0, 1, 2] },
+]
+
+[[function]]
+original = "func_800C76E8"
+rust = "Music::suspend_zone_music"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C775C", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+
+[[function]]
+original = "func_800C775C"
+rust = "Music::resume_zone_music"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C77DC", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+
+[[function]]
+original = "func_800C77DC"
+rust = "Music::set_zone_state"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C78CC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+inputs = [
+  { name = "new_state", type = "i32", range = [0.0, 10.0], special = [0, 1, 2, 8, 9, 255] },
+]
+
+[[function]]
+original = "func_800C78CC"
+rust = "Music::suspend_or_resume_zone_music"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C7900"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+inputs = [
+  { name = "suspend", type = "u32", range = [0.0, 1.0], special = [0, 1, 2] },
+]
+
+[[function]]
+original = "func_800C7900"
+rust = "Music::restart_zone_track"
+allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_80024E90", "func_80025E80", "func_80025ED0", "func_80025F20", "func_80025FE0", "func_800260B0", "func_80026238", "func_800262DC", "func_80026330", "func_8002ACE0", "func_80021C10", "func_80026100", "func_80016DA0", "func_80016DF8", "func_80016E7C", "func_80016ED0", "func_80017070", "func_800170D4", "func_80017108", "func_8001713C", "func_80017210", "func_80017244", "func_800172D4", "func_80017330", "func_800173B0", "func_80017404", "func_800174C0", "func_80017534", "func_800175A0", "func_800175F0", "func_80017764", "func_80017778", "func_800177C4", "func_80017810", "func_80017850", "func_80017864", "func_800178C4", "func_80017D74", "func_80017EC0", "func_800FB5F8", "func_800FCDB4", "func_800FB540", "func_800FB5BC", "func_800FB650", "func_800FB6C0", "func_800FB6E0", "func_800FB774", "func_800FB808", "func_800FB908", "func_800FBEC8", "func_800FBF9C", "func_800FC124", "func_800FC1A8", "func_800FC1CC", "func_800FC240", "func_800FC2C4", "func_800FC348", "func_800FC3D8", "func_800FC4B0", "func_800FC508", "func_800FC618", "func_800FC63C", "func_800FC660", "func_800FC688", "func_800FC6B0", "func_800FC74C", "func_800FC788", "func_800FC7C4", "func_800FC81C", "func_800FC884", "func_800FC8EC", "func_800FC934", "func_800FC97C", "func_800FC9B4", "func_800FCA90", "func_800FCAE0", "func_800FCB00", "func_800FCB54", "func_800FCB9C", "func_800FCCD4", "func_800FCD14", "func_800FCDE0", "func_800FCED0", "func_800FCF50", "func_800FE7A8", "func_800FED0C", "func_800FED70", "func_800FED90", "func_800FE614", "func_800FDC28", "func_800FEC28", "func_800FEC60", "func_800FECB8", "freelist_clear", "freelist_next", "freelist_at", "freelist_erase", "freelist_is_element_alive", "freelist_capacity", "freelist_new", "freelist_free", "freelist_used_count", "heap_alloc", "heap_realloc", "heap_free", "func_8001210C", "func_800C75A0", "func_800C75B4", "func_800C75C0", "func_800C75E8", "func_800C7618", "func_800C76E8", "func_800C775C", "func_800C77DC", "func_800C78CC"]
+stubs = [
+  { callee = "osSetIntMask", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+
