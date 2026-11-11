@@ -2384,11 +2384,10 @@ summary = "Player model tint from the environment at PlayerState+0x108: samples 
 confidence = "medium"
 evidence = "func_800A1968 gets floor triangle vertices (func_80096604) and colours (func_800965E0), barycentric-style interpolation, height falloff /1000 from func_800962D4, floor flags 0x200000/0x4000000, _subaddiefade_entrypoint_9 tint; result read by func_800A1F0C which 1E7BAB0 uses for model lighting. func_800A1F78 (init) checks map id against D_80119260; func_800A2060 per-frame smoothing called from 1E72180; func_800A2018 (push/restore mode) from bs/ledge.c and bs/kaz/shoessuckspline.c."
 merge_with = ["core2/1E7BAB0.c"]
-rust_notes = "Pure colour math over floor triangle data; could become a generic actor 'floor tint' helper usable by NPCs too. Clamp/lerp per channel loops -> Vec3 ops."
+rust_notes = "bt_render::lighting::player::FloorTint: 7 functions compared (the player/floor queries of bt_game are a trait, stubs in the oracle). The per-map table D_80119260 is an argument."
 open_questions = "Whether NPC actors use an equivalent routine elsewhere (would argue for a shared bt_render helper)."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"
@@ -2406,16 +2405,20 @@ summary = "Player dynamic lighting at PlayerState+0xB4: per-map table (D_8011927
 confidence = "medium"
 evidence = "func_800A2540 is called from player model draw code 1E6B900; without lighting it passes the floor tint to func_800DF5D8, with lighting it calls func_800A235C once per frame (guard byte +3 reset by func_800A2534 from 1E72180) and then func_800DF660 (1EB5E70, sets global model light parameters D_8012C838/D_8012CA08). func_800B3494/func_800B36C0/func_800B37A4/func_800B38A8 (1E8CC00) query and fill light slots; func_800C87B8/func_800C8960 supply ambient/directional colours; func_800A21C8 looks the map up in D_80119270 (-1 terminated)."
 merge_with = ["core2/1E7B250.c"]
-rust_notes = "Owns a light-query handle (alloc/free via func_800B3310/func_800B3370/func_800B38E8) -> RAII handle. Per-map lighting table -> data in bt_assets::level or a const table. Writes renderer globals through func_800DF660 -> pass lighting as part of the draw call instead."
+rust_notes = "bt_render::lighting::player::PlayerLightQuery: 10 functions compared, including the K&R func_800A25DC the dossier misses; func_800A266C (heap defragmentation) is not ported. The per-map table D_80119270 is an argument (ROM words in the oracle)."
 open_questions = "Exact semantics of the light system in core2/1E8CC00.c (other batch)."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"
-functions = "all"
+functions = ["func_800A21C0", "func_800A21C8", "func_800A22A8", "func_800A22C8", "func_800A2314", "func_800A235C", "func_800A2534", "func_800A2540", "func_800A25D0", "func_800A25DC"]
 what = "per-player light query and model lighting colours"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_800A266C"]
+what = "defragmentation of the player's light set: no counterpart (D-20)"
 
 [[tu]]
 path = "core2/1E7BFA0.c"
@@ -3104,11 +3107,10 @@ summary = "Per-object light set: a heap block {ambient color at +0, cursor at +0
 confidence = "medium"
 evidence = "func_800C8760/func_800C878C iterate the light vector D_8012AB00 in 1EA1DA0.c; func_800C8800 position, func_800C8898 (inner radius, outer radius, falloff factor), func_800C8900 color; func_800C87B8 copies ambient D_8012AB04; func_800C8960 returns the global light direction/color (D_8012AB1C/D_8012AB28), added with distance 500.0. Attenuation 1 - (d - inner)*falloff. Callers 1E7BAB0.c, 1EE0310.c, 1EE7960.c (model rendering paths)."
 merge_with = ["core2/1EA1DA0.c"]
-rust_notes = "LightSet { ambient: Rgb, lights: ArrayVec<Light, N> } sorted by distance (capacity fixed at creation). Pure CPU math; no N64 specifics. Uses s32 colors and f32 math; keep truncation behavior for exact color matching."
+rust_notes = "bt_render::lighting::light_set::LightSet: the heap block with a fixed capacity, an entry index for each pointer; 13 functions, all compared (verification/specs/bt_render/lighting/models.toml). func_800B3494 returns the number of entries (the C declares void; the player's lighting reads it)."
 open_questions = "The taxonomy has no explicit lighting module; bt_render::effects lists lighting, but a bt_render::lighting submodule would be cleaner. Whether the colors feed G_LIGHT commands or are baked into vertex colors is not visible here."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"
@@ -6032,16 +6034,20 @@ summary = "CPU directional vertex lighting for models. It keeps a light set (D_8
 confidence = "medium"
 evidence = "func_8010E334/func_8010E358/func_8010E390 (create/defrag/free the light set: func_800B3310(4)/func_800B38E8/func_800B3370) are called from the model renderer 1EB5E70 (func_800DF38C, func_800DF35C, defrag). func_8010E4C4 reads vertex/normal/colour buffers of a model via func_800DF8B4/func_800DF8CC/func_800DF8BC and computes dot(N,L) with s8 normals and >>15 scaling. Its signature (mtx, int *vertex_cursor, count) matches the geometry callback D_8012CEC4 called by func_800DD65C in 1EB5E70, and func_8010E2C4 matches the 4-argument 'begin' callback from the 12-byte record table D_80123030."
 merge_with = ["core2/1EE8100.c", "core2/1EE8B70.c", "core2/1EE8860.c"]
-rust_notes = "Model renderers select this through a C function-pointer table (D_80123030 begin/geometry/end records), which becomes an enum LightingMode with match. Global per-draw state D_80137060 becomes a context struct. The fixed-point integer maths (>>8, >>15, clamp 255) must be kept for exact visuals, or replaced by an equivalent GPU shader if bit-exactness is not required. The lights come from an engine light-list object (1E8CC00), which becomes a Vec<Light>."
+rust_notes = "bt_render::lighting::directional::DirectionalLighting: 9 of 10 functions compared; func_8010E358 (heap defragmentation) is not ported. The model argument of the begin callback is the render context (D_8012C948), not a model asset; the geometry callback takes the vertex block, the normals and the packed vertices as slices."
 open_questions = "The exact table D_80123030 (data, not disassembled here) that maps model lighting modes to these callbacks; the begin/geometry match is inferred from call signatures. The source of the lights added in func_8010E204 (model-local light vs world lights)."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"
-functions = "all"
+functions = ["func_8010E070", "func_8010E204", "func_8010E2C4", "func_8010E334", "func_8010E390", "func_8010E3B8", "func_8010E3C4", "func_8010E4C4", "func_8010E7F4"]
 what = "per-vertex directional lighting of model vertex colours (light-set lifecycle, light transform, vertex shading)"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_8010E358"]
+what = "defragmentation of the directional mode's light set: no counterpart (D-20)"
 
 [[tu]]
 path = "core2/1EE8100.c"
@@ -6054,11 +6060,10 @@ summary = "CPU point-light vertex lighting for models using world lights of type
 confidence = "medium"
 evidence = "func_8010EACC iterates world lights with func_800C8760(0,1)/func_800C878C (1EA1DA0 light list, type 1) and reads light position/radii/colour via func_800C8800/func_800C883C/func_800C8900. It uses the model bounding sphere func_800B237C and scale func_800DF8C4, and pushes/pops a matrix (func_800DF900/mlMtxPop). func_8010EBE4 walks the model vertex buffer (+0x18, 16-byte vertices) with fixed-point falloff (0x4000, 16384/(outer-inner)). func_8010EECC is the entry point (same 4-argument begin-callback shape as 1EE7960's func_8010E2C4); no direct C callers, so it is reached through the renderer's callback table."
 merge_with = ["core2/1EE7960.c", "core2/1EE8B70.c", "core2/1EE8860.c"]
-rust_notes = "The sorted fixed-capacity light buffer (D_8013709C, manual word-wise memmove) becomes an ArrayVec with insert plus truncate. Global state D_80137080 becomes a per-draw context. Fixed-point maths applies as for 1EE7960. Reached via a function-pointer table, so it becomes a LightingMode enum variant."
+rust_notes = "bt_render::lighting::point_lights::PointLights, 6 functions compared; the light buffer has room for 9 entries (the limit a caller passes is not checked against it in the original)."
 open_questions = "The capacity of the light buffer (D_80137080.u18 limit is set from param_1) and how param_1 is chosen by the renderer."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"
@@ -6076,11 +6081,10 @@ summary = "Environment-map (reflection) texture-coordinate generation for models
 confidence = "medium"
 evidence = "The model renderer 1EB5E70 calls func_8010EF70 when model header flag 0x10 is set (before drawing), func_8010F270 after drawing, and func_8010F070 per vertex batch from several geometry-command handlers (lines ~732-1039). func_8010F070 writes vertex fields local_1[0..1] (the texture S/T of 16-byte N64 vertices) as dot*992+992 from basis vectors D_80137220/D_8013722C, using helper loops func_801164E0/func_8011649C (undecompiled) and scratch buffers func_80100480."
 merge_with = ["core2/1EE7960.c", "core2/1EE8100.c", "core2/1EE8B70.c"]
-rust_notes = "Global basis vectors (D_80137210..D_80137238) become per-draw context. The 992 scale is tied to N64 texture coordinate units (S10.5 for a 64-texel texture); a GPU backend would compute this in a shader, but a faithful CPU path should keep the formula. It depends on undecompiled func_801164E0/func_8011649C (normal transform + dot product)."
-open_questions = "Could be classified under bt_render::model instead, since it is invoked directly by the model renderer and changes UVs rather than lighting. The exact semantics of func_801164E0/func_8011649C are unknown (undecompiled)."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "bt_render::lighting::environment_map::EnvironmentMap: func_8010EF70 and func_8010F270 compared; func_8010F070 is deferred (deferred.toml)."
+open_questions = "func_8010F070 waits for core2/1EEFCA0 (func_801164E0, func_8011649C) and the scratch pool func_80100480."
+status = "in_progress"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"
@@ -6098,11 +6102,10 @@ summary = "Additive point-light vertex lighting for models using world lights of
 confidence = "medium"
 evidence = "Mirrors 1EE8100 but iterates func_800C8760(0,2) (light type 2), sorts by an integer brightness key (func_8010F280 is the same insertion routine with s32 key and reversed order), stores colour via func_800EE830, and in func_8010F68C adds light contributions to the base colour instead of multiplying, setting/clearing the buffer's dirty bit. Entry point func_8010F950 has the same 4-argument begin-callback shape and no direct C callers."
 merge_with = ["core2/1EE7960.c", "core2/1EE8100.c", "core2/1EE8860.c"]
-rust_notes = "Same as 1EE8100: ArrayVec light list, per-draw context instead of D_80137240 globals, LightingMode enum instead of a callback table. The duplicated insertion-sort code can be shared generically (sort key f32 vs i32)."
+rust_notes = "bt_render::lighting::glow::Glow, 4 functions compared; the buffer has room for 5 entries."
 open_questions = "Which in-game light sources are type 2 (likely glowing objects/fire) versus type 1."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"

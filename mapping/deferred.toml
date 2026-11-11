@@ -154,3 +154,12 @@ waits_for = ["func_800DE448"]
 where = "func_800DE448 (bt_render::model, the model draw, deferred in core2/1EB5E70.c): the draw shows a model with it; and an adapter that sets up the camera of the view (bt_render::camera::view::View, ViewContext, MatrixStack) which the draw saves, replaces, loads and restores"
 wave = 3
 reason = "Not finished in the porting session of w1 (budget): the draw calls ported functions that need their state in the case (the view context and its matrix stack, the model settings, the tint's fog and frame state, the split screen for the pane scale) and one function that writes into the list but takes no list (func_800DE448, which the particles' ParticleRenderer also models as a trait method). The rest of the overlay is ported and compared, and so is the pool: they are the draw's state. func_80800098_gctransitionDll scales a size by the pane's aspect ratio (bt_render::gfx::split_screen::SplitScreen::aspect_ratio) and is called by the draw only."
+
+[[deferred]]
+module = "bt_render::lighting"
+tu = "core2/1EE8860.c"
+functions = ["func_8010F070"]
+waits_for = ["func_801164E0", "func_8011649C", "func_80100480"]
+where = "core2/1EEFCA0 (hand-written assembly of bt_render::model: func_801164E0 transforms a run of vertex normals and dots them with a vector, func_8011649C does the second dot product; both unported, no mapping target ports them yet) and the scratch pool func_80100480 of core2/1EDCA30 (the bt_game actor pools; the lighting asks it for two float buffers of the vertex count)"
+wave = 3
+reason = "The per-batch environment-map coordinates call two loops of the assembly unit core2/1EEFCA0 and the scratch pool of core2/1EDCA30, none of them ported. A callee is not stubbed to get around that. The begin and end callbacks of the same TU (func_8010EF70, func_8010F270) are ported and compared in bt_render::lighting::environment_map."

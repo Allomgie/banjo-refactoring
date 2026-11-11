@@ -22037,12 +22037,11 @@ summary = "A model lighting-mode callback (the trangler overlay): a copy of the 
 confidence = "medium"
 evidence = "Every callee is a model_point_lighting/light-list primitive: func_8010E810 (returns per-draw context D_80137080), func_8010E924 (insert light into the distance-sorted buffer; its result +0x24 is the distance), func_8010EBE4 (shade vertices) in core2/1EE8100.c; light-list iteration func_800C8760(0,1)/func_800C878C and func_800C87B8 (ambient) in core2/1EA1DA0.c; model bounding sphere func_800B237C (1E8A670), scale/matrix func_800DF8B4/8C4/8CC/8BC/8D4/900 (1EB5E70), mlMtxPop. trangler_entrypoint_0 reproduces func_8010EECC line for line; func_80800000_trangler reproduces func_8010EACC, plus 'if (param_2) func_8010E924(param_2,...)->distance = -1.0f' before the loop. The overlay has no direct C callers (only syscall _trangler_entrypoint_0 = 0x8008A360), so it is reached through the renderer's lighting callback table D_80123030, like 1EE8100. ch/anglerboss.c creates a world light (func_800C8A98 into actor+0x54) and animates its radii/colour (func_800C8E54/func_800C8E84), which fits a pinned 'own lure light'."
 merge_with = ["core2/1EE8100.c"]
-rust_notes = "Do not port this as a separate copy: add a pinned light (Option<LightId>) to the point-lighting pass of 1EE8100. In the LightingMode enum it becomes a parameter (PointLights { capacity, pinned }), and the -1.0 distance trick becomes an explicit 'insert pinned light first, never evict' rule. Keep the fixed-point shading of 1EE8100. param_3 is unused in both copies."
+rust_notes = "Not a copy: PointLights::gather and PointLights::begin of bt_render::lighting::point_lights take the pinned light as an Option<LightId>; func_80800000_trangler is gather with a pinned light, trangler_entrypoint_0 is begin with the packed argument unpacked by the caller. Both compared in angler.toml."
 asm_only = []
-open_questions = "Not confirmed which model uses this lighting mode or where the packed argument (capacity<<16 | light handle) comes from. The renderer table D_80123030 and the model or actor setup that selects it are data and not visible here. The link to Lord Woo Fak Fak rests on the name 'angler' and on anglerboss owning a world light. If other actors use it, world should be 'global'."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "Which model uses this lighting mode and where the packed argument comes from is data of the build (the callback table D_80123030) and not visible here."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::lighting"

@@ -5048,38 +5048,6 @@ meaning = "bone index (s8)"
 confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 [[type]]
-name = "SceneLight"
-module = "bt_render::lighting"
-kind = "struct"
-size = 0x1C
-origin = ["src/core2/1E8CC00.c:LightB3494"]
-aliases = ["src/core2/1EE7960.c:LocalLight"]
-aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views."
-source = "agent-pass"
-confidence = "medium"
-summary = "A scene light record: a direction vector, an RGB colour as 32-bit values, and a float that orders lights and sets their range or weight. Evidence: Both are 28 bytes with the same field types and sit in bt_render::lighting. The light set gathers lights, normalises their direction and attenuates colour between an inner and outer radius. The model lighting transforms and normalises light directions and reweights colours. The float is a distance in one view and a weight in the other, so its exact meaning is uncertain. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "direction"
-meaning = "light direction (f32 x3), normalised"
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0C
-name = "color"
-meaning = "RGB colour (s32 x3)"
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x18
-name = "range"
-meaning = "distance used for ordering and attenuation, or a weight; unresolved"
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-[[type]]
 name = "CubePropFlags"
 naming = "provisional"
 module = "bt_game::world::props"
@@ -18455,3 +18423,514 @@ name = "count"
 meaning = "the number of vertices of the run"
 confidence = "high"
 evidence = "glid_entrypoint_0"
+
+# bt_render::lighting part 3: the light set, the vertex lighting modes and the player's lighting
+# (core2/1E8CC00.c, 1EE7960.c, 1EE8100.c, 1EE8B70.c, 1EE8860.c, 1E7B250.c, 1E7BAB0.c,
+# overlays/tr/angler.c). The first entry is a complete copy of the existing `SceneLight` entry
+# with the third field renamed (see the report): replace the entry in the catalogue.
+
+[[type]]
+name = "SceneLight"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x1C
+origin = ["src/core2/1E8CC00.c:LightB3494"]
+aliases = ["src/core2/1EE7960.c:LocalLight", "src/core2/1E7BAB0.c:LocalHit"]
+aliases_note = "Same layout in several TUs (types_classify.py, class shared); judged one type by the agent pass S3b. Groups with the same name and module are merged as further views. LocalHit of core2/1E7BAB0.c has the direction as 12 bytes of padding (the player's lighting only reads the colour and the distance)."
+source = "agent-pass"
+confidence = "medium"
+summary = "One entry of a light set: the unit direction from the lit position to the light, its colour at that position as three 32-bit values, and its distance, which is the key of the set's sort (the directional mode also uses it as the weight of the light). Ported as bt_render::lighting::light_set::SceneLight (the entry of a LightSet)."
+
+[[type.field]]
+offset = 0x00
+name = "direction"
+meaning = "unit direction from the lit position to the light (f32 x3); the directional mode turns it into the model's space with length 256"
+confidence = "high"
+evidence = "func_800B3494 (delta times 1/distance), func_8010E070"
+
+[[type.field]]
+offset = 0x0C
+name = "color"
+meaning = "RGB colour at the lit position (s32 x3): the light's colour, faded between its inner and outer radius"
+confidence = "high"
+evidence = "func_800B3494"
+
+[[type.field]]
+offset = 0x18
+name = "distance"
+meaning = "distance of the light from the lit position; the key of the sort (nearest first), 500.0 for the map's directional light"
+confidence = "high"
+evidence = "func_800B3390 (the sort), func_800B3494, func_800B3748 (500.0), func_8010E070 (weight)"
+
+[[type]]
+name = "LightSet"
+module = "bt_render::lighting"
+kind = "struct"
+size = "unknown"
+origin = ["src/core2/1E8CC00.c:Actor_800B3310"]
+aliases = ["src/core2/1E8CC00.c:LocalBuffer", "src/core2/1E8CC00.c:CollectionB3494", "src/core2/1E8CC00.c:local_type"]
+aliases_note = "Four views of one heap block of 0x18 + capacity * 0x1C bytes; the header view Actor_800B3310 is the origin."
+source = "decomp"
+confidence = "high"
+summary = "A light set: the heap block that gathers the lights that reach one object, sorted by distance. A header of 0x18 bytes (the ambient colour, the capacity, the cursor and the end pointer) is followed by the entries (SceneLight). Ported as bt_render::lighting::light_set::LightSet."
+
+[[type.field]]
+offset = 0x00
+name = "ambient"
+c_name = "pad_0"
+meaning = "ambient colour (s32 x3); starts as the map's"
+confidence = "high"
+evidence = "func_800B3310, func_800B38A8, func_800B38C8, func_800B37B8"
+
+[[type.field]]
+offset = 0x0C
+name = "capacity"
+c_name = "capacity"
+meaning = "the number of entries the block was made for"
+confidence = "high"
+evidence = "func_800B3310"
+
+[[type.field]]
+offset = 0x10
+name = "cursor"
+c_name = "cursor"
+meaning = "pointer to the first free entry"
+confidence = "high"
+evidence = "func_800B3390, func_800B3784"
+
+[[type.field]]
+offset = 0x14
+name = "end"
+c_name = "end"
+meaning = "pointer the cursor may not reach: the end of the room, or lower after func_800B388C"
+confidence = "high"
+evidence = "func_800B3310, func_800B388C"
+
+[[type.field]]
+offset = 0x18
+name = "entries"
+meaning = "the entries (SceneLight), from here to the end of the block"
+confidence = "high"
+evidence = "func_800B37A4"
+
+[[type]]
+name = "PlayerLightQuery"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x14
+origin = ["src/core2/1E7BAB0.c:LocalState"]
+source = "decomp"
+confidence = "high"
+summary = "The player's light query (PlayerState + 0xB4): how many lights the map allows around the player, whether the player is lit by them, the active flag, a once-per-frame guard, the light set and the smoothed colour of the nearest light. Ported as bt_render::lighting::player::PlayerLightQuery."
+
+[[type.field]]
+offset = 0x00
+name = "limit"
+c_name = "limit"
+meaning = "the most lights the query uses (s8)"
+confidence = "high"
+evidence = "func_800A21C8, func_800A235C"
+
+[[type.field]]
+offset = 0x01
+name = "enabled"
+c_name = "enabled"
+meaning = "whether the map lights the player with the lights"
+confidence = "high"
+evidence = "func_800A235C"
+
+[[type.field]]
+offset = 0x02
+name = "active"
+c_name = "pad_2"
+meaning = "active flag: the light set exists while it is set"
+confidence = "high"
+evidence = "func_800A25DC, func_800A25D0"
+
+[[type.field]]
+offset = 0x03
+name = "updated"
+c_name = "pad_2"
+meaning = "once-per-frame guard: set by func_800A2540 after the update, cleared by func_800A2534"
+confidence = "high"
+evidence = "func_800A2540, func_800A2534"
+
+[[type.field]]
+offset = 0x04
+name = "light_set"
+c_name = "light_set"
+meaning = "the light set (LightSet) while the query is active, else NULL"
+confidence = "high"
+evidence = "func_800A25DC"
+
+[[type.field]]
+offset = 0x08
+name = "color"
+c_name = "color"
+meaning = "smoothed colour of the nearest light (s32 x3)"
+confidence = "high"
+evidence = "func_800A235C"
+
+[[type]]
+name = "FloorTint"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x10
+origin = ["src/core2/1E7B250.c:StateA2060"]
+aliases = ["src/core2/1E7B250.c:Sub1F78"]
+aliases_note = "Two views of the block at PlayerState + 0x108 in one TU."
+source = "decomp"
+confidence = "high"
+summary = "The floor tint of the player's model (PlayerState + 0x108): a mode, the previous mode and the smoothed colour (three floats, 0 to 255) that moves towards the target colour by 40 per channel and frame. Ported as bt_render::lighting::player::FloorTint."
+
+[[type.field]]
+offset = 0x00
+name = "mode"
+c_name = "mode"
+meaning = "0 white, 1 the floor range darkened to 50, 2 the maps of D_80119260, 3 hold the colour"
+confidence = "medium"
+evidence = "func_800A1F78, func_800A2018, func_800A2060, func_800A1968"
+
+[[type.field]]
+offset = 0x01
+name = "previous_mode"
+c_name = "prev"
+meaning = "the mode before the last change, which func_800A2018(-1) returns to"
+confidence = "high"
+evidence = "func_800A2018"
+
+[[type.field]]
+offset = 0x04
+name = "color"
+c_name = "color"
+meaning = "smoothed floor colour (f32 x3, 0 to 255)"
+confidence = "high"
+evidence = "func_800A2060, func_800A1F0C"
+
+[[type]]
+name = "LightQueryMapRow"
+module = "bt_render::lighting"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A row of the per-map table of the player's light query (D_80119270, 44 rows, ROM content, ending with a row for map -1): the map number (s16), how many lights the map allows (u8) and whether the player is lit by them (u8). Ported as bt_render::lighting::player::LightQueryMapRow; the table is an argument."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+meaning = "map number (s16); -1 in the last row, which holds the default"
+confidence = "high"
+evidence = "func_800A21C8"
+
+[[type.field]]
+offset = 0x02
+name = "limit"
+meaning = "the limit of lights"
+confidence = "high"
+evidence = "func_800A21C8"
+
+[[type.field]]
+offset = 0x03
+name = "enabled"
+meaning = "whether the player is lit by the lights"
+confidence = "high"
+evidence = "func_800A21C8"
+
+[[type]]
+name = "ModelSpaceLight"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x28
+origin = ["src/core2/1EE8100.c:LocalLight"]
+aliases = ["src/core2/1EE8100.c:Entry10EACC", "src/core2/1EE8100.c:LocalEntry"]
+aliases_note = "LocalLight of core2/1EE8100.c is not the 0x1C-byte LocalLight of core2/1EE7960.c (SceneLight): it is 0x28 bytes. Entry10EACC and LocalEntry are the opaque and the sort-key view of the same entry."
+source = "decomp"
+confidence = "high"
+summary = "A map light of flag 1 in the space of the model, as the point-light mode keeps it: the position truncated to whole units, the inner radius times 256, the outer radius squared, 16384 / (outer - inner), the colour and the distance to the model (the sort key; -1.0 for the Angler's pinned light). Ported as bt_render::lighting::point_lights::ModelSpaceLight."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "position"
+meaning = "position in the model's space (s32 x3, whole units)"
+confidence = "high"
+evidence = "func_8010E924"
+
+[[type.field]]
+offset = 0x0C
+name = "inner"
+c_name = "inner"
+meaning = "inner radius times 256"
+confidence = "high"
+evidence = "func_8010E924, func_8010EBE4"
+
+[[type.field]]
+offset = 0x10
+name = "radius_squared"
+c_name = "radius2"
+meaning = "outer radius squared"
+confidence = "high"
+evidence = "func_8010E924, func_8010EBE4"
+
+[[type.field]]
+offset = 0x14
+name = "falloff"
+c_name = "inverse"
+meaning = "16384 / (outer - inner), the factor of the linear falloff"
+confidence = "high"
+evidence = "func_8010E924, func_8010EBE4"
+
+[[type.field]]
+offset = 0x18
+name = "color"
+c_name = "color"
+meaning = "the light's colour (s32 x3)"
+confidence = "high"
+evidence = "func_8010E924"
+
+[[type.field]]
+offset = 0x24
+name = "distance"
+c_name = "distance"
+meaning = "distance to the centre of the model; the sort key, nearest first"
+confidence = "high"
+evidence = "func_8010E81C, func_8010E924"
+
+[[type]]
+name = "PointLights"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x1C
+origin = ["src/core2/1EE8100.c:Struct80137080"]
+globals = ["src/core2/1EE8100.c:D_80137080", "src/core2/1EE8100.c:D_80137084", "src/core2/1EE8100.c:D_8013709C"]
+source = "decomp"
+confidence = "high"
+summary = "The draw state of the point-light mode (D_80137080, 0x1C bytes, then the buffer of ModelSpaceLight entries D_8013709C with room for 9): the model's render context, the ambient colour, the bone-transformed flag, the count of lights, and the cursor and limit of the buffer. Ported as bt_render::lighting::point_lights::PointLights."
+
+[[type.field]]
+offset = 0x00
+name = "model"
+c_name = "model"
+meaning = "the render context the mode was begun with"
+confidence = "high"
+evidence = "func_8010EECC"
+
+[[type.field]]
+offset = 0x04
+name = "ambient"
+c_name = "ambient"
+meaning = "ambient colour (s32 x3, D_80137084)"
+confidence = "high"
+evidence = "func_8010EECC, func_8010EBE4"
+
+[[type.field]]
+offset = 0x10
+name = "bone_transformed"
+c_name = "flags"
+meaning = "flags[0]: the draw has bone matrices and no animation block (func_800DF8D4)"
+confidence = "high"
+evidence = "func_8010EECC"
+
+[[type.field]]
+offset = 0x11
+name = "count"
+c_name = "flags"
+meaning = "flags[1]: the number of lights the last gather found"
+confidence = "high"
+evidence = "func_8010EACC, func_8010EBE4"
+
+[[type.field]]
+offset = 0x14
+name = "cursor"
+c_name = "cursor"
+meaning = "end of the entries in use"
+confidence = "high"
+evidence = "func_8010E81C"
+
+[[type.field]]
+offset = 0x18
+name = "limit"
+c_name = "limit"
+meaning = "end of the room for this draw"
+confidence = "high"
+evidence = "func_8010EACC, func_8010E81C"
+
+[[type]]
+name = "GlowLight"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x28
+origin = ["src/core2/1EE8B70.c:LightF384"]
+aliases = ["src/core2/1EE8B70.c:LocalLight", "src/core2/1EE8B70.c:LocalEntry"]
+aliases_note = "The same record as ModelSpaceLight with an integer sort key (the brightness) at +0x24."
+source = "decomp"
+confidence = "high"
+summary = "A map light of flag 2 in the space of the model, ranked by brightness: as ModelSpaceLight, with the brightness (the sum of the colour channels times one minus the distance over the reach) in place of the distance. Ported as bt_render::lighting::glow::GlowLight."
+
+[[type.field]]
+offset = 0x24
+name = "brightness"
+c_name = "brightness"
+meaning = "the sort key, brightest first"
+confidence = "high"
+evidence = "func_8010F280, func_8010F384"
+
+[[type]]
+name = "Glow"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x10
+origin = ["src/core2/1EE8B70.c:StateF384"]
+aliases = ["src/core2/1EE8B70.c:LocalBuffer_8010F280", "src/core2/1EE8B70.c:S80137240"]
+globals = ["src/core2/1EE8B70.c:D_80137240", "src/core2/1EE8B70.c:D_80137250"]
+source = "decomp"
+confidence = "high"
+summary = "The draw state of the additive glow mode (D_80137240, 0x10 bytes, then the buffer of GlowLight entries D_80137250 with room for 5): the model's render context, the count of lights, and the cursor and limit of the buffer. Ported as bt_render::lighting::glow::Glow."
+
+[[type.field]]
+offset = 0x00
+name = "model"
+c_name = "unk0"
+meaning = "the render context the mode was begun with"
+confidence = "high"
+evidence = "func_8010F950"
+
+[[type.field]]
+offset = 0x04
+name = "count"
+c_name = "unk_4"
+meaning = "the number of lights the last gather found (D_80137244)"
+confidence = "high"
+evidence = "func_8010F384, func_8010F68C"
+
+[[type.field]]
+offset = 0x08
+name = "cursor"
+c_name = "unk_8"
+meaning = "end of the entries in use (D_80137248)"
+confidence = "high"
+evidence = "func_8010F280"
+
+[[type.field]]
+offset = 0x0C
+name = "limit"
+c_name = "unk_C"
+meaning = "end of the room for this draw"
+confidence = "high"
+evidence = "func_8010F384, func_8010F280"
+
+[[type]]
+name = "DirectionalLighting"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x20
+origin = ["src/core2/1EE7960.c:LocalState"]
+aliases = ["src/core2/1EE7960.c:StateE4C4"]
+globals = ["src/core2/1EE7960.c:D_80137060", "src/core2/1EE7960.c:D_80137074", "src/core2/1EE7960.c:D_80137078", "src/core2/1EE7960.c:D_8013707C"]
+source = "decomp"
+confidence = "high"
+summary = "The draw state of the directional mode (D_80137060, 0x20 bytes): the model's render context, the ambient colour, the bone-transformed flag, the count of lights, the light set (D_80137074) and the first entry and end of the entries the draw uses (D_80137078, D_8013707C). Ported as bt_render::lighting::directional::DirectionalLighting."
+
+[[type.field]]
+offset = 0x00
+name = "model"
+c_name = "model"
+meaning = "the render context the mode was begun with; 0 after the end callback"
+confidence = "high"
+evidence = "func_8010E2C4, func_8010E7F4"
+
+[[type.field]]
+offset = 0x04
+name = "ambient"
+c_name = "ambient"
+meaning = "ambient colour (s32 x3, D_80137064)"
+confidence = "high"
+evidence = "func_8010E070, func_8010E4C4"
+
+[[type.field]]
+offset = 0x10
+name = "bone_transformed"
+c_name = "transformed"
+meaning = "the draw has bone matrices and no animation block: the lights are turned per geometry command"
+confidence = "high"
+evidence = "func_8010E2C4, func_8010E070, func_8010E4C4"
+
+[[type.field]]
+offset = 0x11
+name = "count"
+c_name = "count"
+meaning = "the number of lights of the draw"
+confidence = "high"
+evidence = "func_8010E070, func_8010E4C4"
+
+[[type.field]]
+offset = 0x14
+name = "light_set"
+c_name = "light_set"
+meaning = "the mode's light set (LightSet, 4 entries)"
+confidence = "high"
+evidence = "func_8010E334, func_8010E204"
+
+[[type.field]]
+offset = 0x18
+name = "begin"
+c_name = "begin"
+meaning = "first entry of the set the draw uses; NULL after the end callback"
+confidence = "high"
+evidence = "func_8010E070, func_8010E7F4"
+
+[[type.field]]
+offset = 0x1C
+name = "end"
+c_name = "end"
+meaning = "end of the entries of the set the draw uses; NULL after the end callback"
+confidence = "high"
+evidence = "func_8010E070, func_8010E7F4"
+
+[[type]]
+name = "EnvironmentMap"
+module = "bt_render::lighting"
+kind = "struct"
+size = 0x2C
+origin = []
+globals = ["src/core2/1EE8860.c:D_80137210", "src/core2/1EE8860.c:D_80137214", "src/core2/1EE8860.c:D_80137220", "src/core2/1EE8860.c:D_8013722C", "src/core2/1EE8860.c:D_80137238"]
+source = "decomp"
+confidence = "high"
+summary = "The environment-map state (D_80137210 to D_80137238): the render context of the draw, the direction from the viewer, and the right and up vectors of the basis the normals are projected onto, and the bone-transformed flag. Ported as bt_render::lighting::environment_map::EnvironmentMap."
+
+[[type.field]]
+offset = 0x00
+name = "model"
+meaning = "the render context the basis was built for; 0 after the end callback"
+confidence = "high"
+evidence = "func_8010EF70, func_8010F270"
+
+[[type.field]]
+offset = 0x04
+name = "view_direction"
+meaning = "unit direction from the viewer towards the model, reversed"
+confidence = "medium"
+evidence = "func_8010EF70"
+
+[[type.field]]
+offset = 0x10
+name = "right"
+meaning = "right vector of the basis (D_80137220)"
+confidence = "high"
+evidence = "func_8010EF70, func_8010F070"
+
+[[type.field]]
+offset = 0x1C
+name = "up"
+meaning = "up vector of the basis (D_8013722C)"
+confidence = "high"
+evidence = "func_8010EF70, func_8010F070"
+
+[[type.field]]
+offset = 0x28
+name = "bone_transformed"
+meaning = "the draw has bone matrices and no animation block"
+confidence = "high"
+evidence = "func_8010EF70"

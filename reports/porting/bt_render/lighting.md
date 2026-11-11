@@ -333,3 +333,223 @@ mutant.
   `render_lighting_animator.rs` (adapters; the animator adapter uses the
   light-vector helpers of the first), `port_tests/tests/render_lighting_maps.rs`
   (two tests), `lib.rs`.
+
+# Porting report: bt_render::lighting, part 3 (the light set, the vertex lighting modes and the player's lighting)
+
+Status: **ported and compared** except one function (`func_8010F070`, deferred). The unit covers eight
+TUs (decomp `dd255b2`): `core2/1E8CC00.c` (the light set, 13 functions), `core2/1EE7960.c` (the
+directional mode, 10), `core2/1EE8100.c` (the point-light mode, 6), `overlays/tr/angler.c` (2),
+`core2/1EE8B70.c` (the additive glow, 4), `core2/1EE8860.c` (the environment map, 3),
+`core2/1E7B250.c` (the floor tint, 7) and `core2/1E7BAB0.c` (the player's light query, 11 with the K&R
+`func_800A25DC` that the dossier and the skeleton miss): 56 functions in all. **53 are ported and
+compared against the original**, 1 is deferred, 2 are dropped (the heap defragmentations,
+`func_8010E358` and `func_800A266C`; D-20). The brief counted 54: it took 9 functions for
+`1E7BAB0.c`, 10 for `1EE7960.c`.
+
+Verification kind: `snapshot` for all (the mapping's auto suggestion `command_list` is wrong for this
+unit: nothing here writes a display list; the modes write the colours of a model's vertices and the
+light state). Module files: `crates/bt-render/src/lighting/light_set.rs`, `directional.rs`,
+`point_lights.rs` (with the Angler's overlay), `glow.rs`, `environment_map.rs`, `player.rs` and
+`model_target.rs` (what the modes read of the model). Specifications:
+`verification/specs/bt_render/lighting/models.toml` and `angler.toml` (overlay `trangler`), generated
+by `workers/w8/scripts/gen_spec.py`; adapters `port_tests/src/render_lighting_models.rs` and
+`render_lighting_angler.rs`, test `port_tests/tests/render_lighting_models.rs`.
+
+## Findings: bt_render::lighting (from core2/1E8CC00.c, 1EE7960.c, 1EE8100.c, 1EE8B70.c, 1EE8860.c, 1E7B250.c, 1E7BAB0.c, overlays/tr/angler.c)
+
+- **[E]** The light set (`1E8CC00.c`) is a struct with the room of the heap block (`capacity` entries,
+  also the ones behind the cursor), and the cursor and the end pointer as entry indices. Nothing
+  grows. The stale content of a slot (what `func_800B3390` hands out) is the stale content of the
+  block, so the compared object bytes cover it. Equivalent because the callers only reach entries
+  through the cursor and the end.
+- **[E]** The three copies of the sorted insertion (`func_800B3390`, `func_8010E81C`,
+  `func_8010F280`: nearest first by an `f32`, brightest first by an `s32`) are one generic function
+  (`reserve_sorted`) with the break condition as an argument; each original is compared on its own
+  entries of the specification.
+- **[E]** The Angler's overlay (`overlays/tr/angler.c`) is not a copy: `PointLights::gather` and
+  `PointLights::begin` take the pinned light as `Option<LightId>`. `func_8010EACC` and
+  `func_8010EECC` are the case `None`; `func_80800000_trangler` and `trangler_entrypoint_0` the
+  case `Some` (the second unpacks its argument, whose high half is a `u16`, so `abs` does nothing
+  there). Both overlay entries are compared against the overlay (`angler.toml`).
+- **[E]** The `model` argument of the lighting callbacks is the render context (`D_8012C948`); the
+  port takes a `RenderContext` and a `LightingTarget` (the context, its address word and the bounds of
+  the vertex block). The vertex block, the normals and the packed vertices are slices that the caller
+  resolves; the point and glow modes take a vertex slice whose length is the vertex count, and the
+  glow mode takes the dirty bit (bit 0 of the block's count word, see D below) as a `&mut bool`.
+- **[E]** The matrix stack the callbacks push to and pop from (`func_800DF900`, `mlMtxPop`) is an
+  argument (`&mut MatrixStack`), the inverse draw transform is `apply_inverse_of_draw_transform`
+  of `bt_render::model::settings` (ported).
+- **[E]** The light set of the player's query keeps the word of its block (`OwnedLightSet::word`):
+  the model renderer's callback argument is the set's address. The caller of `set_active` and
+  `configure_for_map` passes the word of the block a new set gets.
+- **[E]** The per-map tables (`D_80119260`, `D_80119270`) are ROM content: arguments
+  (`&[i16]`, `&[LightQueryMapRow]`); the oracle reads them from the build.
+- **[E]** `func_8010E810` (the address of the draw state) is `PointLights::state`: the Rust callers
+  hold the state.
+- **[E]** `func_800A25D0` and the other K&R and argument-less functions take their blocks (category D).
+- **[E]** `func_800B3494` returns the count of entries and `func_800B3748` the result of
+  `func_800B36C0`: the C declares both `void` but ends with a call, and callers read `$v0`.
+- **[A]** A fresh light set is zeroed (the heap block of the original holds whatever was there).
+  Only `func_800B3390`'s caller could read the stale slot, and every caller writes the whole slot. The
+  oracle's served heap is zeroed too, so this is the assumption, not a verified fact.
+- **[A]** The adapter maps the port's panic "the pinned light has room" to the original's stop
+  `BadAddress { addr: 36, access: Write }` (the write of -1.0 through the NULL result of
+  `func_8010E924` to `+0x24`): an equivalence of two stops, written in the adapter.
+- **[A]** A light set whose entries are all zero (the generator draws special values for fields) has a
+  sum of weights of 0, and `func_8010E070` stops (0 times infinity): port and original stop in all such
+  cases (93 of 301 for `DirectionalLighting::begin (copy)` in the last run before the input bytes grew).
+  A light exactly at the lit position stops `func_800B3494` in the same way (13 cases); the port's panic
+  message contains "out of range", which the harness reads as a float trap.
+- **[A]** The branch `limit >= 3` of `func_800A21C8` cannot be reached with the build's table (its
+  rows allow 0, 1 or 2 lights); the oracle compares the branch only where the map is not in the
+  table and `claimed_count() > 0` (limit 2, disabled). The branch is kept as in the original.
+- **[A]** The vertex-light modes assume the arrays they are given are as long as the vertex count:
+  the original reads and writes behind them otherwise (the oracle keeps the counts in the room).
+- **[D]** `func_800DF8D4()` is called without an argument by `func_8010E2C4`, `func_8010EECC`,
+  `func_8010EF70`, and it reads the words at `+0x20` and `+0x34` of the render context (bone matrices
+  and animation block); the decomp names them zones and a section. `func_800B3494`, `func_800B3748`,
+  `func_800B38A8`, `func_800B38C8`, `func_800A25D0`, `func_800A25DC`, `func_800A2314` and
+  `func_800A235C` have prototypes that hide what they take and return (`decomp_notes.md`).
+  `LocalLight` of `1EE8100.c` is 0x28 bytes, not the catalogue's `SceneLight`.
+- **[G, unknown]** The end pointer of a light set and the limit of the point and glow buffers are not
+  checked against the room; the port panics (`deviations.md`).
+- **[G, latent]** The Angler's pinned light writes through a possibly NULL result; a light exactly at
+  the lit position stops the console (`deviations.md`).
+- **[Q]** `func_8010F070` (the per-batch environment-map coordinates) waits for the hand-written
+  `core2/1EEFCA0` (`func_801164E0`, `func_8011649C`, module `bt_render::model`) and the scratch pool
+  `func_80100480` of `core2/1EDCA30`. Deferred (`deferred.toml`).
+- **[Q]** Names the port could not confirm from the callees (bt_game, wave 4): the methods of
+  `FloorTintEnvironment` (`top_state_has` is `func_80091E80(player, 4)`, `floor_class` is
+  `func_800F40EC`, `has_floor` is `func_800965C8`). The tint modes are named by their effect (0 white,
+  1 floor range from 50, 2 the maps of `D_80119260`, 3 held).
+- **[Q]** The type catalogue: the entry of a light set's entry is the existing `SceneLight`
+  (`light_set::SceneLight`); `types.toml` carries a complete copy of it with the third field renamed
+  from `range` to `distance` (the three views call it distance or weight) and `1E7BAB0.c:LocalHit` as a
+  third view. `LocalLight` of `1EE8100.c` is another record (0x28 bytes): `ModelSpaceLight`.
+  `PackedVertex` (module `bt_render::model::vertex_instances` in the catalogue) lives in
+  `bt_render::lighting::model_target` until that module is ported.
+- **[Q]** The functions `func_8010E358` and `func_800A266C` (and `func_800B38E8`, which the mapping
+  does not list) should be marked `none::replaced_by_std`.
+- **[Q]** `D_8013709C` has room for 9 entries and `D_80137250` for 5 (the space before the next symbol
+  of the build); the callers' limits are not known (the callback argument of the actors). Whether a
+  limit above them is reachable decides the G rows above.
+
+## Functions
+
+All with `snapshot`. Cases: 300 random cases of the generator (decoded from 64 KB of bytes each, so
+that the objects of the inputs are filled too) and the harness' one base case, completed by the test
+(the light vector, the light sets with sorted entries and a cursor and end, the draw states with their
+cursor and limit, matrices near the identity, light ids, limits and keys taken from the case, and the
+degenerate inputs that matter forced: a light exactly at the reach of a model or at the lit position,
+a vertex exactly at a light's reach, the zero direction, a sum that makes the product exactly 256).
+Traps are stops of the console (float-to-int, 0 times infinity) that port and original both made. The
+harness draws a special value of an array element with a chance of 1 in 4 and does not enumerate the
+combinations for arrays, so the entries do not rely on them.
+
+| Function | Rust | Cases | Traps | Mismatches |
+|---|---|---|---|---|
+| `func_800B3310` | `LightSet::new` | 303 | 0 | 0 |
+| `func_800B3370` | `LightSet::release` | 301 | 0 | 0 |
+| `func_800B3390` | `LightSet::reserve_slot` | 305 | 0 | 0 |
+| `func_800B3494` | `LightSet::gather` | 301 | 0 | 0 |
+| `func_800B36C0` | `LightSet::push` | 348 | 0 | 0 |
+| `func_800B3748` | `LightSet::add_directional_light` | 301 | 0 | 0 |
+| `func_800B3784` | `LightSet::len` | 301 | 0 | 0 |
+| `func_800B37A4` | `LightSet::entries` (the out pointers) | 301 | 0 | 0 |
+| `func_800B37B8` | `LightSet::copy_ambient_to` | 301 | 0 | 0 |
+| `func_800B37E4` | `LightSet::copy_from` | 301 | 0 | 0 |
+| `func_800B388C` | `LightSet::set_limit` | 303 | 0 | 0 |
+| `func_800B38A8` | `LightSet::set_ambient` | 302 | 0 | 0 |
+| `func_800B38C8` | `LightSet::set_ambient_to_map_color` | 301 | 0 | 0 |
+| `func_8010EF70` | `EnvironmentMap::begin` | 301 | 0 | 0 |
+| `func_8010F270` | `EnvironmentMap::end` | 301 | 0 | 0 |
+| `func_8010E810` | `PointLights::state` | 301 | 0 | 0 |
+| `func_8010E81C` | `PointLights::reserve_entry` | 305 | 0 | 0 |
+| `func_8010E924` | `PointLights::add_light` | 301 | 0 | 0 |
+| `func_8010EACC` | `PointLights::gather` (2 entries: full context, position only) | 2 x 301 | 0 | 0 |
+| `func_8010EECC` | `PointLights::begin` (2 entries) | 2 x 301 | 0 | 0 |
+| `func_8010EBE4` | `PointLights::shade` | 301 | 0 | 0 |
+| `func_80800000_trangler` | `PointLights::gather` with a pinned light (2 entries) | 2 x 301 | 0 | 0 |
+| `trangler_entrypoint_0` | `PointLights::begin` with a pinned light (2 entries) | 2 x 301 | 0 | 0 |
+| `func_8010F280` | `Glow::reserve_entry` | 302 | 0 | 0 |
+| `func_8010F384` | `Glow::gather` (2 entries) | 2 x 301 | 0 | 0 |
+| `func_8010F68C` | `Glow::apply` | 301 | 0 | 0 |
+| `func_8010F950` | `Glow::begin` (2 entries) | 2 x 301 | 0 | 0 |
+| `func_8010E070` | `DirectionalLighting::prepare` | 301 | 0 | 0 |
+| `func_8010E204` | `DirectionalLighting::gather` | 301 | 0 | 0 |
+| `func_8010E2C4` | `DirectionalLighting::begin` (2 entries: gather, copy) | 2 x 301 | 82 | 0 |
+| `func_8010E334` | `DirectionalLighting::create_light_set` | 301 | 0 | 0 |
+| `func_8010E390` | `DirectionalLighting::free_light_set` | 301 | 0 | 0 |
+| `func_8010E3B8` | `DirectionalLighting::light_set` | 301 | 0 | 0 |
+| `func_8010E3C4` | `DirectionalLighting::direction_in_bone_space` | 301 | 0 | 0 |
+| `func_8010E4C4` | `DirectionalLighting::light_vertices` | 301 | 0 | 0 |
+| `func_8010E7F4` | `DirectionalLighting::end` | 301 | 0 | 0 |
+| `func_800A1960`, `func_800A21C0` | `floor_tint_size`, `light_query_size` | 301 each | 0 | 0 |
+| `func_800A1968` | `FloorTint::sample_floor_color` (2 entries: active, inactive) | 302, 305 | 0 | 0 |
+| `func_800A1F0C` | `FloorTint::rounded_color` | 301 | 0 | 0 |
+| `func_800A1F78` | `FloorTint::init` (6 entries: random map, the 5 maps of the table) | 6 x 301 | 0 | 0 |
+| `func_800A2018` | `FloorTint::set_mode` | 306 | 0 | 0 |
+| `func_800A2058` | `FloorTint::frame_hook` | 301 | 0 | 0 |
+| `func_800A2060` | `FloorTint::update` | 301 | 0 | 0 |
+| `func_800A21C8` | `PlayerLightQuery::configure_for_map` (10 entries: random map, 9 maps of the table) | 10 x 301 | 0 | 0 |
+| `func_800A22A8` | `PlayerLightQuery::disable` | 301 | 0 | 0 |
+| `func_800A22C8` | `scale_color_by_tint` | 309 | 0 | 0 |
+| `func_800A2314` | `PlayerLightQuery::set_ambient` | 302 | 0 | 0 |
+| `func_800A235C` | `PlayerLightQuery::update` | 301 | 0 | 0 |
+| `func_800A2534` | `PlayerLightQuery::begin_frame` | 301 | 0 | 0 |
+| `func_800A2540` | `PlayerLightQuery::prepare_draw` | 302 | 0 | 0 |
+| `func_800A25D0` | `PlayerLightQuery::active_flag` | 301 | 0 | 0 |
+| `func_800A25DC` | `PlayerLightQuery::set_active` | 303 | 0 | 0 |
+
+The stubs of the player/floor queries of `bt_game` (wave 4): `func_80091E80`, `func_8009C128`,
+`func_80096364`, `func_80096628`, `func_80096604`, `func_800965E0`, `func_800962D4`, `func_800965D4`,
+`func_80106790`, `_subaddiefade_entrypoint_9`, `func_800F40EC`, `func_800965C8`, `func_800EA05C`,
+`func_80092B8C`; the log of their calls (callee, arguments, order) is compared. Everything else runs
+for real: the light list, the vector library, the matrix stack, the model settings.
+
+## Mutation check
+
+200 mutants of the port (`crates/bt-render/src/lighting/*.rs`): every comparison and its boundary, the
+flag, shift and scale constants, the order of operations, a removed store or copy, the capacities, the
+direction of the sort, the copied channel, the arguments of the stubs. One change at a time, each run
+against the entries of the changed module (all entries for `light_set.rs`) in `render_lighting_models`.
+The driver (`workers/w8/scripts/mutate2.py`) is not part of the repository.
+
+**193 caught, 7 survived**; the build of two mutants failed first (a literal that needed a type) and
+they were rerun. The survivors:
+
+| Mutant | Why it survives |
+|---|---|
+| `LightSet::gather`: `distance <= radii[0]` to `<` | equivalent: at equality the fade factor is `1 - 0 * x = 1.0` and the colour times 1.0 is the colour the first branch copies |
+| `PointLights::shade`, `Glow::apply`: `inner < distance` to `<=` | equivalent: at equality the attenuation is `0x4000` and `(0x4000 << 16) >> 14` is the `0x10000` of the other branch (the glow's `0x4000 << 2` likewise) |
+| `DirectionalLighting::gather`: `limit < 0` to `<= 0` | equivalent: with a limit of 0 the end pointer is 0, so the push of the directional light finds no room |
+| `DirectionalLighting::light_vertices`: `value > 0` to `> 1` | equivalent: a dot product of 1 adds `(1 * colour) >> 15`, which is 0 for a colour below 32768 |
+| `FloorTint::update`: `*channel < goal` to `<=` | equivalent: at equality the step adds 40 and the clamp returns the channel to the goal |
+| `PlayerLightQuery::configure_for_map`: `limit >= 3` to `> 3` | the build's table allows 0, 1 or 2 lights, so the oracle never reaches a limit of 3; the unit test `a_limit_of_three_or_more_is_two` catches the mutant (checked) |
+
+Gaps the mutation check found and the test now closes (the first run had more than thirty survivors): colours that
+saturated the clamp (the draw states now get small colours in three quarters of the cases, and the
+exact sum that makes a product 256), directions of length below 1 in the light sets (the directional
+mode truncates them to 0; the sets now hold directions up to 256), the bone and animation words of
+the render context (always 0 in the random cases), the equality of a distance with a light's reach
+(placed exactly), a vertex at the squared reach of a light and at a distance of 1, buffers filled up to
+their capacity, the stubs of the floor (the height, flags, class, height above the floor and colours
+are now fixed per branch; a degenerate triangle, a position orthogonal to an edge, a first and third
+colour that are equal), the position of the player near the lights, the input objects of the cases
+(the byte stream was too short for them: most struct inputs were zero) and the zero direction.
+B-10: the special values just above the smallest normal float are on for all entries except those
+of eight functions (see `deviations_sec5.md`), where they showed a difference.
+
+## B-10
+
+The special values just above the smallest normal float are on for all entries except eight (the begin
+and gather functions of the point and glow modes and the Angler's overlay, `func_8010EF70`,
+`func_8010E3C4`), where they showed differences: a subnormal scale, position or direction gives
+subnormal products or a conversion that stops the PC where the console continues (or the reverse).
+Judged unreachable through the callers (a draw's scale is a model scale, positions are world
+coordinates, directions are unit vectors); the row is in `deviations_sec5.md`.
+
+## Not ported
+
+- `func_8010F070` (deferred, see above).
+- `func_8010E358`, `func_800A266C` (heap defragmentation), `func_800B38E8` (not in the mapping).
