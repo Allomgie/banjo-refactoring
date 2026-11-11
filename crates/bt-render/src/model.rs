@@ -1,8 +1,10 @@
 //! The model renderer: bone matrices, vertex instances and vertex effects.
 //!
-//! This module has two parts: the **draw** part (the renderer and its
-//! per-draw state) and the **runtime** part (the data of a model while it
-//! is in use).
+//! This module has three parts: the **draw** part (the renderer and its
+//! per-draw state), the **runtime** part (the data of a model while it
+//! is in use) and the **effects** part (the vertex effects of the `db`
+//! and `gl` overlays: palette entries, texture shift, morph targets,
+//! skinning and the packed vertex colours).
 //!
 //! # Part "draw": the renderer and its per-draw state
 //!
@@ -89,6 +91,33 @@
 //! `dbid`, `dbvtxnormal`); the port takes what they answer as arguments, a
 //! trait or a closure. The findings are in
 //! `reports/porting/bt_render/model_zones.md` and `model_zones.md`.
+//!
+//! # Part "effects": the vertex effects of the overlays
+//!
+//! The overlays that change the vertices of a model, 15 functions of five TUs
+//! (decomp `dd255b2`). The sections they read (morph, skinning and texture
+//! shift) are ROM content: the functions take them parsed from the bytes of
+//! the model ([`morph::MorphSection`], [`skinning::SkinningSection`],
+//! [`uv_projection::ShiftSection`]).
+//!
+//! - [`palette`]: a colour palette entry unpacked into four channels and
+//!   packed back, `overlays/db/palette.c` (2 functions).
+//! - [`uv_projection`]: the planar projection of vertices into texture
+//!   coordinates, `overlays/db/shift.c` (3 functions).
+//! - [`morph`]: the morph targets, `overlays/db/morph.c` (6 functions).
+//! - [`skinning`]: the CPU skinning of the vertex list by the bone matrices of
+//!   [`bone_matrices`], `overlays/db/anim.c` (2 functions).
+//! - [`vertex_instances::packed_vertices`]: the buffer of packed vertex colours
+//!   of the instance cache, `overlays/gl/packvtx.c` (2 functions); it is what
+//!   [`vertex_instances::VertexInstanceEnvironment::pack_vertices`] calls.
+//!
+//! The assembly transforms of points and normals (`func_80116568`,
+//! `func_801163B0` of `core2/1EEFCA0.s`, not ported) and the scratch buffers of
+//! `func_80100480` are reached through [`skinning::SkinningEnvironment`] and
+//! [`skinning::ScratchBuffers`]. `section_bytes` is a private helper of the
+//! three section parsers.
+//!
+//! The findings are in `reports/porting/bt_render/model_effects.md`.
 
 pub mod actor_lighting;
 pub mod anim_textures;
@@ -97,9 +126,14 @@ pub mod bone_overrides;
 pub mod bone_pose;
 pub mod mesh_groups;
 pub mod mesh_kernels;
+pub mod morph;
+pub mod palette;
 pub mod points;
 pub mod reflection;
+mod section_bytes;
 pub mod settings;
+pub mod skinning;
+pub mod uv_projection;
 pub mod vertex_instances;
 pub mod vertex_tints;
 pub mod zones;

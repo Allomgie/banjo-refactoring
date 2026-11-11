@@ -16346,12 +16346,11 @@ summary = "Model 'anim' section (bone-skinned vertex groups): for each group tra
 confidence = "high"
 evidence = "Callers core2/1EB5E70.c (model_render, around line 1408: ep1 when the model has normals, else ep0) and core2/1EDB4D0.c (actor_animation). Callees func_800ADE2C (core2/1E875C0 anim_mtx_list -> bt_render::model), func_800B2190/func_800B2344 (vertex list base/count, 1E8A670), func_80100480 scratch buffer (1ED9D70). osWritebackDCache at the end."
 merge_with = ["core2/1EB5E70.c", "core2/1E875C0.c"]
-rust_notes = "Iterate typed group records instead of an s16 stream ({bone, count, normals_count, vertices[], index runs terminated by < -1, -1 = next vertex}). Scratch buffer becomes a reused Vec; dcache writeback disappears. Keep integer rounding of the transformed s16 positions."
+rust_notes = "Ported 2026-11-11 (w7) as bt_render::model::skinning: SkinningSection::parse (SkinGroup per group), pose_vertices (ep0) and pose_vertices_with_normals (ep1). The scratch buffers of slots 4 and 2 (func_80100480) are ScratchBuffers, and the assembly transforms func_80116568 and func_801163B0 (core2/1EEFCA0.s, not ported) and osWritebackDCache are methods of SkinningEnvironment; the oracle stubs them. Verified on made-up sections and on the skinning sections of the 106 models of the ROM that have one. Report reports/porting/bt_render/model_effects.md."
 asm_only = []
-open_questions = ""
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "The assembly unit core2/1EEFCA0.s (func_801163B0, func_8011649C, func_801164E0, func_80116568, func_80116684) is mapped to bt_render::model but nobody has ported it; the transforms of this TU and of overlays/db/morph.c (func_80116568, func_801163B0) are trait methods until it is, and the oracle does not check their maths."
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::skinning"
@@ -16421,13 +16420,12 @@ summary = "Model morph-target section: finds a morph record by id. entrypoint_4 
 confidence = "medium"
 evidence = "Callers: overlays/ch/boiler/boss.c, overlays/ch/lakemonster.c, overlays/su/expressmorph.c (all ep4). Callees func_800B2190 (vertex list), func_80100480 (scratch), func_800ADE2C (anim matrix list core2/1E875C0 -> bt_render::model). Vtx flag 0x4000 marks morph vertices."
 merge_with = ["overlays/su/expressmorph.c", "core2/1E875C0.c"]
-rust_notes = "Record walk by self-describing size (+8) -> parse into Vec<MorphTarget>. Vertex flag 0x4000 becomes a bit in the parsed vertex. In-place edit of the vertex list should go through the model's vertex-instance component (double-buffered copy in 1ED9D70)."
+rust_notes = "Ported 2026-11-11 (w7) as bt_render::model::morph: MorphSection::parse (records, targets, deltas), find_record (func_80800000_dbmorph), first_field/record_count/target_count (ep0/ep1/ep2), apply_weights (ep3, on a MorphInstance of the instance's list, the base list and the dirty bit) and transform_flagged_vertices (ep4). The scratch buffer of slot 4 (func_80100480) is ScratchBuffers, the assembly transform func_80116568 (core2/1EEFCA0.s, not ported) a method of skinning::SkinningEnvironment; the oracle stubs both. Verified on made-up sections and, for the getters and the record walk, on the 25 morph sections of the ROM. Report reports/porting/bt_render/model_effects.md."
 asm_only = []
-open_questions = "No C caller of _dbmorph_entrypoint_3 was found in the decomp (the users of the weighted blend are probably asm-only or reach it through su/expressmorph). dbmorph_entrypoint_2 calls func_80800000 without arguments in the decomp (K&R artefact), so its real arguments must be read from the asm."
+open_questions = "dbmorph_entrypoint_2 takes the section and the id in $a0 and $a1 (K&R artefact: the C declares no arguments); no caller. The halfword at section+2 (dbmorph_entrypoint_0) has no known meaning. The users of the blend (ep3) are in the C (boiler boss, lake monster, Biggafoot, pool kids, fire generator, su/expressmorph), contrary to the earlier note that none was found."
 asm_review_note = "dbmorph_entrypoint_3 is the weighted blend-shape variant, as guessed; the module is confirmed. Partial in the non-experten set is near complete."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::morph"
@@ -16453,12 +16451,11 @@ summary = "Two helpers that unpack a packed RGBA u32 palette entry into four s32
 confidence = "high"
 evidence = "Callers: core2/1E8A670.c (vertex list accessors -> bt_assets::model / bt_render::model), overlays/gl/packvtx.c, overlays/su/baddie/palette.c (ep0, ep1). Byte order: R in bits 0-7 ... A in bits 24-31."
 merge_with = ["overlays/gl/packvtx.c", "overlays/su/baddie/palette.c"]
-rust_notes = "Becomes `Rgba8::from_u32/to_u32` on the colour type (could live in bt_core::math or bt_render as a shared colour type). ep1 has no return value despite its s32 signature."
+rust_notes = "Ported 2026-11-11 (w7) as bt_render::model::palette: unpack_entry (ep0: a u32 slice and an index to IntRgba) and pack_entry (ep1: IntRgba into the entry; the channels are not masked, so one that does not fit spills upwards). ep1 has no return value (D). Report reports/porting/bt_render/model_effects.md."
 asm_only = []
 open_questions = ""
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_render::model::palette"
@@ -16476,12 +16473,11 @@ summary = "Planar texture-coordinate projection: for one record of a model 'shif
 confidence = "low"
 evidence = "No callers found in the fact sheets (no core2/overlay calls _dbshift_entrypoint_*); callees func_800F2290 / func_800F2388 (2D dot/cross, core2/1ECBB80 maths) and func_800B2190 (vertex list). Record layout: {..., s16 first_vertex @0x18, s16 count @0x1A, 8-byte entries} with two f32 scales at 0x10/0x14."
 merge_with = ["core2/1E8A670.c"]
-rust_notes = "Pure function over a vertex slice; keep the -0.5 offset and *64 conversion to s16 S/T. If no caller exists in the final ROM, it may be dead code (check the overlay table)."
+rust_notes = "Ported 2026-11-11 (w7) as bt_render::model::uv_projection: ShiftSection::parse (ShiftRecord per record), record_count (ep0), project_record (ep1, onto the vertices of a VertexList) and project_onto_axes (func_80800000_dbshift, with bt_core::math::vec2 cross and subtract). Verified on sections the test makes up (no model of the ROM is known to have one; nothing calls the functions). Report reports/porting/bt_render/model_effects.md."
 asm_only = []
-open_questions = "No caller in the decompiled code; it is unclear what uses this section (perhaps through a function pointer or only in unused content). Purpose inferred from the arithmetic."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "No caller in the decompiled code, and no section in the ROM's models known to the porter: it is unclear what uses this section. The vertex list (`s32 model`) and the moving point (`s32 point`, the address of two floats) are typed as integers in the C."
+status = "verified"
+verification = "pure"
 
 [[tu.target]]
 module = "bt_render::model::uv_projection"
@@ -18267,12 +18263,11 @@ summary = "Builds a packed per-vertex colour buffer for a model vertex list (8-b
 confidence = "high"
 evidence = "func_800B2344/func_800B2190 (vertex count / base, core2/1E8A670), _dbpalette_entrypoint_0 with palette index (vtx+6)&0x1FF, heap_alloc(n*8). Only caller core2/1ED9D70 (refcounted cache of tinted packed-vertex buffers)."
 merge_with = ["core2/1ED9D70.c"]
-rust_notes = "Return a `Vec<PackedVertexColour>`; drop replaces entrypoint_1. Tint (255,255,255) is the identity and skipped."
+rust_notes = "Ported 2026-11-11 (w7) as bt_render::model::vertex_instances::packed_vertices: pack_vertices (ep0, over a VertexList, a PaletteReader and an optional IntRgb tint, giving PackedVertices) and PackedVertices::release (ep1). vertex_instances::VertexInstanceEnvironment::pack_vertices is implemented with pack_vertices by the owner of the packed buffers. Report reports/porting/bt_render/model_effects.md."
 asm_only = []
 open_questions = ""
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "verified"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model::vertex_instances"

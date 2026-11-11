@@ -1,0 +1,164 @@
+# Harness specification for bt_render::model::morph (docs/VERIFICATION.md §4).
+#
+# The 6 functions of overlays/db/morph.c: the lookup of a morph record by id, three
+# getters, the weighted blend of the morph's targets into an instance's vertex
+# list (dbmorph_entrypoint_3) and the transform of its flagged vertices by a bone
+# matrix (dbmorph_entrypoint_4).
+#
+# The section. Every case is a morph section the test makes up
+# (`synthetic_morph_sections` in the adapter, never ROM content) and, for the
+# lookup and the getters, also the morph section of every model of the developer's ROM that has one
+# (the header word at +0x40). The made-up sections have 1 to 3 records (a bone from
+# -1 to 7, an id from 0 to 2 with the id 0 in at least one record, 1 to 3 targets,
+# a first vertex from 0 to 3 and 1 to 3 flagged vertices), each target with 1 to 3
+# delta vertices (position and texture offsets up to +-300, a random colour) and for
+# each delta 1 to 3 vertex numbers from 0 to 7, `-1` between deltas and `-2` at the
+# end, and records padded to a multiple of 4 as the original's data is. The
+# harness passes the section as the game does: a pointer to its first byte.
+#
+# The vertex lists (MorphModelList, MorphBaseList) have 8 vertices (the count word is 16;
+# the instance's list sets its lowest bit, the dirty flag, in about half the cases). The flags
+# of the vertices are fixed so that a record's count of flagged vertices is always met: the
+# vertices 0, 2, 3, 5 and 6 carry the flag 0x4000 and 1, 4 and 7 do not (the original would
+# run past the list for a record with more vertices than the list flags; the port panics, a
+# bug of the game, latent). The rest of the vertices is random.
+#
+# The morph id is 0 (every section has a record with that id); the lookup (func_80800000_dbmorph)
+# also runs with ids from -1 to 6, which find a record or not. The weights are four floats from -1.5 to 1.5 with
+# 0 and 1 as specials (a weight of 0 skips its target; several weights run past
+# 1 or below 0, so the colour channels run outside the byte range, which the
+# original converts through the `unsigned` sequence).
+#
+# Callees (R-7.4). dbmorph_entrypoint_3 calls the vertex-list base (func_800B2190) and the
+# word copy (aligned4_memcpy), which run for real. dbmorph_entrypoint_4 also calls the matrix
+# lookup (func_800ADE2C), which runs for real, and three callees that are not ported and are
+# stubs: the scratch buffer of a slot (func_80100480, an object of 192 bytes for each slot, the
+# slot being the first argument), the assembly transform of a run of points (func_80116568, of
+# core2/1EEFCA0.s, which writes 6 points) and nothing else. The transform's source and
+# destination are the scratch buffer.
+#
+# Float to int traps (R-4.5b): the offsets are `(s16)(vertex value * weight)` and the colours go
+# through the `unsigned` sequence; the ranges keep the conversions inside the `int` range.
+
+module = "bt_render::model::morph"
+tu = "overlays/db/morph.c"
+overlay = "dbmorph"
+# The functions read sections and write defined vertex data: snapshot (R-6.5); the mapping suggested
+# command_list, which is wrong: nothing here writes a display list.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "MorphModelList"
+size = 152
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 17.0], special = [] },
+  { offset = 0x1E, type = "u16", name = "flags_0", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x2E, type = "u16", name = "flags_1", range = [0.0, 16383.0], special = [] },
+  { offset = 0x3E, type = "u16", name = "flags_2", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x4E, type = "u16", name = "flags_3", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x5E, type = "u16", name = "flags_4", range = [0.0, 16383.0], special = [] },
+  { offset = 0x6E, type = "u16", name = "flags_5", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x7E, type = "u16", name = "flags_6", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x8E, type = "u16", name = "flags_7", range = [0.0, 16383.0], special = [] },
+]
+
+[[layout]]
+name = "MorphBaseList"
+size = 152
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0], special = [] },
+  { offset = 0x1E, type = "u16", name = "flags_0", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x2E, type = "u16", name = "flags_1", range = [0.0, 16383.0], special = [] },
+  { offset = 0x3E, type = "u16", name = "flags_2", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x4E, type = "u16", name = "flags_3", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x5E, type = "u16", name = "flags_4", range = [0.0, 16383.0], special = [] },
+  { offset = 0x6E, type = "u16", name = "flags_5", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x7E, type = "u16", name = "flags_6", range = [16384.0, 32767.0], special = [] },
+  { offset = 0x8E, type = "u16", name = "flags_7", range = [0.0, 16383.0], special = [] },
+]
+
+[[layout]]
+name = "MorphWeights"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32", name = "w0", range = [-1.5, 1.5], special = [0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "w1", range = [-1.5, 1.5], special = [0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "w2", range = [-1.5, 1.5], special = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "w3", range = [-1.5, 1.5], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "BoneMatrices8"
+size = 592
+fields = []
+
+[[function]]
+original = "func_80800000_dbmorph"
+rust = "MorphSection::find_record"
+returns = "ptr"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "id", type = "i32", range = [-1.0, 6.0], special = [-1, 0, 1, 2, 3, 255, 256, 2147483647, -2147483648] },
+]
+notes = "The address of the first record with the id, or 0. The C compares the record's byte with the int id."
+
+[[function]]
+original = "dbmorph_entrypoint_0"
+rust = "MorphSection::first_field"
+returns = "i32"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The halfword at +2 of the section, as an int (the C takes the section as an `s32` address)."
+
+[[function]]
+original = "dbmorph_entrypoint_1"
+rust = "MorphSection::record_count"
+returns = "i32"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The number of records: the section's first halfword."
+
+[[function]]
+original = "dbmorph_entrypoint_2"
+rust = "MorphSection::target_count"
+returns = "u8"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "id", type = "i32", range = [0.0, 0.0], special = [] },
+]
+notes = "The number of targets of the record with the id. The C declares no arguments (category D): it calls the lookup with its own $a0 and $a1, which are the section and the id its callers pass. No caller in the game (decomp dd255b2). The id is 0: every section has such a record; the port panics for an id that no record has, where the original reads from address 3."
+
+[[function]]
+original = "dbmorph_entrypoint_3"
+rust = "MorphSection::apply_weights"
+allow = ["func_800B2190", "aligned4_memcpy"]
+traps = "float_to_int"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "MorphModelList*" },
+  { name = "base_model", type = "MorphBaseList*" },
+  { name = "morph_id", type = "i32", range = [0.0, 0.0], special = [] },
+  { name = "weights", type = "MorphWeights*" },
+]
+notes = "Applies the weighted targets to the flagged vertices of the instance's list `model`; with the list's dirty bit set the flagged vertices are first reset from `base_model`. Callers: overlays/ch/biggafoot.c, ch/boiler/boss.c, ch/fire/gen.c, ch/lakemonster.c, ch/poolkids.c, su/expressmorph.c."
+
+[[function]]
+original = "dbmorph_entrypoint_4"
+rust = "MorphSection::transform_flagged_vertices"
+allow = ["func_800B2190", "func_800ADE2C"]
+stubs = [
+  { callee = "func_80100480", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[192]", per_arg = 0, count = 5 } },
+  { callee = "func_80116568", args = ["ptr", "i16[12]", { out = "i16[18]", range = [-1000.0, 1000.0] }, "i32"] },
+]
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "MorphModelList*" },
+  { name = "base_model", type = "MorphBaseList*" },
+  { name = "morph_id", type = "u32", range = [0.0, 0.0], special = [] },
+  { name = "anim", type = "BoneMatrices8*" },
+]
+notes = "Reads the positions of the record's flagged vertices (from the instance's list if its dirty bit is set, from the base list otherwise) into the scratch buffer of slot 4, has the assembly transform them by the matrix of the record's bone (func_800ADE2C of `anim`, a bone matrix list: the base matrix at +0x10, the matrices from +0x50), and writes them to the instance's list. Callers: overlays/ch/boiler/boss.c, ch/lakemonster.c, su/expressmorph.c."

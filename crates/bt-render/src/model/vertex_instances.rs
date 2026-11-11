@@ -45,10 +45,10 @@
 //!   and animation ids, a reference count and the tint (three bytes).
 //!   [`VertexVariant`].
 //!
-//! The renderer's overlay (`glpackvtx`, not ported) and the asset cache
-//! (`func_800D674C`, which returns a loaded model or animation) are reached
-//! through [`VertexInstanceEnvironment`], called in the original's order and
-//! only where it calls. A packed buffer and an animation are opaque handles
+//! The renderer's overlay (`glpackvtx`, ported as [`packed_vertices`]) and the
+//! asset cache (`func_800D674C`, which returns a loaded model or animation) are
+//! reached through [`VertexInstanceEnvironment`], called in the original's order
+//! and only where it calls. A packed buffer and an animation are opaque handles
 //! ([`PackedVertexBuffer`], [`AnimationHandle`]): the instance code only
 //! stores and returns them.
 //!
@@ -92,6 +92,8 @@
 //! - **The tint** is the original's `s32 *` of three channels (the C types
 //!   `func_801007B8`'s argument `u8 *`, which `func_8010072C` and
 //!   `func_800F2F20` read as `s32[3]`; category D): [`IntRgb`].
+
+pub mod packed_vertices;
 
 use bt_assets::model::{Model, VertexList};
 use bt_core::collections::FreeListPool;

@@ -1,0 +1,117 @@
+# Harness specification for bt_render::model::vertex_instances, the packed vertex overlay
+# (docs/VERIFICATION.md §4): overlays/gl/packvtx.c. The runtime part of the module
+# (core2/1ED9D70.c) has its own specifications, runtime_instances*.toml.
+#
+# The two functions: building the buffer of packed vertex colours of a model (glpackvtx_entrypoint_0) and
+# freeing it (glpackvtx_entrypoint_1).
+#
+# The vertex list (PackList) has 8 vertices (the count word is 16); everything else is random, so the
+# colours, the flags words (the palette index is their low nine bits, and vertices 0 and 1 also get
+# the flags word 0 as a special value) and the positions vary. The
+# palette is an address word (the overlay only tests it for NULL and passes it to the palette
+# overlay): 0 to 3, so about a quarter of the cases have none. The tint is the address of three ints, or NULL
+# (the third entry, whose tint is the word 0): in the first entry it is white (255, 255, 255)
+# in about two cases in five and the other tints go from -300 to 600; in the second entry it never is
+# white, so the multiplication always runs.
+#
+# Callees (R-7.4). The vertex-list base and count (func_800B2190, func_800B2344) run for real, and the
+# heap is served by the runner (I11): the buffer is a fresh zeroed block of 10 bytes per vertex, compared by its
+# bytes at the end of the call (the byte at +9 of each entry, which the original never writes, is
+# zero there: the oracle cannot see a difference, assumption A of the report). The palette overlay
+# (_dbpalette_entrypoint_0, overlays/db/palette.c) is another overlay than the one loaded and
+# is a stub: it logs the palette word and the index (the flags word masked with 0x1FF) and
+# gives an entry of 4 ints (0 to 300, with 0, 255, 256 and -1), the same for every vertex of a call.
+# The port's palette reader is given the same entries by the adapter.
+
+module = "bt_render::model::vertex_instances"
+tu = "overlays/gl/packvtx.c"
+overlay = "glpackvtx"
+# The function reads defined vertex data and writes a heap block: snapshot (R-6.5); the mapping suggested
+# command_list, which is wrong: nothing here writes a display list.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "PackList"
+size = 152
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0], special = [] },
+  { offset = 0x1E, type = "u16", name = "flags_0", range = [0.0, 65535.0], special = [0] },
+  { offset = 0x2E, type = "u16", name = "flags_1", range = [0.0, 65535.0], special = [0] },
+]
+
+[[layout]]
+name = "PackTintMostlyWhite"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "r", range = [255.0, 255.0], special = [0, 128, 256, -1] },
+  { offset = 0x4, type = "i32", name = "g", range = [255.0, 255.0], special = [0, 128, 256, -1] },
+  { offset = 0x8, type = "i32", name = "b", range = [255.0, 255.0], special = [0, 128, 256, -1] },
+]
+
+[[layout]]
+name = "PackTint"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "r", range = [-300.0, 600.0], special = [0, 255, 256, -1] },
+  { offset = 0x4, type = "i32", name = "g", range = [-300.0, 600.0], special = [0, 255, 256, -1] },
+  { offset = 0x8, type = "i32", name = "b", range = [-300.0, 600.0], special = [0, 255, 256, -1] },
+]
+
+[[function]]
+original = "glpackvtx_entrypoint_0"
+rust = "pack_vertices"
+allow = ["func_800B2190", "func_800B2344"]
+stubs = [
+  { callee = "_dbpalette_entrypoint_0", args = ["i32", "i32", { out = "i32[4]", range = [0.0, 300.0], special = [0, 255, 256, -1] }] },
+]
+returns = "ptr"
+inputs = [
+  { name = "model", type = "PackList*" },
+  { name = "palette", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "tint", type = "PackTintMostlyWhite*" },
+]
+notes = "Builds the buffer of packed vertex colours: each vertex's colour, scaled by the palette entry its flags word names (low nine bits) if the palette word is not 0, and then by the tint unless it is white. The buffer is 10 bytes a vertex (three zero halfwords, the colour, an unwritten byte). Caller: core2/1ED9D70.c (func_801007B8 and func_80100F0C, with the animation asset as the palette and the variant's tint or NULL)."
+
+[[function]]
+original = "glpackvtx_entrypoint_0"
+rust = "pack_vertices"
+allow = ["func_800B2190", "func_800B2344"]
+stubs = [
+  { callee = "_dbpalette_entrypoint_0", args = ["i32", "i32", { out = "i32[4]", range = [0.0, 300.0], special = [0, 255, 256, -1] }] },
+]
+returns = "ptr"
+inputs = [
+  { name = "model", type = "PackList*" },
+  { name = "palette", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "tint", type = "PackTint*" },
+]
+notes = "The same with tints that are never white."
+
+[[function]]
+original = "glpackvtx_entrypoint_0"
+rust = "pack_vertices"
+allow = ["func_800B2190", "func_800B2344"]
+stubs = [
+  { callee = "_dbpalette_entrypoint_0", args = ["i32", "i32", { out = "i32[4]", range = [0.0, 300.0], special = [0, 255, 256, -1] }] },
+]
+returns = "ptr"
+inputs = [
+  { name = "model", type = "PackList*" },
+  { name = "palette", type = "i32", range = [0.0, 3.0], special = [0, 1] },
+  { name = "tint", type = "i32", range = [0.0, 0.0], special = [] },
+]
+notes = "The same with no tint (the word 0, NULL)."
+
+[[function]]
+original = "glpackvtx_entrypoint_1"
+rust = "PackedVertices::release"
+inputs = [
+  { name = "buf", type = "u32", range = "any", special = [0] },
+]
+notes = "heap_free of the buffer. The runner serves the free (I11) and records it; the argument is any word, as the free only records the block. The C declares an `s32` return and has no `return` (category D); no return is compared."

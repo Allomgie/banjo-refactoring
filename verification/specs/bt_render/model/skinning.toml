@@ -1,0 +1,94 @@
+# Harness specification for bt_render::model::skinning (docs/VERIFICATION.md §4).
+#
+# The 2 functions of overlays/db/anim.c: posing a model's skinned vertices from the bone
+# matrices, without (dbanim_entrypoint_0) and with the normals (dbanim_entrypoint_1).
+#
+# The section. Every case is a skinning section the test makes up
+# (`synthetic_skinning_sections` in the adapter, never ROM content): 1 to 3 groups
+# of a bone from -1 to 7, 1 to 4 points and for each point 1 to 2 vertex numbers from 0 to
+# 7, `-1` between the points and a terminator below -1 (-2, now and then -5); the entry
+# with normals gets sections that have them (the flag word is 1 to 3; each group has as
+# many normals as vertex numbers, or now and then fewer; the stub writes 8 normals whatever the
+# count, so the original then reads entries of the stub), the entry without gets sections with and without
+# (flag 0, whose groups then carry no normals in the stream). The harness passes the
+# section as the game does: a pointer to its first byte.
+#
+# The vertex list (SkinList) has 8 vertices (the count word is 16), the rest random; the
+# vertex numbers of the sections are below 8. The bone matrix list (BoneMatrices8) is 8
+# matrices after the base matrix; its contents are not read by the callees that are
+# stubs. The normals buffer is 4 bytes per vertex (8 vertices).
+#
+# Callees (R-7.4). The vertex-list base and count (func_800B2190, func_800B2344) and the
+# matrix lookup (func_800ADE2C) run for real. Not ported, and stubs: the scratch buffer of a
+# slot (func_80100480: an object of 192 bytes for each slot value, so slot 4 holds the
+# points (32 of them) and slot 2 the normals (16)), the assembly transform of a run of
+# points (func_80116568, which writes 6 points) and of normals (func_801163B0, which
+# writes 8 normals) of core2/1EEFCA0.s, and the cache write-back (osWritebackDCache). The
+# stubs log all their arguments (a source of points or normals as the first values it holds,
+# so the parsing of the section is compared; the other pointers as where they lie); the
+# scratch objects are compared as a whole, so the entries a group leaves in them are compared too.
+#
+# Float to int traps (R-4.5b): the normals go through (int)(normal * 127), a conversion
+# that stops outside the `int` range (the stale entries of the scratch buffer are random
+# bits and stop there often); both sides stop alike.
+
+module = "bt_render::model::skinning"
+tu = "overlays/db/anim.c"
+overlay = "dbanim"
+# The functions read sections and write defined vertex and normal data: snapshot (R-6.5); the
+# mapping suggested command_list, which is wrong: nothing here writes a display list.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "SkinList"
+size = 152
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0], special = [] },
+]
+
+[[layout]]
+name = "BoneMatrices8"
+size = 592
+fields = []
+
+[[layout]]
+name = "NormalBuffer"
+size = 32
+fields = []
+
+[[function]]
+original = "dbanim_entrypoint_0"
+rust = "SkinningSection::pose_vertices"
+allow = ["func_800B2190", "func_800B2344", "func_800ADE2C"]
+stubs = [
+  { callee = "func_80100480", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[192]", per_arg = 0, count = 5 } },
+  { callee = "func_80116568", args = ["ptr", "i16[12]", { out = "i16[18]", range = [-1000.0, 1000.0] }, "i32"] },
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "SkinList*" },
+  { name = "anim", type = "BoneMatrices8*" },
+]
+notes = "Transforms each group's points with its bone's matrix (the assembly, into the scratch buffer of slot 4) and writes the points into the positions of the vertices the group names, the next point after each -1, then writes the vertex list back through the cache. Callers: core2/1EB5E70.c (the model renderer, for models without normals) and core2/1EDB4D0.c (the actor animation)."
+
+[[function]]
+original = "dbanim_entrypoint_1"
+rust = "SkinningSection::pose_vertices_with_normals"
+allow = ["func_800B2190", "func_800B2344", "func_800ADE2C"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80100480", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[192]", per_arg = 0, count = 5 } },
+  { callee = "func_80116568", args = ["ptr", "i16[12]", { out = "i16[18]", range = [-1000.0, 1000.0] }, "i32"] },
+  { callee = "func_801163B0", args = ["i8[16]", "ptr", { out = "f32[24]", range = [-1.0, 1.0] }, "i32"] },
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "SkinList*" },
+  { name = "anim", type = "BoneMatrices8*" },
+  { name = "normals", type = "NormalBuffer*" },
+]
+notes = "As dbanim_entrypoint_0, and the group's normals go through the assembly transform into the scratch buffer of slot 2; each vertex written takes the next normal, stored as three signed bytes (int)(normal * 127) in its four-byte entry of `normals`. Writes the vertex list and the normals back through the cache. Caller: core2/1EB5E70.c (the model renderer, for models with normals)."

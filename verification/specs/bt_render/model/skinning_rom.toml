@@ -1,0 +1,82 @@
+# Harness specification for bt_render::model::skinning over the skinning sections of the
+# developer's ROM (docs/VERIFICATION.md §4, I9): the same two functions as skinning.toml, with
+# lists and buffers big enough for every real section.
+#
+# The section. Every case is the skinning section of one model of the ROM (the header word
+# at +0x28; 106 models, 41 of them with normals, handed to the harness from the section's first
+# byte to the end of the file, as the game passes the pointer). The section has up to 90 groups, bones up to 89,
+# up to 200 points and 781 normals in a group, and vertex numbers up to 2721.
+#
+# The lists. The vertex list (SkinListBig) has 3000 vertices (the count word is 6000), the bone
+# matrix list (BoneMatricesBig) 100 matrices after the base matrix and the normals buffer 4
+# bytes for each of the 3000 vertices. The vertices, matrices and normals are random: the
+# callees that read matrices are stubs.
+#
+# Callees (R-7.4) as in skinning.toml, with scratch objects of 16384 bytes for each slot (so slot
+# 4 holds 2730 points and slot 2 1365 normals) and stubs for the transforms that write
+# 200 points and 800 normals, enough for every group of the ROM: the scratch entries a group
+# reads are then values of the stubs and the stale bytes of the object, which both sides see alike.
+# A real section has as many normals as vertex numbers; a group with more vertex numbers than
+# the stub's 800 normals reads random stale bits as floats, which can stop the conversion on
+# both sides alike.
+#
+# Float to int traps (R-4.5b): the normals go through (int)(normal * 127), as in skinning.toml.
+
+module = "bt_render::model::skinning"
+tu = "overlays/db/anim.c"
+overlay = "dbanim"
+verification = "snapshot"
+callees = "tu"
+cases = 0
+
+[[layout]]
+name = "SkinListBig"
+size = 48024
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [6000.0, 6000.0], special = [] },
+]
+
+[[layout]]
+name = "BoneMatricesBig"
+size = 6480
+fields = []
+
+[[layout]]
+name = "NormalBufferBig"
+size = 12000
+fields = []
+
+[[function]]
+original = "dbanim_entrypoint_0"
+rust = "SkinningSection::pose_vertices"
+allow = ["func_800B2190", "func_800B2344", "func_800ADE2C"]
+stubs = [
+  { callee = "func_80100480", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16384]", per_arg = 0, count = 5 } },
+  { callee = "func_80116568", args = ["ptr", "i16[12]", { out = "i16[600]", range = [-1000.0, 1000.0] }, "i32"] },
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "SkinListBig*" },
+  { name = "anim", type = "BoneMatricesBig*" },
+]
+notes = "As in skinning.toml, over the skinning sections of the ROM."
+
+[[function]]
+original = "dbanim_entrypoint_1"
+rust = "SkinningSection::pose_vertices_with_normals"
+allow = ["func_800B2190", "func_800B2344", "func_800ADE2C"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80100480", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[16384]", per_arg = 0, count = 5 } },
+  { callee = "func_80116568", args = ["ptr", "i16[12]", { out = "i16[600]", range = [-1000.0, 1000.0] }, "i32"] },
+  { callee = "func_801163B0", args = ["i8[16]", "ptr", { out = "f32[2400]", range = [-1.0, 1.0] }, "i32"] },
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "SkinListBig*" },
+  { name = "anim", type = "BoneMatricesBig*" },
+  { name = "normals", type = "NormalBufferBig*" },
+]
+notes = "As in skinning.toml, over the skinning sections of the ROM that have normals."

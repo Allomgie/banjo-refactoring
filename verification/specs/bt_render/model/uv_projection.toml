@@ -1,0 +1,83 @@
+# Harness specification for bt_render::model::uv_projection (docs/VERIFICATION.md §4).
+#
+# The 3 functions of overlays/db/shift.c: the 2D projection of a point onto the
+# plane of a record, the record count of the texture-shift section, and the
+# projection of a record's vertices into their texture coordinates.
+#
+# The section. No model of the ROM is known to carry a shift section (no code of
+# the decomp calls these functions), so every case is a section the test makes
+# up (`synthetic_shift_sections` in the adapter, never ROM content): 0 to 3
+# records of the layout of the original (two axes, two scales, the first vertex
+# and the count of entries as halfwords, one 2D vector per vertex), with axes
+# that are sometimes parallel or zero (a division by zero), vertex counts from 0
+# to 3 and first vertices from 0 to 4. The harness passes the section as the
+# game does: a pointer to its first byte.
+#
+# The vertex list (VtxList8) is a list of 8 vertices (the count word is 16); the
+# records cover vertices 0 to 6 at most, so the writes stay inside the list. The
+# rest of the list is random: the function writes two halfwords of the vertices
+# it covers and the whole list is compared. The record index is within -1 and 4
+# (a record that the section has, one beyond its count and negative), with the
+# word limits as specials: an index outside the records writes nothing.
+#
+# The moving point is passed as the address of two floats (`s32 point` in the C,
+# category D). The floats run within +-4 with 0, 1 and -1; with the same specials
+# for the axes and entries, a division by zero (parallel axes) and conversions
+# beyond the `int` range (a small denominator) both occur, and both sides stop
+# there (the port panics where the original raises the FPU exception).
+#
+# Callees (R-7.4). The 2D cross product and the 2D subtraction (func_800F2290,
+# func_800F2388 of core2/1ECBB80.c) run for real; the vertex-list base
+# (func_800B2190) too.
+
+module = "bt_render::model::uv_projection"
+tu = "overlays/db/shift.c"
+overlay = "dbshift"
+# Pure functions of the section and the vertex list (R-6.5); the mapping suggested
+# command_list, which is wrong: nothing here writes a display list.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "VtxList8"
+size = 152
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [16.0, 16.0], special = [] },
+]
+
+[[function]]
+original = "func_80800000_dbshift"
+rust = "project_onto_axes"
+allow = ["func_800F2290", "func_800F2388"]
+b10 = "The inputs are texture-plane coordinates of a model: vectors from the model data, within a few units of 1; a product that underflows to a subnormal needs inputs near 1e-19, which no shift record has (reachability: unreachable)."
+inputs = [
+  { name = "entry", type = "f32[2]", range = [-4.0, 4.0], special = [] },
+  { name = "axis_u", type = "f32[2]", range = [-4.0, 4.0], special = [] },
+  { name = "point", type = "f32[2]", range = [-4.0, 4.0], special = [] },
+  { name = "axis_v", type = "f32[2]", range = [-4.0, 4.0], special = [] },
+  { name = "out", type = "f32[2]", range = [-4.0, 4.0] },
+]
+notes = "Writes the two coordinates of `point` along the plane: the offset from `entry`, its cross products with `axis_v` and `axis_u`, over the cross product of the axes. The axes are arrays of two floats (the record's first 16 bytes). The callees run for real. No special values: an array with one special value in all its elements is a vector along (1, 1), for which every cross product is 0 and the quotient 0/0 stops the original (invalid operation) where the port returns NaN (category A of the report); the parallel axes of a real record are covered by dbshift_entrypoint_1, where the conversion stops both sides."
+
+[[function]]
+original = "dbshift_entrypoint_0"
+rust = "ShiftSection::record_count"
+returns = "i32"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+]
+notes = "The first word of the section. No caller in the game (decomp dd255b2)."
+
+[[function]]
+original = "dbshift_entrypoint_1"
+rust = "ShiftSection::project_record"
+allow = ["func_800B2190", "func_800F2290", "func_800F2388"]
+traps = "float_to_int"
+inputs = [
+  { name = "section", type = "asset", form = "inflated", select = { type = [0] } },
+  { name = "model", type = "VtxList8*" },
+  { name = "record_idx", type = "i32", range = [-1.0, 4.0], special = [-1, 0, 1, 2, 3, 4, 2147483647, -2147483648] },
+  { name = "point", type = "f32[2]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+]
+notes = "Writes the texture halfwords (+8, +0xA) of the vertices of record `record_idx`: (int)((-s * scale_s - 0.5) * 64) and (int)((t * scale_t - 0.5) * 64). `model` is the vertex list (the C types it `s32`); `point` the address of two floats (`s32` in the C). No caller in the game (decomp dd255b2)."

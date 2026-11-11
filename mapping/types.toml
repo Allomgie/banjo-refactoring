@@ -19265,3 +19265,300 @@ rust_type = "CellScratch::len"
 meaning = "the end of the live entries (NULL until the first collection)"
 confidence = "high"
 evidence = "overlays/rt/light.c func_8080036C_rtlight; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# bt_render::model, the effects part (worker w7, wave 3d): the sections of a
+# model that the db overlays read (texture shift, morph targets, skinning) and
+# that bt_render parses. The decomp reaches all of them through raw pointers
+# (a `void *`, an `s16 *` or a `u8 *` plus offsets), so none has an origin.
+# The existing entry PackedVertex (module bt_render::model::vertex_instances,
+# alias src/overlays/gl/packvtx.c:Mass44PackedVertex) is the buffer entry of
+# the packed vertex overlay; the Rust type has all its fields.
+# ---------------------------------------------------------------------------
+
+[[type]]
+name = "ShiftSection"
+module = "bt_render::model::uv_projection"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model's texture-shift section (overlays/db/shift.c): a signed word that counts the records, then the records (ShiftRecord) one after the other. The records project vertices onto a plane around a moving point and write their texture coordinates. No code of the decomp calls the functions; the use is inferred from the arithmetic."
+fields_note = "Word at +0: the record count. The records follow from +4; each is 0x1C bytes plus 8 bytes for each of its vertices."
+
+[[type.field]]
+offset = 0x0
+name = "record_count"
+c_name = "section[0]"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of records"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_0 and dbshift_entrypoint_1; compared against the original in the runner"
+
+[[type]]
+name = "ShiftRecord"
+module = "bt_render::model::uv_projection"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One record of the texture-shift section: two 2D axis vectors that span a plane, two scale floats, the index of the first vertex of the model's list it covers, the number of vertices, and one 2D vector for each vertex. The size is 0x1C plus 8 bytes for each vertex."
+fields_note = "Every byte of the 0x1C-byte header is covered by a field; the entries follow."
+
+[[type.field]]
+offset = 0x0
+name = "axis_u"
+c_name = "record"
+c_type = "f32[2]"
+rust_type = "Vec2"
+meaning = "the first axis of the plane"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_1 (passed as the axis_u argument of func_80800000_dbshift); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "axis_v"
+c_name = "record + 8"
+c_type = "f32[2]"
+rust_type = "Vec2"
+meaning = "the second axis of the plane"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "scale"
+c_name = "record + 0x10"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the factors of the first and the second coordinate"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "first_vertex"
+c_name = "record + 0x18"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the index of the first vertex of the model's vertex list that the record covers"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1A
+name = "entry_count"
+c_name = "record + 0x1A"
+c_type = "s16"
+rust_type = "entries.len()"
+meaning = "the number of vertices; the entries follow the header"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "entries"
+c_name = "record + 0x1C"
+c_type = "f32[2][]"
+rust_type = "Vec<Vec2>"
+meaning = "for each covered vertex its point on the plane"
+confidence = "high"
+evidence = "overlays/db/shift.c dbshift_entrypoint_1; compared against the original in the runner"
+
+[[type]]
+name = "MorphSection"
+module = "bt_render::model::morph"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model's morph section (the header word at +0x40, overlays/db/morph.c): a halfword that counts the records, a halfword that dbmorph_entrypoint_0 returns (its meaning is not known), then the records (MorphRecord), each as long as its size field says."
+fields_note = "Halfword at +0: the record count; halfword at +2: the unknown field; the records follow from +4."
+
+[[type.field]]
+offset = 0x0
+name = "record_count"
+c_name = "section[0]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of records"
+confidence = "high"
+evidence = "overlays/db/morph.c func_80800000_dbmorph, dbmorph_entrypoint_1; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "first_field"
+c_name = "*(s16 *) (section + 2)"
+c_type = "s16"
+rust_type = "i16"
+meaning = "a halfword that dbmorph_entrypoint_0 returns; the meaning is not known"
+confidence = "low"
+evidence = "overlays/db/morph.c dbmorph_entrypoint_0; no caller in the decompiled code"
+
+[[type]]
+name = "MorphRecord"
+module = "bt_render::model::morph"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One morph of the morph section: the bone whose matrix moves its vertices, an id the callers look it up by, the number of its targets, the first vertex of the model's list it covers, the number of its vertices that carry the flag 0x4000, and its size in bytes, then the targets (MorphTarget) one after the other."
+fields_note = "Every byte of the 0xC-byte header is covered by a field; the targets follow."
+
+[[type.field]]
+offset = 0x0
+name = "bone"
+c_name = "record[0]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the bone whose matrix moves the record's vertices (-1 is the base matrix)"
+confidence = "high"
+evidence = "overlays/db/morph.c dbmorph_entrypoint_4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "id"
+c_name = "record[2]"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the id the lookup compares with"
+confidence = "high"
+evidence = "overlays/db/morph.c func_80800000_dbmorph; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x3
+name = "target_count"
+c_name = "record[3]"
+c_type = "u8"
+rust_type = "targets.len()"
+meaning = "the number of targets; one weight each"
+confidence = "high"
+evidence = "overlays/db/morph.c dbmorph_entrypoint_2, dbmorph_entrypoint_3; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "first_vertex"
+c_name = "*(s16 *) (record + 4)"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the index of the first vertex of the model's list the record covers"
+confidence = "high"
+evidence = "overlays/db/morph.c dbmorph_entrypoint_3, dbmorph_entrypoint_4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "vertex_count"
+c_name = "*(s16 *) (record + 6)"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how many of the vertices from the first on carry the flag 0x4000 (the morph's vertices)"
+confidence = "high"
+evidence = "overlays/db/morph.c dbmorph_entrypoint_3, dbmorph_entrypoint_4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "size"
+c_name = "*(s32 *) (record + 8)"
+c_type = "s32"
+rust_type = "-"
+meaning = "the record's size in bytes: the step to the next record (the port reads it to walk the records; the end of the last target agrees with it in every model of the ROM)"
+confidence = "high"
+evidence = "overlays/db/morph.c func_80800000_dbmorph; compared against the original in the runner"
+
+[[type]]
+name = "MorphTarget"
+module = "bt_render::model::morph"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One target of a morph: a halfword count of delta vertices and a pad halfword, then that many 16-byte vertices (the position and texture offsets and the colour to move towards), then halfword vertex numbers (those of the first delta, -1, those of the second delta, -1, and so on, ended by -2); the next target starts at the next multiple of 4."
+fields_note = "Only the count is at a fixed offset; the deltas and the vertex numbers follow."
+
+[[type.field]]
+offset = 0x0
+name = "delta_count"
+c_name = "*(s16 *) target"
+c_type = "s16"
+rust_type = "deltas.len()"
+meaning = "the number of delta vertices"
+confidence = "high"
+evidence = "overlays/db/morph.c dbmorph_entrypoint_3; compared against the original in the runner"
+
+[[type]]
+name = "SkinningSection"
+module = "bt_render::model::skinning"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A model's skinning section (the header word at +0x28, overlays/db/anim.c): a halfword that says whether the groups carry normals, a halfword that counts the groups, then the groups (SkinGroup) one after the other."
+fields_note = "Halfword at +0: the flag; halfword at +2: the group count; the groups follow from +4."
+
+[[type.field]]
+offset = 0x0
+name = "has_normals"
+c_name = "section[0]"
+c_type = "s16"
+rust_type = "bool"
+meaning = "not 0 when the groups carry normals in their stream"
+confidence = "high"
+evidence = "overlays/db/anim.c dbanim_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "group_count"
+c_name = "section[1]"
+c_type = "s16"
+rust_type = "groups.len()"
+meaning = "the number of groups"
+confidence = "high"
+evidence = "overlays/db/anim.c dbanim_entrypoint_0, dbanim_entrypoint_1; compared against the original in the runner"
+
+[[type]]
+name = "SkinGroup"
+module = "bt_render::model::skinning"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One group of the skinning section: the bone whose matrix moves it, the number of its points and of its normals, the points (three halfwords each, in the bone's space), the normals (three signed bytes and a pad byte each, only when the section has them), and halfword vertex numbers (the vertices that take the first point, -1, those of the second point, and so on, ended by any value below -1). The next group follows the terminator."
+fields_note = "Every byte of the 6-byte header is covered by a field; the points, the normals and the vertex numbers follow."
+
+[[type.field]]
+offset = 0x0
+name = "bone"
+c_name = "group[0]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the bone whose matrix moves the group (-1 is the base matrix)"
+confidence = "high"
+evidence = "overlays/db/anim.c dbanim_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "point_count"
+c_name = "group[1]"
+c_type = "s16"
+rust_type = "points.len()"
+meaning = "the number of points"
+confidence = "high"
+evidence = "overlays/db/anim.c dbanim_entrypoint_0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "normal_count"
+c_name = "group[2]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the number of normals in the stream, if the section has normals"
+confidence = "high"
+evidence = "overlays/db/anim.c dbanim_entrypoint_0, dbanim_entrypoint_1; compared against the original in the runner"

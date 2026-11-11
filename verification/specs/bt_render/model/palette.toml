@@ -1,0 +1,50 @@
+# Harness specification for bt_render::model::palette (docs/VERIFICATION.md §4).
+#
+# The two functions of overlays/db/palette.c: unpack a palette entry (R in bits 0
+# to 7 up to A in bits 24 to 31) into four ints, and pack four ints into an entry.
+#
+# The palette. The original gets the palette's address (an `s32` in the first
+# function, a `u32 *` in the second) and an index; the harness passes the array as
+# a pointer. The array holds 8 entries and the index is 0 to 7 (the callers take
+# it from a vertex's flags masked with 0x1FF or from a loop over the palette; the
+# port indexes a slice and panics outside it, which the original does not check:
+# a bug of the game, latent). The entries are random words, so every byte of an
+# entry varies; the specials are the all-zero and the all-one entry.
+#
+# The channels. The first function writes its four ints (0 to 255). The second
+# stores the first int as a whole word and ors the others on, shifted to bits 8,
+# 16 and 24, so a channel outside 0 to 255 spills into the channels above it
+# (a negative one sets every bit above its position): the channels run from -300
+# to 600, with the byte limits, -1 and values with bits above bit 8 as specials.
+#
+# Return value. dbpalette_entrypoint_1 is declared `s32` but has no `return`
+# (category D); the callers ignore the register, so no return is compared.
+
+module = "bt_render::model::palette"
+tu = "overlays/db/palette.c"
+overlay = "dbpalette"
+# Pure functions of the arrays (R-6.5); the mapping suggested command_list, which is
+# wrong: nothing here writes a display list.
+verification = "pure"
+callees = "tu"
+cases = 500
+
+[[function]]
+original = "dbpalette_entrypoint_0"
+rust = "unpack_entry"
+inputs = [
+  { name = "palette", type = "u32[8]", range = "any", special = [0, 0xFFFFFFFF] },
+  { name = "idx", type = "i32", range = [0.0, 7.0], special = [0, 7] },
+  { name = "channels", type = "i32[4]", range = [0.0, 255.0] },
+]
+notes = "Unpacks entry `idx` of the palette into the four int channels. `palette` is an `s32` address in the C. Callers: core2/1E8A670.c, overlays/gl/packvtx.c (through the stub of the overlay) and overlays/su/baddie/palette.c."
+
+[[function]]
+original = "dbpalette_entrypoint_1"
+rust = "pack_entry"
+inputs = [
+  { name = "palette", type = "u32[8]", range = "any", special = [0, 0xFFFFFFFF] },
+  { name = "idx", type = "i32", range = [0.0, 7.0], special = [0, 7] },
+  { name = "channels", type = "i32[4]", range = [-300.0, 600.0], special = [0, 255, 256, -1, 127, 128] },
+]
+notes = "Stores the four channels as entry `idx`: the first channel whole, the others shifted to bits 8, 16 and 24 and or'd on. Caller: overlays/su/baddie/palette.c (blends of two entries, within 0 to 255). No return value."
