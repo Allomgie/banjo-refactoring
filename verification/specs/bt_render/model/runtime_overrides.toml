@@ -1,0 +1,493 @@
+# Harness specification for bt_render::model::bone_overrides (docs/VERIFICATION.md §4).
+#
+# The 13 functions of core2/1EBA250.c that are ported: the allocation and the
+# free of a bone override list (heap and handle variants), the reset, the
+# weight, the three `add` functions and the three `apply` functions.
+# func_800E0A98 and func_800E0AC0 (the fix-up of the list's pointer to its
+# entries after a defragmentation or a relocation) are not ported and have no
+# entry (the report lists them).
+#
+# The list. A list block is a 32-byte header and 20-byte entries: the pointer
+# to the entries (+0), the number of entries in use (s16 +4), the capacity
+# (s16 +6), three flag bytes (+8, +9, +0xA), the list's weight (f32 +0xC) and
+# a set of 128 bones (u32[4] +0x10); an entry has a weight (f32 +0), three
+# floats (+4), the bone (u8 +0x10) and the kind (u8 +0x11: 0, 3 or 6).
+# The original's pointer is the block's own address plus 32; the
+# specification cannot give a struct a pointer to itself, so the entries are
+# an object of their own that the header's pointer refers to. The functions
+# only follow the pointer, so the state is as valid as a list of the game.
+# The entries object holds eight entries; the count (0 to 8) and the
+# capacity (0 to 8) are independent, as they are for a list whose entries
+# were added after a reset. A count of -1 would make the original's `add`
+# write in front of the entries (`unk0[-1]`) and no caller can reach it (the
+# count starts at 0 and the capacity is not below it after a reset), so it
+# is left out.
+#
+# Ranges (R-7.3): the kind of an entry is a code 0, 3 or 6 (the only values
+# the `add` functions write). Each `apply` function has its own layout whose
+# entries are mostly of the kind it applies, so that most calls match an entry
+# (the bone range is small for the same reason); the other kinds are special
+# values. A rotation's Euler angles are within +-180 degrees (the callers pass
+# wobbles and leans), a scale's factors within +-4, a translation within
+# +-100. Weights are within +-2 with the neutral values as specials, and the
+# list's weight too. The unit layout fixes the list's weight to 1 and makes
+# most entry weights -1, so the rotation's special case (the product is
+# exactly -1) is taken in most calls; the other layouts reach it by chance.
+# NaN and infinity are kept out (B-7).
+#
+# The bone of an `add` is below 128 (the original writes behind the set of
+# bones for a larger one, which the port rejects; latent: the skeletons have
+# at most 109 bones, the report lists it).
+#
+# Callees (R-7.4). The functions of the TU run for real; `allow` names the
+# quaternion library, the vector scale and the trig unit that the rotation
+# code calls. The sine table and the arcsine index are ROM content (D-18):
+# the oracle test installs them into the port.
+#
+# The handle table (core1/1E32FE0.c) is not ported (D-20). The handle
+# variants call it through stubs (func_8001B668 allocates, func_8001B754
+# frees, func_8001B798 turns a handle into the block's address); the
+# specification gives the handles 0 to 3 an object each (I18) and the
+# allocation the handle 1. func_800E0A28 runs for real and calls the stub.
+# The adapter makes the same calls around the one Rust function of both
+# variants. The heap's allocator is served by the runner (I11).
+
+module = "bt_render::model::bone_overrides"
+tu = "core2/1EBA250.c"
+# The functions read and write defined list data; none writes a display
+# list: snapshot (R-6.5). The mapping's `command_list` was the automatic
+# suggestion.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# The block the handle table hands out for func_800E09B8: header and room for
+# eight entries.
+[[layout]]
+name = "OverrideBlock"
+size = 192
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries" },
+]
+
+[[layout]]
+name = "EntriesRot"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 2.0] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 2.0] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 2.0] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 2.0] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 2.0] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 2.0] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 2.0] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 2.0] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [0.0, 0.0], special = [3, 6] },
+]
+
+[[layout]]
+name = "EntriesRotUnit"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 2.0] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 2.0] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 2.0] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 2.0] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 2.0] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 2.0] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 2.0] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-1.0, -1.0], special = [0.0, 1.0, 0.5, -0.5, 2.0, -2.0] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0, 45.0, 360.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 2.0] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [0.0, 0.0], special = [3, 6] },
+]
+
+[[layout]]
+name = "EntriesScale"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 2.0] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 2.0] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 2.0] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 2.0] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 2.0] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 2.0] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 2.0] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [3.0, 3.0], special = [0, 6] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 2.0] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [3.0, 3.0], special = [0, 6] },
+]
+
+[[layout]]
+name = "EntriesTrans"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 2.0] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 2.0] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 2.0] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 2.0] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 2.0] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 2.0] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 2.0] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [6.0, 6.0], special = [0, 3] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 2.0] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [6.0, 6.0], special = [0, 3] },
+]
+
+[[layout]]
+name = "EntriesMixed"
+size = 160
+fields = [
+  { offset = 0x0, type = "f32", name = "weight_0", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x4, type = "f32[3]", name = "value_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x10, type = "u8", name = "bone_0", range = [0.0, 127.0] },
+  { offset = 0x11, type = "u8", name = "kind_0", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x14, type = "f32", name = "weight_1", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x18, type = "f32[3]", name = "value_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x24, type = "u8", name = "bone_1", range = [0.0, 127.0] },
+  { offset = 0x25, type = "u8", name = "kind_1", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x28, type = "f32", name = "weight_2", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x2c, type = "f32[3]", name = "value_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x38, type = "u8", name = "bone_2", range = [0.0, 127.0] },
+  { offset = 0x39, type = "u8", name = "kind_2", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x3c, type = "f32", name = "weight_3", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x40, type = "f32[3]", name = "value_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4c, type = "u8", name = "bone_3", range = [0.0, 127.0] },
+  { offset = 0x4d, type = "u8", name = "kind_3", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x50, type = "f32", name = "weight_4", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x54, type = "f32[3]", name = "value_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x60, type = "u8", name = "bone_4", range = [0.0, 127.0] },
+  { offset = 0x61, type = "u8", name = "kind_4", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x64, type = "f32", name = "weight_5", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x68, type = "f32[3]", name = "value_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x74, type = "u8", name = "bone_5", range = [0.0, 127.0] },
+  { offset = 0x75, type = "u8", name = "kind_5", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x78, type = "f32", name = "weight_6", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x7c, type = "f32[3]", name = "value_6", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x88, type = "u8", name = "bone_6", range = [0.0, 127.0] },
+  { offset = 0x89, type = "u8", name = "kind_6", range = [0.0, 0.0], special = [3, 6] },
+  { offset = 0x8c, type = "f32", name = "weight_7", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x90, type = "f32[3]", name = "value_7", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x9c, type = "u8", name = "bone_7", range = [0.0, 127.0] },
+  { offset = 0x9d, type = "u8", name = "kind_7", range = [0.0, 0.0], special = [3, 6] },
+]
+
+[[layout]]
+name = "ListRot"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesRot" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListRotUnit"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesRotUnit" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [1.0, 1.0] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListScale"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesScale" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListTrans"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesTrans" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[layout]]
+name = "ListMixed"
+size = 32
+fields = [
+  { offset = 0x0, type = "ptr", name = "entries", points_to = "EntriesMixed" },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0x6, type = "i16", name = "capacity", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x8, type = "u8", name = "has_rotations", range = [0.0, 1.0] },
+  { offset = 0x9, type = "u8", name = "has_scales", range = [0.0, 1.0] },
+  { offset = 0xA, type = "u8", name = "has_translations", range = [0.0, 1.0] },
+  { offset = 0xC, type = "f32", name = "weight", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "u32[4]", name = "bones" },
+]
+
+[[function]]
+original = "func_800E0960"
+rust = "BoneOverrideList::new"
+returns = "ptr"
+inputs = [
+  { name = "capacity", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+notes = "Callers: none in the decompiled code (the heap variant of func_800E09B8; the model code allocates through the handle). The block is 32 + 20 * capacity bytes from the served heap (zeroed): the header with the pointer to the entries (the block's address plus 32, which the adapter computes from the heap's layout), the capacity (16 bits), the weight 0.0, the count 0, the flags and the set cleared. The returned pointer is the new block."
+
+[[function]]
+original = "func_800E09B8"
+rust = "BoneOverrideList::new (handle)"
+returns = "i16"
+inputs = [
+  { name = "capacity", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+]
+stubs = [
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 1 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "OverrideBlock*", per_arg = 0, count = 4 } },
+]
+notes = "Callers: core2/1E6B900.c and core2/1EDB4D0.c (a model's override list, with the capacity of the model). The handle table's allocation (type 3, 32 + 20 * capacity bytes; the stub returns the handle 1) and the lookup of the block (func_800E0A28 runs for real and calls the stub) come first; the header is written into the block. Returns the handle."
+
+[[function]]
+original = "func_800E0A28"
+rust = "(handle lookup)"
+returns = "ptr"
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "OverrideBlock*", per_arg = 0, count = 4 } },
+]
+notes = "Returns the handle table's block for the handle. It has no Rust counterpart: the owner of a list holds it (D-20). The adapter returns the stub's block; this verifies the plumbing only."
+
+[[function]]
+original = "func_800E0A50"
+rust = "BoneOverrideList::free"
+inputs = [
+  { name = "list", type = "ListMixed*" },
+]
+notes = "Heap variant of func_800E0A70 (called by func_800ADF5C of the bone matrices): the list is freed by reference, the heap's free is compared as a reference to the object. The port drops the list."
+
+[[function]]
+original = "func_800E0A70"
+rust = "BoneOverrideList::free (handle)"
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8001B754", args = ["i16"] },
+]
+notes = "Handle variant of func_800E0A50: the handle table's free (a stub) is the whole function. The adapter logs the stub's call and drops an empty list. This verifies the plumbing only."
+
+[[function]]
+original = "func_800E0ACC"
+rust = "BoneOverrideList::reset"
+inputs = [
+  { name = "list", type = "ListMixed*" },
+]
+notes = "Callers: func_800E0960 and func_800E09B8, the model code (core2/1E6B900.c, core2/1EDB4D0.c) and four overlays (once per frame before the actors add their entries). The count, the set of bones and the flags are cleared; the capacity, the weight and the entries themselves stay (the whole-image comparison checks the entries)."
+
+[[function]]
+original = "func_800E0AF0"
+rust = "BoneOverrideList::set_weight"
+inputs = [
+  { name = "list", type = "ListMixed*" },
+  { name = "weight", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5] },
+]
+notes = "Callers: core2/1EDB4D0.c and about fifteen overlays (the weight of the whole list, 0 to 1 in the callers; negative values are legal in the original and reach the same store)."
+
+[[function]]
+original = "func_800E0AFC"
+rust = "BoneOverrideList::add (rotation)"
+inputs = [
+  { name = "list", type = "ListMixed*" },
+  { name = "bone", type = "u8", range = [0.0, 127.0], special = [0, 31, 32, 127] },
+  { name = "weight", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "x", type = "f32", range = [-180.0, 180.0], special = [0.0, 90.0] },
+  { name = "y", type = "f32", range = [-180.0, 180.0], special = [0.0, 90.0] },
+  { name = "z", type = "f32", range = [-180.0, 180.0], special = [0.0, 90.0] },
+]
+notes = "Twenty-five callers (the rotation of a bone in degrees: a lean, a spin). Adds a rotation entry (kind 0) if the count is below the capacity: the entry, the bit of the bone in the set and the rotation flag. The count is 0 to 8 and the capacity 0 to 8, independent, so both sides of the test occur. The bone is below 128 (the original writes behind the set for a larger one, which the port rejects)."
+
+[[function]]
+original = "func_800E0B8C"
+rust = "BoneOverrideList::add (scale)"
+inputs = [
+  { name = "list", type = "ListMixed*" },
+  { name = "bone", type = "u8", range = [0.0, 127.0], special = [0, 31, 32, 127] },
+  { name = "weight", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "x", type = "f32", range = [-4.0, 4.0], special = [0.0, 1.0] },
+  { name = "y", type = "f32", range = [-4.0, 4.0], special = [0.0, 1.0] },
+  { name = "z", type = "f32", range = [-4.0, 4.0], special = [0.0, 1.0] },
+]
+notes = "Seven callers (ba/wobble.c's wobbling scale of bone 3 among them). Adds a scale entry (kind 3) and sets the scale flag. As func_800E0AFC otherwise."
+
+[[function]]
+original = "func_800E0C20"
+rust = "BoneOverrideList::add (translation)"
+inputs = [
+  { name = "list", type = "ListMixed*" },
+  { name = "bone", type = "u8", range = [0.0, 127.0], special = [0, 31, 32, 127] },
+  { name = "weight", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0, 0.5] },
+  { name = "x", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "y", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+  { name = "z", type = "f32", range = [-100.0, 100.0], special = [0.0] },
+]
+notes = "Five callers. Adds a translation entry (kind 6) and sets the translation flag. As func_800E0AFC otherwise."
+
+[[function]]
+original = "func_800E0CB4"
+rust = "BoneOverrideList::apply_rotations"
+traps = "float_to_int"
+allow = ["func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "Diverges where the Euler conversion or the interpolation does (func_800D952C and func_800D9888 in quaternion.toml: an angle or a blend weight just above the smallest normal float makes a sine argument subnormal, which the console flushes and the port's sine rejects), and where the weight times a component is subnormal. The weights and angles are values the actors set (a lean of a few degrees, a weight between 0 and 1 that an actor may ramp), not values decaying to 1e-38; no caller was found that decays one (findings report). Latent."
+inputs = [
+  { name = "list", type = "ListRot*" },
+  { name = "bone", type = "u8", range = [0.0, 2.0], special = [0] },
+  { name = "quat", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+]
+notes = "No caller in the decompiled code (the skeletal animation evaluation is not decompiled). The entries of the bone with the kind 0 are applied in order: a weight of exactly -1 replaces the rotation and ends the loop, a negative weight blends towards the entry's rotation, a positive one multiplies the rotation by the scaled Euler angles. Entry weights and the list's weight are within +-2 with neutral specials, so all three signs and zero occur. The traps are the sine's conversion (an angle beyond about 7.7e11 degrees: not reachable by the ranges here; the Euler angles are within +-360 and the blend weight within 2) and are compared where they occur."
+
+[[function]]
+original = "func_800E0CB4"
+rust = "BoneOverrideList::apply_rotations (unit weights)"
+traps = "float_to_int"
+allow = ["func_800D952C", "func_800D9888", "func_800D9AD4", "func_800D9470", "func_800EF334", "func_800137AC", "func_80013818", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "As the entry above."
+inputs = [
+  { name = "list", type = "ListRotUnit*" },
+  { name = "bone", type = "u8", range = [0.0, 2.0], special = [0] },
+  { name = "quat", type = "f32[4]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+]
+notes = "The list's weight is 1 and most entry weights are -1, so the special case of the weight -1 (the rotation is replaced and the loop ends) is taken in most calls, with the neighbouring weights (0, 0.5, -0.5, 1, 2, -2) as the other special values."
+
+[[function]]
+original = "func_800E0E94"
+rust = "BoneOverrideList::apply_scales"
+b10 = "Diverges when a scale component is just above the smallest normal float: the multiplicative case scales it by a factor below 1, whose subnormal product the console flushes to zero and the port keeps (docs/DEVIATIONS.md section 5). Latent: the scales of a skeleton are factors around 1 (a wobble of a bone's scale, ba/wobble.c), never values near 1e-38 (findings report)."
+inputs = [
+  { name = "list", type = "ListScale*" },
+  { name = "bone", type = "u8", range = [0.0, 2.0], special = [0] },
+  { name = "scale", type = "f32[3]", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+]
+notes = "No caller in the decompiled code. The entries of the bone with the kind 3 are applied in order: a negative weight blends towards the entry's scale, a positive one multiplies by 1 + (target - 1) * weight."
+
+[[function]]
+original = "func_800E0FE8"
+rust = "BoneOverrideList::apply_translations"
+b10 = "Diverges when a position component is just above the smallest normal float: the blend towards a target (a negative weight) leaves a difference times the weight that can be subnormal, and the sum is then flushed on the console and not in the port (docs/DEVIATIONS.md section 5). Latent: the positions are bone offsets in model units (whole numbers to hundreds), never values near 1e-38 (findings report)."
+inputs = [
+  { name = "list", type = "ListTrans*" },
+  { name = "bone", type = "u8", range = [0.0, 2.0], special = [0] },
+  { name = "position", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+]
+notes = "No caller in the decompiled code. The entries of the bone with the kind 6 are applied in order: a negative weight blends towards the entry's translation, a positive one adds the translation times the weight."

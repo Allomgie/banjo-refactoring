@@ -1,0 +1,117 @@
+# Harness specification for bt_render::model::vertex_tints (docs/VERIFICATION.md §4).
+#
+# The 3 vertex colour functions of core2/1E8A670.c that the mapping gives to
+# bt_render::model: the tint by a colour, the set to one colour and the recolour
+# from a palette. The vertex-list accessors of the TU are bt_assets::model's and
+# the hitbox tests bt_game's (func_800B26C8, the defragmentation, is replaced by
+# Rust ownership).
+#
+# Vertex lists. A list is a 0x18-byte header (the count word at +0x16 holds twice
+# the vertex count) and 16-byte vertices (the colour bytes at +12, the flags
+# halfword at +6). The destination list has 0 to 6 vertices (VtxDst: the count
+# word 0 to 12, with the odd values 1 and 13, whose low bit is the flag of the
+# copies); the source list always has six (VtxSrc), so that it holds as many vertices as
+# the destination (the original does not check). Everything else is random.
+#
+# Colours. A tint is three ints (Tint). The tint of func_800B2464 is (255, 255, 255) in
+# about two cases in five (the original does nothing then, not even the cache
+# write-back), the others go from -300 to 600 (the product with a byte is shifted
+# arithmetically); func_800B2540 takes any colour within +-300 so that the low
+# bytes wrap. The palette (func_800B25D8) returns an int colour from the db
+# overlay: the stub's out-parameter, 0 to 300 with 0, 255, 256 and -1.
+#
+# Callees (R-7.4). The cache write-back (osWritebackDCache) and the db overlay's palette
+# (_dbpalette_entrypoint_0) are stubs: the write-back's address (the first vertex of the
+# destination list) and its size are logged, and the palette's id and the vertex's flags
+# masked with 0x1FF. Nothing else is called.
+
+module = "bt_render::model::vertex_tints"
+tu = "core2/1E8A670.c"
+# The functions read and write defined vertex data: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "VtxDst"
+size = 120
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [0.0, 0.0], special = [2, 4, 6, 8, 10, 12, 1, 13] },
+]
+
+[[layout]]
+name = "VtxSrc"
+size = 120
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [12.0, 12.0], special = [] },
+]
+
+[[layout]]
+name = "TintMostlyWhite"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "r", range = [255.0, 255.0], special = [0, 128, 256, -1] },
+  { offset = 0x4, type = "i32", name = "g", range = [255.0, 255.0], special = [0, 128, 256, -1] },
+  { offset = 0x8, type = "i32", name = "b", range = [255.0, 255.0], special = [0, 128, 256, -1] },
+]
+
+[[layout]]
+name = "Tint"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "r", range = [-300.0, 600.0], special = [0, 255, 256, -1] },
+  { offset = 0x4, type = "i32", name = "g", range = [-300.0, 600.0], special = [0, 255, 256, -1] },
+  { offset = 0x8, type = "i32", name = "b", range = [-300.0, 600.0], special = [0, 255, 256, -1] },
+]
+
+[[function]]
+original = "func_800B2464"
+rust = "tint_vertex_colors"
+stubs = [
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "vtx_list", type = "VtxDst*" },
+  { name = "tint", type = "TintMostlyWhite*" },
+  { name = "src_list", type = "VtxSrc*" },
+]
+notes = "Sets the colours of the destination list to the source list's colours times the tint over 256 (a byte times the int tint, shifted arithmetically, the low byte kept; the alpha byte stays) and writes the vertices back through the cache (the stub, with the first vertex and the byte count); with a tint of (255, 255, 255) it does nothing at all. Callers: overlays/gc/mapDll.c (the map's colour tint). `src_list` is an `s32` address in the C."
+
+[[function]]
+original = "func_800B2464"
+rust = "tint_vertex_colors"
+stubs = [
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "vtx_list", type = "VtxDst*" },
+  { name = "tint", type = "Tint*" },
+  { name = "src_list", type = "VtxSrc*" },
+]
+notes = "The same with tints that are never white (and so always run)."
+
+[[function]]
+original = "func_800B2540"
+rust = "set_vertex_colors"
+stubs = [
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "vtx_list", type = "VtxDst*" },
+  { name = "rgb", type = "Tint*" },
+]
+notes = "Sets the first three colour bytes of every vertex to the low bytes of the three ints and writes the vertices back through the cache. No caller in the decompiled code."
+
+[[function]]
+original = "func_800B25D8"
+rust = "recolor_from_palette"
+stubs = [
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+  { callee = "_dbpalette_entrypoint_0", args = ["i32", "i32", { out = "i32[3]", range = [0.0, 300.0], special = [0, 255, 256, -1] }] },
+]
+inputs = [
+  { name = "dst_list", type = "VtxDst*" },
+  { name = "src_list", type = "VtxSrc*" },
+  { name = "unk_0", type = "i32", range = [0.0, 100.0], special = [0, 1, 100] },
+]
+notes = "For every vertex of the destination list asks the palette (the db overlay: the palette id and the source vertex's flags & 0x1FF) for a colour and sets the destination's colour to the source's times the palette colour over 256; then writes the vertices back through the cache. Callers: core2/1E6B900.c, core2/1EDCA30.c and overlays/su/baddie/palette.c. The stub gives the same colour for every vertex."

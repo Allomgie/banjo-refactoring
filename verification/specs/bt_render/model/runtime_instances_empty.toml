@@ -1,0 +1,237 @@
+# Harness specification for bt_render::model::vertex_instances: no pools yet
+# (docs/VERIFICATION.md §4).
+#
+# The per-actor vertex instances and the cache of tinted packed vertices of
+# core2/1ED9D70.c: the part of the mapping's bt_render::model that this file
+# covers is the functions that create a pool or find none. The functions of the TU that the mapping gives to
+# other modules (the scratch buffer cache, bt_core::memory) and the
+# defragmentation func_80100E54 (not ported) have no entry. func_801009C4 (the
+# release of one instance) takes the record's address, a pointer into the
+# middle of the pool's object, which this format cannot give an input; it runs
+# for real inside func_80100C74 and func_80100B4C, which are compared (the
+# report records this).
+#
+# State. The three globals D_80135A60, D_80135A64 and D_80135A68 lie next to
+# each other and are one block state word (I10) of the layout Pools: the
+# pointer to the instance pool, the pointer to the variant pool and the
+# counter of unique animation ids. A pool is a free list of the heap
+# (core2/freelist.c): { element_size: s16 = 12, capacity: s16, slots } with
+# the head in slot 0; the link of a free slot is its first two bytes, so a free
+# slot is its link and zeros here (its old payload is dead: nothing reads a
+# slot before func_80100D24 or func_801007B8 sets every field), and a slot in
+# use has the fields below. The chain of free slots is fixed by the layout
+# (the head's link and the links of the free slots), so the slots in use are
+# the ones the chain does not visit; a pool has the head and five slots.
+#
+# An instance record (12 bytes): the pointers to two private copies of a
+# vertex list (VtxList objects of the case, or NULL), the variant id (u8, a
+# variant that is in use, or 0), the active byte, and the release timer (u8).
+# A variant record (12 bytes): the packed buffer (a PackedBlob object), the
+# model id (s16), the animation id (s16), the reference count (u8) and the
+# tint (three bytes). The animation ids include 0x3666 and 0x3667, the border
+# between a real animation and a unique id (func_80100F0C).
+#
+# What the specifications leave out. A slot in use is never freed twice and the
+# instance ids and variant ids of the inputs are slots in use (the original
+# reads a free slot's stale bytes, which the port cannot model). The
+# animation ids, model ids and tints of a variant and of the inputs are drawn
+# from small sets so that a lookup finds a record in a part of the cases.
+#
+# The renderer's callees are stubs (R-7.4): the asset cache's func_800D674C
+# (the loaded model or animation for an id: an object of the case) and the
+# glpackvtx overlay's _glpackvtx_entrypoint_0 (packs the vertices: returns a
+# PackedBlob object) and _glpackvtx_entrypoint_1 (releases one). Their calls
+# are compared with all their arguments. The functions of the TU, the free
+# list (core2/freelist.c), the vertex list's clone and free
+# (core2/1E8A670.c, ported in bt_assets::model), the model header's accessor
+# and the colour copies (core2/1ECBCC0.c) run for real. The heap is served by
+# the runner (I11): heap_alloc is a wrapper of heap_alloc_sided, which is the
+# served allocator here (func_800B2400 calls it directly), so heap_alloc runs
+# for real. The pools grow with heap_realloc (a new block with the old bytes
+# copied, the old block freed).
+#
+# Assumptions the adapter makes (category A of the report): the heap's
+# events are written in the order the original makes them for each function
+# (the copies of the instances released in the order of the slots, then a
+# pool's free), which holds because the layouts keep a variant that the
+# instances use from being erased before the last one; the bytes of the dead
+# pointers of a released instance are left as the original leaves them.
+
+module = "bt_render::model::vertex_instances"
+tu = "core2/1ED9D70.c"
+# The functions read and write defined pool data; none writes a display
+# list: snapshot (R-6.5). The mapping's `command_list` was the automatic
+# suggestion.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc_sided"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[state]]
+name = "pools"
+global = "D_80135A60"
+layout = "Pools"
+
+# Both pointers are NULL: the first record creates the pool (two usable records, the chain 1, 2, 0) in a heap block, which holds the raw addresses of the copies the instance makes and the pack stub's fixed address. func_80100B4C and func_80100C74 find nothing to do.
+
+[[layout]]
+name = "PackedBlob"
+size = 16
+fields = []
+
+[[layout]]
+name = "AnimBlob"
+size = 16
+fields = []
+
+# A model: the header word at +0x10 holds the offset of the vertex list (0x40),
+# whose count word (+0x16 of the list) holds twice the vertex count (0 to 3) or
+# an odd number (the flag).
+[[layout]]
+name = "ModelBlob"
+size = 0x88
+fields = [
+  { offset = 0x10, type = "u32", name = "vertex_list", range = [64.0, 64.0] },
+  { offset = 0x56, type = "u16", name = "count_word", range = [0.0, 0.0], special = [2, 4, 6, 3] },
+]
+
+# A private copy of a vertex list (a heap block): header and three vertices.
+[[layout]]
+name = "VtxList"
+size = 0x48
+fields = [
+  { offset = 0x16, type = "u16", name = "count_word", range = [0.0, 0.0], special = [2, 4, 6, 3] },
+]
+
+# A tint: three int channels.
+[[layout]]
+name = "Tint"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "r", range = [255.0, 255.0], special = [0, 10] },
+  { offset = 0x4, type = "i32", name = "g", range = [255.0, 255.0], special = [0, 10] },
+  { offset = 0x8, type = "i32", name = "b", range = [255.0, 255.0], special = [0, 10] },
+]
+
+[[layout]]
+name = "Pools"
+size = 12
+fields = [
+  { offset = 0x0, type = "ptr", name = "instances" },
+  { offset = 0x4, type = "ptr", name = "variants" },
+  { offset = 0x8, type = "i32", name = "next_anim_id", range = [13927.0, 13927.0], special = [0, 13926, 13928] },
+]
+
+[[function]]
+original = "func_80100690"
+rust = "VertexInstances::allocate_instance"
+returns = "ptr"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+inputs = [
+  { name = "out_index", type = "i32[1]", range = [0.0, 0.0] },
+]
+notes = "Takes a record of the instance pool (creating the pool, with two usable records, if there is none; growing it by ten if it is full) and returns its address; the index goes through the out-parameter. No caller in the decompiled code outside this TU (func_80100D24 calls it)."
+
+[[function]]
+original = "func_801006E0"
+rust = "VertexInstances::allocate_variant"
+returns = "ptr"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+inputs = [
+  { name = "out_index", type = "i32[1]", range = [0.0, 0.0] },
+]
+notes = "As func_80100690 for the variant pool."
+
+[[function]]
+original = "func_801007B8"
+rust = "VertexInstances::find_or_create_variant"
+returns = "i32"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "AnimBlob*" },
+  { callee = "_glpackvtx_entrypoint_0", args = ["ptr", "ptr", "i32[3]"], returns = "u32", value = 0x80300000 },
+]
+inputs = [
+  { name = "model", type = "ModelBlob*" },
+  { name = "model_id", type = "i32", range = [1.0, 1.0], special = [2, 3] },
+  { name = "anim_id", type = "i32", range = [0.0, 0.0], special = [1, 2, 13927] },
+  { name = "rgb", type = "Tint*" },
+]
+notes = "The id of the packed variant for the model, the animation and the tint (a tint): the first record in use that matches gets a reference more; otherwise a record is taken (creating or growing the pool as func_801006E0 does), the animation is loaded (for an id other than 0), the vertices are packed (the stubs) and the record is filled in, with the tint copied (func_800F2F20) or set to white (func_800F31EC). The model's vertex list is at +0x40."
+
+[[function]]
+original = "func_801007B8"
+rust = "VertexInstances::find_or_create_variant"
+returns = "i32"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "AnimBlob*" },
+  { callee = "_glpackvtx_entrypoint_0", args = ["ptr", "ptr", "i32[3]"], returns = "u32", value = 0x80300000 },
+]
+inputs = [
+  { name = "model", type = "ModelBlob*" },
+  { name = "model_id", type = "i32", range = [1.0, 1.0], special = [2, 3] },
+  { name = "anim_id", type = "i32", range = [0.0, 0.0], special = [1, 2, 13927] },
+  { name = "rgb", type = "u32", range = [0.0, 0.0] },
+]
+notes = "The id of the packed variant for the model, the animation and the tint (no tint): the first record in use that matches gets a reference more; otherwise a record is taken (creating or growing the pool as func_801006E0 does), the animation is loaded (for an id other than 0), the vertices are packed (the stubs) and the record is filled in, with the tint copied (func_800F2F20) or set to white (func_800F31EC). The model's vertex list is at +0x40."
+
+[[function]]
+original = "func_80100B4C"
+rust = "VertexInstances::free_all"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+stubs = [
+  { callee = "_glpackvtx_entrypoint_1", args = ["ptr"] },
+]
+notes = "Runs the pending releases twice (func_80100C74), releases every instance in use (func_801009C4: its copies are freed, its variant's reference is dropped and the record erased, and a pool with nothing left is freed), then releases the packed buffer of every variant that is left and frees both pools. Callers: overlays/gs/worldDll.c (the map's unload)."
+
+[[function]]
+original = "func_80100C74"
+rust = "VertexInstances::release_pending"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+stubs = [
+  { callee = "_glpackvtx_entrypoint_1", args = ["ptr"] },
+]
+notes = "Counts the release timer of every instance in use down by one and releases the ones that reach zero (func_801009C4 runs for real: its copies are freed, its variant's reference is dropped and the record is erased; a pool with nothing left is freed). A pool with no record in use beyond the head, or no pool, does nothing. Caller: core2/1EC3810.c (once per frame)."
+
+[[function]]
+original = "func_80100D24"
+rust = "VertexInstances::create_instance"
+returns = "i16"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "AnimBlob*" },
+  { callee = "_glpackvtx_entrypoint_0", args = ["ptr", "ptr", "i32[3]"], returns = "u32", value = 0x80300000 },
+]
+inputs = [
+  { name = "model", type = "ModelBlob*" },
+  { name = "model_id", type = "i32", range = [1.0, 1.0], special = [2, 3] },
+  { name = "copy_count", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "with_variant", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "anim_id", type = "i32", range = [0.0, 0.0], special = [1, 2, 13927] },
+  { name = "rgb", type = "Tint*" },
+]
+notes = "Creates an instance of the model (a tint): a record of the instance pool (func_80100690), up to two copies of the model's vertex list (func_800B2400, the heap's blocks; each flagged by the low bit of its count word) and, if asked, the variant (func_801007B8). The instance is active with no release timer. Returns the instance's id. Callers: core2/1E6B900.c, core2/1EDCA30.c, core2/1EE73D0.c and overlays."
+
+[[function]]
+original = "func_80100D24"
+rust = "VertexInstances::create_instance"
+returns = "i16"
+allow = ["heap_alloc", "freelist_new", "freelist_clear", "freelist_next", "freelist_at", "freelist_capacity", "freelist_is_element_alive", "freelist_used_count", "freelist_erase", "freelist_free", "func_800B2400", "func_800B23E0", "func_800B2840", "aligned4_memcpy", "func_800F2F20", "func_800F31EC"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "AnimBlob*" },
+  { callee = "_glpackvtx_entrypoint_0", args = ["ptr", "ptr", "i32[3]"], returns = "u32", value = 0x80300000 },
+]
+inputs = [
+  { name = "model", type = "ModelBlob*" },
+  { name = "model_id", type = "i32", range = [1.0, 1.0], special = [2, 3] },
+  { name = "copy_count", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "with_variant", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+  { name = "anim_id", type = "i32", range = [0.0, 0.0], special = [1, 2, 13927] },
+  { name = "rgb", type = "u32", range = [0.0, 0.0] },
+]
+notes = "Creates an instance of the model (no tint): a record of the instance pool (func_80100690), up to two copies of the model's vertex list (func_800B2400, the heap's blocks; each flagged by the low bit of its count word) and, if asked, the variant (func_801007B8). The instance is active with no release timer. Returns the instance's id. Callers: core2/1E6B900.c, core2/1EDCA30.c, core2/1EE73D0.c and overlays."

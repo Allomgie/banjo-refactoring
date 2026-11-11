@@ -1,0 +1,198 @@
+# Harness specification for bt_render::model::mesh_kernels (docs/VERIFICATION.md §4).
+#
+# The 9 per-vertex kernels of core2/1EC6180.c (the callbacks of the map mesh
+# animator's for-each-vertex: a colour fade, a quartic and a linear translation,
+# an offset of the Y and of the Z component, a colour lerp, a colour scale, an
+# alpha lerp and a rotation about the bounds' centre). The other 27 functions
+# of the TU (the effect's controller) belong to bt_game::world::mesh_fx.
+#
+# Vertices. A vertex is 16 bytes: three s16 positions, a flags halfword, two
+# s16 texture coordinates and four colour bytes. The source and the
+# destination are two objects of six vertices (Vertices6) whose other bytes
+# are random; the kernels write some fields of the destination and the whole
+# image is compared. `count` is 0 to 6 vertices.
+#
+# The state. The effect's state block (0xA0 bytes, EffectState) is read through
+# different struct views by the kernels: the fade colours and time at +0x50 to
+# +0x77, the colours and time of the lerps and the scale at +0x78 to +0x9F, the
+# translation's start, end, time and duration at +0x2C to +0x4B (the offset
+# kernels and the rotation read the same time and duration, and the floats at +4
+# and +8 as their two ends, the rotation also the six s16 bounds at +0x14).
+# The ranges: a fade factor within -0.5 and 1.5, a colour channel within -20
+# and 300 (a channel beyond the byte range or below 0 is converted as the
+# original does: through the `unsigned` sequence, a negative value stores 255),
+# a duration from 0.5 to 2 (the controller keeps it from 0: the original's
+# controller sets 1e-5 for a zero duration, but a kernel is called with a
+# duration the controller has accepted) and a time from 0 to 2.5 so that the
+# fraction runs past 1 as it can at the end of an effect. Translations are within
+# +-100 and the angles of the rotation within +-360 degrees. No NaN or infinity (B-7).
+#
+# Callees (R-7.4). The kernels run for real; `allow` names the vector lerp of the
+# translations (core2/1ECB9F0-area func_800EFE50) and the vector set and rotation
+# of the rotation kernel with the trig unit that they call. The sine table is ROM content (D-18);
+# the oracle test installs it into the port.
+#
+# Float to int traps (R-4.5b): the colour kernels convert through the `unsigned` sequence,
+# the position kernels through `trunc.w.s`; the ranges keep every conversion inside the
+# `i32` range, and the trap is compared where it occurs.
+
+module = "bt_render::model::mesh_kernels"
+tu = "core2/1EC6180.c"
+# The kernels read and write vertex arrays and a state block: snapshot (R-6.5).
+# The mapping's `snapshot` for this TU is confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "Vertices6"
+size = 96
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position_0", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x10, type = "i16[3]", name = "position_1", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x20, type = "i16[3]", name = "position_2", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x30, type = "i16[3]", name = "position_3", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x40, type = "i16[3]", name = "position_4", range = [-2000.0, 2000.0], special = [0] },
+  { offset = 0x50, type = "i16[3]", name = "position_5", range = [-2000.0, 2000.0], special = [0] },
+]
+
+[[layout]]
+name = "EffectState"
+size = 0xA0
+fields = [
+  { offset = 0x04, type = "f32", name = "from", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x08, type = "f32", name = "to", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x14, type = "i16[6]", name = "bounds", range = [-500.0, 500.0], special = [0] },
+  { offset = 0x2C, type = "f32[3]", name = "start", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x38, type = "f32[3]", name = "end", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x44, type = "f32", name = "time", range = [0.0, 2.5], special = [0.0, 1.0, 2.0] },
+  { offset = 0x48, type = "f32", name = "duration", range = [0.5, 2.0], special = [1.0, 2.0, 0.5] },
+  { offset = 0x50, type = "f32[4]", name = "fade_from", range = [-0.5, 1.5], special = [0.0, 1.0] },
+  { offset = 0x60, type = "f32[4]", name = "fade_to", range = [-0.5, 1.5], special = [0.0, 1.0] },
+  { offset = 0x70, type = "f32", name = "fade_time", range = [0.0, 2.5], special = [0.0, 1.0, 2.0] },
+  { offset = 0x74, type = "f32", name = "fade_duration", range = [0.5, 2.0], special = [1.0, 2.0, 0.5] },
+  { offset = 0x78, type = "f32[4]", name = "color_from", range = [-20.0, 300.0], special = [0.0, 255.0] },
+  { offset = 0x88, type = "f32[4]", name = "color_to", range = [-20.0, 300.0], special = [0.0, 255.0] },
+  { offset = 0x98, type = "f32", name = "color_time", range = [0.0, 2.5], special = [0.0, 1.0, 2.0] },
+  { offset = 0x9C, type = "f32", name = "color_duration", range = [0.5, 2.0], special = [1.0, 2.0, 0.5] },
+]
+
+[[function]]
+original = "func_800EC9F0"
+rust = "fade_vertex_colors"
+traps = "float_to_int"
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode-independent vertex colour fade: each colour channel of the destination is (from + (to - from) * t) times the source's channel, t the fade time over the fade duration, stored as a byte through the unsigned conversion. No caller in the decompiled code (the glid overlay calls the kernels)."
+
+[[function]]
+original = "func_800ECD60"
+rust = "translate_vertices (quartic)"
+traps = "float_to_int"
+allow = ["func_800EFE50"]
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 1: the destination's X, Y and Z are the source's plus the offset, the vector lerp (func_800EFE50) of the start and the end by the fourth power of the time over the duration, truncated to s16."
+
+[[function]]
+original = "func_800ECEEC"
+rust = "translate_vertices (linear)"
+traps = "float_to_int"
+allow = ["func_800EFE50"]
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 2: as func_800ECD60 with the fraction itself."
+
+[[function]]
+original = "func_800ED064"
+rust = "offset_vertices (Y)"
+traps = "float_to_int"
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 3: the destination's Y is the source's plus an s16 offset, (time / duration) * (to - from) + from truncated (the fields at +4 and +8 and the time and duration at +0x44 and +0x48)."
+
+[[function]]
+original = "func_800ED0D4"
+rust = "offset_vertices (Z)"
+traps = "float_to_int"
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 7: as func_800ED064 on the Z component."
+
+[[function]]
+original = "func_800ED144"
+rust = "lerp_vertex_colors"
+traps = "float_to_int"
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "The default mode: every colour channel of the destination is from + (to - from) * t (the colours at +0x78 and +0x88, time and duration at +0x98 and +0x9C), through the unsigned conversion. The source is not read; the loop only counts."
+
+[[function]]
+original = "func_800ED424"
+rust = "scale_vertex_colors"
+traps = "float_to_int"
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 6: each channel of the destination is the source's channel times the interpolated colour over 255, through the unsigned conversion."
+
+[[function]]
+original = "func_800ED79C"
+rust = "lerp_vertex_alpha"
+traps = "float_to_int"
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 5: the alpha byte (+15) of the destination is the interpolated fourth colour channel truncated to an int. The source is not read; the loop only counts. The state is read as an f32 array: elements 33, 37, 38 and 39 are the fourth channels and the time and duration of the colours."
+
+[[function]]
+original = "func_800ED7F8"
+rust = "rotate_vertices_about_center"
+traps = "float_to_int"
+allow = ["func_800EFA4C", "func_800EF9A8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+inputs = [
+  { name = "param_0", type = "u32", range = [0.0, 0.0] },
+  { name = "src", type = "Vertices6*" },
+  { name = "dst", type = "Vertices6*" },
+  { name = "count", type = "i32", range = [0.0, 6.0], special = [0, 1, 6] },
+  { name = "state", type = "EffectState*" },
+]
+notes = "Mode 4 of the decompilation (called a scale there): the vertices turn about the centre of the bounds (the s16 box at +0x14) by an angle interpolated from the floats at +4 and +8 by the time over the duration (the rotation about the Z axis, func_800EF9A8, in degrees; the Z component is not written)."

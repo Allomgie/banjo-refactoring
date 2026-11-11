@@ -1,0 +1,354 @@
+# Harness specification for bt_render::model::bone_pose (docs/VERIFICATION.md §4).
+#
+# The 18 functions of core2/1EB93C0.c (the bone pose: reset, read and write of
+# one bone, copy, blend of two poses), the part of the mapping's
+# bt_render::model that this file covers. func_800E0018 and func_800E0040 (the
+# fix-up of the self pointer after a defragmentation) are not ported and have
+# no entry (the report lists them). func_801040D0 of core2/1EDD9C0.c, which
+# resets a static pose, is in runtime_identity.toml.
+#
+# The pose. A pose block is { bones: *Bone, count: s32, Bone[count] }, 40
+# bytes per bone (rotation f32[4] at +0, scale f32[3] at +0x10, translation
+# f32[3] at +0x1C). The original's pointer is the block's own address plus 8;
+# the specification cannot give a struct a pointer to itself, so the header is
+# an object of its own (PoseHeader) with a pointer to a second object that
+# holds the bones (PoseBones6, six bones). The functions only follow the
+# pointer, so the state is as valid as a pose of the game, whose pointer is
+# the block's own bones. The count is what the loops run over: PoseHeader has
+# 0 to 6 bones, PoseHeaderFull always 6 (the functions that index a bone read
+# the pointer and the index only, so the count is irrelevant for them, and the
+# adapter builds the Rust pose from every bone of the object). A count of -1
+# is a special value: the original's loop condition is a comparison of
+# addresses, so it runs no iteration, and the port's pose is empty.
+#
+# Ranges (R-7.3): a rotation is a quaternion with components within +-1 (the
+# game's rotations are unit quaternions; the interpolation's thresholds are on
+# the dot product, which this range spreads over all three cases, as in
+# quaternion.toml), a scale within +-4 and a translation within +-1000 (the
+# models' sizes). The special values are the neutral elements and the signs.
+# NaN and infinity are kept out (B-7).
+#
+# The blend takes two source poses whose bones 0 and 1 have equal rotations
+# (bone 1 only in the sign of a zero), so the branch that copies the first
+# pose's rotation is taken for bones 0 and 1 and the interpolation for the
+# others, in one call.
+#
+# Callees (R-7.4). The functions of the TU run for real; `allow` names the
+# quaternion library (core2/1EB2EF0.c), the vector copy and, for the
+# interpolation and the Euler conversion, the trig unit that those call.
+# The sine table and the arcsine index are ROM content (D-18): the oracle test
+# installs them into the port (port_tests::trig::install_tables).
+#
+# The handle table (core1/1E32FE0.c) is not ported (D-20: handles become
+# owned values). The handle variants func_800DFCC0, func_800DFCE8 and
+# func_800DFD10 call it through stubs (func_8001B668 allocates, func_8001B754
+# frees, func_8001B798 turns a handle into the block's address); the
+# specification gives the handles 0 to 3 an object each (I18) and the
+# allocation the handle 1. The adapter makes the same calls around the one
+# Rust function of both variants. The heap's allocator is served by the runner
+# (I11).
+
+module = "bt_render::model::bone_pose"
+tu = "core2/1EB93C0.c"
+# The functions read and write defined pose data and return nothing that
+# depends on a display list: snapshot (R-6.5). The mapping's `command_list`
+# was the automatic suggestion; no function here writes a display list.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+[[layout]]
+name = "PoseHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones6" },
+  { offset = 0x4, type = "i32", name = "count", range = [0.0, 6.0], special = [-1, 0, 1, 6] },
+]
+
+[[layout]]
+name = "PoseHeaderFull"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones6" },
+  { offset = 0x4, type = "i32", name = "count", range = [6.0, 6.0] },
+]
+
+[[layout]]
+name = "PoseHeaderA"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBonesA" },
+  { offset = 0x4, type = "i32", name = "count", range = [6.0, 6.0] },
+]
+
+[[layout]]
+name = "PoseHeaderB"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBonesB" },
+  { offset = 0x4, type = "i32", name = "count", range = [6.0, 6.0] },
+]
+
+# The block func_800DFD10 gets from the handle table: 0x1110 bytes. The
+# original writes the pointer to its bones and the count; the rest it
+# overwrites with the identity.
+[[layout]]
+name = "PoseBlock"
+size = 0x1110
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones" },
+  { offset = 0x4, type = "i32", name = "count" },
+]
+
+
+[[layout]]
+name = "PoseBones6"
+size = 240
+fields = [
+  { offset = 0x0, type = "f32[4]", name = "rotation_0", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[4]", name = "rotation_1", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x50, type = "f32[4]", name = "rotation_2", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x78, type = "f32[4]", name = "rotation_3", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[4]", name = "rotation_4", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[4]", name = "rotation_5", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "PoseBonesA"
+size = 240
+fields = [
+  { offset = 0x0, type = "f32", name = "rotation_0_x", range = [0.5, 0.5] },
+  { offset = 0x4, type = "f32[3]", name = "rotation_0_yzw", range = [0.5, 0.5] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "rotation_1_x", range = [0.0, 0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "rotation_1_yzw", range = [0.5, 0.5] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x50, type = "f32[4]", name = "rotation_2", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x78, type = "f32[4]", name = "rotation_3", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[4]", name = "rotation_4", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[4]", name = "rotation_5", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "PoseBonesB"
+size = 240
+fields = [
+  { offset = 0x0, type = "f32", name = "rotation_0_x", range = [0.5, 0.5] },
+  { offset = 0x4, type = "f32[3]", name = "rotation_0_yzw", range = [0.5, 0.5] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "rotation_1_x", range = [-0.0, -0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "rotation_1_yzw", range = [0.5, 0.5] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x50, type = "f32[4]", name = "rotation_2", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x78, type = "f32[4]", name = "rotation_3", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[4]", name = "rotation_4", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[4]", name = "rotation_5", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0, 0.5, -0.5] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[function]]
+original = "func_800DFAD0"
+rust = "BonePose::reset_to_identity"
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+]
+notes = "Callers: func_800DFC80 and func_800DFD10 (a new pose of 109 bones), func_801040D0 and core2/1E64F00.c (a pose that has just been allocated). The loop runs over the count of the header: 0 to 6 bones here, and the special values -1 and 0, which run no iteration. Every bone is overwritten; the bones past the count keep their random contents, which the whole-image comparison checks."
+
+[[function]]
+original = "func_800DFB40"
+rust = "BonePose::copy_rotation"
+allow = ["func_800D9600"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "out", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+]
+notes = "One caller, overlays/ch/newfreezy.c (a bone's rotation). The index is a bone of the pose; the original does not check it (the port panics outside the pose, category A of the report)."
+
+[[function]]
+original = "func_800DFB7C"
+rust = "BonePose::copy_bone"
+allow = ["func_800D9600", "func_800EE7F8"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "u32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "rotation_out", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+  { name = "scale_out", type = "f32[3]", range = [-4.0, 4.0], special = [0.0] },
+  { name = "translation_out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "One caller, core2/1E875C0.c (the bone matrices, with the bone id of each skeleton joint as the index). The three outputs are separate arrays, as in the caller (locals)."
+
+[[function]]
+original = "func_800DFBE0"
+rust = "BonePose::copy_scale"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "out", type = "f32[3]", range = [-4.0, 4.0], special = [0.0] },
+]
+notes = "One caller, overlays/ch/inflatableboss.c."
+
+[[function]]
+original = "func_800DFC20"
+rust = "BonePose::copy_translation"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "out", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "Callers: core2/1E71B00.c, core2/baanim.c and three overlays (a bone's translation)."
+
+[[function]]
+original = "func_800DFC60"
+rust = "BonePose::free"
+inputs = [
+  { name = "pose", type = "PoseHeader*" },
+]
+notes = "No caller in the game (decomp dd255b2); the heap variant of func_800DFCC0. The pose is freed by reference: the heap's free is compared as a reference to the object. The port drops the pose."
+
+[[function]]
+original = "func_800DFC80"
+rust = "BonePose::identity"
+returns = "ptr"
+notes = "No caller in the game (decomp dd255b2); the heap variant of func_800DFD10. The block is 0x1110 bytes from the served heap (zeroed): the header's pointer (the block's own address plus 8 in the original's memory, which the adapter computes from the heap's layout), the count 0x6D and 109 identity bones. The returned pointer is the new block."
+
+[[function]]
+original = "func_800DFCC0"
+rust = "BonePose::free (handle)"
+stubs = [
+  { callee = "func_8001B754", args = ["i16"] },
+]
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "Handle variant of func_800DFC60: the handle table's free (a stub) is the whole function. The port's free consumes an owned pose; the adapter logs the stub's call and drops one. This verifies the plumbing only."
+
+[[function]]
+original = "func_800DFCE8"
+rust = "(handle lookup)"
+returns = "ptr"
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "PoseBlock*", per_arg = 0, count = 4 } },
+]
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+notes = "Returns the handle table's block for the handle (the function has no `return` in the C; the value is the callee's, which the callers use as the pose). It has no Rust counterpart: the owner of a pose holds it (D-20). The adapter returns the stub's block; this verifies the plumbing only."
+
+[[function]]
+original = "func_800DFD10"
+rust = "BonePose::identity (handle)"
+returns = "i16"
+stubs = [
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 1 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "PoseBlock*", per_arg = 0, count = 4 } },
+]
+notes = "Handle variant of func_800DFC80: a block of 0x1110 bytes of type 1 from the handle table (the stub returns handle 1), the header's pointer, the count 0x6D and 109 identity bones, written into the block the handle names (object 1 of the table). Returns the handle. The adapter makes the two calls of the handle table and builds the block from the Rust pose."
+
+[[function]]
+original = "func_800DFD64"
+rust = "BonePose::blend"
+traps = "float_to_int"
+allow = ["func_800D9600", "func_800D97E8", "func_800D9AD4", "func_800D9888", "func_80013A7C", "func_80013ABC", "func_8001395C"]
+b10 = "Diverges where the interpolation does (func_800D9AD4 in quaternion.toml: t just above the smallest normal float makes the sine's argument subnormal, which the console flushes and the port's sine rejects), and where a product of the blend with a difference of scales or translations is subnormal: the console flushes it to zero, the port keeps the subnormal and the sum with a normal float rounds to the same value except where the first pose's component is zero or subnormal itself. The blend is the animation controller's fraction between two poses, a frame-time fraction between 0 and 1 (core2/1E64F00.c); no decay to 1e-38 is evident. Latent (findings report)."
+inputs = [
+  { name = "dst", type = "PoseHeader*" },
+  { name = "pose_a", type = "PoseHeaderA*" },
+  { name = "pose_b", type = "PoseHeaderB*" },
+  { name = "blend", type = "f32", range = [-0.5, 1.5], special = [0.0, -0.0, 1.0, 0.5, 0.25, 0.75, 10000000000000.0] },
+]
+notes = "One caller, core2/1E64F00.c (the animation controller, the fraction between two sampled poses, 0 to 1). The loop runs over the destination's count (0 to 6, -1 and 0 run nothing); the sources are read at the same indices. Bones 0 and 1 of the sources have equal rotations (bone 1 differs in the sign of a zero), so the copy branch is taken for them and the interpolation for the other bones. A blend of 1e13 puts the sine's angle out of the i32 range of turns in every interpolated bone, where the original stops: the trap is compared, with the bones stored before it."
+
+[[function]]
+original = "func_800DFEA8"
+rust = "BonePose::copy_from"
+allow = ["func_800D9600", "func_800EE7F8"]
+inputs = [
+  { name = "src", type = "PoseHeader*" },
+  { name = "dst", type = "PoseHeaderFull*" },
+]
+notes = "No caller in the game (decomp dd255b2). The loop runs over the source's count (0 to 6, -1 and 0 run nothing); the destination has six bones. `dst` is the original's `s32 *`, the header whose first word is the bones pointer."
+
+[[function]]
+original = "func_800DFF2C"
+rust = "BonePose::set_rotation"
+allow = ["func_800D9600"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "rotation", type = "f32[4]", range = [-1.0, 1.0], special = [0.0] },
+]
+notes = "Callers: seven overlays (a bone's rotation) and func_800DFFDC."
+
+[[function]]
+original = "func_800DFF64"
+rust = "BonePose::set_scale"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "scale", type = "f32[3]", range = [-4.0, 4.0], special = [0.0] },
+]
+notes = "Callers: core2/1E71B00.c, core2/baanim.c and two overlays."
+
+[[function]]
+original = "func_800DFFA0"
+rust = "BonePose::set_translation"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "u32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "translation", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] },
+]
+notes = "Callers: core2/1E71B00.c, core2/baanim.c and two overlays."
+
+[[function]]
+original = "func_800DFFDC"
+rust = "BonePose::set_rotation_from_euler"
+traps = "float_to_int"
+allow = ["func_800D93A0", "func_800137AC", "func_80013818", "func_800D9600"]
+b10 = "As func_800D93A0 in quaternion.toml: an angle just above the smallest normal float halves to a subnormal, which the console flushes and the port's sine rejects. Latent: the angles are bone rotations in degrees from core2/1E71B00.c."
+inputs = [
+  { name = "pose", type = "PoseHeaderFull*" },
+  { name = "index", type = "i32", range = [0.0, 5.0], special = [0, 5] },
+  { name = "angles", type = "f32[3]", range = [-720.0, 720.0], special = [0.0, -0.0, 45.0, -45.0, 90.0, -90.0, 180.0, 360.0, 1546188095488.0, 1546188226560.0, 1546188357632.0] },
+]
+notes = "One caller, core2/1E71B00.c. The Euler angles in degrees become a quaternion (func_800D93A0), which func_800DFF2C stores. The original has no return statement (the value is not used). The last three special values are the trap boundary of the sine's conversion, as in quaternion.toml; the conversion writes nothing before it traps, so the pose stays as it was."

@@ -1,0 +1,53 @@
+# Harness specification for the static identity pose of core2/1EDD9C0.c
+# (docs/VERIFICATION.md §4): func_801040D0, the one function of that TU that the
+# mapping gives to bt_render::model (the others hand out the addresses of static
+# buffers of the actor framework: bt_game::actors::framework). Its Rust function is
+# BonePose::identity (the pose of core2/1EB93C0.c).
+#
+# The function writes the header of the static pose D_80135AB0 ({ the address of
+# D_80135AB8, 0x6D }), resets the 109 bones of the array D_80135AB8 to the identity
+# (func_800DFAD0, of core2/1EB93C0.c, runs for real) and returns the header's address.
+# Both are block state words (I10) of the layouts below, placed at their globals: the
+# header's pointer is an address of the build (a plain word, compared as one) and the
+# bones are 109 * 10 floats. Every word is overwritten, so the random values the case
+# starts from do not matter; the oracle compares them all afterwards. The port's owner holds the
+# pose in a field, so the adapter writes what the original leaves there.
+
+module = "bt_render::model::bone_pose"
+tu = "core2/1EDD9C0.c"
+# The function writes defined global data: snapshot (R-6.5), confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 50
+
+[[state]]
+name = "header"
+global = "D_80135AB0"
+layout = "StaticPoseHeader"
+
+[[state]]
+name = "bones"
+global = "D_80135AB8"
+layout = "StaticPoseBones"
+
+[[layout]]
+name = "StaticPoseHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "u32", name = "bones" },
+  { offset = 0x4, type = "i32", name = "count" },
+]
+
+[[layout]]
+name = "StaticPoseBones"
+size = 4360
+fields = [
+  { offset = 0x0, type = "f32[1090]", name = "bones", range = [-4.0, 4.0], special = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_801040D0"
+rust = "BonePose::identity (static buffer)"
+returns = "u32"
+allow = ["func_800DFAD0"]
+notes = "Returns the address of D_80135AB0. Callers: seven overlays (the pose of an actor that needs an identity pose: clockworkmouse, digger/boss, evilmumbo, factory/robot, spotlight, weldarboss/fireball, fx/dialog)."

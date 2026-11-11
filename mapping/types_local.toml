@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 573, anonymous = 187, canonical = 291, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2187, shared = 208 }
+counts = { alias = 573, anonymous = 187, canonical = 300, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2178, shared = 208 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1026,13 +1026,13 @@ local = [
   { file = "src/core2/1EC4CC0.c", line = 166, name = "S_EC708", kind = "struct", size = 0xC, class = "canonical", of = "CubePropFlags", module = "bt_game::actors::framework", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC4CC0.c", line = 442, name = "MarkerEntry", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::framework", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EC6180.c", line = 8, name = "VertexColor", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EC6180.c", line = 12, name = "ColorState", kind = "struct", size = 0xA0, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EC6180.c", line = 12, name = "ColorState", kind = "struct", size = 0xA0, class = "canonical", of = "MeshFxEffectState", module = "bt_game::world::mesh_fx", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC6180.c", line = 19, name = "VertexECEEC", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EC6180.c", line = 23, name = "StateECEEC", kind = "struct", size = 0x4C, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EC6180.c", line = 23, name = "StateECEEC", kind = "struct", size = 0x4C, class = "canonical", of = "MeshFxEffectState", module = "bt_game::world::mesh_fx", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC6180.c", line = 31, name = "VertexED", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EC6180.c", line = 35, name = "ColorED144", kind = "struct", size = 0xA0, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EC6180.c", line = 39, name = "StateED7F8", kind = "struct", size = 0x4C, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EC6180.c", line = 52, name = "LocalEffect", kind = "struct", size = 0xA0, class = "private", module = "bt_game::world::mesh_fx", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EC6180.c", line = 35, name = "ColorED144", kind = "struct", size = 0xA0, class = "canonical", of = "MeshFxEffectState", module = "bt_game::world::mesh_fx", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EC6180.c", line = 39, name = "StateED7F8", kind = "struct", size = 0x4C, class = "canonical", of = "MeshFxEffectState", module = "bt_game::world::mesh_fx", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EC6180.c", line = 52, name = "LocalEffect", kind = "struct", size = 0xA0, class = "canonical", of = "MeshFxEffectState", module = "bt_game::world::mesh_fx", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC9740.c", line = 6, name = "V_F0130", kind = "struct", size = 0xC, class = "shared", group = "1E80A70.c:T8670", module = "bt_core::math", basis = "same layout in 11 TUs" },
   { file = "src/core2/1ECBCC0.c", line = 12, name = "R_F293C", kind = "struct", size = 0x10, class = "private", module = "bt_core::math", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1ECBCC0.c", line = 16, name = "LightF2984", kind = "struct", size = 0x10, class = "canonical", of = "CameraLookAtLights", module = "bt_core::math", split_tu = true, basis = "types.toml" },
@@ -1094,10 +1094,10 @@ local = [
   { file = "src/core2/1ED8C80.c", line = 469, name = "Struct800FFD10", kind = "struct", size = 0x74, class = "private", module = "bt_game::actors::framework", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1ED9D70.c", line = 9, name = "D_801243A0_t", kind = "struct", size = 0xC, class = "shared", group = "1E80A70.c:T8670", module = "bt_render::model", split_tu = true, basis = "same layout in 11 TUs" },
   { file = "src/core2/1ED9D70.c", line = 19, name = "LocalObject_801007B8", kind = "struct", size = 0x18, class = "private", module = "bt_render::model", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1ED9D70.c", line = 24, name = "LocalInstance", kind = "struct", size = 0xB, class = "private", module = "bt_render::model", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1ED9D70.c", line = 29, name = "LocalCache", kind = "struct", size = 0xC, class = "private", module = "bt_render::model", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1ED9D70.c", line = 35, name = "LocalPools", kind = "struct", size = 0xC, class = "private", module = "bt_render::model", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1ED9D70.c", line = 48, name = "State100B4C", kind = "struct", size = 0x8, class = "private", module = "bt_render::model", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1ED9D70.c", line = 24, name = "LocalInstance", kind = "struct", size = 0xB, class = "canonical", of = "VertexInstance", module = "bt_render::model", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1ED9D70.c", line = 29, name = "LocalCache", kind = "struct", size = 0xC, class = "canonical", of = "VertexVariant", module = "bt_render::model", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1ED9D70.c", line = 35, name = "LocalPools", kind = "struct", size = 0xC, class = "canonical", of = "VertexInstances", module = "bt_render::model", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1ED9D70.c", line = 48, name = "State100B4C", kind = "struct", size = 0x8, class = "canonical", of = "VertexInstances", module = "bt_render::model", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1ED9D70.c", line = 51, name = "LocalObject_80100D24", kind = "struct", size = 0x18, class = "canonical", of = "ModelVertexList", module = "bt_render::model", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1ED9D70.c", line = 56, name = "OSPiInfo", kind = "struct", size = 0x8, class = "private", module = "bt_render::model", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EDA900.c", line = 7, name = "Actor108C", kind = "struct", size = 0x78, class = "private", module = "bt_game::actors::framework", basis = "no evidence that it views a shared type" },

@@ -1,5 +1,9 @@
 //! The model renderer: bone matrices, vertex instances and vertex effects.
 //!
+//! This module has two parts: the **draw** part (the renderer and its
+//! per-draw state) and the **runtime** part (the data of a model while it
+//! is in use).
+//!
 //! # Part "draw": the renderer and its per-draw state
 //!
 //! The functions of five TUs that the mapping gives to this part (decomp
@@ -15,12 +19,67 @@
 //! - [`actor_lighting`]: the actor model lighting setup of `core2/1EE0310.c`.
 //!
 //! Each submodule lists its functions, the globals that became fields and its
-//! equivalence decisions. The other part of this module (the bone matrices,
-//! the poses, the vertex instances and the mesh-group kernels) is ported
-//! separately.
+//! equivalence decisions.
+//!
+//! # Part "runtime": the data of a model in use
+//!
+//! The runtime part keeps the data of a model while it is in use: the bone poses, the
+//! overrides actors lay over them, the bone matrices, the per-actor copies of
+//! the vertices and the cache of packed variants, and the per-vertex kernels
+//! of the mesh effects.
+//!
+//! ## What the runtime part ports
+//!
+//! 84 functions of seven TUs (decomp `dd255b2`), by the mapping's
+//! `bt_render::model` targets; 76 of them are items of the port. Each
+//! submodule lists its originals, its globals that became fields and its
+//! equivalence decisions:
+//!
+//! - [`bone_pose`]: the pose of a skeleton, `core2/1EB93C0.c` (18 functions)
+//!   and the static identity pose of `core2/1EDD9C0.c` (1).
+//! - [`bone_overrides`]: the procedural per-bone overrides, `core2/1EBA250.c`
+//!   (15 functions).
+//! - [`bone_matrices`]: the matrix list of a skinned model, `core2/1E875C0.c`
+//!   (23 functions).
+//! - [`vertex_instances`]: the per-actor vertex copies and the cache of tinted
+//!   packed vertices, `core2/1ED9D70.c` (15 functions).
+//! - [`mesh_kernels`]: the per-vertex kernels of the map mesh animator,
+//!   `core2/1EC6180.c` (9 functions).
+//! - [`vertex_tints`]: the vertex colour tints, `core2/1E8A670.c` (3
+//!   functions).
+//!
+//! ## What is not ported, and what changes shape
+//!
+//! - **The heap and the handle table.** Most of this code keeps its data in
+//!   blocks of the heap or behind the handles of core1's table, which exists
+//!   so that the defragmenting heap can move a block. Both are replaced by
+//!   Rust ownership (D-20): a handle variant of a function does the same to
+//!   the same data as its pointer variant and is the same Rust function; the
+//!   functions that only turn a handle into a block (`func_800DFCE8`,
+//!   `func_800E0A28`, `func_800AE080`) have no counterpart, and the
+//!   functions that fix a self pointer or move a block after a
+//!   defragmentation (`func_800E0018`, `func_800E0040`, `func_800E0A98`,
+//!   `func_800E0AC0`, `func_800AE5F0`, `func_80100E54`) are not ported. The
+//!   oracle verifies the handle variants through stubs of the handle table.
+//! - **Calls into the renderer and the platform** go through small traits the
+//!   functions receive (the animation evaluation
+//!   [`bone_matrices::BoneMatrixEvaluator`], the matrix pool
+//!   [`bone_matrices::MatrixPoolWriter`], the asset cache and the packed vertex
+//!   overlay [`vertex_instances::VertexInstanceEnvironment`], the cache
+//!   write-back and the palette [`vertex_tints::VertexTintEnvironment`]).
+//! - **The matrix stack** the bone matrices use as scratch space is
+//!   [`bt_core::math::matrix_stack::MatrixStack`], passed in.
+//!
+//! The findings are in `reports/porting/bt_render/model_runtime.md`.
 
 pub mod actor_lighting;
 pub mod anim_textures;
+pub mod bone_matrices;
+pub mod bone_overrides;
+pub mod bone_pose;
+pub mod mesh_kernels;
 pub mod points;
 pub mod reflection;
 pub mod settings;
+pub mod vertex_instances;
+pub mod vertex_tints;

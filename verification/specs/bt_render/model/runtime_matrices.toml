@@ -1,0 +1,690 @@
+# Harness specification for bt_render::model::bone_matrices (docs/VERIFICATION.md §4).
+#
+# The 22 ported functions of core2/1E875C0.c (the bone matrix list: allocation,
+# resize, lookup by bone, the matrices from the pose, the copy-out and the
+# copy between two lists). func_800AE5F0 (defragmentation) is replaced by Rust
+# ownership and has no entry. func_800AE080, func_800AE0E8 and func_800AE124
+# (a handle's lookup, and the count by handle) have entries whose adapter arms
+# do the handle table's calls; the other handle variants share the Rust
+# function of their pointer twin.
+#
+# The list. A list block is { count: s32, capacity: s32, overrides: *mut
+# (+8), overrides_handle: s16 (+0xC), base: f32[16] (+0x10), matrices:
+# f32[16] x capacity (+0x50) } (the layouts List1 and List4 have room for one
+# and four matrices and a capacity to match; the port's block has as many
+# matrices as its capacity says, so the specification keeps the capacity equal
+# to the room of the object). The count is the number in use (at most the
+# capacity). Pointer variants get a pointer to the block (and a pointer to a
+# slot that holds it, where the function may reallocate: the original takes a
+# `list **`); the heap's realloc is served by the runner (I11): it copies the
+# old object's bytes into the new block, and the adapter builds the new block
+# the same way (old bytes, then what the function writes). Handle variants get
+# a handle (1 to 3; the original reads through a NULL pointer for 0) and the
+# block is an object of the handle table's stub (MatrixBlock, I18): the table
+# is not ported (D-20), the stubs func_8001B668 (allocate; handle 1),
+# func_8001B710 (reallocate: the same object as func_8001B798 for the handle,
+# they share the name "block", the object has room for six matrices) and
+# func_8001B754 (free) log their calls, and func_8001B798 turns a handle into
+# the block. The handle block's capacity is 4 and its count 0 to 4.
+#
+# Skeletons. A skeleton is { scale: f32, count: s16, pad, joints }, 16 bytes
+# per joint: a position (f32[3]), the joint's bone id (s16) and its parent
+# (s16). The objects hold six joints. Skeleton4 has a count of 4 (the usual
+# size of the lists here; the specials are other counts) and SkeletonN a count
+# of 0 to 6, SkeletonPose bone ids of 0 to 5 (the pose has six bones) and
+# parents of -1 to 3 (a root, a bone before this one or a bone that comes
+# later: the original reads the stored matrix of the parent either way).
+# Bone ids of the lookups are 0 to 3 so that most calls find a joint.
+#
+# The pose (func_800AE290, func_800AE40C, func_800AE160, func_800AE1E8) is the
+# pose of core2/1EB93C0.c: a header with a pointer to six bones. The bones
+# are mostly identity rotations (x, y, z at 0 and w at 1, with the specials
+# giving a rotation) so that the branch that skips the rotation is taken in
+# about half of the bones. No quaternion is zero.
+#
+# The matrix stack. The functions use the game's matrix stack (core1/mlmtx.c)
+# as scratch space: the stack and its pointer are state words, as in
+# bt_core/math/matrix_stack.toml (the pointer on the matrix at index 1 to
+# 29). The adapter uses the matrix-stack adapter's load and store.
+#
+# The override list (func_800ADF5C, func_800AE6BC, func_800AE6FC, func_800AE1E8,
+# func_800ADFE0) is opaque here: a pointer field refers to an object of 32
+# random bytes (OverrideList) or is NULL; the port's list owns a placeholder
+# list for it. The renderer's callees are stubs: func_800AE820 (the animation
+# evaluation, assembly of core2/1E88110) and func_80116684 (the conversion of
+# the matrices to fixed point, assembly); both log all their arguments and
+# write nothing.
+#
+# Callees (R-7.4). The functions of the TU run for real; `allow` names the
+# functions of other TUs: the matrix stack (core1/mlmtx.c: mlMtxGet, mlMtxSet;
+# core1/mtx_asm.s: func_80019CD4 resets the stack to the identity,
+# func_80019BB8 multiplies a 3x3 matrix on, mlMtxScale_xyz), the pose
+# (func_800DFB7C of core2/1EB93C0.c, which calls the quaternion and vector
+# copies), the quaternion tests and the matrix copy and transform of
+# core2/1ECBCC0.c. The heap's allocator is served by the runner.
+#
+# Ranges (R-7.3): matrices have elements within +-1000 with 0, -0, 1 and -1 as
+# special values; scales and positions are in the ranges of the models; no
+# NaN or infinity (B-7). A skeleton's negative bone count is not reachable and
+# not tried (the port rejects it).
+
+module = "bt_render::model::bone_matrices"
+tu = "core2/1E875C0.c"
+# The functions read and write defined list data and the matrix stack; none
+# writes a display list: snapshot (R-6.5). The mapping's `command_list` was the
+# automatic suggestion; func_800AE598 only hands matrices to the pool's
+# conversion routine, which is a stub here.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# D_8007B4F0: the stack of 31 matrices, placed at its global.
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+# s_mtx_stack: the pointer to the top matrix.
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[layout]]
+name = "Matrix4F"
+size = 64
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "List1"
+size = 0x90
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [1.0, 1.0], special = [0] },
+  { offset = 0x4, type = "i32", name = "capacity", range = [1.0, 1.0] },
+  { offset = 0x8, type = "ptr", name = "overrides" },
+  { offset = 0xC, type = "i16", name = "overrides_handle", range = [0.0, 0.0] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32[16]", name = "matrices", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "List4"
+size = 0x150
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [4.0, 4.0], special = [0, 1, 2, 3] },
+  { offset = 0x4, type = "i32", name = "capacity", range = [4.0, 4.0] },
+  { offset = 0x8, type = "ptr", name = "overrides" },
+  { offset = 0xC, type = "i16", name = "overrides_handle", range = [0.0, 0.0] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32[64]", name = "matrices", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "List1Owned"
+size = 0x90
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [1.0, 1.0], special = [0] },
+  { offset = 0x4, type = "i32", name = "capacity", range = [1.0, 1.0] },
+  { offset = 0x8, type = "ptr", name = "overrides", points_to = "OverrideList" },
+  { offset = 0xC, type = "i16", name = "overrides_handle", range = [0.0, 0.0] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32[16]", name = "matrices", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "List4Owned"
+size = 0x150
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [4.0, 4.0], special = [0, 1, 2, 3] },
+  { offset = 0x4, type = "i32", name = "capacity", range = [4.0, 4.0] },
+  { offset = 0x8, type = "ptr", name = "overrides", points_to = "OverrideList" },
+  { offset = 0xC, type = "i16", name = "overrides_handle", range = [0.0, 0.0] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32[64]", name = "matrices", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "MatrixBlock"
+size = 0x1d0
+fields = [
+  { offset = 0x0, type = "i32", name = "count", range = [0.0, 4.0], special = [0, 4] },
+  { offset = 0x4, type = "i32", name = "capacity", range = [4.0, 4.0] },
+  { offset = 0x8, type = "ptr", name = "overrides" },
+  { offset = 0xC, type = "i16", name = "overrides_handle", range = [0.0, 0.0], special = [1, 2, 3] },
+  { offset = 0x10, type = "f32[16]", name = "base", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32[96]", name = "matrices", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+[[layout]]
+name = "OverrideList"
+size = 32
+fields = []
+
+[[layout]]
+name = "Slot1"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "list", points_to = "List1" },
+]
+
+[[layout]]
+name = "Slot4"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "list", points_to = "List4" },
+]
+
+[[layout]]
+name = "Skeleton4"
+size = 104
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [1.0, 1.0], special = [0.5] },
+  { offset = 0x4, type = "i16", name = "count", range = [4.0, 4.0], special = [0, 1, 2, 3] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_id_0", range = [0.0, 3.0] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, 3.0] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_id_1", range = [0.0, 3.0] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [-1.0, 3.0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_id_2", range = [0.0, 3.0] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [-1.0, 3.0] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_id_3", range = [0.0, 3.0] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [-1.0, 3.0] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_id_4", range = [0.0, 3.0] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [-1.0, 3.0] },
+  { offset = 0x58, type = "f32[3]", name = "position_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x64, type = "i16", name = "bone_id_5", range = [0.0, 3.0] },
+  { offset = 0x66, type = "i16", name = "parent_5", range = [-1.0, 3.0] },
+]
+
+[[layout]]
+name = "SkeletonN"
+size = 104
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [1.0, 1.0], special = [0.5] },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 6.0], special = [0, 1, 4, 5, 6] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_id_0", range = [0.0, 3.0] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, 3.0] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_id_1", range = [0.0, 3.0] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [-1.0, 3.0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_id_2", range = [0.0, 3.0] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [-1.0, 3.0] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_id_3", range = [0.0, 3.0] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [-1.0, 3.0] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_id_4", range = [0.0, 3.0] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [-1.0, 3.0] },
+  { offset = 0x58, type = "f32[3]", name = "position_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x64, type = "i16", name = "bone_id_5", range = [0.0, 3.0] },
+  { offset = 0x66, type = "i16", name = "parent_5", range = [-1.0, 3.0] },
+]
+
+[[layout]]
+name = "SkeletonPose"
+size = 104
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [1.0, 1.0], special = [0.5] },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 6.0], special = [0, 1, 4, 5, 6] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_id_0", range = [0.0, 5.0] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, 3.0] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_id_1", range = [0.0, 5.0] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [-1.0, 3.0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_id_2", range = [0.0, 5.0] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [-1.0, 3.0] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_id_3", range = [0.0, 5.0] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [-1.0, 3.0] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_id_4", range = [0.0, 5.0] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [-1.0, 3.0] },
+  { offset = 0x58, type = "f32[3]", name = "position_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x64, type = "i16", name = "bone_id_5", range = [0.0, 5.0] },
+  { offset = 0x66, type = "i16", name = "parent_5", range = [-1.0, 3.0] },
+]
+
+[[layout]]
+name = "SkeletonDst"
+size = 104
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [1.0, 1.0], special = [0.5] },
+  { offset = 0x4, type = "i16", name = "count", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x8, type = "f32[3]", name = "position_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "bone_id_0", range = [0.0, 3.0] },
+  { offset = 0x16, type = "i16", name = "parent_0", range = [-1.0, 3.0] },
+  { offset = 0x18, type = "f32[3]", name = "position_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "bone_id_1", range = [0.0, 3.0] },
+  { offset = 0x26, type = "i16", name = "parent_1", range = [-1.0, 3.0] },
+  { offset = 0x28, type = "f32[3]", name = "position_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "bone_id_2", range = [0.0, 3.0] },
+  { offset = 0x36, type = "i16", name = "parent_2", range = [-1.0, 3.0] },
+  { offset = 0x38, type = "f32[3]", name = "position_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "bone_id_3", range = [0.0, 3.0] },
+  { offset = 0x46, type = "i16", name = "parent_3", range = [-1.0, 3.0] },
+  { offset = 0x48, type = "f32[3]", name = "position_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "bone_id_4", range = [0.0, 3.0] },
+  { offset = 0x56, type = "i16", name = "parent_4", range = [-1.0, 3.0] },
+  { offset = 0x58, type = "f32[3]", name = "position_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x64, type = "i16", name = "bone_id_5", range = [0.0, 3.0] },
+  { offset = 0x66, type = "i16", name = "parent_5", range = [-1.0, 3.0] },
+]
+
+[[layout]]
+name = "PoseBones"
+size = 240
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "rotation_0_xyz", range = [0.0, 0.0], special = [0.5, -0.5, 0.3] },
+  { offset = 0xc, type = "f32", name = "rotation_0_w", range = [1.0, 1.0], special = [0.5, -0.5, 0.8] },
+  { offset = 0x10, type = "f32[3]", name = "scale_0", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c, type = "f32[3]", name = "translation_0", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "rotation_1_xyz", range = [0.0, 0.0], special = [0.5, -0.5, 0.3] },
+  { offset = 0x34, type = "f32", name = "rotation_1_w", range = [1.0, 1.0], special = [0.5, -0.5, 0.8] },
+  { offset = 0x38, type = "f32[3]", name = "scale_1", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x44, type = "f32[3]", name = "translation_1", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x50, type = "f32[3]", name = "rotation_2_xyz", range = [0.0, 0.0], special = [0.5, -0.5, 0.3] },
+  { offset = 0x5c, type = "f32", name = "rotation_2_w", range = [1.0, 1.0], special = [0.5, -0.5, 0.8] },
+  { offset = 0x60, type = "f32[3]", name = "scale_2", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x6c, type = "f32[3]", name = "translation_2", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0x78, type = "f32[3]", name = "rotation_3_xyz", range = [0.0, 0.0], special = [0.5, -0.5, 0.3] },
+  { offset = 0x84, type = "f32", name = "rotation_3_w", range = [1.0, 1.0], special = [0.5, -0.5, 0.8] },
+  { offset = 0x88, type = "f32[3]", name = "scale_3", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x94, type = "f32[3]", name = "translation_3", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xa0, type = "f32[3]", name = "rotation_4_xyz", range = [0.0, 0.0], special = [0.5, -0.5, 0.3] },
+  { offset = 0xac, type = "f32", name = "rotation_4_w", range = [1.0, 1.0], special = [0.5, -0.5, 0.8] },
+  { offset = 0xb0, type = "f32[3]", name = "scale_4", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xbc, type = "f32[3]", name = "translation_4", range = [-1000.0, 1000.0], special = [0.0] },
+  { offset = 0xc8, type = "f32[3]", name = "rotation_5_xyz", range = [0.0, 0.0], special = [0.5, -0.5, 0.3] },
+  { offset = 0xd4, type = "f32", name = "rotation_5_w", range = [1.0, 1.0], special = [0.5, -0.5, 0.8] },
+  { offset = 0xd8, type = "f32[3]", name = "scale_5", range = [-4.0, 4.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xe4, type = "f32[3]", name = "translation_5", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "PoseHeader"
+size = 8
+fields = [
+  { offset = 0x0, type = "ptr", name = "bones", points_to = "PoseBones" },
+  { offset = 0x4, type = "i32", name = "count", range = [6.0, 6.0] },
+]
+
+# ---- resize ----
+
+[[function]]
+original = "func_800ADCD0"
+rust = "BoneMatrixList::resize_to_skeleton"
+allow = ["func_80019CD4", "mlMtxGet"]
+inputs = [
+  { name = "list_ptr", type = "Slot1*" },
+  { name = "skeleton", type = "SkeletonN*" },
+]
+notes = "One caller, core2/1EB5E70.c, and func_800AE708. The list has room for one matrix; the skeleton has 0 to 6 joints, so the block is reallocated (to count * 64 + 0x50 bytes, the old bytes copied: the served heap) for a count above 1 and the slot's pointer is replaced. Every matrix in use becomes the identity through the matrix stack, which is left reset."
+
+[[function]]
+original = "func_800ADCD0"
+rust = "BoneMatrixList::resize_to_skeleton (room for four)"
+allow = ["func_80019CD4", "mlMtxGet"]
+inputs = [
+  { name = "list_ptr", type = "Slot4*" },
+  { name = "skeleton", type = "SkeletonN*" },
+]
+notes = "As above with room for four matrices: the block is reallocated for a count of 5 or 6 only."
+
+[[function]]
+original = "func_800ADD80"
+rust = "BoneMatrixList::resize_to_skeleton (handle)"
+allow = ["func_80019CD4", "mlMtxGet"]
+inputs = [
+  { name = "handle", type = "i16", range = [1.0, 3.0], special = [1, 2, 3] },
+  { name = "skeleton", type = "SkeletonN*" },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "Handle variant of func_800ADCD0 (callers: core2/1E6B900.c, core2/1EDAEA0.c and two overlays). The block of the handle is an object of the handle table's stub; the reallocation (func_8001B710, for a count of 5 or 6 against the capacity 4) returns the same object, which has room for six matrices. The identity fill writes every matrix in use."
+
+# ---- by bone ----
+
+[[function]]
+original = "func_800ADE2C"
+rust = "BoneMatrixList::matrix"
+returns = "ptr"
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "bone", type = "i32", range = [-1.0, 3.0], special = [-1, 0, 3] },
+]
+notes = "The address of the base matrix for bone -1 (list + 0x10), else of the matrix of the bone (list + 0x50 + 0x40 * bone); the original does address arithmetic on the integer and does not check the index. The result is compared as a reference into the list's object. Callers: core2/1E8A670.c, core2/1EB5E70.c and three overlays; the index is a bone of the block, here 0 to 3 of its four."
+
+[[function]]
+original = "func_800ADE50"
+rust = "BoneMatrixList::find_bone_matrix"
+returns = "ptr"
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "skeleton", type = "Skeleton4*" },
+  { name = "bone_id", type = "i32", range = [0.0, 3.0], special = [0, 3, -1, 5] },
+]
+notes = "The matrix of the first joint with the bone id, or 0 if the skeleton's count differs from the list's (both are 4 in most cases and the specials make them differ) or no joint has the id. Callers: three overlays (ch/exploder, newfreezy, skeletonexplode) and func_800AE708."
+
+[[function]]
+original = "func_800ADEC4"
+rust = "BoneMatrixList::set_matrices_of_bone"
+allow = ["func_800F293C"]
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "skeleton", type = "Skeleton4*" },
+  { name = "bone_id", type = "i32", range = [0.0, 3.0], special = [0, 3, -1, 5] },
+  { name = "param_3", type = "f32[16]", range = [-1000.0, 1000.0], special = [0.0, 1.0, -1.0] },
+]
+notes = "Copies the matrix param_3 over the matrix of every joint with the bone id, if the counts agree. The skeleton's bytes are read as the K&R u8 pointer the original declares. Callers: overlays ch/exploder and ch/skeletonexplode."
+
+# ---- free, new, count ----
+
+[[function]]
+original = "func_800ADF5C"
+rust = "BoneMatrixList::free"
+allow = ["func_800E0A50"]
+inputs = [
+  { name = "list", type = "List4*" },
+]
+notes = "Frees the block's override list, if it has one, and then the block. This entry has no override list (the pointer at +8 is NULL): one heap free. One caller, core2/1EB5E70.c."
+
+[[function]]
+original = "func_800ADF5C"
+rust = "BoneMatrixList::free (override list)"
+allow = ["func_800E0A50"]
+inputs = [
+  { name = "list", type = "List4Owned*" },
+]
+notes = "With an override list: two heap frees, the override list's first (func_800E0A50), then the block."
+
+[[function]]
+original = "func_800ADF98"
+rust = "BoneMatrixList::new"
+returns = "ptr"
+allow = ["func_80019CD4", "mlMtxGet"]
+notes = "An empty list of 0x50 bytes from the served heap (zeroed): count, capacity and the override pointer 0 and the handle 0, and the matrix stack's top, after a reset to the identity, as the base. One caller, core2/1EB5E70.c."
+
+[[function]]
+original = "func_800ADFE0"
+rust = "BoneMatrixList::free (handle)"
+allow = ["func_800E0A70"]
+inputs = [
+  { name = "handle", type = "i16", range = [1.0, 3.0], special = [1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+  { callee = "func_8001B754", args = ["i16"] },
+]
+notes = "Handle variant of func_800ADF5C: the block of the handle is looked up, the override list's handle (+0xC, 0 or 1 to 3) is freed through func_800E0A70 if it is set, then the block's handle is freed. The adapter makes the table's calls in that order around the port's free."
+
+[[function]]
+original = "func_800AE020"
+rust = "BoneMatrixList::new (handle)"
+returns = "i16"
+allow = ["func_80019CD4", "mlMtxGet"]
+stubs = [
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 1 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "Handle variant of func_800ADF98: a block of 0x50 bytes of type 0 from the handle table (the stub returns the handle 1), the block looked up (func_800AE080), the count, the capacity, the override pointer and the override handle cleared and the identity as the base matrix. Returns the handle. Callers: core2/1E6B900.c, core2/1EDCA30.c, core2/1EE73D0.c and four overlays."
+
+[[function]]
+original = "func_800AE080"
+rust = "(handle lookup)"
+returns = "ptr"
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "NULL for the handle 0, else the handle table's block for it (the stub). It has no Rust counterpart: the owner of a list holds it (D-20). The adapter returns the stub's block; this verifies the plumbing only."
+
+[[function]]
+original = "func_800AE0B8"
+rust = "BoneMatrixList::count_or (1)"
+returns = "i32"
+inputs = [
+  { name = "list", type = "List4*" },
+]
+notes = "K&R: the count of a list, 1 for NULL; the argument is `s32 *`, the first word of the block. Callers: core2/1E8A670.c (the hitboxes, through the model's list) and func_800AE708."
+
+[[function]]
+original = "func_800AE0B8"
+rust = "BoneMatrixList::count_or (1)"
+returns = "i32"
+inputs = [
+  { name = "list", type = "u32", range = [0.0, 0.0] },
+]
+notes = "The NULL list: the result is 1."
+
+[[function]]
+original = "func_800AE0D0"
+rust = "BoneMatrixList::count_or (0)"
+returns = "i32"
+inputs = [
+  { name = "list", type = "List4*" },
+]
+notes = "The count of a list, 0 for NULL. One caller, overlays/su/baddie/skeleton.c."
+
+[[function]]
+original = "func_800AE0D0"
+rust = "BoneMatrixList::count_or (0)"
+returns = "i32"
+inputs = [
+  { name = "list", type = "u32", range = [0.0, 0.0] },
+]
+notes = "The NULL list: the result is 0."
+
+[[function]]
+original = "func_800AE0E8"
+rust = "BoneMatrixList::count_or (1) (handle)"
+returns = "i32"
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "The count of the list behind a handle, 1 for the handle 0 (no table call then). The handle table's block is looked up through func_800AE080."
+
+[[function]]
+original = "func_800AE124"
+rust = "BoneMatrixList::count_or (0) (handle)"
+returns = "i32"
+inputs = [
+  { name = "handle", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "As func_800AE0E8 with 0 for the handle 0. Callers: overlays ch/exploder and ch/skeletonexplode."
+
+# ---- from the pose ----
+
+[[function]]
+original = "func_800AE160"
+rust = "BoneMatrixList::update_from_pose"
+stubs = [
+  { callee = "func_800AE820", args = ["ptr", "ptr", "ptr", "ptr"] },
+]
+inputs = [
+  { name = "list_ptr", type = "Slot1*" },
+  { name = "skeleton", type = "SkeletonN*" },
+  { name = "param_2", type = "PoseHeader*" },
+]
+notes = "Grows the block if the capacity (1) is below the skeleton's count (0 to 6; the old bytes are copied by the served heap), sets the count and calls the animation evaluation (func_800AE820, a stub: pose, skeleton, the block's matrices, the override pointer). The matrices keep their old values (the stub writes nothing). Callers: core2/1EB5E70.c and core2/1EDB4D0.c."
+
+[[function]]
+original = "func_800AE160"
+rust = "BoneMatrixList::update_from_pose (room for four)"
+stubs = [
+  { callee = "func_800AE820", args = ["ptr", "ptr", "ptr", "ptr"] },
+]
+inputs = [
+  { name = "list_ptr", type = "Slot4*" },
+  { name = "skeleton", type = "SkeletonN*" },
+  { name = "param_2", type = "PoseHeader*" },
+]
+notes = "As above with room for four matrices."
+
+[[function]]
+original = "func_800AE1E8"
+rust = "BoneMatrixList::update_from_pose (handle)"
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+  { callee = "func_800AE820", args = ["ptr", "ptr", "ptr", "ptr"] },
+]
+allow = ["func_800E0A28"]
+inputs = [
+  { name = "handle", type = "i16", range = [1.0, 3.0], special = [1, 2, 3] },
+  { name = "skeleton", type = "SkeletonN*" },
+  { name = "param_2", type = "PoseHeader*" },
+]
+notes = "Handle variant of func_800AE160 (callers: core2/1E64F00.c and three overlays). The block's override handle (+0xC) goes to the evaluation as the pointer func_800E0A28 returns for it (a second lookup through the stub), or 0. The capacity is 4: the block is reallocated (the stub hands out the same object) for a count of 5 or 6. The matrices past the old capacity are not written (the evaluation is a stub)."
+
+[[function]]
+original = "func_800AE290"
+rust = "BoneMatrixList::build_from_pose"
+allow = ["func_800DFB7C", "func_800D9600", "func_800EE7F8", "func_800D9C4C", "func_800D9CE8", "func_80019CD4", "mlMtxSet", "mlMtxGet", "func_80019BB8"]
+inputs = [
+  { name = "handle", type = "i16", range = [1.0, 3.0], special = [1, 2, 3] },
+  { name = "skeleton", type = "SkeletonPose*" },
+  { name = "param_2", type = "PoseHeader*" },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "K&R, no caller in the decompiled code (core2/1EB5E70.c and the overlays call func_800AE40C). Builds each bone's matrix on the matrix stack: the parent's matrix (the previous bone's, still on the stack, if the parent is the previous bone; otherwise set from the stored matrix of the parent, or the identity for a root) and the rotation of the bone's pose (not for the identity quaternion), copied into the bone's matrix. The translation and the scale are not applied. The count is 0 to 6 against the capacity 4 (a reallocation through the stub for 5 and 6); the block has room for six."
+
+[[function]]
+original = "func_800AE40C"
+rust = "BoneMatrixList::build_from_pose_scaled"
+allow = ["func_800DFB7C", "func_800D9600", "func_800EE7F8", "func_800D9C4C", "func_800D9CE8", "func_80019CD4", "mlMtxSet", "mlMtxGet", "func_80019BB8", "mlMtxScale_xyz"]
+inputs = [
+  { name = "handle", type = "i16", range = [1.0, 3.0], special = [1, 2, 3] },
+  { name = "skeleton", type = "SkeletonPose*" },
+  { name = "param_2", type = "PoseHeader*" },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "As func_800AE290 with the pose's scale multiplied on (mlMtxScale_xyz) after the rotation. Callers: core2/1EB5E70.c and four overlays."
+
+# ---- copy out, positions, override list ----
+
+[[function]]
+original = "func_800AE598"
+rust = "BoneMatrixList::copy_to_matrix_pool"
+stubs = [
+  { callee = "func_80116684", args = ["ptr", "ptr", "i32", "ptr"] },
+]
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "dst_cursor", type = "cursor", size = 0x400 },
+]
+notes = "Hands the base matrix and the bone matrices (count + 1 of them, from list + 0x10) to the pool's conversion routine (func_80116684, an assembly routine of the renderer: a stub that logs its four arguments and writes nothing; the last is the list again, a leftover of the K&R call) and moves the pool's cursor by one matrix (64 bytes) each. The buffer holds 16 matrices. The adapter checks that the port hands over the same matrices as the block holds (the stub's log has the pointer and the number only). Callers: core2/1E6B900.c, core2/1EB5E70.c and core2/1EE73D0.c."
+
+[[function]]
+original = "func_800AE630"
+rust = "BoneMatrixList::bone_position"
+returns = "i32"
+allow = ["func_800F23D0", "func_800EE7F8"]
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "skeleton", type = "Skeleton4*" },
+  { name = "bone_id", type = "i32", range = [0.0, 3.0], special = [0, 3, -1, 5] },
+  { name = "param_3", type = "f32[3]", range = [-100.0, 100.0], special = [0.0] },
+]
+notes = "Transforms the position of the first joint with the bone id by its bone matrix into the output and returns 1; 0 (the output untouched) if the counts differ or no joint has the id. Callers: six overlays (the position of a bone in the model's space). The output is compared whether or not it was written."
+
+[[function]]
+original = "func_800AE6BC"
+rust = "BoneMatrixList::bone_overrides"
+returns = "ptr"
+inputs = [
+  { name = "list", type = "List4*" },
+]
+notes = "The block's override list: the pointer at +8 (NULL in this entry; the handle at +0xC is 0). Callers: core2/1E6B900.c, core2/1EDB4D0.c and two overlays."
+
+[[function]]
+original = "func_800AE6BC"
+rust = "BoneMatrixList::bone_overrides"
+returns = "ptr"
+inputs = [
+  { name = "list", type = "List4Owned*" },
+]
+notes = "With the pointer at +8 set: the result is that pointer (a reference to the override object)."
+
+[[function]]
+original = "func_800AE6BC"
+rust = "BoneMatrixList::bone_overrides (handle)"
+returns = "ptr"
+allow = ["func_800E0A28"]
+inputs = [
+  { name = "list", type = "MatrixBlock*" },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "MatrixBlock*", per_arg = 0, count = 4, name = "block" } },
+]
+notes = "With the override handle (+0xC) set (1 to 3 in a quarter of the cases) the result is the handle table's block for it (func_800E0A28, the stub); with the handle 0 the pointer at +8, which is NULL here."
+
+[[function]]
+original = "func_800AE6FC"
+rust = "BoneMatrixList::set_bone_overrides"
+inputs = [
+  { name = "param_0", type = "List4*" },
+  { name = "param_1", type = "i16", range = [0.0, 3.0], special = [0, 1, 2, 3, -1, 32767] },
+]
+notes = "K&R: stores the override list's handle at +0xC. In the port the list owns the override list, so the adapter gives it a placeholder list for a nonzero handle (None for 0) and writes the handle the original writes; the oracle verifies that nothing else of the block changes. Callers: none in the decompiled code (core2/1E6B900.c reads the handle)."
+
+# ---- copy between lists ----
+
+[[function]]
+original = "func_800AE708"
+rust = "BoneMatrixList::copy_matrices_by_bone_id"
+returns = "i32"
+allow = ["func_80019CD4", "mlMtxGet", "func_800F293C"]
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "param_1", type = "Skeleton4*" },
+  { name = "param_2", type = "Slot1*" },
+  { name = "param_3", type = "SkeletonDst*" },
+]
+notes = "One caller, core2/1E7F6A0.c (a model that copies its matrices from the base model's, by bone id). Fails (0, nothing changed) if the source list has no matrices (func_800AE0B8: the count; K&R, the call has no argument and reads the list from $a0), if the source skeleton has fewer bones than the destination skeleton or another scale; otherwise it resizes the destination list (func_800ADCD0: the block with room for one matrix is reallocated for two or more bones) and copies the matrix of each destination joint's bone id from the source, failing (0, the destination partly filled) at the first bone the source lacks. The destination has 0 to 4 joints with ids 0 to 3."
+
+[[function]]
+original = "func_800AE708"
+rust = "BoneMatrixList::copy_matrices_by_bone_id (room for four)"
+returns = "i32"
+allow = ["func_80019CD4", "mlMtxGet", "func_800F293C"]
+inputs = [
+  { name = "list", type = "List4*" },
+  { name = "param_1", type = "Skeleton4*" },
+  { name = "param_2", type = "Slot4*" },
+  { name = "param_3", type = "SkeletonDst*" },
+]
+notes = "As above with a destination list of room for four matrices (no reallocation: at most four joints)."

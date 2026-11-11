@@ -2881,21 +2881,20 @@ summary = "Bone matrix list for skinned models (BK animMtxList): a heap block wi
 confidence = "high"
 evidence = "func_800ADE2C returns base+0x10 for bone -1 and base+0x50+bone*0x40 otherwise, the BK animMtxList_get layout. Realloc size is count*64+0x50. func_800AE290/AE40C walk 0x10-byte skeleton bone entries (s16 id at +0xC, s16 parent at +0xE), call func_800DFB7C (pose for bone), func_800D9C4C/func_800D9CE8 (quaternion identity test / quat-to-3x3), and mlMtxSet(parent)/mlMtxGet. The +8 field is freed by func_800E0A50 and defragged by func_800E0A98 (core2/1EBA250.c), like BK's boneTransformList. Handle variants go through func_8001B668/B710/B754/B798 (core1/1E32FE0.c handle table, 250 slots). Callers include the model renderer 1E6B900.c and 1EB5E70.c; 1E8A670.c uses func_800ADE2C for bone-attached hitboxes."
 merge_with = ["core2/1EBA250.c"]
-rust_notes = "Replace with struct AnimMtxList { base: Mat4, bones: Vec<Mat4>, bone_xforms: Option<BoneTransformList> }. The handle-table variants (s16 ids into core1 table) become plain ownership. The global mlmtx matrix stack is used implicitly (func_80019CD4 = identity, mlMtxGet/mlMtxSet); pass matrices explicitly. func_800AE598 calls undecompiled func_80116684 (probably float->fixed Mtx conversion); that step belongs to the gfx backend."
-open_questions = "Exact semantics of func_800ADEC4/func_800AE630 (apply a per-bone override via func_800F293C/func_800F23D0) and of the field at +0xC (handle of the bone-transform list vs. flags) are not confirmed."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "Ported as bt_render::model::bone_matrices: BoneMatrixList { base, matrices (the block: capacity), count, overrides: Option<BoneOverrideList> }, the matrix stack passed in (bt_core::math::matrix_stack::MatrixStack). 22 items for 23 functions: heap and handle variants are one item each; func_800AE080 (handle lookup, NULL for 0) has no counterpart; func_800AE5F0 is none::replaced_by_std. Calls into the renderer are two traits: BoneMatrixEvaluator (func_800AE820, the animation evaluation of core2/1E88110) and MatrixPoolWriter (func_80116684, the fixed-point conversion). func_800ADE2C returns the base matrix for bone -1. Verified against the original in the runner (runtime_matrices.toml); handle variants through stubs of core1's handle table."
+open_questions = "func_800AE708 calls func_800AE0B8() without an argument (K&R; $a0 still holds the list: D). A negative bone count of a skeleton is not reachable and the port rejects it (A). The matrices passed to func_80116684 are compared in the adapter, not in the stub log (which holds the pointer and the count)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model"
-functions = ["func_800ADCD0", "func_800ADD80", "func_800ADE2C", "func_800ADE50", "func_800ADEC4", "func_800ADF5C", "func_800ADF98", "func_800ADFE0", "func_800AE020", "func_800AE080", "func_800AE0B8", "func_800AE0D0", "func_800AE0E8", "func_800AE124", "func_800AE160", "func_800AE1E8", "func_800AE290", "func_800AE40C", "func_800AE598", "func_800AE630", "func_800AE6BC", "func_800AE6FC", "func_800AE708"]
+functions = ["func_800ADCD0", "func_800ADD80", "func_800ADE2C", "func_800ADE50", "func_800ADEC4", "func_800ADF5C", "func_800ADF98", "func_800ADFE0", "func_800AE020", "func_800AE0B8", "func_800AE0D0", "func_800AE0E8", "func_800AE124", "func_800AE160", "func_800AE1E8", "func_800AE290", "func_800AE40C", "func_800AE598", "func_800AE630", "func_800AE6BC", "func_800AE6FC", "func_800AE708"]
 what = "alloc/free (pointer and handle variants), resize to bone count, compute bone matrices from skeleton + pose (with/without scale), get matrix by bone index (-1 = base), find by bone id, copy-out for display list"
 
 [[tu.target]]
 module = "none::replaced_by_std"
-functions = ["func_800AE5F0"]
-what = "heap defrag of the list and its bone-transform list"
+functions = ["func_800AE5F0", "func_800AE080"]
+what = "heap defrag of the list and its bone-transform list; handle of a bone matrix list to its block: no counterpart, the owner holds the data (D-20)"
 
 [[tu]]
 path = "core2/1E88E90.c"
@@ -2959,11 +2958,10 @@ summary = "Two unrelated model-data units. (1) Model hitbox volumes (BK model un
 confidence = "medium"
 evidence = "Hitbox tests: per-entry hit id (u8, minus one) masked by a caller bitmask, bone index used via func_800ADE2C (anim matrix list) and func_80019AA0 into D_80127EA0; result normal forced to (0,1,0); last sphere index stored in D_80127EE0. Vertex list: func_800B2190 returns +0x18 (used by 1E83B90.c collision as the vertex array), count = u16 at +0x16 >> 1, clone size = count*16+0x18, colors at vertex+0xC modified then osWritebackDCache. Callers: model renderer 1E6B900.c, 1EDCA30.c, overlays/db/vtxnormal.c (func_800B2344)."
 merge_with = ["core2/1E8BFE0.c"]
-rust_notes = "Hitbox volumes: parse into enum Hitbox { Box, Cylinder, Sphere } with optional bone; tests take an explicit Mat4 instead of using the mlmtx stack (func_80019CD4/mlMtxPop) and the D_80127EA0/D_80127EE0 globals. Vertex lists: ported 2026-11-09 (w1) as bt_assets::model::VertexList, parsed from the bytes of the list (header and Vec<Vertex>); the clone func_800B2400 is VertexList::clone / to_bytes (the side argument of heap_alloc_sided is dropped, D-20), the free func_800B23E0 is Drop. func_800B2354 returns a float in $f0 (the C declares an unsigned short); func_800B2248 is done in integers (exact). The tint functions are bt_render::model. Report reports/porting/bt_assets/model.md."
-open_questions = "No decompiled caller of the hitbox functions in this checkout (likely undecompiled actor overlays); which model header offset (+0x14 via func_800B2824 or +0x20 via func_800B284C) points to this list is not confirmed. func_800B2354 is the model's draw radius (the callers use it as D_80127128.draw.radius and to scale a sphere test); the second radius of func_800B237C at +0x12 has no named use."
+rust_notes = "The three vertex colour functions are bt_render::model::vertex_tints (tint_vertex_colors, set_vertex_colors, recolor_from_palette) on bt_assets::model::VertexList, with the cache write-back and the db overlay's palette as the trait VertexTintEnvironment. Verified against the original in the runner (runtime_tints.toml). The vertex list accessors are bt_assets::model's (ported), the hitbox tests bt_game's."
+open_questions = "func_800B2540 has no caller in the decompiled code."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::collision"
@@ -4585,16 +4583,20 @@ summary = "Bone transform list (animation pose): 109 bones x 40 bytes {quaternio
 confidence = "medium"
 evidence = "func_800DFC80/func_800DFD10 allocate 0x1110 = 8 + 0x6D*0x28 with count 0x6D; func_800DFAD0 writes (0,0,0,1),(1,1,1),(0,0,0) per bone; func_800DFD64 uses quaternion equal/copy/slerp from 1EB2EF0 and lerps 6 floats; callers 1E64F00 (anim controller: func_800E0170 then func_800DFD64), 1E71B00, baanim.c, 1E875C0, clockworkmouse. Equivalent to BK's skeletal bone-transform list."
 merge_with = ["core2/1EB9940.c", "core2/1E64F00.c", "core2/1E875C0.c"]
-rust_notes = "Raw stride-40 pointer math -> Vec<BoneTransform>; the dual allocation path (heap vs. handle table func_8001B668/1B798, which exists for defrag-safe relocation) collapses to one owned Vec. func_800E0018/func_800E0040 only fix the self-pointer after defrag -> vanish."
-open_questions = "Could equally live in an animation runtime module (bt_render::model vs. a future bt_render::anim); taxonomy has no animation-runtime module. func_800D93A0 (euler->quat?) is unresolved."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "Ported as bt_render::model::bone_pose: BonePose { bones: Vec<PoseBone> } (the pointer to the bones is not kept), 15 items for 18 functions (heap and handle variants are one item each: identity, free). func_800DFCE8 (handle to pointer) has no counterpart, func_800E0018 and func_800E0040 (fix the self pointer after a defragmentation) are not ported. Verified against the original in the runner (runtime_pose.toml); the handle variants through stubs of core1's handle table (the adapter makes its calls). Report reports/porting/bt_render/model_runtime.md."
+open_questions = "The pose blend and the getters do not check the bone index or the other pose's length (the original reads past the pose); the port panics (A). func_800D93A0's four-float result goes into a three-float local with a pad word in func_800DFFDC (D)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model"
-functions = "all"
+functions = ["func_800DFAD0", "func_800DFB40", "func_800DFB7C", "func_800DFBE0", "func_800DFC20", "func_800DFC60", "func_800DFC80", "func_800DFCC0", "func_800DFD10", "func_800DFD64", "func_800DFEA8", "func_800DFF2C", "func_800DFF64", "func_800DFFA0", "func_800DFFDC"]
 what = "skeleton pose buffer: alloc/free/handle, identity, set/get rot/scale/trans, copy, interpolate"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_800DFCE8", "func_800E0018", "func_800E0040"]
+what = "handle of a pose to its block; pose self-pointer fix after a defragmentation; pose self-pointer fix after a handle-table relocation: no counterpart, the owner holds the data (D-20)"
 
 [[tu]]
 path = "core2/1EB9940.c"
@@ -4628,16 +4630,20 @@ summary = "Bone transform override list: a header plus a fixed-capacity array of
 confidence = "high"
 evidence = "func_800E0AFC/0B8C/0C20 append entries tagged 0/3/6 and set bit (bone>>5, bone&31) in unk10[4]. func_800E0CB4 uses quaternion helpers (func_800D952C euler->quat, func_800D9470 quat mul, func_800D9888/func_800D9AD4 slerp variants from 1EB2EF0). func_800E0E94 multiplies the scale, func_800E0FE8 adds the translation. Callers: ba/wobble.c calls func_800E0B8C(list, bone 3, ...) with wobbling scale values (a scale wobble on bone 3); ba/van.c, ba/washer.c, bs/kaz/torpedo.c and ch/handcart.c add rotations with func_800E0AFC. Allocation and defrag go through 1E875C0/1EDB4D0/1E6B900 (model/anim setup) and core1/1E32FE0 (handle pool, which calls func_800E0AC0 to fix up the self-pointer after relocation). This matches Banjo-Kazooie's bone-transform list."
 merge_with = []
-rust_notes = "The self-referential layout (header followed by an inline array, unk0 = &self[1], fixed up after defrag/handle relocation: func_800E0A98, func_800E0AC0) becomes a struct with a Vec<BoneOverride> or SmallVec. Replace the bitset with [u32;4] or a u128. The three near-identical add functions become one add(kind: OverrideKind, ...). Callers hold an s16 handle (the core1 handle pool) or a raw pointer, so in Rust this is an arena index or owned by the model instance. A negative weight means 'blend toward target' and a positive weight means 'additive'; keep the exact float semantics, including the == -1.0 special case."
-open_questions = "func_800E0CB4/0E94/0FE8 have no decompiled C callers; they are probably called from undecompiled skeletal-animation code. Only the matching would confirm whether this belongs with bt_assets::anim (pose evaluation) rather than bt_render::model."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "Ported as bt_render::model::bone_overrides: BoneOverrideList { entries: Vec<BoneOverrideEntry>, capacity, flags, weight, bone set } and OverrideKind; the three add functions are one `add(kind, ...)` (guide 6.7); heap and handle variants of new and free are one item. func_800E0A28 (handle to pointer) has no counterpart; func_800E0A98 and func_800E0AC0 (self pointer fix-ups) are not ported. The `== -1.0` special case of the rotation weight is kept; the second, unreachable test inside the negative branch (and the func_800D9AD4 call it made) is left out. A bone of 128 or more panics (the original writes behind the 128-bit set: DEVIATIONS 1). Verified against the original in the runner (runtime_overrides.toml)."
+open_questions = "Which model draw code applies the entries (func_800E0CB4, func_800E0E94 and func_800E0FE8 have no decompiled caller; they are called from the undecompiled skeletal animation evaluation, probably func_800AE820 of core2/1E88110, which belongs to the renderer part)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::model"
-functions = "all"
+functions = ["func_800E0960", "func_800E09B8", "func_800E0A50", "func_800E0A70", "func_800E0ACC", "func_800E0AF0", "func_800E0AFC", "func_800E0B8C", "func_800E0C20", "func_800E0CB4", "func_800E0E94", "func_800E0FE8"]
 what = "procedural per-bone rotation/scale/translation overrides applied on top of the animated skeleton pose"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_800E0A28", "func_800E0A98", "func_800E0AC0"]
+what = "handle of an override list to its block; override list defragmentation and self-pointer fix; override list self-pointer fix after a relocation: no counterpart, the owner holds the data (D-20)"
 
 [[tu]]
 path = "core2/1EBAA10.c"
@@ -5038,11 +5044,10 @@ summary = "Animator for map-model vertex groups (mesh ids, through the glid/glid
 confidence = "medium"
 evidence = "_glid_entrypoint_0(model, meshId, kernel, state) is used as a for-each-vertex-of-mesh with the kernels as callbacks. _glidmake_entrypoint_2(model, meshId, &min, &max) fills an s16 bbox at +0x14/+0x1A, which func_800EDA2C tests against an XZ point. The kernels write Vtx.v.cn (func_800ED144) and vertex xyz shorts. The sfx calls come from 1E9A960 (func_800C2E04 alloc source, func_800C31DC pitch, func_800C3058 volume, func_800C2FDC stop) with the sound id 1004 and a 0.7..0.9 pitch range. The timer uses func_800D8FF8 (frame delta) and the random range uses func_800DC214/func_800DC264. func_800EA05C (1EC3810) is commented 'Get World Section' and keys table D_80123580. No core2 callers exist, so it is driven from overlays (gl/id* helpers), which are not decompiled. Overlay analysis: this is effect type 2 of the id/world mesh-effect registry."
 merge_with = ["overlays/gl/id.c", "overlays/gl/idmake.c"]
-rust_notes = "Mode byte plus kernel function pointers become an enum MeshAnim { Translate{ease}, OffsetY, OffsetZ, Scale2D, Alpha, Colour, ... } with a match in update. Start/finish callbacks become a boxed closure or event enum. Per-vertex mutation of the shared model vertex buffer needs &mut access to a mesh slice, so no unsafe is needed if the model owns its Vtx Vec. Duration is clamped to 1e-5/0.001 to avoid divide-by-zero; keep that. The 'pending' 2-frame countdown exists because the N64 double-buffers vertex data, so on the PC side one write may be enough, but keep it for fidelity."
-open_questions = "The exact field layout differs between functions (func_800EC898 uses a different block than LocalEffect), so two related structs may be mixed in. The decompiled overlays do not show which overlays call it, though plausibly the id*/gl* overlays and level-specific actors (gates, water levels). It is unclear whether func_800EC890/func_800EC9E0 are intentional no-op callbacks or dead stubs."
-status = "planned"
+rust_notes = "The 9 per-vertex kernels are bt_render::model::mesh_kernels (fade_vertex_colors, translate_vertices with Easing, offset_vertices with Axis, lerp_vertex_colors, scale_vertex_colors, lerp_vertex_alpha, rotate_vertices_about_center) on bt_assets::model::N64Vertex slices; the effect's state block is read through four small structs (ColorBlend, Translation, Offset, Rotation). The kernel of mode 4 is a rotation about the bounds' centre, not a 2D scale (D). Verified against the original in the runner (runtime_kernels.toml). The 27 other functions (the controller) are bt_game::world::mesh_fx and stay open."
+open_questions = "func_800ED7F8 rotates by an angle that the decomp calls `scale` (D); which effect modes the overlays use is not decompiled."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::world::mesh_fx"
@@ -5487,11 +5492,10 @@ summary = "Two unrelated parts. The first is a 5-slot cache of grow-only heap sc
 confidence = "medium"
 evidence = "func_80100534 compares func_8001211C() (the core1 global frame counter) with the stored frame and frees when the difference is >= 0x1F. func_801005B8 and func_80100E54 call defrag/freelist_defrag and are called from 1E80A70 (global defrag pass). func_80100D24 calls func_800B2840 (model file + offset at 0x10 = vertex section) and func_800B2400 (heap copy of a vertex list, size (n>>1)*16+0x18) into field_0[0..1]. It is called from 1EDCA30 func_80103508 (actor resource setup) with flags from actor bits 0x70/0x71/0x7B. func_801007B8 dedups by (field_4 = model id, field_6 = anim/asset id, rgb) and builds with _glpackvtx_entrypoint_0, and func_80100938 releases with _glpackvtx_entrypoint_1. func_80100A74/func_80100AC4 return the instance vertex buffer or packed buffer and are used by 1EDCA30, 1EE0310, 1EE73D0, 1E6B900 and ba/ckpack.c. func_80100E18 sets a 2-frame release countdown that func_80100C74 consumes."
 merge_with = ["core2/1E8A670.c", "core2/1E8BFE0.c", "overlays/gl/packvtx.c"]
-rust_notes = "Global freelists D_80135A60/D_80135A64 (treated as a LocalPools struct together with key counter D_80135A68 = 0x3667) map to an arena (slotmap) with u16 handles stored in actors. The refcounted packed-vertex cache maps to HashMap<(u16, u16, [u8; 3]), Rc<..>>. Defrag passes (heap compaction) disappear in Rust. The scratch buffer cache (func_80100480 and the five functions that age, defragment and free it) is replaced by a Vec owned by each user (core2/1EE8860.c, overlays/db/anim.c, overlays/db/morph.c) and grown with resize; the users fill a buffer before they read it (bt_core::memory, equivalence table). The 2-buffer vertex copy exists for frame double-buffering against the RDP and may be unnecessary on a modern backend."
-open_questions = "The exact users and meaning of the 5 scratch slots are unclear (only 1EE8860 allocates; 1EC3810 ages them). Why func_80100F0C regenerates entries with field_6 >= 0x3666 (a unique-key counter starting at 0x3667) is unclear. glpackvtx is still asm, so 'tinted packed vertices' is inferred from the rgb parameter (func_800F2F20/func_800F31EC 255,255,255 default)."
-status = "in_progress"
-verification = "command_list"
-verification_source = "auto"
+rust_notes = "Ported as bt_render::model::vertex_instances: VertexInstances { instances: Option<FreeListPool<VertexInstance>>, variants: Option<FreeListPool<VertexVariant>>, next_anim_id } over bt_core::collections::FreeListPool (indices and growth by ten as in the original). 14 items for 15 functions; func_80100E54 (defragmentation of the pools) is not ported. The asset cache (func_800D674C) and the glpackvtx overlay are the trait VertexInstanceEnvironment; the PackedVertexBuffer is an opaque handle. func_801009C4 has no entry of its own in the specification (its first argument is a pointer into a pool's block); it runs inside func_80100C74 and func_80100B4C. Verified against the original in the runner (runtime_instances*.toml). The scratch buffer cache of the TU is bt_core::memory's."
+open_questions = "What the low bit of a copy's count word means (func_80100D24 sets it: the bit field `unk_17` at the end of the word at +0x14): bt_assets::model::VertexList has no setter, so the port builds the flagged copy through to_bytes and parse. The initial value of D_80135A68 is 0 until func_80100B3C runs; whether any func_80100F0C runs before it was not traced. The decomp types func_801007B8's tint `u8 *` where the callee reads `s32[3]` (D)."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_core::memory"
@@ -5500,12 +5504,12 @@ what = "a scratch buffer: a Vec owned by the user (D-20)"
 
 [[tu.target]]
 module = "none::replaced_by_std"
-functions = ["func_8010052C", "func_80100534", "func_801005B8", "func_80100610", "func_80100670"]
-what = "the frame-aged slots of the scratch buffer cache: no counterpart (D-20)"
+functions = ["func_8010052C", "func_80100534", "func_801005B8", "func_80100610", "func_80100670", "func_80100E54"]
+what = "the frame-aged slots of the scratch buffer cache: no counterpart (D-20); defragmentation of the two instance pools: no counterpart, the owner holds the data (D-20)"
 
 [[tu.target]]
 module = "bt_render::model"
-functions = ["func_80100690", "func_801006E0", "func_8010072C", "func_801007B8", "func_80100938", "func_801009C4", "func_80100A74", "func_80100AC4", "func_80100B3C", "func_80100B4C", "func_80100C74", "func_80100D24", "func_80100E18", "func_80100E54", "func_80100F0C"]
+functions = ["func_80100690", "func_801006E0", "func_8010072C", "func_801007B8", "func_80100938", "func_801009C4", "func_80100A74", "func_80100AC4", "func_80100B3C", "func_80100B4C", "func_80100C74", "func_80100D24", "func_80100E18", "func_80100F0C"]
 what = "per-actor model vertex-buffer instances (2 copies) plus a refcounted cache of tinted packed-vertex buffers, with delayed release (2-frame countdown), defrag and teardown"
 
 [[tu]]
@@ -5651,11 +5655,9 @@ summary = "Accessors that return addresses of static global buffers. func_801040
 confidence = "low"
 evidence = "func_800DFAD0 (1EB93C0) writes 0x28-byte entries {0,0,0,1, 1,1,1, 0,0,0}, which is a rotation quaternion, scale and translation, so this is a bone transform list. The count 0x6D is set in func_801040D0, whose only caller is ch/clockworkmouse.c. func_80104148 is used by 1EE73D0 func_8010DC50, which stores an anim-ctrl handle via func_80104268 (+2) and a timer (+4) in it. No callers were found in decompiled code for func_8010410C/18/24/30/3C."
 merge_with = ["core2/1EE73D0.c"]
-rust_notes = "These are global mutable static buffers handed out by address. In Rust they become owned fields of whatever system uses them (or a per-frame scratch arena). They probably vanish as standalone functions."
-open_questions = "The users of D_80136BC0, D_80136BE8, D_80124400, D_80136BF8 and D_80136D10 are unknown (probably undecompiled overlays). 1EE73D0's purpose (a shared animation pool for a set of actor types?) is outside this batch."
-status = "planned"
+rust_notes = "func_801040D0 (the static identity pose) is BonePose::identity of bt_render::model::bone_pose: the pose is a field of its owner in the port. Verified against the original in the runner (runtime_identity.toml). The six address accessors are bt_game::actors::framework's."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::model"
