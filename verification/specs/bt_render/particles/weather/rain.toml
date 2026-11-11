@@ -1,0 +1,369 @@
+# Harness specification for bt_render::particles::weather::rain (docs/VERIFICATION.md §4): the rain of
+# overlays/fx/rain.c (overlay fxrain).
+#
+# The rain system (RainSystem, 0x4C bytes) owns a vector of core2/vector.c with the drops (0x1C bytes). As for the
+# leaves, the oracle test replaces the system's vector by a populated one (a vector holds pointers into itself,
+# which the standard generator cannot build); the functions that do not touch the vector use the standard cases.
+#
+# The camera (func_800E3980, func_800E3958, func_800E3A58, func_800E3F8C), the held-back test (func_800A5490), the
+# model renderer (func_800DF830, func_800DE448, func_800DF350, with the asset cache func_800D674C) and the
+# sound sources (func_800C2E04, func_800C330C, func_800C301C, func_800C37E0, func_800C3A40, func_800C3418,
+# func_800C316C, func_800C3BDC, func_800C2FDC) are stubs. The sound sources of bt_audio::sfx are ported and
+# verified in their own unit; a world of sources (the pool, the voices, the wave cache) does not fit a case
+# about drops, so the rain reaches them through a trait and the oracle answers with stubs whose log is compared
+# (the port's choice, see the module doc). The time step, the random stream, the vector library, the vector
+# maths and the countdown run for real, on both sides.
+#
+# The sound calls: func_800C316C is called without a prototype with the integer 0x40A00000, which its float
+# parameter reads as 5.0, and func_800C2FDC in the free is called with three arguments where it takes one: the
+# stubs declare what the callee takes (findings of the report).
+#
+# Ranges. The camera is within 1000 units of the origin; a drop lies within 2500 units of the origin on each axis,
+# so some are below the camera by more than 500 units and some farther than 2200. The phase is 0 to 4; its
+# lengths are 0.01 to 10 seconds, with the time step's values as special values (a phase ends exactly when its
+# time reaches its length).
+#
+module = "bt_render::particles::weather::rain"
+tu = "overlays/fx/rain.c"
+overlay = "fxrain"
+# Confirmed `snapshot` (R-6.5), where the mapping said `command_list`: the rain writes no command of its own.
+# Its draw hands each drop to the model renderer, a stub whose calls are compared; the list it would write is not
+# part of this unit.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+# The time step (core2/1ED8F00.c).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.05]
+
+# The rain system. The pointer at +0x20 is set by the test.
+[[layout]]
+name = "RainSystem"
+size = 0x4c
+fields = [
+  { offset = 0x0, type = "u8", name = "sound", range = [0.0, 3.0], special = [0, 1, 255] },
+  { offset = 0x4, type = "f32[3]", name = "camera_position", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x10, type = "f32", name = "movement_x", range = [-4.0, 4.0], special = [0.0, 5.0] },
+  { offset = 0x14, type = "f32", name = "movement_y", range = [-4.0, 4.0], special = [0.0] },
+  { offset = 0x18, type = "f32", name = "movement_z", range = [-4.0, 4.0], special = [0.0] },
+  { offset = 0x1c, type = "u8", name = "check_index", range = [0.0, 40.0], special = [0, 1, 40] },
+  { offset = 0x20, type = "ptr", name = "drops" },
+  { offset = 0x24, type = "i32", name = "max_count", range = [0.0, 30.0], special = [0, 1, 30] },
+  { offset = 0x28, type = "i32", name = "mode", range = [0.0, 2.0], special = [0, 1, 2, -1, 3] },
+  { offset = 0x2c, type = "f32", name = "spawn_timer", range = [0.0, 0.08], special = [0.0, 0.01, 0.016666668, 0.05, 0.1] },
+  { offset = 0x30, type = "u8", name = "phase", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x34, type = "f32", name = "phase_time", range = [0.0, 12.0], special = [0.0, 0.01, 0.016666668, 0.05] },
+  { offset = 0x38, type = "f32", name = "spawn_interval", range = [0.0, 0.1], special = [0.0, 0.01, 0.1] },
+  { offset = 0x3c, type = "f32[4]", name = "phase_lengths", range = [0.01, 10.0], special = [0.01, 0.016666668, 0.05, 1.0] },
+]
+
+# The vector of the drops: 0x10 bytes of header and room for 32 drops of 0x1C bytes (the largest
+# maximum count is 30; the two slots more keep the end of the room inside the block). Built by the test.
+[[layout]]
+name = "RainVector"
+size = 0x390
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+]
+
+# The model asset the cache hands out (func_800D674C). Its contents are not read: the draw only passes
+# the pointer on.
+[[layout]]
+name = "ModelAsset"
+size = 0x40
+fields = [
+]
+
+[[function]]
+original = "func_80800000_fxrain"
+rust = "RainSystem::spawn_drop (open ground)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "vector_size", "vector_push_back"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+]
+notes = "Adds a drop if the vector holds fewer than the maximum count: 50 to 2000 units from the camera, in front of it (all around while it stands still), and falling at 1500 to 1600 units per second."
+
+[[function]]
+original = "func_80800000_fxrain"
+rust = "RainSystem::spawn_drop (ground below)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "vector_size", "vector_push_back"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 1 },
+]
+notes = "Adds a drop if the vector holds fewer than the maximum count: 50 to 2000 units from the camera, in front of it (all around while it stands still), and falling at 1500 to 1600 units per second."
+
+[[function]]
+original = "func_808001E8_fxrain"
+rust = "RainSystem::set_mode"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+  { name = "mode", type = "i32", range = [-3.0, 4.0], special = [0, 1, 2, 3, -1] },
+]
+notes = "Stores the mode word."
+
+[[function]]
+original = "fxrain_entrypoint_0"
+rust = "RainSystem::clear"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["vector_clear"]
+notes = "Empties the vector and keeps its block. The C has no return."
+
+[[function]]
+original = "fxrain_entrypoint_1"
+rust = "RainSystem::draw (result 258)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ModelAsset*" },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"] },
+  { callee = "func_800DF350", args = [], returns = "i32", value = 258 },
+]
+notes = "The drop model's asset (0x9EC) once, then per drop the render mode 2, the draw of the model at the drop (no rotation, scale 1) and the result of the draw stored as the drop's drawn byte."
+
+[[function]]
+original = "fxrain_entrypoint_1"
+rust = "RainSystem::draw (result 0)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ModelAsset*" },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"] },
+  { callee = "func_800DF350", args = [], returns = "i32", value = 0 },
+]
+notes = "The drop model's asset (0x9EC) once, then per drop the render mode 2, the draw of the model at the drop (no rotation, scale 1) and the result of the draw stored as the drop's drawn byte."
+
+[[function]]
+original = "fxrain_entrypoint_2"
+rust = "RainSystem::is_finished"
+returns = "i32"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["vector_size"]
+notes = "1 once the mode is not 1 and no drop is left."
+
+# A system in the ramp down with a time of 0.7 to 1 of a length of 1: the test is on 0.9 of the length.
+[[layout]]
+name = "RainRamp"
+size = 0x4c
+fields = [
+  { offset = 0x28, type = "i32", name = "mode", range = [1.0, 1.0], special = [1] },
+  { offset = 0x30, type = "u8", name = "phase", range = [3.0, 3.0], special = [3] },
+  { offset = 0x34, type = "f32", name = "phase_time", range = [0.7, 1.0], special = [0.9, 0.0, 1.0] },
+  { offset = 0x44, type = "f32", name = "down_time", range = [1.0, 1.0], special = [1.0] },
+]
+
+[[function]]
+original = "fxrain_entrypoint_3"
+rust = "RainSystem::is_raining (ramp down)"
+returns = "i32"
+inputs = [
+  { name = "rain", type = "RainRamp*" },
+]
+notes = "In the ramp down the rain lasts for the first nine tenths of the length; the time 0.9 is on the limit."
+
+[[function]]
+original = "fxrain_entrypoint_3"
+rust = "RainSystem::is_raining"
+returns = "i32"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+notes = "Whether the rain is on and in a ramp up, the full phase, or the first nine tenths of the ramp down."
+
+[[function]]
+original = "fxrain_entrypoint_4"
+rust = "RainSystem::free"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["vector_free"]
+stubs = [
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+notes = "Releases the sound source if there is one, frees the vector, then the system."
+
+[[function]]
+original = "fxrain_entrypoint_5"
+rust = "RainSystem::new"
+returns = "ptr"
+inputs = [
+  { name = "max_count", type = "i32", range = [0.0, 30.0], special = [0, 1, 30] },
+]
+allow = ["func_800EFD24", "vector_new"]
+notes = "Takes the system (0x4C bytes) and the vector (16 + 0x1C per drop) from the served heap, in that order."
+
+[[function]]
+original = "fxrain_entrypoint_6"
+rust = "RainSystem::start_cycle"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+  { name = "up_time", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0] },
+  { name = "full_time", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0] },
+  { name = "down_time", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0] },
+  { name = "pause_time", type = "f32", range = [0.0, 20.0], special = [0.0, 1.0] },
+]
+notes = "Phase 1 with the four lengths, the time 0 and the interval 0.1."
+
+[[function]]
+original = "fxrain_entrypoint_7"
+rust = "RainSystem::start"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+notes = "Mode 1."
+
+[[function]]
+original = "fxrain_entrypoint_8"
+rust = "RainSystem::stop"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+stubs = [
+  { callee = "func_800C3A40", args = ["u8", "f32", "f32", "f32"] },
+]
+notes = "Mode 2; a sound source is faded out over three seconds and forgotten."
+
+[[function]]
+original = "fxrain_entrypoint_9"
+rust = "RainSystem::update (open ground, source 7)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 0 },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+  { callee = "func_800C2E04", args = [], returns = "i32", value = 7 },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C37E0", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3A40", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C316C", args = ["u8", "i32", "i32", "f32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+notes = "The per-frame update: the camera's movement, the sound (started when there is a drop and none plays, released when there is none), the drops' motion and removal, the distance check of one drop, the cycle, and the timer that adds a drop."
+
+[[function]]
+original = "fxrain_entrypoint_9"
+rust = "RainSystem::update (ground below, source 0)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 0 },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 1 },
+  { callee = "func_800C2E04", args = [], returns = "i32", value = 0 },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C37E0", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3A40", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C316C", args = ["u8", "i32", "i32", "f32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+notes = "The per-frame update: the camera's movement, the sound (started when there is a drop and none plays, released when there is none), the drops' motion and removal, the distance check of one drop, the cycle, and the timer that adds a drop."
+
+[[function]]
+original = "fxrain_entrypoint_9"
+rust = "RainSystem::update (held back)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 1 },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+  { callee = "func_800C2E04", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C37E0", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3A40", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C316C", args = ["u8", "i32", "i32", "f32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+notes = "The per-frame update: the camera's movement, the sound (started when there is a drop and none plays, released when there is none), the drops' motion and removal, the distance check of one drop, the cycle, and the timer that adds a drop."
+
+[[function]]
+original = "fxrain_entrypoint_9"
+rust = "RainSystem::update (boundaries)"
+inputs = [
+  { name = "rain", type = "RainSystem*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 0 },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [0.0, 0.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+  { callee = "func_800C2E04", args = [], returns = "i32", value = 7 },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C37E0", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3A40", args = ["u8", "f32", "f32", "f32"] },
+  { callee = "func_800C3418", args = ["u8", "i32"] },
+  { callee = "func_800C316C", args = ["u8", "i32", "i32", "f32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800C2FDC", args = ["u8"] },
+]
+notes = "The per-frame update: the camera's movement, the sound (started when there is a drop and none plays, released when there is none), the drops' motion and removal, the distance check of one drop, the cycle, and the timer that adds a drop."

@@ -33,8 +33,8 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | Kind | TUs | of these auto |
 |---|---:|---:|
 | `pure` | 6 | 0 |
-| `snapshot` | 823 | 811 |
-| `command_list` | 21 | 19 |
+| `snapshot` | 826 | 811 |
+| `command_list` | 18 | 16 |
 | `none` | 1 | 1 |
 
 2 TUs have targets that suggest different kinds; their smaller parts need overrides when the kind is confirmed: `overlays/gs/worldDll.c`, `overlays/gz/trace.c`.

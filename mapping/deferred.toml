@@ -107,3 +107,12 @@ where = "overlays/gc/lightsDll.c"
 wave = 3
 reason = "wrappers around the gclightsDll entrypoints and the address of D_8012AB00; they go with the map set-up port"
 
+[[deferred]]
+module = "bt_render::particles::flame"
+tu = "overlays/su/flamefx.c"
+functions = ["suflamefx_entrypoint_3"]
+waits_for = []
+waits_for_step = ["an oracle world of the sprite renderer for this unit's adapter: the settings block D_8012D470, the current view, the matrix stack and pool and the projection state as the case (as in port_tests/src/render_sprite.rs), around func_800E2588, func_800E2594, func_800E2720 and func_800E2A14"]
+where = "bt_render::sprite::renderer (core2/1EBB4F0.c) is ported (SpriteRenderer::set_combine_mode, begin_batch, draw_batched_billboard, end_batch) and runs for real. What is missing is the oracle's case for the draw: a flame component, a sprite object, the renderer's settings, a view, a matrix stack and a pool, with the batch's display list and matrices compared. The adapter of the sprite renderer (render_sprite.rs) holds that world in private functions; the draw needs it in this unit's adapter, or those functions made public"
+wave = 4
+reason = "suflamefx_entrypoint_3 draws the particles as billboards: if the component is in view (func_800E3E8C, 250 units around the first particle) it fetches the sprite (func_800D674C), sets combine mode 1, opens the batch with the list, draws every particle above scale 0.05 with its frame and a scale vector, and closes the batch. It writes display-list commands and matrices through the sprite renderer, so it cannot be verified with stubs (porting guide 6.9, R-7.4), and the oracle world for it was not built in this unit. The other eight functions of the TU are ported and verified."

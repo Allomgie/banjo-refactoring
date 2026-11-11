@@ -16203,3 +16203,613 @@ rust_type = "u8"
 meaning = "alpha"
 confidence = "high"
 evidence = "overlays/su/fade.c sufade_entrypoint_0 and _1; compared against the original in the runner"
+
+# --- bt_render::particles::flame, bt_render::particles::weather::leaves and ::rain
+# (overlays/su/flamefx.c, overlays/fx/leaves.c, overlays/fx/rain.c; reports/porting/bt_render/particle_effects.md)
+
+[[type]]
+name = "FlameSettings"
+module = "bt_render::particles::flame"
+kind = "struct"
+size = 32
+origin = ["src/overlays/su/flamefx.c:FlameFxSettings"]
+source = "decomp"
+confidence = "high"
+summary = "The 0x20-byte header of a flame component in an actor's local data: how new particles start (spread, scales, rise speeds, frame), what happens to them each frame (drag, shrink rate), the sprite, the number of particles in use, whether the flame is stopping and the last frame of a cycling flame."
+
+[[type.field]]
+offset = 0x0
+name = "spread"
+c_name = "spread"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how far sideways a new particle starts"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x4
+name = "max_scale"
+c_name = "max_scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the largest scale of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x8
+name = "min_scale"
+c_name = "min_scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the smallest scale of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0xC
+name = "rise_min"
+c_name = "rise_min"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the lowest rise speed of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0xE
+name = "rise_max"
+c_name = "rise_max"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the highest rise speed of a new particle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x10
+name = "drag"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the sideways offset of a particle is multiplied by each frame"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x14
+name = "shrink_rate"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what is added to the scale of a particle each frame (negative)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x18
+name = "sprite_id"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the sprite asset (FlameEffectDrawState.sprite_id)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1A
+name = "frame"
+c_name = "frame"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the frame of every particle, or 0xFF for particles that cycle through the sprite's frames"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1B
+name = "count"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "how many particles of the block are in use (FlameEffectDrawState.count)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "stopping"
+c_name = "-"
+c_type = "u8"
+rust_type = "bool"
+meaning = "1 once the flame was told to stop: a particle that is gone stays away"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1D
+name = "last_frame"
+c_name = "max_frame"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the sprite's frame count minus 1 for a cycling flame, else 0xFF"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type]]
+name = "FlameParticle"
+module = "bt_render::particles::flame"
+kind = "struct"
+size = 48
+origin = ["src/overlays/su/flamefx.c:FlameFxParticle"]
+aliases = ["src/overlays/su/flamefx.c:FlameEffectNode"]
+source = "decomp"
+confidence = "high"
+summary = "One particle of a flame component (0x30 bytes): where it started, how far it has moved from there, its position (their sum), its rise speed, its scale and its sprite frame."
+
+[[type.field]]
+offset = 0x0
+name = "origin"
+c_name = "origin"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the particle started: the flame's position when it was spawned"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0xC
+name = "offset"
+c_name = "offset"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "how far the particle has moved from the origin: up, and slowly sideways"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x18
+name = "position"
+c_name = "-"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the particle is: origin plus offset (FlameEffectNode.pos)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x24
+name = "rise_speed"
+c_name = "rise_accel"
+c_type = "f32"
+rust_type = "f32"
+meaning = "units per second the offset rises"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x28
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the particle's scale; at or below 0.05 it starts again or stays away"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x2C
+name = "frame"
+c_name = "frame"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the sprite frame the particle shows"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type]]
+name = "FlameParticles"
+module = "bt_render::particles::flame"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/su/flamefx.c:FlameEffectDrawState"]
+source = "decomp"
+confidence = "high"
+summary = "The flame component in an actor's local data slot: the header (FlameSettings) and the block of particles it was sized for (0x20 + 0x30 bytes per particle). The drawing's view FlameEffectDrawState names the sprite and the count in the header and the first particle."
+fields_note = "two fields: the header at +0x0 and the particles from +0x20"
+
+[[type.field]]
+offset = 0x0
+name = "settings"
+c_name = "-"
+c_type = "-"
+rust_type = "FlameSettings"
+meaning = "the header"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x20
+name = "particles"
+c_name = "particles"
+c_type = "FlameEffectNode[]"
+rust_type = "Vec<FlameParticle>"
+meaning = "the block of particles; the first FlameSettings::count are in use"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type]]
+name = "LeafEmitter"
+module = "bt_render::particles::weather::leaves"
+kind = "struct"
+size = 60
+origin = ["src/overlays/fx/leaves.c:LeafEmitter61"]
+aliases = ["src/overlays/fx/leaves.c:LeafParticles", "src/overlays/fx/leaves.c:Broad51LeafTextures"]
+source = "decomp"
+confidence = "high"
+summary = "The emitter of the falling leaves (0x3C bytes): the player's position and movement, the index of the distance check, the vector of the leaves, the maximum count, the mode, the four model assets, the index of the last model and the timer of the next leaf."
+
+[[type.field]]
+offset = 0x0
+name = "player_position"
+c_name = "player_pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the player's position at the last update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0xC
+name = "player_movement"
+c_name = "player_delta"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "how far the player moved in the last update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x18
+name = "check_index"
+c_name = "check_index"
+c_type = "s32"
+rust_type = "i32"
+meaning = "which leaf the next update checks for distance"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "leaves"
+c_name = "particles"
+c_type = "Vector *"
+rust_type = "SlotVector<Leaf>"
+meaning = "the vector of the leaves (core2/vector.c)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x20
+name = "max_count"
+c_name = "max_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the most leaves the emitter adds; the capacity of the vector"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x22
+name = "mode"
+c_name = "mode"
+c_type = "u8"
+rust_type = "LeafMode"
+meaning = "1 adds leaves, 2 lets the remaining ones fall out, 0 a new emitter"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x24
+name = "model_ids"
+c_name = "model_ids"
+c_type = "s32[4]"
+rust_type = "[i32; 4]"
+meaning = "the assets of the four leaf models, 0x9ED to 0x9F0"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x34
+name = "model_index"
+c_name = "model_index"
+c_type = "u8"
+rust_type = "u8"
+meaning = "which model the last leaf took"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x38
+name = "spawn_timer"
+c_name = "spawn_timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the seconds until the next leaf"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type]]
+name = "Leaf"
+module = "bt_render::particles::weather::leaves"
+kind = "struct"
+size = 56
+origin = ["src/overlays/fx/leaves.c:Mass63Leaf"]
+aliases = ["src/overlays/fx/leaves.c:LeafParticle"]
+source = "decomp"
+confidence = "high"
+summary = "One falling leaf (0x38 bytes): its model asset, position, velocity, rotation and spin, and a byte that says whether the last draw showed it."
+
+[[type.field]]
+offset = 0x0
+name = "model"
+c_name = "model"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the asset id of the leaf's model"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x4
+name = "position"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the position in the world"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x10
+name = "velocity"
+c_name = "velocity"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "units per second"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "rotation"
+c_name = "rotation"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the rotation in degrees"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x28
+name = "angular_velocity"
+c_name = "angular_velocity"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the spin in degrees per second"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x34
+name = "drawn"
+c_name = "state"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the result of the model renderer's visibility test at the last draw; a leaf below the player is only removed while it is 0. A new leaf does not set it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x35
+name = "padding"
+c_name = "pad_35"
+c_type = "u8[3]"
+rust_type = "[u8; 3]"
+meaning = "padding; kept with the slot"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type]]
+name = "SlotVector"
+module = "bt_render::particles::weather::leaves"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "The vector of core2/vector.c (element size, begin, end, end of the room, then the elements) as the leaves and the rain use it: a block of slots of which the first are live. The slots past the live count keep their bytes, which a new element inherits where it does not write them. core2/vector.c is otherwise replaced by Vec<T>."
+fields_note = "no fields in the catalogue: the header's pointers are the block's own"
+
+[[type]]
+name = "RainSystem"
+module = "bt_render::particles::weather::rain"
+kind = "struct"
+size = 76
+origin = ["src/overlays/fx/rain.c:FxRain"]
+aliases = ["src/overlays/fx/rain.c:RainSystem", "src/overlays/fx/rain.c:RainState61", "src/overlays/fx/rain.c:RainState1517"]
+source = "decomp"
+confidence = "high"
+summary = "The rain system (0x4C bytes): the sound source, the camera's position and movement, the index of the distance check, the vector of the drops, the maximum count, the mode, the timer of the next drop and the state of the cycle of four phases."
+
+[[type.field]]
+offset = 0x0
+name = "sound"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the rain's sound source (0: none)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x4
+name = "camera_position"
+c_name = "unk_4"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the camera's position at the last update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x10
+name = "camera_movement"
+c_name = "delta"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "how far the camera moved in the last update"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x1C
+name = "check_index"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "which drop the next update checks for distance"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x20
+name = "drops"
+c_name = "drops"
+c_type = "Vector *"
+rust_type = "SlotVector<RainDrop>"
+meaning = "the vector of the drops (core2/vector.c)"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x24
+name = "max_count"
+c_name = "max_count"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the most drops the system adds; the capacity of the vector"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x28
+name = "mode"
+c_name = "mode"
+c_type = "s32"
+rust_type = "RainMode"
+meaning = "1 adds drops, 2 lets the remaining ones fall out, 0 a new system"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x2C
+name = "spawn_timer"
+c_name = "spawn_timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the seconds until the next drop"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x30
+name = "phase"
+c_name = "phase"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the phase of the cycle: 1 ramp up, 2 full, 3 ramp down, 4 pause; 0 when there is no cycle"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x34
+name = "phase_time"
+c_name = "phase_time"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the seconds since the phase began"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x38
+name = "spawn_interval"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the interval the timer is set to after a drop while a cycle runs"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x3C
+name = "phase_lengths"
+c_name = "-"
+c_type = "f32[4]"
+rust_type = "[f32; 4]"
+meaning = "the seconds of the four phases: ramp up, full, ramp down (RainState61.down_time at +0x44) and pause"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type]]
+name = "RainDrop"
+module = "bt_render::particles::weather::rain"
+kind = "struct"
+size = 28
+origin = ["src/overlays/fx/rain.c:RainDrop"]
+aliases = ["src/overlays/fx/rain.c:RainElement1517"]
+source = "decomp"
+confidence = "high"
+summary = "One raindrop (0x1C bytes): position, velocity and a byte that says whether the last draw showed it."
+
+[[type.field]]
+offset = 0x0
+name = "position"
+c_name = "pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the position in the world"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0xC
+name = "velocity"
+c_name = "velocity"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "units per second, 1500 to 1600 down"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x18
+name = "drawn"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the result of the model renderer's visibility test at the last draw (RainElement1517.state); a drop below the camera is only removed while it is 0. A new drop does not set it"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"
+
+[[type.field]]
+offset = 0x19
+name = "padding"
+c_name = "-"
+c_type = "u8[3]"
+rust_type = "[u8; 3]"
+meaning = "padding; kept with the slot"
+confidence = "high"
+evidence = "compared against the original in the runner (reports/porting/bt_render/particle_effects.md)"

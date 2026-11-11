@@ -16781,12 +16781,11 @@ summary = "Falling-leaves weather system: an emitter object with a vector of up 
 confidence = "high"
 evidence = "Callers core2/1E8F430.c (weather: ep0,1,3,4,5,6,7) and overlays/ch/weather.c (ep5 on, ep6 off). Callees vector_* (core2/vector.c), RNG func_800DC178 (1EB5980), camera getters func_800E3958/E3A58/E3F8C (1EBCFC0), model draw func_800DE448/DF830/DF350 (1EB5E70), player pos func_8008FE68, delta time func_800D8FF8, func_800A5490 (core2/1E7EC10, low-confidence core TU)."
 merge_with = ["overlays/fx/rain.c", "core2/1E8F430.c", "core2/1E91790.c", "overlays/ch/weather.c"]
-rust_notes = "Same skeleton as fx/rain (BK code_70F20 twin): one generic `WeatherParticles<P: WeatherKind>` with spawn/update hooks. Vector -> Vec with swap_remove semantics only if order does not matter (original uses erase, keeps order). Model draw should go through a trait so particles stay in bt_render (Q-3)."
+rust_notes = "Ported as bt_render::particles::weather::leaves: LeafEmitter with its vector as a SlotVector<Leaf> (a block of slots: the bytes past the live count are behaviour), the model renderer and the camera behind LeavesEnvironment. The functions write no command of their own (the model draw is a stub on the oracle's side), so the kind is snapshot, not command_list. The weather dispatcher (WeatherEffects) reaches the entry points through WeatherOverlays, which the game's glue implements."
 asm_only = []
 open_questions = "Where leaves weather is enabled (which maps) is decided by ch/weather; world assumed global."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::particles::weather::leaves"
@@ -16827,12 +16826,11 @@ summary = "Rain weather system (twin of Banjo-Kazooie code_70F20): an object wit
 confidence = "high"
 evidence = "Callers core2/1E8F430.c (ep0,1,4,5,7,8,9), ch/weather.c (ep6-8), ch/rainbow.c (ep7/8), ch/rainripples.c (ep3 'is raining'). Callees sfx source API core2/1E9A960 (func_800C2E04 alloc, C301C id 0x465, C37E0 pitch wobble, C3A40 fade, C316C, C3BDC play), camera/player getters, vector_*, model draw 1EB5E70. Comment in source: 'nach BK-Zwilling code_70F20.c (Regentropfen erzeugen)'."
 merge_with = ["overlays/fx/leaves.c", "core2/1E8F430.c", "core2/1E91790.c", "overlays/ch/weather.c"]
-rust_notes = "State byte (1 on, 2 stopping, 3 thunder?) -> enum RainState. Sound handle -> Option<SfxHandle>. Shares the spawn/update skeleton with leaves (generic WeatherParticles). Particle update plays sound -> world/audio access via trait (Q-3)."
+rust_notes = "Ported as bt_render::particles::weather::rain: RainSystem with its vector as a SlotVector<RainDrop>, the camera, the model renderer and the sound sources (bt_audio::sfx) behind RainEnvironment, with plain numbers for the source. The functions write no command of their own, so the kind is snapshot. The sounds are stubs on the oracle's side (a world of sources does not fit a case about drops)."
 asm_only = []
-open_questions = "Exact meaning of the four floats set by fxrain_entrypoint_6 (thunder interval/brightness?) and of states 1/2/3 in ep3 needs ep9 to be read in full."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "The four lengths of fxrain_entrypoint_6 are the seconds of the cycle's phases (ramp up, full, ramp down, pause); the callers (ch/weather.c) are wave 4."
+status = "ported"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::particles::weather::rain"
@@ -21646,12 +21644,11 @@ summary = "A small flame/smoke sprite-particle component kept in an actor's loca
 confidence = "medium"
 evidence = "Only caller overlays/ch/statictor.c (entrypoints 0,1,2,3,7). Uses sprite renderer func_800E2588/2594/2720/2A14 (1EBB4F0), sprite asset func_800D674C (1EAF950 cache), frame count func_800AF5A0, frustum test func_800E3E8C (1EBCFC0), RNG 1EB5980."
 merge_with = ["overlays/ch/statictor.c"]
-rust_notes = "A plain `FlameParticles { settings, particles: Vec<FlameParticle> }` component; update and draw split as in the original. Could also live in the statictor module since it has one user."
+rust_notes = "Ported as bt_render::particles::flame: FlameParticles (the component: FlameSettings and the block of FlameParticle) owned by the caller; the actor framework's local data (func_80100074, func_80100094) is the ActorComponents trait, the camera and the sprite cache FlameEnvironment. Eight of nine functions are ported and verified (snapshot: they write no command); suflamefx_entrypoint_3 (the draw, command_list through the sprite renderer) is in deferred.toml. The mapping counted 9 functions; suflamefx_entrypoint_0 is a K&R definition the dossier and the skeleton miss."
 asm_only = []
-open_questions = "What ch/statictor is (static torch?) decides whether this stays a shared particle type."
-status = "planned"
-verification = "command_list"
-verification_source = "auto"
+open_questions = "What ch/statictor is (static torch?) decides whether this stays a shared particle type. The draw waits for an oracle world of the sprite renderer (deferred.toml)."
+status = "in_progress"
+verification = "snapshot"
 
 [[tu.target]]
 module = "bt_render::particles::flame"

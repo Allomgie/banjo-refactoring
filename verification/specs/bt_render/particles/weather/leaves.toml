@@ -1,0 +1,282 @@
+# Harness specification for bt_render::particles::weather::leaves (docs/VERIFICATION.md §4): the
+# falling leaves of overlays/fx/leaves.c (overlay fxleaves).
+#
+# The emitter (LeafEmitter, 0x3C bytes) owns a vector of core2/vector.c: a 16-byte header (the element size and
+# the pointers begin, end and end of room, which point into the vector's own block) and the leaves of 0x38
+# bytes. A vector holds interior pointers, which the standard generator cannot build; as for the timed queue of
+# bt_core::time, the oracle test (port_tests/tests/render_particle_effects.rs) draws the cases as usual and then
+# replaces the emitter's vector by a populated one, with a live count from 0 to the capacity (an empty and a
+# full vector among them), leaves around the stub positions, and random bytes in the slots past the live count
+# (the bytes a removed leaf leaves). The functions that do not touch the vector (the mode setters, the
+# creation) use the standard cases. The layout LeafVector only describes the block; the test builds its bytes.
+#
+# The player's position (func_8008FE68), the camera (func_800E3958, func_800E3A58, func_800E3F8C), the
+# held-back test (func_800A5490) and the model renderer (func_800DF830, func_800DE448, func_800DF350, with
+# the asset cache func_800D674C) are stubs: they are other modules (bt_game, bt_render::camera, the model
+# renderer of core2/1EB5E70.c, which is not ported). The model draw writes into the frame's display list on
+# the original's side; a stub does not (finding of the report). The time step, the random stream, the vector
+# library, the vector maths and the countdown of core2/1ECA640.c run for real, on both sides.
+#
+# Ranges. The player is within 1000 units of the origin; a leaf lies within 1500 units of it, so about half of
+# the leaves are below the player by more than 500 units or farther than 1320. The movement of the player
+# between two updates is 4 units at most per axis, so its squared length is below 25 about half the time; the
+# special value 5.0 on the first axis puts it exactly on 25. The model ids are the four of the game.
+#
+module = "bt_render::particles::weather::leaves"
+tu = "overlays/fx/leaves.c"
+overlay = "fxleaves"
+# Confirmed `snapshot` (R-6.5), where the mapping said `command_list`: the leaves write no command of their
+# own. Their draw hands each leaf to the model renderer, a stub whose calls (the arguments and their order) are
+# compared; the list it would write is not part of this unit.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+# The time step (core2/1ED8F00.c).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.05]
+
+# The emitter. The bytes at +0x23 and +0x35 to +0x37 are padding. The pointer at +0x1C is set by the test.
+[[layout]]
+name = "LeafEmitter"
+size = 0x3c
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "player_position", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xc, type = "f32", name = "movement_x", range = [-4.0, 4.0], special = [0.0, 5.0] },
+  { offset = 0x10, type = "f32", name = "movement_y", range = [-4.0, 4.0], special = [0.0] },
+  { offset = 0x14, type = "f32", name = "movement_z", range = [-4.0, 4.0], special = [0.0] },
+  { offset = 0x18, type = "i32", name = "check_index", range = [0.0, 60.0], special = [0, 1, 60] },
+  { offset = 0x1c, type = "ptr", name = "leaves" },
+  { offset = 0x20, type = "i16", name = "max_count", range = [0.0, 50.0], special = [0, 1, 50] },
+  { offset = 0x22, type = "u8", name = "mode", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x24, type = "i32[4]", name = "model_ids", range = [2541.0, 2544.0], special = [2541, 2542, 2543, 2544] },
+  { offset = 0x34, type = "u8", name = "model_index", range = [0.0, 3.0], special = [0, 3, 255] },
+  { offset = 0x38, type = "f32", name = "spawn_timer", range = [0.0, 0.08], special = [0.0, 0.01, 0.016666668, 0.05, 0.1] },
+]
+
+# The vector of the leaves: 0x10 bytes of header and room for 52 leaves of 0x38 bytes (the largest
+# maximum count is 50; the two slots more keep the end of the room inside the block). Built by the test.
+[[layout]]
+name = "LeafVector"
+size = 0xb70
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [56.0, 56.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+]
+
+# The model asset the cache hands out (func_800D674C). Its contents are not read: the draw only passes
+# the pointer on.
+[[layout]]
+name = "ModelAsset"
+size = 0x40
+fields = [
+]
+
+[[function]]
+original = "func_80800000_fxleaves"
+rust = "LeafEmitter::spawn_leaf (open ground)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "vector_size", "vector_push_back"]
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+]
+notes = "Adds a leaf if the vector holds fewer than the maximum count: around the player, in front of the camera (all around while the player stands still), and not lifted (the ground test finds nothing)."
+
+[[function]]
+original = "func_80800000_fxleaves"
+rust = "LeafEmitter::spawn_leaf (ground below)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "vector_size", "vector_push_back"]
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 1 },
+]
+notes = "Adds a leaf if the vector holds fewer than the maximum count: around the player, in front of the camera (all around while the player stands still), and lifted by 100 units per step, up to ten, while the point is below the top plane (a leaf closer than 600 units)."
+
+[[function]]
+original = "func_80800288_fxleaves"
+rust = "LeafEmitter::set_mode"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+  { name = "mode", type = "i32", range = [0.0, 300.0], special = [0, 1, 2, 3, 255, 256, 257] },
+]
+notes = "Stores the low byte of the mode. The C has no return."
+
+[[function]]
+original = "fxleaves_entrypoint_0"
+rust = "LeafEmitter::clear"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["vector_clear"]
+notes = "Empties the vector and keeps its block."
+
+[[function]]
+original = "fxleaves_entrypoint_1"
+rust = "LeafEmitter::draw (result 258)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ModelAsset*" },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"] },
+  { callee = "func_800DF350", args = [], returns = "i32", value = 258 },
+]
+notes = "Per leaf: the render mode 2, the model's asset, the draw of the model at the leaf's position and rotation (scale 1), and the result of the draw (258, whose low byte is stored; or 0) as the leaf's drawn byte. The asset ids differ from leaf to leaf, but the stub hands out the same object for every id (the runner has no stub keyed by value); the arguments of the calls are compared, ids included."
+
+[[function]]
+original = "fxleaves_entrypoint_1"
+rust = "LeafEmitter::draw (result 0)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["vector_begin", "vector_end"]
+stubs = [
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ModelAsset*" },
+  { callee = "func_800DE448", args = ["ptr", "ptr", "f32", "ptr", "ptr"] },
+  { callee = "func_800DF350", args = [], returns = "i32", value = 0 },
+]
+notes = "Per leaf: the render mode 2, the model's asset, the draw of the model at the leaf's position and rotation (scale 1), and the result of the draw (258, whose low byte is stored; or 0) as the leaf's drawn byte. The asset ids differ from leaf to leaf, but the stub hands out the same object for every id (the runner has no stub keyed by value); the arguments of the calls are compared, ids included."
+
+[[function]]
+original = "fxleaves_entrypoint_2"
+rust = "LeafEmitter::is_finished"
+returns = "i32"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["vector_size"]
+notes = "1 once the mode is not 1 and no leaf is left. With mode 1 the C falls off its end without a return and the register holds the flag, 0. No caller in the game."
+
+[[function]]
+original = "fxleaves_entrypoint_3"
+rust = "LeafEmitter::free"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["vector_free"]
+notes = "Frees the vector, then the emitter. The C has no return."
+
+[[function]]
+original = "fxleaves_entrypoint_4"
+rust = "LeafEmitter::new"
+returns = "ptr"
+inputs = [
+  { name = "max_count", type = "i32", range = [0.0, 50.0], special = [0, 1, 50] },
+]
+allow = ["vector_new"]
+notes = "Takes the emitter (0x3C bytes) and the vector (16 + 0x38 per leaf) from the served heap, in that order. The model ids are 0x9ED to 0x9F0, the timer 0.1, the mode 0."
+
+[[function]]
+original = "fxleaves_entrypoint_5"
+rust = "LeafEmitter::start"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+notes = "Mode 1."
+
+[[function]]
+original = "fxleaves_entrypoint_6"
+rust = "LeafEmitter::stop"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+notes = "Mode 2."
+
+[[function]]
+original = "fxleaves_entrypoint_7"
+rust = "LeafEmitter::update (open ground)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+]
+notes = "The per-frame update: the player's movement, the leaves' motion and removal, the distance check of one leaf and the timer that adds one. The camera does not hold the effect back."
+
+[[function]]
+original = "fxleaves_entrypoint_7"
+rust = "LeafEmitter::update (ground below)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 1 },
+]
+notes = "The per-frame update: the player's movement, the leaves' motion and removal, the distance check of one leaf and the timer that adds one. The camera does not hold the effect back."
+
+[[function]]
+original = "fxleaves_entrypoint_7"
+rust = "LeafEmitter::update (held back)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 1 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+]
+notes = "The per-frame update: the player's movement, the leaves' motion and removal, the distance check of one leaf and the timer that adds one. The camera holds the effect back: the vector is emptied and no leaf is added."
+
+[[function]]
+original = "fxleaves_entrypoint_7"
+rust = "LeafEmitter::update (boundaries)"
+inputs = [
+  { name = "emitter", type = "LeafEmitter*" },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "vector_size", "vector_at", "vector_clear", "vector_erase", "vector_push_back", "aligned4_memcpy"]
+b10 = "Diverges when the spawn timer and the time step are both within a factor of two of the smallest normal float (about 1.2e-38): the countdown's difference is subnormal, which the console flushes to zero (the timer has run out) and the host keeps (func_800F1574, listed in DEVIATIONS section 5 for bt_core::time). Unreachable through the callers: the timer is 0.1 seconds or the interval of the rain's cycle (0.01 and up), and the step is a frame time; neither decays towards the smallest normal float."
+stubs = [
+  { callee = "func_800A5490", args = [], returns = "i32", value = 0 },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [0.0, 0.0], special = [0.0] }] },
+  { callee = "func_800E3958", args = [{ out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }] },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-180.0, 180.0], special = [0.0, 90.0, -90.0] }] },
+  { callee = "func_800E3F8C", args = ["f32", "f32", "f32"], returns = "i32", value = 0 },
+]
+notes = "The per-frame update: the player's movement, the leaves' motion and removal, the distance check of one leaf and the timer that adds one. The camera does not hold the effect back."

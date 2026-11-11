@@ -301,6 +301,14 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `overlays/su/fade.c` | `sufade_entrypoint_0` | Passes `color` as a third argument to `vector_new(u32, u32)`, which takes two; the value is ignored | porter w5, wave 3b |
 | `overlays/su/fade.c` | `sufade_entrypoint_2` | Declared `s32` but has no `return` (the value is the leftover of the comparison); the caller ignores it, so the port returns nothing | porter w5, wave 3b |
 | `core2/1E93280.c` | `func_800B99CC`, `func_800B9990` | The cursor is declared `s32` and `u8 **` where the other function of the file has `Gfx **`; all three are the same cursor | porter w5, wave 3b |
+| `overlays/su/flamefx.c` | `suflamefx_entrypoint_0` | A K&R definition (`actor`, `unk_1`, `count`, `sprite_id` declared after the list): the dossier and the skeleton list 8 functions where the TU has 9. `unk_1` is the slot of the actor's local data (`func_80100074(actor, slot, size)`) | porting, `reports/porting/bt_render/particle_effects.md` |
+| `overlays/su/flamefx.c` | `suflamefx_entrypoint_2`, `_5`, `_6` | The component is passed as `u8 *fx` (with `s32 pos` for the actor's position, a pointer to `actor + 0x18`), as `s32 *fx` and as `Actor *fx`; all three are the block of `FlameFxSettings` and the particles | porting, same report |
+| `overlays/fx/leaves.c` | `fxleaves_entrypoint_2` | With the mode 1 the function falls off its end without a `return`; the register holds the flag (0). No caller in the game | porting, same report |
+| `overlays/fx/leaves.c`, `overlays/fx/rain.c` | `func_80800288_fxleaves`, `fxleaves_entrypoint_3`, `fxrain_entrypoint_0` | Declared `int` without a `return`; no caller reads a value | porting, same report |
+| `overlays/fx/leaves.c` | `func_80800000_fxleaves` | Calls `func_800E3958` (the camera's view direction) and never reads the vector | porting, same report |
+| `overlays/fx/rain.c` | `fxrain_entrypoint_9` | `func_800C316C` is called without a prototype with the fourth argument `0x40A00000`; the callee takes a float, which reads the register as 5.0 | porting, same report |
+| `overlays/fx/rain.c` | `fxrain_entrypoint_4` | Calls `func_800C2FDC(sound & 0xFF, rain, sound)`; the callee takes the source number only | porting, same report |
+| `overlays/fx/rain.c` | `FxRain`, `RainSystem`, `RainState61` | Three views of one object: the camera's movement is `delta` at +0x10 (an `int` in `FxRain`), the index of the distance check at +0x1C is a byte (a word at +0x18 in the leaves' emitter), and `max_count` is a word at +0x24 | porting, same report |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

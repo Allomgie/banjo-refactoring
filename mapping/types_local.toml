@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 557, anonymous = 187, canonical = 283, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2211, shared = 208 }
+counts = { alias = 565, anonymous = 187, canonical = 290, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2196, shared = 208 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2809,17 +2809,17 @@ local = [
   { file = "src/overlays/fx/kern.c", line = 5, name = "FxKernPair59", kind = "struct", size = 0x4, class = "canonical", of = "KerningPair", module = "bt_render::sprite::kerned_text", basis = "types.toml" },
   { file = "src/overlays/fx/kern.c", line = 12, name = "KernPos", kind = "struct", size = 0x8, class = "canonical", of = "KernOffset", module = "bt_render::sprite::kerned_text", basis = "types.toml" },
   { file = "src/overlays/fx/kern.c", line = 21, name = "FxKernMetrics", kind = "struct", size = 0x8, class = "private", module = "bt_render::sprite::kerned_text", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/leaves.c", line = 12, name = "Broad51LeafTextures", kind = "struct", size = 0x34, class = "private", module = "bt_render::particles::weather::leaves", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/leaves.c", line = 16, name = "LeafParticle", kind = "struct", size = 0x38, class = "private", module = "bt_render::particles::weather::leaves", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/leaves.c", line = 25, name = "LeafParticles", kind = "struct", size = 0x20, class = "private", module = "bt_render::particles::weather::leaves", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/leaves.c", line = 32, name = "LeafEmitter61", kind = "struct", size = 0x3C, class = "private", module = "bt_render::particles::weather::leaves", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/leaves.c", line = 51, name = "Mass63Leaf", kind = "struct", size = 0x38, class = "private", module = "bt_render::particles::weather::leaves", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/rain.c", line = 5, name = "RainElement1517", kind = "struct", size = 0x1C, class = "private", module = "bt_render::particles::weather::rain", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/rain.c", line = 10, name = "RainState1517", kind = "struct", size = 0x24, class = "private", module = "bt_render::particles::weather::rain", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/rain.c", line = 21, name = "RainDrop", kind = "struct", size = 0x18, class = "private", module = "bt_render::particles::weather::rain", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/rain.c", line = 25, name = "RainSystem", kind = "struct", size = 0x28, class = "private", module = "bt_render::particles::weather::rain", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/rain.c", line = 44, name = "RainState61", kind = "struct", size = 0x48, class = "private", module = "bt_render::particles::weather::rain", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/rain.c", line = 58, name = "FxRain", kind = "struct", size = 0x34, class = "private", module = "bt_render::particles::weather::rain", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/fx/leaves.c", line = 12, name = "Broad51LeafTextures", kind = "struct", size = 0x34, class = "alias", of = "LeafEmitter", module = "bt_render::particles::weather::leaves", basis = "types.toml" },
+  { file = "src/overlays/fx/leaves.c", line = 16, name = "LeafParticle", kind = "struct", size = 0x38, class = "alias", of = "Leaf", module = "bt_render::particles::weather::leaves", basis = "types.toml" },
+  { file = "src/overlays/fx/leaves.c", line = 25, name = "LeafParticles", kind = "struct", size = 0x20, class = "alias", of = "LeafEmitter", module = "bt_render::particles::weather::leaves", basis = "types.toml" },
+  { file = "src/overlays/fx/leaves.c", line = 32, name = "LeafEmitter61", kind = "struct", size = 0x3C, class = "canonical", of = "LeafEmitter", module = "bt_render::particles::weather::leaves", basis = "types.toml" },
+  { file = "src/overlays/fx/leaves.c", line = 51, name = "Mass63Leaf", kind = "struct", size = 0x38, class = "canonical", of = "Leaf", module = "bt_render::particles::weather::leaves", basis = "types.toml" },
+  { file = "src/overlays/fx/rain.c", line = 5, name = "RainElement1517", kind = "struct", size = 0x1C, class = "alias", of = "RainDrop", module = "bt_render::particles::weather::rain", basis = "types.toml" },
+  { file = "src/overlays/fx/rain.c", line = 10, name = "RainState1517", kind = "struct", size = 0x24, class = "alias", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
+  { file = "src/overlays/fx/rain.c", line = 21, name = "RainDrop", kind = "struct", size = 0x18, class = "canonical", of = "RainDrop", module = "bt_render::particles::weather::rain", basis = "types.toml" },
+  { file = "src/overlays/fx/rain.c", line = 25, name = "RainSystem", kind = "struct", size = 0x28, class = "alias", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
+  { file = "src/overlays/fx/rain.c", line = 44, name = "RainState61", kind = "struct", size = 0x48, class = "alias", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
+  { file = "src/overlays/fx/rain.c", line = 58, name = "FxRain", kind = "struct", size = 0x34, class = "canonical", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
   { file = "src/overlays/fx/step.c", line = 11, name = "FxStepState", kind = "struct", size = 0x27, class = "private", module = "bt_game::subsystems::effects::footsteps", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/fx/step.c", line = 20, name = "StepEffect", kind = "struct", size = 0x18, class = "private", module = "bt_game::subsystems::effects::footsteps", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/fx/step.c", line = 32, name = "StepSoundRecord", kind = "struct", size = 0x10, class = "shared", group = "bitcont.c:JigsawBitSettings", module = "bt_game::subsystems::effects::footsteps", basis = "same layout in 2 TUs" },
@@ -3414,10 +3414,10 @@ local = [
   { file = "src/overlays/su/expressmorph.c", line = 48, name = "MorphPreset_suexpressmorph_entrypoint_5", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::framework::expression::morph", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/expressmorph.c", line = 53, name = "MorphRow", kind = "struct", size = 0x24, class = "private", module = "bt_game::actors::framework::expression::morph", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/expressmorph.c", line = 56, name = "MorphPreset_808000EC_suexpressmorph", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::framework::expression::morph", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/flamefx.c", line = 8, name = "FlameFxSettings", kind = "struct", size = 0x1E, class = "private", module = "bt_render::particles::flame", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/flamefx.c", line = 19, name = "FlameFxParticle", kind = "struct", size = 0x2D, class = "private", module = "bt_render::particles::flame", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/flamefx.c", line = 31, name = "FlameEffectNode", kind = "struct", size = 0x30, class = "private", module = "bt_render::particles::flame", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/su/flamefx.c", line = 39, name = "FlameEffectDrawState", kind = "struct", size = 0x50, class = "private", module = "bt_render::particles::flame", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/flamefx.c", line = 8, name = "FlameFxSettings", kind = "struct", size = 0x1E, class = "canonical", of = "FlameSettings", module = "bt_render::particles::flame", basis = "types.toml" },
+  { file = "src/overlays/su/flamefx.c", line = 19, name = "FlameFxParticle", kind = "struct", size = 0x2D, class = "canonical", of = "FlameParticle", module = "bt_render::particles::flame", basis = "types.toml" },
+  { file = "src/overlays/su/flamefx.c", line = 31, name = "FlameEffectNode", kind = "struct", size = 0x30, class = "alias", of = "FlameParticle", module = "bt_render::particles::flame", basis = "types.toml" },
+  { file = "src/overlays/su/flamefx.c", line = 39, name = "FlameEffectDrawState", kind = "struct", size = 0x50, class = "canonical", of = "FlameParticles", module = "bt_render::particles::flame", basis = "types.toml" },
   { file = "src/overlays/su/kickball.c", line = 21, name = "Broad51KickballData", kind = "struct", size = 0x3A, class = "private", module = "bt_game::subsystems::minigame::kickball", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/kickball.c", line = 32, name = "KickballScores", kind = "struct", size = 0x39, class = "private", module = "bt_game::subsystems::minigame::kickball", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/su/kickball.c", line = 41, name = "KickBallVector", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::minigame::kickball", basis = "no evidence that it views a shared type" },

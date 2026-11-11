@@ -39,8 +39,11 @@
 //! | `func_800B7DC8` | [`WeatherEffects::clear`] |
 //! | `func_800B7E38` | [`WeatherEffects::update`] |
 //!
-//! The overlays are [`WeatherOverlays`] (layer C of the port, not ported
-//! here); their entry points are its methods, named after what they do.
+//! The overlays are [`WeatherOverlays`]; their entry points are its methods,
+//! named after what they do. The overlays themselves are the submodules
+//! [`leaves`] (`overlays/fx/leaves.c`) and [`rain`] (`overlays/fx/rain.c`).
+//! Their functions work on the instance as `self`; the glue between a handle
+//! and an instance (the overlay loader) is part of neither.
 //!
 //! # Equivalence decisions
 //!
@@ -65,6 +68,9 @@
 //!   [`WeatherEnvironment::frame_buffers`], as the original asks for them.
 
 use std::num::NonZeroU32;
+
+pub mod leaves;
+pub mod rain;
 
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;

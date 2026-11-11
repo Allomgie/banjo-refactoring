@@ -1,0 +1,401 @@
+# Harness specification for bt_render::particles::flame (docs/VERIFICATION.md §4): the flame component of
+# overlays/su/flamefx.c (overlay suflamefx), without the drawing (suflamefx_entrypoint_3, deferred).
+#
+# The component is a block in an actor's local data: a header of 0x20 bytes and the particles of 0x30 bytes. The
+# game's only caller (overlays/ch/statictor.c) creates it with 15 particles; the layouts FlameFx3 and FlameFx15
+# have room for 3 and 15, and the functions run on both (a count from 0 to the room).
+#
+# The actor's local data (func_80100074, func_80100094: the actor framework of core2/1ED8C80.c, wave 4), the
+# camera (func_800E3980) and the sprite cache (func_800D674C) are stubs; the sprite header's frame count
+# (func_800AF5A0), the time step, the random stream, the vector maths and the yaw (func_800F1DF4) run for real.
+#
+# Ranges. The position of the flame is within 1000 units of the origin, so is the camera. The drag is 0.5 to 1,
+# the shrink rate -0.1 to 0 (the game uses -0.03), the scale of a particle 0 to 1 with the limit 0.05 and the
+# values around it as special values, the rise speed of a particle -300 to 300 and its offset within 60 units.
+# The frame is 0 to 15, or 255 (the particles cycle through the frames) in the entries of the cycling flame.
+#
+module = "bt_render::particles::flame"
+tu = "overlays/su/flamefx.c"
+overlay = "suflamefx"
+# Confirmed `snapshot` (R-6.5), where the mapping said `command_list`: the ported functions write no command.
+# The drawing (suflamefx_entrypoint_3) is the one function of the TU that does, and is deferred.
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng).
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+# The time step (core2/1ED8F00.c).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.05]
+
+# The flame component with room for 3 particles: the header (0x20 bytes) and the particles of 0x30 bytes.
+# Per particle only the origin, the offset, the rise speed, the scale and the frame are described: the
+# position at +0x18 is overwritten by the update and the other bytes are not read.
+[[layout]]
+name = "FlameFx3"
+size = 0xb0
+fields = [
+  { offset = 0x0, type = "f32", name = "spread", range = [0.0, 20.0], special = [0.0, 11.0] },
+  { offset = 0x4, type = "f32", name = "max_scale", range = [0.1, 2.0], special = [0.5, 0.4] },
+  { offset = 0x8, type = "f32", name = "min_scale", range = [0.0, 1.0], special = [0.0, 0.4] },
+  { offset = 0xc, type = "i16", name = "rise_min", range = [-300.0, 300.0], special = [0, 100, -100] },
+  { offset = 0xe, type = "i16", name = "rise_max", range = [-300.0, 300.0], special = [0, 200, -100] },
+  { offset = 0x10, type = "f32", name = "drag", range = [0.5, 1.0], special = [1.0, 0.9] },
+  { offset = 0x14, type = "f32", name = "shrink_rate", range = [-0.1, 0.0], special = [-0.03, 0.0] },
+  { offset = 0x18, type = "i16", name = "sprite_id", range = [0.0, 3000.0], special = [2539] },
+  { offset = 0x1a, type = "u8", name = "frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x1b, type = "u8", name = "count", range = [0.0, 3.0], special = [0, 1, 3] },
+  { offset = 0x1c, type = "u8", name = "stopping", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1d, type = "u8", name = "last_frame", range = [0.0, 15.0], special = [0, 1, 255] },
+  { offset = 0x20, type = "f32[3]", name = "p0_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "p0_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x44, type = "f32", name = "p0_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x48, type = "f32", name = "p0_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x4c, type = "u8", name = "p0_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x50, type = "f32[3]", name = "p1_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x5c, type = "f32[3]", name = "p1_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x74, type = "f32", name = "p1_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x78, type = "f32", name = "p1_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x7c, type = "u8", name = "p1_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x80, type = "f32[3]", name = "p2_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x8c, type = "f32[3]", name = "p2_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0xa4, type = "f32", name = "p2_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0xa8, type = "f32", name = "p2_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0xac, type = "u8", name = "p2_frame", range = [0.0, 15.0], special = [0, 255] },
+]
+
+# The flame component with room for 15 particles: the header (0x20 bytes) and the particles of 0x30 bytes.
+# Per particle only the origin, the offset, the rise speed, the scale and the frame are described: the
+# position at +0x18 is overwritten by the update and the other bytes are not read.
+[[layout]]
+name = "FlameFx15"
+size = 0x2f0
+fields = [
+  { offset = 0x0, type = "f32", name = "spread", range = [0.0, 20.0], special = [0.0, 11.0] },
+  { offset = 0x4, type = "f32", name = "max_scale", range = [0.1, 2.0], special = [0.5, 0.4] },
+  { offset = 0x8, type = "f32", name = "min_scale", range = [0.0, 1.0], special = [0.0, 0.4] },
+  { offset = 0xc, type = "i16", name = "rise_min", range = [-300.0, 300.0], special = [0, 100, -100] },
+  { offset = 0xe, type = "i16", name = "rise_max", range = [-300.0, 300.0], special = [0, 200, -100] },
+  { offset = 0x10, type = "f32", name = "drag", range = [0.5, 1.0], special = [1.0, 0.9] },
+  { offset = 0x14, type = "f32", name = "shrink_rate", range = [-0.1, 0.0], special = [-0.03, 0.0] },
+  { offset = 0x18, type = "i16", name = "sprite_id", range = [0.0, 3000.0], special = [2539] },
+  { offset = 0x1a, type = "u8", name = "frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x1b, type = "u8", name = "count", range = [0.0, 15.0], special = [0, 1, 15] },
+  { offset = 0x1c, type = "u8", name = "stopping", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1d, type = "u8", name = "last_frame", range = [0.0, 15.0], special = [0, 1, 255] },
+  { offset = 0x20, type = "f32[3]", name = "p0_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x2c, type = "f32[3]", name = "p0_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x44, type = "f32", name = "p0_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x48, type = "f32", name = "p0_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x4c, type = "u8", name = "p0_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x50, type = "f32[3]", name = "p1_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x5c, type = "f32[3]", name = "p1_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x74, type = "f32", name = "p1_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x78, type = "f32", name = "p1_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x7c, type = "u8", name = "p1_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x80, type = "f32[3]", name = "p2_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x8c, type = "f32[3]", name = "p2_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0xa4, type = "f32", name = "p2_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0xa8, type = "f32", name = "p2_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0xac, type = "u8", name = "p2_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0xb0, type = "f32[3]", name = "p3_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xbc, type = "f32[3]", name = "p3_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0xd4, type = "f32", name = "p3_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0xd8, type = "f32", name = "p3_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0xdc, type = "u8", name = "p3_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0xe0, type = "f32[3]", name = "p4_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xec, type = "f32[3]", name = "p4_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x104, type = "f32", name = "p4_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x108, type = "f32", name = "p4_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x10c, type = "u8", name = "p4_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x110, type = "f32[3]", name = "p5_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x11c, type = "f32[3]", name = "p5_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x134, type = "f32", name = "p5_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x138, type = "f32", name = "p5_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x13c, type = "u8", name = "p5_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x140, type = "f32[3]", name = "p6_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x14c, type = "f32[3]", name = "p6_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x164, type = "f32", name = "p6_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x168, type = "f32", name = "p6_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x16c, type = "u8", name = "p6_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x170, type = "f32[3]", name = "p7_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x17c, type = "f32[3]", name = "p7_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x194, type = "f32", name = "p7_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x198, type = "f32", name = "p7_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x19c, type = "u8", name = "p7_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x1a0, type = "f32[3]", name = "p8_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1ac, type = "f32[3]", name = "p8_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x1c4, type = "f32", name = "p8_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x1c8, type = "f32", name = "p8_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x1cc, type = "u8", name = "p8_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x1d0, type = "f32[3]", name = "p9_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x1dc, type = "f32[3]", name = "p9_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x1f4, type = "f32", name = "p9_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x1f8, type = "f32", name = "p9_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x1fc, type = "u8", name = "p9_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x200, type = "f32[3]", name = "p10_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x20c, type = "f32[3]", name = "p10_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x224, type = "f32", name = "p10_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x228, type = "f32", name = "p10_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x22c, type = "u8", name = "p10_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x230, type = "f32[3]", name = "p11_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x23c, type = "f32[3]", name = "p11_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x254, type = "f32", name = "p11_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x258, type = "f32", name = "p11_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x25c, type = "u8", name = "p11_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x260, type = "f32[3]", name = "p12_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x26c, type = "f32[3]", name = "p12_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x284, type = "f32", name = "p12_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x288, type = "f32", name = "p12_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x28c, type = "u8", name = "p12_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x290, type = "f32[3]", name = "p13_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x29c, type = "f32[3]", name = "p13_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x2b4, type = "f32", name = "p13_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x2b8, type = "f32", name = "p13_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x2bc, type = "u8", name = "p13_frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x2c0, type = "f32[3]", name = "p14_origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0x2cc, type = "f32[3]", name = "p14_offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x2e4, type = "f32", name = "p14_rise_speed", range = [-300.0, 300.0], special = [0.0, 100.0] },
+  { offset = 0x2e8, type = "f32", name = "p14_scale", range = [0.0, 1.0], special = [0.05, 0.0, -0.0, 0.0500001, 0.04999999] },
+  { offset = 0x2ec, type = "u8", name = "p14_frame", range = [0.0, 15.0], special = [0, 255] },
+]
+
+# The header alone.
+[[layout]]
+name = "FlameFx0"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "f32", name = "spread", range = [0.0, 20.0], special = [0.0, 11.0] },
+  { offset = 0x4, type = "f32", name = "max_scale", range = [0.1, 2.0], special = [0.5, 0.4] },
+  { offset = 0x8, type = "f32", name = "min_scale", range = [0.0, 1.0], special = [0.0, 0.4] },
+  { offset = 0xc, type = "i16", name = "rise_min", range = [-300.0, 300.0], special = [0, 100, -100] },
+  { offset = 0xe, type = "i16", name = "rise_max", range = [-300.0, 300.0], special = [0, 200, -100] },
+  { offset = 0x10, type = "f32", name = "drag", range = [0.5, 1.0], special = [1.0, 0.9] },
+  { offset = 0x14, type = "f32", name = "shrink_rate", range = [-0.1, 0.0], special = [-0.03, 0.0] },
+  { offset = 0x18, type = "i16", name = "sprite_id", range = [0.0, 3000.0], special = [2539] },
+  { offset = 0x1a, type = "u8", name = "frame", range = [0.0, 15.0], special = [0, 255] },
+  { offset = 0x1b, type = "u8", name = "count", range = [0.0, 15.0], special = [0, 1, 15] },
+  { offset = 0x1c, type = "u8", name = "stopping", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1d, type = "u8", name = "last_frame", range = [0.0, 15.0], special = [0, 1, 255] },
+]
+
+# One particle, for func_80800428_suflamefx (the original is passed a pointer into the component; the object stands
+# for it).
+[[layout]]
+name = "FlameParticle"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "origin", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { offset = 0xc, type = "f32[3]", name = "offset", range = [-60.0, 60.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "rise_speed", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "scale", range = [0.0, 1.0], special = [0.05, 0.0] },
+  { offset = 0x2c, type = "u8", name = "frame", range = [0.0, 15.0], special = [0, 255] },
+]
+
+# The sprite asset the cache hands out (func_800D674C): only the frame count at +0 is read, by func_800AF5A0.
+[[layout]]
+name = "SpriteAsset"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "i16", name = "frame_count", range = [0.0, 20.0], special = [0, 1, 2, 256, 257] },
+]
+
+[[function]]
+original = "suflamefx_entrypoint_0"
+rust = "FlameParticles::create"
+inputs = [
+  { name = "actor", type = "i32", range = "any" },
+  { name = "slot", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "count", type = "i32", range = [0.0, 300.0], special = [0, 1, 15, 255, 256, 257] },
+  { name = "sprite_id", type = "i16", range = [0.0, 3000.0], special = [2539, -1, 32767, -32768] },
+]
+stubs = [
+  { callee = "func_80100074", args = ["i32", "i32", "i32"] },
+  { callee = "func_80100094", args = ["i32", "i32"], returns = "ptr", object = "FlameFx15*" },
+]
+notes = "Sizes the actor's local data slot for the particles (count * 0x30 + 0x20 bytes), then sets the sprite and the count of the block the framework returns. The K&R parameters are promoted."
+
+[[function]]
+original = "suflamefx_entrypoint_1"
+rust = "FlameParticles::free"
+inputs = [
+  { name = "actor", type = "i32", range = "any" },
+  { name = "slot", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "func_80100074", args = ["i32", "i32", "i32"] },
+]
+notes = "Sizes the slot to 0."
+
+[[function]]
+original = "suflamefx_entrypoint_2"
+rust = "FlameParticles::update (3 particles, fixed frames)"
+inputs = [
+  { name = "fx", type = "FlameFx3*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "func_800F1DF4", "func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Per particle: it rises, drifts and shrinks while its scale is above 0.05; below that it starts again, or its scale is set to 0 once the flame is stopping; the frame advances for a cycling flame; the position is the origin plus the offset."
+
+[[function]]
+original = "suflamefx_entrypoint_2"
+rust = "FlameParticles::update (3 particles, cycling frames)"
+inputs = [
+  { name = "fx", type = "FlameFx3*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "func_800F1DF4", "func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Per particle: it rises, drifts and shrinks while its scale is above 0.05; below that it starts again, or its scale is set to 0 once the flame is stopping; the frame advances for a cycling flame; the position is the origin plus the offset."
+
+[[function]]
+original = "suflamefx_entrypoint_2"
+rust = "FlameParticles::update (15 particles, fixed frames)"
+inputs = [
+  { name = "fx", type = "FlameFx15*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800D8FF8", "func_800F1574", "func_800F1DF4", "func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Per particle: it rises, drifts and shrinks while its scale is above 0.05; below that it starts again, or its scale is set to 0 once the flame is stopping; the frame advances for a cycling flame; the position is the origin plus the offset."
+
+[[function]]
+original = "suflamefx_entrypoint_4"
+rust = "FlameSettings::stop"
+inputs = [
+  { name = "fx", type = "FlameFx0*" },
+]
+notes = "Sets the stopping byte."
+
+[[function]]
+original = "suflamefx_entrypoint_5"
+rust = "FlameSettings::set_rise_range"
+inputs = [
+  { name = "fx", type = "FlameFx0*" },
+  { name = "rise_min", type = "f32", range = [-40000.0, 40000.0], special = [0.0, -0.0, 2147483648.0, -2147483648.0, 3000000000.0] },
+  { name = "rise_max", type = "f32", range = [-40000.0, 40000.0], special = [0.0, -0.0, 2147483648.0, -2147483648.0, 3000000000.0] },
+]
+traps = "float_to_int"
+notes = "Stores both as halfwords after the conversion to int; a value outside the int range stops the game (the minimum is stored before the maximum is converted)."
+
+[[function]]
+original = "suflamefx_entrypoint_6"
+rust = "FlameSettings::set_shrink_rate"
+inputs = [
+  { name = "fx", type = "FlameFx0*" },
+  { name = "scale_rate", type = "f32", range = [-1.0, 1.0], special = [0.0, -0.03] },
+]
+notes = "Stores the shrink rate."
+
+[[function]]
+original = "suflamefx_entrypoint_7"
+rust = "FlameParticles::start (3 particles, fixed frames)"
+inputs = [
+  { name = "fx", type = "FlameFx3*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "min_scale", type = "f32", range = [0.0, 1.0], special = [0.4, 0.0] },
+  { name = "max_scale", type = "f32", range = [0.0, 2.0], special = [0.5, 0.0] },
+  { name = "spread", type = "f32", range = [0.0, 20.0], special = [11.0, 0.0] },
+  { name = "frame", type = "u8", range = [0.0, 254.0], special = [0, 5] },
+  { name = "drag", type = "f32", range = [0.5, 1.0], special = [1.0, 0.9] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800AF5A0"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Sets the header (the rise speeds 100 to 200, the shrink rate -0.03, not stopping, the last frame of the sprite for a cycling flame) and starts every particle with a random scale from 0 to the largest."
+
+[[function]]
+original = "suflamefx_entrypoint_7"
+rust = "FlameParticles::start (3 particles, cycling frames)"
+inputs = [
+  { name = "fx", type = "FlameFx3*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "min_scale", type = "f32", range = [0.0, 1.0], special = [0.4, 0.0] },
+  { name = "max_scale", type = "f32", range = [0.0, 2.0], special = [0.5, 0.0] },
+  { name = "spread", type = "f32", range = [0.0, 20.0], special = [11.0, 0.0] },
+  { name = "frame", type = "u8", range = [255.0, 255.0], special = [255] },
+  { name = "drag", type = "f32", range = [0.5, 1.0], special = [1.0, 0.9] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800AF5A0"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "SpriteAsset*" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Sets the header (the rise speeds 100 to 200, the shrink rate -0.03, not stopping, the last frame of the sprite for a cycling flame) and starts every particle with a random scale from 0 to the largest."
+
+[[function]]
+original = "suflamefx_entrypoint_7"
+rust = "FlameParticles::start (15 particles, fixed frames)"
+inputs = [
+  { name = "fx", type = "FlameFx15*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "min_scale", type = "f32", range = [0.0, 1.0], special = [0.4, 0.0] },
+  { name = "max_scale", type = "f32", range = [0.0, 2.0], special = [0.5, 0.0] },
+  { name = "spread", type = "f32", range = [0.0, 20.0], special = [11.0, 0.0] },
+  { name = "frame", type = "u8", range = [0.0, 254.0], special = [0, 5] },
+  { name = "drag", type = "f32", range = [0.5, 1.0], special = [1.0, 0.9] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800AF5A0"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Sets the header (the rise speeds 100 to 200, the shrink rate -0.03, not stopping, the last frame of the sprite for a cycling flame) and starts every particle with a random scale from 0 to the largest."
+
+[[function]]
+original = "suflamefx_entrypoint_7"
+rust = "FlameParticles::start (15 particles, cycling frames)"
+inputs = [
+  { name = "fx", type = "FlameFx15*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+  { name = "min_scale", type = "f32", range = [0.0, 1.0], special = [0.4, 0.0] },
+  { name = "max_scale", type = "f32", range = [0.0, 2.0], special = [0.5, 0.0] },
+  { name = "spread", type = "f32", range = [0.0, 20.0], special = [11.0, 0.0] },
+  { name = "frame", type = "u8", range = [255.0, 255.0], special = [255] },
+  { name = "drag", type = "f32", range = [0.5, 1.0], special = [1.0, 0.9] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1DF4", "func_80013B70", "func_80013ABC", "func_800AF5A0"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "SpriteAsset*" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Sets the header (the rise speeds 100 to 200, the shrink rate -0.03, not stopping, the last frame of the sprite for a cycling flame) and starts every particle with a random scale from 0 to the largest."
+
+[[function]]
+original = "func_80800428_suflamefx"
+rust = "spawn_particle"
+inputs = [
+  { name = "fx", type = "FlameFx0*" },
+  { name = "particle", type = "FlameParticle*" },
+  { name = "pos", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0] },
+]
+allow = ["func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800EFA4C", "func_800EEFD4", "func_800EF934", "func_800EF04C", "func_800EE7F8", "func_800EE780", "func_800EFCD8", "func_800EFD24", "func_800EFB24", "func_800EEAD4", "func_800EEB40", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800F1DF4", "func_80013B70", "func_80013ABC"]
+b10 = "Diverges when a component of the position is just above the smallest normal float (about 1.2e-38): the difference between the flame's position and the camera's is then subnormal, which the console flushes to zero and the host keeps, so the vector the atan2 helper of func_800F1DF4 sees differs (DEVIATIONS section 5, as in core2/1ECBCC0.c). Unreachable through the callers: the position is the actor's and the camera's position in world coordinates, and two points that differ by less than 1.2e-38 but not by zero do not occur."
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+]
+notes = "Starts one particle at the position: random height, rise speed, scale and frame, the origin, and a random direction sideways off the direction to the camera."
