@@ -54,7 +54,7 @@ pub use super::combine::CombineMode;
 pub use super::modes::{
     AlphaCompare, ColorDither, CycleType, FillColor, GeometryMode, ImageFormat, MatrixOperation,
     MatrixTarget, PixelSize, RenderMode, ScissorMode, ScreenCoord, TexelCoord, TextureFilter,
-    TextureLut, TileIndex, TileWrap,
+    TextureLod, TextureLut, TileIndex, TileWrap,
 };
 
 use bt_core::math::color::Rgba8;
@@ -317,6 +317,42 @@ pub enum Command {
         multiplier: i16,
         /// The offset (`fo`, 16 bits).
         offset: i16,
+    },
+    /// Turns texturing on or off and sets the scale of the texture
+    /// coordinates (`gSPTexture`).
+    Texture {
+        /// The scale of s, in 1/65536 (a scale of 1 is 0xFFFF).
+        scale_s: u16,
+        /// The scale of t, in 1/65536.
+        scale_t: u16,
+        /// The number of mipmap levels minus one (3 bits).
+        level: u8,
+        /// The first tile of the texture (3 bits).
+        tile: TileIndex,
+        /// Texturing on (`G_ON`) or off (`G_OFF`).
+        on: bool,
+    },
+    /// Sets how the RDP chooses the level of a texture
+    /// (`gDPSetTextureLOD`).
+    SetTextureLod(TextureLod),
+    /// Loads vertices from memory into the RSP's vertex buffer
+    /// (`gSPVertex`).
+    LoadVertices {
+        /// The first vertex in memory.
+        vertices: Address,
+        /// How many vertices (8 bits).
+        count: u8,
+        /// The index in the RSP's buffer of the first vertex (7 bits).
+        first: u8,
+    },
+    /// Draws two triangles of the vertices in the RSP's buffer
+    /// (`gSP2Triangles` with both flags 0). Each triangle is three indices
+    /// of the buffer (7 bits each).
+    Triangles2 {
+        /// The corners of the first triangle.
+        first: [u8; 3],
+        /// The corners of the second triangle.
+        second: [u8; 3],
     },
 }
 

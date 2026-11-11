@@ -82,8 +82,10 @@ const FOG_FACTOR_LIMIT: i32 = 0x7FFF;
 ///
 /// The original picks the second range when the player's camera reports the
 /// underwater flag (`func_8010FFD8`) or when there is no player at all, and
-/// the first range when it reports none; the names follow the likely use
-/// (see the report, open question).
+/// the first range when it reports none. The flag is the `submerged` byte
+/// of the camera's underwater effect (`+0xC`, set by `func_801151C4` from a
+/// ray up to the water surface, `bt_render::effects::underwater`), so the
+/// names are right: the second range is the one under water.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FogRangeSlot {
     /// The first range (index 0): the camera is not underwater.

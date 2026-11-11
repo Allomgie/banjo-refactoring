@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 573, anonymous = 187, canonical = 302, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2177, shared = 207 }
+counts = { alias = 577, anonymous = 187, canonical = 307, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2168, shared = 207 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -708,8 +708,8 @@ local = [
   { file = "src/core2/1E95650.c", line = 34, name = "LocalPulse", kind = "struct", size = 0x78, class = "canonical", of = "ParticleEmitter", module = "bt_render::particles", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E95650.c", line = 41, name = "EntryBF", kind = "struct", size = 0x3C, class = "canonical", of = "EmitterParticle", module = "bt_render::particles", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E95650.c", line = 57, name = "StateBF", kind = "struct", size = 0x94, class = "canonical", of = "ParticleEmitter", module = "bt_render::particles", split_tu = true, basis = "types.toml" },
-  { file = "src/core2/1E95F80.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x20, class = "private", module = "bt_render::effects", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E95F80.c", line = 9, name = "LocalState_800BC690", kind = "struct", size = 0x128, class = "private", module = "bt_render::effects", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E95F80.c", line = 5, name = "LocalEntry", kind = "struct", size = 0x20, class = "canonical", of = "MirrorMapEntry", module = "bt_render::effects", basis = "types.toml" },
+  { file = "src/core2/1E95F80.c", line = 9, name = "LocalState_800BC690", kind = "struct", size = 0x128, class = "canonical", of = "MirrorState", module = "bt_render::effects", basis = "types.toml" },
   { file = "src/core2/1E965B0.c", line = 7, name = "ButtonState", kind = "struct", size = 0x4, class = "canonical", of = "ButtonState", module = "bt_input::mapping", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E965B0.c", line = 12, name = "ButtonData", kind = "struct", class = "canonical", of = "ButtonSnapshot", module = "bt_input::mapping", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E96E60.c", line = 8, name = "StructBD708", kind = "struct", size = 0x44, class = "private", module = "bt_game::world::spatial", basis = "no evidence that it views a shared type" },
@@ -758,10 +758,10 @@ local = [
   { file = "src/core2/1E9A960.c", line = 224, kind = "struct", size = 0x4, class = "anonymous", module = "bt_audio::sfx", basis = "no name; part of another definition or a variable" },
   { file = "src/core2/1E9A960.c", line = 227, kind = "struct", size = 0x4, class = "anonymous", module = "bt_audio::sfx", basis = "no name; part of another definition or a variable" },
   { file = "src/core2/1E9A960.c", line = 234, name = "C4350Defaults", kind = "struct", size = 0x8, class = "private", module = "bt_audio::sfx", basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E9E480.c", line = 26, name = "LocalView", kind = "struct", size = 0x10, class = "private", module = "bt_render::camera", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E9E480.c", line = 32, name = "EntryC54F0", kind = "struct", size = 0x10, class = "private", module = "bt_render::camera", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E9E480.c", line = 26, name = "LocalView", kind = "struct", size = 0x10, class = "alias", of = "LetterboxBar", module = "bt_render::camera", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1E9E480.c", line = 32, name = "EntryC54F0", kind = "struct", size = 0x10, class = "canonical", of = "LetterboxBar", module = "bt_render::camera", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E9E480.c", line = 37, name = "State_8012A9A0", kind = "struct", size = 0x80, class = "canonical", of = "CameraViewLenses", module = "bt_render::camera", split_tu = true, basis = "types.toml" },
-  { file = "src/core2/1E9E480.c", line = 52, name = "LocalEntry", kind = "struct", size = 0x10, class = "private", module = "bt_render::camera", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1E9E480.c", line = 52, name = "LocalEntry", kind = "struct", size = 0x10, class = "alias", of = "LetterboxBar", module = "bt_render::camera", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E9F060.c", line = 8, name = "StateC57F0", kind = "struct", size = 0x12, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E9F060.c", line = 20, name = "GroundState", kind = "struct", size = 0xA0, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E9F060.c", line = 49, name = "S_C5FCC", kind = "struct", size = 0x9D, class = "private", module = "bt_game::actors::player::movement", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -1313,10 +1313,10 @@ local = [
   { file = "src/core2/1EED8E0.c", line = 102, name = "State149", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::camera", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EED8E0.c", line = 115, name = "local_record", kind = "struct", size = 0xC, class = "alias", of = "CameraWallHit", module = "bt_game::subsystems::camera", basis = "types.toml" },
   { file = "src/core2/1EED8E0.c", line = 121, name = "local_type", kind = "struct", size = 0x9C, class = "alias", of = "CameraClipPlaneState", module = "bt_game::subsystems::camera", basis = "types.toml" },
-  { file = "src/core2/1EEE770.c", line = 5, name = "State114EEC", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::camera", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EEE770.c", line = 18, name = "LocalState", kind = "struct", size = 0xF, class = "private", module = "bt_game::subsystems::camera", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EEE770.c", line = 24, name = "LocalEntry", kind = "struct", size = 0x5, class = "private", module = "bt_game::subsystems::camera", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EEE770.c", line = 32, name = "State1151C4", kind = "struct", size = 0xD, class = "private", module = "bt_game::subsystems::camera", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EEE770.c", line = 5, name = "State114EEC", kind = "struct", size = 0x14, class = "canonical", of = "UnderwaterEffectState", module = "bt_game::subsystems::camera", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EEE770.c", line = 18, name = "LocalState", kind = "struct", size = 0xF, class = "alias", of = "UnderwaterEffectState", module = "bt_game::subsystems::camera", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EEE770.c", line = 24, name = "LocalEntry", kind = "struct", size = 0x5, class = "canonical", of = "UnderwaterTintEntry", module = "bt_game::subsystems::camera", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EEE770.c", line = 32, name = "State1151C4", kind = "struct", size = 0xD, class = "alias", of = "UnderwaterEffectState", module = "bt_game::subsystems::camera", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EEEC40.c", line = 5, name = "T_115358", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::camera", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EEEC40.c", line = 10, name = "S_115358", kind = "struct", size = 0x18, class = "private", module = "bt_game::subsystems::camera", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EEEC40.c", line = 14, name = "S801154A4", kind = "struct", size = 0x1C, class = "private", module = "bt_game::subsystems::camera", basis = "no evidence that it views a shared type" },

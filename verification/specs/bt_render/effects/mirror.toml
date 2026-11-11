@@ -1,0 +1,158 @@
+# Harness specification for bt_render::effects::mirror (docs/VERIFICATION.md §4): the
+# planar mirror of core2/1E95F80.c, six of its eight functions. func_800BC8F8 and
+# func_800BC948, which redirect the scene into the mirror's buffers and draw the
+# reflection, are deferred (mapping/deferred.toml).
+#
+# State.
+# - D_801282E0, the mirror's block (0x128 bytes): the pointers of the two display-list
+#   buffers (heap blocks, objects of the case), the saved list pointer, the buffer
+#   index, five flag bytes of which the original stores 0 and 1, the surface's mode and
+#   model, the reflection matrix (+0x14), the same in fixed point (+0x58), the plane
+#   point and normal (+0x98, +0xA4), two vectors of the deferred draw and its two small
+#   lists. The functions here leave the saved list pointer, the buffer index, the two
+#   vectors and the lists alone.
+# - D_8011A760, the build's table of the three mirrors (ROM content): the cases write
+#   three entries of their own over it. The map of an entry is -1 to 2 and the stub of
+#   the current map returns 1, so a map has a mirror in about 6 cases of 10.
+# - D_80127F1D and D_80127F1A, the particles' reflection plane (core2/1E8DFA0.c):
+#   func_800B5680 sets it from the height of an entry with the flag.
+#
+# Stubs (R-7.4): the current map (func_800EA05C). The heap is served (I11): the two
+# buffers of 0x5DC0 bytes.
+#
+# Callees outside the TU that run for real: the vector functions and the matrix
+# function of bt_core::math, guMtxF2L, the reflection plane of the particles.
+
+module = "bt_render::effects::mirror"
+tu = "core2/1E95F80.c"
+# Confirmed `command_list` (R-6.5) for the TU's mapping; of the functions here only
+# func_800BCC90 writes a command, the others change the block, which they compare as
+# state words.
+verification = "command_list"
+callees = "tu"
+cases = 1000
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "ListBuffer"
+size = 8
+fields = [
+  { offset = 0, type = "u8[8]", name = "bytes" },
+]
+
+[[layout]]
+name = "MirrorBlock"
+size = 0x128
+fields = [
+  { offset = 0x00, type = "ptr", name = "dl_buf0", points_to = "ListBuffer" },
+  { offset = 0x04, type = "ptr", name = "dl_buf1", points_to = "ListBuffer" },
+  { offset = 0x0C, type = "u8", name = "buf_idx", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0D, type = "u8", name = "active", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0E, type = "u8", name = "bounds_known", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x0F, type = "u8", name = "bounds_measured", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10, type = "u8", name = "reflecting", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x11, type = "u8", name = "mode", special = [0, 255] },
+  { offset = 0x12, type = "i16", name = "model_id", special = [0, 0x861] },
+  { offset = 0x14, type = "f32[16]", name = "reflection", range = [-2.0, 2.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x58, type = "u32[16]", name = "fixed_reflection" },
+  { offset = 0x98, type = "f32[3]", name = "plane_point", range = [-2000.0, 2000.0], special = [0.0] },
+  { offset = 0xA4, type = "f32[3]", name = "plane_normal", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+[[state]]
+name = "mirror"
+global = "D_801282E0"
+layout = "MirrorBlock"
+
+# The build's table: map, surface model, surface mode, the flag for the particles'
+# plane (all halfwords), the point on the plane and its normal.
+[[layout]]
+name = "MirrorTable"
+size = 0x60
+fields = [
+  { offset = 0x00, type = "i16", name = "e0.map", range = [-1.0, 2.0] },
+  { offset = 0x02, type = "i16", name = "e0.model", range = [0.0, 3000.0], special = [0, 0x861] },
+  { offset = 0x04, type = "i16", name = "e0.mode", range = [0.0, 300.0], special = [0, 255, 256, 0xFF] },
+  { offset = 0x06, type = "i16", name = "e0.enabled", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x08, type = "f32[3]", name = "e0.origin", range = [-2000.0, 2000.0], special = [0.0, 1050.0] },
+  { offset = 0x14, type = "f32[3]", name = "e0.normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x20, type = "i16", name = "e1.map", range = [-1.0, 2.0] },
+  { offset = 0x22, type = "i16", name = "e1.model", range = [0.0, 3000.0], special = [0, 0x861] },
+  { offset = 0x24, type = "i16", name = "e1.mode", range = [0.0, 300.0], special = [0, 255, 256, 0xFF] },
+  { offset = 0x26, type = "i16", name = "e1.enabled", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x28, type = "f32[3]", name = "e1.origin", range = [-2000.0, 2000.0], special = [0.0, 1050.0] },
+  { offset = 0x34, type = "f32[3]", name = "e1.normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x40, type = "i16", name = "e2.map", range = [-1.0, 2.0] },
+  { offset = 0x42, type = "i16", name = "e2.model", range = [0.0, 3000.0], special = [0, 0x861] },
+  { offset = 0x44, type = "i16", name = "e2.mode", range = [0.0, 300.0], special = [0, 255, 256, 0xFF] },
+  { offset = 0x46, type = "i16", name = "e2.enabled", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x48, type = "f32[3]", name = "e2.origin", range = [-2000.0, 2000.0], special = [0.0, 1050.0] },
+  { offset = 0x54, type = "f32[3]", name = "e2.normal", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] },
+]
+
+[[state]]
+name = "table"
+global = "D_8011A760"
+layout = "MirrorTable"
+
+[[state]]
+name = "plane_active"
+global = "D_80127F1D"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "plane_height"
+global = "D_80127F1A"
+type = "i16"
+range = [-300.0, 300.0]
+special = [0, -1, 1]
+
+[[function]]
+original = "func_800BC690"
+rust = "MirrorState::set_up"
+allow = ["func_800B5680", "func_800EF410", "func_800EFA20", "func_800EEAA4", "func_800EE7F8", "guMtxF2L", "sqrtf"]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = 1 },
+]
+notes = "Sets the mirror up for the current map (the stub returns 1), if the table has an entry for it: two heap blocks of 0x5DC0 bytes, the reflection matrix I - 2nnT with the translation 2(p.n)n, its fixed-point form, the plane. An entry with the flag gives the particles a plane at the height of its point. Caller: overlays/gs/worldDll.c."
+
+[[function]]
+original = "func_800BC8A0"
+rust = "MirrorState::release"
+notes = "Frees the two buffers and clears the pointers and the active byte, if the mirror is set up. Caller: overlays/gs/worldDll.c."
+
+[[function]]
+original = "func_800BCC28"
+rust = "MirrorState::reflect"
+allow = ["func_800F23D0", "func_800EE7F8"]
+inputs = [
+  { name = "result", type = "f32[3]", range = [-1.0, 1.0] },
+  { name = "point", type = "f32[3]", range = [-5000.0, 5000.0], special = [0.0, -0.0] },
+]
+b10 = "a point component just above the smallest normal float times a matrix element below 1 is subnormal: the console flushes a subnormal product to zero, the port keeps it and adds the rest (B-10, DEVIATIONS section 5). With the values on, 14 of 1048 cases differ, none with them off. Unreachable: the points are positions of the world (the cameras and boxes of core2/1EBCFC0.c)."
+notes = "The point through the reflection matrix; the first argument is the result (the C names the two the other way round, a decomp artefact: func_800F23D0 takes the destination second, and the callers pass the result first). The C returns the value of its callee (a K&R function without return); nobody reads it. Callers: core2/1EBCFC0.c, core2/1EED8E0.c."
+
+[[function]]
+original = "func_800BCC58"
+rust = "MirrorState::is_reflecting"
+returns = "i32"
+notes = "Whether the mirror is set up and the reflection is on. Callers: core2/1EAC810.c, core2/1EBCFC0.c, core2/1EED8E0.c."
+
+[[function]]
+original = "func_800BCC84"
+rust = "MirrorState::is_set_up"
+returns = "u8"
+notes = "The active byte. Caller: core2/1E7F6A0.c (the shadow's init)."
+
+[[function]]
+original = "func_800BCC90"
+rust = "push_mirror_matrix"
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x10 },
+]
+notes = "Appends the command that multiplies the projection with the mirror's fixed-point matrix (the symbol D_80128338, compared as the symbol). A K&R function; the cursor is s32 *."

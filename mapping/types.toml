@@ -11971,67 +11971,6 @@ confidence = "high"
 evidence = "core2/1EBCFC0.c func_800E44FC, func_800E4640, func_800E4628; compared against the original in the runner"
 
 [[type]]
-name = "CameraViewLenses"
-module = "bt_render::camera::lens"
-kind = "struct"
-size = 0x80
-origin = ["src/core2/1E9E480.c:State_8012A9A0"]
-globals = ["src/core2/1E9E480.c:D_8012A9A0", "src/core2/1E9E480.c:D_8012AA04"]
-source = "decomp"
-confidence = "high"
-summary = "Rust type ViewLenses. The block D_8012A9A0 of core2/1E9E480.c: per view slot (five) the letterbox bar, the base field of view and the zoom, and two offsets that the camera shakes of a frame add. The letterbox bars (the first 0x50 bytes; LocalView, EntryC54F0 and LocalEntry are views of one bar) belong to bt_render::effects and are not fields of the Rust type yet. D_8012AA04 is the zoom array at +0x64."
-
-[[type.field]]
-offset = 0x0
-name = "bars"
-c_name = "bars"
-c_type = "EntryC54F0[5]"
-rust_type = "-"
-meaning = "the letterbox bar of each slot (value, step, target, state): bt_render::effects, not ported with this unit"
-confidence = "medium"
-evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC, func_800C54F0, func_800C5668"
-
-[[type.field]]
-offset = 0x50
-name = "fov"
-c_name = "fov"
-c_type = "f32[5]"
-rust_type = "[f32; 5]"
-meaning = "the base field of view of each slot in degrees (40 after the reset)"
-confidence = "high"
-evidence = "core2/1E9E480.c func_800C5148, func_800C517C, func_800C54CC; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x64
-name = "zoom"
-c_name = "zoom"
-c_type = "s32[5]"
-rust_type = "[f32; 5]"
-meaning = "the zoom of each slot (1 after the reset); declared s32 in the block and float as D_8012AA04, it is a float"
-confidence = "high"
-evidence = "core2/1E9E480.c func_800C5190, func_800C51A4, func_800C54CC; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x78
-name = "aspect_offset"
-c_name = "aspect_offset"
-c_type = "f32"
-rust_type = "f32"
-meaning = "what the shakes of this frame add to the product of aspect ratio and field of view; cleared by the update of a frame (func_800C54F0, deferred)"
-confidence = "medium"
-evidence = "core2/1E9E480.c func_800C4B90, func_800C54F0 (both deferred, read from the C)"
-
-[[type.field]]
-offset = 0x7C
-name = "fov_offset"
-c_name = "fov_offset"
-c_type = "f32"
-rust_type = "f32"
-meaning = "what the shakes of this frame add to the field of view; cleared by the update of a frame"
-confidence = "medium"
-evidence = "core2/1E9E480.c func_800C4B90, func_800C54F0 (both deferred, read from the C)"
-
-[[type]]
 name = "CameraLookAtLights"
 module = "bt_render::camera::look_at"
 kind = "struct"
@@ -17636,3 +17575,503 @@ rust_type = "bool"
 meaning = "1 while a slot has claimed the entry, 0 for a free one."
 confidence = "high"
 evidence = "func_8008BAC0, func_8008B954, func_8008B64C"
+
+# bt_render::effects, part 2: a complete copy of the entry of the lens block with the letterbox bars named,
+# then the new entries.
+
+[[type]]
+name = "CameraViewLenses"
+module = "bt_render::camera::lens"
+kind = "struct"
+size = 0x80
+origin = ["src/core2/1E9E480.c:State_8012A9A0"]
+globals = ["src/core2/1E9E480.c:D_8012A9A0", "src/core2/1E9E480.c:D_8012AA04"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type ViewLenses. The block D_8012A9A0 of core2/1E9E480.c: per view slot (five) the letterbox bar, the base field of view and the zoom, and two offsets that the camera shakes of a frame add. The letterbox bars (the first 0x50 bytes; LocalView, EntryC54F0 and LocalEntry are views of one bar) are the Rust type Letterbox of bt_render::effects::letterbox (LetterboxBars), which is separate from ViewLenses. D_8012AA04 is the zoom array at +0x64."
+
+[[type.field]]
+offset = 0x0
+name = "bars"
+c_name = "bars"
+c_type = "EntryC54F0[5]"
+rust_type = "LetterboxBars"
+meaning = "the letterbox bar of each slot (bt_render::effects::letterbox::Letterbox; the update of a frame, func_800C54F0, advances it and is deferred in bt_render::camera)"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC, func_800C54F0, func_800C5668; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x50
+name = "fov"
+c_name = "fov"
+c_type = "f32[5]"
+rust_type = "[f32; 5]"
+meaning = "the base field of view of each slot in degrees (40 after the reset)"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C5148, func_800C517C, func_800C54CC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x64
+name = "zoom"
+c_name = "zoom"
+c_type = "s32[5]"
+rust_type = "[f32; 5]"
+meaning = "the zoom of each slot (1 after the reset); declared s32 in the block and float as D_8012AA04, it is a float"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C5190, func_800C51A4, func_800C54CC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x78
+name = "aspect_offset"
+c_name = "aspect_offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the shakes of this frame add to the product of aspect ratio and field of view; cleared by the update of a frame (func_800C54F0, deferred)"
+confidence = "medium"
+evidence = "core2/1E9E480.c func_800C4B90, func_800C54F0 (both deferred, read from the C)"
+
+[[type.field]]
+offset = 0x7C
+name = "fov_offset"
+c_name = "fov_offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "what the shakes of this frame add to the field of view; cleared by the update of a frame"
+confidence = "medium"
+evidence = "core2/1E9E480.c func_800C4B90, func_800C54F0 (both deferred, read from the C)"
+
+# bt_render::effects, part 2 (core2/1E9E480.c letterbox, core2/1EEE770.c underwater view,
+# core2/1E95F80.c planar mirror).
+
+[[type]]
+name = "LetterboxBar"
+module = "bt_render::effects::letterbox"
+kind = "struct"
+size = 0x10
+origin = ["src/core2/1E9E480.c:EntryC54F0"]
+aliases = ["src/core2/1E9E480.c:LocalView", "src/core2/1E9E480.c:LocalEntry"]
+aliases_note = "the three structs of core2/1E9E480.c are the same 16 bytes: the letterbox bar of one view slot"
+source = "decomp"
+confidence = "high"
+summary = "Rust type LetterboxBar. The letterbox bars of one view slot: how high each bar is now, how much it changes per frame, its full height and where the bars are in their cycle (off, opening, open, closing). The bars close in on the view from the top and the bottom for a cutscene."
+
+[[type.field]]
+offset = 0x0
+name = "height"
+c_name = "value"
+seen_as = ["src/core2/1E9E480.c:LocalView.value", "src/core2/1E9E480.c:LocalEntry.current"]
+c_type = "s32"
+rust_type = "i32"
+meaning = "how high each bar is now, in pixels"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC, func_800C5668; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "step"
+c_name = "step"
+c_type = "s32"
+rust_type = "i32"
+meaning = "how much the height changes per frame, in pixels; 0 changes it at once"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "target"
+c_name = "target"
+seen_as = ["src/core2/1E9E480.c:LocalEntry.maximum"]
+c_type = "s32"
+rust_type = "i32"
+meaning = "the full height of a bar: what is left of the slot's height when the picture is 16 by 9, shared between the two bars"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C5668; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "state"
+c_name = "state"
+seen_as = ["src/core2/1E9E480.c:LocalEntry.mode"]
+c_type = "u8"
+rust_type = "BarState"
+meaning = "0 off, 1 opening, 2 open, 3 closing; the original stores nothing else"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC, func_800C54F0, func_800C5668; compared against the original in the runner"
+
+[[type]]
+name = "LetterboxBars"
+module = "bt_render::effects::letterbox"
+kind = "struct"
+size = 0x50
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Rust type Letterbox. The first 0x50 bytes of the block D_8012A9A0 of core2/1E9E480.c (CameraViewLenses): the letterbox bar of each of the five view slots. The rest of the block is the lenses (bt_render::camera::lens)."
+fields_note = "one field: the five bars"
+
+[[type.field]]
+offset = 0x0
+name = "bars"
+c_name = "bars"
+c_type = "EntryC54F0[5]"
+rust_type = "[LetterboxBar; 5]"
+meaning = "the letterbox bar of each slot"
+confidence = "high"
+evidence = "core2/1E9E480.c func_800C52F4, func_800C53EC, func_800C5668; compared against the original in the runner"
+
+[[type]]
+name = "UnderwaterEffectState"
+module = "bt_render::effects::underwater"
+kind = "struct"
+size = 0x14
+origin = ["src/core2/1EEE770.c:State114EEC"]
+aliases = ["src/core2/1EEE770.c:LocalState", "src/core2/1EEE770.c:State1151C4"]
+aliases_note = "the three structs of core2/1EEE770.c are views of the block that func_80115118 allocates; the flag bytes at +0xC to +0xE are named by the view that reads them"
+source = "decomp"
+confidence = "high"
+summary = "Rust type UnderwaterView. The state of the underwater effect of one camera: the camera control, the index of the map's tint in the table, the depth of the water over the camera, whether the camera is submerged, whether it was shaken this frame, whether the effect is on, and the phase of the wobble in degrees."
+
+[[type.field]]
+offset = 0x0
+name = "camera"
+c_name = "camera"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the camera control the effect belongs to"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80114EEC, func_80115118; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "table_index"
+c_name = "table_index"
+seen_as = ["src/core2/1EEE770.c:LocalState.table_index"]
+c_type = "s32"
+rust_type = "i32"
+meaning = "the index of the map's entry in the table of tints D_80124A50"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80114E80, func_80114FA4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "depth"
+c_name = "-"
+seen_as = ["src/core2/1EEE770.c:LocalState.depth", "src/core2/1EEE770.c:State1151C4.depth"]
+c_type = "f32"
+rust_type = "f32"
+meaning = "how far the water surface is over the camera"
+confidence = "high"
+evidence = "core2/1EEE770.c func_801151C4, func_80114FA4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "submerged"
+c_name = "-"
+seen_as = ["src/core2/1EEE770.c:LocalState.submerged", "src/core2/1EEE770.c:State1151C4.submerged"]
+c_type = "u8"
+rust_type = "bool"
+meaning = "the camera is under the water; the original stores 0 and 1"
+confidence = "high"
+evidence = "core2/1EEE770.c func_801150F0, func_801151C4, func_80114FA4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xD
+name = "wobbled"
+c_name = "unk_D"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the wobble shook the camera this frame; nothing in the ported functions reads it"
+confidence = "medium"
+evidence = "core2/1EEE770.c func_80114EEC, func_80115118"
+
+[[type.field]]
+offset = 0xE
+name = "enabled"
+c_name = "-"
+seen_as = ["src/core2/1EEE770.c:LocalState.active"]
+c_type = "u8"
+rust_type = "bool"
+meaning = "the effect is on; off on the maps of D_80124A58"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80115118, func_80114FA4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "phase"
+c_name = "phase"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the phase of the wobble in degrees; advances by 2 per frame the camera is shaken"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80114EEC, func_80115118; compared against the original in the runner"
+
+[[type]]
+name = "UnderwaterTintEntry"
+module = "bt_render::effects::underwater"
+kind = "struct"
+size = 0x5
+origin = ["src/core2/1EEE770.c:LocalEntry"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type UnderwaterTint. One entry of the build's table D_80124A50 (ROM content): the map, and the red, green, blue and alpha of the underwater tint on it. The Rust type holds the colour and the alpha; the map is the key the caller looks the entry up by."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "u8"
+rust_type = "-"
+meaning = "the map the entry is for; 0 ends the table"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80114E80"
+
+[[type.field]]
+offset = 0x1
+name = "color"
+c_name = "color"
+c_type = "u8[3]"
+rust_type = "[u8; 3]"
+meaning = "red, green and blue of the tint at the surface"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80114FA4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "alpha"
+c_name = "alpha"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the alpha of the tint at the surface"
+confidence = "high"
+evidence = "core2/1EEE770.c func_80114FA4; compared against the original in the runner"
+
+[[type]]
+name = "MirrorMapEntry"
+module = "bt_render::effects::mirror"
+kind = "struct"
+size = 0x20
+origin = ["src/core2/1E95F80.c:LocalEntry"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type MirrorMapEntry. One entry of the build's table D_8011A760 (ROM content, three entries): the map that has a mirror and the mirror's surface asset, render mode, whether the particles get a reflection plane at its height, a point on the plane and the plane's normal."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the map the mirror is on"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "surface_model"
+c_name = "value"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the asset of the mirror's surface model"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC948 (draws the model); compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "surface_mode"
+c_name = "mode"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the render mode of the surface; the mirror's state keeps the low byte"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC948; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "reflection_plane"
+c_name = "enabled"
+c_type = "s16"
+rust_type = "bool"
+meaning = "the particles get a reflection plane at the height of the mirror's point"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "origin"
+c_name = "origin"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "a point on the mirror's plane"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "normal"
+c_name = "normal"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the normal of the mirror's plane; normalised when the mirror is set up"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type]]
+name = "MirrorState"
+module = "bt_render::effects::mirror"
+kind = "struct"
+size = 0x128
+origin = ["src/core2/1E95F80.c:LocalState_800BC690"]
+globals = ["src/core2/1E95F80.c:D_801282E0"]
+source = "decomp"
+confidence = "high"
+summary = "Rust type MirrorState. The planar mirror of the loaded map: the two display-list buffers of the reflected scene, which of them is next, whether the mirror is set up and reflecting, the surface's mode and asset, the reflection matrix as floats and in fixed point, and the plane. The fields of the deferred draw (the saved list pointer, the bounds of the surface, the two small lists) are not fields of the Rust type yet, except for the two flags."
+
+[[type.field]]
+offset = 0x0
+name = "scene_lists"
+c_name = "dl_buf"
+c_type = "u8*[2]"
+rust_type = "Option<[DisplayList; 2]>"
+meaning = "the two buffers (0x5DC0 bytes each) of the reflected scene, taken when the mirror is set up and given back when the map is left"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC8A0; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "saved_dl"
+c_name = "saved_dl"
+c_type = "u8*"
+rust_type = "-"
+meaning = "the caller's list pointer while the scene is redirected into a buffer (func_800BC8F8, deferred)"
+confidence = "medium"
+evidence = "core2/1E95F80.c func_800BC8F8, func_800BC948 (both deferred, read from the C)"
+
+[[type.field]]
+offset = 0xC
+name = "buffer_index"
+c_name = "buf_idx"
+c_type = "u8"
+rust_type = "u8"
+meaning = "which of the two buffers the next reflection uses (0 or 1)"
+confidence = "medium"
+evidence = "core2/1E95F80.c func_800BC8F8, func_800BC948 (both deferred, read from the C)"
+
+[[type.field]]
+offset = 0xD
+name = "active"
+c_name = "active"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the mirror is set up (also read as D_801282ED by func_800BCC84)"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC8A0, func_800BCC58, func_800BCC84; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xE
+name = "bounds_known"
+c_name = "unk_E"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the bounds of the surface are known, so the surface is drawn only when the view sees them"
+confidence = "medium"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC948 (deferred, read from the C)"
+
+[[type.field]]
+offset = 0xF
+name = "bounds_measured"
+c_name = "unk_F"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the bounds of the surface have been measured (set together with bounds_known)"
+confidence = "medium"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC948 (deferred, read from the C)"
+
+[[type.field]]
+offset = 0x10
+name = "reflecting"
+c_name = "reflecting"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the scene is reflected: set when the mirror is set up and while the reflected scene is drawn, cleared while the buffer is closed"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BCC58; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x11
+name = "surface_mode"
+c_name = "mode"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the render mode of the mirror's surface"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "surface_model"
+c_name = "model_id"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the asset of the mirror's surface model; 0 draws none"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BC948; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "reflection"
+c_name = "matrix"
+c_type = "f32[4][4]"
+rust_type = "Mat4"
+meaning = "the reflection matrix I - 2 n nT with the translation 2 (p . n) n (D_801282F4)"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BCC28; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x58
+name = "fixed_reflection"
+c_name = "-"
+c_type = "Mtx"
+rust_type = "FixedPointMatrix"
+meaning = "the reflection matrix in the RSP's fixed point (D_80128338), which func_800BCC90 points a matrix command to"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690, func_800BCC90; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x98
+name = "plane_point"
+c_name = "-"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "a point on the plane (D_80128378)"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xA4
+name = "plane_normal"
+c_name = "-"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the unit normal of the plane (D_80128384)"
+confidence = "high"
+evidence = "core2/1E95F80.c func_800BC690; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xB0
+name = "surface_bounds"
+c_name = "-"
+c_type = "f32[6]"
+rust_type = "-"
+meaning = "the bounds of the surface model (D_80128390, D_8012839C), measured by the deferred draw"
+confidence = "medium"
+evidence = "core2/1E95F80.c func_800BC948 (deferred, read from the C)"
+
+[[type.field]]
+offset = 0xC8
+name = "matrix_lists"
+c_name = "matrix_dl"
+c_type = "u8[2][0x30]"
+rust_type = "-"
+meaning = "two small display lists that load the projection and the mirror matrix (func_800BC948, deferred)"
+confidence = "medium"
+evidence = "core2/1E95F80.c func_800BC948 (deferred, read from the C)"

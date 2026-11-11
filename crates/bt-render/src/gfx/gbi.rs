@@ -30,7 +30,7 @@ use super::modes::{
     AlphaCompare, Blend, BlendAlpha, BlendColor, BlendWeight, ColorDither, CoverageMode, CycleType,
     DepthMode, DepthPixel, FillColor, GeometryMode, ImageFormat, MatrixOperation, MatrixTarget,
     PixelSize, RenderMode, Rgba5551, ScissorMode, ScreenCoord, TexelCoord, TextureFilter,
-    TextureLut, TileIndex, TileWrap,
+    TextureLod, TextureLut, TileIndex, TileWrap,
 };
 use super::viewport::RspViewport;
 
@@ -69,6 +69,9 @@ impl Encoded {
 }
 
 // The opcodes (`gbi.h`, the F3DEX2 block and the RDP commands).
+const G_VTX: u32 = 0x01;
+const G_TRI2: u32 = 0x06;
+const G_TEXTURE: u32 = 0xD7;
 const G_POPMTX: u32 = 0xD8;
 const G_GEOMETRYMODE: u32 = 0xD9;
 const G_MTX: u32 = 0xDA;
@@ -138,6 +141,8 @@ const G_MDSFT_TEXTFILT: u32 = 12;
 const TEXTFILT_BITS: u32 = 2;
 const G_MDSFT_TEXTLUT: u32 = 14;
 const TEXTLUT_BITS: u32 = 2;
+const G_MDSFT_TEXTLOD: u32 = 16;
+const TEXTLOD_BITS: u32 = 1;
 const G_MDSFT_TEXTPERSP: u32 = 19;
 const TEXTPERSP_BITS: u32 = 1;
 const G_MDSFT_CYCLETYPE: u32 = 20;
@@ -278,7 +283,92 @@ pub fn encode(command: &Command) -> Encoded {
         Command::SetColorDither(mode) => {
             other_mode_high(G_MDSFT_RGBDITHER, RGBDITHER_BITS, color_dither_code(mode))
         }
+        Command::Texture {
+            scale_s,
+            scale_t,
+            level,
+            tile,
+            on,
+        } => texture(scale_s, scale_t, level, tile, on),
+        Command::SetTextureLod(lod) => {
+            other_mode_high(G_MDSFT_TEXTLOD, TEXTLOD_BITS, texture_lod_code(lod))
+        }
+        Command::LoadVertices {
+            vertices,
+            count,
+            first,
+        } => load_vertices(vertices, count, first),
+        Command::Triangles2 { first, second } => triangles2(first, second),
     }
+}
+
+/// `gSPTexture(s, t, level, tile, on)`; F3DEX2 has a zero byte (`BOWTIE_VAL`)
+/// in bits 16 to 23.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_TEXTURE` |
+/// | 0 | 11–13 | `level` |
+/// | 0 | 8–10 | `tile` |
+/// | 0 | 1–7 | `on` |
+/// | 1 | 16–31 | `s` |
+/// | 1 | 0–15 | `t` |
+const fn texture(scale_s: u16, scale_t: u16, level: u8, tile: TileIndex, on: bool) -> Encoded {
+    Encoded::data(
+        opcode(G_TEXTURE)
+            | field(0, 16, 8)
+            | field(level as u32, 11, 3)
+            | field(tile.number() as u32, 8, 3)
+            | field(on as u32, 1, 7),
+        field(scale_s as u32, 16, 16) | field(scale_t as u32, 0, 16),
+    )
+}
+
+/// `G_TL_*`, before the shift to its field.
+const fn texture_lod_code(lod: TextureLod) -> u32 {
+    match lod {
+        TextureLod::Tile => 0,
+        TextureLod::LevelOfDetail => 1,
+    }
+}
+
+/// `gSPVertex(v, n, v0)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_VTX` |
+/// | 0 | 12–19 | `n` |
+/// | 0 | 1–7 | `v0 + n` |
+/// | 1 | | the vertices |
+const fn load_vertices(vertices: Address, count: u8, first: u8) -> Encoded {
+    Encoded::address(
+        opcode(G_VTX)
+            | field(count as u32, 12, 8)
+            | field((first as u32).wrapping_add(count as u32), 1, 7),
+        vertices,
+    )
+}
+
+/// One triangle's corners as `__gsSP1Triangle_w1` packs them: the indices
+/// times two, one per byte.
+const fn triangle_bytes(corners: [u8; 3]) -> u32 {
+    field(corners[0] as u32 * 2, 16, 8)
+        | field(corners[1] as u32 * 2, 8, 8)
+        | field(corners[2] as u32 * 2, 0, 8)
+}
+
+/// `gSP2Triangles(v00, v01, v02, 0, v10, v11, v12, 0)`.
+///
+/// | Word | Bits | Field |
+/// |---|---|---|
+/// | 0 | 24–31 | `G_TRI2` |
+/// | 0 | 16–23, 8–15, 0–7 | the corners of the first triangle, times 2 |
+/// | 1 | 16–23, 8–15, 0–7 | the corners of the second triangle, times 2 |
+const fn triangles2(first: [u8; 3], second: [u8; 3]) -> Encoded {
+    Encoded::data(
+        opcode(G_TRI2) | triangle_bytes(first),
+        triangle_bytes(second),
+    )
 }
 
 /// Every command of the microcode that `command` stands for, in order:
@@ -2227,5 +2317,98 @@ mod tests {
         assert_eq!(mode(ColorDither::Bayer), (0xE300_1801, 0x40));
         assert_eq!(mode(ColorDither::Noise), (0xE300_1801, 0x80));
         assert_eq!(mode(ColorDither::Disabled), (0xE300_1801, 0xC0));
+    }
+    #[test]
+    fn the_texture_command_packs_its_scales_level_tile_and_switch() {
+        let texture = |scale_s, scale_t, level, tile, on| {
+            words(Command::Texture {
+                scale_s,
+                scale_t,
+                level,
+                tile: TileIndex::new(tile),
+                on,
+            })
+        };
+        assert_eq!(texture(0, 0, 0, 0, false), (0xD700_0000, 0));
+        assert_eq!(texture(0, 0, 0, 0, true), (0xD700_0002, 0));
+        assert_eq!(
+            texture(0x8000, 0x8000, 0, 0, true),
+            (0xD700_0002, 0x8000_8000)
+        );
+        assert_eq!(texture(0xFFFF, 0, 0, 0, false), (0xD700_0000, 0xFFFF_0000));
+        assert_eq!(texture(0, 0xFFFF, 0, 0, false), (0xD700_0000, 0x0000_FFFF));
+        assert_eq!(texture(0, 0, 7, 0, false), (0xD700_3800, 0));
+        assert_eq!(texture(0, 0, 0, 7, false), (0xD700_0700, 0));
+    }
+
+    #[test]
+    fn the_texture_lod_is_a_field_of_the_high_other_mode_word() {
+        let mode = |mode| words(Command::SetTextureLod(mode));
+        assert_eq!(mode(TextureLod::Tile), (0xE300_0F00, 0));
+        assert_eq!(mode(TextureLod::LevelOfDetail), (0xE300_0F00, 0x1_0000));
+    }
+
+    #[test]
+    fn vertices_are_loaded_with_a_count_and_a_first_index() {
+        let vertices = Address::Frame {
+            buffer: FrameBuffer::Vertices,
+            offset: 0x20,
+        };
+        let load = |count, first| {
+            with_address(Command::LoadVertices {
+                vertices,
+                count,
+                first,
+            })
+        };
+        assert_eq!(load(8, 0), (0x0100_8010, vertices));
+        assert_eq!(load(1, 0), (0x0100_1002, vertices));
+        assert_eq!(load(0xFF, 0), (0x010F_F0FE, vertices));
+        assert_eq!(load(32, 0), (0x0102_0040, vertices));
+        // `v0 + n` keeps seven bits.
+        assert_eq!(load(4, 60), (0x0100_4080, vertices));
+    }
+
+    #[test]
+    fn two_triangles_are_six_corners_times_two() {
+        let triangles = |first, second| words(Command::Triangles2 { first, second });
+        assert_eq!(triangles([0, 1, 3], [0, 3, 2]), (0x0600_0206, 0x0000_0604));
+        assert_eq!(triangles([7, 4, 5], [6, 4, 7]), (0x060E_080A, 0x000C_080E));
+        assert_eq!(
+            triangles([31, 0, 0], [0, 0, 31]),
+            (0x063E_0000, 0x0000_003E)
+        );
+        // An index keeps the eight bits of its double.
+        assert_eq!(
+            triangles([127, 0, 0], [0, 127, 0]),
+            (0x06FE_0000, 0x0000_FE00)
+        );
+        assert_eq!(triangles([0, 0, 128], [0, 128, 0]), (0x0600_0000, 0));
+    }
+
+    #[test]
+    fn the_lod_flag_is_a_geometry_mode_bit() {
+        let clear = |flag| {
+            words(Command::GeometryMode {
+                clear: flag,
+                set: GeometryMode::NONE,
+            })
+        };
+        assert_eq!(clear(GeometryMode::LOD), (0xD9EF_FFFF, 0));
+    }
+
+    #[test]
+    fn a_place_in_an_image_is_an_image_and_an_offset() {
+        let at = Address::ImageAt {
+            image: ImageHandle(0x8030_0000),
+            offset: 0x1234,
+        };
+        let command = Command::SetTextureImage {
+            format: ImageFormat::Rgba,
+            size: PixelSize::Bits16,
+            width: 304,
+            image: at,
+        };
+        assert_eq!(with_address(command), (0xFD10_012F, at));
     }
 }

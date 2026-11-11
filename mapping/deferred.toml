@@ -107,3 +107,32 @@ waits_for_step = ["an oracle world of the sprite renderer for this unit's adapte
 where = "bt_render::sprite::renderer (core2/1EBB4F0.c) is ported (SpriteRenderer::set_combine_mode, begin_batch, draw_batched_billboard, end_batch) and runs for real. What is missing is the oracle's case for the draw: a flame component, a sprite object, the renderer's settings, a view, a matrix stack and a pool, with the batch's display list and matrices compared. The adapter of the sprite renderer (render_sprite.rs) holds that world in private functions; the draw needs it in this unit's adapter, or those functions made public"
 wave = 4
 reason = "suflamefx_entrypoint_3 draws the particles as billboards: if the component is in view (func_800E3E8C, 250 units around the first particle) it fetches the sprite (func_800D674C), sets combine mode 1, opens the batch with the list, draws every particle above scale 0.05 with its frame and a scale vector, and closes the batch. It writes display-list commands and matrices through the sprite renderer, so it cannot be verified with stubs (porting guide 6.9, R-7.4), and the oracle world for it was not built in this unit. The other eight functions of the TU are ported and verified."
+
+[[deferred]]
+module = "bt_render::effects"
+tu = "core2/1E95F80.c"
+functions = ["func_800BC8F8"]
+waits_for = []
+waits_for_step = ["a cursor that the function sets to a heap block of the mirror: the harness's lists are objects of the case, and an interior pointer into a heap block is not built (VERIFICATION §3, aliased and interior pointers)"]
+where = "func_800BC8F8 saves the caller's list pointer in the mirror's block and sets the caller's cursor to the mirror's display-list buffer (a block that func_800BC690 took from the heap), then switches the projection override on (func_800E42E4, ported)"
+wave = 4
+reason = "In Rust the redirection is a move of the frame's DisplayList into the mirror and back, with the frame driver (bt_render::gfx::frame, bt_game) holding the cursor. The port of the function is a few lines, but its observable result is the cursor's new value, a pointer outside every object of the case, and every command the caller writes afterwards, which the oracle cannot attribute to a list. The design of the redirection (how the draw functions of the scene write into the buffer) is the frame driver's, which is wave 4."
+
+[[deferred]]
+module = "bt_render::effects"
+tu = "core2/1E95F80.c"
+functions = ["func_800BC948"]
+waits_for = ["func_800DE498"]
+waits_for_step = ["a cursor that is set back to the caller's list and a list that lies inside the mirror's block (as func_800BC8F8)"]
+where = "func_800BC948 closes the mirror's buffer with an end-of-list command, restores the caller's cursor, builds two small lists inside the mirror's block (func_800E4640, func_800BCC90), writes the calls of the buffered scene and the mirror matrix, and draws the mirror surface's model (func_800DE498, core2/1EB5E70.c) with the render settings of the surface"
+wave = 4
+reason = "The model draw (func_800DE498) writes into the list, so it cannot be a stub (porting guide §6.9), and it is not ported (the draw entry of bt_render::model, wave 4); the cursor and the lists inside the mirror's block are as for func_800BC8F8. The functions it calls that are ported (func_800E4640, func_800E46E0, func_800E7FF8, func_800CAA24, func_800B21CC, func_800B2840, func_800BCC90) are named in the module doc of bt_render::effects::mirror."
+
+[[deferred]]
+module = "bt_render::effects"
+tu = "core2/1E7F6A0.c"
+functions = ["func_800A5DB0", "func_800A6250", "func_800A69F0", "func_800A6B24"]
+waits_for = ["func_800DE448"]
+where = "func_800A5DB0 draws the blob shadow (the model 0x637 through func_800DE448 at the floor, scaled by the height); func_800A6250 renders the player's model (and the backpack's) through func_800DE448 into the off-screen image along the light's direction and blits it (func_800A5EC4, ported); func_800A69F0 casts the ray for the floor normal and calls func_800A6250; func_800A6B24 chooses up to two point lights (the light list, ported) or the default light and calls func_800A69F0"
+wave = 4
+reason = "All four call the model draw (func_800DE448 of core2/1EB5E70.c), which appends the model's commands to the list: a callee that writes into the list cannot be a stub (porting guide §6.9), and the draw entry is not ported (wave 4). func_800A6250 also asks the player and the backpack (core2/1E72180.c and the overlays: func_800F53D0, func_800F5410, func_80092B04, func_80092BE8, func_8009BFCC, baroll_get, func_80092E80, func_80092738, _babackpack_*), and func_800A6B24 the shadow actor's owner (func_800F5A00, func_800F5BC4): bt_game, wave 4. The parts they compute themselves (the oblique projection I - n lᵀ / (n · l), the tilt for shallow light, the screen bounds of the eight corners clamped to 304 by 228, the choice of the lights and their distance fade) are ported with them when the entry is taken up."

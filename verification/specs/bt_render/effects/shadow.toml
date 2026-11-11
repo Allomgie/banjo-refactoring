@@ -1,0 +1,350 @@
+# Harness specification for bt_render::effects::shadow (docs/VERIFICATION.md §4): the
+# drawing of the player's shadow, core2/1E7F6A0.c: the blit of the off-screen shadow image
+# (func_800A5EC4) and the reset of the model renderer for it (func_800A61D4). The other
+# four functions of the TU's rendering part (func_800A5DB0, func_800A6250, func_800A69F0,
+# func_800A6B24) call the model draw (func_800DE448), which writes into the list and is not
+# ported: they are deferred (mapping/deferred.toml).
+#
+# func_800A5EC4 writes a display list: the set-up list of the blit (data of the build),
+# the blend colour and the primitive colour (the alpha scaled to 0..127), the colour-index
+# image of the shadow (an image of the platform, compared as the word the stub of the
+# caller returns), two tiles, and one load, tile size and texture rectangle per strip of
+# 4096 texels; then the list that puts the RDP back. Width and height are the extents of
+# the shadow's rectangle (the caller passes 0 to 304 and 0 to 228); the specification also
+# runs any 32-bit value but those. A width whose rounded value is 0 divides by zero where the
+# console stops (the runner has no way to compare that trap with a panic, so the
+# specification keeps the width out of it; the port's panic is a unit test); a width over 4096 makes the strip height 0 and the loop run for ever,
+# where the port panics.
+#
+# func_800A61D4 sets the renderer's two colours from two blocks of the build (D_8011A380,
+# D_8011A390: the environment and the primitive colour, four words each, ROM content: state
+# words here) and the render mode 3, in the model renderer's settings (bt_render::model::
+# settings, whose state words are those of model/draw_settings.toml).
+
+module = "bt_render::effects::shadow"
+tu = "core2/1E7F6A0.c"
+# Confirmed `command_list` (R-6.5) for the TU's rendering part: the blit writes a display
+# list; the reset changes the renderer's settings, compared as state words.
+verification = "command_list"
+callees = "tu"
+cases = 1000
+
+# The state words of the model renderer's settings, as in model/draw_settings.toml.
+[[state]]
+name = "bone_matrix_variant"
+global = "D_8012C824"
+type = "i32"
+
+[[state]]
+name = "frustum_test"
+global = "D_8012C828"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "draw_distance"
+global = "D_8012C82C"
+type = "f32"
+range = [-100000.0, 100000.0]
+
+[[state]]
+name = "draw_distance_scale"
+global = "D_8012C830"
+type = "f32"
+range = [-100.0, 100.0]
+
+[[state]]
+name = "distance_fade"
+global = "D_8012C834"
+type = "i32"
+
+[[state]]
+name = "callbacks_enabled"
+global = "D_8012C838"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "color_mode"
+global = "D_8012C83C"
+type = "i32"
+range = [0.0, 3.0]
+
+[[state]]
+name = "bone_matrices"
+global = "D_8012C840"
+type = "u32"
+special = [0]
+
+[[state]]
+name = "point_buffer"
+global = "D_8012C844"
+type = "u32"
+
+[[state]]
+name = "zone_state"
+global = "D_8012C848"
+type = "i32"
+
+[[state]]
+name = "part_selectors"
+global = "D_8012C850"
+layout = "Selectors"
+
+[[state]]
+name = "visible"
+global = "D_8012C940"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "context"
+global = "D_8012C948"
+layout = "RenderContext"
+
+[[state]]
+name = "colors"
+global = "D_8012C988"
+layout = "Colors"
+
+[[state]]
+name = "hooks"
+global = "D_8012C9A8"
+layout = "Hooks"
+
+[[state]]
+name = "extra_transform"
+global = "D_8012C9B8"
+layout = "ExtraTransform"
+
+[[state]]
+name = "callbacks"
+global = "D_8012CA08"
+layout = "Callbacks"
+
+[[state]]
+name = "model_override"
+global = "D_8012CA18"
+layout = "ModelOverride"
+
+[[state]]
+name = "render_mode"
+global = "D_8012CA28"
+type = "i32"
+range = [0.0, 4.0]
+
+[[state]]
+name = "render_modes"
+global = "D_80122DC8"
+layout = "RenderModes"
+
+[[state]]
+name = "lod"
+global = "D_8012CA38"
+layout = "Lod"
+
+[[state]]
+name = "geometry_table"
+global = "D_8012CF8C"
+type = "u32"
+range = [2148675692.0, 2148675692.0]
+special = [2148675792, 2148675892]
+
+[[state]]
+name = "look_at_cursor"
+global = "D_8012CE40"
+layout = "LookAtCursor"
+
+[[state]]
+name = "look_at_eye"
+global = "D_8012CE48"
+layout = "Vec3F"
+
+[[layout]]
+name = "Selectors"
+size = 240
+fields = [
+  { offset = 0, type = "i32[60]", name = "selectors", range = [-1000.0, 1000.0] },
+]
+
+# 0x3C bytes: the scale, four pointers that the settings never touch, then the pointers and
+# the slot that the setters write.
+[[layout]]
+name = "RenderContext"
+size = 0x3C
+fields = [
+  { offset = 0x00, type = "f32", name = "scale", range = [-100.0, 100.0] },
+  { offset = 0x04, type = "u32", name = "position" },
+  { offset = 0x08, type = "u32", name = "rotation" },
+  { offset = 0x0C, type = "u32", name = "extra_transform" },
+  { offset = 0x10, type = "u32", name = "extra_rotation" },
+  { offset = 0x14, type = "u32", name = "texture_block" },
+  { offset = 0x18, type = "u32", name = "gfx_block" },
+  { offset = 0x1C, type = "u32", name = "vertex_block" },
+  { offset = 0x20, type = "u32", name = "bone_matrices" },
+  { offset = 0x24, type = "u8", name = "anim_texture_slot" },
+  { offset = 0x28, type = "u32", name = "zone_block" },
+  { offset = 0x2C, type = "u32", name = "packed_vertices" },
+  { offset = 0x30, type = "u32", name = "vertex_normals" },
+  { offset = 0x34, type = "u32", name = "anim_block" },
+  { offset = 0x38, type = "u32", name = "skin_matrices" },
+]
+
+# The context as the accessors get it: with a position that points to a vector.
+[[layout]]
+name = "RenderContextPointers"
+size = 0x3C
+fields = [
+  { offset = 0x00, type = "f32", name = "scale", range = [-100.0, 100.0] },
+  { offset = 0x04, type = "ptr", name = "position", points_to = "Vec3F" },
+  { offset = 0x14, type = "u32", name = "texture_block" },
+  { offset = 0x18, type = "u32", name = "gfx_block" },
+  { offset = 0x1C, type = "u32", name = "vertex_block" },
+  { offset = 0x20, type = "u32", name = "bone_matrices" },
+  { offset = 0x24, type = "u8", name = "anim_texture_slot" },
+  { offset = 0x28, type = "u32", name = "zone_block" },
+  { offset = 0x2C, type = "u32", name = "packed_vertices" },
+  { offset = 0x30, type = "u32", name = "vertex_normals" },
+  { offset = 0x34, type = "u32", name = "anim_block" },
+  { offset = 0x38, type = "u32", name = "skin_matrices" },
+]
+
+[[layout]]
+name = "Vec3F"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "xyz", range = [-1000.0, 1000.0] },
+]
+
+[[layout]]
+name = "Colors"
+size = 0x20
+fields = [
+  { offset = 0, type = "i32[8]", name = "words", range = [-300.0, 300.0] },
+]
+
+[[layout]]
+name = "Hooks"
+size = 16
+fields = [
+  { offset = 0, type = "u32", name = "pre_callback" },
+  { offset = 4, type = "i32", name = "pre_argument" },
+  { offset = 8, type = "u32", name = "post_callback" },
+  { offset = 12, type = "i32", name = "post_argument" },
+]
+
+# The mode of the extra transform, then its vector (a rotation or a scale) and its matrix.
+[[layout]]
+name = "ExtraTransform"
+size = 0x50
+fields = [
+  { offset = 0x00, type = "i32", name = "mode", range = [0.0, 3.0] },
+  { offset = 0x04, type = "f32[3]", name = "vector", range = [-10.0, 10.0] },
+  { offset = 0x10, type = "f32[16]", name = "matrix", range = [-10.0, 10.0] },
+]
+
+# D_8012CA08: the two arguments of the render callbacks, and at +9 the set that runs
+# (D_8012CA11).
+[[layout]]
+name = "Callbacks"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i32", name = "argument_1" },
+  { offset = 0x4, type = "i32", name = "argument_2" },
+  { offset = 0x9, type = "u8", name = "callback_set" },
+]
+
+[[layout]]
+name = "ModelOverride"
+size = 12
+fields = [
+  { offset = 0, type = "i32", name = "model_id" },
+  { offset = 4, type = "f32", name = "draw_radius", range = [-10000.0, 10000.0] },
+  { offset = 8, type = "f32", name = "bounding_radius", range = [-10000.0, 10000.0] },
+]
+
+# The render-mode table: the opaque and translucent list of each of the five modes, as the
+# addresses of the US build's static lists (D_8011B9B0, D_8011E530, D_8011C830, D_8011F3B0,
+# D_8011D6B0, D_80120230, D_801210B0, D_80121F30). Mode 4 starts as mode 0 and a caller can
+# install other lists (func_800DF848), so its two words also take another list as a special
+# value: the reset must keep an installed table.
+[[layout]]
+name = "RenderModes"
+size = 40
+fields = [
+  { offset = 0x00, type = "u32", name = "opaque_0", range = [2148645296.0, 2148645296.0] },
+  { offset = 0x04, type = "u32", name = "translucent_0", range = [2148656432.0, 2148656432.0] },
+  { offset = 0x08, type = "u32", name = "opaque_1", range = [2148649008.0, 2148649008.0] },
+  { offset = 0x0C, type = "u32", name = "translucent_1", range = [2148660144.0, 2148660144.0] },
+  { offset = 0x10, type = "u32", name = "opaque_2", range = [2148652720.0, 2148652720.0] },
+  { offset = 0x14, type = "u32", name = "translucent_2", range = [2148663856.0, 2148663856.0] },
+  { offset = 0x18, type = "u32", name = "opaque_3", range = [2148667568.0, 2148667568.0] },
+  { offset = 0x1C, type = "u32", name = "translucent_3", range = [2148671280.0, 2148671280.0] },
+  { offset = 0x20, type = "u32", name = "opaque_4", range = [2148645296.0, 2148645296.0], special = [2148649008] },
+  { offset = 0x24, type = "u32", name = "translucent_4", range = [2148656432.0, 2148656432.0], special = [2148660144] },
+]
+
+[[layout]]
+name = "Lod"
+size = 4
+fields = [
+  { offset = 0, type = "i16[2]", name = "lod" },
+]
+
+# D_8012CE40 and the word after it: the cursor of the ring of look-ats and its end.
+[[layout]]
+name = "LookAtCursor"
+size = 8
+fields = [
+  { offset = 0, type = "u32", name = "cursor" },
+  { offset = 4, type = "u32", name = "end" },
+]
+
+[[layout]]
+name = "Model"
+size = 0x40
+fields = [
+  { offset = 0x20, type = "u32", name = "section_20", special = [0, 64] },
+  { offset = 0x34, type = "u32", name = "section_34", special = [0, 64] },
+]
+
+
+# The two colour blocks of the build that func_800A61D4 reads (ROM content): four words
+# each, any value.
+[[layout]]
+name = "ColorBlock"
+size = 0x10
+fields = [
+  { offset = 0, type = "i32[4]", name = "color", range = [-300.0, 300.0], special = [0, 255, -1] },
+]
+
+[[state]]
+name = "shadow_environment_color"
+global = "D_8011A380"
+layout = "ColorBlock"
+
+[[state]]
+name = "shadow_primitive_color"
+global = "D_8011A390"
+layout = "ColorBlock"
+
+[[function]]
+original = "func_800A5EC4"
+rust = "blit_shadow_image"
+allow = ["osVirtualToPhysical"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x3000 },
+  { name = "image", type = "u32", range = [2149580800.0, 2149580800.0], special = [2149580800, 2150000000] },
+  { name = "x", type = "i32", range = [0.0, 304.0], special = [0, 1, 303, -1, 1024] },
+  { name = "y", type = "i32", range = [0.0, 228.0], special = [0, 1, 227, 1024] },
+  { name = "width", type = "i32", range = [0.0, 304.0], special = [0, 1, 17, 304, 4081] },
+  { name = "height", type = "i32", range = [0.0, 228.0], special = [0, 1, 9, 228, -1] },
+  { name = "alpha", type = "i32", range = [0.0, 255.0], special = [0, 128, 255, 256, -1] },
+]
+notes = "Blits a rectangle of the shadow image to the screen in strips of 4096 texels: up to 3 + 3 + 7 per strip. The widest width is 4081 (4096 rounded): 228 strips of one row, the longest list (0x3000 bytes). Widths over 4096 would loop for ever (the strip height is 0): the specification keeps the width below that. The caller (func_800A6250) passes the extents of the shadow's bounding box."
+
+[[function]]
+original = "func_800A61D4"
+rust = "begin_shadow_model_draw"
+allow = ["func_800DF580", "func_800DF830"]
+notes = "Sets the renderer's environment and primitive colours from the two blocks of the build and the render mode to 3. Callers: this TU (func_800A6250)."

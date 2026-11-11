@@ -1,0 +1,167 @@
+# Harness specification for bt_render::effects::letterbox (docs/VERIFICATION.md §4):
+# the cinematic letterbox of core2/1E9E480.c, four functions (the lenses of the
+# same TU are bt_render::camera::lens).
+#
+# State.
+# - D_8012A9A0, the lens block (0x80 bytes): the bars of the five view slots
+#   (+0x00, 16 bytes each: the height, the step and the full height as s32 and
+#   the state byte, 0 off / 1 opening / 2 open / 3 closing, which is all the
+#   original ever stores), then the base field of view of each slot (+0x50), the
+#   zoom (+0x64) and the two shake offsets (+0x78, +0x7C). set_bar_height reads
+#   the field of view and applies it again (ViewLenses::set_fov, ported in
+#   bt_render::camera::lens, which runs for real in the original through
+#   callees = "tu"). The block's bytes between the fields stay as they are.
+# - D_8011A880, the colour of the bars: 16 bytes of the build that are all zero;
+#   the draw passes the first three words to the tint. ROM content, so a state
+#   block here, written over the build's value by every case.
+# - D_8012B321, the fog colour flag, which every tint clears (the status byte of
+#   the fog block, as in tint.toml).
+#
+# Stubs (R-7.4): the frame driver of core2/1E80A70.c (bt_render::camera::lens::
+# ViewSlots and bt_render::effects::letterbox::LetterboxSlots): the viewport
+# rectangles (func_800A8A04, func_800A8A44: four integers through out-parameters,
+# I16), the field of view the lens hands over (func_800A8A88), the viewport handle
+# and the view of a slot (func_800A89A0, func_800A8984: pointers to an object of
+# the case, which the functions only pass on, I17) and the two functions of
+# bt_render::gfx::viewport and bt_render::camera::aspect that receive them
+# (func_80015B34, func_80015CE8). The tint (core2/1E93280.c) runs for real, with
+# the fog flag's clearing, and so do the angle functions of the sine unit
+# (core1/1E2B200.s) that the lens uses.
+#
+# The view index is 0 to 4, the slots of the frame driver.
+
+module = "bt_render::effects::letterbox"
+tu = "core2/1E9E480.c"
+# Confirmed `command_list` (R-6.5): the draw writes a display list; the other three
+# change the bars and call the frame driver.
+verification = "command_list"
+callees = "tu"
+cases = 1000
+
+[[layout]]
+name = "Lenses"
+size = 0x80
+fields = [
+  { offset = 0, type = "i32", name = "bar0.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 4, type = "i32", name = "bar0.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 8, type = "i32", name = "bar0.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 12, type = "u8", name = "bar0.state", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 16, type = "i32", name = "bar1.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 20, type = "i32", name = "bar1.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 24, type = "i32", name = "bar1.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 28, type = "u8", name = "bar1.state", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 32, type = "i32", name = "bar2.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 36, type = "i32", name = "bar2.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 40, type = "i32", name = "bar2.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 44, type = "u8", name = "bar2.state", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 48, type = "i32", name = "bar3.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 52, type = "i32", name = "bar3.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 56, type = "i32", name = "bar3.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 60, type = "u8", name = "bar3.state", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 64, type = "i32", name = "bar4.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 68, type = "i32", name = "bar4.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 72, type = "i32", name = "bar4.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 76, type = "u8", name = "bar4.state", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 80, type = "f32[5]", name = "fov", range = [1.0, 179.0], special = [40.0, 90.0] },
+  { offset = 100, type = "f32[5]", name = "zoom", range = [0.1, 10.0], special = [1.0] },
+  { offset = 120, type = "f32", name = "aspect_offset", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 124, type = "f32", name = "fov_offset", range = [-10.0, 10.0], special = [0.0] },
+]
+
+[[state]]
+name = "lenses"
+global = "D_8012A9A0"
+layout = "Lenses"
+
+[[layout]]
+name = "BarColor"
+size = 0xc
+fields = [
+  { offset = 0, type = "i32[3]", name = "color", special = [0, 255, 256, -1, 0x1FF] },
+]
+
+[[state]]
+name = "bar_color"
+global = "D_8011A880"
+layout = "BarColor"
+
+# The `status` byte of the fog block: whether the fog colour is in the list.
+[[state]]
+name = "fog_color_sent"
+global = "D_8012B321"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[function]]
+original = "func_800C524C"
+rust = "set_bar_height"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "bar_height", type = "i32", range = [-10.0, 100.0], special = [0, 28, 1] },
+]
+stubs = [
+  { callee = "func_800A89A0", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [0.0, 640.0], special = [304, 0, 1, 320] }, { out = "i32", range = [1.0, 480.0], special = [228, 114, 172] }] },
+  { callee = "func_80015B34", args = ["ptr", "i32", "i32", "i32", "i32"] },
+  { callee = "func_80015CE8", args = ["ptr", "ptr"] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Makes the slot's viewport lower by the bar height at the top and the bottom (the rectangle handed to func_80015B34), gives the view the viewport's aspect ratio (func_80015CE8) and applies the base field of view again (func_800C5148, which runs for real). The viewport handle and the view are objects of the case. Callers: this TU (func_800C52F4, func_800C53EC, func_800C54F0)."
+
+[[function]]
+original = "func_800C52F4"
+rust = "Letterbox::start_opening"
+returns = "i32"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "step", type = "i32", range = [0.0, 30.0], special = [0, 1, 5] },
+]
+stubs = [
+  { callee = "func_800A89A0", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [0.0, 640.0], special = [304, 0, 1, 320] }, { out = "i32", range = [1.0, 480.0], special = [228, 114, 172] }] },
+  { callee = "func_80015B34", args = ["ptr", "i32", "i32", "i32", "i32"] },
+  { callee = "func_80015CE8", args = ["ptr", "ptr"] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Starts opening: nothing happens (0) if the slot's bars are opening or open. The full height of a bar is half of what a 16 by 9 picture of the slot's width leaves of its height. A step of 0 opens at once, which sets the viewport (func_800C524C). Callers: the cutscene overlays (ba/sudie, bs/jig, ch/dino/boss, nc/fixposrot, nc/pod)."
+
+[[function]]
+original = "func_800C53EC"
+rust = "Letterbox::start_closing"
+returns = "i32"
+allow = ["func_800139F8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800138BC", "sqrtf"]
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "step", type = "i32", range = [0.0, 30.0], special = [0, 1, 5] },
+]
+stubs = [
+  { callee = "func_800A89A0", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "u8[16]" },
+  { callee = "func_800A8A44", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [0.0, 640.0], special = [304, 0, 1, 320] }, { out = "i32", range = [1.0, 480.0], special = [228, 114, 172] }] },
+  { callee = "func_80015B34", args = ["ptr", "i32", "i32", "i32", "i32"] },
+  { callee = "func_80015CE8", args = ["ptr", "ptr"] },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+  { callee = "func_800A8A88", args = ["i32", "f32"] },
+]
+notes = "Starts closing: nothing happens (0) if the bars are off or closing. The viewport gets its full height back at once (func_800C524C with 0); a step of 0 also sets the height to 0. Callers: the cutscene overlays (ba/sudie, bs/jig, ch/dino/boss, ch/dumbwaiterlift, nc/fixposrot, nc/pod)."
+
+[[function]]
+original = "func_800C5668"
+rust = "Letterbox::draw"
+allow = ["func_800B9A24", "func_800D2CC4"]
+traps = "float_to_int"
+inputs = [
+  { name = "view_index", type = "i32", range = [0.0, 4.0], special = [0, 4] },
+  { name = "gfx", type = "display_list", size = 0x100 },
+]
+stubs = [
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114, 172] }] },
+]
+notes = "Two tint rectangles at the top and the bottom of the slot's viewport while the bars open or close (state 1 or 3); alpha is the fraction of the full height. A full height of 0 is a division by zero or 0/0, where the console stops. Caller: core2/1E80A70.c (func_800A8BD4, deferred in mapping/deferred.toml until this function is merged)."

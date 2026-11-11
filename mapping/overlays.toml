@@ -5789,12 +5789,11 @@ summary = "Draws a refractive bubble: projects a world position to the screen, c
 confidence = "high"
 evidence = "Called from overlays/ch/anglerboss/bubble.c and overlays/ch/bubbleelevator.c; reads the framebuffer pointer func_80014F00 (core1/1E2C940 video), screen projection func_800E4140 (core2/1EBCFC0), asset textures func_800D674C(0x9CB/0x9CC), mlMtxSet/mlMtxApply, raw Gfx words (SetTile/LoadTile F5/F4, G_MTX DA)."
 merge_with = ["overlays/ch/bubbleelevator.c"]
-rust_notes = "Needs the backend to expose the previous/current colour buffer as a sampled texture (render-to-texture, like the projected shadow in §4.8). Port the GBI words as a typed draw call, not as raw words; clamp to the 304x228 framebuffer like the original (x<=272, y<=196)."
+rust_notes = "Needs the backend to expose the previous/current colour buffer as a sampled texture (render-to-texture, like the projected shadow in §4.8). Port the GBI words as a typed draw call, not as raw words; clamp to the 304x228 framebuffer like the original (x<=272, y<=196). Ported as bt_render::effects::bubble (wave 3b, w2) and compared against the original in the runner without a mismatch (reports/porting/bt_render/effects.md, part 2): draw_bubble writes the matrix, about 40 commands and eight vertices into the frame's three buffers (FrameBuffers). The caller's context (BubbleDrawContext) is the three buffers; the textures 0x9CC and 0x9CB come from the asset cache in the original's order (BubbleEnvironment: SpriteAssets and the video code's colour image). New display-list commands: Texture, SetTextureLod, LoadVertices, Triangles2; new address: Address::ImageAt."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "command_list"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_render::effects::bubble"

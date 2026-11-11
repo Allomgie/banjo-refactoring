@@ -71,6 +71,15 @@ pub enum TextureLut {
     Ia16,
 }
 
+/// How the RDP chooses the level of a texture (`G_TL_*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureLod {
+    /// The tile named in the primitive is used as it is (`G_TL_TILE`).
+    Tile,
+    /// The tile is chosen by the level of detail (`G_TL_LOD`).
+    LevelOfDetail,
+}
+
 /// Which lines of the picture a scissor lets through (`G_SC_*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScissorMode {
@@ -159,6 +168,8 @@ impl GeometryMode {
     pub const TEXTURE_GEN: GeometryMode = GeometryMode(0x0004_0000);
     /// Linear texture-coordinate generation (`G_TEXTURE_GEN_LINEAR`).
     pub const TEXTURE_GEN_LINEAR: GeometryMode = GeometryMode(0x0008_0000);
+    /// Level-of-detail texture selection by distance (`G_LOD`).
+    pub const LOD: GeometryMode = GeometryMode(0x0010_0000);
     /// Smooth instead of flat shading (`G_SHADING_SMOOTH`).
     pub const SHADING_SMOOTH: GeometryMode = GeometryMode(0x0020_0000);
 

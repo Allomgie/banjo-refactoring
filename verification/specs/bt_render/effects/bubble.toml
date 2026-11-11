@@ -1,0 +1,131 @@
+# Harness specification for bt_render::effects::bubble (docs/VERIFICATION.md §4):
+# the refractive bubble of overlays/ch/bubble.c, one function.
+#
+# The function takes the caller's three cursors in a struct (the display list, the
+# matrix pool, the vertex pool), the bubble's position, size, scale and the distance
+# beyond which it is not drawn. It returns 0 for a culled bubble and writes nothing.
+#
+# State.
+# - D_8012D500, the pointer to the current view (a View object of the case); the
+#   function reads its position (the culling) and its camera-to-world rotation.
+# - The matrix stack (D_8007B4F0, s_mtx_stack), as in camera/current.toml: the function
+#   puts the camera's rotation on it, sets the translation and converts the top to
+#   fixed point (mlMtxApply). Elements of the camera matrix are within +-1 and the
+#   position within +-3000, so the conversion never stops.
+#
+# Stubs (R-7.4).
+# - func_800D674C, the asset cache's get, for the textures 0x9CC and 0x9CB: the id is
+#   compared; the object it returns is a Sprite of the case (as in
+#   sprite/frame_texture.toml), the same one for both calls, since a stub keyed by the
+#   asset id is not built (the class of the sprite's header and frames is the same).
+# - func_80014F00, the video code's colour image: a fixed address outside the build's
+#   sections, compared as a word (the window's address is that word plus the offset
+#   of the window).
+# - The frame driver's slots for the projection of the position (func_800E4140): the
+#   current slot, the slot's view (a View object of the case) and viewport rectangle.
+#
+# Callees outside the TU that run for real: the view's accessors, the vector
+# functions, the matrix stack (core1/mlmtx.c), the projection (core2/1EBCFC0.c with
+# core2/1E9E480.c) and the texture loader of the sprite (core2/1E88E90.c).
+
+module = "bt_render::effects::bubble"
+tu = "overlays/ch/bubble.c"
+overlay = "chbubble"
+# Confirmed `command_list` (R-6.5): the function writes a display list, a matrix and
+# the vertices that the list points to.
+verification = "command_list"
+callees = "tu"
+cases = 1500
+
+# The three cursors of the caller (BubbleDrawContext): the list, the matrix pool and
+# the vertex pool. The sizes hold what the function writes, with room (the list: at
+# most 52 commands; one matrix; eight vertices).
+[[layout]]
+name = "BubbleDrawContext"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "display_list", size = 0x400 },
+  { offset = 0x4, type = "cursor", size = 0x80 },
+  { offset = 0x8, type = "cursor", size = 0x100 },
+]
+
+[[layout]]
+name = "ViewPointer"
+size = 0x4
+fields = [
+  { offset = 0, type = "ptr", name = "view", points_to = "View" },
+]
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0, type = "f32[16]", name = "elements", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+
+# The view object of core2/1EA3AA0.c, 0x168 bytes, as in camera/lens.toml: what the
+# function reads is the position, the rotation matrices, the aspect ratio and the
+# cotangent of half the field of view; the cotangent is 0.01 to 100.
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 100, type = "f32[16]", name = "camera_to_world", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 164, type = "f32[16]", name = "world_to_camera", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 232, type = "f32", name = "aspect", range = [0.25, 4.0], special = [1.3333334] },
+  { offset = 244, type = "f32", name = "cot_half_fov", range = [0.01, 100.0], special = [0.0, 1.0] },
+]
+
+# The sprite of the asset cache, as in sprite/frame_texture.toml: the format flags are
+# one of the nine formats (or none), the frame is 1 to 100 texels wide and high.
+[[layout]]
+name = "Sprite"
+size = 0x300
+fields = [
+  { offset = 0x02, type = "i16", name = "format_flags", range = [0.0, 0.0], special = [0x800, 0x400, 0x200, 4, 0x100, 0x40, 1, 0x80, 0x20, 0] },
+  { offset = 0x08, type = "i16", name = "width", range = [1.0, 100.0], special = [8, 16, 32, 64, 1, 7, 9] },
+  { offset = 0x0A, type = "i16", name = "height", range = [1.0, 100.0], special = [8, 16, 32, 64, 1, 7, 9] },
+  { offset = 0x12, type = "i16", name = "image_base", range = [0.0, 256.0] },
+  { offset = 0x22, type = "i16", name = "frame0.palette_offset", range = [0.0, 64.0] },
+  { offset = 0x24, type = "i32", name = "frame0.image_offset", range = [0.0, 256.0] },
+]
+
+[[state]]
+name = "current_view"
+global = "D_8012D500"
+layout = "ViewPointer"
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988784.0, 2147988784.0]
+special = [2147988784, 2147988848, 2147988912, 2147988976, 2147989040, 2147989104, 2147989168, 2147989232, 2147989296, 2147989360, 2147989424, 2147989488, 2147989552, 2147989616, 2147989680, 2147989744, 2147989808, 2147989872, 2147989936, 2147990000, 2147990064, 2147990128, 2147990192, 2147990256, 2147990320, 2147990384, 2147990448, 2147990512, 2147990576]
+
+[[function]]
+original = "chbubble_entrypoint_0"
+rust = "draw_bubble"
+returns = "i32"
+allow = ["func_800E4140", "func_800E4190", "func_800C4C34", "func_800CA7E4", "func_800EE7F8", "func_800EFB24", "func_800CA7AC", "func_800F23D0", "func_800CA79C", "func_800CA6FC", "func_800E3980", "func_800E401C", "func_800EEB40", "func_800CA7A4", "mlMtxSet", "func_800191F8", "mlMtxApply", "guMtxF2L", "func_800AF614", "func_800AF5D8", "func_800AF5FC"]
+inputs = [
+  { name = "ctx", type = "BubbleDrawContext*" },
+  { name = "world_pos", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "size", type = "f32[2]", range = [0.01, 5.0], special = [1.0, 0.5] },
+  { name = "scale", type = "f32", range = [0.1, 10.0], special = [1.0, 0.5] },
+  { name = "max_dist", type = "f32", range = [-10.0, 30000.0], special = [0.0, -1.0, 100.0] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "Sprite*" },
+  { callee = "func_80014F00", returns = "u32", value = 0x80300000 },
+  { callee = "func_800A89F8", returns = "i32", value = "random" },
+  { callee = "func_800A8984", args = ["i32"], returns = "ptr", object = "View*" },
+  { callee = "func_800A8A04", args = ["i32", { out = "i32", range = [0.0, 304.0] }, { out = "i32", range = [0.0, 228.0] }, { out = "i32", range = [1.0, 304.0], special = [304, 152] }, { out = "i32", range = [1.0, 228.0], special = [228, 114] }] },
+]
+notes = "Culls (returns 0, writes nothing) when the largest distance is positive and the bubble is farther from the camera than that. Otherwise writes the matrix, 40 or so commands, and eight vertices. The window of the framebuffer copy is clamped to 0..272 by 0..196 (the position on the screen is any projection of the bubble). Callers: overlays/ch/anglerboss/bubble.c, overlays/ch/bubbleelevator.c (no caller in the TU)."

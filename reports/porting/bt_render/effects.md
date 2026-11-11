@@ -174,3 +174,100 @@ then the offset, converted next with the same `far_z`, stops the game as well un
   copy with `types_classify.py --check`, 0 problems).
 - Mapping: `core2/1E93280.c` and `overlays/su/fade.c` ported; `core2/1EAC200.c` stays in progress (the cube
   grid functions of the file belong to another module).
+
+## Part 2: letterbox, underwater view, bubble, mirror, shadows
+
+Ported from `core2/1E9E480.c` (the letterbox, 4 functions), `core2/1EEE770.c`
+(the underwater view, 2), `overlays/ch/bubble.c` (the bubble, 1),
+`core2/1E95F80.c` (the planar mirror, 6 of 8) and `core2/1E7F6A0.c` (the
+shadows, 2 of 6): 15 of the 20 functions the brief names. The other five are
+deferred with reasons (below). Compared against the original in the runner
+(`port_tests/tests/render_effects_scene.rs`, adapter
+`port_tests/src/render_effects_scene.rs`, specifications
+`verification/specs/bt_render/effects/{letterbox,underwater,bubble,mirror,shadow}.toml`),
+0 mismatches in all entries.
+
+| Module | Original | Functions | Kind |
+|---|---|---|---|
+| `effects::letterbox` | `core2/1E9E480.c` | `func_800C524C`, `func_800C52F4`, `func_800C53EC`, `func_800C5668` | `command_list` |
+| `effects::underwater` | `core2/1EEE770.c` | `func_80114EEC`, `func_80114FA4` | `command_list` |
+| `effects::bubble` | `overlays/ch/bubble.c` | `chbubble_entrypoint_0` | `command_list` |
+| `effects::mirror` | `core2/1E95F80.c` | `func_800BC690`, `func_800BC8A0`, `func_800BCC28`, `func_800BCC58`, `func_800BCC84`, `func_800BCC90` | `command_list` |
+| `effects::shadow` | `core2/1E7F6A0.c` | `func_800A5EC4`, `func_800A61D4` | `command_list` |
+
+### Oracle results
+
+| Function | Cases | Traps | Mismatches |
+|---|---|---|---|
+| `func_800C524C` `set_bar_height` | 1006 | 0 | 0 |
+| `func_800C52F4` `Letterbox::start_opening` | 1006 | 0 | 0 |
+| `func_800C53EC` `Letterbox::start_closing` | 1006 | 0 | 0 |
+| `func_800C5668` `Letterbox::draw` | 1002 | 63 (float to int) | 0 |
+| `func_80114EEC` `UnderwaterView::wobble` (mode allows / forbids) | 1002 + 1002 | 0 | 0 |
+| `func_80114FA4` `UnderwaterView::draw_tint` | 1000 | 0 | 0 |
+| `chbubble_entrypoint_0` `draw_bubble` | 1788 | 0 | 0 |
+| `func_800BC690` `MirrorState::set_up` | 1000 | 0 | 0 |
+| `func_800BC8A0` `MirrorState::release` | 1000 | 0 | 0 |
+| `func_800BCC28` `MirrorState::reflect` | 1000 | 0 | 0 (B-10 values off, see below) |
+| `func_800BCC58`, `func_800BCC84`, `func_800BCC90` | 1000 each | 0 | 0 |
+| `func_800A5EC4` `blit_shadow_image` | 6000 | 0 | 0 |
+| `func_800A61D4` `begin_shadow_model_draw` | 1000 | 0 | 0 |
+
+### Mutation check
+
+162 changes of the port, one at a time (comparisons, boundaries, constants, loop bounds, writes, the order of calls, swapped operands, removed statements), each run against the entries of the changed function (`scripts/mutate.py`; the oracle takes seconds, the rebuild most of the time).
+
+| Function | Changes | Caught at once |
+|---|---|---|
+| `func_800C524C`, `func_800C52F4`, `func_800C53EC`, `func_800C5668` (letterbox) | 6, 12, 6, 7 | 31 of 31 |
+| `func_80114EEC`, `func_80114FA4` (underwater) | 10, 13 | 10 of 10, 11 of 13 |
+| `chbubble_entrypoint_0` (bubble) | 46 | 45 of 46 |
+| `func_800BC690`, `func_800BC8A0`, `func_800BCC28`, `func_800BCC58`, `func_800BCC84`, `func_800BCC90` (mirror) | 26, 2, 1, 3, 1, 3 | 25 of 26, 0 of 2, 8 of 8 |
+| `func_800A5EC4`, `func_800A61D4` (shadow) | 23, 3 | 22 of 23, 3 of 3 |
+
+155 of 162 were caught at once. The seven that survived:
+
+- **`FULL_TINT_DEPTH` 3000 to 2999** (`func_80114FA4`): a gap of the specification. The depths between 2999 and 3000 were not drawn. Closed: the specification has the special values 2999.5 and 2999.99; the change is caught now.
+- **`>` to `>=` on the depth** (`func_80114FA4`): equivalent. At exactly 3000.0 the product with 0.00033333333 rounds to 1.0 in single precision, the value of the other branch.
+- **`<` to `<=` in the culling of the bubble**: a gap of the specification (the case of equal squared distances needs three random numbers to agree). Closed by the unit tests of `bubble.rs` (`a_bubble_at_exactly_the_largest_distance_is_drawn`, which stops in the projection); the change fails them.
+- **The mirror's buffer size** (`MIRROR_BUFFER_COMMANDS` 3000 to 6000): a gap of the adapter, which allocated the original's 0x5DC0 bytes itself. Closed: the adapter allocates the size of the port's buffers; the change is caught now.
+- **Two changes in `MirrorState::release`** (`if self.active` to `if !self.active`, and no clearing of `active`): gaps of the adapter, which did the freeing from the original's flag and not from what the port did. Closed: the adapter frees when the port drops its buffers and writes back the port's `active`; both changes are caught now.
+- **`& 0x1FF` to `& 0x3FF` on the tile line of the blit** (`func_800A5EC4`): equivalent. The command keeps 9 bits of the line whatever the mask (`gDPSetTile`'s `_SHIFTL(line, 9, 9)`), so a line of 512 and one of 0 give the same word; the mask is in the port because the original has it.
+
+After the closures all 162 are caught or equivalent (the two equivalent ones are the second and the last).
+
+### Findings: bt_render::effects part 2
+
+- **[Q, resolved]** The open question of the fog (`FogRangeSlot`): the flag the fog asks the player's camera for (`func_8010FFD8`) is the `submerged` byte of the underwater effect (`+0xC`, written by `func_801151C4` from a ray up to the water surface). The names `Surface` and `Submerged` of slice 1 are right; the doc of `FogRangeSlot` says so now. The mapping fragment replaces the `open_questions` of `core2/1EAC200.c`.
+- **[G, latent]** `func_800A5EC4`: a width over 4096 texels gives a strip of 0 rows, so the loop never advances and writes commands without end; a width that rounds to 0 in 16 bits divides by zero. The caller passes the extents of the shadow's bounding box (at most 304 by 228). The port panics (`deviations.md`).
+- **[G, unknown]** `func_800C5668`: the full height of a bar is 0 for a viewport exactly as high as the 16:9 picture of its width, and then the alpha is 0/0 or n/0 (the console stops); it is negative for a viewport wider than 16:9. The game's viewports are 304 by 228 (`deviations.md`).
+- **[G, latent]** `func_800BC690` leaks the two buffers of an earlier set-up if it runs without `func_800BC8A0` in between (the port drops them).
+- **[D]** `func_800BCC28`: the parameters are named `point` and `result` the wrong way round; the first is the result. The port's `MirrorState::reflect(&self, point) -> Vec3` follows the callers (`decomp_notes.md`).
+- **[D]** Three structs for one letterbox bar (`LocalView`, `EntryC54F0`, `LocalEntry`), three for the underwater block, separate globals for the fields of the mirror's block, an unused argument of `func_80114EEC`, and the bubble's unwritten vertex flag and discarded first texture size (`decomp_notes.md`).
+- **[Q]** The brief says 7 functions for the mirror and names `func_800BC690`, `func_800BC8A0`, `func_800BC8F8`, `func_800BC948`, `func_800BCC28`, `func_800BCC58`, `func_800BCC84`; the mapping (`functions = "all"`) has an eighth, `func_800BCC90` (a K&R definition, the appender of the mirror's matrix command), which is ported (`push_mirror_matrix`).
+- **[Q]** The two deferred entries that waited for the letterbox (`func_800A8BD4` of `bt_render::gfx`, waits for `func_800C5668`; `func_800C54F0` of `bt_render::camera`, waits for `func_800C524C`) are ready now; they stay in `mapping/deferred.toml` because the functions are not ported and `check_mapping.py coverage` counts them as deferred. Whoever ports them takes the entries out. `Letterbox::bars` is what `func_800C54F0` advances (`state`, `height`, `step`, `target`), `set_bar_height` what it calls; the port of `func_800C54F0` needs nothing else from this unit.
+- **[Q]** `bt_render::camera::current::Mirror` (`is_active`, `reflect`) is implemented by `MirrorState::is_reflecting` and `MirrorState::reflect`; the frame driver (wave 4) does that.
+- **[Q]** `BubbleVertex` of `overlays/ch/bubble.c` is a local view of `N64Vertex`; adding it as an alias needs a complete copy of the `N64Vertex` entry (`bt_assets`), which this unit does not touch.
+- **[A]** The bar state byte holds 0 to 3, the flag bytes of the mirror's and the underwater block 0 and 1, `table_index` of the underwater effect 0 (the build's table has the one entry; the specification draws 0 to 2 over three entries of its own). Other values are undefined in the port (the adapter returns `undefined` for a bar state above 3).
+- **[A]** The viewport handle and the view of a slot are objects of the case and never NULL in the letterbox (the original passes the pointers on without a test; a NULL would stop `func_80015B34`/`func_80015CE8`, which are stubs).
+- **[A]** The bubble's textures: the stub of `func_800D674C` returns the same sprite object for 0x9CC and 0x9CB (a stub keyed by the asset id is not built, the brief's known limit); the ids are compared as arguments and the commands point to the object with the id's offset. Which of the two ids a command names is therefore checked by the argument log and the order of the calls, not by the object.
+- **[A]** The halfword at +6 of the bubble's eight vertices is not written by the original; the port writes 0 into `N64Vertex::flags` and the adapter leaves the bytes of the case's buffer as they are.
+- **[A]** The integer division by zero of `func_800A5EC4` (a width that rounds to 0) is a `break` of the original (`Exception`), which the harness cannot compare with a panic (only `float_to_int` is a trap kind). The specification keeps the width out of it; a unit test checks the port's panic.
+- **[E]** The letterbox keeps the five bars as an owned array; `LetterboxSlots` extends `ViewSlots` with the viewport handle and the view of a slot (tokens the frame driver hands out) and with the two functions of other modules that `set_bar_height` calls with them (`func_80015B34`, `func_80015CE8`); the original's order of calls is kept.
+- **[E]** The underwater block is a struct whose flags are `bool`; the table of tints (`D_80124A50`, ROM content) is an argument indexed by `table_index`. The colour is computed in single precision as the C does (`colour + (-colour) * fade`), the result converted to `s32`.
+- **[E]** The bubble writes into `FrameBuffers` (list, matrix pool, vertex pool) in place of the three cursors of `BubbleDrawContext`; the view (`func_800E3980`, `func_800E401C`), the matrix stack and the projection (`is_on_current_screen`) are what `bt_render::camera` ports. The 32 by 32 copy of the colour image is `Address::ImageAt`.
+- **[E]** The mirror's two buffers are owned `DisplayList`s of 3000 commands (0x5DC0 bytes); the fixed-point matrix of the mirror is `Address::MirrorMatrix` (a field of the mirror's state, not data of the build); the table of the mirrors is an argument.
+- **[E]** The shadow blit's colour tables (`D_8011A380`, `D_8011A390`) are arguments of `begin_shadow_model_draw`, which sets two colours and the render mode of `DrawSettings`.
+
+### B-10
+
+`func_800BCC28` (`MirrorState::reflect`): a point component just above the smallest normal float times a matrix element below 1 gives a subnormal product; the console flushes it to zero, the port keeps it. 14 of 1048 cases differ with the B-10 values on, none with them off. Unreachable (the points are positions of the world). The specification switches the values off with that reason; `deviations_sec5.md` has the row. The wobble and the lens functions the underwater and letterbox entries run for real have no float input with bounds, so the B-10 values do not apply there.
+
+### Additions to the foundation
+
+- `gfx/modes.rs`: `GeometryMode::LOD`, `TextureLod`.
+- `gfx/display_list.rs`: `Command::Texture` (`gSPTexture`), `Command::SetTextureLod` (`gDPSetTextureLOD`), `Command::LoadVertices` (`gSPVertex`), `Command::Triangles2` (`gSP2Triangles`, both flags 0).
+- `gfx/gbi.rs`: the encodings of those four, `texture_lod_code`, and unit tests that check the bit layout by words worked out from `gbi.h`.
+- `gfx/address.rs`: `Address::ImageAt { image, offset }` (a place inside an image of the platform), `Address::MirrorMatrix`, `StaticData::ShadowBlitSetup` (`D_8011A2F8`), `StaticData::ShadowBlitEnd` (`D_8011A350`).
+- Runner, `port_tests/src/display_list.rs`: the arms for the two new addresses (`CaseAddresses::image_at`, `CaseAddresses::mirror_matrix`, the constant `MIRROR_MATRIX`), the two `static_symbol` arms. An adapter that points into a different object for the mirror matrix overrides `mirror_matrix`.
+- `bt_render::effects::fog`: nothing changed in the code; the fragments carry the answer to the open question.

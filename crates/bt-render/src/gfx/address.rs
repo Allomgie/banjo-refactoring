@@ -30,6 +30,23 @@ pub enum Address {
     Static(StaticData),
     /// An image of the platform that the RDP draws into or reads.
     Image(ImageHandle),
+    /// A place inside an image of the platform: the image and a byte
+    /// offset from its start. A command that reads a part of the frame
+    /// buffer as a texture points here (the original adds the offset of the
+    /// part to the image's address).
+    ImageAt {
+        /// The image.
+        image: ImageHandle,
+        /// The offset from the start of the image in bytes. The original
+        /// adds it to the image's address, so the sum wraps like the
+        /// address.
+        offset: u32,
+    },
+    /// The fixed-point reflection matrix of the planar mirror, a field of
+    /// the mirror's state (`D_80128338`, `MirrorState::fixed_reflection`):
+    /// the original points into its own state block, which is not initialised
+    /// data of the build.
+    MirrorMatrix,
     /// An address relative to an RSP segment, as the game's data holds it.
     Segmented(SegmentAddress),
     /// A viewport of the viewport pool (`bt_render::gfx::viewport`), by its
@@ -161,6 +178,15 @@ pub enum StaticData {
     /// (`core2/1E91790.c`).
     #[doc(alias = "D_8011A6B0")]
     WeatherParticleModes,
+    /// The list that sets the RDP up for the blit of the shadow image:
+    /// the render mode and the combiner of a translucent black overlay
+    /// (`core2/1E7F6A0.c`).
+    #[doc(alias = "D_8011A2F8")]
+    ShadowBlitSetup,
+    /// The list that puts the RDP back after the blit of the shadow image
+    /// (`core2/1E7F6A0.c`).
+    #[doc(alias = "D_8011A350")]
+    ShadowBlitEnd,
     /// The list that sets the RSP and RDP up for a screen-space tint
     /// rectangle (`core2/1E93280.c`).
     #[doc(alias = "D_8011A6E0")]
