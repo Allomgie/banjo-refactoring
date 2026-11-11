@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 577, anonymous = 187, canonical = 307, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2168, shared = 207 }
+counts = { alias = 580, anonymous = 187, canonical = 309, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2163, shared = 207 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -778,7 +778,7 @@ local = [
   { file = "src/core2/1EA1270.c", line = 15, name = "PathC7BCC", kind = "struct", size = 0x20, class = "private", module = "bt_core::math", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA1270.c", line = 21, name = "LocalSpline", kind = "struct", size = 0x20, class = "private", module = "bt_core::math", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EA1DA0.c", line = 8, name = "Vector", kind = "struct", size = 0x4, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EA1DA0.c", line = 34, name = "G_C91C8", kind = "struct", size = 0x15, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EA1DA0.c", line = 34, name = "G_C91C8", kind = "struct", size = 0x15, class = "alias", of = "TransitionPool", module = "bt_render::lighting", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EA1DA0.c", line = 45, name = "local_entry", kind = "struct", size = 0x70, class = "canonical", of = "TimedEntry", module = "bt_render::lighting", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EA1DA0.c", line = 55, name = "Struct_D_8012AB60", kind = "struct", size = 0x8, class = "canonical", of = "TimedQueue", module = "bt_render::lighting", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EA1DA0.c", line = 61, name = "S_C9C70", kind = "struct", size = 0x20, class = "private", module = "bt_render::lighting", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -2985,11 +2985,11 @@ local = [
   { file = "src/overlays/gc/skyDll.c", line = 46, name = "SkyLayerRecord", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/skyDll.c", line = 51, name = "SkyTextureState", kind = "struct", size = 0x20, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/statusDll.c", line = 5, name = "StatusB400", kind = "struct", size = 0x12, class = "private", module = "bt_game::session::multiplayer", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/transitionDll.c", line = 8, name = "TransitionQueryState", kind = "struct", size = 0x1D, class = "private", module = "bt_render::effects::transition", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/transitionDll.c", line = 14, name = "TransEntry", kind = "struct", size = 0x14, class = "private", module = "bt_render::effects::transition", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/transitionDll.c", line = 8, name = "TransitionQueryState", kind = "struct", size = 0x1D, class = "alias", of = "Transition", module = "bt_render::effects::transition", basis = "types.toml" },
+  { file = "src/overlays/gc/transitionDll.c", line = 14, name = "TransEntry", kind = "struct", size = 0x14, class = "canonical", of = "TransitionDescriptor", module = "bt_render::effects::transition", basis = "types.toml" },
   { file = "src/overlays/gc/transitionDll.c", line = 20, name = "GfxW", kind = "struct", size = 0x8, class = "private", module = "bt_render::effects::transition", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/transitionDll.c", line = 23, name = "TransS18", kind = "struct", size = 0x1C, class = "private", module = "bt_render::effects::transition", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/transitionDll.c", line = 49, name = "Transition49", kind = "struct", size = 0x34, class = "private", module = "bt_render::effects::transition", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/transitionDll.c", line = 23, name = "TransS18", kind = "struct", size = 0x1C, class = "alias", of = "Transition", module = "bt_render::effects::transition", basis = "types.toml" },
+  { file = "src/overlays/gc/transitionDll.c", line = 49, name = "Transition49", kind = "struct", size = 0x34, class = "canonical", of = "Transition", module = "bt_render::effects::transition", basis = "types.toml" },
   { file = "src/overlays/gc/zoombox.c", line = 7, name = "ZoomBoxBounds", kind = "struct", size = 0x1E8, class = "private", module = "bt_game::subsystems::dialog::zoombox", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/zoombox.c", line = 18, name = "ZoomBoxActivation", kind = "struct", size = 0x1E8, class = "private", module = "bt_game::subsystems::dialog::zoombox", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/zoombox.c", line = 38, name = "ZoomBoxProgress", kind = "struct", size = 0x1F4, class = "private", module = "bt_game::subsystems::dialog::zoombox", basis = "no evidence that it views a shared type" },

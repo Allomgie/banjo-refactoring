@@ -15,13 +15,13 @@ Which crate each TU part goes to; for the game, the crate follows from the modul
 | `bt_core` | 38 | 386 |
 | `bt_rom` | 9 | 42 |
 | `bt_assets` | 13 | 129 |
-| `bt_render` | 62 | 839 |
+| `bt_render` | 62 | 838 |
 | `bt_audio` | 25 | 322 |
 | `bt_input` | 3 | 54 |
 | `bt_platform` | 37 | 212 |
 | `bt_game_core` | 169 | 2970 |
 | `bt_game` | 4 | 70 |
-| `none` | 40 | 115 |
+| `none` | 40 | 116 |
 
 ## Verification kinds
 
@@ -201,7 +201,7 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | [`core2/1E93280.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1E93280.c) | `screen_tint_rect` | all | full-screen / rectangle color tint overlay used for fades, cutscene bars and underwater-style tints | high |
 | [`core2/1E95F80.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1E95F80.c) | `planar_reflection` | all | planar (floor/water) mirror reflection: setup from per-map table, DL redirection, mirrored scene pass, point reflection, active query | medium |
 | [`core2/1E9E480.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1E9E480.c) | `view_lens_letterbox` | 4 of 16 | cinematic letterbox bars: start/stop state machine, viewport inset, bar drawing | high |
-| [`core2/1EA1DA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA1DA0.c) | `lights_transitions_timedfunc` | 19 of 88 | screen transition objects (gctransitionDll front end): create/find/free, per-view draw, start in/out, query state | medium |
+| [`core2/1EA1DA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA1DA0.c) | `lights_transitions_timedfunc` | 18 of 88 | screen transition objects (gctransitionDll front end): create/find/free, per-view draw, start in/out, query state | medium |
 | [`core2/1EAC200.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EAC200.c) | `map_fog_and_cube_layer_counts` | 6 of 10 | per-map fog setup and fog factor/colour display-list emission | high |
 | [`core2/1EEE770.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EEE770.c) | `camera_underwater` | 2 of 8 | visual side: view wobble and full-screen underwater tint draw | medium |
 
@@ -792,7 +792,7 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | [`core2/1E8F430.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1E8F430.c) | `text_printer_and_weather` | 1 of 38 | defrag of the print queue vector | medium |
 | [`core2/1E965B0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1E965B0.c) | `button_history` | 1 of 18 | defrag wrapper: nothing moves a Rust value | high |
 | [`core2/1EA0690.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA0690.c) | `ability_flags` | 1 of 14 | defrag() passthrough used by 1E99980 | high |
-| [`core2/1EA1DA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA1DA0.c) | `lights_transitions_timedfunc` | 1 of 88 | defragmentation of the light vector: no counterpart (D-20) | medium |
+| [`core2/1EA1DA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA1DA0.c) | `lights_transitions_timedfunc` | 2 of 88 | defragmentation of the light vector and of the transition blocks: no counterpart (D-20) | medium |
 | [`core2/1EA1DA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA1DA0.c) | `lights_transitions_timedfunc` | 1 of 88 | re-bases the queue vector after a heap defragmentation: nothing moves a Vec | medium |
 | [`core2/1EA3AA0.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EA3AA0.c) | `view_frustum` | 1 of 49 | defragmentation hook of the camera: Rust allocations do not move (D-20) | high |
 | [`core2/1EAAD80.c`](https://github.com/Allomgie/banjo-tooie/blob/dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462/src/core2/1EAAD80.c) | `item_inventory` | 4 of 25 | heap alloc/free/defrag and periodic anti-cheat relocation of the counter array | high |

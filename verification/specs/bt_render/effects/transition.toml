@@ -1,0 +1,884 @@
+# Harness specification for bt_render::effects::transition
+# (docs/VERIFICATION.md §4): the transition overlay of
+# overlays/gc/transitionDll.c, 12 of its 14 functions. The draw
+# (gctransitionDll_entrypoint_0) and the pane scale it uses
+# (func_80800098_gctransitionDll) are deferred.
+#
+# The tables of the overlay (the descriptors, the list of descriptors, the
+# per-map table) are state words: every case writes random tables into the
+# overlay's data. The layouts keep the ids of the descriptor table at 1 to 24
+# and end it with an entry whose id is 0; the per-map table names
+# descriptors by those ids and ends with an entry whose map is 0. A real table
+# that lacks the descriptor a map names makes the original read from address 1
+# (the port panics): the specification keeps out of it.
+#
+# The callees of the overlay are the animation controller, the music, the
+# world, the video interface and the clocks, all other modules' functions and
+# stubs (R-7.4); `func_800C9214` (the pool's release), `func_800E6A00` (the
+# animation settings) and the memory helpers run for real. The pool the
+# release works on is a state word; the object under test is an input of its
+# own, never one of the pool's, so a release asked for by a start finds
+# nothing to release in the original and the adapter does nothing for it
+# (the pool functions' specification tests the release).
+#
+# The kinds of an object run from 0 to 9, the animation of a descriptor is 0
+# (no controller) or 1 to 3, the durations and times are a few seconds, the
+# stubs' time steps are any value of +-1e6.
+
+module = "bt_render::effects::transition"
+tu = "overlays/gc/transitionDll.c"
+overlay = "gctransitionDll"
+# Snapshot (R-6.5, changed from the auto-suggested command_list): none of the
+# 12 ported functions writes a display list; the drawing one is deferred and
+# will be compared as a command list when it is ported.
+verification = "snapshot"
+callees = "tu"
+cases = 1000
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# A transition object (the heap block of 0x34 bytes).
+[[layout]]
+name = "TransitionObject"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i32", name = "id", range = [0.0, 5.0], special = [4, 0] },
+  { offset = 0x04, type = "i32", name = "frames", range = [0.0, 3.0], special = [0, 1, 2] },
+  { offset = 0x08, type = "u8", name = "descriptor_id", range = [0.0, 12.0], special = [0, 10] },
+  { offset = 0x09, type = "u8", name = "descriptor_kind", range = [0.0, 9.0] },
+  { offset = 0x0A, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x0B, type = "u8", name = "descriptor_padding" },
+  { offset = 0x0C, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x10, type = "i32", name = "descriptor_model_asset", range = [0.0, 3.0] },
+  { offset = 0x14, type = "i32", name = "descriptor_animation", range = [0.0, 3.0] },
+  { offset = 0x18, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x1C, type = "u8", name = "kind", range = [0.0, 9.0], special = [0, 1, 2, 5, 6, 7] },
+  { offset = 0x1D, type = "u8", name = "use_intro_clock", range = [0.0, 1.0] },
+  { offset = 0x20, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x24, type = "f32", name = "rotation", range = [-500.0, 500.0], special = [450.0, -270.0, 270.0, 360.0, -360.0] },
+  { offset = 0x28, type = "f32", name = "time", range = [0.0, 3.0] },
+  { offset = 0x2C, type = "u32", name = "controller", special = [0] },
+  { offset = 0x30, type = "u32", name = "phase", range = [0.0, 6.0] },
+]
+
+# D_8012AB40: the slots of the pool and, behind them, its count
+# (D_8012AB54).
+[[layout]]
+name = "TransitionPool"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "ptr", name = "slot0", points_to = "TransitionObject" },
+  { offset = 0x4, type = "ptr", name = "slot1", points_to = "TransitionObject" },
+  { offset = 0x8, type = "ptr", name = "slot2", points_to = "TransitionObject" },
+  { offset = 0xc, type = "ptr", name = "slot3", points_to = "TransitionObject" },
+  { offset = 0x10, type = "ptr", name = "slot4", points_to = "TransitionObject" },
+  { offset = 0x14, type = "u8", name = "count", range = [0.0, 5.0] },
+]
+
+# A descriptor of the list that gctransitionDll_entrypoint_7 indexes.
+[[layout]]
+name = "ListedDescriptor"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "u8", name = "id", range = [0.0, 255.0] },
+  { offset = 0x1, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x2, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x3, type = "u8", name = "padding" },
+  { offset = 0x4, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x8, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xc, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x10, type = "f32", name = "scale", range = [0.0, 10.0] },
+]
+
+# D_80800CB0: the descriptors; the ids are 1 to 24 and the table ends with
+# an entry whose id is 0.
+[[layout]]
+name = "DescriptorTable"
+size = 0x1F4
+fields = [
+  { offset = 0x0, type = "u8", name = "id", range = [1.0, 1.0] },
+  { offset = 0x1, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x2, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x3, type = "u8", name = "padding" },
+  { offset = 0x4, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x8, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xc, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x10, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x14, type = "u8", name = "id", range = [2.0, 2.0] },
+  { offset = 0x15, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x16, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x17, type = "u8", name = "padding" },
+  { offset = 0x18, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x1c, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x20, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x24, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x28, type = "u8", name = "id", range = [3.0, 3.0] },
+  { offset = 0x29, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x2a, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x2b, type = "u8", name = "padding" },
+  { offset = 0x2c, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x30, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x34, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x3c, type = "u8", name = "id", range = [4.0, 4.0] },
+  { offset = 0x3d, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x3e, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x3f, type = "u8", name = "padding" },
+  { offset = 0x40, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x44, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x48, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x4c, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x50, type = "u8", name = "id", range = [5.0, 5.0] },
+  { offset = 0x51, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x52, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x53, type = "u8", name = "padding" },
+  { offset = 0x54, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x58, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x5c, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x60, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x64, type = "u8", name = "id", range = [6.0, 6.0] },
+  { offset = 0x65, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x66, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x67, type = "u8", name = "padding" },
+  { offset = 0x68, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x6c, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x70, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x74, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x78, type = "u8", name = "id", range = [7.0, 7.0] },
+  { offset = 0x79, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x7a, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x7b, type = "u8", name = "padding" },
+  { offset = 0x7c, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x80, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x84, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x88, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x8c, type = "u8", name = "id", range = [8.0, 8.0] },
+  { offset = 0x8d, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x8e, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x8f, type = "u8", name = "padding" },
+  { offset = 0x90, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x94, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x98, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x9c, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0xa0, type = "u8", name = "id", range = [9.0, 9.0] },
+  { offset = 0xa1, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0xa2, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0xa3, type = "u8", name = "padding" },
+  { offset = 0xa4, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0xa8, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xac, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0xb0, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0xb4, type = "u8", name = "id", range = [10.0, 10.0] },
+  { offset = 0xb5, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0xb6, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0xb7, type = "u8", name = "padding" },
+  { offset = 0xb8, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0xbc, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xc0, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0xc4, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0xc8, type = "u8", name = "id", range = [11.0, 11.0] },
+  { offset = 0xc9, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0xca, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0xcb, type = "u8", name = "padding" },
+  { offset = 0xcc, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0xd0, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xd4, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0xd8, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0xdc, type = "u8", name = "id", range = [12.0, 12.0] },
+  { offset = 0xdd, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0xde, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0xdf, type = "u8", name = "padding" },
+  { offset = 0xe0, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0xe4, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xe8, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0xec, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0xf0, type = "u8", name = "id", range = [13.0, 13.0] },
+  { offset = 0xf1, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0xf2, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0xf3, type = "u8", name = "padding" },
+  { offset = 0xf4, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0xf8, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0xfc, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x100, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x104, type = "u8", name = "id", range = [14.0, 14.0] },
+  { offset = 0x105, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x106, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x107, type = "u8", name = "padding" },
+  { offset = 0x108, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x10c, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x110, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x114, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x118, type = "u8", name = "id", range = [15.0, 15.0] },
+  { offset = 0x119, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x11a, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x11b, type = "u8", name = "padding" },
+  { offset = 0x11c, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x120, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x124, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x128, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x12c, type = "u8", name = "id", range = [16.0, 16.0] },
+  { offset = 0x12d, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x12e, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x12f, type = "u8", name = "padding" },
+  { offset = 0x130, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x134, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x138, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x13c, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x140, type = "u8", name = "id", range = [17.0, 17.0] },
+  { offset = 0x141, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x142, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x143, type = "u8", name = "padding" },
+  { offset = 0x144, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x148, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x14c, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x150, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x154, type = "u8", name = "id", range = [18.0, 18.0] },
+  { offset = 0x155, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x156, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x157, type = "u8", name = "padding" },
+  { offset = 0x158, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x15c, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x160, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x164, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x168, type = "u8", name = "id", range = [19.0, 19.0] },
+  { offset = 0x169, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x16a, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x16b, type = "u8", name = "padding" },
+  { offset = 0x16c, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x170, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x174, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x178, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x17c, type = "u8", name = "id", range = [20.0, 20.0] },
+  { offset = 0x17d, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x17e, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x17f, type = "u8", name = "padding" },
+  { offset = 0x180, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x184, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x188, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x18c, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x190, type = "u8", name = "id", range = [21.0, 21.0] },
+  { offset = 0x191, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x192, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x193, type = "u8", name = "padding" },
+  { offset = 0x194, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x198, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x19c, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1a0, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x1a4, type = "u8", name = "id", range = [22.0, 22.0] },
+  { offset = 0x1a5, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x1a6, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x1a7, type = "u8", name = "padding" },
+  { offset = 0x1a8, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x1ac, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x1b0, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1b4, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x1b8, type = "u8", name = "id", range = [23.0, 23.0] },
+  { offset = 0x1b9, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x1ba, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x1bb, type = "u8", name = "padding" },
+  { offset = 0x1bc, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x1c0, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x1c4, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1c8, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x1cc, type = "u8", name = "id", range = [24.0, 24.0] },
+  { offset = 0x1cd, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x1ce, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x1cf, type = "u8", name = "padding" },
+  { offset = 0x1d0, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x1d4, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x1d8, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1dc, type = "f32", name = "scale", range = [0.0, 10.0] },
+  { offset = 0x1e0, type = "u8", name = "id", range = [0.0, 0.0] },
+  { offset = 0x1e1, type = "u8", name = "kind", range = [0.0, 9.0], special = [1, 2, 5, 6, 7] },
+  { offset = 0x1e2, type = "u8", name = "next_kind", range = [0.0, 9.0], special = [1] },
+  { offset = 0x1e3, type = "u8", name = "padding" },
+  { offset = 0x1e4, type = "f32", name = "duration", range = [0.0, 2.0] },
+  { offset = 0x1e8, type = "i32", name = "model_asset", range = [0.0, 3.0] },
+  { offset = 0x1ec, type = "i32", name = "animation", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1f0, type = "f32", name = "scale", range = [0.0, 10.0] },
+]
+
+# D_8080105C: the per-map table; the last entry has the map 0 and ends it.
+# The ids are those of the descriptors.
+[[layout]]
+name = "MapTable"
+size = 0x70
+fields = [
+  { offset = 0x0, type = "u16", name = "map0", range = [0.0, 4.0] },
+  { offset = 0x2, type = "u8", name = "entry0", range = [1.0, 24.0] },
+  { offset = 0x3, type = "u8", name = "exit0", range = [1.0, 24.0] },
+  { offset = 0x4, type = "u16", name = "map1", range = [0.0, 4.0] },
+  { offset = 0x6, type = "u8", name = "entry1", range = [1.0, 24.0] },
+  { offset = 0x7, type = "u8", name = "exit1", range = [1.0, 24.0] },
+  { offset = 0x8, type = "u16", name = "map2", range = [0.0, 4.0] },
+  { offset = 0xa, type = "u8", name = "entry2", range = [1.0, 24.0] },
+  { offset = 0xb, type = "u8", name = "exit2", range = [1.0, 24.0] },
+  { offset = 0xc, type = "u16", name = "map3", range = [0.0, 4.0] },
+  { offset = 0xe, type = "u8", name = "entry3", range = [1.0, 24.0] },
+  { offset = 0xf, type = "u8", name = "exit3", range = [1.0, 24.0] },
+  { offset = 0x10, type = "u16", name = "map4", range = [0.0, 4.0] },
+  { offset = 0x12, type = "u8", name = "entry4", range = [1.0, 24.0] },
+  { offset = 0x13, type = "u8", name = "exit4", range = [1.0, 24.0] },
+  { offset = 0x14, type = "u16", name = "map5", range = [0.0, 4.0] },
+  { offset = 0x16, type = "u8", name = "entry5", range = [1.0, 24.0] },
+  { offset = 0x17, type = "u8", name = "exit5", range = [1.0, 24.0] },
+  { offset = 0x18, type = "u16", name = "map6", range = [0.0, 4.0] },
+  { offset = 0x1a, type = "u8", name = "entry6", range = [1.0, 24.0] },
+  { offset = 0x1b, type = "u8", name = "exit6", range = [1.0, 24.0] },
+  { offset = 0x1c, type = "u16", name = "map7", range = [0.0, 4.0] },
+  { offset = 0x1e, type = "u8", name = "entry7", range = [1.0, 24.0] },
+  { offset = 0x1f, type = "u8", name = "exit7", range = [1.0, 24.0] },
+  { offset = 0x20, type = "u16", name = "map8", range = [0.0, 4.0] },
+  { offset = 0x22, type = "u8", name = "entry8", range = [1.0, 24.0] },
+  { offset = 0x23, type = "u8", name = "exit8", range = [1.0, 24.0] },
+  { offset = 0x24, type = "u16", name = "map9", range = [0.0, 4.0] },
+  { offset = 0x26, type = "u8", name = "entry9", range = [1.0, 24.0] },
+  { offset = 0x27, type = "u8", name = "exit9", range = [1.0, 24.0] },
+  { offset = 0x28, type = "u16", name = "map10", range = [0.0, 4.0] },
+  { offset = 0x2a, type = "u8", name = "entry10", range = [1.0, 24.0] },
+  { offset = 0x2b, type = "u8", name = "exit10", range = [1.0, 24.0] },
+  { offset = 0x2c, type = "u16", name = "map11", range = [0.0, 4.0] },
+  { offset = 0x2e, type = "u8", name = "entry11", range = [1.0, 24.0] },
+  { offset = 0x2f, type = "u8", name = "exit11", range = [1.0, 24.0] },
+  { offset = 0x30, type = "u16", name = "map12", range = [0.0, 4.0] },
+  { offset = 0x32, type = "u8", name = "entry12", range = [1.0, 24.0] },
+  { offset = 0x33, type = "u8", name = "exit12", range = [1.0, 24.0] },
+  { offset = 0x34, type = "u16", name = "map13", range = [0.0, 4.0] },
+  { offset = 0x36, type = "u8", name = "entry13", range = [1.0, 24.0] },
+  { offset = 0x37, type = "u8", name = "exit13", range = [1.0, 24.0] },
+  { offset = 0x38, type = "u16", name = "map14", range = [0.0, 4.0] },
+  { offset = 0x3a, type = "u8", name = "entry14", range = [1.0, 24.0] },
+  { offset = 0x3b, type = "u8", name = "exit14", range = [1.0, 24.0] },
+  { offset = 0x3c, type = "u16", name = "map15", range = [0.0, 4.0] },
+  { offset = 0x3e, type = "u8", name = "entry15", range = [1.0, 24.0] },
+  { offset = 0x3f, type = "u8", name = "exit15", range = [1.0, 24.0] },
+  { offset = 0x40, type = "u16", name = "map16", range = [0.0, 4.0] },
+  { offset = 0x42, type = "u8", name = "entry16", range = [1.0, 24.0] },
+  { offset = 0x43, type = "u8", name = "exit16", range = [1.0, 24.0] },
+  { offset = 0x44, type = "u16", name = "map17", range = [0.0, 4.0] },
+  { offset = 0x46, type = "u8", name = "entry17", range = [1.0, 24.0] },
+  { offset = 0x47, type = "u8", name = "exit17", range = [1.0, 24.0] },
+  { offset = 0x48, type = "u16", name = "map18", range = [0.0, 4.0] },
+  { offset = 0x4a, type = "u8", name = "entry18", range = [1.0, 24.0] },
+  { offset = 0x4b, type = "u8", name = "exit18", range = [1.0, 24.0] },
+  { offset = 0x4c, type = "u16", name = "map19", range = [0.0, 4.0] },
+  { offset = 0x4e, type = "u8", name = "entry19", range = [1.0, 24.0] },
+  { offset = 0x4f, type = "u8", name = "exit19", range = [1.0, 24.0] },
+  { offset = 0x50, type = "u16", name = "map20", range = [0.0, 4.0] },
+  { offset = 0x52, type = "u8", name = "entry20", range = [1.0, 24.0] },
+  { offset = 0x53, type = "u8", name = "exit20", range = [1.0, 24.0] },
+  { offset = 0x54, type = "u16", name = "map21", range = [0.0, 4.0] },
+  { offset = 0x56, type = "u8", name = "entry21", range = [1.0, 24.0] },
+  { offset = 0x57, type = "u8", name = "exit21", range = [1.0, 24.0] },
+  { offset = 0x58, type = "u16", name = "map22", range = [0.0, 4.0] },
+  { offset = 0x5a, type = "u8", name = "entry22", range = [1.0, 24.0] },
+  { offset = 0x5b, type = "u8", name = "exit22", range = [1.0, 24.0] },
+  { offset = 0x5c, type = "u16", name = "map23", range = [0.0, 4.0] },
+  { offset = 0x5e, type = "u8", name = "entry23", range = [1.0, 24.0] },
+  { offset = 0x5f, type = "u8", name = "exit23", range = [1.0, 24.0] },
+  { offset = 0x60, type = "u16", name = "map24", range = [0.0, 4.0] },
+  { offset = 0x62, type = "u8", name = "entry24", range = [1.0, 24.0] },
+  { offset = 0x63, type = "u8", name = "exit24", range = [1.0, 24.0] },
+  { offset = 0x64, type = "u16", name = "map25", range = [0.0, 4.0] },
+  { offset = 0x66, type = "u8", name = "entry25", range = [1.0, 24.0] },
+  { offset = 0x67, type = "u8", name = "exit25", range = [1.0, 24.0] },
+  { offset = 0x68, type = "u16", name = "map26", range = [0.0, 4.0] },
+  { offset = 0x6a, type = "u8", name = "entry26", range = [1.0, 24.0] },
+  { offset = 0x6b, type = "u8", name = "exit26", range = [1.0, 24.0] },
+  { offset = 0x6c, type = "u16", name = "map27", range = [0.0, 0.0] },
+  { offset = 0x6e, type = "u8", name = "entry27", range = [1.0, 24.0] },
+  { offset = 0x6f, type = "u8", name = "exit27", range = [1.0, 24.0] },
+]
+
+# The pool, then the tables of the overlay, then the animation module's flag.
+[[state]]
+name = "pool"
+global = "D_8012AB40"
+layout = "TransitionPool"
+
+[[state]]
+name = "descriptors"
+global = "D_80800CB0_gctransitionDll"
+layout = "DescriptorTable"
+
+[[state]]
+name = "listed"
+global = "D_80800EA4_gctransitionDll"
+layout = "ListedDescriptor"
+count = 22
+
+[[state]]
+name = "maps"
+global = "D_8080105C_gctransitionDll"
+layout = "MapTable"
+
+# D_801275E0: the byte func_800E6A00 returns; it becomes the object's
+# use_intro_clock.
+[[state]]
+name = "default_mode_flag"
+global = "D_801275E0"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[function]]
+original = "func_80800000_gctransitionDll"
+rust = "find_descriptor"
+returns = "ptr"
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 26.0], special = [0, 1, 24, 25, 256, -1] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "The descriptor with the id, or NULL. The table ends with the entry whose id is 0."
+
+[[function]]
+original = "func_8080004C_gctransitionDll"
+rust = "find_map_transitions"
+returns = "ptr"
+inputs = [
+  { name = "map", type = "u32", range = [0.0, 5.0], special = [0, 2, 4] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "The entry of the map, or the entry that ends the table."
+
+[[function]]
+original = "func_808000D8_gctransitionDll"
+rust = "Transition::start"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+  { name = "kind", type = "i32", range = [0.0, 9.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 257, 261, -1] },
+  { name = "entry", type = "ListedDescriptor*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "Starts a kind from a descriptor. The descriptor is an input of its own (any bytes of the layout); the release a start asks for finds nothing in the pool."
+
+[[function]]
+original = "func_808000D8_gctransitionDll"
+rust = "Transition::start_without_descriptor"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+  { name = "kind", type = "i32", range = [0.0, 9.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 257, 261, -1] },
+  { name = "entry", type = "u32", range = [0.0, 0.0] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "Starts a kind without a descriptor (the entry is NULL)."
+
+[[function]]
+original = "gctransitionDll_entrypoint_1"
+rust = "Transition::start_entry_transition"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "Starts or advances a transition; see the module doc of the port."
+
+[[function]]
+original = "gctransitionDll_entrypoint_6"
+rust = "Transition::start_exit_transition"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "Starts or advances a transition; see the module doc of the port."
+
+[[function]]
+original = "gctransitionDll_entrypoint_5"
+rust = "Transition::start_idle"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "Starts or advances a transition; see the module doc of the port."
+
+[[function]]
+original = "gctransitionDll_entrypoint_9"
+rust = "Transition::update"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+notes = "Starts or advances a transition; see the module doc of the port."
+
+[[function]]
+original = "gctransitionDll_entrypoint_2"
+rust = "Transition::is_idle"
+returns = "i32"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+
+[[function]]
+original = "gctransitionDll_entrypoint_3"
+rust = "Transition::is_active"
+returns = "i32"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+
+[[function]]
+original = "gctransitionDll_entrypoint_4"
+rust = "Transition::covers_screen"
+returns = "i32"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+
+[[function]]
+original = "gctransitionDll_entrypoint_7"
+rust = "Transition::start_listed_transition"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+  { name = "index", type = "i32", range = [0.0, 21.0], special = [0, 21] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+
+[[function]]
+original = "gctransitionDll_entrypoint_8"
+rust = "Transition::init"
+allow = ["func_800C9214", "func_800E6A00", "aligned4_memcpy", "_bzero"]
+inputs = [
+  { name = "self", type = "TransitionObject*" },
+  { name = "id", type = "i32", range = [0.0, 5.0], special = [4, 0, -1] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 2 },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = 0.3 },
+  { callee = "_glintrosyncDll_entrypoint_5", args = [], returns = "f32", value = 0.45 },
+  { callee = "func_8008AD80", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_8008ADBC", args = ["u32"] },
+  { callee = "anctrl_reset", args = ["u32"] },
+  { callee = "anctrl_setIndex", args = ["u32", "i32"] },
+  { callee = "anctrl_setDuration", args = ["u32", "f32"] },
+  { callee = "anctrl_setPlaybackType", args = ["u32", "i32"] },
+  { callee = "func_8008B188", args = ["u32", "i32"] },
+  { callee = "func_8008B10C", args = ["u32", "f32"] },
+  { callee = "anctrl_start", args = ["u32"] },
+  { callee = "func_8008ADE4", args = ["u32"] },
+  { callee = "anctrl_isStopped", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_80090684", args = ["i32"] },
+  { callee = "func_800EA334", args = ["i32"] },
+  { callee = "func_800EA34C", args = ["i32"] },
+  { callee = "func_800EA170", args = [] },
+  { callee = "osViBlack", args = ["u8"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800FCB54", args = ["i32", "i32", "i32", "f32"] },
+  { callee = "func_800FCA90", args = ["u32"] },
+  { callee = "func_800FC8EC", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]

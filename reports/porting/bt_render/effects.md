@@ -271,3 +271,135 @@ After the closures all 162 are caught or equivalent (the two equivalent ones are
 - `gfx/address.rs`: `Address::ImageAt { image, offset }` (a place inside an image of the platform), `Address::MirrorMatrix`, `StaticData::ShadowBlitSetup` (`D_8011A2F8`), `StaticData::ShadowBlitEnd` (`D_8011A350`).
 - Runner, `port_tests/src/display_list.rs`: the arms for the two new addresses (`CaseAddresses::image_at`, `CaseAddresses::mirror_matrix`, the constant `MIRROR_MATRIX`), the two `static_symbol` arms. An adapter that points into a different object for the mirror matrix overrides `mirror_matrix`.
 - `bt_render::effects::fog`: nothing changed in the code; the fragments carry the answer to the open question.
+
+## Part 3: the screen transitions (from core2/1EA1DA0.c and overlays/gc/transitionDll.c)
+
+Worker w1. **Partly ported**: 28 of 33 functions of the unit are ported and compared; 4 are deferred (the
+draws) and 1 has no Rust counterpart (the defragmentation). The Rust modules are
+`crates/bt-render/src/effects/transition_objects.rs` (the pool, `core2/1EA1DA0.c`) and
+`crates/bt-render/src/effects/transition.rs` (the overlay `overlays/gc/transitionDll.c`); the
+specifications are `verification/specs/bt_render/effects/transition.toml`,
+`transition_objects.toml` and `transition_objects_full.toml`; the adapter and the test are
+`port_tests/src/render_effects_transition.rs` and `port_tests/tests/render_effects_transition.rs`
+of the runner.
+
+### What is ported, and what is not
+
+| Original | Rust | State |
+|---|---|---|
+| `func_800C9150` `func_800C91C8` `func_800C9214` `func_800C929C` `func_800C92A8` `func_800C9310` | `TransitionPool::find_or_create`, `find`, `release`, `forget_all`, `update_all`, `release_all` | ported |
+| `func_800C9510` `func_800C954C` `func_800C95D4` `func_800C96CC` `func_800C9714` | `main_covers_screen`, `main_is_active`, `main_is_idle`, `has_finished`, `is_active_or_missing` | ported |
+| `func_800C9588` | `main_transition_distance` | ported |
+| `func_800C9598` `func_800C9610` `func_800C964C` `func_800C968C` | `start_main_entry`, `start_main_exit`, `start_main_listed`, `start_listed` | ported |
+| `func_80800000_gctransitionDll` `func_8080004C_gctransitionDll` | `find_descriptor`, `find_map_transitions` | ported |
+| `func_808000D8_gctransitionDll` | `Transition::start` | ported |
+| `gctransitionDll_entrypoint_1` to `_9` | `start_entry_transition`, `is_idle`, `is_active`, `covers_screen`, `start_idle`, `start_exit_transition`, `start_listed_transition`, `init`, `update` | ported |
+| `func_800C9484` | none | **no counterpart**: the defragmentation of the transition blocks on the heap (porting guide §6.6); the mapping target should become `none::replaced_by_std` like `func_800C9074` |
+| `func_800C9358` `func_800C940C` | none | **deferred** (`deferred.toml` fragment): the draws of the pool, which call the overlay's draw |
+| `gctransitionDll_entrypoint_0` `func_80800098_gctransitionDll` | none | **deferred** (`deferred.toml` fragment): the draw of one transition and the pane scale it uses |
+
+The draw was not started: it needs the view context with its matrix stack and the model settings in
+the case, a trait for the model draw `func_800DE448` (which is deferred itself and takes no list),
+and the split screen for the pane scale. The pool and the overlay logic it draws from are done.
+
+### Design
+
+- **The pool** is the original's five pointers and its count, `TransitionPool`: an array of blocks
+  (the heap blocks) next to an array of slots that hold the index of their block, so that moving a
+  slot (what a release does) moves an index and the object stays. The slots behind the count keep
+  what they held, like the original's stale pointers.
+- **The object** is `Transition` (0x34 bytes): the id, a frame counter, a copy of the 0x14-byte
+  descriptor it was started from, the kind, the clock flag, the model, the rotation, the time, the
+  animation controller (an opaque 32-bit handle) and the update counter.
+- **The tables** (descriptors, the list `gctransitionDll_entrypoint_7` indexes, the per-map table)
+  are arguments (`TransitionData`), ROM content.
+- **The environment** (`TransitionEnvironment`) stands for the animation controller (not ported, the
+  trait stays small, as the brief says), the music tracks (`func_800FC6B0`, `FCB54`, `FCA90`,
+  `FC8EC` of `bt_audio::music::tracks`: a trait method each, because running them for real needs
+  a whole track manager that no case sets up), the world's switches, the video interface
+  (`osViBlack`), the player-control lock, the two clocks, the map, and the heap's `free`.
+  `bt_assets::anim::AnimationSettings` (`func_800E6A00`) runs for real.
+- **A start can release the object.** `Transition::start` returns `Fate::Release` where the original
+  calls `func_800C9214(self)`; the pool releases the object after the call that returned it.
+
+### Equivalence decisions and assumptions
+
+- **[E]** Release instead of free inside the start. The original frees the object from the pool in
+  the middle of the update and then increments the freed object's counter (see G below); the port
+  finishes the update and releases afterwards. The bytes of the freed block are the same, the
+  adapter compares them (the block's last contents go through `free_block`).
+- **[E]** `func_800C929C` (the count to 0) leaks the blocks in the original; the port drops them.
+  The oracle cannot see the difference (the adapter ignores dropped blocks): assumption [A] below.
+- **[E]** The callers that pass an id the prototypes do not show (`func_800C968C`, `func_800C96CC`,
+  `func_800C9714`) get it as an explicit parameter.
+- **[E]** The dependency on `bt_assets::anim`: `Transition::init` takes `&AnimationSettings`
+  (`func_800E6A00`); that module is merged in this worktree.
+- **[A]** The pool's slots in the specification point to five blocks of 0x34 bytes, the first
+  `count` live (0 to 4 in `transition_objects.toml`, 5 in `transition_objects_full.toml`); a case
+  never releases a block it did not allocate in the same call from a pointer given as an input
+  (`func_800C9214` is compared with an object that is no slot's; its work is compared through every
+  function that releases).
+- **[A]** The adapter hands the original's `bzero` + `heap_alloc` result to the port as a zeroed
+  `Transition`; the 2 padding bytes at 0x1E and 0x1F are not modelled and stay as they are.
+- **[A]** `func_800C929C`: dropping the blocks cannot be seen by the oracle, as the port's state is
+  rebuilt from the case each time.
+- **[A]** Descriptor tables in the specifications have the ids 1 to 24 and end with id 0; the per-map
+  table names ids in 1 to 24 and ends with map 0; the stub of `func_800EA05C` returns 2. A real
+  table that names a missing descriptor (the original reads from address 1) is outside the cases
+  (the port panics there).
+- **[A]** The stubs of the time steps (`func_800D8FF8`, `_glintrosyncDll_entrypoint_5`) return
+  values in +-1e6 ("random"), never NaN.
+
+### Findings
+
+- **[G, unknown]** `func_800C9150`: nothing checks the pool's count before the new pointer is stored;
+  with five objects in use the sixth pointer overwrites the count byte `D_8012AB54` (and its three
+  padding bytes). The port panics. In DEVIATIONS (fragment).
+- **[G, latent]** `gctransitionDll_entrypoint_1` and `_6` read the kind of the looked-up descriptor
+  without a test for NULL: a per-map table that names a missing descriptor makes the original read
+  from address 1. The tables of the build are consistent. In DEVIATIONS (fragment); the port panics.
+- **[G, reachable, harmless]** `gctransitionDll_entrypoint_9` increments the object's update counter after
+  the start has released the object (`func_800C9214` freed the block). In DEVIATIONS (fragment).
+- **[D]** `func_800C968C`, `func_800C96CC`, `func_800C9714` are defined without (or with) fewer
+  parameters than the callers pass, and call `func_800C91C8()` without an argument, which works
+  because `$a0` still holds the id. In DECOMP_NOTES (fragment).
+- **[D]** `func_800C9598`, `func_800C9610`, `func_800C964C`, `func_800C968C` are declared `int` without a
+  `return`. In DECOMP_NOTES.
+- **[D]** `Transition49`, `TransitionQueryState`, `TransS18` and the `Actor *` of
+  `gctransitionDll_entrypoint_6` are four views of the one 0x34-byte transition object. The
+  descriptor tables are declared as int arrays; their asset field is a model, not a sound as the
+  mapping summary says. `func_808000D8` passes float durations as `s32`. In DECOMP_NOTES.
+- **[Q]** What `func_8008B188` (a flag of the animation controller, set to 0 for the zoom out) and
+  `func_80090684` (the lock that the zoom sets on the player) do exactly; the port names them by use.
+  What the descriptor ids 0xA, 0x10, 0x11 and 0x16 to 0x19 select in the draw (deferred). Why a flag of
+  the animation settings selects the intro's clock for the time step. In the TU's `open_questions`.
+- **[Q]** `func_800C9714` returns true when the transition is missing and `func_800C954C` returns false
+  in the same case; `func_800C9714` is named `is_active_or_missing` for that. Whether it is meant is
+  not known; the callers (`overlays/ch/fpsgame.c`) read it as "wait while it returns true".
+- **[Q]** The verification kind of the two TUs is changed from the suggested `command_list` to
+  `snapshot` for the ported part (none of its functions writes a display list); the draw, when it is
+  ported, will be compared as a command list. `verification_source` is removed for the overlay in the
+  mapping fragment.
+
+### Foundation additions
+
+None.
+
+### Verification
+
+Three specifications, 0 mismatches, 0 undefined cases, 0 traps. Every function has at least one entry
+(`Transition::start` has two: with and without a descriptor). Cases per entry: 1000 to 1013 in
+`transition.toml`, 1500 to 1506 in `transition_objects.toml` (count 0 to 4), 500 in
+`transition_objects_full.toml` (count 5, all objects the main transition).
+
+**Traps in the specifications.** `func_800C9214` is compared with an object that is no slot's (an input
+cannot alias a state object), so its release work is compared through `release_all`, `update_all` and the
+starts. The create paths run with at most four objects (the full pool overflows in the original).
+
+**Mutation check.** 113 mutations were written; 40 were run, because the machine was loaded (about 4
+minutes per build): 37 in the first selection and the 3 survivors re-run after closing the gaps.
+Caught 36 of 37 first, then 39 of 40 in all: the survivors were the time step with a constant delta
+(the stubs returned +-1e6, which clamps; now 0.3 and 0.45), the upper wrap boundary of the rotation
+(the range had no value of exactly 360 after the quarter turn; specials 450, 270, -270 added) and
+`release: last takes the slot` (`.or(self.slots[0])` on a slot that is never empty when it is read:
+**equivalent**). The unrun mutations are listed in `scripts/mutate.py` of the worker.

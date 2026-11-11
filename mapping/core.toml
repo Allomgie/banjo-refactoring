@@ -3766,12 +3766,12 @@ what = "dynamic point lights plus ambient/direction light state (gclightsDll fro
 
 [[tu.target]]
 module = "none::replaced_by_std"
-functions = ["func_800C9074"]
-what = "defragmentation of the light vector: no counterpart (D-20)"
+functions = ["func_800C9074", "func_800C9484"]
+what = "defragmentation of the light vector and of the transition blocks: no counterpart (D-20)"
 
 [[tu.target]]
 module = "bt_render::effects"
-functions = ["func_800C9150", "func_800C91C8", "func_800C9214", "func_800C929C", "func_800C92A8", "func_800C9310", "func_800C9358", "func_800C940C", "func_800C9484", "func_800C9510", "func_800C954C", "func_800C9588", "func_800C9598", "func_800C95D4", "func_800C9610", "func_800C964C", "func_800C968C", "func_800C96CC", "func_800C9714"]
+functions = ["func_800C9150", "func_800C91C8", "func_800C9214", "func_800C929C", "func_800C92A8", "func_800C9310", "func_800C9358", "func_800C940C", "func_800C9510", "func_800C954C", "func_800C9588", "func_800C9598", "func_800C95D4", "func_800C9610", "func_800C964C", "func_800C968C", "func_800C96CC", "func_800C9714"]
 what = "screen transition objects (gctransitionDll front end): create/find/free, per-view draw, start in/out, query state"
 
 [[tu.target]]

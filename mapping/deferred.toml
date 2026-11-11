@@ -136,3 +136,21 @@ waits_for = ["func_800DE448"]
 where = "func_800A5DB0 draws the blob shadow (the model 0x637 through func_800DE448 at the floor, scaled by the height); func_800A6250 renders the player's model (and the backpack's) through func_800DE448 into the off-screen image along the light's direction and blits it (func_800A5EC4, ported); func_800A69F0 casts the ray for the floor normal and calls func_800A6250; func_800A6B24 chooses up to two point lights (the light list, ported) or the default light and calls func_800A69F0"
 wave = 4
 reason = "All four call the model draw (func_800DE448 of core2/1EB5E70.c), which appends the model's commands to the list: a callee that writes into the list cannot be a stub (porting guide §6.9), and the draw entry is not ported (wave 4). func_800A6250 also asks the player and the backpack (core2/1E72180.c and the overlays: func_800F53D0, func_800F5410, func_80092B04, func_80092BE8, func_8009BFCC, baroll_get, func_80092E80, func_80092738, _babackpack_*), and func_800A6B24 the shadow actor's owner (func_800F5A00, func_800F5BC4): bt_game, wave 4. The parts they compute themselves (the oblique projection I - n lᵀ / (n · l), the tilt for shallow light, the screen bounds of the eight corners clamped to 304 by 228, the choice of the lights and their distance fade) are ported with them when the entry is taken up."
+
+[[deferred]]
+module = "bt_render::effects"
+tu = "core2/1EA1DA0.c"
+functions = ["func_800C9358", "func_800C940C"]
+waits_for = ["gctransitionDll_entrypoint_0", "func_800A8BD4"]
+where = "overlays/gc/transitionDll.c gctransitionDll_entrypoint_0 (bt_render::effects::transition, the draw of one transition object), and for func_800C9358 also func_800A8BD4 (bt_render::gfx::split_screen: the step to the next pane, which writes into the frame's list and is deferred itself)"
+wave = 3
+reason = "func_800C940C draws the main transition (id 4) through the overlay's draw and func_800C9358 draws the others, stepping the pane in between. Both write into the frame's list through the overlay's draw, which is not ported (see the next entry). Nothing else is missing in the pool: the objects they draw are ported."
+
+[[deferred]]
+module = "bt_render::effects::transition"
+tu = "overlays/gc/transitionDll.c"
+functions = ["gctransitionDll_entrypoint_0", "func_80800098_gctransitionDll"]
+waits_for = ["func_800DE448"]
+where = "func_800DE448 (bt_render::model, the model draw, deferred in core2/1EB5E70.c): the draw shows a model with it; and an adapter that sets up the camera of the view (bt_render::camera::view::View, ViewContext, MatrixStack) which the draw saves, replaces, loads and restores"
+wave = 3
+reason = "Not finished in the porting session of w1 (budget): the draw calls ported functions that need their state in the case (the view context and its matrix stack, the model settings, the tint's fog and frame state, the split screen for the pane scale) and one function that writes into the list but takes no list (func_800DE448, which the particles' ParticleRenderer also models as a trait method). The rest of the overlay is ported and compared, and so is the pool: they are the draw's state. func_80800098_gctransitionDll scales a size by the pane's aspect ratio (bt_render::gfx::split_screen::SplitScreen::aspect_ratio) and is called by the draw only."

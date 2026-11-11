@@ -18075,3 +18075,273 @@ rust_type = "-"
 meaning = "two small display lists that load the projection and the mirror matrix (func_800BC948, deferred)"
 confidence = "medium"
 evidence = "core2/1E95F80.c func_800BC948 (deferred, read from the C)"
+
+# Part 3 of bt_render::effects: the screen transition objects and the overlay.
+
+[[type]]
+name = "Transition"
+module = "bt_render::effects::transition"
+kind = "struct"
+size = 0x34
+origin = ["src/overlays/gc/transitionDll.c:Transition49"]
+aliases = ["src/overlays/gc/transitionDll.c:TransitionQueryState", "src/overlays/gc/transitionDll.c:TransS18"]
+aliases_note = "TransitionQueryState is the object seen as the frame counter at +4 and the kind at +0x1C (the state query); TransS18 as the scale at +0x18 (the first word of the descriptor copy's last float). core2/1EA1DA0.c reads the id at +0 through an s32 pointer and the kind and next kind at +0x1C and +0xA through a u8 pointer."
+source = "decomp"
+confidence = "high"
+summary = "One screen transition: what it shows (its kind), the descriptor it was started from, how long it has run and the animation controller that drives its model. A heap block of 0x34 bytes; id 4 is the main transition that fades the screen between maps."
+
+[[type.field]]
+offset = 0x0
+name = "id"
+c_name = "-"
+seen_as = ["src/core2/1EA1DA0.c:s32 *"]
+c_type = "s32"
+rust_type = "i32"
+meaning = "the id the pool finds the object by (4 is the main transition; the others are the players')"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C91C8 and gctransitionDll_entrypoint_8; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "frames"
+c_name = "frames"
+c_type = "s32"
+rust_type = "i32"
+meaning = "how many times the object has been drawn since the last start"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_0 (counts up), gctransitionDll_entrypoint_4 (compares it with 2); start clears it; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "descriptor"
+c_name = "entry_id"
+c_type = "u8[0x14]"
+rust_type = "TransitionDescriptor"
+meaning = "the copy of the descriptor the running kind was started from (its id is 0 when the kind was started without one)"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll copies 0x14 bytes; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "kind"
+c_name = "kind"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the running kind: 1 idle, 2 and 7 a held model, 3 and 4 fades, 5 and 6 zooms, 8 and 9 white flashes"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_0 (the draw by kind), _4 and _9; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1D
+name = "use_intro_clock"
+c_name = "use_intro_clock"
+c_type = "u8"
+rust_type = "u8"
+meaning = "nonzero: the time step comes from the intro's own clock; set at the object's creation from the animation settings' default mode flag"
+confidence = "medium"
+evidence = "transitionDll.c gctransitionDll_entrypoint_8 and _9; why the flag selects the clock is open"
+
+[[type.field]]
+offset = 0x20
+name = "model_asset"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the model the draw shows for the held and zoom kinds"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll (sets it) and gctransitionDll_entrypoint_0 (loads it with func_800D674C)"
+
+[[type.field]]
+offset = 0x24
+name = "rotation"
+c_name = "rotation"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the turn of the zoom's model in degrees, a quarter turn less at the end of every zoom"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "time"
+c_name = "time"
+c_type = "f32"
+rust_type = "f32"
+meaning = "seconds since the start"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2C
+name = "controller"
+c_name = "anctrl"
+c_type = "void *"
+rust_type = "u32"
+meaning = "the animation controller that drives the zoom models' pose; 0 for none. An opaque handle in the port until bt_render::animation is ported"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll and gctransitionDll_entrypoint_9"
+
+[[type.field]]
+offset = 0x30
+name = "phase"
+c_name = "ticks"
+c_type = "u32"
+rust_type = "u32"
+meaning = "how many updates have run since the start; the first few switch the world off"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9; compared against the original in the runner"
+
+[[type]]
+name = "TransitionDescriptor"
+module = "bt_render::effects::transition"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/gc/transitionDll.c:TransEntry"]
+aliases_note = "TransEntry names the first two bytes only; the tables are declared as int arrays in the same file. Transition49 sees the copy in the object (+8 to +0x1B)."
+source = "decomp"
+confidence = "high"
+summary = "A descriptor of a transition (ROM content): the id it is looked up by, the kind it starts, the kind it goes on with, its duration, the model, the animation of its controller and the size of the zoom's model."
+
+[[type.field]]
+offset = 0x0
+name = "id"
+c_name = "id"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the id of the descriptor; 0 ends the table"
+confidence = "high"
+evidence = "transitionDll.c func_80800000_gctransitionDll; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "kind"
+c_name = "kind"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the kind it starts"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_1, _6 and _7"
+
+[[type.field]]
+offset = 0x2
+name = "next_kind"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the kind to go on with when the time is up"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9"
+
+[[type.field]]
+offset = 0x4
+name = "duration"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how long it lasts, in seconds"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9 and func_808000D8_gctransitionDll"
+
+[[type.field]]
+offset = 0x8
+name = "model_asset"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the model it shows (0 for none; the held kinds use their own)"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll"
+
+[[type.field]]
+offset = 0xC
+name = "animation"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the animation of its controller; 0 for none"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll"
+
+[[type.field]]
+offset = 0x10
+name = "scale"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the size of the zoom's model"
+confidence = "medium"
+evidence = "transitionDll.c gctransitionDll_entrypoint_0 (a draw, not ported yet) reads it as the zoom's scale"
+
+[[type]]
+name = "MapTransitions"
+module = "bt_render::effects::transition"
+kind = "struct"
+size = 0x4
+origin = []
+globals = ["src/overlays/gc/transitionDll.c:D_8080105C_gctransitionDll"]
+source = "decomp"
+confidence = "high"
+summary = "One entry of the per-map table of the transition overlay (ROM content): the map, the id of its entry transition and the id of its exit transition. The table ends with an entry whose map is 0, whose ids are the default."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the map; 0 ends the table"
+confidence = "high"
+evidence = "transitionDll.c func_8080004C_gctransitionDll; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "entry_id"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the descriptor id of the map's entry transition"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_1"
+
+[[type.field]]
+offset = 0x3
+name = "exit_id"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the descriptor id of the map's exit transition"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_6"
+
+[[type]]
+name = "TransitionPool"
+module = "bt_render::effects::transition_objects"
+kind = "struct"
+size = 0x15
+origin = []
+globals = ["src/core2/1EA1DA0.c:D_8012AB40", "src/core2/1EA1DA0.c:D_8012AB54"]
+aliases = ["src/core2/1EA1DA0.c:G_C91C8"]
+aliases_note = "G_C91C8 is the pool as one struct: the five pointers and the count byte behind them."
+source = "decomp"
+confidence = "high"
+summary = "The pool of the screen transition objects: five pointers to heap blocks and the number of them in use. The port keeps the blocks in an array next to the slots (the slots hold the index of their block)."
+
+[[type.field]]
+offset = 0x0
+name = "slots"
+c_name = "unk0"
+c_type = "void *[5]"
+rust_type = "[Option<usize>; 5]"
+meaning = "the objects; only the first `count` are live, the rest are stale pointers"
+confidence = "high"
+evidence = "core2/1EA1DA0.c func_800C9150, func_800C91C8 and func_800C9214; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "count"
+c_name = "unk14"
+c_type = "u8"
+rust_type = "usize"
+meaning = "how many slots are in use"
+confidence = "high"
+evidence = "core2/1EA1DA0.c; the declaration of D_8012AB54 is a u8; compared against the original in the runner"
