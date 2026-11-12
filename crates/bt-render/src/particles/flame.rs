@@ -92,6 +92,10 @@ pub const PARTICLE_BYTES: i32 = 0x30;
 /// The frame setting for particles that cycle through the sprite's frames.
 pub const CYCLING_FRAMES: u8 = 0xFF;
 
+/// The last frame a flame with a fixed frame keeps (the original writes it,
+/// nothing reads it).
+const UNUSED_LAST_FRAME: u8 = 0xFF;
+
 /// A particle whose scale is at or below this starts again (or stays away).
 const SMALLEST_SCALE: f32 = 0.05;
 /// The range of the particle's initial height above the position.
@@ -148,6 +152,14 @@ pub struct FlameSettings {
     pub stopping: bool,
     /// The last frame of the sprite when the frames cycle.
     pub last_frame: u8,
+}
+
+impl FlameSettings {
+    /// Whether the particles cycle through the sprite's frames: the frame is
+    /// [`CYCLING_FRAMES`].
+    pub fn cycles(&self) -> bool {
+        self.frame == CYCLING_FRAMES
+    }
 }
 
 /// The component: the header and the block of particles.
@@ -234,7 +246,7 @@ pub fn spawn_particle(
     particle.rise_speed =
         rng.next_float_in(f32::from(settings.rise_min), f32::from(settings.rise_max));
     particle.scale = rng.next_float_in(settings.min_scale, settings.max_scale);
-    particle.frame = if settings.frame == CYCLING_FRAMES {
+    particle.frame = if settings.cycles() {
         rng.next_int_in(0, i32::from(settings.last_frame)) as u8
     } else {
         settings.frame
@@ -310,13 +322,13 @@ impl FlameParticles {
         settings.rise_max = START_RISE_RANGE.1;
         settings.shrink_rate = START_SHRINK_RATE;
         settings.stopping = false;
-        settings.last_frame = if settings.frame == CYCLING_FRAMES {
+        settings.last_frame = if settings.cycles() {
             let asset = env.sprite_asset(i32::from(settings.sprite_id));
             let header =
                 SpriteHeader::parse(&asset.bytes()).expect("the sprite asset holds its header");
             i32::from(header.frame_count()).wrapping_sub(1) as u8
         } else {
-            0xFF
+            UNUSED_LAST_FRAME
         };
         let settings = self.settings;
         for particle in &mut self.particles[..usize::from(settings.count)] {
@@ -356,7 +368,7 @@ impl FlameParticles {
             } else {
                 spawn_particle(&settings, particle, position, rng, env);
             }
-            if settings.frame == CYCLING_FRAMES {
+            if settings.cycles() {
                 particle.frame = if particle.frame >= settings.last_frame {
                     0
                 } else {

@@ -84,13 +84,10 @@ use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
 use super::emitter::{
-    ASSET_TYPE_SPRITE, AnimationMode, AssetCatalogue, Emitter, SpawnMode, SpawnShape, VelocityMode,
-    flag, truncate_to_i16,
+    ASSET_TYPE_SPRITE, AnimationMode, AssetCatalogue, Emitter, FIXED_POINT_UNIT, SpawnMode,
+    SpawnShape, VelocityMode, flag, truncate_to_i16,
 };
 use super::manager::{EmitterId, EmitterManager, ParticleEnvironment};
-
-/// 1/256: converts 8.8 fixed point to a float.
-const FIXED_POINT_UNIT: f32 = 0.003_906_25;
 
 /// The message of a script that runs past its end.
 const UNTERMINATED: &str = "the script ends with a zero word";

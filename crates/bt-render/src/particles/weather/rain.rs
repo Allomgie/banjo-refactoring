@@ -61,9 +61,11 @@
 //!   [`leaves`](super::leaves) for the argument): a new drop keeps the
 //!   `drawn` byte its slot held.
 //! - **The sound sources** (`bt_audio::sfx`, `core2/1E9A960.c`) are behind
-//!   [`RainEnvironment`], with plain numbers for the handle (the original
+//!   [`RainEnvironment`], with plain numbers for the handle. The original
 //!   keeps the source's number in the first byte of the rain system, 0 for
-//!   none, also when the allocation returned the source 0) \[A\]. A world of
+//!   none, also when the allocation returned the source 0, whose set-up
+//!   calls are still made; [`RainSystem::sound`] is that byte as an
+//!   `Option<NonZeroU8>` \[A\]. A world of
 //!   sources (the pool, the voices, the wave cache) does not fit a case
 //!   about drops, so the oracle answers these calls with stubs and compares
 //!   the log; the sources themselves are verified in `bt_audio::sfx`.
@@ -77,9 +79,10 @@
 //!   writes (the heap block of the original holds whatever was there). The
 //!   phase fields (`+0x34` to `+0x4C`) are only read after `fxrain_entrypoint_6`
 //!   has set them.
-//! - **The phase** is a byte 0 to 4 (0: no cycle). The length of the current
-//!   phase is read by index; a phase byte beyond 4 makes the port panic where
-//!   the original reads past the system \[A\].
+//! - **The phase** is the original's byte 0 to 4: `None` for 0 (no cycle), else
+//!   a [`Phase`]. The creation and the cycle write no other byte; for one
+//!   beyond 4 the original's update would read past the system, and
+//!   [`Phase::from_byte`] panics \[A\].
 //! - **The index of the distance check** is a byte that grows and is reset to
 //!   0 once it reaches the number of drops; the game's vector holds 30 drops
 //!   at most, so it never wraps around \[A\].
@@ -92,11 +95,13 @@
 //!   (the original passes the address of the drop, whose position is its
 //!   first field) and the rotation and the fourth argument are NULL.
 
+use std::num::NonZeroU8;
+
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{self, Vec3};
 use bt_core::time::countdown_step;
 
-use super::leaves::SlotVector;
+use super::SlotVector;
 
 /// The asset of the raindrop model.
 pub const DROP_MODEL_ID: i32 = 0x9EC;
@@ -130,8 +135,12 @@ const DROP_RENDER_MODE: i32 = 2;
 const SOUND_RELEASE_POLICY: i32 = 3;
 /// The listener mode of the rain's sound source.
 const SOUND_LISTENER_MODE: i32 = 2;
-/// The volume envelope of the sound: bounds, and the drift per second.
-const SOUND_ENVELOPE: (i32, i32, f32) = (0x1388, 0x1770, 5.0);
+/// The lower bound of the sound's volume envelope.
+const SOUND_VOLUME_MINIMUM: i32 = 0x1388;
+/// The upper bound of the sound's volume envelope.
+const SOUND_VOLUME_MAXIMUM: i32 = 0x1770;
+/// The drift of the sound's volume envelope, per second.
+const SOUND_VOLUME_DRIFT: f32 = 5.0;
 
 /// One raindrop (0x1C bytes in the original).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -161,6 +170,57 @@ impl RainMode {
     pub const ON: RainMode = RainMode(1);
     /// Adds no drops; the system is finished once the last one is gone.
     pub const STOPPING: RainMode = RainMode(2);
+}
+
+/// A phase of the rain's cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// The phase byte 1: drops come faster and faster.
+    RampUp = 1,
+    /// 2: drops come at the shortest interval.
+    Full = 2,
+    /// 3: drops come slower and slower.
+    RampDown = 3,
+    /// 4: no drop comes.
+    Pause = 4,
+}
+
+impl Phase {
+    /// The phase of the original's phase byte; `None` for 0 (no cycle).
+    ///
+    /// # Panics
+    ///
+    /// For a byte beyond 4: the original's update reads past the system.
+    pub fn from_byte(byte: u8) -> Option<Phase> {
+        match byte {
+            0 => None,
+            1 => Some(Phase::RampUp),
+            2 => Some(Phase::Full),
+            3 => Some(Phase::RampDown),
+            4 => Some(Phase::Pause),
+            _ => panic!("the phase byte {byte} is beyond 4"),
+        }
+    }
+
+    /// The original's phase byte.
+    pub const fn byte(self) -> u8 {
+        self as u8
+    }
+
+    /// The phase after this one: the pause is followed by a ramp up.
+    pub const fn next(self) -> Phase {
+        match self {
+            Phase::RampUp => Phase::Full,
+            Phase::Full => Phase::RampDown,
+            Phase::RampDown => Phase::Pause,
+            Phase::Pause => Phase::RampUp,
+        }
+    }
+
+    /// The index of the phase's length in [`RainSystem::phase_lengths`].
+    const fn index(self) -> usize {
+        self as usize - 1
+    }
 }
 
 /// What the rain asks of the rest of the game. The methods stand for
@@ -239,8 +299,8 @@ pub trait RainEnvironment {
 /// The rain system (0x4C bytes in the original).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RainSystem {
-    /// The rain's sound source (0: none).
-    pub sound: u8,
+    /// The rain's sound source.
+    pub sound: Option<NonZeroU8>,
     /// The camera's position at the last update.
     pub camera_position: Vec3,
     /// How far the camera moved in the last update.
@@ -255,8 +315,8 @@ pub struct RainSystem {
     pub mode: RainMode,
     /// The seconds until the next drop.
     pub spawn_timer: f32,
-    /// The phase of the cycle, 1 to 4; 0 when there is no cycle.
-    pub phase: u8,
+    /// The phase of the cycle, if there is one.
+    pub phase: Option<Phase>,
     /// The seconds since the phase began.
     pub phase_time: f32,
     /// The interval the timer is set to after a drop in a cycle.
@@ -277,7 +337,7 @@ impl RainSystem {
     pub fn new(max_count: i32) -> RainSystem {
         assert!(max_count >= 0, "a vector with a negative capacity");
         RainSystem {
-            sound: 0,
+            sound: None,
             camera_position: Vec3::ZERO,
             camera_movement: Vec3::ZERO,
             check_index: 0,
@@ -285,7 +345,7 @@ impl RainSystem {
             max_count,
             mode: RainMode::IDLE,
             spawn_timer: SPAWN_INTERVAL,
-            phase: 0,
+            phase: None,
             phase_time: 0.0,
             spawn_interval: 0.0,
             phase_lengths: [0.0; 4],
@@ -296,8 +356,8 @@ impl RainSystem {
     /// system (`fxrain_entrypoint_4`).
     #[doc(alias = "fxrain_entrypoint_4")]
     pub fn free(self, env: &mut impl RainEnvironment) {
-        if self.sound != 0 {
-            env.finish_sound(self.sound);
+        if let Some(sound) = self.sound {
+            env.finish_sound(sound.get());
         }
     }
 
@@ -310,16 +370,15 @@ impl RainSystem {
     /// Starts the rain (`fxrain_entrypoint_7`).
     #[doc(alias = "fxrain_entrypoint_7")]
     pub fn start(&mut self) {
-        self.set_mode(1);
+        self.set_mode(RainMode::ON.0);
     }
 
     /// Stops the rain and fades its sound out (`fxrain_entrypoint_8`).
     #[doc(alias = "fxrain_entrypoint_8")]
     pub fn stop(&mut self, env: &mut impl RainEnvironment) {
-        self.set_mode(2);
-        if self.sound != 0 {
-            env.start_sound_envelope(self.sound, 0.0, 0.0, 3.0);
-            self.sound = 0;
+        self.set_mode(RainMode::STOPPING.0);
+        if let Some(sound) = self.sound.take() {
+            env.start_sound_envelope(sound.get(), 0.0, 0.0, 3.0);
         }
     }
 
@@ -345,18 +404,18 @@ impl RainSystem {
             return false;
         }
         match self.phase {
-            1 | 2 => true,
-            3 => self.phase_time < self.phase_lengths[2] * 0.9,
-            _ => false,
+            Some(Phase::RampUp | Phase::Full) => true,
+            Some(Phase::RampDown) => self.phase_time < self.phase_length(Phase::RampDown) * 0.9,
+            Some(Phase::Pause) | None => false,
         }
     }
 
     /// Starts the cycle with the lengths of its four phases
-    /// (`fxrain_entrypoint_6`): phase 1 begins now with the interval of a
+    /// (`fxrain_entrypoint_6`): the ramp up begins now with the interval of a
     /// new system.
     #[doc(alias = "fxrain_entrypoint_6")]
     pub fn start_cycle(&mut self, up_time: f32, full_time: f32, down_time: f32, pause_time: f32) {
-        self.phase = 1;
+        self.phase = Some(Phase::RampUp);
         self.phase_time = 0.0;
         self.spawn_interval = SPAWN_INTERVAL;
         self.phase_lengths = [up_time, full_time, down_time, pause_time];
@@ -384,7 +443,11 @@ impl RainSystem {
     /// ([`SlotVector::push_back`]).
     #[doc(alias = "func_80800000_fxrain")]
     pub fn spawn_drop(&mut self, env: &mut impl RainEnvironment, rng: &mut Rng) {
-        if self.drops.len() as i64 >= i64::from(self.max_count) {
+        // A negative maximum adds nothing, as the original's signed test.
+        if usize::try_from(self.max_count)
+            .ok()
+            .is_none_or(|max| self.drops.len() >= max)
+        {
             return;
         }
         let camera = env.camera_position();
@@ -429,7 +492,7 @@ impl RainSystem {
     ///
     /// # Panics
     ///
-    /// As [`RainSystem::spawn_drop`], and if the phase is beyond 4.
+    /// As [`RainSystem::spawn_drop`].
     #[doc(alias = "fxrain_entrypoint_9")]
     pub fn update(&mut self, env: &mut impl RainEnvironment, rng: &mut Rng, delta: f32) {
         let camera = env.camera_position();
@@ -439,21 +502,24 @@ impl RainSystem {
             self.drops.clear();
         }
         if !self.drops.is_empty() {
-            if self.sound == 0 {
-                self.sound = env.allocate_sound_source();
-                let source = self.sound;
+            if self.sound.is_none() {
+                let source = env.allocate_sound_source();
+                self.sound = NonZeroU8::new(source);
                 env.set_sound_release_policy(source, SOUND_RELEASE_POLICY);
                 env.set_sound(source, RAIN_SOUND);
                 env.set_sound_pitch_wobble(source, 0.95, 1.05, 0.01);
                 env.start_sound_envelope(source, 3.0, 12_960_000.0, 0.0);
                 env.set_sound_listener_mode(source, SOUND_LISTENER_MODE);
-                let (minimum, maximum, drift) = SOUND_ENVELOPE;
-                env.enable_sound_volume_envelope(source, minimum, maximum, drift);
+                env.enable_sound_volume_envelope(
+                    source,
+                    SOUND_VOLUME_MINIMUM,
+                    SOUND_VOLUME_MAXIMUM,
+                    SOUND_VOLUME_DRIFT,
+                );
                 env.play_sound(source);
             }
-        } else if self.sound != 0 {
-            env.finish_sound(self.sound);
-            self.sound = 0;
+        } else if let Some(sound) = self.sound.take() {
+            env.finish_sound(sound.get());
         }
         let mut index = 0;
         while index < self.drops.len() {
@@ -478,14 +544,15 @@ impl RainSystem {
         } else {
             self.check_index = 0;
         }
-        if self.phase != 0 {
-            self.advance_cycle(delta);
-        }
+        self.advance_cycle(delta);
         if countdown_step(&mut self.spawn_timer, delta) {
-            if self.mode == RainMode::ON && !env.particles_held_back() && self.phase != 4 {
+            if self.mode == RainMode::ON
+                && !env.particles_held_back()
+                && self.phase != Some(Phase::Pause)
+            {
                 self.spawn_drop(env, rng);
             }
-            self.spawn_timer = if self.phase != 0 {
+            self.spawn_timer = if self.phase.is_some() {
                 self.spawn_interval
             } else {
                 SHORTEST_INTERVAL
@@ -493,25 +560,32 @@ impl RainSystem {
         }
     }
 
-    /// The cycle's part of the update: time passes, the phase changes when
-    /// its length is over, and the interval follows the phase.
+    /// The length of a phase of the cycle.
+    fn phase_length(&self, phase: Phase) -> f32 {
+        self.phase_lengths[phase.index()]
+    }
+
+    /// The cycle's part of the update, if there is a cycle: time passes, the
+    /// phase changes when its length is over, and the interval follows the
+    /// phase.
     fn advance_cycle(&mut self, delta: f32) {
+        let Some(mut phase) = self.phase else {
+            return;
+        };
         self.phase_time += delta;
-        let length = *self
-            .phase_lengths
-            .get(usize::from(self.phase).wrapping_sub(1))
-            .expect("the phase is 1 to 4");
-        if length <= self.phase_time {
+        if self.phase_length(phase) <= self.phase_time {
             self.phase_time = 0.0;
-            self.phase = self.phase.wrapping_add(1);
-            if self.phase >= 5 {
-                self.phase = 1;
-            }
+            phase = phase.next();
+            self.phase = Some(phase);
         }
-        self.spawn_interval = match self.phase {
-            1 => (1.0 - self.phase_time / self.phase_lengths[0]) * SPAWN_INTERVAL,
-            3 => self.phase_time / self.phase_lengths[2] * SPAWN_INTERVAL,
-            _ => SHORTEST_INTERVAL,
+        self.spawn_interval = match phase {
+            Phase::RampUp => {
+                (1.0 - self.phase_time / self.phase_length(Phase::RampUp)) * SPAWN_INTERVAL
+            }
+            Phase::RampDown => {
+                self.phase_time / self.phase_length(Phase::RampDown) * SPAWN_INTERVAL
+            }
+            Phase::Full | Phase::Pause => SHORTEST_INTERVAL,
         };
         if self.spawn_interval <= SHORTEST_INTERVAL {
             self.spawn_interval = SHORTEST_INTERVAL;
@@ -526,7 +600,10 @@ mod tests {
     #[test]
     fn a_new_system_has_no_sound_no_cycle_and_the_timer() {
         let rain = RainSystem::new(30);
-        assert_eq!((rain.sound, rain.phase, rain.mode), (0, 0, RainMode::IDLE));
+        assert_eq!(
+            (rain.sound, rain.phase, rain.mode),
+            (None, None, RainMode::IDLE)
+        );
         assert_eq!(rain.spawn_timer, 0.1);
         assert_eq!(rain.drops.capacity(), 30);
         assert!(rain.is_finished());
@@ -540,16 +617,16 @@ mod tests {
         assert!(!rain.is_raining());
         rain.start_cycle(1.0, 2.0, 10.0, 4.0);
         assert!(rain.is_raining());
-        rain.phase = 2;
+        rain.phase = Some(Phase::Full);
         assert!(rain.is_raining());
-        rain.phase = 3;
+        rain.phase = Some(Phase::RampDown);
         rain.phase_time = 8.9;
         assert!(rain.is_raining());
         rain.phase_time = 9.0;
         assert!(!rain.is_raining());
-        rain.phase = 4;
+        rain.phase = Some(Phase::Pause);
         assert!(!rain.is_raining());
-        rain.phase = 2;
+        rain.phase = Some(Phase::Full);
         rain.stop(&mut Silent);
         assert!(!rain.is_raining());
     }
@@ -611,17 +688,20 @@ mod tests {
         let mut rain = RainSystem::new(1);
         rain.start_cycle(1.0, 1.0, 2.0, 1.0);
         rain.advance_cycle(0.5);
-        assert_eq!((rain.phase, rain.spawn_interval), (1, 0.05));
+        assert_eq!(
+            (rain.phase, rain.spawn_interval),
+            (Some(Phase::RampUp), 0.05)
+        );
         rain.advance_cycle(0.5);
-        assert_eq!((rain.phase, rain.phase_time), (2, 0.0));
+        assert_eq!((rain.phase, rain.phase_time), (Some(Phase::Full), 0.0));
         assert_eq!(rain.spawn_interval, 0.01);
         rain.advance_cycle(1.0);
-        assert_eq!(rain.phase, 3);
+        assert_eq!(rain.phase, Some(Phase::RampDown));
         rain.advance_cycle(1.0);
         assert_eq!(rain.spawn_interval, 0.05);
         rain.advance_cycle(1.0);
-        assert_eq!(rain.phase, 4);
+        assert_eq!(rain.phase, Some(Phase::Pause));
         rain.advance_cycle(1.0);
-        assert_eq!(rain.phase, 1);
+        assert_eq!(rain.phase, Some(Phase::RampUp));
     }
 }

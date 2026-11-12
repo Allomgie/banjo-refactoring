@@ -57,8 +57,13 @@
 //! # Equivalence decisions
 //!
 //! - **Fixed capacities** (R-4.11). The cache has [`SHARED_SLOT_COUNT`] slots;
-//!   a reservation with every slot taken returns 0, as the original does
-//!   (slot 0 is no slot). The move group has [`MOVE_SLOT_COUNT`] entries.
+//!   a reservation with every slot taken returns [`SlotId::NONE`] (0), as the
+//!   original does. The move group has [`MOVE_SLOT_COUNT`] entries.
+//! - **Slot 0.** The number 0 is no slot, yet the original indexes the
+//!   table's unused entry 0 with it: the groups release their forgotten
+//!   entries, and asking for the emitter of slot 0 creates one there. A
+//!   [`SlotId`] is therefore a number like the others, [`SlotId::NONE`]
+//!   included.
 //! - **The emitter of a released slot.** `func_800B58D4` frees the emitter
 //!   but leaves its pointer in the slot, which is stale until the slot is
 //!   reserved again (`func_800B5758` sets it to NULL). The port keeps the
@@ -110,6 +115,33 @@ pub const KEEPALIVE_SECONDS: f32 = 1.0;
 /// The bits of the capacity field of a slot.
 const CAPACITY_MASK: u16 = 0x3FF;
 
+/// The number of a slot of the cache: the byte a caller keeps.
+///
+/// Every method that takes one panics for a number above
+/// [`SHARED_SLOT_COUNT`] (the original reads past the table).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SlotId(u8);
+
+impl SlotId {
+    /// No slot: a full cache's answer and a forgotten group entry. It still
+    /// names the table's unused entry 0.
+    pub const NONE: SlotId = SlotId(0);
+
+    /// The slot with the number `number`.
+    pub const fn from_number(number: u8) -> SlotId {
+        SlotId(number)
+    }
+
+    /// The slot's number.
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+
+    fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 /// One slot of the cache (`{f32 keepalive, s32 emitter, u32 in_use : 1,
 /// sprite_id : 10, unk_8 : 21}`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -149,21 +181,21 @@ pub trait CacheEnvironment {
 pub struct SharedEmitterCache {
     /// The slots, `[0]` unused.
     pub slots: [SharedEmitterSlot; TABLE_LEN],
-    /// The slot whose emitter is being created, 0 for none.
-    pub creating_slot: u8,
-    /// The slot numbers of the debris effect.
-    pub debris_slots: [u8; DEBRIS_SLOT_COUNT],
-    /// The slot numbers of the move states, `[0]` unused.
-    pub move_slots: [u8; MOVE_SLOT_COUNT + 1],
+    /// The slot whose emitter is being created, [`SlotId::NONE`] for none.
+    pub creating_slot: SlotId,
+    /// The slots of the debris effect.
+    pub debris_slots: [SlotId; DEBRIS_SLOT_COUNT],
+    /// The slots of the move states, `[0]` unused.
+    pub move_slots: [SlotId; MOVE_SLOT_COUNT + 1],
 }
 
 impl Default for SharedEmitterCache {
     fn default() -> Self {
         SharedEmitterCache {
             slots: [SharedEmitterSlot::default(); TABLE_LEN],
-            creating_slot: 0,
-            debris_slots: [0; DEBRIS_SLOT_COUNT],
-            move_slots: [0; MOVE_SLOT_COUNT + 1],
+            creating_slot: SlotId::NONE,
+            debris_slots: [SlotId::NONE; DEBRIS_SLOT_COUNT],
+            move_slots: [SlotId::NONE; MOVE_SLOT_COUNT + 1],
         }
     }
 }
@@ -178,33 +210,41 @@ impl SharedEmitterCache {
     /// emitter with the slot's capacity that the manager does not free when
     /// it has run out), and rewinds the slot's keepalive to one second.
     #[doc(alias = "func_800B56D0")]
-    pub fn emitter(&mut self, manager: &mut EmitterManager, slot: u8, rng: &mut Rng) -> EmitterId {
-        let index = usize::from(slot);
+    pub fn emitter(
+        &mut self,
+        manager: &mut EmitterManager,
+        slot: SlotId,
+        rng: &mut Rng,
+    ) -> EmitterId {
+        let index = slot.index();
         if self.slots[index].emitter.is_none() {
             self.creating_slot = slot;
             let id = manager.add(i32::from(self.slots[index].capacity), rng);
             self.slots[index].emitter = Some(id);
             manager.keep_when_finished(id);
-            self.creating_slot = 0;
+            self.creating_slot = SlotId::NONE;
         }
         self.slots[index].keepalive = KEEPALIVE_SECONDS;
         self.slots[index].emitter.expect("the slot has an emitter")
     }
 
     /// Reserves the first free slot for an emitter of `capacity` particles
-    /// (10 bits) and returns its number; 0 if every slot is taken.
+    /// (10 bits); [`SlotId::NONE`] if every slot is taken.
     #[doc(alias = "func_800B5758")]
-    pub fn reserve(&mut self, capacity: i32) -> u8 {
-        for index in 1..TABLE_LEN {
-            let slot = &mut self.slots[index];
-            if !slot.in_use {
-                slot.in_use = true;
-                slot.emitter = None;
-                slot.capacity = (capacity as u16) & CAPACITY_MASK;
-                return index as u8;
-            }
-        }
-        0
+    pub fn reserve(&mut self, capacity: i32) -> SlotId {
+        let free = self
+            .slots
+            .iter_mut()
+            .enumerate()
+            .skip(1)
+            .find(|(_, slot)| !slot.in_use);
+        let Some((index, slot)) = free else {
+            return SlotId::NONE;
+        };
+        slot.in_use = true;
+        slot.emitter = None;
+        slot.capacity = (capacity as u16) & CAPACITY_MASK;
+        SlotId(index as u8)
     }
 
     /// Releases every slot that is in use (and frees its emitter).
@@ -212,7 +252,7 @@ impl SharedEmitterCache {
     pub fn release_all_in_use(&mut self, manager: &mut EmitterManager) {
         for index in 1..TABLE_LEN {
             if self.slots[index].in_use {
-                self.release(manager, index as u8);
+                self.release(manager, SlotId(index as u8));
             }
         }
     }
@@ -228,8 +268,8 @@ impl SharedEmitterCache {
     /// Releases one slot: frees its emitter if there is one and clears the
     /// in-use flag. The slot keeps the emitter's id.
     #[doc(alias = "func_800B58D4")]
-    pub fn release(&mut self, manager: &mut EmitterManager, slot: u8) {
-        let entry = &mut self.slots[usize::from(slot)];
+    pub fn release(&mut self, manager: &mut EmitterManager, slot: SlotId) {
+        let entry = &mut self.slots[slot.index()];
         if let Some(id) = entry.emitter {
             manager.remove(id);
         }
@@ -239,6 +279,15 @@ impl SharedEmitterCache {
     /// The frame's update: counts the keepalive of every slot in use whose
     /// emitter has run out (no live particle, stopped) down by `delta`
     /// seconds and frees the emitter at zero.
+    ///
+    /// # Panics
+    ///
+    /// If a slot in use names an emitter the manager no longer has (freed by
+    /// [`EmitterManager::free_all`] or [`EmitterManager::remove`] without
+    /// [`SharedEmitterCache::clear_in_use_flags`] or
+    /// [`SharedEmitterCache::free_all_emitters`] first): the original then
+    /// reads the freed emitter. [`SharedEmitterCache::emitter`] returns such
+    /// an id unread, as the original returns the pointer.
     #[doc(alias = "func_800B592C")]
     pub fn update(&mut self, manager: &mut EmitterManager, delta: f32) {
         for slot in &mut self.slots[1..] {
@@ -268,7 +317,7 @@ impl SharedEmitterCache {
         for (index, slot) in self.slots.iter_mut().enumerate().skip(1) {
             if slot.in_use
                 && let Some(id) = slot.emitter
-                && index != usize::from(creating)
+                && index != creating.index()
             {
                 manager.remove(id);
                 slot.emitter = None;
@@ -323,7 +372,7 @@ impl SharedEmitterCache {
     pub fn release_move_slots(&mut self, manager: &mut EmitterManager) {
         for i in 1..=MOVE_SLOT_COUNT {
             self.release(manager, self.move_slots[i]);
-            self.move_slots[i] = 0;
+            self.move_slots[i] = SlotId::NONE;
         }
     }
 
@@ -371,20 +420,20 @@ mod tests {
     fn slots_are_reserved_in_order_and_run_out_at_44() {
         let mut cache = SharedEmitterCache::new();
         for expected in 1..=SHARED_SLOT_COUNT {
-            assert_eq!(cache.reserve(0x20), expected as u8);
+            assert_eq!(cache.reserve(0x20).number(), expected as u8);
         }
-        assert_eq!(cache.reserve(0x20), 0);
+        assert_eq!(cache.reserve(0x20), SlotId::NONE);
         let mut manager = EmitterManager::new();
         manager.create_list();
-        cache.release(&mut manager, 5);
-        assert_eq!(cache.reserve(0x20), 5);
+        cache.release(&mut manager, SlotId::from_number(5));
+        assert_eq!(cache.reserve(0x20), SlotId::from_number(5));
     }
 
     #[test]
     fn the_capacity_has_ten_bits() {
         let mut cache = SharedEmitterCache::new();
         let slot = cache.reserve(0x401);
-        assert_eq!(cache.slots[usize::from(slot)].capacity, 1);
+        assert_eq!(cache.slots[slot.index()].capacity, 1);
     }
 
     #[test]
@@ -403,7 +452,7 @@ mod tests {
         assert!(manager.get(id).is_some());
         cache.update(&mut manager, 0.6);
         assert!(manager.get(id).is_none());
-        assert_eq!(cache.slots[usize::from(slot)].emitter, None);
+        assert_eq!(cache.slots[slot.index()].emitter, None);
     }
 
     #[test]
@@ -421,7 +470,7 @@ mod tests {
         cache.free_all_emitters(&mut manager);
         assert!(manager.get(id_a).is_none());
         assert!(manager.get(id_b).is_some());
-        assert_eq!(cache.slots[usize::from(a)].emitter, None);
+        assert_eq!(cache.slots[a.index()].emitter, None);
     }
 
     #[test]
@@ -434,8 +483,8 @@ mod tests {
         let id = cache.emitter(&mut manager, slot, &mut rng);
         cache.release(&mut manager, slot);
         assert!(manager.get(id).is_none());
-        assert_eq!(cache.slots[usize::from(slot)].emitter, Some(id));
-        assert!(!cache.slots[usize::from(slot)].in_use);
+        assert_eq!(cache.slots[slot.index()].emitter, Some(id));
+        assert!(!cache.slots[slot.index()].in_use);
     }
 
     #[test]
@@ -449,14 +498,17 @@ mod tests {
         let mut overlays = Overlays { calls: Vec::new() };
         cache.group_free(&mut overlays, &table);
         assert_eq!(overlays.calls, vec!["free"]);
-        assert_eq!(cache.move_slots[1], 1);
-        assert_eq!(cache.move_slots[MOVE_SLOT_COUNT], MOVE_SLOT_COUNT as u8);
-        assert_eq!(cache.debris_slots, [41, 42, 43]);
+        assert_eq!(cache.move_slots[1].number(), 1);
+        assert_eq!(
+            cache.move_slots[MOVE_SLOT_COUNT].number(),
+            MOVE_SLOT_COUNT as u8
+        );
+        assert_eq!(cache.debris_slots.map(SlotId::number), [41, 42, 43]);
         assert_eq!(cache.slots[1].capacity, 9);
         assert_eq!(cache.slots[41].capacity, DEBRIS_EMITTER_CAPACITY as u16);
         cache.group_init(&mut manager, &mut overlays);
         assert_eq!(overlays.calls, vec!["free", "init"]);
-        assert!(cache.move_slots.iter().all(|slot| *slot == 0));
+        assert!(cache.move_slots.iter().all(|slot| *slot == SlotId::NONE));
         assert!(!cache.slots[1].in_use);
     }
 }

@@ -37,9 +37,14 @@
 //! - **Arguments the C leaves out.** `func_800BC358` calls `func_800BBD60()`
 //!   and `func_800BBFDC()` without arguments; the registers still hold its
 //!   own (the emitter and the list). The port passes them (category D).
-//! - **The `active` flag.** The model draw ORs a boolean into the particle's
-//!   one-bit field; the sprite draws OR the whole `int` the renderer
-//!   returns, of which the bit field keeps the lowest bit.
+//! - **The `active` flag.** The draws OR whether the particle was drawn into
+//!   its one-bit field. The sprite renderer's functions return an `int` of
+//!   which the bit field keeps the lowest bit; [`ParticleRenderer`] answers
+//!   with that bit, so the implementor tests it.
+//! - **The pass.** `func_800BC358` compares its `int` argument with the
+//!   flag's bit (0 or 4); the port takes a [`Pass`]. A caller that passes any
+//!   other number draws nothing in the original, which is not calling
+//!   [`draw_emitter`] here.
 //! - **`func_800BC3F0`** passes the emitter to the heap's defragmenter, which
 //!   may move it; Rust allocations do not move (D-20, ARCHITECTURE §5).
 //! - **The particle range.** The original walks the pointers `+0x8C` to
@@ -50,16 +55,35 @@
 //!   `func_800BC3B8`, which has none (decomp `dd255b2`).
 
 use bt_core::math::scalar::{abs_f32, fmod, remap_clamped};
-use bt_core::math::vec3::{self, Vec3};
+use bt_core::math::vec3::{ShortVec3, Vec3};
 
-use super::emitter::{ASSET_TYPE_MODEL, ASSET_TYPE_SPRITE, Emitter, EmitterSettings, flag};
+use super::emitter::{
+    ASSET_TYPE_MODEL, ASSET_TYPE_SPRITE, Emitter, EmitterSettings, FIXED_POINT_UNIT, Particle, flag,
+};
 use crate::gfx::display_list::DisplayList;
-
-/// 1/256: converts 8.8 fixed point to a float.
-const FIXED_POINT_UNIT: f32 = 0.003_906_25;
 
 /// The rotation of a flat sprite about the x axis, in degrees.
 const FLAT_SPRITE_PITCH: f32 = 90.0;
+
+/// The pass an emitter is drawn in: its flag [`flag::SECOND_PASS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pass {
+    /// The flag is clear.
+    First,
+    /// The flag is set.
+    Second,
+}
+
+impl Pass {
+    /// The pass of an emitter with the flags `flags`.
+    pub fn of(flags: u16) -> Pass {
+        if flags & flag::SECOND_PASS != 0 {
+            Pass::Second
+        } else {
+            Pass::First
+        }
+    }
+}
 
 /// What one sprite particle is drawn with.
 #[derive(Debug, Clone, Copy)]
@@ -67,7 +91,7 @@ pub struct SpriteInstance<'a> {
     /// The frame of the sprite (the particle's frame without its fraction).
     pub frame: i32,
     /// The emitter's sprite flag ([`flag::SPRITE_FLAG_A`]).
-    pub flag: i32,
+    pub flag: bool,
     /// The position in the world.
     pub position: &'a Vec3,
     /// The scale along the three axes.
@@ -117,8 +141,9 @@ pub trait ParticleRenderer {
     /// The original's `func_800E24B4`.
     fn set_sprite_blend(&mut self, blend: i32);
 
-    /// The original's `func_800E24D8`.
-    fn set_sprite_flag(&mut self, flag: i32);
+    /// The original's `func_800E24D8`, with the emitter's
+    /// [`flag::SPRITE_FLAG_B`].
+    fn set_sprite_flag(&mut self, flag: bool);
 
     /// Starts a sprite batch with the sprite asset: the original's
     /// `func_800E2594`.
@@ -128,18 +153,18 @@ pub trait ParticleRenderer {
     fn set_sprite_rotation(&mut self, rotation: f32);
 
     /// Draws a billboard facing the camera: the original's `func_800E2720`.
-    /// Returns the value the renderer returns (its lowest bit says whether the
-    /// sprite was drawn).
-    fn draw_sprite(&mut self, list: &mut DisplayList, sprite: &SpriteInstance<'_>) -> i32;
+    /// Returns whether the sprite was drawn (the lowest bit of the original's
+    /// return value).
+    fn draw_sprite(&mut self, list: &mut DisplayList, sprite: &SpriteInstance<'_>) -> bool;
 
     /// Draws a flat sprite with a rotation: the original's `func_800E28A4`.
-    /// Returns what the renderer returns, as [`ParticleRenderer::draw_sprite`].
+    /// Returns whether it was drawn, as [`ParticleRenderer::draw_sprite`].
     fn draw_flat_sprite(
         &mut self,
         list: &mut DisplayList,
         sprite: &SpriteInstance<'_>,
         rotation: &[f32; 3],
-    ) -> i32;
+    ) -> bool;
 
     /// Ends the sprite batch: the original's `func_800E2A14`.
     fn end_sprites(&mut self, list: &mut DisplayList);
@@ -147,9 +172,7 @@ pub trait ParticleRenderer {
 
 /// The position of a particle in the world: its own position plus the
 /// emitter's origin (the sums are `int`s, converted to floats).
-fn world_position(emitter: &Emitter, index: usize) -> Vec3 {
-    let particle = &emitter.particles[index];
-    let origin = &emitter.settings.origin;
+fn world_position(origin: &ShortVec3, particle: &Particle) -> Vec3 {
     Vec3 {
         x: (i32::from(particle.position[0]) + i32::from(origin.x)) as f32,
         y: (i32::from(particle.position[1]) + i32::from(origin.y)) as f32,
@@ -167,18 +190,18 @@ fn particle_alpha(settings: &EmitterSettings, fade: f32) -> i32 {
 /// emitter's colour, its fade as the alpha, and its rotation and size.
 #[doc(alias = "func_800BBD60")]
 pub fn draw_model_particles(emitter: &mut Emitter, renderer: &mut impl ParticleRenderer) {
-    let model = renderer.load_asset(emitter.settings.asset_id);
-    for index in 0..emitter.live_end {
-        let world = world_position(emitter, index);
-        let color = emitter.settings.color;
-        let particle = &emitter.particles[index];
+    let settings = emitter.settings;
+    let model = renderer.load_asset(settings.asset_id);
+    for particle in &mut emitter.particles[..emitter.live_end] {
+        let world = world_position(&settings.origin, particle);
+        let color = settings.color;
         renderer.set_model_color(
             color.r,
             color.g,
             color.b,
-            particle_alpha(&emitter.settings, particle.fade),
+            particle_alpha(&settings, particle.fade),
         );
-        renderer.set_model_mode(emitter.settings.render_mode);
+        renderer.set_model_mode(settings.render_mode);
         let drawn = renderer.draw_model(
             &world,
             &particle.rotation,
@@ -186,7 +209,7 @@ pub fn draw_model_particles(emitter: &mut Emitter, renderer: &mut impl ParticleR
             0,
             model,
         );
-        emitter.particles[index].active |= drawn;
+        particle.active |= drawn;
     }
 }
 
@@ -201,28 +224,22 @@ pub fn draw_model_particles(emitter: &mut Emitter, renderer: &mut impl ParticleR
 #[doc(alias = "func_800BBED8")]
 pub fn pulse_scale(settings: &EmitterSettings, time: f32, scale: &mut [f32; 3]) {
     let half_period = settings.pulse_period * 0.5;
-    let phase = [
-        settings.pulse_phase.x,
-        settings.pulse_phase.y,
-        settings.pulse_phase.z,
+    let (phase, amplitude) = (settings.pulse_phase, settings.pulse_amplitude);
+    let axes = [
+        (phase.x, amplitude.x),
+        (phase.y, amplitude.y),
+        (phase.z, amplitude.z),
     ];
-    let amplitude = [
-        settings.pulse_amplitude.x,
-        settings.pulse_amplitude.y,
-        settings.pulse_amplitude.z,
-    ];
-    for i in 0..3 {
-        if amplitude[i] != 0.0 {
-            let mut factor = fmod(phase[i] + time, settings.pulse_period);
-            factor = abs_f32(factor - half_period);
-            factor = remap_clamped(
-                factor,
+    for (scale, (phase, amplitude)) in scale.iter_mut().zip(axes) {
+        if amplitude != 0.0 {
+            let from_middle = abs_f32(fmod(phase + time, settings.pulse_period) - half_period);
+            *scale *= remap_clamped(
+                from_middle,
                 0.0,
                 half_period,
-                1.0 - amplitude[i],
-                amplitude[i] + 1.0,
+                1.0 - amplitude,
+                amplitude + 1.0,
             );
-            scale[i] *= factor;
         }
     }
 }
@@ -239,7 +256,7 @@ pub fn draw_sprite_particles(
 ) {
     let settings = emitter.settings;
     let sprite = renderer.load_asset(settings.asset_id);
-    let sprite_flag = i32::from(settings.flags & flag::SPRITE_FLAG_A != 0);
+    let sprite_flag = settings.flags & flag::SPRITE_FLAG_A != 0;
     let color = settings.color;
     if settings.flags & flag::IGNORE_COLOR == 0
         && (color.r != 255 || color.g != 255 || color.b != 255 || color.a != 255)
@@ -258,17 +275,16 @@ pub fn draw_sprite_particles(
     } else {
         renderer.set_sprite_mode(if settings.render_mode != 0 { 2 } else { 0 });
     }
-    renderer.set_sprite_flag(i32::from(settings.flags & flag::SPRITE_FLAG_B != 0));
+    renderer.set_sprite_flag(settings.flags & flag::SPRITE_FLAG_B != 0);
     renderer.begin_sprites(list, sprite);
-    let mut rotation = [0.0f32; 3];
-    if settings.flags & flag::FLAT != 0 {
-        let mut flat = Vec3::default();
-        vec3::set(&mut flat, FLAT_SPRITE_PITCH, 0.0, 0.0);
-        rotation = [flat.x, flat.y, flat.z];
-    }
-    for index in 0..emitter.live_end {
-        let world = world_position(emitter, index);
-        let particle = &emitter.particles[index];
+    let flat = settings.flags & flag::FLAT != 0;
+    let rotation = if flat {
+        [FLAT_SPRITE_PITCH, 0.0, 0.0]
+    } else {
+        [0.0; 3]
+    };
+    for particle in &mut emitter.particles[..emitter.live_end] {
+        let world = world_position(&settings.origin, particle);
         let size = f32::from(particle.size) * FIXED_POINT_UNIT;
         let mut scale = [size; 3];
         if settings.pulse_period != 0.0 {
@@ -281,28 +297,27 @@ pub fn draw_sprite_particles(
             scale: &scale,
             alpha: particle_alpha(&settings, particle.fade),
         };
-        let result = if settings.flags & flag::FLAT != 0 {
+        let drawn = if flat {
             renderer.draw_flat_sprite(list, &instance, &rotation)
         } else {
             renderer.set_sprite_rotation(particle.rotation[2]);
             renderer.draw_sprite(list, &instance)
         };
-        emitter.particles[index].active |= result & 1 != 0;
+        particle.active |= drawn;
     }
     renderer.end_sprites(list);
 }
 
-/// Draws the emitter if its pass (the bit [`flag::SECOND_PASS`] of its flags)
-/// is `pass` (4 for the second pass, 0 for the first), by its asset type: a
-/// model or a sprite. Other asset types are not drawn.
+/// Draws the emitter if it is drawn in `pass`, by its asset type: a model or
+/// a sprite. Other asset types are not drawn.
 #[doc(alias = "func_800BC358")]
 pub fn draw_emitter(
     emitter: &mut Emitter,
     renderer: &mut impl ParticleRenderer,
     list: &mut DisplayList,
-    pass: u16,
+    pass: Pass,
 ) {
-    if emitter.settings.flags & flag::SECOND_PASS == pass {
+    if Pass::of(emitter.settings.flags) == pass {
         match emitter.settings.asset_type {
             ASSET_TYPE_MODEL => draw_model_particles(emitter, renderer),
             ASSET_TYPE_SPRITE => draw_sprite_particles(emitter, renderer, list),
@@ -320,8 +335,8 @@ pub fn draw_emitter_both_passes(
     renderer: &mut impl ParticleRenderer,
     list: &mut DisplayList,
 ) {
-    draw_emitter(emitter, renderer, list, flag::SECOND_PASS);
-    draw_emitter(emitter, renderer, list, 0);
+    draw_emitter(emitter, renderer, list, Pass::Second);
+    draw_emitter(emitter, renderer, list, Pass::First);
 }
 
 /// Hands the emitter to the heap's defragmenter, which may move it. Nothing

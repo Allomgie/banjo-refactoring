@@ -79,10 +79,10 @@ use bt_core::math::rng::Rng;
 use bt_core::math::scalar::abs_f32;
 use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
-use super::draw::{self, ParticleRenderer};
+use super::draw::{self, ParticleRenderer, Pass};
 use super::emitter::{
-    ASSET_TYPE_SPRITE, AnimationMode, Emitter, EmitterSettings, NO_CEILING, NO_FLOOR, Particle,
-    SpawnMode, flag, truncate_to_i16,
+    ASSET_TYPE_SPRITE, AnimationMode, Emitter, EmitterSettings, FIXED_POINT_UNIT, NO_CEILING,
+    NO_FLOOR, Particle, SpawnMode, flag, truncate_to_i16,
 };
 use crate::gfx::display_list::DisplayList;
 
@@ -116,9 +116,6 @@ pub const UPDATE_MAP: i32 = 2;
 
 /// The height above a particle's position from which its floor test starts.
 const FLOOR_PROBE_HEIGHT: f32 = 50.0;
-
-/// 1/256: converts 8.8 fixed point to a float.
-const FIXED_POINT_UNIT: f32 = 0.003_906_25;
 
 /// What the particles ask of the rest of the game.
 pub trait ParticleEnvironment {
@@ -349,7 +346,7 @@ impl EmitterManager {
         renderer: &mut impl ParticleRenderer,
         list: &mut DisplayList,
     ) {
-        self.draw_pass(renderer, list, flag::SECOND_PASS);
+        self.draw_pass(renderer, list, Pass::Second);
     }
 
     /// Draws the emitters that are drawn in the first pass.
@@ -359,7 +356,7 @@ impl EmitterManager {
         renderer: &mut impl ParticleRenderer,
         list: &mut DisplayList,
     ) {
-        self.draw_pass(renderer, list, 0);
+        self.draw_pass(renderer, list, Pass::First);
     }
 
     /// Draws all emitters: the second pass, then the first.
@@ -375,7 +372,7 @@ impl EmitterManager {
         &mut self,
         renderer: &mut impl ParticleRenderer,
         list: &mut DisplayList,
-        pass: u16,
+        pass: Pass,
     ) {
         let Some(emitters) = self.emitters.as_mut() else {
             return;

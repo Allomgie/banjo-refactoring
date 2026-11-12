@@ -303,8 +303,9 @@ pub trait WeatherEnvironment {
 pub struct FallingWeather {
     /// The emitter; `None` while it is not allocated.
     pub emitter: Option<WeatherEmitter>,
-    /// Which particle the next update checks for distance (`D_80127134`).
-    pub cursor: i32,
+    /// Which particle the next update checks for distance (`D_80127134`, a
+    /// word that only grows from 0 and is reset to 0).
+    pub cursor: usize,
     /// The position the effect is centred on, as of the last update
     /// (`D_80127138`).
     pub focus: Vec3,
@@ -383,7 +384,7 @@ impl FallingWeather {
             return;
         }
         // x on even frames, z on odd ones.
-        let jittered_axis = (frames & 1) * 2;
+        let jitter_x = frames & 1 == 0;
         self.focus = env.focus_position();
         vec3::subtract(&mut emitter.movement, &self.focus, &emitter.position);
         emitter.position = self.focus;
@@ -393,20 +394,18 @@ impl FallingWeather {
             particle.position.y += particle.velocity.y * delta;
             particle.position.z += particle.velocity.z * delta;
             let jitter = rng.next_unit() * 30.0 - 15.0;
-            if jittered_axis == 0 {
+            if jitter_x {
                 particle.velocity.x += jitter;
             } else {
                 particle.velocity.z += jitter;
             }
         }
-        self.cursor = self.cursor.wrapping_add(1);
-        if self.cursor >= 0 && (self.cursor as usize) < emitter.count {
-            let far = vec3::distance(
-                &emitter.particles[self.cursor as usize].position,
-                &self.focus,
-            ) > REMOVE_DISTANCE;
+        self.cursor += 1;
+        if self.cursor < emitter.count {
+            let far = vec3::distance(&emitter.particles[self.cursor].position, &self.focus)
+                > REMOVE_DISTANCE;
             if far {
-                emitter.remove_particle(self.cursor as usize);
+                emitter.remove_particle(self.cursor);
             }
         } else {
             self.cursor = 0;
@@ -431,13 +430,9 @@ impl FallingWeather {
     /// points to.
     #[doc(alias = "func_800B956C")]
     pub fn draw(&mut self, env: &mut impl WeatherEnvironment, stack: &mut MatrixStack) {
-        if self
-            .emitter
-            .as_ref()
-            .is_none_or(|emitter| emitter.count == 0)
-        {
+        let Some(emitter) = self.emitter.as_mut().filter(|emitter| emitter.count > 0) else {
             return;
-        }
+        };
         let _ = env.frame_buffers();
         let model = env.model_asset();
         let (camera_position, camera_rotation) = env.camera_position_and_rotation();
@@ -471,17 +466,14 @@ impl FallingWeather {
             });
         }
         self.scratch.pivot_block = Some(header.pivot);
+        // The particle is passed in place: the environment sees where it lies
+        // in the block.
         let mut index = 0;
-        while let Some(particle) = self
-            .emitter
-            .as_ref()
-            .and_then(|emitter| emitter.live().get(index))
-        {
+        while index < emitter.count {
+            let particle = &emitter.particles[index];
             let drawn = draw_one(&mut self.scratch, env, stack, &bytes, particle);
             if !drawn && particle.position.y < self.height {
-                if let Some(emitter) = &mut self.emitter {
-                    emitter.remove_particle(index);
-                }
+                emitter.remove_particle(index);
             } else {
                 index += 1;
             }

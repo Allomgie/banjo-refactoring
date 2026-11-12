@@ -128,6 +128,9 @@ use bt_core::math::rng::Rng;
 use bt_core::math::scalar::wrap_angle_degrees;
 use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
+/// 1/256: converts 8.8 fixed point to a float.
+pub(crate) const FIXED_POINT_UNIT: f32 = 0.003_906_25;
+
 /// The size of the room one particle takes in an emitter's block, in bytes.
 pub const PARTICLE_SIZE: usize = 0x3C;
 

@@ -70,9 +70,10 @@
 //!   spawn timer and the model ids are written, the rest is zero.
 //! - **The leaf model ids** are the literal ids 0x9ED to 0x9F0 of the code.
 //!   They are kept in the emitter like the original keeps them.
-//! - **The index of the distance check** is a signed word that only grows or
-//!   is reset to 0; the port panics where the original would read before the
-//!   vector (a negative index).
+//! - **The index of the distance check** is a signed word that only grows
+//!   from 0 and is reset to 0, so the port keeps it as a `usize`; a negative
+//!   word, which the game never writes, would make the original read before
+//!   the vector \[A\].
 //! - **Return values.** `func_80800288_fxleaves`, `fxleaves_entrypoint_3` and
 //!   `fxleaves_entrypoint_0` are declared with a result and return nothing;
 //!   no caller reads one, so the ports return nothing.
@@ -90,6 +91,8 @@
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{self, Vec3};
 use bt_core::time::countdown_step;
+
+use super::SlotVector;
 
 /// The assets of the four leaf models.
 pub const LEAF_MODEL_IDS: [i32; 4] = [0x9ED, 0x9EE, 0x9EF, 0x9F0];
@@ -114,100 +117,6 @@ const GROUND_TEST_STEPS: u32 = 10;
 const GROUND_STEP: f32 = 100.0;
 /// The render mode a leaf is drawn in.
 const LEAF_RENDER_MODE: i32 = 2;
-
-/// A vector of `core2/vector.c` in its block of slots: the first
-/// [`len`](SlotVector::len) slots are the live elements and the others keep
-/// what they held.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SlotVector<T> {
-    slots: Vec<T>,
-    len: usize,
-}
-
-impl<T: Copy + Default> SlotVector<T> {
-    /// A new, empty vector with room for `capacity` elements (`vector_new`),
-    /// its block zeroed.
-    pub fn new(capacity: usize) -> SlotVector<T> {
-        SlotVector {
-            slots: vec![T::default(); capacity],
-            len: 0,
-        }
-    }
-}
-
-impl<T: Copy> SlotVector<T> {
-    /// A vector over the given block with `len` live elements.
-    ///
-    /// # Panics
-    ///
-    /// If `len` is past the block.
-    pub fn from_slots(slots: Vec<T>, len: usize) -> SlotVector<T> {
-        assert!(len <= slots.len(), "more live elements than slots");
-        SlotVector { slots, len }
-    }
-
-    /// The number of live elements (`vector_size`).
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    /// Whether no element is live.
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
-    /// The number of slots of the block.
-    pub fn capacity(&self) -> usize {
-        self.slots.len()
-    }
-
-    /// The live elements.
-    pub fn live(&self) -> &[T] {
-        &self.slots[..self.len]
-    }
-
-    /// The live elements, mutable.
-    pub fn live_mut(&mut self) -> &mut [T] {
-        &mut self.slots[..self.len]
-    }
-
-    /// All slots of the block, live or not.
-    pub fn slots(&self) -> &[T] {
-        &self.slots
-    }
-
-    /// Makes the vector empty and keeps the block (`vector_clear`).
-    pub fn clear(&mut self) {
-        self.len = 0;
-    }
-
-    /// Adds an element at the end and returns its slot, which holds what the
-    /// slot held before (`vector_push_back`).
-    ///
-    /// # Panics
-    ///
-    /// If the vector is full: the original would reallocate the block.
-    pub fn push_back(&mut self) -> &mut T {
-        assert!(
-            self.len < self.slots.len(),
-            "the vector is full: its growth is not ported"
-        );
-        self.len += 1;
-        &mut self.slots[self.len - 1]
-    }
-
-    /// Removes the element at `index`: the elements after it move down one
-    /// slot and the old last slot is left as it was (`vector_erase`).
-    ///
-    /// # Panics
-    ///
-    /// If `index` is not a live element.
-    pub fn erase(&mut self, index: usize) {
-        assert!(index < self.len, "erase of an element that is not live");
-        self.slots.copy_within(index + 1..self.len, index);
-        self.len -= 1;
-    }
-}
 
 /// One leaf (0x38 bytes in the original).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -293,8 +202,8 @@ pub struct LeafEmitter {
     pub player_position: Vec3,
     /// How far the player moved in the last update.
     pub player_movement: Vec3,
-    /// Which leaf the next update checks for distance (`+0x18`).
-    pub check_index: i32,
+    /// Which leaf the next update checks for distance (`+0x18`, a word).
+    pub check_index: usize,
     /// The leaves.
     pub leaves: SlotVector<Leaf>,
     /// The most leaves the emitter adds (`+0x20`).
@@ -348,14 +257,14 @@ impl LeafEmitter {
     /// Starts spawning leaves (`fxleaves_entrypoint_5`).
     #[doc(alias = "fxleaves_entrypoint_5")]
     pub fn start(&mut self) {
-        self.set_mode(1);
+        self.set_mode(i32::from(LeafMode::SPAWNING.0));
     }
 
     /// Stops spawning leaves; those that exist fall out
     /// (`fxleaves_entrypoint_6`).
     #[doc(alias = "fxleaves_entrypoint_6")]
     pub fn stop(&mut self) {
-        self.set_mode(2);
+        self.set_mode(i32::from(LeafMode::STOPPING.0));
     }
 
     /// Removes all leaves and keeps the vector (`fxleaves_entrypoint_0`).
@@ -394,15 +303,17 @@ impl LeafEmitter {
     /// ([`SlotVector::push_back`]).
     #[doc(alias = "func_80800000_fxleaves")]
     pub fn spawn_leaf(&mut self, env: &mut impl LeavesEnvironment, rng: &mut Rng) {
-        if self.leaves.len() as i64 >= i64::from(self.max_count) {
+        // A negative maximum adds nothing, as the original's signed test.
+        if usize::try_from(self.max_count)
+            .ok()
+            .is_none_or(|max| self.leaves.len() >= max)
+        {
             return;
         }
         let player = env.player_position();
         let _view_direction = env.camera_forward();
         let camera_rotation = env.camera_rotation();
-        let model_ids = self.model_ids;
         let still = vec3::length_squared(&self.player_movement) < STILL_SPEED_SQUARED;
-        let mut model_index = self.model_index;
         let leaf = self.leaves.push_back();
         let distance = rng.next_float_in(50.0, 1200.0);
         let mut place = Vec3::ZERO;
@@ -436,12 +347,11 @@ impl LeafEmitter {
             spin_y,
             rng.next_float_in(-300.0, 300.0),
         );
-        model_index = model_index.wrapping_add(1);
-        if model_index >= 4 {
-            model_index = 0;
+        self.model_index = self.model_index.wrapping_add(1);
+        if self.model_index >= 4 {
+            self.model_index = 0;
         }
-        leaf.model = model_ids[usize::from(model_index)];
-        self.model_index = model_index;
+        leaf.model = self.model_ids[usize::from(self.model_index)];
     }
 
     /// Updates the leaves (`fxleaves_entrypoint_7`): the player's movement,
@@ -452,8 +362,7 @@ impl LeafEmitter {
     ///
     /// # Panics
     ///
-    /// As [`LeafEmitter::spawn_leaf`], and if the index of the distance
-    /// check is negative.
+    /// As [`LeafEmitter::spawn_leaf`].
     #[doc(alias = "fxleaves_entrypoint_7")]
     pub fn update(&mut self, env: &mut impl LeavesEnvironment, rng: &mut Rng, delta: f32) {
         let player = env.player_position();
@@ -482,10 +391,9 @@ impl LeafEmitter {
                 index += 1;
             }
         }
-        self.check_index = self.check_index.wrapping_add(1);
-        if (self.check_index as i64) < self.leaves.len() as i64 {
-            let checked = usize::try_from(self.check_index)
-                .expect("the index of the distance check is not negative");
+        self.check_index += 1;
+        if self.check_index < self.leaves.len() {
+            let checked = self.check_index;
             if vec3::distance(&self.leaves.live()[checked].position, &player) > REMOVE_DISTANCE {
                 self.leaves.erase(checked);
             }
@@ -504,32 +412,6 @@ impl LeafEmitter {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn erase_moves_the_rest_down_and_keeps_the_old_last_slot() {
-        let mut vector = SlotVector::from_slots(vec![1, 2, 3, 4], 4);
-        vector.erase(1);
-        assert_eq!(vector.live(), [1, 3, 4]);
-        assert_eq!(vector.slots(), [1, 3, 4, 4]);
-        vector.erase(2);
-        assert_eq!(vector.slots(), [1, 3, 4, 4]);
-        assert_eq!(vector.len(), 2);
-    }
-
-    #[test]
-    fn a_pushed_slot_keeps_what_it_held() {
-        let mut vector = SlotVector::from_slots(vec![5u8, 6, 7], 1);
-        *vector.push_back() += 10;
-        assert_eq!(vector.live(), [5, 16]);
-    }
-
-    #[test]
-    #[should_panic(expected = "full")]
-    fn a_full_vector_does_not_grow() {
-        let mut vector: SlotVector<u8> = SlotVector::new(1);
-        vector.push_back();
-        vector.push_back();
-    }
 
     #[test]
     fn a_new_emitter_has_the_four_models_and_the_timer() {

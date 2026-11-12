@@ -43,7 +43,8 @@
 //! named after what they do. The overlays themselves are the submodules
 //! [`leaves`] (`overlays/fx/leaves.c`) and [`rain`] (`overlays/fx/rain.c`).
 //! Their functions work on the instance as `self`; the glue between a handle
-//! and an instance (the overlay loader) is part of neither.
+//! and an instance (the overlay loader) is part of neither. The vector both
+//! keep their elements in is [`SlotVector`].
 //!
 //! # Equivalence decisions
 //!
@@ -296,6 +297,107 @@ impl WeatherEffects {
     }
 }
 
+/// A vector of `core2/vector.c` in its block of slots, as the two overlays
+/// use it: the first [`len`](SlotVector::len) slots are the live elements and
+/// the others keep what they held.
+///
+/// `core2/vector.c` is replaced by the standard library elsewhere, but for
+/// the leaves and the rain the bytes of a slot past the live count are
+/// behaviour (see the equivalence decisions of [`leaves`]): a [`SlotVector`]
+/// keeps every slot of the block, and its [`erase`](SlotVector::erase) moves
+/// the following slots down and leaves the old last slot as it was, as
+/// `vector_erase` does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlotVector<T> {
+    slots: Vec<T>,
+    len: usize,
+}
+
+impl<T: Copy + Default> SlotVector<T> {
+    /// A new, empty vector with room for `capacity` elements (`vector_new`),
+    /// its block zeroed.
+    pub fn new(capacity: usize) -> SlotVector<T> {
+        SlotVector {
+            slots: vec![T::default(); capacity],
+            len: 0,
+        }
+    }
+}
+
+impl<T: Copy> SlotVector<T> {
+    /// A vector over the given block with `len` live elements.
+    ///
+    /// # Panics
+    ///
+    /// If `len` is past the block.
+    pub fn from_slots(slots: Vec<T>, len: usize) -> SlotVector<T> {
+        assert!(len <= slots.len(), "more live elements than slots");
+        SlotVector { slots, len }
+    }
+
+    /// The number of live elements (`vector_size`).
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Whether no element is live.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// The number of slots of the block.
+    pub fn capacity(&self) -> usize {
+        self.slots.len()
+    }
+
+    /// The live elements.
+    pub fn live(&self) -> &[T] {
+        &self.slots[..self.len]
+    }
+
+    /// The live elements, mutable.
+    pub fn live_mut(&mut self) -> &mut [T] {
+        &mut self.slots[..self.len]
+    }
+
+    /// All slots of the block, live or not.
+    pub fn slots(&self) -> &[T] {
+        &self.slots
+    }
+
+    /// Makes the vector empty and keeps the block (`vector_clear`).
+    pub fn clear(&mut self) {
+        self.len = 0;
+    }
+
+    /// Adds an element at the end and returns its slot, which holds what the
+    /// slot held before (`vector_push_back`).
+    ///
+    /// # Panics
+    ///
+    /// If the vector is full: the original would reallocate the block.
+    pub fn push_back(&mut self) -> &mut T {
+        assert!(
+            self.len < self.slots.len(),
+            "the vector is full: its growth is not ported"
+        );
+        self.len += 1;
+        &mut self.slots[self.len - 1]
+    }
+
+    /// Removes the element at `index`: the elements after it move down one
+    /// slot and the old last slot is left as it was (`vector_erase`).
+    ///
+    /// # Panics
+    ///
+    /// If `index` is not a live element.
+    pub fn erase(&mut self, index: usize) {
+        assert!(index < self.len, "erase of an element that is not live");
+        self.slots.copy_within(index + 1..self.len, index);
+        self.len -= 1;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -510,5 +612,31 @@ mod tests {
         let mut env = recorder();
         none.draw(&mut env, &mut MatrixStack::new());
         assert!(env.calls.is_empty());
+    }
+
+    #[test]
+    fn erase_moves_the_rest_down_and_keeps_the_old_last_slot() {
+        let mut vector = SlotVector::from_slots(vec![1, 2, 3, 4], 4);
+        vector.erase(1);
+        assert_eq!(vector.live(), [1, 3, 4]);
+        assert_eq!(vector.slots(), [1, 3, 4, 4]);
+        vector.erase(2);
+        assert_eq!(vector.slots(), [1, 3, 4, 4]);
+        assert_eq!(vector.len(), 2);
+    }
+
+    #[test]
+    fn a_pushed_slot_keeps_what_it_held() {
+        let mut vector = SlotVector::from_slots(vec![5u8, 6, 7], 1);
+        *vector.push_back() += 10;
+        assert_eq!(vector.live(), [5, 16]);
+    }
+
+    #[test]
+    #[should_panic(expected = "full")]
+    fn a_full_vector_does_not_grow() {
+        let mut vector: SlotVector<u8> = SlotVector::new(1);
+        vector.push_back();
+        vector.push_back();
     }
 }
