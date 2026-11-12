@@ -151,22 +151,50 @@ const BACK_REFERENCE: u8 = 0xFE;
 /// The bytes of a back-reference after its marker byte up to the end of its
 /// length byte, plus the marker itself: the distance counts from there.
 const BACK_REFERENCE_SIZE: u32 = 4;
-/// The status byte of a meta event.
-const META: u8 = 0xFF;
-const META_TEMPO: u8 = 0x51;
-const META_END_OF_TRACK: u8 = 0x2F;
-const META_LOOP_START: u8 = 0x2E;
-const META_LOOP_END: u8 = 0x2D;
 /// A remaining loop count that is never counted down.
 const LOOP_FOREVER: u8 = 0xFF;
 /// The bytes of a loop end after its meta type: two counts and the distance.
 const LOOP_END_SIZE: u32 = 6;
 
+/// The bit that makes a byte of a track a status byte.
 const STATUS_BIT: u8 = 0x80;
+/// The bits of a status byte that are the kind of message (the others are
+/// the channel).
 const STATUS_MASK: u8 = 0xF0;
-const NOTE_ON: u8 = 0x90;
-const PROGRAM_CHANGE: u8 = 0xC0;
-const CHANNEL_PRESSURE: u8 = 0xD0;
+
+/// The MIDI status codes (the high four bits of a status byte) and the meta
+/// events of the format. The sequence player switches on the same codes.
+pub mod status {
+    /// A note-off.
+    pub const NOTE_OFF: u8 = 0x80;
+    /// A note-on.
+    pub const NOTE_ON: u8 = 0x90;
+    /// Polyphonic key pressure.
+    pub const POLY_PRESSURE: u8 = 0xA0;
+    /// A controller change.
+    pub const CONTROLLER: u8 = 0xB0;
+    /// A program change, which has one data byte.
+    pub const PROGRAM_CHANGE: u8 = 0xC0;
+    /// Channel pressure, which has one data byte.
+    pub const CHANNEL_PRESSURE: u8 = 0xD0;
+    /// A pitch bend.
+    pub const PITCH_BEND: u8 = 0xE0;
+    /// The status of a meta event.
+    pub const META: u8 = 0xFF;
+    /// The type of the tempo meta event.
+    pub const META_TEMPO: u8 = 0x51;
+    /// The type of the meta event that ends a track.
+    pub const META_END_OF_TRACK: u8 = 0x2F;
+    /// The type of the meta event that starts a loop.
+    pub const META_LOOP_START: u8 = 0x2E;
+    /// The type of the meta event that ends a loop.
+    pub const META_LOOP_END: u8 = 0x2D;
+}
+
+use status::{
+    CHANNEL_PRESSURE, META, META_END_OF_TRACK, META_LOOP_END, META_LOOP_START, META_TEMPO, NOTE_ON,
+    PROGRAM_CHANGE,
+};
 
 /// Where one track stands: the original's `curLoc`, `curBUPtr`, `curBULen`,
 /// `lastStatus` and `evtDeltaTicks` entries of a track.
@@ -278,8 +306,16 @@ pub struct SequenceEvent {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompactSequence {
     data: Vec<u8>,
-    location: SequenceMarker,
+    position: Position,
     quarter_notes_per_tick: f32,
+}
+
+/// Where a reading of the sequence stands: the tracks' cursors, and whether
+/// their deltas still have the delta of the last event to lose. The
+/// sequence has one; each scan has one of its own over the same bytes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Position {
+    location: SequenceMarker,
     deltas_pending: bool,
 }
 
@@ -312,7 +348,7 @@ fn byte_at(data: &[u8], position: u32) -> u8 {
 }
 
 /// A byte of a track's stream. With `behind_the_end` (the delta that is read
-/// behind the event that ends the sequence, see [`Reader::next_event`]) a
+/// behind the event that ends the sequence, see `Reader::next_event`) a
 /// position outside the data reads as 0.
 fn stream_byte(data: &[u8], position: u32, behind_the_end: bool) -> u8 {
     if behind_the_end && position as usize >= data.len() {
@@ -351,35 +387,34 @@ fn expect_cursor(cursor: Option<u32>, track: usize) -> u32 {
     }
 }
 
-/// A position in some sequence data, with the parser's functions. The
-/// sequence itself is one, and each scan has a second one over the same
-/// bytes.
+/// A [`Position`] in some sequence data, with the parser's functions.
 struct Reader<'a> {
     data: &'a mut [u8],
-    location: &'a mut SequenceMarker,
-    deltas_pending: &'a mut bool,
-    /// The read in progress is the delta behind the end of the sequence.
-    behind_the_end: bool,
+    position: &'a mut Position,
 }
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    fn new(data: &'a mut [u8], position: &'a mut Position) -> Reader<'a> {
+        Reader { data, position }
+    }
+
     /// The start of the sequence: `func_80024EE0` without the division.
     fn rewind(&mut self) {
-        self.location.valid_tracks = 0;
-        self.location.last_delta_ticks = 0;
-        self.location.last_ticks = 0;
-        *self.deltas_pending = true;
+        self.position.location.valid_tracks = 0;
+        self.position.location.last_delta_ticks = 0;
+        self.position.location.last_ticks = 0;
+        self.position.deltas_pending = true;
         for track in 0..track_count(self.data) {
-            let cursor = &mut self.location.tracks[track];
+            let cursor = &mut self.position.location.tracks[track];
             cursor.running_status = 0;
             cursor.copy_position = None;
             cursor.copy_remaining = 0;
             let offset = word_at(self.data, TRACK_OFFSETS_OFFSET + 4 * track as u32);
             if offset != 0 {
-                self.location.valid_tracks |= 1 << track;
+                self.position.location.valid_tracks |= 1 << track;
                 cursor.position = Some(offset);
                 let delta = self.read_variable_length(track);
-                self.location.tracks[track].delta_ticks = delta;
+                self.position.location.tracks[track].delta_ticks = delta;
             } else {
                 cursor.position = None;
             }
@@ -387,8 +422,13 @@ impl Reader<'_> {
     }
 
     fn read_track_byte(&mut self, track: usize) -> u8 {
-        let behind_the_end = self.behind_the_end;
-        let cursor = &mut self.location.tracks[track];
+        self.track_byte(track, false)
+    }
+
+    /// [`Reader::read_track_byte`], where with `behind_the_end` a position
+    /// outside the data reads as 0 ([`stream_byte`]).
+    fn track_byte(&mut self, track: usize, behind_the_end: bool) -> u8 {
+        let cursor = &mut self.position.location.tracks[track];
         if cursor.copy_remaining != 0 {
             let position = expect_cursor(cursor.copy_position, track);
             let byte = stream_byte(self.data, position, behind_the_end);
@@ -426,11 +466,17 @@ impl Reader<'_> {
     }
 
     fn read_variable_length(&mut self, track: usize) -> u32 {
-        let mut value = u32::from(self.read_track_byte(track));
+        self.variable_length(track, false)
+    }
+
+    /// [`Reader::read_variable_length`], with the leniency of
+    /// [`Reader::track_byte`].
+    fn variable_length(&mut self, track: usize, behind_the_end: bool) -> u32 {
+        let mut value = u32::from(self.track_byte(track, behind_the_end));
         if value & 0x80 != 0 {
             value &= 0x7F;
             loop {
-                let byte = u32::from(self.read_track_byte(track));
+                let byte = u32::from(self.track_byte(track, behind_the_end));
                 // Bits shifted past 32 are lost, as in the original.
                 value = (value << 7) + (byte & 0x7F);
                 if byte & 0x80 == 0 {
@@ -452,14 +498,14 @@ impl Reader<'_> {
                         self.read_track_byte(track),
                         self.read_track_byte(track),
                     ];
-                    self.location.tracks[track].running_status = 0;
+                    self.position.location.tracks[track].running_status = 0;
                     EventKind::Tempo { bytes }
                 }
                 META_END_OF_TRACK => {
                     // A toggle, as in the original: ending a track that is
                     // not valid makes it valid.
-                    self.location.valid_tracks ^= 1 << track;
-                    if self.location.valid_tracks != 0 {
+                    self.position.location.valid_tracks ^= 1 << track;
+                    if self.position.location.valid_tracks != 0 {
                         EventKind::TrackEnd
                     } else {
                         EventKind::SequenceEnd
@@ -468,7 +514,7 @@ impl Reader<'_> {
                 META_LOOP_START => {
                     let number = self.read_track_byte(track);
                     let trailer = self.read_track_byte(track);
-                    self.location.tracks[track].running_status = 0;
+                    self.position.location.tracks[track].running_status = 0;
                     EventKind::LoopStart { number, trailer }
                 }
                 META_LOOP_END => {
@@ -481,10 +527,10 @@ impl Reader<'_> {
         let (status, byte1) = if status & STATUS_BIT != 0 {
             let masked = status & STATUS_MASK;
             let byte1 = self.read_track_byte(track);
-            self.location.tracks[track].running_status = masked;
+            self.position.location.tracks[track].running_status = masked;
             (masked, byte1)
         } else {
-            (self.location.tracks[track].running_status, status)
+            (self.position.location.tracks[track].running_status, status)
         };
         let kind = status & STATUS_MASK;
         let mut byte2 = 0;
@@ -508,7 +554,7 @@ impl Reader<'_> {
     /// running back-reference): the loop count, the count that is left, and
     /// the distance back to the loop start.
     fn end_loop(&mut self, track: usize, loops_on: bool) {
-        let cursor = &mut self.location.tracks[track];
+        let cursor = &mut self.position.location.tracks[track];
         let position = expect_cursor(cursor.position, track);
         let count = byte_at(self.data, position);
         let left_at = position.wrapping_add(1);
@@ -535,13 +581,13 @@ impl Reader<'_> {
     fn smallest_delta(&mut self) -> (u32, Option<usize>) {
         let mut smallest = u32::MAX;
         let mut first = None;
-        let last_delta = self.location.last_delta_ticks;
+        let last_delta = self.position.location.last_delta_ticks;
         for track in 0..track_count(self.data) {
-            if (self.location.valid_tracks >> track) & 1 == 0 {
+            if (self.position.location.valid_tracks >> track) & 1 == 0 {
                 continue;
             }
-            let cursor = &mut self.location.tracks[track];
-            if *self.deltas_pending {
+            let cursor = &mut self.position.location.tracks[track];
+            if self.position.deltas_pending {
                 cursor.delta_ticks = cursor.delta_ticks.wrapping_sub(last_delta);
             }
             if cursor.delta_ticks < smallest {
@@ -567,26 +613,25 @@ impl Reader<'_> {
                  event unwritten and goes on with the type its caller's memory held"
             );
         }
-        self.location.last_ticks = self.location.last_ticks.wrapping_add(delta_ticks);
-        self.location.last_delta_ticks = delta_ticks;
+        self.position.location.last_ticks =
+            self.position.location.last_ticks.wrapping_add(delta_ticks);
+        self.position.location.last_delta_ticks = delta_ticks;
         if kind != EventKind::TrackEnd {
             // Also after the end of the sequence: the original reads one
             // more delta behind the last end-of-track event. Where that
             // event is the last thing in the data (six sequences of the
             // ROM), the read is past the asset; the bytes there read as 0
             // here. Nothing uses the value: the track has ended.
-            self.behind_the_end = kind == EventKind::SequenceEnd;
-            let delta = self.read_variable_length(track);
-            self.behind_the_end = false;
-            let cursor = &mut self.location.tracks[track];
+            let delta = self.variable_length(track, kind == EventKind::SequenceEnd);
+            let cursor = &mut self.position.location.tracks[track];
             cursor.delta_ticks = cursor.delta_ticks.wrapping_add(delta);
         }
-        *self.deltas_pending = true;
+        self.position.deltas_pending = true;
         SequenceEvent { delta_ticks, kind }
     }
 
     fn marker(&self) -> SequenceMarker {
-        marker_of(self.data, self.location)
+        marker_of(self.data, &self.position.location)
     }
 }
 
@@ -614,11 +659,11 @@ impl CompactSequence {
     /// that reads the data (see the module documentation).
     #[doc(alias = "func_80024EE0")]
     pub fn new(data: Vec<u8>) -> CompactSequence {
+        // The rewind sets the deltas pending.
         let mut sequence = CompactSequence {
             data,
-            location: SequenceMarker::default(),
+            position: Position::default(),
             quarter_notes_per_tick: 0.0,
-            deltas_pending: true,
         };
         sequence.reader().rewind();
         // A division of 0 gives infinity, as on the console (no trap).
@@ -637,19 +682,16 @@ impl CompactSequence {
     ) -> CompactSequence {
         CompactSequence {
             data,
-            location,
+            position: Position {
+                location,
+                deltas_pending,
+            },
             quarter_notes_per_tick,
-            deltas_pending,
         }
     }
 
     fn reader(&mut self) -> Reader<'_> {
-        Reader {
-            data: &mut self.data,
-            location: &mut self.location,
-            deltas_pending: &mut self.deltas_pending,
-            behind_the_end: false,
-        }
+        Reader::new(&mut self.data, &mut self.position)
     }
 
     /// The bytes of the sequence, with the loop counters as the parser left
@@ -666,7 +708,7 @@ impl CompactSequence {
     /// The whole position, also the entries of tracks the header does not
     /// name ([`CompactSequence::marker`] leaves those out).
     pub fn location(&self) -> &SequenceMarker {
-        &self.location
+        &self.position.location
     }
 
     /// The quarter notes per tick: 1 over the header's division. The
@@ -679,7 +721,7 @@ impl CompactSequence {
     /// lose: set by a new sequence and by every event, cleared by
     /// [`CompactSequence::next_delta`].
     pub fn deltas_pending(&self) -> bool {
-        self.deltas_pending
+        self.position.deltas_pending
     }
 
     /// The next event in time order: the one of the track with the smallest
@@ -715,7 +757,7 @@ impl CompactSequence {
     /// The time of the last event, in ticks from the start of the sequence.
     #[doc(alias = "func_80025668")]
     pub fn ticks(&self) -> u32 {
-        self.location.last_ticks
+        self.position.location.last_ticks
     }
 
     /// Goes to a marked position: the marker's entries of the tracks the
@@ -724,11 +766,11 @@ impl CompactSequence {
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_80025680")]
     pub fn restore_marker(&mut self, marker: &SequenceMarker) {
-        self.location.valid_tracks = marker.valid_tracks;
-        self.location.last_ticks = marker.last_ticks;
-        self.location.last_delta_ticks = marker.last_delta_ticks;
+        self.position.location.valid_tracks = marker.valid_tracks;
+        self.position.location.last_ticks = marker.last_ticks;
+        self.position.location.last_delta_ticks = marker.last_delta_ticks;
         let count = track_count(&self.data);
-        self.location.tracks[..count].copy_from_slice(&marker.tracks[..count]);
+        self.position.location.tracks[..count].copy_from_slice(&marker.tracks[..count]);
     }
 
     /// Marks the current position: the entries of the tracks the header
@@ -737,7 +779,7 @@ impl CompactSequence {
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_80025750")]
     pub fn marker(&self) -> SequenceMarker {
-        marker_of(&self.data, &self.location)
+        marker_of(&self.data, &self.position.location)
     }
 
     /// Marks the position in front of the first event that is at or after
@@ -749,19 +791,13 @@ impl CompactSequence {
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_80025820")]
     pub fn marker_before_tick(&mut self, ticks: u32) -> SequenceMarker {
-        let mut location = SequenceMarker::default();
-        let mut deltas_pending = true;
-        let mut walk = Reader {
-            data: &mut self.data,
-            location: &mut location,
-            deltas_pending: &mut deltas_pending,
-            behind_the_end: false,
-        };
+        let mut position = Position::default();
+        let mut walk = Reader::new(&mut self.data, &mut position);
         walk.rewind();
         loop {
             let marker = walk.marker();
             let event = walk.next_event(false);
-            if event.kind == EventKind::SequenceEnd || walk.location.last_ticks >= ticks {
+            if event.kind == EventKind::SequenceEnd || walk.position.location.last_ticks >= ticks {
                 return marker;
             }
         }
@@ -787,14 +823,8 @@ impl CompactSequence {
         first_number: u32,
         count: usize,
     ) -> Vec<Option<SequenceMarker>> {
-        let mut location = SequenceMarker::default();
-        let mut deltas_pending = true;
-        let mut walk = Reader {
-            data: &mut self.data,
-            location: &mut location,
-            deltas_pending: &mut deltas_pending,
-            behind_the_end: false,
-        };
+        let mut position = Position::default();
+        let mut walk = Reader::new(&mut self.data, &mut position);
         walk.rewind();
         let mut markers: Vec<Option<SequenceMarker>> = vec![None; count];
         let mut remaining = count as i32;
@@ -844,11 +874,11 @@ impl CompactSequence {
     /// header names.
     #[doc(alias = "func_8002ABE0")]
     pub fn next_delta(&mut self) -> Option<u32> {
-        if self.location.valid_tracks == 0 {
+        if self.position.location.valid_tracks == 0 {
             return None;
         }
         let (smallest, _) = self.reader().smallest_delta();
-        self.deltas_pending = false;
+        self.position.deltas_pending = false;
         Some(smallest)
     }
 }
@@ -939,7 +969,7 @@ mod tests {
             0.0,
             true,
         );
-        seq.location.tracks[0].position = Some(12);
+        seq.position.location.tracks[0].position = Some(12);
         let bytes: Vec<u8> = (0..8).map(|_| seq.read_track_byte(0)).collect();
         assert_eq!(bytes, [1, 2, 3, 1, 2, 3, 0xFE, 9]);
     }
@@ -954,7 +984,7 @@ mod tests {
             0.0,
             true,
         );
-        seq.location.tracks[0].position = Some(13);
+        seq.position.location.tracks[0].position = Some(13);
         assert_eq!(seq.read_track_byte(0), 7);
         assert_eq!(seq.location().tracks[0].copy_remaining, 255);
     }
@@ -973,7 +1003,7 @@ mod tests {
             0.0,
             true,
         );
-        seq.location.tracks[0].position = Some(12);
+        seq.position.location.tracks[0].position = Some(12);
         assert_eq!(seq.read_variable_length(0), 0);
         assert_eq!(seq.read_variable_length(0), 0x7F);
         assert_eq!(seq.read_variable_length(0), 0x80);

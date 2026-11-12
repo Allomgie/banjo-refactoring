@@ -225,7 +225,7 @@ use bt_core::math::float::{float_trap, truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::sin_radians;
 use bt_core::time::FrameCounter;
 
-use super::cseq::{CompactSequence, EventKind};
+use super::cseq::{CompactSequence, EventKind, status};
 use super::evtq::{EventQueue, POST_AT_END, TypedEvent, Visit};
 use super::{
     ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, cents_to_ratio, power_by_squaring,
@@ -280,22 +280,6 @@ pub const OSCILLATOR_WITHOUT_VALUE: &str = "an oscillator of an unknown kind giv
 /// console (an invalid operation). The harness reads "out of range" as the
 /// console's floating-point exception.
 pub const FADE_STEP_INVALID: &str = "the step of a fade, 0 / 0, is out of range";
-
-/// The MIDI status codes the player knows (the high four bits of the status
-/// byte).
-pub mod status {
-    pub const NOTE_OFF: u8 = 0x80;
-    pub const NOTE_ON: u8 = 0x90;
-    pub const POLY_PRESSURE: u8 = 0xA0;
-    pub const CONTROLLER: u8 = 0xB0;
-    pub const PROGRAM_CHANGE: u8 = 0xC0;
-    pub const CHANNEL_PRESSURE: u8 = 0xD0;
-    pub const PITCH_BEND: u8 = 0xE0;
-    /// The status of a meta event.
-    pub const META: u8 = 0xFF;
-    /// The type of the tempo meta event.
-    pub const META_TEMPO: u8 = 0x51;
-}
 
 /// The controllers the player knows: the standard ones, and Rare's.
 pub mod controller {
@@ -1704,7 +1688,7 @@ impl SequencePlayer {
         let config = VoiceConfig {
             priority: i16::from(settings.priority),
             fx_bus: i16::from(settings.fx_bus),
-            unity_pitch: 0,
+            unity_pitch: false,
         };
         let Some(voice) = self.map_voice(ctx.banks, key, velocity, channel, slot) else {
             return;

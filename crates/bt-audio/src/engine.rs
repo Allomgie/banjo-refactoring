@@ -162,9 +162,9 @@ pub struct VoiceConfig {
     pub priority: i16,
     /// The effect bus the voice feeds.
     pub fx_bus: i16,
-    /// libultra's `unityPitch` flag (play the sample at its own rate). The
-    /// sound player passes 0.
-    pub unity_pitch: u8,
+    /// libultra's `unityPitch` flag (play the sample at its own rate), a
+    /// byte the synthesizer tests against 0. Both players pass 0.
+    pub unity_pitch: bool,
 }
 
 /// The parameters of a voice start (`func_80026CB0`).
@@ -187,7 +187,9 @@ pub struct VoiceStart {
     /// the physical voice: a flag, a frequency and a delay amount. The
     /// sequence player fills them per channel (a filter switch and cutoff,
     /// and the channel's delay byte, by the names of its locals); the sound
-    /// player passes zero for all three.
+    /// player passes zero for all three. The flag is the channel's
+    /// controller value as the sequence set it: the players test it against
+    /// 0, but the synthesizer stores the byte, so it stays one.
     pub filter_enabled: u8,
     /// See [`VoiceStart::filter_enabled`].
     pub filter_frequency: f32,

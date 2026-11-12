@@ -120,8 +120,9 @@
 //!   (it posts itself again with the item kept for it), so this needs a
 //!   queue without items.
 //! - **Thin wrappers are one method.** `func_80020B90`, `func_80020BB8` and
-//!   `func_80020BE0` call `func_80020AD0` with the masks [`flag::LAST_OF_CHAIN`],
-//!   `LAST_OF_CHAIN | RESTARTS` and `LAST_OF_CHAIN | SUSTAINED`.
+//!   `func_80020BE0` call `func_80020AD0` with the masks
+//!   [`SoundFlags::LAST_OF_CHAIN`], `LAST_OF_CHAIN | RESTARTS` and
+//!   `LAST_OF_CHAIN | SUSTAINED`.
 //! - **Float order and traps.** The envelope times are divided by the two
 //!   pitch factors in the original's order (it differs between the attack
 //!   and the other two), in `f32`, and converted with
@@ -183,24 +184,55 @@ pub const EVENT_WITHOUT_SOUND: &str = "a sound event without a sound";
 
 /// The flags of a sound state (the byte at +0x44). The upper four bits come
 /// from the definition; bits 6 and 7 are carried and never read here.
-pub mod flag {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SoundFlags(pub u8);
+
+impl SoundFlags {
     /// The state is the last of its chain: the one the caller's handle
     /// names. An event for it also reaches the states behind it in the
     /// playing list, up to the next state with this flag.
-    pub const LAST_OF_CHAIN: u8 = 0x01;
+    pub const LAST_OF_CHAIN: SoundFlags = SoundFlags(0x01);
     /// The sound has no decay (a decay time of -1): it stays at its attack
     /// volume until it is stopped.
-    pub const SUSTAINED: u8 = 0x02;
+    pub const SUSTAINED: SoundFlags = SoundFlags(0x02);
     /// The state has a voice.
-    pub const HAS_VOICE: u8 = 0x04;
+    pub const HAS_VOICE: SoundFlags = SoundFlags(0x04);
     /// The chain starts again from this sound when it has played. Set in a
     /// definition; while the chain plays, the flag sits on the chain's last
     /// state.
-    pub const RESTARTS: u8 = 0x10;
+    pub const RESTARTS: SoundFlags = SoundFlags(0x10);
     /// The sound's detune is not part of its pitch but a step: one tick
     /// after every pitch change the pitch is multiplied by the detune's
     /// ratio again.
-    pub const PITCH_SLIDE: u8 = 0x20;
+    pub const PITCH_SLIDE: SoundFlags = SoundFlags(0x20);
+
+    /// Whether all of `flags` are set.
+    pub fn contains(self, flags: SoundFlags) -> bool {
+        self.0 & flags.0 == flags.0
+    }
+
+    /// Whether any of `flags` is set.
+    pub fn intersects(self, flags: SoundFlags) -> bool {
+        self.0 & flags.0 != 0
+    }
+
+    /// Sets `flags`.
+    pub fn insert(&mut self, flags: SoundFlags) {
+        self.0 |= flags.0;
+    }
+
+    /// Clears `flags`.
+    pub fn remove(&mut self, flags: SoundFlags) {
+        self.0 &= !flags.0;
+    }
+}
+
+impl core::ops::BitOr for SoundFlags {
+    type Output = SoundFlags;
+
+    fn bitor(self, other: SoundFlags) -> SoundFlags {
+        SoundFlags(self.0 | other.0)
+    }
 }
 
 /// The type code of a sound event. The codes are single bits; the game may
@@ -241,14 +273,36 @@ impl SoundEventKind {
     pub const SET_FX_BUS: SoundEventKind = SoundEventKind(0x2000);
     /// The mark of "no event": the queue was empty.
     pub const NONE: SoundEventKind = SoundEventKind(0xFFFF);
+}
 
+/// A set of event kinds, as the code tests them: a kind is in the set if its
+/// code has a bit of the mask (a code the game posts may have several).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SoundEventMask(pub u16);
+
+impl SoundEventMask {
+    /// Every kind.
+    pub const ALL: SoundEventMask = SoundEventMask(0xFFFF);
     /// The kinds that are for one state only. After one of them the handler
     /// does not go on to the other states of the chain.
-    pub const SINGLE_STATE: u16 = SoundEventKind::PLAY.0
-        | SoundEventKind::SET_PITCH.0
-        | SoundEventKind::ATTACK_END.0
-        | SoundEventKind::RELEASE_END.0
-        | SoundEventKind::RESTART_CHAIN.0;
+    pub const SINGLE_STATE: SoundEventMask = SoundEventMask(
+        SoundEventKind::PLAY.0
+            | SoundEventKind::SET_PITCH.0
+            | SoundEventKind::ATTACK_END.0
+            | SoundEventKind::RELEASE_END.0
+            | SoundEventKind::RESTART_CHAIN.0,
+    );
+
+    /// Whether the code of `kind` has a bit of the mask.
+    pub fn matches(self, kind: SoundEventKind) -> bool {
+        self.0 & kind.0 != 0
+    }
+}
+
+impl From<SoundEventKind> for SoundEventMask {
+    fn from(kind: SoundEventKind) -> SoundEventMask {
+        SoundEventMask(kind.0)
+    }
 }
 
 /// A sound state of the pool, by its index.
@@ -341,7 +395,7 @@ pub struct SoundDefinition {
     /// The volume group, 0 to 31 (the low five bits of +0x12).
     pub group: u8,
     /// The flags the state starts with (the high four bits of +0x13).
-    pub flags: u8,
+    pub flags: SoundFlags,
     /// The effect mix in steps of 8 (the low four bits of +0x13).
     pub fx_mix: u8,
     /// The key the sound plays at; 60 is the sample's own pitch (+0x14).
@@ -370,7 +424,7 @@ impl SoundDefinition {
             next_id: i16::from(bytes[0x10]) + ((i16::from(bytes[0x12]) & 0xC0) << 2),
             start_delay: bytes[0x11],
             group: bytes[0x12] & 0x1F,
-            flags: bytes[0x13] & 0xF0,
+            flags: SoundFlags(bytes[0x13] & 0xF0),
             fx_mix: bytes[0x13] & 0xF,
             key: bytes[0x14],
             detune: bytes[0x15] as i8,
@@ -416,8 +470,8 @@ pub struct SoundState {
     pub fx_mix: u8,
     /// The effect bus (+0x43).
     pub fx_bus: u8,
-    /// The [`flag`] bits (+0x44).
-    pub flags: u8,
+    /// The flags (+0x44).
+    pub flags: SoundFlags,
     /// The phase (+0x45).
     pub phase: Phase,
 }
@@ -537,7 +591,9 @@ impl SoundPlayer {
             playing_head: None,
             playing_tail: None,
             // The original points at the block of the states, also when it
-            // holds none.
+            // holds none (the start-up's result, which the harness compares);
+            // `allocate_state` then panics where the original takes the next
+            // block for a state.
             free_head: Some(SoundId(0)),
             active_voices: 0,
             group_volumes: vec![FULL_GROUP_VOLUME; usize::from(config.group_count)],
@@ -572,7 +628,8 @@ impl SoundPlayer {
             } else {
                 self.handle_event(ctx);
             }
-            assert!(self.advance_queue(), "{QUEUE_RAN_EMPTY}");
+            let advanced = self.advance_queue();
+            assert!(advanced, "{QUEUE_RAN_EMPTY}");
             if self.next_delta != 0 {
                 break;
             }
@@ -628,15 +685,16 @@ impl SoundPlayer {
 
     /// The volume of a sound's voice: the envelope's volume times the
     /// sound's, the sample's and the group's, each as a fraction (of 127,
-    /// 0x7FFF, 127 and 0x7FFF), less one, and never below zero.
-    pub fn voice_volume(&self, sound: SoundId, definition: &SoundDefinition) -> i32 {
+    /// 0x7FFF, 127 and 0x7FFF), less one, and never below zero; its low 16
+    /// bits, as the voice takes it.
+    pub fn voice_volume(&self, sound: SoundId, definition: &SoundDefinition) -> i16 {
         let state = &self.states[sound.0];
         let level = (i32::from(state.envelope_volume) * i32::from(state.volume))
             .wrapping_mul(i32::from(definition.volume))
             / 16129;
         let group = i32::from(self.group_volumes[usize::from(definition.group)]);
         let scaled = level.wrapping_mul(group) / 32767;
-        if scaled <= 0 { 0 } else { scaled - 1 }
+        (if scaled <= 0 { 0 } else { scaled - 1 }) as i16
     }
 
     /// The pan of a sound's voice: the sample's pan moved by the sound's
@@ -692,11 +750,11 @@ impl SoundPlayer {
                 | SoundEventKind::STOP_SUSTAINED => {
                     let state = self.states[sound.0];
                     if event.kind != SoundEventKind::STOP_SUSTAINED
-                        || state.flags & flag::SUSTAINED != 0
+                        || state.flags.contains(SoundFlags::SUSTAINED)
                     {
                         match state.phase {
                             Phase::Playing => {
-                                self.remove_events(sound, SoundEventKind::ATTACK_END.0);
+                                self.remove_events(sound, SoundEventKind::ATTACK_END.into());
                                 let release = truncate_to_i32(
                                     (definition.release_time as f32 / state.base_pitch)
                                         / state.pitch,
@@ -712,7 +770,7 @@ impl SoundPlayer {
                             Phase::WaitingForVoice | Phase::Starting => {
                                 self.free_sound(ctx.synth, ctx.handles, ctx.banks, sound);
                             }
-                            _ => {}
+                            Phase::Free | Phase::Releasing | Phase::Stolen => {}
                         }
                         if event.kind == SoundEventKind::DECAY_END {
                             // Always in the first turn: the event is still
@@ -733,7 +791,7 @@ impl SoundPlayer {
                     if playing {
                         let state = self.states[sound.0];
                         ctx.synth.set_pitch(voice, state.base_pitch * state.pitch);
-                        if state.flags & flag::PITCH_SLIDE != 0 {
+                        if state.flags.contains(SoundFlags::PITCH_SLIDE) {
                             self.post_pitch_slide(sound, &definition);
                         }
                     }
@@ -761,7 +819,7 @@ impl SoundPlayer {
                         let volume = self.voice_volume(sound, &definition);
                         let left = self.states[sound.0].envelope_end.wrapping_sub(self.time);
                         ctx.synth
-                            .set_volume(voice, volume as i16, left.max(MIN_VOLUME_RAMP));
+                            .set_volume(voice, volume, left.max(MIN_VOLUME_RAMP));
                     }
                 }
                 SoundEventKind::GROUP_VOLUME => {
@@ -771,11 +829,11 @@ impl SoundPlayer {
                             (definition.release_time as f32 / state.base_pitch) / state.pitch,
                         );
                         let volume = self.voice_volume(sound, &definition);
-                        ctx.synth.set_volume(voice, volume as i16, ramp);
+                        ctx.synth.set_volume(voice, volume, ramp);
                     }
                 }
                 SoundEventKind::ATTACK_END => {
-                    if self.states[sound.0].flags & flag::SUSTAINED == 0 {
+                    if !self.states[sound.0].flags.contains(SoundFlags::SUSTAINED) {
                         self.begin_decay(ctx.synth, sound, &definition);
                     }
                 }
@@ -784,7 +842,7 @@ impl SoundPlayer {
                 }
                 SoundEventKind::RESTART_CHAIN => {
                     let state = self.states[sound.0];
-                    if state.flags & flag::RESTARTS != 0 {
+                    if state.flags.contains(SoundFlags::RESTARTS) {
                         let params = PlayParams {
                             volume: state.volume as u16,
                             pan: state.pan,
@@ -806,11 +864,11 @@ impl SoundPlayer {
                 _ => {}
             }
 
-            if event.kind.0 & SoundEventKind::SINGLE_STATE != 0 {
+            if SoundEventMask::SINGLE_STATE.matches(event.kind) {
                 return;
             }
             match next {
-                Some(next) if self.states[next].flags & flag::LAST_OF_CHAIN == 0 => {
+                Some(next) if !self.states[next].flags.contains(SoundFlags::LAST_OF_CHAIN) => {
                     sound = SoundId(next);
                 }
                 _ => return,
@@ -846,13 +904,17 @@ impl SoundPlayer {
         let config = VoiceConfig {
             priority: i16::from(state.priority),
             fx_bus: i16::from(state.fx_bus),
-            unity_pitch: 0,
+            unity_pitch: false,
         };
         let at_limit = i32::from(self.active_voices) >= self.max_voices;
-        let granted = (!at_limit || state.flags & flag::RESTARTS != 0)
+        let granted = (!at_limit || state.flags.contains(SoundFlags::RESTARTS))
             && ctx.synth.allocate_voice(voice, config);
         if !granted {
-            if state.flags & (flag::RESTARTS | flag::SUSTAINED) != 0 || state.retries > 0 {
+            if state
+                .flags
+                .intersects(SoundFlags::RESTARTS | SoundFlags::SUSTAINED)
+                || state.retries > 0
+            {
                 self.states[sound.0].phase = Phase::WaitingForVoice;
                 self.states[sound.0].retries = state.retries.wrapping_sub(1);
                 self.post(SoundEventKind::PLAY, sound, event_data, RETRY_DELAY);
@@ -869,7 +931,7 @@ impl SoundPlayer {
             return;
         }
 
-        self.states[sound.0].flags |= flag::HAS_VOICE;
+        self.states[sound.0].flags.insert(SoundFlags::HAS_VOICE);
         self.states[sound.0].envelope_volume = i16::from(definition.attack_volume);
         let attack =
             truncate_to_i32((definition.attack_time as f32 / state.pitch) / state.base_pitch);
@@ -877,7 +939,7 @@ impl SoundPlayer {
         let start = VoiceStart {
             wave: slot,
             pitch: state.base_pitch * state.pitch,
-            volume: self.voice_volume(sound, definition) as i16,
+            volume: self.voice_volume(sound, definition),
             pan: self.voice_pan(sound, definition),
             fx_mix: self.voice_fx_mix(sound, definition),
             attack_time: attack,
@@ -888,7 +950,7 @@ impl SoundPlayer {
         ctx.synth.start_voice(voice, start);
         self.states[sound.0].phase = Phase::Playing;
         self.active_voices = self.active_voices.wrapping_add(1);
-        if state.flags & flag::SUSTAINED == 0 {
+        if !state.flags.contains(SoundFlags::SUSTAINED) {
             if attack == 0 {
                 self.begin_decay(ctx.synth, sound, definition);
             } else {
@@ -900,14 +962,15 @@ impl SoundPlayer {
     /// Fades out the oldest playing sound that may be interrupted, and
     /// posts the event that frees it. Returns whether there was one.
     fn steal_voice(&mut self, synth: &mut impl Synthesizer) -> bool {
-        let mut candidate = self.playing_tail;
         // The original starts at the tail without a test: the sound that
         // asks is in the playing list itself.
-        loop {
-            let victim = candidate.expect("the playing list is empty");
+        let mut candidate = Some(self.playing_tail.expect("the playing list is empty"));
+        while let Some(victim) = candidate {
             let state = &mut self.states[victim.0];
-            if state.flags & (flag::RESTARTS | flag::SUSTAINED) == 0
-                && state.flags & flag::HAS_VOICE != 0
+            if !state
+                .flags
+                .intersects(SoundFlags::RESTARTS | SoundFlags::SUSTAINED)
+                && state.flags.contains(SoundFlags::HAS_VOICE)
                 && state.phase != Phase::Stolen
             {
                 state.phase = Phase::Stolen;
@@ -916,10 +979,8 @@ impl SoundPlayer {
                 return true;
             }
             candidate = self.links[victim.0].prev.map(SoundId);
-            if candidate.is_none() {
-                return false;
-            }
         }
+        false
     }
 
     /// The step from the attack to the decay: the envelope goes to the decay
@@ -936,9 +997,9 @@ impl SoundPlayer {
         let decay =
             truncate_to_i32((definition.decay_time as f32 / state.base_pitch) / state.pitch);
         self.states[sound.0].envelope_end = self.time.wrapping_add(decay);
-        synth.set_volume(self.voice(sound), volume as i16, decay);
+        synth.set_volume(self.voice(sound), volume, decay);
         self.post(SoundEventKind::DECAY_END, sound, 0, decay);
-        if state.flags & flag::PITCH_SLIDE != 0 {
+        if state.flags.contains(SoundFlags::PITCH_SLIDE) {
             self.post_pitch_slide(sound, definition);
         }
     }
@@ -953,13 +1014,13 @@ impl SoundPlayer {
         banks: &mut SoundBanks,
         sound: SoundId,
     ) {
-        if self.states[sound.0].flags & flag::HAS_VOICE != 0 {
+        if self.states[sound.0].flags.contains(SoundFlags::HAS_VOICE) {
             let voice = self.voice(sound);
             synth.stop_voice(voice);
             synth.free_voice(voice);
         }
         self.release_state(handles, banks, sound);
-        self.remove_events(sound, 0xFFFF);
+        self.remove_events(sound, SoundEventMask::ALL);
     }
 
     /// Posts the next step of a pitch slide: one tick from now the sound's
@@ -975,11 +1036,11 @@ impl SoundPlayer {
         );
     }
 
-    /// Removes the posted events of `sound` whose kind has a bit of `kinds`.
+    /// Removes the posted events of `sound` whose kind is in `kinds`.
     #[doc(alias = "func_800201A4")]
-    pub fn remove_events(&mut self, sound: SoundId, kinds: u16) {
+    pub fn remove_events(&mut self, sound: SoundId, kinds: SoundEventMask) {
         self.queue
-            .remove_where(|event| event.sound == Some(sound) && event.kind.0 & kinds != 0);
+            .remove_where(|event| event.sound == Some(sound) && kinds.matches(event.kind));
     }
 
     /// Counts the states in the free list and in the playing list, the
@@ -1015,6 +1076,11 @@ impl SoundPlayer {
     /// base pitch of the key (and of the detune, unless it is a slide's
     /// step). The wave record gets one more holder. `None` if no state is
     /// free.
+    ///
+    /// # Panics
+    ///
+    /// For a player without states, whose free list names state 0 as the
+    /// original's names the empty block ([`SoundPlayer::new`]).
     #[doc(alias = "func_8002039C")]
     pub fn allocate_state(&mut self, banks: &mut SoundBanks, slot: WaveSlot) -> Option<SoundId> {
         let sound = self.free_head?;
@@ -1046,13 +1112,13 @@ impl SoundPlayer {
         state.flags = definition.flags;
         state.owner = None;
         let key_cents = i32::from(definition.key) * 100 - 6000;
-        state.base_pitch = if state.flags & flag::PITCH_SLIDE != 0 {
+        state.base_pitch = if state.flags.contains(SoundFlags::PITCH_SLIDE) {
             cents_to_ratio(key_cents)
         } else {
             cents_to_ratio(key_cents + i32::from(definition.detune))
         };
         if sustained {
-            state.flags |= flag::SUSTAINED;
+            state.flags.insert(SoundFlags::SUSTAINED);
         }
         state.fx_mix = 0;
         state.pan = 0x40;
@@ -1096,7 +1162,7 @@ impl SoundPlayer {
         self.free_head = Some(sound);
 
         let state = &mut self.states[sound.0];
-        if state.flags & flag::HAS_VOICE != 0 {
+        if state.flags.contains(SoundFlags::HAS_VOICE) {
             self.active_voices = self.active_voices.wrapping_sub(1);
         }
         state.phase = Phase::Free;
@@ -1140,6 +1206,10 @@ impl SoundPlayer {
     /// The definitions are looked up in the wave cache of `banks`, which
     /// reads a definition that is not cached from `rom` and stamps the slot
     /// with the frame of `frames`.
+    ///
+    /// # Panics
+    ///
+    /// As [`SoundPlayer::allocate_state`] for a player without states.
     #[doc(alias = "func_80020790")]
     // The original's arguments, the sound banks and the variables, and the
     // ROM and the frame counter that the wave cache needs.
@@ -1167,40 +1237,38 @@ impl SoundPlayer {
                 i32::from(id) - 1,
                 Pool::SoundEffects,
             );
-            let allocated = self.allocate_state(banks, slot);
-            let definition = SoundDefinition::parse(&banks.waves[slot.index()]);
-            if let Some(sound) = allocated {
-                self.last_allocated = Some(sound);
-                let state = &mut self.states[sound.0];
-                let pan = i32::from(params.pan) + i32::from(state.pan) - 0x40;
-                state.pan = pan.clamp(0, 0x7F) as u8;
-                state.volume =
-                    ((i32::from(params.volume) * i32::from(state.volume)) as u32 >> 15) as i16;
-                state.pitch *= params.pitch;
-                state.fx_mix = params.fx_mix;
-                state.fx_bus = params.fx_bus;
-                let delay = i32::from(definition.start_delay) * TICK;
-                if state.flags & flag::RESTARTS != 0 {
-                    state.flags &= !flag::RESTARTS;
-                    self.post(SoundEventKind::PLAY, sound, 0, elapsed.wrapping_add(1));
-                    restart_delay = delay + 1;
-                    restart_id = id;
-                } else {
-                    self.post(SoundEventKind::PLAY, sound, 0, delay + 1);
-                }
-                last = Some(sound);
-                elapsed = elapsed.wrapping_add(delay);
-            }
-            id = definition.next_id;
-            if allocated.is_none() {
+            // The chain ends where the pool runs out.
+            let Some(sound) = self.allocate_state(banks, slot) else {
                 break;
+            };
+            let definition = SoundDefinition::parse(&banks.waves[slot.index()]);
+            self.last_allocated = Some(sound);
+            let state = &mut self.states[sound.0];
+            let pan = i32::from(params.pan) + i32::from(state.pan) - 0x40;
+            state.pan = pan.clamp(0, 0x7F) as u8;
+            state.volume =
+                ((i32::from(params.volume) * i32::from(state.volume)) as u32 >> 15) as i16;
+            state.pitch *= params.pitch;
+            state.fx_mix = params.fx_mix;
+            state.fx_bus = params.fx_bus;
+            let delay = i32::from(definition.start_delay) * TICK;
+            if state.flags.contains(SoundFlags::RESTARTS) {
+                state.flags.remove(SoundFlags::RESTARTS);
+                self.post(SoundEventKind::PLAY, sound, 0, elapsed.wrapping_add(1));
+                restart_delay = delay + 1;
+                restart_id = id;
+            } else {
+                self.post(SoundEventKind::PLAY, sound, 0, delay + 1);
             }
+            last = Some(sound);
+            elapsed = elapsed.wrapping_add(delay);
+            id = definition.next_id;
         }
         if let Some(last) = last {
-            self.states[last.0].flags |= flag::LAST_OF_CHAIN;
+            self.states[last.0].flags.insert(SoundFlags::LAST_OF_CHAIN);
             self.states[last.0].owner = owner;
             if restart_id != 0 {
-                self.states[last.0].flags |= flag::RESTARTS;
+                self.states[last.0].flags.insert(SoundFlags::RESTARTS);
                 self.post(
                     SoundEventKind::RESTART_CHAIN,
                     last,
@@ -1219,24 +1287,24 @@ impl SoundPlayer {
     /// event. A chain that restarts no longer does.
     #[doc(alias = "func_80020A60")]
     pub fn stop(&mut self, sound: SoundId) {
-        self.states[sound.0].flags &= !flag::RESTARTS;
+        self.states[sound.0].flags.remove(SoundFlags::RESTARTS);
         self.post(SoundEventKind::STOP, sound, 0, 0);
     }
 
-    /// Stops every playing sound that has all the [`flag`] bits of
-    /// `required` ([`SoundPlayer::stop`]). The game's three entry points
-    /// pass [`flag::LAST_OF_CHAIN`] alone (every sound), with
-    /// [`flag::RESTARTS`], and with [`flag::SUSTAINED`].
+    /// Stops every playing sound that has all the flags of `required`
+    /// ([`SoundPlayer::stop`]). The game's three entry points pass
+    /// [`SoundFlags::LAST_OF_CHAIN`] alone (every sound), with
+    /// [`SoundFlags::RESTARTS`], and with [`SoundFlags::SUSTAINED`].
     ///
     /// The three entry points have no caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_80020AD0")]
     #[doc(alias = "func_80020B90")]
     #[doc(alias = "func_80020BB8")]
     #[doc(alias = "func_80020BE0")]
-    pub fn stop_matching(&mut self, required: u8) {
+    pub fn stop_matching(&mut self, required: SoundFlags) {
         let mut current = self.playing_head;
         while let Some(sound) = current {
-            if self.states[sound.0].flags & required == required {
+            if self.states[sound.0].flags.contains(required) {
                 self.stop(sound);
             }
             current = self.links[sound.0].next.map(SoundId);
@@ -1509,9 +1577,9 @@ mod tests {
         assert_eq!(last, SoundId(1));
         assert_eq!(
             player.states[1].flags,
-            flag::LAST_OF_CHAIN | flag::SUSTAINED
+            SoundFlags::LAST_OF_CHAIN | SoundFlags::SUSTAINED
         );
-        assert_eq!(player.states[0].flags, flag::SUSTAINED);
+        assert_eq!(player.states[0].flags, SoundFlags::SUSTAINED);
         assert_eq!(player.states[0].priority, 0x41);
 
         // A volume event for the last state reaches both.
@@ -1553,7 +1621,7 @@ mod tests {
         let old = player
             .play(&mut banks, &NoRom, &FRAMES, &mut cells, 1, params(), None)
             .unwrap();
-        player.states[old.0].flags |= flag::HAS_VOICE;
+        player.states[old.0].flags.insert(SoundFlags::HAS_VOICE);
         player.states[old.0].phase = Phase::Playing;
         player.active_voices = 1;
         let new = player
