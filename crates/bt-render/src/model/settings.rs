@@ -81,15 +81,23 @@
 //!   constants below 60 and the model data's indices).
 //! - **Booleans.** `D_8012C828` and `D_8012C838` only ever hold 0 or 1 (their
 //!   setters and the reset store those), so they are `bool`. `D_8012C83C`
-//!   holds 0 to 3 ([`ColorMode`]).
+//!   holds 0 to 3 ([`ColorMode`]). `D_8012C834` (the distance fade) keeps
+//!   the word its setter stores (any value; the draw tests it against 0,
+//!   [`DrawSettings::fades_with_distance`]).
+//! - **Zero for none.** The zone state and the animated-texture slot are
+//!   `Option`s of a non-zero value: the original's 0 is `None`, and the
+//!   setters take the original's number. The model override stays a number:
+//!   a draw without a model asks the asset cache for it even when it is 0.
 //! - **Index into the tables.** The table of geometry commands is chosen by
 //!   [`GeometryTable`] (0 to 2); the original's table has three more entries
 //!   that are NULL, which no caller selects.
 
+use std::num::{NonZeroI32, NonZeroU8, NonZeroU32};
+
 use bt_assets::model::{Model, Section};
 use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
-use bt_core::math::vec3::{self, Vec3};
+use bt_core::math::vec3::Vec3;
 
 use crate::gfx::display_list::{Address, StaticData};
 
@@ -123,26 +131,29 @@ impl ModelAddress {
 }
 
 /// The id of a callback of the original (its function pointer), which the
-/// environment resolves. Never 0.
+/// environment resolves. Never 0: no callback is `None`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct DrawHook(pub u32);
+pub struct DrawHook(NonZeroU32);
 
 impl DrawHook {
     /// The hook a function-pointer word names; `None` for NULL.
     pub const fn from_word(word: u32) -> Option<DrawHook> {
-        if word == 0 {
-            None
-        } else {
-            Some(DrawHook(word))
+        match NonZeroU32::new(word) {
+            Some(word) => Some(DrawHook(word)),
+            None => None,
         }
     }
 
-    /// The function-pointer word, or 0 for no hook.
-    pub const fn word(hook: Option<DrawHook>) -> u32 {
-        match hook {
-            Some(hook) => hook.0,
-            None => 0,
-        }
+    /// The function-pointer word.
+    pub const fn word(self) -> u32 {
+        self.0.get()
+    }
+}
+
+impl HookSlot {
+    /// The function-pointer word of the slot's callback, or 0 for none.
+    pub fn callback_word(&self) -> u32 {
+        self.callback.map_or(0, DrawHook::word)
     }
 }
 
@@ -300,8 +311,8 @@ pub struct RenderContext {
     pub vertex_block: Option<ModelAddress>,
     /// The bone matrices the geometry commands use (`+0x20`).
     pub bone_matrices: Option<BoneMatricesHandle>,
-    /// The slot of the model's animated textures; 0 for none (`+0x24`).
-    pub anim_texture_slot: u8,
+    /// The slot of the model's animated textures (`+0x24`, 0 for none).
+    pub anim_texture_slot: Option<NonZeroU8>,
     /// The zones of the model (`+0x28`).
     pub zone_block: Option<ModelAddress>,
     /// The packed vertices of the instance that the lighting callbacks read
@@ -323,6 +334,19 @@ pub const PART_SELECTOR_COUNT: usize = 60;
 /// one a caller can install ([`DrawSettings::set_custom_render_mode`]).
 pub const RENDER_MODE_COUNT: usize = 5;
 
+/// The render mode a caller can install ([`DrawSettings::set_custom_render_mode`]).
+pub const CUSTOM_RENDER_MODE: usize = 4;
+
+/// The level-of-detail selector (`D_8012CA38`): the level the draw shows,
+/// and the levels the geometry walk has counted so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LodSelector {
+    /// The level to draw, counted from 1; 0 to choose by distance.
+    pub level: i16,
+    /// The level-of-detail nodes the walk has passed.
+    pub seen: i16,
+}
+
 /// The render-mode lists of one mode: the display list that sets the
 /// blender for an opaque draw and the one for a translucent draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,7 +358,8 @@ pub struct RenderModeLists {
 }
 
 /// The render modes of the game, by number: the lists of the build's table
-/// (`D_80122DC8` and the words after it). Mode 4 starts as mode 0.
+/// (`D_80122DC8` and the words after it). [`CUSTOM_RENDER_MODE`] starts as
+/// mode 0.
 fn default_render_modes() -> [RenderModeLists; RENDER_MODE_COUNT] {
     let lists = |opaque, translucent| RenderModeLists {
         opaque: Address::Static(opaque),
@@ -412,8 +437,8 @@ pub struct DrawSettings {
     pub draw_distance: f32,
     /// A factor on the draw distance of a model that is far away.
     pub draw_distance_scale: f32,
-    /// Non-zero to fade the model out over the last 700 units of its draw
-    /// distance.
+    /// The word that turns on the fade over the last 700 units of the draw
+    /// distance: any value but 0 ([`DrawSettings::fades_with_distance`]).
     pub distance_fade: i32,
     /// Whether the render callbacks of [`DrawSettings::callback_set`] run.
     pub callbacks_enabled: bool,
@@ -423,8 +448,8 @@ pub struct DrawSettings {
     pub bone_matrices: Option<BoneMatricesHandle>,
     /// The buffer the point commands store into during this draw.
     pub point_buffer: Option<ModelPointsHandle>,
-    /// The zone state of the model (`D_8012C848`).
-    pub zone_state: i32,
+    /// The zone state of the model (`D_8012C848`, 0 for none).
+    pub zone_state: Option<NonZeroI32>,
     /// The part selectors: entry `i` says which child of the select command
     /// `i` is drawn (a negative value is a bit mask of children).
     pub part_selectors: [i32; PART_SELECTOR_COUNT],
@@ -448,15 +473,16 @@ pub struct DrawSettings {
     pub callback_set: u8,
     /// A model to draw instead of the one given (an asset id), 0 for none.
     pub model_override: i32,
-    /// The draw radius of the model override, and its bounding radius.
-    pub override_radii: [f32; 2],
+    /// The draw radius of the model override.
+    pub override_draw_radius: f32,
+    /// The bounding radius of the model override.
+    pub override_bounding_radius: f32,
     /// The render mode: an index into [`DrawSettings::render_mode_lists`].
     pub render_mode: i32,
     /// The lists of the render modes.
     pub render_mode_lists: [RenderModeLists; RENDER_MODE_COUNT],
-    /// The level-of-detail selector: the level to draw (0 for the
-    /// distance) and the counter of the levels seen so far.
-    pub lod_selector: [i16; 2],
+    /// The level-of-detail selector.
+    pub lod_selector: LodSelector,
     /// The table of geometry-command handlers.
     pub geometry_table: GeometryTable,
     /// The reflection look-ats.
@@ -478,7 +504,7 @@ impl Default for DrawSettings {
             color_mode: ColorMode::Off,
             bone_matrices: None,
             point_buffer: None,
-            zone_state: 0,
+            zone_state: None,
             part_selectors: [0; PART_SELECTOR_COUNT],
             visible: false,
             context: RenderContext::default(),
@@ -490,10 +516,11 @@ impl Default for DrawSettings {
             callback_args: [0; 2],
             callback_set: 0,
             model_override: 0,
-            override_radii: [0.0; 2],
+            override_draw_radius: 0.0,
+            override_bounding_radius: 0.0,
             render_mode: 0,
             render_mode_lists: default_render_modes(),
-            lod_selector: [0; 2],
+            lod_selector: LodSelector::default(),
             geometry_table: GeometryTable::Local,
             look_at_ring: LookAtRing::default(),
         }
@@ -539,12 +566,12 @@ impl DrawSettings {
         self.callbacks_enabled = false;
         self.color_mode = ColorMode::Off;
         self.point_buffer = None;
-        self.zone_state = 0;
+        self.zone_state = None;
         let context = &mut self.context;
         context.gfx_block = None;
         context.bone_matrices = None;
         context.texture_block = None;
-        context.anim_texture_slot = 0;
+        context.anim_texture_slot = None;
         context.vertex_block = None;
         context.zone_block = None;
         context.vertex_normals = None;
@@ -556,7 +583,7 @@ impl DrawSettings {
         self.extra_transform = ExtraTransform::None;
         self.model_override = 0;
         self.render_mode = 0;
-        self.lod_selector = [0; 2];
+        self.lod_selector = LodSelector::default();
         self.geometry_table = GeometryTable::Local;
         self.set_part_selector(1, 1);
         self.set_part_selector(2, 0);
@@ -620,7 +647,7 @@ impl DrawSettings {
     pub fn start(&mut self, environment: &mut impl RendererLifecycle) {
         self.reset();
         self.look_at_ring.next_slot = 0;
-        vec3::clear(&mut self.look_at_ring.eye);
+        self.look_at_ring.eye = Vec3::ZERO;
         self.bone_matrices = environment.create_bone_matrices();
         environment.create_light_set();
     }
@@ -666,6 +693,12 @@ impl DrawSettings {
         self.distance_fade = fade;
     }
 
+    /// Whether the model fades out over the last 700 units of its draw
+    /// distance.
+    pub fn fades_with_distance(&self) -> bool {
+        self.distance_fade != 0
+    }
+
     /// Sets the hook that runs before the draw, and its argument.
     #[doc(alias = "func_800DF47C")]
     pub fn set_pre_draw_hook(&mut self, callback: Option<DrawHook>, argument: i32) {
@@ -698,32 +731,26 @@ impl DrawSettings {
     /// Sets the extra transform to a rotation about the three axes.
     #[doc(alias = "func_800DF4CC")]
     pub fn set_extra_rotation(&mut self, rotation: &Vec3) {
-        let mut copy = Vec3::ZERO;
-        vec3::copy(&mut copy, rotation);
-        self.extra_transform = ExtraTransform::Rotation(copy);
+        self.extra_transform = ExtraTransform::Rotation(*rotation);
     }
 
     /// Sets the extra transform to a scale along the three axes.
     #[doc(alias = "func_800DF500")]
     pub fn set_extra_scale(&mut self, x: f32, y: f32, z: f32) {
-        let mut scale = Vec3::ZERO;
-        vec3::set(&mut scale, x, y, z);
-        self.extra_transform = ExtraTransform::Scale(scale);
+        self.extra_transform = ExtraTransform::Scale(Vec3::new(x, y, z));
     }
 
     /// Sets the extra transform to a matrix.
     #[doc(alias = "func_800DF540")]
     pub fn set_extra_matrix(&mut self, matrix: &Mat4) {
-        let mut copy = Mat4::default();
-        bt_core::math::matrix::copy(&mut copy, matrix);
-        self.extra_transform = ExtraTransform::Matrix(copy);
+        self.extra_transform = ExtraTransform::Matrix(*matrix);
     }
 
     /// Sets the level the level-of-detail commands draw (0 to choose by
     /// distance).
     #[doc(alias = "func_800DF574")]
     pub fn set_lod_level(&mut self, level: i16) {
-        self.lod_selector[0] = level;
+        self.lod_selector.level = level;
     }
 
     /// Sets both colours: the model is drawn with the primitive colour
@@ -865,7 +892,7 @@ impl DrawSettings {
     /// ([`AnimTextures`](super::anim_textures::AnimTextures)); 0 for none.
     #[doc(alias = "func_800DF7E8")]
     pub fn set_anim_texture_slot(&mut self, slot: u8) {
-        self.context.anim_texture_slot = slot;
+        self.context.anim_texture_slot = NonZeroU8::new(slot);
     }
 
     /// Sets a model to draw instead of the one given (an asset id) and the two
@@ -874,7 +901,8 @@ impl DrawSettings {
     #[doc(alias = "func_800DF7F8")]
     pub fn set_model_override(&mut self, model_id: i32, draw_radius: f32, bounding_radius: f32) {
         self.model_override = model_id;
-        self.override_radii = [draw_radius, bounding_radius];
+        self.override_draw_radius = draw_radius;
+        self.override_bounding_radius = bounding_radius;
     }
 
     /// Sets the vertex block that the next draw uses instead of the model's.
@@ -898,20 +926,20 @@ impl DrawSettings {
         self.render_mode = mode;
     }
 
-    /// Sets the zone state of the next draw.
+    /// Sets the zone state of the next draw (0 for none).
     #[doc(alias = "func_800DF83C")]
     pub fn set_zone_state(&mut self, state: i32) {
-        self.zone_state = state;
+        self.zone_state = NonZeroI32::new(state);
     }
 
-    /// Installs render-mode lists as mode 4 and selects it for the next
-    /// draw.
+    /// Installs render-mode lists as [`CUSTOM_RENDER_MODE`] and selects it
+    /// for the next draw.
     ///
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_800DF848")]
     pub fn set_custom_render_mode(&mut self, lists: RenderModeLists) {
-        self.render_mode = 4;
-        self.render_mode_lists[4] = lists;
+        self.render_mode = CUSTOM_RENDER_MODE as i32;
+        self.render_mode_lists[CUSTOM_RENDER_MODE] = lists;
     }
 }
 

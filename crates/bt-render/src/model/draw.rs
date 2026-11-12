@@ -507,8 +507,8 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
                 (f32::from(local), f32::from(global))
             }
             None => (
-                self.settings.override_radii[0],
-                self.settings.override_radii[1],
+                self.settings.override_draw_radius,
+                self.settings.override_bounding_radius,
             ),
         };
 
@@ -573,12 +573,9 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             segment: Segment::new(TEXTURE_SEGMENT),
             base: self.texture_address(textures, 0),
         });
-        if context.anim_texture_slot != 0 {
+        if let Some(slot) = context.anim_texture_slot {
             for entry in 0..ANIMATED_ENTRIES {
-                if let Some(offset) = self
-                    .env
-                    .animated_texture_offset(context.anim_texture_slot, entry)
-                {
+                if let Some(offset) = self.env.animated_texture_offset(slot.get(), entry) {
                     self.list.push(Command::SetSegment {
                         segment: Segment::new(FIRST_ANIMATED_SEGMENT - entry as u8),
                         base: self.texture_address(textures, offset),
@@ -765,7 +762,7 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
     /// Fades the model out over the last 700 units of its draw distance, if
     /// the settings ask for it: the environment alpha is scaled.
     fn fade_with_distance(&mut self, view_distance: f32) {
-        if self.settings.distance_fade == 0 {
+        if !self.settings.fades_with_distance() {
             return;
         }
         let fade_start = self.settings.draw_distance - FADE_LENGTH;
@@ -890,8 +887,8 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
         if let Some(zones) = self.settings.context.zone_block {
             self.env
                 .activate_zones(zones, &self.view.camera_position, scale, position);
-            if self.settings.zone_state != 0 {
-                self.env.mark_zone_state(self.settings.zone_state);
+            if let Some(state) = self.settings.zone_state {
+                self.env.mark_zone_state(state.get());
             }
         }
 
@@ -1115,7 +1112,7 @@ mod tests {
             _: &mut i32,
             _: i16,
         ) {
-            self.log.push(format!("render {}", hook.0));
+            self.log.push(format!("render {}", hook.word()));
         }
     }
 
@@ -1186,7 +1183,7 @@ mod tests {
             list.push(Command::PipeSync);
         }
         fn run_hook(&mut self, hook: DrawHook, argument: i32) {
-            self.log.push(format!("hook {} {argument}", hook.0));
+            self.log.push(format!("hook {} {argument}", hook.word()));
         }
         fn callback_hooks(&mut self, set: u8) -> CallbackHooks {
             self.log.push(format!("set {set}"));
@@ -1202,11 +1199,13 @@ mod tests {
         ) {
             self.log.push(format!(
                 "begin {} {arguments:?} scale {} camera {}",
-                hook.0, context.scale, camera.x
+                hook.word(),
+                context.scale,
+                camera.x
             ));
         }
         fn run_end_callback(&mut self, hook: DrawHook) {
-            self.log.push(format!("end {}", hook.0));
+            self.log.push(format!("end {}", hook.word()));
         }
     }
 
@@ -1541,7 +1540,7 @@ mod tests {
     #[test]
     fn animated_textures_set_the_segments_from_15_down() {
         let mut parts = Parts::new(TestEnv::new(0, 0));
-        parts.settings.context.anim_texture_slot = 3;
+        parts.settings.set_anim_texture_slot(3);
         parts.draw(None, None, 1.0, None);
         assert_eq!(
             parts
@@ -1714,19 +1713,19 @@ mod tests {
     fn the_callbacks_of_the_set_run_around_the_walk_and_the_geometry_callback_is_cleared() {
         let mut parts = Parts::new(TestEnv::new(0, 0));
         parts.env.hooks = CallbackHooks {
-            begin: Some(DrawHook(11)),
-            geometry: Some(DrawHook(12)),
-            end: Some(DrawHook(13)),
+            begin: DrawHook::from_word(11),
+            geometry: DrawHook::from_word(12),
+            end: DrawHook::from_word(13),
         };
         parts.settings.callbacks_enabled = true;
         parts.settings.callback_set = 2;
         parts.settings.callback_args = [8, 9];
         parts.settings.pre_draw_hook = HookSlot {
-            callback: Some(DrawHook(21)),
+            callback: DrawHook::from_word(21),
             argument: -1,
         };
         parts.settings.post_draw_hook = HookSlot {
-            callback: Some(DrawHook(22)),
+            callback: DrawHook::from_word(22),
             argument: -2,
         };
         parts.draw(Some(&Vec3::new(3.0, 0.0, 0.0)), None, 2.0, None);
@@ -1762,7 +1761,7 @@ mod tests {
         env.memory[0x100..0x104].copy_from_slice(&17i32.to_be_bytes());
         env.hooks = CallbackHooks {
             begin: None,
-            geometry: Some(DrawHook(12)),
+            geometry: DrawHook::from_word(12),
             end: None,
         };
         let mut parts = Parts::new(env);
@@ -1773,7 +1772,7 @@ mod tests {
         // Without the callbacks the walker has none.
         let mut env = TestEnv::new(0, 0);
         env.memory[0x100..0x104].copy_from_slice(&17i32.to_be_bytes());
-        env.hooks.geometry = Some(DrawHook(12));
+        env.hooks.geometry = DrawHook::from_word(12);
         let mut parts = Parts::new(env);
         parts.draw(None, None, 1.0, None);
         assert_eq!(parts.env.log, ["sphere"]);
@@ -1813,7 +1812,7 @@ mod tests {
         let mut env = TestEnv::new(0, 0);
         env.memory[0x20..0x24].copy_from_slice(&0xD0i32.to_be_bytes());
         let mut parts = Parts::new(env);
-        parts.settings.zone_state = 5;
+        parts.settings.set_zone_state(5);
         parts.draw(None, None, 1.0, None);
         assert_eq!(parts.env.log, ["sphere", "zones", "zone state 5"]);
     }

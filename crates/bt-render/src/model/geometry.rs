@@ -1111,9 +1111,10 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
         if offset == 0 {
             return;
         }
-        if self.settings.lod_selector[0] != 0 {
-            self.settings.lod_selector[1] = self.settings.lod_selector[1].wrapping_add(1);
-            if self.settings.lod_selector[0] == self.settings.lod_selector[1] {
+        let selector = &mut self.settings.lod_selector;
+        if selector.level != 0 {
+            selector.seen = selector.seen.wrapping_add(1);
+            if selector.level == selector.seen {
                 self.walk(Self::child(node, offset));
             }
         } else {
@@ -1360,10 +1361,10 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
                 .any_zone_inside(self.settings.context.zone_block, node.offset(0xD), count);
         let flags = self.env.read_u8(node.offset(0xB));
         if (!inside && flags & 1 != 0) || (inside && flags & 2 != 0) {
-            if self.settings.zone_state != 0 {
+            if let Some(state) = self.settings.zone_state {
                 let zone = self.env.read_u8(node.offset(0xC));
                 if zone != 0 {
-                    self.env.mark_zone_active(self.settings.zone_state, zone);
+                    self.env.mark_zone_active(state.get(), zone);
                 }
             }
             let offset = i32::from(self.env.read_i16(node.offset(8)));
@@ -1473,7 +1474,8 @@ mod tests {
         ) {
             self.events.push(format!(
                 "render {} {matrix:?} {} {argument}",
-                hook.0, *value
+                hook.word(),
+                *value
             ));
         }
     }
@@ -1557,7 +1559,7 @@ mod tests {
 
     fn view_with_callback() -> GeometryView {
         GeometryView {
-            render_callback: Some(DrawHook(7)),
+            render_callback: DrawHook::from_word(7),
             ..GeometryView::default()
         }
     }
@@ -1721,13 +1723,13 @@ mod tests {
         env.word(0x120, 3);
         env.half(0x128, 1);
         let mut settings = settings();
-        settings.lod_selector = [2, 0];
+        settings.set_lod_level(2);
         let list = run(&mut env, &mut settings, |w| w.walk(ModelAddress(0x100)));
         assert!(list.is_empty());
-        assert_eq!(settings.lod_selector, [2, 1]);
+        assert_eq!(settings.lod_selector.seen, 1);
         let list = run(&mut env, &mut settings, |w| w.walk(ModelAddress(0x100)));
         assert_eq!(list.len(), 1);
-        assert_eq!(settings.lod_selector, [2, 2]);
+        assert_eq!(settings.lod_selector.seen, 2);
     }
 
     #[test]
@@ -1740,7 +1742,7 @@ mod tests {
         env.half(0x128, 1);
         env.visible = true;
         let mut settings = settings();
-        settings.zone_state = 0x77;
+        settings.set_zone_state(0x77);
         let list = run(&mut env, &mut settings, |w| w.walk(ModelAddress(0x100)));
         assert_eq!(list.len(), 1);
         assert_eq!(env.marked, vec![(0x77, 7)]);
