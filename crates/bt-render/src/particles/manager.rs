@@ -81,8 +81,8 @@ use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
 use super::draw::{self, ParticleRenderer};
 use super::emitter::{
-    ANIMATION_HOLD_LAST, ANIMATION_LOOP, ANIMATION_NONE, ASSET_TYPE_SPRITE, Emitter, SPAWN_BATCH,
-    SPAWN_CONTINUOUS, SPAWN_STOPPED, flag, truncate_to_i16,
+    ANIMATION_HOLD_LAST, ANIMATION_LOOP, ASSET_TYPE_SPRITE, Emitter, EmitterSettings, NO_CEILING,
+    NO_FLOOR, Particle, SPAWN_BATCH, SPAWN_CONTINUOUS, SPAWN_STOPPED, flag, truncate_to_i16,
 };
 use crate::gfx::display_list::DisplayList;
 
@@ -109,6 +109,10 @@ pub const BOUNCE_SOUND_COOLDOWN: f32 = 0.25;
 pub const FLOOR_RAYCAST_MASK: u32 = 0x40_0000;
 /// The mask of a floor test of an emitter with [`flag::RAYCAST_WITH_WATER`].
 pub const FLOOR_RAYCAST_MASK_WITH_WATER: u32 = 0x42_0021;
+
+/// The map in which the particle update runs: the next map of the world's
+/// map change (`gsworldDll_entrypoint_3` passes the current and the next).
+pub const UPDATE_MAP: i32 = 2;
 
 /// The height above a particle's position from which its floor test starts.
 const FLOOR_PROBE_HEIGHT: f32 = 50.0;
@@ -142,10 +146,8 @@ pub struct EmitterManager {
     pub bounce_sound_cooldown: f32,
     /// Whether the update runs (`func_800B5654`).
     pub update_enabled: bool,
-    /// Whether a reflection plane is active, and its height.
-    pub reflection_plane_active: bool,
-    /// The height of the reflection plane (valid while it is active).
-    pub reflection_plane_height: i16,
+    /// The height of the reflection plane while one is active.
+    reflection_plane: Option<i16>,
 }
 
 impl EmitterManager {
@@ -165,7 +167,7 @@ impl EmitterManager {
     #[doc(alias = "func_800B5054")]
     pub fn free_all(&mut self) {
         self.emitters = None;
-        self.reflection_plane_active = false;
+        self.reflection_plane = None;
     }
 
     /// The emitter with the id, if it is in the list.
@@ -272,52 +274,72 @@ impl EmitterManager {
         }
     }
 
-    /// Updates every emitter, then frees those that have run out, and counts
-    /// the bounce sound cooldown down by `delta` seconds.
-    ///
-    /// Returns the emitters it freed, in the order it freed them, with the
-    /// state the update left them in: the original's blocks keep those
-    /// bytes, which the oracle compares. Callers ignore the value.
+    /// Counts the bounce sound cooldown down by `delta` seconds, updates
+    /// every emitter and frees those that have run out:
+    /// [`update_emitters`](Self::update_emitters), then
+    /// [`remove_finished`](Self::remove_finished).
     #[doc(alias = "func_800B50F0")]
     pub fn update(
         &mut self,
         environment: &mut impl ParticleEnvironment,
         delta: f32,
         rng: &mut Rng,
-    ) -> Vec<ManagedEmitter> {
+    ) {
+        self.update_emitters(environment, delta, rng);
+        self.remove_finished();
+    }
+
+    /// The first step of [`update`](Self::update): counts the cooldown down,
+    /// updates every emitter and marks as finished those that have run out
+    /// (stopped, no live particle, and freed when finished).
+    pub fn update_emitters(
+        &mut self,
+        environment: &mut impl ParticleEnvironment,
+        delta: f32,
+        rng: &mut Rng,
+    ) {
         if self.bounce_sound_cooldown < delta {
             self.bounce_sound_cooldown = 0.0;
         } else {
             self.bounce_sound_cooldown -= delta;
         }
-        let mut freed = Vec::new();
-        if self.emitters.is_none() {
-            return freed;
-        }
-        for entry in self.emitters.iter_mut().flatten() {
+        let Some(list) = self.emitters.as_mut() else {
+            return;
+        };
+        for entry in list.iter_mut() {
+            let emitter = &mut entry.emitter;
             update_emitter(
-                &mut entry.emitter,
+                emitter,
                 environment,
                 self.update_enabled,
                 delta,
                 &mut self.bounce_sound_cooldown,
                 rng,
             );
-            let settings = &mut entry.emitter.settings;
-            settings.finished = settings.free_when_finished
-                && settings.spawn_mode == SPAWN_STOPPED
-                && entry.emitter.live_end == 0;
+            emitter.settings.finished = emitter.settings.free_when_finished
+                && emitter.settings.spawn_mode == SPAWN_STOPPED
+                && emitter.live_end == 0;
         }
-        let list = self.emitters.as_mut().expect("list");
+    }
+
+    /// The second step of [`update`](Self::update): removes the emitters
+    /// marked as finished, each by moving the last emitter into its place,
+    /// and returns them in the order it removed them, with the state the
+    /// update left them in.
+    pub fn remove_finished(&mut self) -> Vec<ManagedEmitter> {
+        let mut removed = Vec::new();
+        let Some(list) = self.emitters.as_mut() else {
+            return removed;
+        };
         let mut index = 0;
         while index < list.len() {
             if list[index].emitter.settings.finished {
-                freed.push(list.swap_remove(index));
+                removed.push(list.swap_remove(index));
             } else {
                 index += 1;
             }
         }
-        freed
+        removed
     }
 
     /// Draws the emitters that are drawn in the second pass.
@@ -363,11 +385,12 @@ impl EmitterManager {
         }
     }
 
-    /// Enables the update when the state is 2, disables it otherwise. The
-    /// first argument is not used.
+    /// The world's map change (`gsworldDll_entrypoint_3` passes the current
+    /// and the next map): enables the update when the next map is
+    /// [`UPDATE_MAP`], disables it otherwise. The current map is not used.
     #[doc(alias = "func_800B5654")]
-    pub fn set_update_state(&mut self, _unused: i32, state: i32) {
-        self.update_enabled = state == 2;
+    pub fn set_update_state(&mut self, _current_map: i32, next_map: i32) {
+        self.update_enabled = next_map == UPDATE_MAP;
     }
 
     /// Sets the height of the reflection plane and activates it. The
@@ -375,15 +398,13 @@ impl EmitterManager {
     /// (category D of the report).
     #[doc(alias = "func_800B5680")]
     pub fn set_reflection_plane(&mut self, height: i32) {
-        self.reflection_plane_active = true;
-        self.reflection_plane_height = height as i16;
+        self.reflection_plane = Some(height as i16);
     }
 
     /// The height of the reflection plane, if it is active.
     #[doc(alias = "func_800B5698")]
     pub fn reflection_plane(&self) -> Option<i16> {
-        self.reflection_plane_active
-            .then_some(self.reflection_plane_height)
+        self.reflection_plane
     }
 }
 
@@ -393,13 +414,12 @@ impl EmitterManager {
 /// particle hit something (and `position` may have changed).
 #[doc(alias = "func_800B46B0")]
 pub fn floor_hit(
-    emitter: &Emitter,
+    settings: &EmitterSettings,
     environment: &mut impl ParticleEnvironment,
     probe: &Vec3,
     position: &mut Vec3,
 ) -> bool {
-    let settings = &emitter.settings;
-    if settings.min_y == -0x8000 && settings.max_y == 0x7FFF {
+    if settings.min_y == NO_FLOOR && settings.max_y == NO_CEILING {
         let mask = if settings.flags & flag::RAYCAST_WITH_WATER != 0 {
             FLOOR_RAYCAST_MASK_WITH_WATER
         } else {
@@ -407,11 +427,11 @@ pub fn floor_hit(
         };
         return environment.raycast(probe, position, mask);
     }
-    if settings.max_y != 0x7FFF && f32::from(settings.max_y) < position.y {
+    if settings.max_y != NO_CEILING && f32::from(settings.max_y) < position.y {
         position.y = f32::from(settings.max_y);
         return true;
     }
-    if settings.min_y != -0x8000 && position.y < f32::from(settings.min_y) {
+    if settings.min_y != NO_FLOOR && position.y < f32::from(settings.min_y) {
         position.y = f32::from(settings.min_y);
         return true;
     }
@@ -426,13 +446,6 @@ fn remove_particle(emitter: &mut Emitter, index: usize) {
     if emitter.settings.spawn_mode == SPAWN_BATCH {
         emitter.spawn_limit -= 1;
     }
-}
-
-/// `(s32) (value)` stored into an `i16` after an addition, as the C does it
-/// for `particle->pos[i] += (f32) vel * dt`: the float is converted to a
-/// 32-bit integer first.
-fn narrow(value: f32) -> i16 {
-    truncate_to_i16(value)
 }
 
 /// Updates one emitter's particles and spawns new ones: age, fade, size,
@@ -453,177 +466,219 @@ pub fn update_emitter(
     }
     let mut index = 0;
     while index < emitter.live_end {
-        let settings = emitter.settings;
-        let particle = &mut emitter.particles[index];
-        particle.age += delta;
-        let lifetime = f32::from(particle.lifetime) * FIXED_POINT_UNIT;
-        if lifetime <= particle.age {
-            remove_particle(emitter, index);
-            continue;
+        if update_particle(
+            emitter,
+            index,
+            environment,
+            delta,
+            bounce_sound_cooldown,
+            rng,
+        ) {
+            index += 1;
         }
-        let t = particle.age / lifetime;
-        if t < settings.fade_in_end {
-            particle.fade = t / settings.fade_in_end;
-        } else if t <= settings.fade_out_start {
-            particle.fade = 1.0;
-        } else {
-            particle.fade = 1.0 - ((t - settings.fade_out_start) / (1.0 - settings.fade_out_start));
-        }
-        particle.size = i32::from(particle.size_start).wrapping_add(truncate_to_i32(
-            ((t * f32::from(particle.size_delta)) * FIXED_POINT_UNIT) * 256.0,
-        )) as i16;
-        if settings.asset_type == ASSET_TYPE_SPRITE {
-            match settings.animation_mode {
-                ANIMATION_NONE => {}
-                ANIMATION_LOOP => {
-                    particle.frame = i32::from(particle.frame)
-                        .wrapping_add(truncate_to_i32(f32::from(particle.frame_rate) * delta))
-                        as i16;
-                    if (i32::from(particle.frame) >> 8) >= i32::from(settings.frame_count) {
-                        particle.frame = 0;
-                    }
-                }
-                ANIMATION_HOLD_LAST => {
-                    particle.frame = i32::from(particle.frame)
-                        .wrapping_add(truncate_to_i32(f32::from(particle.frame_rate) * delta))
-                        as i16;
-                    if (i32::from(particle.frame) >> 8) >= i32::from(settings.frame_count) {
-                        particle.frame = ((i32::from(settings.frame_count) << 8) - 0x100) as i16;
-                    }
-                }
-                _ => {}
-            }
-        }
-        for i in 0..3 {
-            particle.position[i] =
-                narrow(f32::from(particle.position[i]) + f32::from(particle.velocity[i]) * delta);
-            particle.rotation[i] += f32::from(particle.angular_velocity[i]) * delta;
-            particle.velocity[i] = narrow(
-                f32::from(particle.velocity[i]) + f32::from(particle.acceleration[i]) * delta,
-            );
-        }
-        if settings.flags & flag::DAMP_VELOCITY != 0 {
-            for i in 0..3 {
-                particle.velocity[i] =
-                    truncate_to_i16(f32::from(particle.velocity[i]) * settings.damping);
-            }
-        }
-        if settings.flags & flag::DAMP_ROTATION != 0 {
-            for i in 0..3 {
-                particle.rotation[i] *= settings.damping;
-            }
-        }
-        if settings.water_source != 0 {
-            particle.position[1] = environment
-                .water_height(settings.water_source)
-                .wrapping_add(i32::from(settings.water_offset))
-                as i16;
-        }
-        let mut position = Vec3::default();
-        vec3::short_to_float(&mut position, &to_short(&particle.position));
-        if (settings.flags & flag::REMOVE_WHEN_NOT_DRAWN != 0) && !particle.active {
-            remove_particle(emitter, index);
-            continue;
-        }
-        particle.active = false;
-        if particle.bounces > 0 {
-            let mut probe = Vec3::default();
-            vec3::set(
-                &mut probe,
-                f32::from(particle.position[0]),
-                f32::from(particle.position[1]) + FLOOR_PROBE_HEIGHT,
-                f32::from(particle.position[2]),
-            );
-            let hit = floor_hit(&*emitter, environment, &probe, &mut position);
-            let particle = &mut emitter.particles[index];
-            let mut moved = ShortVec3::default();
-            vec3::float_to_short(&mut moved, &position);
-            particle.position = [moved.x, moved.y, moved.z];
-            if hit {
-                if settings.bounce_sound != 0 {
-                    let mut intensity = abs_f32(f32::from(particle.velocity[1])) * 0.1;
-                    if intensity > 1.0 {
-                        intensity = 1.0;
-                    }
-                    if *bounce_sound_cooldown == 0.0 {
-                        let pitch =
-                            rng.next_float_in(settings.bounce_pitch_min, settings.bounce_pitch_max);
-                        environment.play_bounce_sound(
-                            settings.bounce_sound,
-                            pitch,
-                            truncate_to_i32(settings.bounce_volume as f32 * intensity),
-                        );
-                        *bounce_sound_cooldown = BOUNCE_SOUND_COOLDOWN;
-                    }
-                }
-                particle.position[1] = particle.position[1].wrapping_add(2);
-                position.y += 2.0;
-                particle.velocity[1] = truncate_to_i16(
-                    abs_f32(f32::from(particle.velocity[1])) * settings.restitution,
-                );
-                if settings.flags & flag::DAMP_HORIZONTAL_ON_BOUNCE != 0 {
-                    particle.velocity[0] =
-                        truncate_to_i32(f32::from(particle.velocity[0]) * settings.restitution)
-                            as i16;
-                    particle.velocity[2] =
-                        truncate_to_i32(f32::from(particle.velocity[2]) * settings.restitution)
-                            as i16;
-                }
-                if settings.flags & flag::KEEP_SIZE_ON_BOUNCE == 0 {
-                    particle.size_start =
-                        truncate_to_i32(f32::from(particle.size_start) * settings.restitution)
-                            as i16;
-                    particle.size_delta =
-                        truncate_to_i32(f32::from(particle.size_delta) * settings.restitution)
-                            as i16;
-                }
-                for i in 0..3 {
-                    particle.angular_velocity[i] = truncate_to_i16(
-                        f32::from(particle.angular_velocity[i]) * settings.restitution,
-                    );
-                }
-                particle.bounces = particle.bounces.wrapping_sub(1);
-                if particle.bounces == 0 {
-                    if let Some(callback) = emitter.settings.last_bounce_callback {
-                        callback(&mut emitter.settings, &position);
-                    }
-                    remove_particle(emitter, index);
-                    continue;
-                }
-            }
-        }
-        index += 1;
     }
-    if emitter.settings.duration > 0.0 {
-        emitter.settings.duration -= delta;
-        if emitter.settings.duration <= 0.0 {
+    emit(emitter, delta, rng);
+}
+
+/// Updates the live particle at `index`: age, fade, size, frame, motion, the
+/// water height, and the floor test with its bounce. Returns whether the
+/// particle is still at `index`; when it was removed, the last live particle
+/// has taken its place.
+fn update_particle(
+    emitter: &mut Emitter,
+    index: usize,
+    environment: &mut impl ParticleEnvironment,
+    delta: f32,
+    bounce_sound_cooldown: &mut f32,
+    rng: &mut Rng,
+) -> bool {
+    let settings = &emitter.settings;
+    let particle = &mut emitter.particles[index];
+    particle.age += delta;
+    let lifetime = f32::from(particle.lifetime) * FIXED_POINT_UNIT;
+    if lifetime <= particle.age {
+        remove_particle(emitter, index);
+        return false;
+    }
+    let t = particle.age / lifetime;
+    particle.fade = fade_at(t, settings);
+    particle.size = i32::from(particle.size_start).wrapping_add(truncate_to_i32(
+        ((t * f32::from(particle.size_delta)) * FIXED_POINT_UNIT) * 256.0,
+    )) as i16;
+    if settings.asset_type == ASSET_TYPE_SPRITE {
+        advance_frame(particle, settings, delta);
+    }
+    move_particle(particle, settings, delta);
+    if settings.water_source != 0 {
+        particle.position[1] = environment
+            .water_height(settings.water_source)
+            .wrapping_add(i32::from(settings.water_offset)) as i16;
+    }
+    let mut position = Vec3::default();
+    vec3::short_to_float(&mut position, &to_short(&particle.position));
+    if (settings.flags & flag::REMOVE_WHEN_NOT_DRAWN != 0) && !particle.active {
+        remove_particle(emitter, index);
+        return false;
+    }
+    particle.active = false;
+    if particle.bounces == 0 {
+        return true;
+    }
+    let probe = Vec3::new(
+        f32::from(particle.position[0]),
+        f32::from(particle.position[1]) + FLOOR_PROBE_HEIGHT,
+        f32::from(particle.position[2]),
+    );
+    let hit = floor_hit(settings, environment, &probe, &mut position);
+    let mut moved = ShortVec3::default();
+    vec3::float_to_short(&mut moved, &position);
+    particle.position = [moved.x, moved.y, moved.z];
+    if !hit
+        || !bounce(
+            particle,
+            settings,
+            environment,
+            &mut position,
+            bounce_sound_cooldown,
+            rng,
+        )
+    {
+        return true;
+    }
+    if let Some(callback) = emitter.settings.last_bounce_callback {
+        callback(&mut emitter.settings, &position);
+    }
+    remove_particle(emitter, index);
+    false
+}
+
+/// The fade at the fraction `t` of a particle's life: rising to 1 until
+/// `fade_in_end`, 1 until `fade_out_start`, then falling to 0.
+fn fade_at(t: f32, settings: &EmitterSettings) -> f32 {
+    if t < settings.fade_in_end {
+        t / settings.fade_in_end
+    } else if t <= settings.fade_out_start {
+        1.0
+    } else {
+        1.0 - ((t - settings.fade_out_start) / (1.0 - settings.fade_out_start))
+    }
+}
+
+/// Advances a sprite's frame by its rate. Past the last frame a looping
+/// animation starts again and a held one stays on the last frame; other
+/// modes do not animate.
+fn advance_frame(particle: &mut Particle, settings: &EmitterSettings, delta: f32) {
+    let looping = match settings.animation_mode {
+        ANIMATION_LOOP => true,
+        ANIMATION_HOLD_LAST => false,
+        _ => return,
+    };
+    particle.frame = i32::from(particle.frame)
+        .wrapping_add(truncate_to_i32(f32::from(particle.frame_rate) * delta))
+        as i16;
+    if (i32::from(particle.frame) >> 8) >= i32::from(settings.frame_count) {
+        particle.frame = if looping {
+            0
+        } else {
+            ((i32::from(settings.frame_count) << 8) - 0x100) as i16
+        };
+    }
+}
+
+/// Moves and turns a particle by its velocities and accelerates it, axis by
+/// axis; then, with the damping flags, damps its velocity and its rotation.
+fn move_particle(particle: &mut Particle, settings: &EmitterSettings, delta: f32) {
+    for i in 0..3 {
+        particle.position[i] = truncate_to_i16(
+            f32::from(particle.position[i]) + f32::from(particle.velocity[i]) * delta,
+        );
+        particle.rotation[i] += f32::from(particle.angular_velocity[i]) * delta;
+        particle.velocity[i] = truncate_to_i16(
+            f32::from(particle.velocity[i]) + f32::from(particle.acceleration[i]) * delta,
+        );
+    }
+    if settings.flags & flag::DAMP_VELOCITY != 0 {
+        for velocity in &mut particle.velocity {
+            *velocity = truncate_to_i16(f32::from(*velocity) * settings.damping);
+        }
+    }
+    if settings.flags & flag::DAMP_ROTATION != 0 {
+        for rotation in &mut particle.rotation {
+            *rotation *= settings.damping;
+        }
+    }
+}
+
+/// The response of a particle that hit the floor or a limit: the bounce
+/// sound (at most one per cooldown, louder the faster the particle falls), a
+/// lift of two units, the restitution of the velocity, the size and the
+/// angular velocity, and one bounce less. Returns whether that was the last
+/// bounce.
+fn bounce(
+    particle: &mut Particle,
+    settings: &EmitterSettings,
+    environment: &mut impl ParticleEnvironment,
+    position: &mut Vec3,
+    bounce_sound_cooldown: &mut f32,
+    rng: &mut Rng,
+) -> bool {
+    if settings.bounce_sound != 0 {
+        let intensity = (abs_f32(f32::from(particle.velocity[1])) * 0.1).min(1.0);
+        if *bounce_sound_cooldown == 0.0 {
+            let pitch = rng.next_float_in(settings.bounce_pitch_min, settings.bounce_pitch_max);
+            environment.play_bounce_sound(
+                settings.bounce_sound,
+                pitch,
+                truncate_to_i32(settings.bounce_volume as f32 * intensity),
+            );
+            *bounce_sound_cooldown = BOUNCE_SOUND_COOLDOWN;
+        }
+    }
+    particle.position[1] = particle.position[1].wrapping_add(2);
+    position.y += 2.0;
+    let restitution = settings.restitution;
+    let damped = |value: i16| truncate_to_i16(f32::from(value) * restitution);
+    particle.velocity[1] = truncate_to_i16(abs_f32(f32::from(particle.velocity[1])) * restitution);
+    if settings.flags & flag::DAMP_HORIZONTAL_ON_BOUNCE != 0 {
+        particle.velocity[0] = damped(particle.velocity[0]);
+        particle.velocity[2] = damped(particle.velocity[2]);
+    }
+    if settings.flags & flag::KEEP_SIZE_ON_BOUNCE == 0 {
+        particle.size_start = damped(particle.size_start);
+        particle.size_delta = damped(particle.size_delta);
+    }
+    for angular in &mut particle.angular_velocity {
+        *angular = damped(*angular);
+    }
+    particle.bounces = particle.bounces.wrapping_sub(1);
+    particle.bounces == 0
+}
+
+/// The emission after the particles' update: a duration that runs out
+/// stops the emitter; a continuous or batch emitter whose timer has run out
+/// draws the next interval and spawns one particle if there is room, and a
+/// batch without room stops.
+fn emit(emitter: &mut Emitter, delta: f32, rng: &mut Rng) {
+    let settings = &mut emitter.settings;
+    if settings.duration > 0.0 {
+        settings.duration -= delta;
+        if settings.duration <= 0.0 {
+            settings.spawn_mode = SPAWN_STOPPED;
+        }
+    }
+    let batch = match settings.spawn_mode {
+        SPAWN_CONTINUOUS => false,
+        SPAWN_BATCH => true,
+        _ => return,
+    };
+    settings.spawn_timer -= delta;
+    if settings.spawn_timer <= 0.0 {
+        settings.spawn_timer = rng.next_float_in(settings.interval_min, settings.interval_max);
+        if emitter.live_end < emitter.spawn_limit {
+            spawn_next(emitter, rng);
+        } else if batch {
             emitter.settings.spawn_mode = SPAWN_STOPPED;
         }
-    }
-    match emitter.settings.spawn_mode {
-        SPAWN_CONTINUOUS => {
-            emitter.settings.spawn_timer -= delta;
-            if emitter.settings.spawn_timer <= 0.0 {
-                emitter.settings.spawn_timer =
-                    rng.next_float_in(emitter.settings.interval_min, emitter.settings.interval_max);
-                if emitter.live_end < emitter.spawn_limit {
-                    spawn_next(emitter, rng);
-                }
-            }
-        }
-        SPAWN_BATCH => {
-            emitter.settings.spawn_timer -= delta;
-            if emitter.settings.spawn_timer <= 0.0 {
-                emitter.settings.spawn_timer =
-                    rng.next_float_in(emitter.settings.interval_min, emitter.settings.interval_max);
-                if emitter.spawn_limit > emitter.live_end {
-                    spawn_next(emitter, rng);
-                    return;
-                }
-                emitter.settings.spawn_mode = SPAWN_STOPPED;
-            }
-        }
-        _ => {}
     }
 }
 
@@ -856,7 +911,7 @@ mod tests {
         emitter.settings.max_y = 100;
         let mut position = Vec3::new(0.0, 5.0, 0.0);
         assert!(floor_hit(
-            &emitter,
+            &emitter.settings,
             &mut quiet(),
             &Vec3::default(),
             &mut position
@@ -864,7 +919,7 @@ mod tests {
         assert_eq!(position.y, 10.0);
         position.y = 500.0;
         assert!(floor_hit(
-            &emitter,
+            &emitter.settings,
             &mut quiet(),
             &Vec3::default(),
             &mut position
@@ -872,7 +927,7 @@ mod tests {
         assert_eq!(position.y, 100.0);
         position.y = 50.0;
         assert!(!floor_hit(
-            &emitter,
+            &emitter.settings,
             &mut quiet(),
             &Vec3::default(),
             &mut position
@@ -892,7 +947,8 @@ mod tests {
         manager.get_mut(first).unwrap().settings.spawn_timer = 100.0;
         manager.get_mut(third).unwrap().settings.spawn_timer = 100.0;
         manager.get_mut(first).unwrap().settings.free_when_finished = false;
-        let freed = manager.update(&mut quiet(), 0.01, &mut rng);
+        manager.update_emitters(&mut quiet(), 0.01, &mut rng);
+        let freed = manager.remove_finished();
         // The second and the third have run out (stopped, no particle): the second
         // goes first, the third is then at the second's place.
         let ids: Vec<_> = freed.iter().map(|entry| entry.id).collect();

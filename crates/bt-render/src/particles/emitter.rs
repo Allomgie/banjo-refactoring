@@ -166,6 +166,11 @@ pub const VELOCITY_CONE: u8 = 1;
 /// The `velocity_mode` whose velocity points away from (or towards) a point.
 pub const VELOCITY_RADIAL: u8 = 2;
 
+/// The [`EmitterSettings::min_y`] of an emitter without a floor.
+pub const NO_FLOOR: i16 = i16::MIN;
+/// The [`EmitterSettings::max_y`] of an emitter without a ceiling.
+pub const NO_CEILING: i16 = i16::MAX;
+
 /// The spawn shape of a box: a position drawn per axis.
 pub const SHAPE_BOX: u8 = 0;
 /// The spawn shape of a sphere.
@@ -360,10 +365,10 @@ pub struct EmitterSettings {
     pub bounce_count: u16,
     /// The sound of a bounce, 0 for none (`+0xAA`).
     pub bounce_sound: i16,
-    /// The lowest height a particle falls to; `-0x8000` for no floor
+    /// The lowest height a particle falls to; [`NO_FLOOR`] for none
     /// (`+0xAC`).
     pub min_y: i16,
-    /// The highest height a particle rises to; `0x7FFF` for no ceiling
+    /// The highest height a particle rises to; [`NO_CEILING`] for none
     /// (`+0xAE`).
     pub max_y: i16,
     /// The factor by which a bounce attenuates the velocity (`+0xB0`).
@@ -992,8 +997,8 @@ impl Emitter {
         settings.spawn_mode = SPAWN_STOPPED;
         settings.color = Rgba8::new(0xFF, 0xFF, 0xFF, 0xFF);
         settings.fade_out_start = 1.0;
-        settings.set_min_y(-0x8000, plane);
-        settings.set_max_y(0x7FFF);
+        settings.set_min_y(NO_FLOOR, plane);
+        settings.set_max_y(NO_CEILING);
         settings.set_interval_range(0.0, 5.0, rng);
         settings.set_lifetime_range(0.0, 5.0);
         settings.set_restitution(0.9);
