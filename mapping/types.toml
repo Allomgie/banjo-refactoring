@@ -9830,56 +9830,6 @@ confidence = "medium"
 evidence = "core2/1EC1380.c func_800E7FF8; no other reference to D_8012D5E0 (decomp dd255b2); compared against the original in the runner"
 
 [[type]]
-name = "TargetSize"
-module = "bt_render::gfx::frame"
-kind = "struct"
-size = 0x4
-origin = []
-globals = ["src/core2/1E82660.c:D_80127750", "src/core2/1E82660.c:D_80127752"]
-source = "decomp"
-confidence = "medium"
-summary = "The size of the render target in pixels, two s16 of core2/1E82660.c that core2/1EC1380.c reads: 304 by 228 for the frame buffer, 160 by 128 for the off-screen target (func_800A9828). The frame set-up gets it through FrameEnvironment::target_size until core2/1E82660.c is ported; that unit owns the two globals and may fold this type into its render target."
-
-[[type.field]]
-offset = 0x0
-name = "width"
-c_name = "D_80127750"
-c_type = "s16"
-rust_type = "i16"
-meaning = "the width: the width of the colour image command, and the width of the scissor and the clears of the whole target"
-confidence = "high"
-evidence = "core2/1EC1380.c func_800E7C28, func_800E7CF4, func_800E7D4C, func_800E7F60; core2/1E82660.c func_800A9828; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x2
-name = "height"
-c_name = "D_80127752"
-c_type = "s16"
-rust_type = "i16"
-meaning = "the height"
-confidence = "high"
-evidence = "core2/1EC1380.c func_800E7C28, func_800E7D4C, func_800E7F60; core2/1E82660.c func_800A9828; compared against the original in the runner"
-
-# bt_audio::engine::seqplayer (worker w3, wave 3a layer B). The compact
-# sequence player of core1/1E39CE0.c and its helpers in core1/1E39740.c,
-# 1E3C9C0.c, 1E3D9B0.c, 1E3DAA0.c, 1E3DBE0.c, 1E3DC30.c, 1E3DE60.c, 1E411A0.c
-# and 1E42810.c. The decomp declares the player, its channel, its voice and
-# its event once per function or per TU (partial views with pad arrays); each
-# group is one type here, with the views as aliases.
-#
-# The two views of one event (review point of layer A). The 16-byte event of
-# the audio library has a type code and fields that depend on the player and
-# the code. The sound player's is SoundEvent (TTEvtK2 and three more views of
-# core1/1E36640.c); the sequence player's is SeqEvent below. The catalogue's
-# older entry AudioEvent (agent pass S3b) joins a view of each: TTEvtK1 of
-# core1/1E36640.c, which is a SoundEvent, and TTEvtP of core1/1E411A0.c,
-# which is the voice-end event that func_8002976C posts, a SeqEvent. So
-# AudioEvent is no type of the port: TTEvtP is listed as an alias of SeqEvent
-# here, TTEvtK1 belongs to the aliases of SoundEvent, and the entry
-# AudioEvent can go (a change to an existing entry, which a fragment cannot
-# make: for the coordinator).
-
-[[type]]
 name = "SequencePlayer"
 module = "bt_audio::engine::seqplayer"
 kind = "struct"
@@ -11096,7 +11046,7 @@ offset = 0x0
 name = "slot"
 c_name = "vp_index"
 c_type = "s32"
-rust_type = "usize"
+rust_type = "ViewportSlot"
 meaning = "the slot of D_800797B8 that holds the handle's viewport, 0 to 31"
 confidence = "high"
 evidence = "core1/1E2C940.c func_800157EC (the address of the viewport command), func_8001592C, func_80015A70, func_80015B34; compared against the original in the runner"
@@ -11297,13 +11247,13 @@ evidence = "core2/1E80A70.c func_800A8424; compared against the original in the 
 
 [[type]]
 name = "LayoutRect"
-module = "bt_render::gfx::split_screen"
+module = "bt_render::gfx::frame"
 kind = "struct"
 size = 0x10
 origin = []
 source = "decomp"
 confidence = "high"
-summary = "A rectangle in pixels in 32 bits: the four s32 that func_800A8424 and func_800A8A44 of core2/1E80A70.c store through their four pointers (declared left, top, right, bottom; they are x, y, width and height). The port returns them as one value."
+summary = "A rectangle in pixels in 32 bits: the four s32 that func_800A8424 and func_800A8A44 of core2/1E80A70.c store through their four pointers (declared left, top, right, bottom; they are x, y, width and height). The port returns them as one value, and takes it for the four s32 of a rectangle that the scissor, fill and viewport functions of the gfx group take; ScreenRect is its 16-bit store (truncated)."
 
 [[type.field]]
 offset = 0x0
@@ -11463,10 +11413,10 @@ module = "bt_render::gfx::render_target"
 kind = "struct"
 size = 0x8
 origin = []
-globals = ["src/core2/1E82660.c:D_80127754"]
+globals = ["src/core2/1E82660.c:D_80127750", "src/core2/1E82660.c:D_80127752", "src/core2/1E82660.c:D_80127754"]
 source = "decomp"
 confidence = "high"
-summary = "The render target of core2/1E82660.c: the size (D_80127750 and D_80127752, the catalogue's TargetSize, which stays the value the frame set-up is given) and the image that is drawn into (D_80127754), NULL for the platform's frame buffer. func_800A9828 sets all three; 0 for the width or height selects 304 or 228. It starts zeroed."
+summary = "The render target of core2/1E82660.c: the size (D_80127750 and D_80127752, which the frame set-up of core2/1EC1380.c reads; the port passes it the target) and the image that is drawn into (D_80127754), NULL for the platform's frame buffer. func_800A9828 sets all three; 0 for the width or height selects 304 or 228. It starts zeroed."
 
 [[type.field]]
 offset = 0x0

@@ -74,6 +74,14 @@
 //!   panics (R-4.5b). The callers pass rectangles of the screen, which are
 //!   far from it; [`ViewportPool::move_handle`] clamps to the screen first
 //!   and cannot stop. A stored value keeps its low 16 bits.
+//! - **The order of the stores.** IDO has moved the conversions of
+//!   `func_8001592C` and `func_80015A70` between the stores of the
+//!   viewport's halfwords, so a console that stops has written some of
+//!   them. The port converts first and writes the viewport whole: a stopped
+//!   game does not go on, and the oracle's adapter rebuilds the console's
+//!   residue for its comparison (`port_tests::render_gfx_screen`).
+//! - **Slots** are a [`ViewportSlot`], 0 to 31, in the pool and in
+//!   [`Address::Viewport`]; the original's are `s32`.
 //! - **`func_80015A70`** takes a pointer to the slot number, which is the
 //!   first field of a handle; the port takes the handle.
 //! - **`func_80015CC0`** is declared to return an `int` and returns
@@ -86,17 +94,13 @@
 use bt_core::math::float::truncate_to_i32;
 
 use super::display_list::{Address, Command, DisplayList};
-use super::frame::ScreenRect;
+use super::frame::{LayoutRect, ScreenRect};
+use super::screen::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 /// The number of viewport slots.
 pub const SLOT_COUNT: usize = 32;
 /// The number of viewport handles.
 pub const HANDLE_COUNT: usize = 8;
-/// The width of the screen in pixels, which [`ViewportPool::move_handle`]
-/// clamps to.
-pub const SCREEN_WIDTH: i32 = 304;
-/// The height of the screen in pixels.
-pub const SCREEN_HEIGHT: i32 = 228;
 
 /// The scale and translation of the depth of every viewport of the game:
 /// half the RSP's depth range (`G_MAXZ / 2`).
@@ -154,7 +158,7 @@ pub enum ViewportSlotState {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ViewportHandle {
     /// The slot that holds the handle's viewport.
-    pub slot: usize,
+    pub slot: ViewportSlot,
     /// The rectangle of the screen.
     pub rect: ScreenRect,
 }
@@ -175,6 +179,27 @@ impl HandleId {
     }
 
     /// The handle's number, 0 to 7.
+    pub const fn number(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The number of a viewport slot, 0 to 31.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct ViewportSlot(u8);
+
+impl ViewportSlot {
+    /// The slot with this number.
+    ///
+    /// # Panics
+    ///
+    /// If `number` is 32 or more.
+    pub const fn new(number: usize) -> ViewportSlot {
+        assert!(number < SLOT_COUNT, "the pool has 32 slots");
+        ViewportSlot(number as u8)
+    }
+
+    /// The slot's number, 0 to 31.
     pub const fn number(self) -> usize {
         self.0 as usize
     }
@@ -208,7 +233,7 @@ impl ViewportPool {
     /// The pool before anything was created: zeroed.
     pub const fn new() -> ViewportPool {
         let handle = ViewportHandle {
-            slot: 0,
+            slot: ViewportSlot(0),
             rect: ScreenRect {
                 x: 0,
                 y: 0,
@@ -233,32 +258,40 @@ impl ViewportPool {
     #[doc(alias = "func_800157EC")]
     pub fn set_viewport(&self, list: &mut DisplayList, handle: HandleId) {
         let slot = self.handles[handle.number()].slot;
-        assert!(slot < SLOT_COUNT, "the pool has 32 slots");
-        list.push(Command::SetViewport(Address::Viewport { slot: slot as u8 }));
+        list.push(Command::SetViewport(Address::Viewport { slot }));
     }
 
-    /// Takes the first free slot and returns its number.
+    /// Takes the first free slot and returns it.
     ///
     /// # Panics
     ///
     /// If no slot is free. The original then takes the place after the
     /// last slot, which is the first viewport.
     #[doc(alias = "func_80015828")]
-    pub fn take_slot(&mut self) -> usize {
+    pub fn take_slot(&mut self) -> ViewportSlot {
         let slot = self
             .slots
             .iter()
             .position(|state| *state == ViewportSlotState::Free)
             .expect("no viewport slot is free");
         self.slots[slot] = ViewportSlotState::InUse;
-        slot
+        ViewportSlot::new(slot)
     }
 
     /// Marks a slot as released: it is free again after
     /// [`clear_released_slots`](Self::clear_released_slots).
     #[doc(alias = "func_80015860")]
-    pub fn release_slot(&mut self, slot: usize) {
-        self.slots[slot] = ViewportSlotState::Released;
+    pub fn release_slot(&mut self, slot: ViewportSlot) {
+        self.slots[slot.number()] = ViewportSlotState::Released;
+    }
+
+    /// Releases the handle's slot and gives the handle the first free one,
+    /// which it returns.
+    fn replace_slot(&mut self, handle: HandleId) -> ViewportSlot {
+        self.release_slot(self.handles[handle.number()].slot);
+        let slot = self.take_slot();
+        self.handles[handle.number()].slot = slot;
+        slot
     }
 
     /// Frees the slots that were released, at the end of a frame.
@@ -286,11 +319,10 @@ impl ViewportPool {
     ///
     /// If all eight handles are in use or no slot is free; and where the
     /// console stops the game, if four times the centre of the rectangle
-    /// does not fit an `i32`. The handle and its slot are taken by then;
-    /// the viewport is untouched if the stop is in x, and lacks only the y
-    /// translation if it is in y.
+    /// does not fit an `i32`. The handle and its slot are taken by then,
+    /// and the viewport is not written.
     #[doc(alias = "func_8001592C")]
-    pub fn create_handle(&mut self, x: i32, y: i32, width: i32, height: i32) -> HandleId {
+    pub fn create_handle(&mut self, rect: LayoutRect) -> HandleId {
         let number = self
             .handles_in_use
             .iter()
@@ -300,26 +332,16 @@ impl ViewportPool {
         let slot = self.take_slot();
         self.handles[number] = ViewportHandle {
             slot,
-            rect: ScreenRect {
-                x: x as i16,
-                y: y as i16,
-                width: width as i16,
-                height: height as i16,
-            },
+            rect: rect.truncated(),
         };
-        let translate_x = quarter_pixels(x as f32 + width as f32 * 0.5);
-        let viewport = &mut self.viewports[slot];
-        viewport.scale = [
-            width.wrapping_mul(2) as i16,
-            height.wrapping_mul(2) as i16,
-            DEPTH_HALF_RANGE,
-            0,
-        ];
-        viewport.translate[0] = translate_x as i16;
-        viewport.translate[2] = DEPTH_HALF_RANGE;
-        viewport.translate[3] = 0;
-        let translate_y = quarter_pixels(y as f32 + height as f32 * 0.5);
-        viewport.translate[1] = translate_y as i16;
+        let translate_x = quarter_pixels(rect.x as f32 + rect.width as f32 * 0.5);
+        let translate_y = quarter_pixels(rect.y as f32 + rect.height as f32 * 0.5);
+        self.viewports[slot.number()] = RspViewport::new(
+            rect.width.wrapping_mul(2) as i16,
+            rect.height.wrapping_mul(2) as i16,
+            translate_x as i16,
+            translate_y as i16,
+        );
         HandleId::new(number)
     }
 
@@ -333,7 +355,7 @@ impl ViewportPool {
     ///
     /// If no slot is free; and where the console stops the game, if four
     /// times a value does not fit an `i32`. The new slot is taken by then,
-    /// and of its viewport the depth is written.
+    /// and the viewport is not written.
     #[doc(alias = "func_80015A70")]
     pub fn set_handle_transform(
         &mut self,
@@ -343,22 +365,15 @@ impl ViewportPool {
         translate_x: f32,
         translate_y: f32,
     ) {
-        self.release_slot(self.handles[handle.number()].slot);
-        let slot = self.take_slot();
-        self.handles[handle.number()].slot = slot;
-        let viewport = &mut self.viewports[slot];
-        viewport.scale[2] = DEPTH_HALF_RANGE;
-        viewport.scale[3] = 0;
-        viewport.translate[2] = DEPTH_HALF_RANGE;
-        viewport.translate[3] = 0;
-        let scale_x = quarter_pixels(scale_x);
-        viewport.scale[0] = scale_x as i16;
-        let scale_y = quarter_pixels(scale_y);
-        viewport.scale[1] = scale_y as i16;
-        let translate_x = quarter_pixels(translate_x);
-        viewport.translate[0] = translate_x as i16;
-        let translate_y = quarter_pixels(translate_y);
-        viewport.translate[1] = translate_y as i16;
+        let slot = self.replace_slot(handle);
+        let [scale_x, scale_y, translate_x, translate_y] =
+            [scale_x, scale_y, translate_x, translate_y].map(quarter_pixels);
+        self.viewports[slot.number()] = RspViewport::new(
+            scale_x as i16,
+            scale_y as i16,
+            translate_x as i16,
+            translate_y as i16,
+        );
     }
 
     /// Moves the handle to another rectangle, clamped to the screen:
@@ -370,31 +385,24 @@ impl ViewportPool {
     ///
     /// If no slot is free.
     #[doc(alias = "func_80015B34")]
-    pub fn move_handle(&mut self, handle: HandleId, x: i32, y: i32, width: i32, height: i32) {
-        self.release_slot(self.handles[handle.number()].slot);
-        let slot = self.take_slot();
-        self.handles[handle.number()].slot = slot;
+    pub fn move_handle(&mut self, handle: HandleId, rect: LayoutRect) {
+        let slot = self.replace_slot(handle);
 
-        let right = x.wrapping_add(width).clamp(0, SCREEN_WIDTH);
-        let bottom = y.wrapping_add(height).clamp(0, SCREEN_HEIGHT);
-        let x = x.clamp(0, SCREEN_WIDTH);
-        let y = y.clamp(0, SCREEN_HEIGHT);
+        let right = rect.x.wrapping_add(rect.width).clamp(0, SCREEN_WIDTH);
+        let bottom = rect.y.wrapping_add(rect.height).clamp(0, SCREEN_HEIGHT);
+        let x = rect.x.clamp(0, SCREEN_WIDTH);
+        let y = rect.y.clamp(0, SCREEN_HEIGHT);
         let width = right - x;
         let height = bottom - y;
         let center_x = x as f32 + width as f32 * 0.5;
         let center_y = y as f32 + height as f32 * 0.5;
 
-        self.handles[handle.number()].rect = ScreenRect {
-            x: x as i16,
-            y: y as i16,
-            width: width as i16,
-            height: height as i16,
-        };
+        self.handles[handle.number()].rect = LayoutRect::new(x, y, width, height).truncated();
         // The clamped values are within the screen: nothing wraps and the
         // conversions cannot stop.
         let translate_x = quarter_pixels(center_x);
         let translate_y = quarter_pixels(center_y);
-        self.viewports[slot] = RspViewport::new(
+        self.viewports[slot.number()] = RspViewport::new(
             (width * 2) as i16,
             (height * 2) as i16,
             translate_x as i16,
@@ -419,10 +427,10 @@ mod tests {
         pool.handles_in_use[0] = true;
         pool.slots[0] = ViewportSlotState::InUse;
         pool.slots[1] = ViewportSlotState::Released;
-        let handle = pool.create_handle(8, 16, 100, 50);
+        let handle = pool.create_handle(LayoutRect::new(8, 16, 100, 50));
         assert_eq!(handle.number(), 1);
         assert!(pool.handles_in_use[1]);
-        assert_eq!(pool.handles[1].slot, 2);
+        assert_eq!(pool.handles[1].slot, ViewportSlot::new(2));
         assert_eq!(pool.slots[2], ViewportSlotState::InUse);
         assert_eq!(
             pool.handle_rect(handle),
@@ -446,9 +454,9 @@ mod tests {
     #[test]
     fn the_full_screen_viewport() {
         let mut pool = ViewportPool::new();
-        let handle = pool.create_handle(0, 0, 304, 228);
+        let handle = pool.create_handle(LayoutRect::new(0, 0, 304, 228));
         assert_eq!(
-            pool.viewports[pool.handles[handle.number()].slot],
+            pool.viewports[pool.handles[handle.number()].slot.number()],
             RspViewport::new(608, 456, 608, 456)
         );
     }
@@ -456,9 +464,9 @@ mod tests {
     #[test]
     fn a_moved_handle_takes_a_new_slot_and_frees_the_old_one_after_the_frame() {
         let mut pool = ViewportPool::new();
-        let handle = pool.create_handle(0, 0, 304, 228);
-        pool.move_handle(handle, 10, 20, 100, 60);
-        assert_eq!(pool.handles[0].slot, 1);
+        let handle = pool.create_handle(LayoutRect::new(0, 0, 304, 228));
+        pool.move_handle(handle, LayoutRect::new(10, 20, 100, 60));
+        assert_eq!(pool.handles[0].slot, ViewportSlot::new(1));
         assert_eq!(pool.slots[0], ViewportSlotState::Released);
         assert_eq!(pool.slots[1], ViewportSlotState::InUse);
         assert_eq!(pool.viewports[1], RspViewport::new(200, 120, 240, 200));
@@ -468,16 +476,16 @@ mod tests {
         assert_eq!(pool.slots[0], ViewportSlotState::Free);
         assert_eq!(pool.slots[1], ViewportSlotState::InUse);
         // The next change takes the freed slot again.
-        pool.move_handle(handle, 0, 0, 2, 2);
-        assert_eq!(pool.handles[0].slot, 0);
+        pool.move_handle(handle, LayoutRect::new(0, 0, 2, 2));
+        assert_eq!(pool.handles[0].slot, ViewportSlot::new(0));
     }
 
     #[test]
     fn a_moved_rectangle_is_clamped_to_the_screen_at_both_corners() {
         let mut pool = ViewportPool::new();
-        let handle = pool.create_handle(0, 0, 1, 1);
+        let handle = pool.create_handle(LayoutRect::new(0, 0, 1, 1));
         let mut moved = |x, y, width, height| {
-            pool.move_handle(handle, x, y, width, height);
+            pool.move_handle(handle, LayoutRect::new(x, y, width, height));
             pool.clear_released_slots();
             let rect = pool.handle_rect(handle);
             [rect.x, rect.y, rect.width, rect.height]
@@ -496,9 +504,9 @@ mod tests {
     #[test]
     fn a_transform_replaces_the_viewport_but_not_the_rectangle() {
         let mut pool = ViewportPool::new();
-        let handle = pool.create_handle(1, 2, 3, 4);
+        let handle = pool.create_handle(LayoutRect::new(1, 2, 3, 4));
         pool.set_handle_transform(handle, 10.5, 20.25, -3.0, 70000.0);
-        assert_eq!(pool.handles[0].slot, 1);
+        assert_eq!(pool.handles[0].slot, ViewportSlot::new(1));
         assert_eq!(pool.slots[0], ViewportSlotState::Released);
         // 70000 * 4 keeps its low 16 bits.
         assert_eq!(
@@ -511,8 +519,8 @@ mod tests {
     #[test]
     fn a_freed_handle_releases_its_slot() {
         let mut pool = ViewportPool::new();
-        let first = pool.create_handle(0, 0, 1, 1);
-        let second = pool.create_handle(0, 0, 2, 2);
+        let first = pool.create_handle(LayoutRect::new(0, 0, 1, 1));
+        let second = pool.create_handle(LayoutRect::new(0, 0, 2, 2));
         pool.free_handle(first);
         assert_eq!(pool.handles_in_use[..2], [false, true]);
         assert_eq!(
@@ -520,22 +528,24 @@ mod tests {
             [ViewportSlotState::Released, ViewportSlotState::InUse]
         );
         // The freed handle is the next one handed out, with a new slot.
-        let third = pool.create_handle(0, 0, 3, 3);
+        let third = pool.create_handle(LayoutRect::new(0, 0, 3, 3));
         assert_eq!(third, first);
-        assert_eq!(pool.handles[0].slot, 2);
-        assert_eq!(pool.handles[second.number()].slot, 1);
+        assert_eq!(pool.handles[0].slot, ViewportSlot::new(2));
+        assert_eq!(pool.handles[second.number()].slot, ViewportSlot::new(1));
     }
 
     #[test]
     fn the_viewport_command_points_to_the_slot_of_the_handle() {
         let mut pool = ViewportPool::new();
-        let handle = pool.create_handle(0, 0, 304, 228);
-        pool.move_handle(handle, 0, 0, 100, 100);
+        let handle = pool.create_handle(LayoutRect::new(0, 0, 304, 228));
+        pool.move_handle(handle, LayoutRect::new(0, 0, 100, 100));
         let mut list = DisplayList::new();
         pool.set_viewport(&mut list, handle);
         assert_eq!(
             list.commands(),
-            [Command::SetViewport(Address::Viewport { slot: 1 })]
+            [Command::SetViewport(Address::Viewport {
+                slot: ViewportSlot::new(1)
+            })]
         );
     }
 
@@ -552,13 +562,13 @@ mod tests {
     fn a_ninth_handle_stops() {
         let mut pool = ViewportPool::new();
         pool.handles_in_use = [true; HANDLE_COUNT];
-        pool.create_handle(0, 0, 1, 1);
+        pool.create_handle(LayoutRect::new(0, 0, 1, 1));
     }
 
     #[test]
     #[should_panic(expected = "out of range")]
     fn a_centre_past_the_i32_range_stops() {
         let mut pool = ViewportPool::new();
-        pool.create_handle(i32::MAX, 0, 0, 0);
+        pool.create_handle(LayoutRect::new(i32::MAX, 0, 0, 0));
     }
 }

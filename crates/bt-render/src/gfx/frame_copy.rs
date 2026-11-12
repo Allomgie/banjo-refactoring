@@ -45,8 +45,8 @@ use super::display_list::{
     Address, Command, DisplayList, ImageFormat, ImageHandle, PixelSize, StaticData, TexelCoord,
     TileIndex, TileWrap,
 };
-use super::render_target::TargetEnvironment;
-use super::viewport::{SCREEN_HEIGHT, SCREEN_WIDTH};
+use super::frame::{FrameEnvironment, color_image_command};
+use super::screen::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 /// The edge of a tile in texels.
 const TILE_SIZE: i32 = 32;
@@ -57,17 +57,6 @@ const TILE_LINE: u16 = ((TILE_SIZE * TEXEL_BYTES + 7) >> 3) as u16;
 /// One texel per pixel, as the step of a texture rectangle (1/1024
 /// texels).
 const ONE_TEXEL_PER_PIXEL: i32 = 1 << 10;
-
-/// The command that binds `image` as a 16-bit RGBA colour image of the
-/// screen's width.
-fn color_image(image: ImageHandle) -> Command {
-    Command::SetColorImage {
-        format: ImageFormat::Rgba,
-        size: PixelSize::Bits16,
-        width: SCREEN_WIDTH as u16,
-        image: Address::Image(image),
-    }
-}
 
 /// The seven commands that load one tile of the source and make it the
 /// render tile (`gDPLoadTextureTile` for a 16-bit RGBA image of the
@@ -117,14 +106,14 @@ fn load_tile(list: &mut DisplayList, source: ImageHandle, left: i32, top: i32) {
 #[doc(alias = "func_800C0BC0")]
 pub fn copy_frame_image(
     list: &mut DisplayList,
-    env: &mut impl TargetEnvironment,
+    env: &mut impl FrameEnvironment,
     destination: ImageHandle,
     source: ImageHandle,
 ) {
     list.push(Command::CallList(Address::Static(
         StaticData::FrameCopySetup,
     )));
-    list.push(color_image(destination));
+    list.push(color_image_command(SCREEN_WIDTH, destination));
     for row in 0..SCREEN_HEIGHT / TILE_SIZE + 1 {
         for column in 0..SCREEN_WIDTH / TILE_SIZE + 1 {
             let (left, top) = (column * TILE_SIZE, row * TILE_SIZE);
@@ -145,7 +134,7 @@ pub fn copy_frame_image(
         }
     }
     list.push(Command::CallList(Address::Static(StaticData::FrameCopyEnd)));
-    list.push(color_image(env.frame_buffer()));
+    list.push(color_image_command(SCREEN_WIDTH, env.frame_buffer()));
 }
 
 #[cfg(test)]
@@ -178,12 +167,15 @@ mod tests {
             commands[0],
             Command::CallList(Address::Static(StaticData::FrameCopySetup))
         );
-        assert_eq!(commands[1], color_image(DESTINATION));
+        assert_eq!(commands[1], color_image_command(SCREEN_WIDTH, DESTINATION));
         assert_eq!(
             commands[commands.len() - 2],
             Command::CallList(Address::Static(StaticData::FrameCopyEnd))
         );
-        assert_eq!(commands[commands.len() - 1], color_image(FRAME_BUFFER));
+        assert_eq!(
+            commands[commands.len() - 1],
+            color_image_command(SCREEN_WIDTH, FRAME_BUFFER)
+        );
         let rectangles = commands
             .iter()
             .filter(|command| matches!(command, Command::TextureRectangle { .. }))

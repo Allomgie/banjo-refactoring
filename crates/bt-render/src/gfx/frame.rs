@@ -32,12 +32,13 @@
 //! that use them are its methods; the others are free functions. All
 //! append to the [`DisplayList`] they are given.
 //!
-//! What the functions ask of other units, or of code that lies above this
-//! crate, goes through [`FrameEnvironment`]: the render target
-//! (`core2/1E82660.c`, ported meanwhile as
-//! [`render_target`](super::render_target)), the depth image of the
-//! platform and two questions to the game. The trait's methods are called
-//! in the original's order and only where the original calls.
+//! The functions that read the render target (`core2/1E82660.c`) take
+//! its [`RenderTarget`]. What they ask of the platform (the frame buffer
+//! and the depth image) and of the game, which lies above this crate, goes
+//! through [`FrameEnvironment`]; its methods are called in the original's
+//! order and only where the original calls. [`end_frame`] makes the frame
+//! buffer the render target again through the function it is given, which
+//! is [`Screen::reset_render_target`](super::screen::Screen::reset_render_target).
 //!
 //! | Original | Rust |
 //! |---|---|
@@ -64,7 +65,7 @@
 //! | `D_8012D5D0.frame_scissor` (+0x0) | [`FrameState::frame_scissor`] |
 //! | `D_8012D5D0.active_scissor` (+0x8) | [`FrameState::active_scissor`](field@FrameState::active_scissor) |
 //! | `D_8012D5E0` | [`FrameState::face_culling`] |
-//! | `D_80127750`, `D_80127752` (of `core2/1E82660.c`) | [`FrameEnvironment::target_size`] |
+//! | `D_80127750`, `D_80127752` (of `core2/1E82660.c`) | [`RenderTarget::width`], [`RenderTarget::height`] |
 //!
 //! Nothing is deferred.
 //!
@@ -113,6 +114,7 @@ use super::display_list::{
     ScreenCoord, Segment, SegmentAddress, StaticData,
 };
 use super::fill::{fill_rectangle_black, fill_rectangle_farthest_depth};
+use super::render_target::RenderTarget;
 
 /// A rectangle of the screen in pixels: its top left corner and its size
 /// (catalogue entry `ScreenRect`).
@@ -128,48 +130,67 @@ pub struct ScreenRect {
     pub height: i16,
 }
 
-/// The size of the render target in pixels: 304 by 228 for the frame
-/// buffer, or the size of an off-screen target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TargetSize {
+/// A rectangle in pixels in 32 bits (catalogue entry `LayoutRect`): the
+/// four `s32` the original's functions take for a rectangle, and what the
+/// split screen computes. [`ScreenRect`] is its 16-bit store.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LayoutRect {
+    /// The left edge.
+    pub x: i32,
+    /// The top edge.
+    pub y: i32,
     /// The width.
-    #[doc(alias = "D_80127750")]
-    pub width: i16,
+    pub width: i32,
     /// The height.
-    #[doc(alias = "D_80127752")]
-    pub height: i16,
+    pub height: i32,
 }
 
-/// What the frame set-up needs from outside this unit.
-///
-/// The first three methods are the render target of `core2/1E82660.c`,
-/// which is ported meanwhile ([`render_target`](super::render_target));
-/// [`FrameBridge`](super::render_target::FrameBridge) answers them from a
-/// [`RenderTarget`](super::render_target::RenderTarget). The depth image is
-/// the platform's (`bt_platform::gfx_backend`), and the last two are
-/// questions to the game, which lies above this crate (R-3.2).
+impl LayoutRect {
+    /// The rectangle with this top left corner and size.
+    pub const fn new(x: i32, y: i32, width: i32, height: i32) -> LayoutRect {
+        LayoutRect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// The rectangle as the 16-bit fields of the original keep it: the low
+    /// 16 bits of each value.
+    pub const fn truncated(self) -> ScreenRect {
+        ScreenRect {
+            x: self.x as i16,
+            y: self.y as i16,
+            width: self.width as i16,
+            height: self.height as i16,
+        }
+    }
+}
+
+impl From<ScreenRect> for LayoutRect {
+    fn from(rect: ScreenRect) -> LayoutRect {
+        LayoutRect {
+            x: i32::from(rect.x),
+            y: i32::from(rect.y),
+            width: i32::from(rect.width),
+            height: i32::from(rect.height),
+        }
+    }
+}
+
+/// What the frame set-up asks of the platform (`bt_platform::gfx_backend`)
+/// and of the game, which lies above this crate (R-3.2). The render target
+/// asks the frame buffer of it too
+/// ([`RenderTarget::color_image`]).
 ///
 /// The methods stand for functions of other modules, so they carry no
 /// `#[doc(alias)]` (porting guide §5); each names its original in its doc.
 pub trait FrameEnvironment {
-    /// The size of the current render target.
+    /// The frame buffer the picture of this frame is drawn into.
     ///
-    /// The original reads the globals `D_80127750` and `D_80127752`
-    /// ([`RenderTarget::size`](super::render_target::RenderTarget::size)).
-    fn target_size(&self) -> TargetSize;
-
-    /// The colour image of the current render target: the frame buffer, or
-    /// the off-screen target that replaces it.
-    ///
-    /// The original's `func_800A989C`, ported as
-    /// [`RenderTarget::color_image`](super::render_target::RenderTarget::color_image).
-    fn color_image(&mut self) -> ImageHandle;
-
-    /// Makes the frame buffer in its full size the render target again.
-    ///
-    /// The original's `func_800A9800`, ported as
-    /// [`Screen::reset_render_target`](super::screen::Screen::reset_render_target).
-    fn reset_render_target(&mut self);
+    /// The original's `func_80014F00`.
+    fn frame_buffer(&mut self) -> ImageHandle;
 
     /// The depth image, if the platform has one.
     ///
@@ -228,27 +249,16 @@ impl FrameState {
     /// fit an `i32` ([`ScreenCoord::from_pixels`]). Nothing is written
     /// then.
     #[doc(alias = "func_800E7A90")]
-    pub fn set_scissor(&mut self, list: &mut DisplayList, x: i32, y: i32, width: i32, height: i32) {
-        let active = self.active_scissor;
-        if x != i32::from(active.x)
-            || y != i32::from(active.y)
-            || width != i32::from(active.width)
-            || height != i32::from(active.height)
-        {
+    pub fn set_scissor(&mut self, list: &mut DisplayList, rect: LayoutRect) {
+        if rect != LayoutRect::from(self.active_scissor) {
             list.push(Command::SetScissor {
                 mode: ScissorMode::NonInterlace,
-                left: ScreenCoord::from_pixels(x as f32),
-                top: ScreenCoord::from_pixels(y as f32),
-                right: ScreenCoord::from_pixels(x.wrapping_add(width) as f32),
-                bottom: ScreenCoord::from_pixels(y.wrapping_add(height) as f32),
+                left: ScreenCoord::from_pixels(rect.x as f32),
+                top: ScreenCoord::from_pixels(rect.y as f32),
+                right: ScreenCoord::from_pixels(rect.x.wrapping_add(rect.width) as f32),
+                bottom: ScreenCoord::from_pixels(rect.y.wrapping_add(rect.height) as f32),
             });
-            // The fields keep the low 16 bits.
-            self.active_scissor = ScreenRect {
-                x: x as i16,
-                y: y as i16,
-                width: width as i16,
-                height: height as i16,
-            };
+            self.active_scissor = rect.truncated();
         }
     }
 
@@ -265,51 +275,50 @@ impl FrameState {
     /// image, opens the scissor to the whole target and fills it with the
     /// farthest depth. The colour image stays bound to the depth image.
     #[doc(alias = "func_800E7C28")]
-    pub fn clear_depth_image(&mut self, list: &mut DisplayList, env: &mut impl FrameEnvironment) {
+    pub fn clear_depth_image(
+        &mut self,
+        list: &mut DisplayList,
+        target: &RenderTarget,
+        env: &mut impl FrameEnvironment,
+    ) {
         let Some(depth_image) = env.depth_image() else {
             return;
         };
         if !env.game_is_paused() || env.world_is_drawn() {
-            let size = env.target_size();
-            let (width, height) = (i32::from(size.width), i32::from(size.height));
-            list.push(color_image_command(size, depth_image));
-            self.set_scissor(list, 0, 0, width, height);
-            fill_rectangle_farthest_depth(list, 0, 0, width, height);
+            list.push(color_image_command(i32::from(target.width), depth_image));
+            self.set_scissor(list, target.rect());
+            fill_rectangle_farthest_depth(list, target.rect());
         }
     }
 
     /// Opens the scissor to the whole target and fills it with black.
     #[doc(alias = "func_800E7D4C")]
-    pub fn clear_color_image(&mut self, list: &mut DisplayList, env: &mut impl FrameEnvironment) {
-        let size = env.target_size();
-        let (width, height) = (i32::from(size.width), i32::from(size.height));
-        self.set_scissor(list, 0, 0, width, height);
-        fill_rectangle_black(list, 0, 0, width, height);
+    pub fn clear_color_image(&mut self, list: &mut DisplayList, target: &RenderTarget) {
+        self.set_scissor(list, target.rect());
+        fill_rectangle_black(list, target.rect());
     }
 
     /// Sets the scissor to the frame scissor, unless it is the active one.
     #[doc(alias = "func_800E7DAC")]
     pub fn apply_frame_scissor(&mut self, list: &mut DisplayList) {
-        let frame = self.frame_scissor;
-        self.set_scissor(
-            list,
-            i32::from(frame.x),
-            i32::from(frame.y),
-            i32::from(frame.width),
-            i32::from(frame.height),
-        );
+        self.set_scissor(list, self.frame_scissor.into());
     }
 
     /// Starts the frame's list: the base state and back-face culling, the
     /// depth image and its clear, the colour image and its clear, and the
     /// frame scissor.
     #[doc(alias = "func_800E7E70")]
-    pub fn begin_frame(&mut self, list: &mut DisplayList, env: &mut impl FrameEnvironment) {
+    pub fn begin_frame(
+        &mut self,
+        list: &mut DisplayList,
+        target: &RenderTarget,
+        env: &mut impl FrameEnvironment,
+    ) {
         self.load_base_state(list);
         set_depth_image(list, env);
-        self.clear_depth_image(list, env);
-        set_color_image(list, env);
-        self.clear_color_image(list, env);
+        self.clear_depth_image(list, target, env);
+        set_color_image(list, target, env);
+        self.clear_color_image(list, target);
         self.apply_frame_scissor(list);
     }
 
@@ -325,22 +334,17 @@ impl FrameState {
     /// that the next scissor is written) and makes the frame scissor the
     /// whole render target.
     #[doc(alias = "func_800E7F60")]
-    pub fn reset_scissor(&mut self, size: TargetSize) {
+    pub fn reset_scissor(&mut self, target: &RenderTarget) {
         self.active_scissor = ScreenRect::default();
-        self.set_frame_scissor(0, 0, i32::from(size.width), i32::from(size.height));
+        self.set_frame_scissor(target.rect());
     }
 
     /// Sets the frame scissor; the fields keep the low 16 bits of each
     /// value. Nothing is written to a list until
     /// [`apply_frame_scissor`](Self::apply_frame_scissor).
     #[doc(alias = "func_800E7FB0")]
-    pub fn set_frame_scissor(&mut self, x: i32, y: i32, width: i32, height: i32) {
-        self.frame_scissor = ScreenRect {
-            x: x as i16,
-            y: y as i16,
-            width: width as i16,
-            height: height as i16,
-        };
+    pub fn set_frame_scissor(&mut self, rect: LayoutRect) {
+        self.frame_scissor = rect.truncated();
     }
 
     /// The scissor the RDP was last given.
@@ -371,14 +375,14 @@ impl FrameState {
     }
 }
 
-/// The command that binds `image` as a 16-bit RGBA colour image of the
-/// target's width.
-fn color_image_command(size: TargetSize, image: ImageHandle) -> Command {
+/// The command that binds `image` as a 16-bit RGBA colour image `width`
+/// pixels wide (the frame copy binds its images with it too).
+pub(super) fn color_image_command(width: i32, image: ImageHandle) -> Command {
     Command::SetColorImage {
         format: ImageFormat::Rgba,
         size: PixelSize::Bits16,
         // The command keeps 12 bits of the width minus one.
-        width: size.width as u16,
+        width: width as u16,
         image: Address::Image(image),
     }
 }
@@ -396,10 +400,13 @@ pub fn set_depth_image(list: &mut DisplayList, env: &mut impl FrameEnvironment) 
 
 /// Binds the colour image of the render target.
 #[doc(alias = "func_800E7CF4")]
-pub fn set_color_image(list: &mut DisplayList, env: &mut impl FrameEnvironment) {
-    let size = env.target_size();
-    let image = env.color_image();
-    list.push(color_image_command(size, image));
+pub fn set_color_image(
+    list: &mut DisplayList,
+    target: &RenderTarget,
+    env: &mut impl FrameEnvironment,
+) {
+    let image = target.color_image(env);
+    list.push(color_image_command(i32::from(target.width), image));
 }
 
 /// Clears a rectangle of the depth image, if there is one: binds it as the
@@ -408,27 +415,28 @@ pub fn set_color_image(list: &mut DisplayList, env: &mut impl FrameEnvironment) 
 #[doc(alias = "func_800E7DE4")]
 pub fn clear_depth_rectangle(
     list: &mut DisplayList,
+    target: &RenderTarget,
     env: &mut impl FrameEnvironment,
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
+    rect: LayoutRect,
 ) {
     let Some(depth_image) = env.depth_image() else {
         return;
     };
-    list.push(color_image_command(env.target_size(), depth_image));
-    fill_rectangle_farthest_depth(list, x, y, width, height);
-    set_color_image(list, env);
+    list.push(color_image_command(i32::from(target.width), depth_image));
+    fill_rectangle_farthest_depth(list, rect);
+    set_color_image(list, target, env);
 }
 
 /// Ends the frame's list with a full sync and the end command, and makes
-/// the frame buffer the render target again.
+/// the frame buffer the render target again: `reset_render_target` is the
+/// original's `func_800A9800`, which the caller passes as
+/// [`Screen::reset_render_target`](super::screen::Screen::reset_render_target)
+/// (the reset changes the scissors and the split screen as well).
 #[doc(alias = "func_800E7EF4")]
-pub fn end_frame(list: &mut DisplayList, env: &mut impl FrameEnvironment) {
+pub fn end_frame(list: &mut DisplayList, reset_render_target: impl FnOnce()) {
     list.push(Command::FullSync);
     list.push(Command::EndList);
-    env.reset_render_target();
+    reset_render_target();
 }
 
 /// Ends a list that is not the frame's: a pipe sync and the end command.
@@ -457,7 +465,6 @@ mod tests {
 
     /// An environment that answers from its fields and counts the calls.
     struct Env {
-        size: TargetSize,
         depth: Option<ImageHandle>,
         paused: bool,
         world_drawn: bool,
@@ -470,10 +477,6 @@ mod tests {
     impl Env {
         fn new() -> Env {
             Env {
-                size: TargetSize {
-                    width: 304,
-                    height: 228,
-                },
                 depth: Some(DEPTH),
                 paused: false,
                 world_drawn: false,
@@ -482,16 +485,17 @@ mod tests {
         }
     }
 
+    /// The frame buffer in its full size.
+    const TARGET: RenderTarget = RenderTarget {
+        width: 304,
+        height: 228,
+        image: None,
+    };
+
     impl FrameEnvironment for Env {
-        fn target_size(&self) -> TargetSize {
-            self.size
-        }
-        fn color_image(&mut self) -> ImageHandle {
+        fn frame_buffer(&mut self) -> ImageHandle {
             self.asked.push("color");
             COLOR
-        }
-        fn reset_render_target(&mut self) {
-            self.asked.push("reset");
         }
         fn depth_image(&mut self) -> Option<ImageHandle> {
             self.asked.push("depth");
@@ -521,10 +525,10 @@ mod tests {
     fn a_scissor_is_written_once() {
         let mut frame = FrameState::new();
         let mut list = DisplayList::new();
-        frame.set_scissor(&mut list, 0, 0, 0, 0);
+        frame.set_scissor(&mut list, LayoutRect::new(0, 0, 0, 0));
         assert!(list.is_empty());
-        frame.set_scissor(&mut list, 8, 16, 100, 50);
-        frame.set_scissor(&mut list, 8, 16, 100, 50);
+        frame.set_scissor(&mut list, LayoutRect::new(8, 16, 100, 50));
+        frame.set_scissor(&mut list, LayoutRect::new(8, 16, 100, 50));
         assert_eq!(list.commands(), [scissor(8.0, 16.0, 108.0, 66.0)]);
         assert_eq!(
             frame.active_scissor(),
@@ -541,9 +545,9 @@ mod tests {
     fn a_scissor_past_16_bits_is_stored_truncated_and_written_again() {
         let mut frame = FrameState::new();
         let mut list = DisplayList::new();
-        frame.set_scissor(&mut list, 0x1_0000, 0, 1, 1);
+        frame.set_scissor(&mut list, LayoutRect::new(0x1_0000, 0, 1, 1));
         assert_eq!(frame.active_scissor.x, 0);
-        frame.set_scissor(&mut list, 0x1_0000, 0, 1, 1);
+        frame.set_scissor(&mut list, LayoutRect::new(0x1_0000, 0, 1, 1));
         assert_eq!(list.len(), 2);
     }
 
@@ -551,14 +555,17 @@ mod tests {
     #[should_panic(expected = "out of range")]
     fn a_scissor_edge_past_the_i32_range_stops() {
         let mut frame = FrameState::new();
-        frame.set_scissor(&mut DisplayList::new(), 0x2000_0000, 0, 0, 0);
+        frame.set_scissor(
+            &mut DisplayList::new(),
+            LayoutRect::new(0x2000_0000, 0, 0, 0),
+        );
     }
 
     #[test]
     fn the_frame_scissor_waits_for_its_apply() {
         let mut frame = FrameState::new();
         let mut list = DisplayList::new();
-        frame.set_frame_scissor(1, 2, 0x1_0003, 4);
+        frame.set_frame_scissor(LayoutRect::new(1, 2, 0x1_0003, 4));
         assert_eq!(frame.frame_scissor.width, 3);
         assert!(list.is_empty());
         frame.sync_and_apply_frame_scissor(&mut list);
@@ -567,9 +574,10 @@ mod tests {
             list.commands(),
             [Command::PipeSync, scissor(1.0, 2.0, 4.0, 6.0)]
         );
-        frame.reset_scissor(TargetSize {
+        frame.reset_scissor(&RenderTarget {
             width: 160,
             height: 128,
+            image: None,
         });
         assert_eq!(frame.active_scissor, ScreenRect::default());
         assert_eq!(
@@ -642,10 +650,10 @@ mod tests {
         let mut list = DisplayList::new();
         let mut env = Env::new();
         env.paused = true;
-        frame.clear_depth_image(&mut list, &mut env);
+        frame.clear_depth_image(&mut list, &TARGET, &mut env);
         assert!(list.is_empty());
         env.world_drawn = true;
-        frame.clear_depth_image(&mut list, &mut env);
+        frame.clear_depth_image(&mut list, &TARGET, &mut env);
         assert_eq!(list.len(), 5);
         assert_eq!(
             list.commands()[0],
@@ -658,7 +666,7 @@ mod tests {
         );
         assert_eq!(list.commands()[1], scissor(0.0, 0.0, 304.0, 228.0));
         env.paused = false;
-        frame.clear_depth_image(&mut list, &mut env);
+        frame.clear_depth_image(&mut list, &TARGET, &mut env);
         // The scissor is the active one now: four commands.
         assert_eq!(list.len(), 9);
         assert_eq!(
@@ -674,9 +682,9 @@ mod tests {
         let mut frame = FrameState::new();
         let mut list = DisplayList::new();
         let mut env = Env::new();
-        frame.reset_scissor(env.size);
-        frame.begin_frame(&mut list, &mut env);
-        end_frame(&mut list, &mut env);
+        frame.reset_scissor(&TARGET);
+        frame.begin_frame(&mut list, &TARGET, &mut env);
+        end_frame(&mut list, || env.asked.push("reset"));
         let kinds: Vec<&str> = list
             .commands()
             .iter()
@@ -737,7 +745,12 @@ mod tests {
     fn a_depth_rectangle_is_cleared_between_two_colour_images() {
         let mut list = DisplayList::new();
         let mut env = Env::new();
-        clear_depth_rectangle(&mut list, &mut env, 10, 20, 30, 40);
+        clear_depth_rectangle(
+            &mut list,
+            &TARGET,
+            &mut env,
+            LayoutRect::new(10, 20, 30, 40),
+        );
         assert_eq!(list.len(), 5);
         assert!(matches!(
             list.commands()[4],
@@ -747,7 +760,12 @@ mod tests {
             }
         ));
         env.depth = None;
-        clear_depth_rectangle(&mut list, &mut env, 10, 20, 30, 40);
+        clear_depth_rectangle(
+            &mut list,
+            &TARGET,
+            &mut env,
+            LayoutRect::new(10, 20, 30, 40),
+        );
         assert_eq!(list.len(), 5);
     }
 }

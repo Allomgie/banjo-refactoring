@@ -386,12 +386,10 @@ mod tests {
     fn words(list: &DisplayList) -> Vec<(u32, u32)> {
         list.commands()
             .iter()
-            .map(|command| {
-                let encoded = encode(command);
-                match encoded.w1 {
-                    Operand::Data(w1) => (encoded.w0, w1),
-                    Operand::Address(address) => panic!("{command:?} points to {address:?}"),
-                }
+            .flat_map(encode)
+            .map(|encoded| match encoded.w1 {
+                Operand::Data(w1) => (encoded.w0, w1),
+                Operand::Address(address) => panic!("a command points to {address:?}"),
             })
             .collect()
     }

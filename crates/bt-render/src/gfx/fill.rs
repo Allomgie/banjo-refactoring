@@ -46,22 +46,22 @@
 use bt_core::math::color::Rgb8;
 
 use super::display_list::{Address, Command, DisplayList, FillColor, ScreenCoord, StaticData};
-use super::frame::FrameState;
+use super::frame::{FrameState, LayoutRect};
 use super::modes::{DepthPixel, Rgba5551};
 
 /// The three commands of a fill: the fill-mode list, the fill, and the
 /// rectangle from `(x, y)` to `(x + width - 1, y + height - 1)`, each
 /// coordinate at least 0.
-fn fill(list: &mut DisplayList, x: i32, y: i32, width: i32, height: i32, color: FillColor) {
+fn fill(list: &mut DisplayList, rect: LayoutRect, color: FillColor) {
     list.push(Command::CallList(Address::Static(
         StaticData::FillRectangleSetup,
     )));
     list.push(Command::SetFillColor(color));
-    let right = x.wrapping_add(width).wrapping_sub(1);
-    let bottom = y.wrapping_add(height).wrapping_sub(1);
+    let right = rect.x.wrapping_add(rect.width).wrapping_sub(1);
+    let bottom = rect.y.wrapping_add(rect.height).wrapping_sub(1);
     list.push(Command::FillRectangle {
-        left: ScreenCoord::from_whole_pixels(x.max(0)),
-        top: ScreenCoord::from_whole_pixels(y.max(0)),
+        left: ScreenCoord::from_whole_pixels(rect.x.max(0)),
+        top: ScreenCoord::from_whole_pixels(rect.y.max(0)),
         right: ScreenCoord::from_whole_pixels(right.max(0)),
         bottom: ScreenCoord::from_whole_pixels(bottom.max(0)),
     });
@@ -72,56 +72,28 @@ fn fill(list: &mut DisplayList, x: i32, y: i32, width: i32, height: i32, color: 
 /// No caller in the game (decomp `dd255b2`).
 #[doc(alias = "func_800BC410")]
 pub fn fill_active_scissor(list: &mut DisplayList, frame: &FrameState, color: Rgb8) {
-    let scissor = frame.active_scissor();
-    fill_rectangle(
-        list,
-        i32::from(scissor.x),
-        i32::from(scissor.y),
-        i32::from(scissor.width),
-        i32::from(scissor.height),
-        color,
-    );
+    fill_rectangle(list, frame.active_scissor().into(), color);
 }
 
 /// Fills a rectangle of the colour image with an opaque colour, of which
 /// the 16-bit pixel keeps the top five bits of each channel.
 #[doc(alias = "func_800BC474")]
-pub fn fill_rectangle(
-    list: &mut DisplayList,
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
-    color: Rgb8,
-) {
+pub fn fill_rectangle(list: &mut DisplayList, rect: LayoutRect, color: Rgb8) {
     let pixel = Rgba5551::from_rgb8(color, true);
-    fill(list, x, y, width, height, FillColor::Color(pixel));
+    fill(list, rect, FillColor::Color(pixel));
 }
 
 /// Fills a rectangle of the colour image with opaque black.
 #[doc(alias = "func_800BC580")]
-pub fn fill_rectangle_black(list: &mut DisplayList, x: i32, y: i32, width: i32, height: i32) {
-    fill_rectangle(list, x, y, width, height, Rgb8::new(0, 0, 0));
+pub fn fill_rectangle_black(list: &mut DisplayList, rect: LayoutRect) {
+    fill_rectangle(list, rect, Rgb8::new(0, 0, 0));
 }
 
 /// Fills a rectangle with the farthest depth: the clear of the depth
 /// image, which the caller has bound as the colour image.
 #[doc(alias = "func_800BC5B0")]
-pub fn fill_rectangle_farthest_depth(
-    list: &mut DisplayList,
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
-) {
-    fill(
-        list,
-        x,
-        y,
-        width,
-        height,
-        FillColor::Depth(DepthPixel::FARTHEST),
-    );
+pub fn fill_rectangle_farthest_depth(list: &mut DisplayList, rect: LayoutRect) {
+    fill(list, rect, FillColor::Depth(DepthPixel::FARTHEST));
 }
 
 #[cfg(test)]
@@ -130,7 +102,7 @@ mod tests {
 
     fn rectangle(x: i32, y: i32, width: i32, height: i32) -> [u16; 4] {
         let mut list = DisplayList::new();
-        fill_rectangle_black(&mut list, x, y, width, height);
+        fill_rectangle_black(&mut list, LayoutRect::new(x, y, width, height));
         match list.commands() {
             [
                 Command::CallList(Address::Static(StaticData::FillRectangleSetup)),
@@ -168,9 +140,13 @@ mod tests {
     #[test]
     fn the_fills_differ_in_the_colour_only() {
         let mut depth = DisplayList::new();
-        fill_rectangle_farthest_depth(&mut depth, 1, 2, 3, 4);
+        fill_rectangle_farthest_depth(&mut depth, LayoutRect::new(1, 2, 3, 4));
         let mut color = DisplayList::new();
-        fill_rectangle(&mut color, 1, 2, 3, 4, Rgb8::new(0xFF, 0x80, 0x08));
+        fill_rectangle(
+            &mut color,
+            LayoutRect::new(1, 2, 3, 4),
+            Rgb8::new(0xFF, 0x80, 0x08),
+        );
         assert_eq!(depth.commands()[0], color.commands()[0]);
         assert_eq!(depth.commands()[2], color.commands()[2]);
         assert_eq!(
@@ -187,11 +163,11 @@ mod tests {
     fn the_scissor_fill_takes_the_active_scissor() {
         let mut frame = FrameState::new();
         let mut scratch = DisplayList::new();
-        frame.set_scissor(&mut scratch, 8, 16, 100, 50);
+        frame.set_scissor(&mut scratch, LayoutRect::new(8, 16, 100, 50));
         let mut list = DisplayList::new();
         fill_active_scissor(&mut list, &frame, Rgb8::new(0, 0, 0));
         let mut expected = DisplayList::new();
-        fill_rectangle_black(&mut expected, 8, 16, 100, 50);
+        fill_rectangle_black(&mut expected, LayoutRect::new(8, 16, 100, 50));
         assert_eq!(list, expected);
     }
 }

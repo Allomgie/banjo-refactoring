@@ -120,8 +120,7 @@
 //! None: what is not called from outside is called inside the file.
 
 use super::display_list::DisplayList;
-use super::frame::{FrameState, ScreenRect};
-use super::render_target::{FrameBridge, TargetEnvironment};
+use super::frame::{FrameEnvironment, FrameState, LayoutRect, ScreenRect};
 use super::screen::Screen;
 use super::viewport::{HandleId, ViewportPool};
 
@@ -207,19 +206,6 @@ pub struct PaneLayout {
     pub width: i16,
     /// The height.
     pub height: i16,
-}
-
-/// A rectangle in pixels, in 32 bits.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct LayoutRect {
-    /// The left edge.
-    pub x: i32,
-    /// The top edge.
-    pub y: i32,
-    /// The width.
-    pub width: i32,
-    /// The height.
-    pub height: i32,
 }
 
 /// A pane of the split screen (catalogue entry `ScreenPane`).
@@ -350,8 +336,7 @@ impl SplitScreen {
         if let Some(old) = self.panes[pane].viewport {
             pool.free_handle(old);
         }
-        let rect = self.layout_rect(layout);
-        let viewport = pool.create_handle(rect.x, rect.y, rect.width, rect.height);
+        let viewport = pool.create_handle(self.layout_rect(layout));
         self.panes[pane].viewport = Some(viewport);
         self.panes[pane].field_of_view = DEFAULT_FIELD_OF_VIEW;
         if let Some(view) = self.panes[pane].view {
@@ -601,13 +586,7 @@ fn bind_viewport(
     list: &mut DisplayList,
     viewport: HandleId,
 ) {
-    let rect = pool.handle_rect(viewport);
-    frame.set_frame_scissor(
-        i32::from(rect.x),
-        i32::from(rect.y),
-        i32::from(rect.width),
-        i32::from(rect.height),
-    );
+    frame.set_frame_scissor(pool.handle_rect(viewport).into());
     frame.sync_and_apply_frame_scissor(list);
     pool.set_viewport(list, viewport);
 }
@@ -631,10 +610,9 @@ impl Screen {
     /// ([`FrameState::begin_frame`]); no pane is the current one until the
     /// first is bound.
     #[doc(alias = "func_800A8BA8")]
-    pub fn begin_frame(&mut self, list: &mut DisplayList, env: &mut impl TargetEnvironment) {
+    pub fn begin_frame(&mut self, list: &mut DisplayList, env: &mut impl FrameEnvironment) {
         self.split.current = None;
-        let mut bridge = FrameBridge::new(&self.target, env);
-        self.frame.begin_frame(list, &mut bridge);
+        self.frame.begin_frame(list, &self.target, env);
     }
 
     /// Makes the full-screen pane the current one and binds it.
@@ -654,6 +632,7 @@ mod tests {
     use super::*;
     use crate::gfx::display_list::{Address, Command};
     use crate::gfx::screen::testing::{Env as Views, layouts};
+    use crate::gfx::viewport::ViewportSlot;
     use crate::gfx::viewport::ViewportSlotState;
 
     fn set_up() -> (SplitScreen, ViewportPool, Views) {
@@ -666,12 +645,7 @@ mod tests {
     }
 
     fn rect(x: i32, y: i32, width: i32, height: i32) -> LayoutRect {
-        LayoutRect {
-            x,
-            y,
-            width,
-            height,
-        }
+        LayoutRect::new(x, y, width, height)
     }
 
     #[test]
@@ -732,7 +706,7 @@ mod tests {
         // The size was set before the view existed: the pane was laid out
         // once without a view and once with it.
         assert_eq!(viewport.number(), 0);
-        assert_eq!(pool.handles[0].slot, 1);
+        assert_eq!(pool.handles[0].slot, ViewportSlot::new(1));
         assert_eq!(pool.slots[0], ViewportSlotState::Released);
         assert_eq!(split.pane_rect(&pool, FULL_SCREEN_PANE).width, 304);
         assert_eq!(split.field_of_view(FULL_SCREEN_PANE), 40.0);
@@ -886,7 +860,7 @@ mod tests {
         screen.split.set_current(&mut views, 1);
         let mut list = DisplayList::new();
         screen.bind_current_pane(&mut list);
-        let slot = screen.viewports.handles[2].slot as u8;
+        let slot = screen.viewports.handles[2].slot;
         assert_eq!(list.len(), 3);
         assert_eq!(list.commands()[0], Command::PipeSync);
         assert!(matches!(list.commands()[1], Command::SetScissor { .. }));

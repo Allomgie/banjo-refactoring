@@ -23,6 +23,13 @@ use super::render_target::RenderTarget;
 use super::split_screen::{PaneLayout, SplitScreen};
 use super::viewport::ViewportPool;
 
+/// The width of the frame buffer in pixels: the default of the render
+/// target, the screen a viewport is clamped to, and the width of the frame
+/// copy.
+pub const SCREEN_WIDTH: i32 = 304;
+/// The height of the frame buffer in pixels.
+pub const SCREEN_HEIGHT: i32 = 228;
+
 /// The state of what a frame is drawn onto. Every part starts zeroed, as
 /// the original's memory does.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +66,7 @@ impl Screen {
 #[cfg(test)]
 pub(crate) mod testing {
     use crate::gfx::display_list::ImageHandle;
+    use crate::gfx::frame::FrameEnvironment;
     use crate::gfx::render_target::TargetEnvironment;
     use crate::gfx::split_screen::{PaneLayout, ViewEnvironment, ViewHandle};
     use crate::gfx::viewport::HandleId;
@@ -114,7 +122,7 @@ pub(crate) mod testing {
         }
     }
 
-    impl TargetEnvironment for Env {
+    impl FrameEnvironment for Env {
         fn frame_buffer(&mut self) -> ImageHandle {
             self.asked.push("frame buffer".to_string());
             FRAME_BUFFER
@@ -123,13 +131,6 @@ pub(crate) mod testing {
             self.asked.push("depth".to_string());
             self.depth
         }
-        fn create_color_image(&mut self, width: u16, height: u16) -> ImageHandle {
-            self.asked.push(format!("create {width}x{height}"));
-            FIRST_IMAGE
-        }
-        fn free_color_image(&mut self, image: ImageHandle) {
-            self.asked.push(format!("free {image:?}"));
-        }
         fn game_is_paused(&mut self) -> bool {
             self.asked.push("paused".to_string());
             self.paused
@@ -137,6 +138,16 @@ pub(crate) mod testing {
         fn world_is_drawn(&mut self) -> bool {
             self.asked.push("world".to_string());
             self.world_drawn
+        }
+    }
+
+    impl TargetEnvironment for Env {
+        fn create_color_image(&mut self, width: i32, height: i32) -> ImageHandle {
+            self.asked.push(format!("create {width}x{height}"));
+            FIRST_IMAGE
+        }
+        fn free_color_image(&mut self, image: ImageHandle) {
+            self.asked.push(format!("free {image:?}"));
         }
     }
 

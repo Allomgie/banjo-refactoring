@@ -31,68 +31,40 @@
 //!
 //! # Shape of the port
 //!
-//! [`RenderTarget`] is the three globals. The frame set-up
-//! ([`frame`](super::frame)) asks for the target through its
-//! [`FrameEnvironment`]; [`FrameBridge`] answers from a [`RenderTarget`]
-//! and passes the questions to the platform and the game on to a
-//! [`TargetEnvironment`].
+//! [`RenderTarget`] is the three globals; the frame set-up
+//! ([`frame`](super::frame)) takes it where the original reads them. What
+//! the target asks of the platform is a [`FrameEnvironment`] (the frame
+//! buffer); a [`TargetEnvironment`] creates and frees the images of the
+//! targets as well.
 //!
 //! # Equivalence decisions
 //!
 //! - **The image** is an [`ImageHandle`], and `None` where the original
 //!   holds NULL: the frame buffer, which the platform names
-//!   ([`TargetEnvironment::frame_buffer`]).
+//!   ([`FrameEnvironment::frame_buffer`]).
 //! - **The size** is stored in 16 bits. A width or height of 0 selects the
 //!   default; any other value is stored as its low 16 bits, so 65536
 //!   selects a width of 0 and not the default.
 //! - **`func_800A9828`** is a K&R definition with three `s32`, and
 //!   `func_800A9800` is declared to return an `int` and returns nothing.
-//! - **`FrameEnvironment::reset_render_target`** cannot be answered by the
-//!   bridge, which holds the target but not the scissors and the split
-//!   screen that a reset changes. No function that the bridge is used for
-//!   asks for it; `end_frame`, which does, is called by the frame driver,
-//!   which is deferred (`core2/1E80A70.c`).
+//! - **Pixel sizes** are `i32` at the interface, as the original's
+//!   parameters are; the 16-bit fields of [`RenderTarget`] are where they
+//!   are truncated.
 
 use super::display_list::ImageHandle;
-use super::frame::{FrameEnvironment, TargetSize};
-use super::screen::Screen;
+use super::frame::{FrameEnvironment, LayoutRect};
+use super::screen::{SCREEN_HEIGHT, SCREEN_WIDTH, Screen};
 use super::split_screen::ViewEnvironment;
 
-/// The width of the frame buffer in pixels, the default of the target.
-pub const DEFAULT_WIDTH: i16 = 304;
-/// The height of the frame buffer in pixels.
-pub const DEFAULT_HEIGHT: i16 = 228;
-
-/// What the render target and the frame set-up ask of the platform
-/// (`bt_platform::gfx_backend`) and of the game, which lies above this
-/// crate (R-3.2).
-pub trait TargetEnvironment {
-    /// The frame buffer the picture of this frame is drawn into.
-    ///
-    /// The original's `func_80014F00`.
-    fn frame_buffer(&mut self) -> ImageHandle;
-
-    /// The depth image, if the platform has one.
-    ///
-    /// The original's `func_8001A0A8`.
-    fn depth_image(&mut self) -> Option<ImageHandle>;
-
-    /// Creates a 16-bit colour image of this size for the game to draw
-    /// into (the original takes it from the heap).
-    fn create_color_image(&mut self, width: u16, height: u16) -> ImageHandle;
+/// What the targets of their own ask of the platform
+/// (`bt_platform::gfx_backend`) on top of the frame set-up's questions.
+pub trait TargetEnvironment: FrameEnvironment {
+    /// Creates a 16-bit colour image of this size in pixels for the game
+    /// to draw into (the original takes it from the heap).
+    fn create_color_image(&mut self, width: i32, height: i32) -> ImageHandle;
 
     /// Frees an image of [`create_color_image`](Self::create_color_image).
     fn free_color_image(&mut self, image: ImageHandle);
-
-    /// Whether the game is paused (the original's game mode 4).
-    ///
-    /// The original's `func_800A8184`.
-    fn game_is_paused(&mut self) -> bool;
-
-    /// Whether the world is drawn this frame.
-    ///
-    /// The original's `func_800EA358`.
-    fn world_is_drawn(&mut self) -> bool;
 }
 
 /// The render target (catalogue entry `RenderTarget`). It starts zeroed,
@@ -122,66 +94,19 @@ impl RenderTarget {
         }
     }
 
-    /// The size of the target.
-    pub const fn size(&self) -> TargetSize {
-        TargetSize {
-            width: self.width,
-            height: self.height,
-        }
+    /// The whole target: from the origin, of its width and height.
+    pub fn rect(&self) -> LayoutRect {
+        LayoutRect::new(0, 0, i32::from(self.width), i32::from(self.height))
     }
 
     /// The image that is drawn into: the target's own, or the frame buffer
     /// of the platform.
     #[doc(alias = "func_800A989C")]
-    pub fn color_image(&self, env: &mut impl TargetEnvironment) -> ImageHandle {
+    pub fn color_image(&self, env: &mut impl FrameEnvironment) -> ImageHandle {
         match self.image {
             Some(image) => image,
             None => env.frame_buffer(),
         }
-    }
-}
-
-/// The [`FrameEnvironment`] of the frame set-up, answered from a render
-/// target and a [`TargetEnvironment`].
-pub struct FrameBridge<'a, E> {
-    target: &'a RenderTarget,
-    env: &'a mut E,
-}
-
-impl<'a, E: TargetEnvironment> FrameBridge<'a, E> {
-    /// The environment of a frame that is drawn into `target`.
-    pub fn new(target: &'a RenderTarget, env: &'a mut E) -> FrameBridge<'a, E> {
-        FrameBridge { target, env }
-    }
-}
-
-impl<E: TargetEnvironment> FrameEnvironment for FrameBridge<'_, E> {
-    fn target_size(&self) -> TargetSize {
-        self.target.size()
-    }
-
-    fn color_image(&mut self) -> ImageHandle {
-        self.target.color_image(self.env)
-    }
-
-    /// # Panics
-    ///
-    /// Always: a reset changes the scissors and the split screen, which
-    /// the bridge does not hold ([`Screen::reset_render_target`]).
-    fn reset_render_target(&mut self) {
-        unreachable!("the render target is reset through the screen");
-    }
-
-    fn depth_image(&mut self) -> Option<ImageHandle> {
-        self.env.depth_image()
-    }
-
-    fn game_is_paused(&mut self) -> bool {
-        self.env.game_is_paused()
-    }
-
-    fn world_is_drawn(&mut self) -> bool {
-        self.env.world_is_drawn()
     }
 }
 
@@ -199,18 +124,13 @@ impl Screen {
         width: i32,
         height: i32,
     ) {
+        let width = if width != 0 { width } else { SCREEN_WIDTH };
+        let height = if height != 0 { height } else { SCREEN_HEIGHT };
         self.target.image = image;
-        self.target.width = if width != 0 {
-            width as i16
-        } else {
-            DEFAULT_WIDTH
-        };
-        self.target.height = if height != 0 {
-            height as i16
-        } else {
-            DEFAULT_HEIGHT
-        };
-        self.frame.reset_scissor(self.target.size());
+        // The fields keep the low 16 bits.
+        self.target.width = width as i16;
+        self.target.height = height as i16;
+        self.frame.reset_scissor(&self.target);
         self.split.set_screen_size(
             &mut self.viewports,
             env,
@@ -298,22 +218,5 @@ mod tests {
         assert_eq!((screen.target.width, screen.target.height), (304, 0));
         screen.set_render_target(&mut env, None, 0x1_0001, -1);
         assert_eq!((screen.target.width, screen.target.height), (1, -1));
-    }
-
-    #[test]
-    fn the_bridge_answers_from_the_target() {
-        let mut env = Env::default();
-        let target = RenderTarget {
-            width: 160,
-            height: 128,
-            image: None,
-        };
-        let mut bridge = FrameBridge::new(&target, &mut env);
-        assert_eq!(bridge.target_size(), target.size());
-        assert_eq!(bridge.color_image(), FRAME_BUFFER);
-        assert_eq!(bridge.depth_image(), None);
-        assert!(!bridge.game_is_paused());
-        assert!(!bridge.world_is_drawn());
-        assert_eq!(env.asked, ["frame buffer", "depth", "paused", "world"]);
     }
 }

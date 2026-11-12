@@ -51,14 +51,14 @@
 
 use super::display_list::{DisplayList, ImageHandle};
 use super::frame::set_color_image;
-use super::render_target::{FrameBridge, TargetEnvironment};
+use super::render_target::TargetEnvironment;
 use super::screen::Screen;
 use super::split_screen::ViewEnvironment;
 
 /// The width of the off-screen image in pixels.
-pub const OFFSCREEN_WIDTH: u16 = 160;
+pub const OFFSCREEN_WIDTH: i32 = 160;
 /// The height of the off-screen image in pixels.
-pub const OFFSCREEN_HEIGHT: u16 = 128;
+pub const OFFSCREEN_HEIGHT: i32 = 128;
 
 /// The off-screen target (catalogue entry `OffscreenTarget`): the image
 /// (`D_8012D5F0`) and whether its heap block is allocated (`D_8012D5F4`).
@@ -124,12 +124,7 @@ impl Screen {
     #[doc(alias = "func_800E8144")]
     pub fn select_offscreen_target(&mut self, env: &mut impl ViewEnvironment) {
         if let OffscreenTarget::Live(image) = self.offscreen {
-            self.set_render_target(
-                env,
-                Some(image),
-                i32::from(OFFSCREEN_WIDTH),
-                i32::from(OFFSCREEN_HEIGHT),
-            );
+            self.set_render_target(env, Some(image), OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT);
         }
     }
 
@@ -152,10 +147,9 @@ impl Screen {
             return;
         }
         self.reset_render_target(env);
-        let mut bridge = FrameBridge::new(&self.target, env);
-        self.frame.clear_depth_image(list, &mut bridge);
-        set_color_image(list, &mut bridge);
-        self.frame.clear_color_image(list, &mut bridge);
+        self.frame.clear_depth_image(list, &self.target, env);
+        set_color_image(list, &self.target, env);
+        self.frame.clear_color_image(list, &self.target);
         self.bind_current_pane(list);
     }
 }

@@ -13,6 +13,9 @@
 //! its arm in the adapter helper of the oracle tests
 //! (`port_tests::display_list`).
 
+use super::modes::LookAtAxis;
+use super::viewport::ViewportSlot;
+
 /// The data a command refers to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Address {
@@ -53,8 +56,8 @@ pub enum Address {
     /// slot: the original points into the pool's array `D_800797B8`, 16
     /// bytes per slot.
     Viewport {
-        /// The slot, 0 to 31.
-        slot: u8,
+        /// The slot.
+        slot: ViewportSlot,
     },
     /// A place inside an asset the cache holds (a sprite's pixels and
     /// display lists, a font's glyph sheet): the original points into the
@@ -85,16 +88,15 @@ pub enum Address {
         /// The offset from the data's start in bytes.
         offset: u32,
     },
-    /// A place in the ring of reflection look-ats of the model renderer
+    /// A light in the ring of reflection look-ats of the model renderer
     /// (`D_8012CA40`, 32 slots of 32 bytes: the light of the x axis, then
     /// the light of the y axis, 16 bytes each). The ring is state of the
     /// renderer, not initialised data of the build.
     LookAtRing {
         /// The slot, 0 to 31.
         slot: u8,
-        /// The offset in the slot in bytes: 0 for the first light, 16 for
-        /// the second.
-        offset: u8,
+        /// Which of the slot's two lights.
+        axis: LookAtAxis,
     },
 }
 
@@ -275,13 +277,12 @@ impl Segment {
     }
 }
 
-/// An address inside a segment: the segment and the offset from its base.
+/// An address inside a segment: the segment and the offset from its base,
+/// which has 24 bits ([`SegmentAddress::new`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SegmentAddress {
-    /// The segment.
-    pub segment: Segment,
-    /// The offset from the segment's base in bytes (24 bits).
-    pub offset: u32,
+    segment: Segment,
+    offset: u32,
 }
 
 impl SegmentAddress {
@@ -304,6 +305,16 @@ impl SegmentAddress {
     /// The start of `segment`.
     pub const fn start_of(segment: Segment) -> SegmentAddress {
         SegmentAddress::new(segment, 0)
+    }
+
+    /// The segment.
+    pub const fn segment(self) -> Segment {
+        self.segment
+    }
+
+    /// The offset from the segment's base in bytes, 24 bits.
+    pub const fn offset(self) -> u32 {
+        self.offset
     }
 
     /// The address as the word the game's data and commands hold: the

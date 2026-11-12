@@ -848,14 +848,14 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             axis: LookAtAxis::X,
             light: Address::LookAtRing {
                 slot: slot as u8,
-                offset: 0,
+                axis: LookAtAxis::X,
             },
         });
         self.list.push(Command::SetLookAt {
             axis: LookAtAxis::Y,
             light: Address::LookAtRing {
                 slot: slot as u8,
-                offset: 16,
+                axis: LookAtAxis::Y,
             },
         });
         self.env.write_look_at(slot, &lights);
@@ -1619,7 +1619,7 @@ mod tests {
                 axis: LookAtAxis::Y,
                 light: Address::LookAtRing {
                     slot: 0,
-                    offset: 16
+                    axis: LookAtAxis::Y
                 }
             }
         );
