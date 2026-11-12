@@ -162,7 +162,7 @@ panicked at the same point with the same state.
 | `func_80022ECC` | `SequencePlayer::refresh_channel_filter` | 1500 | 1500 | 0 | 0 | 0 | 0 |
 | `func_80023008` | `SequencePlayer::handle_midi` | 1500 | 1394 | 96 | 10 | 21 | 0 |
 | `func_80024A5C` | `SequencePlayer::handle_meta` | 1500 | 1500 | 0 | 0 | 7 | 0 |
-| `func_80024C9C` | `insert_by_delay` | 1500 | 1500 | 0 | 0 | 0 | 0 |
+| `func_80024C9C` | `EventQueue::insert_by_delay` | 1500 | 1500 | 0 | 0 | 0 | 0 |
 | `func_80024D90` | `SequencePlayer::apply_tempo` | 1500 | 1500 | 0 | 0 | 0 | 0 |
 | `func_80024DD8` | `SequencePlayer::post_next_sequence_event` | 1500 | 1500 | 0 | 0 | 0 | 0 |
 | `func_80024E70` | `SequencePlayer::set_max_voices` | 1500 | 1500 | 0 | 0 | 0 | 0 |

@@ -397,6 +397,24 @@ impl Instrument {
         self.0[2]
     }
 
+    /// The tremolo of the instrument's notes (+0x4 to +0x7): kind, rate,
+    /// depth and delay, as the sequence player reads them.
+    pub const fn tremolo(&self) -> [u8; 4] {
+        [self.0[4], self.0[5], self.0[6], self.0[7]]
+    }
+
+    /// The vibrato of the instrument's notes (+0x8 to +0xB), in the order
+    /// of [`Instrument::tremolo`].
+    pub const fn vibrato(&self) -> [u8; 4] {
+        [self.0[8], self.0[9], self.0[0xA], self.0[0xB]]
+    }
+
+    /// The range of the pitch bend of the instrument's channel in cents (a
+    /// signed halfword at +0xC).
+    pub const fn bend_range(&self) -> i16 {
+        i16::from_be_bytes([self.0[0xC], self.0[0xD]])
+    }
+
     /// How many wave records the instrument has (a signed halfword).
     pub const fn wave_count(&self) -> i16 {
         i16::from_be_bytes([self.0[0xE], self.0[0xF]])

@@ -16,8 +16,8 @@
 //! | `func_80022D1C` | [`SequencePlayer::next_sequence_event`] |
 //! | `func_80022E20`, `func_80022ECC` | [`SequencePlayer::refresh_channel_volume`], [`SequencePlayer::refresh_channel_filter`] |
 //! | `func_80023008` | [`SequencePlayer::handle_midi`] |
-//! | `func_80024A5C` | [`SequencePlayer::handle_meta`] |
-//! | `func_80024C9C` | [`insert_by_delay`] |
+//! | `func_80024A5C` | [`SequencePlayer::handle_meta`] (its queue half is [`EventQueue::retime_where`]) |
+//! | `func_80024C9C` | [`EventQueue::insert_by_delay`] |
 //! | `func_80024D90` | [`SequencePlayer::apply_tempo`] |
 //! | `func_80024DD8` | [`SequencePlayer::post_next_sequence_event`] |
 //! | `func_80024E70` | [`SequencePlayer::set_max_voices`] |
@@ -150,10 +150,18 @@
 //!   (D-20). The audio heap is cleared at boot, and the port's fresh values
 //!   are the same zeros.
 //! - **`new` builds the whole player.** The original writes most fields of a
-//!   block that is zero at boot. Its first call, `func_80026100`, runs
-//!   before the channels exist and loops over the zero channel count of the
-//!   block: it only fills the channel mask. The port does the same in that
-//!   order.
+//!   block that is zero at boot, one by one, and registers the player with
+//!   the synthesizer last. Its first call, `func_80026100`, runs before the
+//!   channels exist and loops over the zero channel count of the block: it
+//!   only fills the channel mask. The port builds the player as one value
+//!   with the fields' final values; the order of the stores shows nowhere,
+//!   and the registration ([`Synthesizer::add_client`]) is still the last
+//!   thing it does.
+//! - **Closed sets are enums.** The phases of a voice's envelope and of its
+//!   note ([`EnvelopePhase`], [`NotePhase`]) are bytes in the original,
+//!   which writes only the values the enums have; the bits of a voice's
+//!   oscillators are two `bool`s, and the switch of a channel's own envelope
+//!   is a `bool` (the original tests its byte for not 0 and only clears it).
 //! - **The bank is dropped.** The word at +0x20 is cleared at start-up and
 //!   passed to `func_8002A024`, which does not read it. A set-bank event
 //!   (type 14) is ignored by the handler, as in the original.
@@ -213,14 +221,15 @@
 
 use bt_assets::RomSource;
 use bt_assets::sound::{Pool, SoundBanks, WaveRecord, WaveSlot};
-use bt_core::collections::{LinkNode, link_insert_after, link_remove};
 use bt_core::math::float::{float_trap, truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::sin_radians;
 use bt_core::time::FrameCounter;
 
 use super::cseq::{CompactSequence, EventKind};
-use super::evtq::{EventQueue, FREE_LIST, HEAD_NODES, POST_AT_END, POSTED_LIST, TypedEvent};
-use super::{ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, cents_to_ratio};
+use super::evtq::{EventQueue, POST_AT_END, TypedEvent, Visit};
+use super::{
+    ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart, cents_to_ratio, power_by_squaring,
+};
 
 /// The channels the stop of a player walks, whatever the player has: the
 /// tracks of a compact sequence.
@@ -336,29 +345,59 @@ pub mod controller {
     pub const FADE_TO: u8 = 0xFF;
 }
 
-/// The values of [`Voice::envelope_phase`].
-pub mod envelope_phase {
-    pub const ATTACK: u8 = 0;
-    pub const DECAY: u8 = 1;
-    pub const RELEASE: u8 = 3;
+/// Where a voice's envelope is ([`Voice::envelope_phase`]); the
+/// discriminants are the original's byte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EnvelopePhase {
+    /// The attack; a [`SeqEvent::Envelope`] is posted for its end.
+    #[default]
+    Attack = 0,
+    /// From the end of the attack on.
+    Decay = 1,
+    /// The release.
+    Release = 3,
 }
 
-/// The values of [`Voice::phase`].
-pub mod note_phase {
+impl EnvelopePhase {
+    /// The phase of the original's byte; `None` for a byte the player never
+    /// writes.
+    pub const fn from_byte(byte: u8) -> Option<EnvelopePhase> {
+        Some(match byte {
+            0 => EnvelopePhase::Attack,
+            1 => EnvelopePhase::Decay,
+            3 => EnvelopePhase::Release,
+            _ => return None,
+        })
+    }
+}
+
+/// Where a voice's note is ([`Voice::phase`]); the discriminants are the
+/// original's byte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NotePhase {
     /// The note is on.
-    pub const ON: u8 = 0;
+    #[default]
+    On = 0,
     /// The note is on and the sustain pedal is down.
-    pub const SUSTAINED: u8 = 2;
+    Sustained = 2,
     /// The note is off: the voice is released.
-    pub const RELEASED: u8 = 3;
+    Released = 3,
     /// The note is off, and the pedal holds the voice.
-    pub const HELD_BY_PEDAL: u8 = 4;
+    HeldByPedal = 4,
 }
 
-/// The bits of [`Voice::oscillators`].
-pub mod oscillator_flag {
-    pub const TREMOLO: u8 = 0x01;
-    pub const VIBRATO: u8 = 0x02;
+impl NotePhase {
+    /// The phase of the original's byte; `None` for a byte the player never
+    /// writes.
+    pub const fn from_byte(byte: u8) -> Option<NotePhase> {
+        Some(match byte {
+            0 => NotePhase::On,
+            2 => NotePhase::Sustained,
+            3 => NotePhase::Released,
+            4 => NotePhase::HeldByPedal,
+            _ => return None,
+        })
+    }
 }
 
 /// The bits of [`Channel::message_flags`]; the bits from bit 2 on are the
@@ -406,20 +445,8 @@ impl SemitoneRatios {
             semitones != i32::MIN,
             "SemitoneRatios::ratio(i32::MIN): the original never returns"
         );
-        let (mut base, mut remaining) = if semitones >= 0 {
-            (self.up, semitones)
-        } else {
-            (self.down, -semitones)
-        };
-        let mut ratio = 1.0f32;
-        while remaining != 0 {
-            if remaining & 1 != 0 {
-                ratio *= base;
-            }
-            base *= base;
-            remaining >>= 1;
-        }
-        ratio
+        let base = if semitones >= 0 { self.up } else { self.down };
+        power_by_squaring(base, semitones.unsigned_abs())
     }
 }
 
@@ -432,17 +459,7 @@ const TWO_PI: f32 = 6.283_185_5;
 /// power of the setting, computed by squaring.
 #[doc(alias = "func_80021C10")]
 pub fn vibrato_depth(setting: u8) -> f32 {
-    let mut base = VIBRATO_DEPTH_BASE;
-    let mut depth = 1.0f32;
-    let mut remaining = setting;
-    while remaining != 0 {
-        if remaining & 1 != 0 {
-            depth *= base;
-        }
-        base *= base;
-        remaining >>= 1;
-    }
-    depth
+    power_by_squaring(VIBRATO_DEPTH_BASE, u32::from(setting))
 }
 
 /// An oscillator of an [`Oscillators`] implementation.
@@ -458,6 +475,20 @@ pub struct OscillatorSettings {
     pub rate: u8,
     pub depth: u8,
     pub delay: u8,
+}
+
+impl OscillatorSettings {
+    /// The settings from their four bytes, in the order of the fields (an
+    /// instrument's, `Instrument::tremolo` and `Instrument::vibrato`).
+    pub const fn from_bytes(bytes: [u8; 4]) -> OscillatorSettings {
+        let [kind, rate, depth, delay] = bytes;
+        OscillatorSettings {
+            kind,
+            rate,
+            depth,
+            delay,
+        }
+    }
 }
 
 /// What a note asks of [`Oscillators::start`].
@@ -808,9 +839,9 @@ pub enum SeqEvent {
         section: u8,
         value: i32,
     },
-    /// The mark of "no event": the queue was empty (-1).
-    None,
-    /// Any other code; the handler ignores it.
+    /// Any other code; the handler ignores it. Among them -1, the mark the
+    /// original writes for an empty queue (the port's handler panics
+    /// there, [`QUEUE_RAN_EMPTY`]).
     Other(i16),
 }
 
@@ -838,7 +869,6 @@ impl TypedEvent for SeqEvent {
             SeqEvent::Vibrato { .. } => 23,
             SeqEvent::FxMixAdjustment { .. } => 24,
             SeqEvent::FxParameter { .. } => 25,
-            SeqEvent::None => -1,
             SeqEvent::Other(code) => code,
         }
     }
@@ -955,9 +985,9 @@ pub struct Channel {
     pub attack_time: i32,
     pub decay_time: i32,
     pub release_time: i32,
-    /// See [`Channel::attack_time`] (+0x24). A program change clears it and
-    /// nothing in the player sets it.
-    pub use_channel_envelope: u8,
+    /// See [`Channel::attack_time`] (+0x24, a byte the player tests for not
+    /// 0). A program change clears it and nothing in the player sets it.
+    pub use_channel_envelope: bool,
     pub attack_volume: u8,
     pub decay_volume: u8,
     pub detune: i8,
@@ -998,14 +1028,16 @@ pub struct Voice {
     pub channel: u8,
     pub key: u8,
     pub velocity: u8,
-    /// Where the envelope is ([`envelope_phase`]) (+0x38).
-    pub envelope_phase: u8,
-    /// Where the note is ([`note_phase`]) (+0x39).
-    pub phase: u8,
+    /// Where the envelope is (+0x38).
+    pub envelope_phase: EnvelopePhase,
+    /// Where the note is (+0x39).
+    pub phase: NotePhase,
     /// The gain of the tremolo, 127 without one (+0x3A).
     pub tremolo: u8,
-    /// Which oscillators the voice has ([`oscillator_flag`]) (+0x3B).
-    pub oscillators: u8,
+    /// Whether the voice has a tremolo and a vibrato: bits 0 and 1 of the
+    /// original's byte (+0x3B).
+    pub has_tremolo: bool,
+    pub has_vibrato: bool,
     /// The oscillators (+0x3C, +0x40); they keep their last value.
     pub tremolo_oscillator: Option<OscillatorId>,
     pub vibrato_oscillator: Option<OscillatorId>,
@@ -1110,34 +1142,6 @@ pub struct SequencePlayer {
     pub semitones: SemitoneRatios,
 }
 
-/// Puts an item that is in neither list of `queue` into the posted list by
-/// its delay, which counts from now: behind every event that is due at the
-/// same time or earlier. The item's delay becomes the delay after the
-/// event before it.
-///
-/// It is the insertion of [`EventQueue::post`] for an item that holds its
-/// event already; the tempo change uses it to move the note-offs.
-#[doc(alias = "func_80024C9C")]
-pub fn insert_by_delay(queue: &mut EventQueue<SeqEvent>, node: usize) {
-    let item = node - HEAD_NODES;
-    let mut before = POSTED_LIST;
-    loop {
-        let Some(next) = queue.links[before].next else {
-            link_insert_after(&mut queue.links, node, before);
-            return;
-        };
-        let delta = queue.items[item].delta;
-        let next_delta = queue.items[next - HEAD_NODES].delta;
-        if delta < next_delta {
-            queue.items[next - HEAD_NODES].delta = next_delta.wrapping_sub(delta);
-            link_insert_after(&mut queue.links, node, before);
-            return;
-        }
-        queue.items[item].delta = delta.wrapping_sub(next_delta);
-        before = next;
-    }
-}
-
 /// The bit of a channel in the channel mask. The original shifts by the
 /// channel number, of which the processor takes the low five bits.
 fn channel_bit(channel: u8) -> u32 {
@@ -1156,26 +1160,31 @@ impl SequencePlayer {
         synth: &mut dyn Synthesizer,
     ) -> SequencePlayer {
         let voice_count = config.max_voices.max(0) as usize;
-        let mut player = SequencePlayer {
-            client: ClientId::default(),
+        let mut channel = Channel::default();
+        channel.init();
+        SequencePlayer {
             sequence: None,
             has_target: false,
             time: 0,
-            microseconds_per_tick: 0,
+            microseconds_per_tick: DEFAULT_MICROSECONDS_PER_TICK,
             next_delta: 0,
             state: PlayerState::Stopped,
-            channel_mask: 0,
-            volume: 0,
-            debug_flags: 0,
-            next_event: SeqEvent::NextSequenceEvent,
-            queue: EventQueue::default(),
-            frame_time: 0,
-            channels: Vec::new(),
+            // `func_80026100` runs before the channels exist: it only fills
+            // the mask.
+            channel_mask: u32::MAX,
+            volume: FULL_VOLUME,
+            debug_flags: config.debug_flags,
+            next_event: SeqEvent::Timer,
+            queue: EventQueue::new(config.max_events.max(0) as usize),
+            frame_time: UPDATE_INTERVAL,
+            channels: vec![channel; usize::from(config.max_channels)],
             voices: vec![Voice::default(); voice_count],
-            voice_next: vec![None; voice_count],
+            // Each voice goes to the front of the free list: the last one
+            // is first, and each links to the one before it.
+            voice_next: (0..voice_count).map(|voice| voice.checked_sub(1)).collect(),
             mapped_head: None,
             mapped_tail: None,
-            free_head: None,
+            free_head: voice_count.checked_sub(1),
             oscillators_installed: config.oscillators,
             fx_mix_offset: 0.0,
             fx_mix_scale: 1.0,
@@ -1183,23 +1192,8 @@ impl SequencePlayer {
             max_voices: config.max_voices as u8,
             voice_count: 0,
             semitones,
-        };
-        // Before the channels exist: only the mask is filled.
-        player.reset_channel_fades();
-        player.microseconds_per_tick = DEFAULT_MICROSECONDS_PER_TICK;
-        player.volume = FULL_VOLUME;
-        player.debug_flags = config.debug_flags;
-        player.frame_time = UPDATE_INTERVAL;
-        player.next_event = SeqEvent::Timer;
-        player.channels = vec![Channel::default(); usize::from(config.max_channels)];
-        player.init_channels();
-        for voice in 0..voice_count {
-            player.voice_next[voice] = player.free_head;
-            player.free_head = Some(voice);
+            client: synth.add_client(),
         }
-        player.queue = EventQueue::new(config.max_events.max(0) as usize);
-        player.client = synth.add_client();
-        player
     }
 
     /// The player's target: its sequence, once a set-sequence event has
@@ -1230,7 +1224,7 @@ impl SequencePlayer {
     /// Posts an event `delay` microseconds from now, unless the queue is
     /// down to its last item.
     fn post(&mut self, event: SeqEvent, delay: i32) {
-        self.queue.post(event, delay, false);
+        self.queue.post(event, delay);
     }
 
     /// The player's handler: carries out the current event and every event
@@ -1247,7 +1241,10 @@ impl SequencePlayer {
         loop {
             match self.next_event {
                 SeqEvent::NextSequenceEvent => self.next_sequence_event(ctx),
-                SeqEvent::Timer => self.queue.post(SeqEvent::Timer, self.frame_time, true),
+                SeqEvent::Timer => {
+                    self.queue
+                        .post_with_last_item(SeqEvent::Timer, self.frame_time);
+                }
                 SeqEvent::VoiceEnd { voice } => self.end_voice(ctx, voice),
                 SeqEvent::Envelope {
                     voice,
@@ -1255,8 +1252,8 @@ impl SequencePlayer {
                     volume,
                 } => {
                     let state = &mut self.voices[voice];
-                    if state.envelope_phase == envelope_phase::ATTACK {
-                        state.envelope_phase = envelope_phase::DECAY;
+                    if state.envelope_phase == EnvelopePhase::Attack {
+                        state.envelope_phase = EnvelopePhase::Decay;
                     }
                     state.envelope_end = self.time.wrapping_add(delta);
                     state.envelope_gain = volume;
@@ -1282,19 +1279,12 @@ impl SequencePlayer {
                     self.voices[voice].vibrato = value;
                     let state = self.voices[voice];
                     let settings = self.channels[usize::from(channel)];
-                    let id = self.voice_id(voice);
-                    ctx.synth
-                        .set_pitch(id, state.pitch * state.vibrato * settings.pitch_bend);
+                    ctx.synth.set_pitch(
+                        self.voice_id(voice),
+                        state.pitch * state.vibrato * settings.pitch_bend,
+                    );
                     if settings.filter_enabled != 0 {
-                        let key_base = self.sample_of(ctx.banks, voice).key_base;
-                        let semitones = (i32::from(settings.filter_key)
-                            + (i32::from(state.key) - i32::from(key_base)))
-                            - 0x40;
-                        let frequency = (FILTER_BASE_FREQUENCY
-                            * self.semitones.ratio(semitones)
-                            * settings.pitch_bend)
-                            * state.vibrato;
-                        ctx.synth.set_filter_frequency(id, frequency);
+                        self.send_filter_frequency(ctx, voice, &settings);
                     }
                     self.post(
                         SeqEvent::Vibrato {
@@ -1318,23 +1308,19 @@ impl SequencePlayer {
                 } => self.handle_meta(status, meta_type, data),
                 SeqEvent::Volume(volume) => {
                     self.volume = volume;
-                    let mut current = self.mapped_head;
-                    while let Some(voice) = current {
-                        self.ramp_voice_volume(ctx, voice);
-                        current = self.voice_next[voice];
-                    }
+                    self.for_each_mapped_voice(|player, voice| {
+                        player.ramp_voice_volume(ctx, voice)
+                    });
                 }
                 SeqEvent::FxMixAdjustment { offset, scale } => {
                     self.fx_mix_offset = offset;
                     self.fx_mix_scale = scale;
-                    let mut current = self.mapped_head;
-                    while let Some(voice) = current {
-                        if self.voices[voice].envelope_phase != envelope_phase::RELEASE {
-                            let mix = self.voice_fx_mix(voice);
-                            ctx.synth.set_fx_mix(self.voice_id(voice), mix);
+                    self.for_each_mapped_voice(|player, voice| {
+                        if player.voices[voice].envelope_phase != EnvelopePhase::Release {
+                            let mix = player.voice_fx_mix(voice);
+                            ctx.synth.set_fx_mix(player.voice_id(voice), mix);
                         }
-                        current = self.voice_next[voice];
-                    }
+                    });
                 }
                 SeqEvent::FxParameter {
                     bus,
@@ -1380,7 +1366,6 @@ impl SequencePlayer {
                 | SeqEvent::SequenceMidi(_)
                 | SeqEvent::SequenceTempo
                 | SeqEvent::SequenceEnd
-                | SeqEvent::None
                 | SeqEvent::Other(_) => {}
             }
             match self.queue.next_event() {
@@ -1404,7 +1389,7 @@ impl SequencePlayer {
         let id = self.voice_id(voice);
         ctx.synth.stop_voice(id);
         ctx.synth.free_voice(id);
-        if self.voices[voice].oscillators != 0 {
+        if self.voices[voice].has_tremolo || self.voices[voice].has_vibrato {
             self.remove_oscillator_events(ctx.oscillators, voice);
         }
         self.unmap_voice(ctx.banks, voice);
@@ -1423,27 +1408,86 @@ impl SequencePlayer {
     /// fade jumps to its target, and a [`SeqEvent::Stop`] is posted behind
     /// everything else.
     fn begin_stop(&mut self, ctx: &mut Context<'_>) {
-        self.queue.flush_type(0);
-        self.queue.flush_type(21);
-        self.queue.flush_type(2);
-        let mut current = self.mapped_head;
-        while let Some(voice) = current {
-            if self.drop_late_voice_end(voice, STOP_FADE) {
-                self.release_voice(ctx.synth, voice, STOP_FADE);
+        self.queue
+            .remove_where(|event| matches!(event, SeqEvent::NextSequenceEvent));
+        self.queue
+            .remove_where(|event| matches!(event, SeqEvent::NoteOff(_)));
+        self.queue
+            .remove_where(|event| matches!(event, SeqEvent::Midi(_)));
+        self.for_each_mapped_voice(|player, voice| {
+            if player.drop_late_voice_end(voice, STOP_FADE) {
+                player.release_voice(ctx.synth, voice, STOP_FADE);
             }
-            current = self.voice_next[voice];
-        }
-        for channel in 0..CHANNELS {
-            let settings = &mut self.channels[channel];
+        });
+        for channel in 0..CHANNELS as u8 {
+            let settings = &mut self.channels[usize::from(channel)];
             settings.level = settings.fade_target;
-            if settings.level == 0 {
-                self.channel_mask &= !channel_bit(channel as u8);
-            } else {
-                self.channel_mask |= channel_bit(channel as u8);
-            }
+            let audible = settings.level != 0;
+            self.set_channel_audible(channel, audible);
         }
         self.state = PlayerState::Stopping;
         self.post(SeqEvent::Stop, POST_AT_END);
+    }
+
+    /// Puts a channel in the mask or takes it out.
+    fn set_channel_audible(&mut self, channel: u8, audible: bool) {
+        if audible {
+            self.channel_mask |= channel_bit(channel);
+        } else {
+            self.channel_mask &= !channel_bit(channel);
+        }
+    }
+
+    /// The mapped voices, the oldest first.
+    fn mapped_voices(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::successors(self.mapped_head, |&voice| self.voice_next[voice])
+    }
+
+    /// Calls `f` for each mapped voice, the oldest first. The voice after
+    /// one is read when `f` has returned, as in the original's walks.
+    fn for_each_mapped_voice(&mut self, mut f: impl FnMut(&mut Self, usize)) {
+        let mut current = self.mapped_head;
+        while let Some(voice) = current {
+            f(self, voice);
+            current = self.voice_next[voice];
+        }
+    }
+
+    /// [`SequencePlayer::for_each_mapped_voice`] for the voices of one
+    /// channel.
+    fn for_each_channel_voice(&mut self, channel: u8, mut f: impl FnMut(&mut Self, usize)) {
+        self.for_each_mapped_voice(|player, voice| {
+            if player.voices[voice].channel == channel {
+                f(player, voice);
+            }
+        });
+    }
+
+    /// Sends a voice's filter frequency after its pitch changed:
+    /// [`FILTER_BASE_FREQUENCY`] moved by the voice's key over its sample's
+    /// key and by the filter key of `settings` less 0x40, times their pitch
+    /// bend and the voice's vibrato.
+    fn send_filter_frequency(&self, ctx: &mut Context<'_>, voice: usize, settings: &Channel) {
+        let state = &self.voices[voice];
+        let key_base = self.sample_of(ctx.banks, voice).key_base;
+        let semitones =
+            i32::from(state.key) - i32::from(key_base) + i32::from(settings.filter_key) - 0x40;
+        let frequency = FILTER_BASE_FREQUENCY
+            * self.semitones.ratio(semitones)
+            * settings.pitch_bend
+            * state.vibrato;
+        ctx.synth
+            .set_filter_frequency(self.voice_id(voice), frequency);
+    }
+
+    /// The release time of a voice: the channel's if it uses its own
+    /// envelope, else the sample's.
+    fn release_time_of(&self, banks: &SoundBanks, voice: usize, settings: &Channel) -> i32 {
+        if settings.use_channel_envelope {
+            settings.release_time
+        } else {
+            self.sample_of(banks, voice).release_time
+        }
     }
 
     /// Reads the next event of the sequence and carries it out: a MIDI
@@ -1498,14 +1542,11 @@ impl SequencePlayer {
     /// Ramps every voice of a channel that is not released to its volume.
     #[doc(alias = "func_80022E20")]
     pub fn refresh_channel_volume(&mut self, ctx: &mut Context<'_>, channel: u8) {
-        let mut current = self.mapped_head;
-        while let Some(voice) = current {
-            let state = &self.voices[voice];
-            if state.channel == channel && state.envelope_phase != envelope_phase::RELEASE {
-                self.ramp_voice_volume(ctx, voice);
+        self.for_each_channel_voice(channel, |player, voice| {
+            if player.voices[voice].envelope_phase != EnvelopePhase::Release {
+                player.ramp_voice_volume(ctx, voice);
             }
-            current = self.voice_next[voice];
-        }
+        });
     }
 
     /// Sends the channel's filter switch to each of its voices and, if the
@@ -1516,24 +1557,19 @@ impl SequencePlayer {
     pub fn refresh_channel_filter(&mut self, ctx: &mut Context<'_>, channel: u8) {
         let settings = self.channels[usize::from(channel)];
         // The original computes the offset in a signed byte.
-        let offset = (i32::from(settings.filter_key as i8) - 0x40) as i8;
-        let mut current = self.mapped_head;
-        while let Some(voice) = current {
-            let state = self.voices[voice];
-            if state.channel == channel {
-                let id = self.voice_id(voice);
-                ctx.synth.set_filter_enabled(id, settings.filter_enabled);
-                if settings.filter_enabled != 0 {
-                    let key_base = self.sample_of(ctx.banks, voice).key_base;
-                    let semitones = i32::from(state.key) - i32::from(key_base) + i32::from(offset);
-                    let frequency = self.semitones.ratio(semitones)
-                        * FILTER_BASE_FREQUENCY
-                        * settings.pitch_bend;
-                    ctx.synth.set_filter_frequency(id, frequency);
-                }
+        let offset = settings.filter_key.wrapping_sub(0x40) as i8;
+        self.for_each_channel_voice(channel, |player, voice| {
+            let id = player.voice_id(voice);
+            ctx.synth.set_filter_enabled(id, settings.filter_enabled);
+            if settings.filter_enabled != 0 {
+                let key_base = player.sample_of(ctx.banks, voice).key_base;
+                let semitones =
+                    i32::from(player.voices[voice].key) - i32::from(key_base) + i32::from(offset);
+                let frequency =
+                    player.semitones.ratio(semitones) * FILTER_BASE_FREQUENCY * settings.pitch_bend;
+                ctx.synth.set_filter_frequency(id, frequency);
             }
-            current = self.voice_next[voice];
-        }
+        });
     }
 
     /// Carries out a MIDI message: note on and off, the two pressures,
@@ -1561,15 +1597,17 @@ impl SequencePlayer {
         self.midi(ctx, source, message, false);
     }
 
-    /// [`SequencePlayer::handle_midi`]; `current` says that the message is
-    /// the player's current event, which the handler passes in place: a
-    /// change of the message is then a change of that event.
+    /// [`SequencePlayer::handle_midi`]; `current_event` says that the
+    /// message is the player's current event, which the handler passes in
+    /// place: a change of the message is then a change of that event. It
+    /// shows if the step of a fade that the change starts stops the console
+    /// ([`SequencePlayer::fade_step`]): the event is the step by then.
     fn midi(
         &mut self,
         ctx: &mut Context<'_>,
         source: MidiSource,
         message: &mut MidiMessage,
-        current: bool,
+        current_event: bool,
     ) {
         let channel = message.channel;
         match message.status & 0xF0 {
@@ -1583,16 +1621,13 @@ impl SequencePlayer {
                 self.ramp_voice_volume(ctx, voice);
             }
             status::CHANNEL_PRESSURE => {
-                let mut current = self.mapped_head;
-                while let Some(voice) = current {
-                    if self.voices[voice].channel == channel {
-                        self.voices[voice].velocity = message.data1;
-                        self.ramp_voice_volume(ctx, voice);
-                    }
-                    current = self.voice_next[voice];
-                }
+                let pressure = message.data1;
+                self.for_each_channel_voice(channel, |player, voice| {
+                    player.voices[voice].velocity = pressure;
+                    player.ramp_voice_volume(ctx, voice);
+                });
             }
-            status::CONTROLLER => self.control_change(ctx, source, message, current),
+            status::CONTROLLER => self.control_change(ctx, source, message, current_event),
             status::PROGRAM_CHANGE => {
                 let bank = i32::from(self.channels[usize::from(channel)].bank_select);
                 let instrument = (bank << 7) + i32::from(message.data1);
@@ -1607,27 +1642,15 @@ impl SequencePlayer {
                 let range = i32::from(self.channels[usize::from(channel)].bend_range);
                 let ratio = cents_to_ratio(range.wrapping_mul(raw) / 8192);
                 self.channels[usize::from(channel)].pitch_bend = ratio;
-                let mut current = self.mapped_head;
-                while let Some(voice) = current {
-                    let state = self.voices[voice];
-                    if state.channel == channel {
-                        let id = self.voice_id(voice);
-                        ctx.synth.set_pitch(id, state.pitch * ratio * state.vibrato);
-                        let settings = self.channels[usize::from(channel)];
-                        if settings.filter_enabled != 0 {
-                            let key_base = self.sample_of(ctx.banks, voice).key_base;
-                            let semitones = (i32::from(state.key) - i32::from(key_base))
-                                + i32::from(settings.filter_key)
-                                - 0x40;
-                            let frequency = FILTER_BASE_FREQUENCY
-                                * self.semitones.ratio(semitones)
-                                * ratio
-                                * state.vibrato;
-                            ctx.synth.set_filter_frequency(id, frequency);
-                        }
+                let settings = self.channels[usize::from(channel)];
+                self.for_each_channel_voice(channel, |player, voice| {
+                    let state = player.voices[voice];
+                    let id = player.voice_id(voice);
+                    ctx.synth.set_pitch(id, state.pitch * ratio * state.vibrato);
+                    if settings.filter_enabled != 0 {
+                        player.send_filter_frequency(ctx, voice, &settings);
                     }
-                    current = self.voice_next[voice];
-                }
+                });
             }
             _ => {}
         }
@@ -1691,7 +1714,7 @@ impl SequencePlayer {
         // voice goes through its life without a sound.
         ctx.synth.allocate_voice(id, config);
         let sample = Sample::parse(&ctx.banks.waves[slot.index()]);
-        let own_envelope = settings.use_channel_envelope != 0;
+        let own_envelope = settings.use_channel_envelope;
         let mut cents =
             (i32::from(sample.detune) + (i32::from(key) - i32::from(sample.key_base)) * 100) as i16;
         if own_envelope {
@@ -1702,11 +1725,11 @@ impl SequencePlayer {
             state.instrument = i16::from(settings.instrument);
             state.sample_number = i16::from(settings.last_sample);
             state.sample = Some(slot);
-            state.envelope_phase = envelope_phase::ATTACK;
+            state.envelope_phase = EnvelopePhase::Attack;
             state.phase = if settings.sustain >= 0x40 {
-                note_phase::SUSTAINED
+                NotePhase::Sustained
             } else {
-                note_phase::ON
+                NotePhase::On
             };
             state.pitch = cents_to_ratio(i32::from(cents));
             let (gain, attack) = if own_envelope {
@@ -1716,21 +1739,18 @@ impl SequencePlayer {
             };
             state.envelope_gain = gain;
             state.envelope_end = self.time.wrapping_add(attack);
-            state.oscillators = 0;
+            state.has_tremolo = false;
+            state.has_vibrato = false;
         }
 
         let (tremolo, vibrato) = if own_envelope {
             (settings.tremolo, settings.vibrato)
         } else {
             let entry = ctx.banks.instrument(usize::from(settings.instrument));
-            let bytes = entry.as_bytes();
-            let at = |from: usize| OscillatorSettings {
-                kind: bytes[from],
-                rate: bytes[from + 1],
-                depth: bytes[from + 2],
-                delay: bytes[from + 3],
-            };
-            (at(4), at(8))
+            (
+                OscillatorSettings::from_bytes(entry.tremolo()),
+                OscillatorSettings::from_bytes(entry.vibrato()),
+            )
         };
         let mut gain = 127.0f32;
         if tremolo.kind != 0
@@ -1743,7 +1763,7 @@ impl SequencePlayer {
             gain = start.value.unwrap_or(gain);
             let oscillator = start.oscillator;
             self.post(SeqEvent::Tremolo { voice, oscillator }, start.delay);
-            self.voices[voice].oscillators |= oscillator_flag::TREMOLO;
+            self.voices[voice].has_tremolo = true;
             self.voices[voice].tremolo_oscillator = Some(oscillator);
         }
         // 127, or the centre of a tremolo: a byte.
@@ -1766,7 +1786,7 @@ impl SequencePlayer {
                 },
                 start.delay,
             );
-            self.voices[voice].oscillators |= oscillator_flag::VIBRATO;
+            self.voices[voice].has_vibrato = true;
             self.voices[voice].vibrato_oscillator = Some(oscillator);
         }
         self.voices[voice].vibrato = bend;
@@ -1829,15 +1849,11 @@ impl SequencePlayer {
             return;
         };
         let settings = self.channels[usize::from(channel)];
-        if self.voices[voice].phase == note_phase::SUSTAINED {
-            self.voices[voice].phase = note_phase::HELD_BY_PEDAL;
+        if self.voices[voice].phase == NotePhase::Sustained {
+            self.voices[voice].phase = NotePhase::HeldByPedal;
         } else {
-            self.voices[voice].phase = note_phase::RELEASED;
-            let release = if settings.use_channel_envelope != 0 {
-                settings.release_time
-            } else {
-                self.sample_of(ctx.banks, voice).release_time
-            };
+            self.voices[voice].phase = NotePhase::Released;
+            let release = self.release_time_of(ctx.banks, voice, &settings);
             self.release_voice(ctx.synth, voice, release);
         }
         if settings.message_flags & message_flag::NOTE_OFF != 0 && self.sends_messages {
@@ -1852,7 +1868,7 @@ impl SequencePlayer {
         ctx: &mut Context<'_>,
         source: MidiSource,
         message: &mut MidiMessage,
-        current: bool,
+        current_event: bool,
     ) {
         let channel = message.channel;
         let index = usize::from(channel);
@@ -1860,14 +1876,10 @@ impl SequencePlayer {
         match message.data1 {
             controller::PAN => {
                 self.channels[index].pan = value;
-                let mut current = self.mapped_head;
-                while let Some(voice) = current {
-                    if self.voices[voice].channel == channel {
-                        let pan = self.voice_pan(ctx.banks, voice);
-                        ctx.synth.set_pan(self.voice_id(voice), pan);
-                    }
-                    current = self.voice_next[voice];
-                }
+                self.for_each_channel_voice(channel, |player, voice| {
+                    let pan = player.voice_pan(ctx.banks, voice);
+                    ctx.synth.set_pan(player.voice_id(voice), pan);
+                });
             }
             controller::FADE_TIME => self.channels[index].fade_time = value,
             controller::FADE_TO => {
@@ -1896,7 +1908,7 @@ impl SequencePlayer {
                     return;
                 }
                 message.data1 = controller::FADE_STEP;
-                if current {
+                if current_event {
                     self.next_event = Self::midi_event(source, *message);
                 }
                 self.fade_step(ctx, source, message);
@@ -1905,11 +1917,7 @@ impl SequencePlayer {
             controller::LEVEL => {
                 self.channels[index].level = value;
                 self.channels[index].fade_target = value;
-                if value == 0 {
-                    self.channel_mask &= !channel_bit(channel);
-                } else {
-                    self.channel_mask |= channel_bit(channel);
-                }
+                self.set_channel_audible(channel, value != 0);
                 self.refresh_channel_volume(ctx, channel);
             }
             controller::FILTER_SWITCH => {
@@ -1922,13 +1930,9 @@ impl SequencePlayer {
             }
             controller::DELAY => {
                 self.channels[index].delay = value;
-                let mut current = self.mapped_head;
-                while let Some(voice) = current {
-                    if self.voices[voice].channel == channel {
-                        ctx.synth.set_delay(self.voice_id(voice), value);
-                    }
-                    current = self.voice_next[voice];
-                }
+                self.for_each_channel_voice(channel, |player, voice| {
+                    ctx.synth.set_delay(player.voice_id(voice), value);
+                });
             }
             controller::GAME_MESSAGE => {
                 if self.sends_messages {
@@ -1944,32 +1948,23 @@ impl SequencePlayer {
             controller::PRIORITY => self.channels[index].priority = value,
             controller::SUSTAIN => {
                 self.channels[index].sustain = value;
-                let mut current = self.mapped_head;
-                while let Some(voice) = current {
-                    let state = self.voices[voice];
-                    if state.channel == channel && state.phase != note_phase::RELEASED {
-                        if value >= 0x40 {
-                            if state.phase == note_phase::ON {
-                                self.voices[voice].phase = note_phase::SUSTAINED;
-                            }
-                        } else if state.phase == note_phase::SUSTAINED {
-                            self.voices[voice].phase = note_phase::ON;
-                        } else if state.phase == note_phase::HELD_BY_PEDAL {
-                            self.voices[voice].phase = note_phase::RELEASED;
-                            // Deviation: the original reads the channel
-                            // and the voice of this choice from two locals
-                            // that this path never sets (module doc).
-                            let settings = self.channels[index];
-                            let release = if settings.use_channel_envelope != 0 {
-                                settings.release_time
-                            } else {
-                                self.sample_of(ctx.banks, voice).release_time
-                            };
-                            self.release_voice(ctx.synth, voice, release.max(MIN_PEDAL_RELEASE));
+                let pedal_down = value >= 0x40;
+                self.for_each_channel_voice(channel, |player, voice| {
+                    match (player.voices[voice].phase, pedal_down) {
+                        (NotePhase::On, true) => player.voices[voice].phase = NotePhase::Sustained,
+                        (NotePhase::Sustained, false) => player.voices[voice].phase = NotePhase::On,
+                        (NotePhase::HeldByPedal, false) => {
+                            player.voices[voice].phase = NotePhase::Released;
+                            // Deviation: the original reads the channel and
+                            // the voice of this choice from two locals that
+                            // this path never sets (module doc).
+                            let settings = player.channels[index];
+                            let release = player.release_time_of(ctx.banks, voice, &settings);
+                            player.release_voice(ctx.synth, voice, release.max(MIN_PEDAL_RELEASE));
                         }
+                        _ => {}
                     }
-                    current = self.voice_next[voice];
-                }
+                });
             }
             controller::FX_MIX => {
                 let settings = &mut self.channels[index];
@@ -2002,14 +1997,11 @@ impl SequencePlayer {
         let settings = &mut self.channels[usize::from(channel)];
         settings.fx_mix = (settings.fx_mix & 0x7F) | (flag << 7);
         let mix = settings.fx_mix;
-        let mut current = self.mapped_head;
-        while let Some(voice) = current {
-            let state = &self.voices[voice];
-            if state.channel == channel && state.envelope_phase != envelope_phase::RELEASE {
-                ctx.synth.set_fx_mix(self.voice_id(voice), mix);
+        self.for_each_channel_voice(channel, |player, voice| {
+            if player.voices[voice].envelope_phase != EnvelopePhase::Release {
+                ctx.synth.set_fx_mix(player.voice_id(voice), mix);
             }
-            current = self.voice_next[voice];
-        }
+        });
     }
 
     /// One step of a channel's fade: the level moves towards the target by
@@ -2053,11 +2045,7 @@ impl SequencePlayer {
             let delay = truncate_to_i32(ticks * interval);
             self.post(Self::midi_event(source, *message), delay);
         }
-        if level != 0 {
-            self.channel_mask |= channel_bit(channel);
-        } else {
-            self.channel_mask &= !channel_bit(channel);
-        }
+        self.set_channel_audible(channel, level != 0);
         self.refresh_channel_volume(ctx, channel);
     }
 
@@ -2079,46 +2067,11 @@ impl SequencePlayer {
         let old = self.microseconds_per_tick;
         let tempo = i32::from(data[0]) << 16 | i32::from(data[1]) << 8 | i32::from(data[2]);
         self.apply_tempo(tempo as f32);
-
-        // The note-offs leave the queue with their times from now; the
-        // first one found heads a list, the others go in right behind it.
-        let queue = &mut self.queue;
-        let mut elapsed = 0i32;
-        let mut removed_head: Option<usize> = None;
-        let mut current = queue.links[POSTED_LIST].next;
-        while let Some(node) = current {
-            let delta = queue.items[node - HEAD_NODES].delta;
-            elapsed = elapsed.wrapping_add(delta);
-            let next = queue.links[node].next;
-            if matches!(queue.items[node - HEAD_NODES].event, SeqEvent::NoteOff(_)) {
-                link_remove(&mut queue.links, node);
-                match removed_head {
-                    Some(head) => link_insert_after(&mut queue.links, node, head),
-                    None => {
-                        queue.links[node] = LinkNode::default();
-                        removed_head = Some(node);
-                    }
-                }
-                let due = elapsed;
-                if let Some(next) = next {
-                    elapsed = elapsed.wrapping_sub(delta);
-                    let next_delta = &mut queue.items[next - HEAD_NODES].delta;
-                    *next_delta = next_delta.wrapping_add(delta);
-                }
-                queue.items[node - HEAD_NODES].delta = due;
-            }
-            current = next;
-        }
-
-        let mut current = removed_head;
-        while let Some(node) = current {
-            let next = queue.links[node].next;
-            let ticks = (queue.items[node - HEAD_NODES].delta / old) as u32;
-            queue.items[node - HEAD_NODES].delta =
-                ticks.wrapping_mul(self.microseconds_per_tick as u32) as i32;
-            insert_by_delay(queue, node);
-            current = next;
-        }
+        let new = self.microseconds_per_tick as u32;
+        self.queue.retime_where(
+            |event| matches!(event, SeqEvent::NoteOff(_)),
+            |due| ((due / old) as u32).wrapping_mul(new) as i32,
+        );
     }
 
     /// Sets the microseconds per tick from a tempo in microseconds per
@@ -2353,14 +2306,14 @@ impl SequencePlayer {
     /// end the attack.
     #[doc(alias = "func_8002976C")]
     pub fn release_voice(&mut self, synth: &mut dyn Synthesizer, voice: usize, time: i32) {
-        if self.voices[voice].envelope_phase == envelope_phase::ATTACK {
+        if self.voices[voice].envelope_phase == EnvelopePhase::Attack {
             self.queue.remove_where(
                 |event| matches!(event, SeqEvent::Envelope { voice: of, .. } if *of == voice),
             );
         }
         let state = &mut self.voices[voice];
         state.velocity = 0;
-        state.envelope_phase = envelope_phase::RELEASE;
+        state.envelope_phase = EnvelopePhase::Release;
         state.envelope_gain = 0;
         state.envelope_end = self.time.wrapping_add(time);
         let id = self.voice_id(voice);
@@ -2378,28 +2331,18 @@ impl SequencePlayer {
     /// caller then releases it over `limit`.
     #[doc(alias = "func_800298E4")]
     pub fn drop_late_voice_end(&mut self, voice: usize, limit: i32) -> bool {
-        let queue = &mut self.queue;
-        let mut due = 0i32;
-        let mut current = queue.links[POSTED_LIST].next;
-        while let Some(node) = current {
-            let next = queue.links[node].next;
-            let item = queue.items[node - HEAD_NODES];
-            due = due.wrapping_add(item.delta);
-            if item.event == (SeqEvent::VoiceEnd { voice }) {
-                if due <= limit {
-                    return false;
-                }
-                if let Some(next) = next {
-                    let delta = &mut queue.items[next - HEAD_NODES].delta;
-                    *delta = delta.wrapping_add(item.delta);
-                }
-                link_remove(&mut queue.links, node);
-                link_insert_after(&mut queue.links, node, FREE_LIST);
-                return true;
+        let mut ends_in_time = false;
+        self.queue.walk_posted(|event, due| {
+            if *event != (SeqEvent::VoiceEnd { voice }) {
+                Visit::Keep
+            } else if due <= limit {
+                ends_in_time = true;
+                Visit::Stop
+            } else {
+                Visit::RemoveAndStop
             }
-            current = next;
-        }
-        true
+        });
+        !ends_in_time
     }
 
     /// Maps a free voice for a note: it goes to the end of the mapped list,
@@ -2442,19 +2385,12 @@ impl SequencePlayer {
     /// The oldest mapped voice of a key and channel whose note is still on.
     #[doc(alias = "func_80029B18")]
     pub fn find_voice(&self, key: u8, channel: u8) -> Option<usize> {
-        let mut current = self.mapped_head;
-        while let Some(voice) = current {
+        self.mapped_voices().find(|&voice| {
             let state = &self.voices[voice];
-            if state.key == key
+            state.key == key
                 && state.channel == channel
-                && state.phase != note_phase::RELEASED
-                && state.phase != note_phase::HELD_BY_PEDAL
-            {
-                return Some(voice);
-            }
-            current = self.voice_next[voice];
-        }
-        None
+                && matches!(state.phase, NotePhase::On | NotePhase::Sustained)
+        })
     }
 
     /// The sample of the channel's instrument for a key and a velocity: a
@@ -2581,7 +2517,7 @@ impl SequencePlayer {
             instrument += 1;
         }
         for channel in 0..self.channels.len() {
-            self.reset_channel(channel);
+            self.channels[channel].reset();
             self.set_channel_instrument(banks, rom, frames, instrument as i32, channel as u8);
         }
     }
@@ -2589,36 +2525,15 @@ impl SequencePlayer {
     /// Start-up of the channels: instrument 0, and the reset state.
     #[doc(alias = "func_8002A0CC")]
     pub fn init_channels(&mut self) {
-        for channel in 0..self.channels.len() {
-            self.channels[channel].instrument = 0;
-            self.reset_channel(channel);
+        for channel in &mut self.channels {
+            channel.init();
         }
     }
 
-    /// Puts a channel in its reset state: centre pan, full volume,
-    /// priority 5, a bend range of 200 cents, no pitch bend, no fade, no
-    /// effect, filter and delay off. The instrument, the envelope and the
-    /// oscillator settings stay.
+    /// Puts a channel in its reset state ([`Channel::reset`]).
     #[doc(alias = "func_8002A150")]
     pub fn reset_channel(&mut self, channel: usize) {
-        let settings = &mut self.channels[channel];
-        settings.fx_id = 0;
-        settings.fx_mix = 0;
-        settings.pan = 0x40;
-        settings.volume = 0x7F;
-        settings.priority = 5;
-        settings.sustain = 0;
-        settings.bend_range = 200;
-        settings.pitch_bend = 1.0;
-        settings.message_flags = 0;
-        settings.level = NO_FADE;
-        settings.fade_target = NO_FADE;
-        settings.fade_time = 0;
-        settings.fx_bus = 0;
-        settings.delay = 0;
-        settings.filter_key = 0;
-        settings.filter_enabled = 0;
-        settings.bank_select = 0;
+        self.channels[channel].reset();
     }
 
     /// Gives a channel an instrument: its pan, volume, priority and bend
@@ -2639,13 +2554,12 @@ impl SequencePlayer {
         channel: u8,
     ) {
         let entry = *banks.instrument(instrument as usize);
-        let bytes = entry.as_bytes();
         let settings = &mut self.channels[usize::from(channel)];
         settings.instrument = instrument as u8;
         settings.pan = entry.pan();
         settings.volume = entry.volume();
         settings.priority = entry.priority();
-        settings.bend_range = i16::from_be_bytes([bytes[0xC], bytes[0xD]]);
+        settings.bend_range = entry.bend_range();
         if banks.instrument_wave_count(instrument as usize) == 0 {
             return;
         }
@@ -2658,15 +2572,9 @@ impl SequencePlayer {
         settings.attack_volume = sample.attack_volume;
         settings.decay_volume = sample.decay_volume;
         settings.detune = 0;
-        let at = |from: usize| OscillatorSettings {
-            kind: bytes[from],
-            rate: bytes[from + 1],
-            depth: bytes[from + 2],
-            delay: bytes[from + 3],
-        };
-        settings.tremolo = at(4);
-        settings.vibrato = at(8);
-        settings.use_channel_envelope = 0;
+        settings.tremolo = OscillatorSettings::from_bytes(entry.tremolo());
+        settings.vibrato = OscillatorSettings::from_bytes(entry.vibrato());
+        settings.use_channel_envelope = false;
         settings.oscillator_parameter = 0;
     }
 
@@ -2674,37 +2582,64 @@ impl SequencePlayer {
     /// stops their oscillators, until the voice has none left.
     #[doc(alias = "func_8002A6A4")]
     pub fn remove_oscillator_events(&mut self, oscillators: &mut dyn Oscillators, voice: usize) {
-        let mut current = self.queue.links[POSTED_LIST].next;
-        while let Some(node) = current {
-            let next = self.queue.links[node].next;
-            let item = self.queue.items[node - HEAD_NODES];
-            let found = match item.event {
+        let state = &mut self.voices[voice];
+        self.queue.walk_posted(|event, _| {
+            match *event {
                 SeqEvent::Tremolo {
                     voice: of,
                     oscillator,
-                } if of == voice => Some((oscillator, oscillator_flag::TREMOLO)),
+                } if of == voice => {
+                    oscillators.stop(oscillator);
+                    state.has_tremolo = false;
+                }
                 SeqEvent::Vibrato {
                     voice: of,
                     oscillator,
                     ..
-                } if of == voice => Some((oscillator, oscillator_flag::VIBRATO)),
-                _ => None,
-            };
-            if let Some((oscillator, flag)) = found {
-                oscillators.stop(oscillator);
-                link_remove(&mut self.queue.links, node);
-                if let Some(next) = next {
-                    let delta = &mut self.queue.items[next - HEAD_NODES].delta;
-                    *delta = delta.wrapping_add(item.delta);
+                } if of == voice => {
+                    oscillators.stop(oscillator);
+                    state.has_vibrato = false;
                 }
-                link_insert_after(&mut self.queue.links, node, FREE_LIST);
-                self.voices[voice].oscillators &= !flag;
-                if self.voices[voice].oscillators == 0 {
-                    return;
-                }
+                _ => return Visit::Keep,
             }
-            current = next;
-        }
+            if state.has_tremolo || state.has_vibrato {
+                Visit::Remove
+            } else {
+                Visit::RemoveAndStop
+            }
+        });
+    }
+}
+
+impl Channel {
+    /// The start-up state ([`SequencePlayer::init_channels`]): instrument 0
+    /// and [`Channel::reset`].
+    fn init(&mut self) {
+        self.instrument = 0;
+        self.reset();
+    }
+
+    /// The reset state: centre pan, full volume, priority 5, a bend range
+    /// of 200 cents, no pitch bend, no fade, no effect, filter and delay
+    /// off. The instrument, the envelope and the oscillator settings stay.
+    pub fn reset(&mut self) {
+        self.fx_id = 0;
+        self.fx_mix = 0;
+        self.pan = 0x40;
+        self.volume = 0x7F;
+        self.priority = 5;
+        self.sustain = 0;
+        self.bend_range = 200;
+        self.pitch_bend = 1.0;
+        self.message_flags = 0;
+        self.level = NO_FADE;
+        self.fade_target = NO_FADE;
+        self.fade_time = 0;
+        self.fx_bus = 0;
+        self.delay = 0;
+        self.filter_key = 0;
+        self.filter_enabled = 0;
+        self.bank_select = 0;
     }
 }
 
@@ -2775,27 +2710,10 @@ mod tests {
     }
 
     #[test]
-    fn an_item_is_inserted_by_its_delay() {
-        let mut queue = EventQueue::<SeqEvent>::new(4);
-        queue.post(SeqEvent::Play, 10, false);
-        queue.post(SeqEvent::Stop, 30, false);
-        // Take the next free item by hand, as the tempo change holds one.
-        let node = queue.links[FREE_LIST].next.unwrap();
-        link_remove(&mut queue.links, node);
-        queue.items[node - HEAD_NODES].event = SeqEvent::Timer;
-        queue.items[node - HEAD_NODES].delta = 10;
-        insert_by_delay(&mut queue, node);
-        assert_eq!(queue.next_event(), Some((SeqEvent::Play, 10)));
-        assert_eq!(queue.next_event(), Some((SeqEvent::Timer, 0)));
-        assert_eq!(queue.next_event(), Some((SeqEvent::Stop, 20)));
-    }
-
-    #[test]
     fn the_type_codes_are_the_originals() {
         assert_eq!(SeqEvent::default().type_code(), 0);
         assert_eq!(SeqEvent::Stopping.type_code(), 17);
         assert_eq!(SeqEvent::NoteOff(MidiMessage::default()).type_code(), 21);
-        assert_eq!(SeqEvent::None.type_code(), -1);
         assert_eq!(SeqEvent::Other(8).type_code(), 8);
     }
 }

@@ -1325,7 +1325,7 @@ notes = "A tempo change with a note-off posted divides by the old microseconds p
 
 [[function]]
 original = "func_80024C9C"
-rust = "insert_by_delay"
+rust = "EventQueue::insert_by_delay"
 allow = ["func_800263C0", "func_8002645C", "func_80026500", "func_800266B0", "func_80020E40", "func_80020E74", "_bcopy", "func_80027170", "func_80020EE4", "func_80024EE0", "func_80025084", "func_80025224", "func_80025668", "func_80025680", "func_80025750", "func_80025820", "func_8002597C", "func_80025BF0", "func_80025DE4", "func_8002ABE0", "func_8001395C", "func_800E9048", "func_800E9054", "func_800E93AC", "func_800E9300", "func_800E90D8", "func_800E95AC", "func_800E8F8C", "func_800E9070", "func_800E90A4", "func_8001211C", "rare_memcpy", "func_80021C10", "func_80021C8C", "func_80021E1C", "func_80022060", "func_8002241C", "func_80022D1C", "func_80022E20", "func_80022ECC", "func_80023008", "func_80024A5C", "func_80024C9C", "func_80024D90", "func_80024DD8", "func_80026100", "func_80028B74", "func_80029670", "func_8002976C", "func_800298E4", "func_80029A04", "func_80029B18", "func_80029BA0", "func_80029D54", "func_80029E64", "func_80029F5C", "func_80029FA0", "func_8002A024", "func_8002A0CC", "func_8002A150", "func_8002A318", "func_8002A6A4", "func_8002ACE0"]
 stubs = [
   { callee = "func_80026860", args = ["ptr"] },

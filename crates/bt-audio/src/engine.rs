@@ -115,20 +115,27 @@ pub fn cents_to_ratio(cents: i32) -> f32 {
         cents != i32::MIN,
         "cents_to_ratio(i32::MIN): the original never returns"
     );
-    let (mut base, mut remaining) = if cents >= 0 {
-        (CENT_UP, cents)
-    } else {
-        (CENT_DOWN, -cents)
-    };
-    let mut ratio = 1.0f32;
+    let base = if cents >= 0 { CENT_UP } else { CENT_DOWN };
+    power_by_squaring(base, cents.unsigned_abs())
+}
+
+/// `base` to the power of `exponent`, in the players' order: the result is
+/// multiplied by the base's square powers from the lowest bit of the
+/// exponent up, each in `f32`. The three originals that do this
+/// (`func_80027170`, `func_80028B74`, `func_80021C10`) loop over a
+/// non-negative `s32` or a `u8`, whose bits are the same.
+pub(crate) fn power_by_squaring(base: f32, exponent: u32) -> f32 {
+    let mut base = base;
+    let mut remaining = exponent;
+    let mut power = 1.0f32;
     while remaining != 0 {
         if remaining & 1 != 0 {
-            ratio *= base;
+            power *= base;
         }
         base *= base;
         remaining >>= 1;
     }
-    ratio
+    power
 }
 
 /// A client of the synthesizer: a player that owns voices. The synthesizer
