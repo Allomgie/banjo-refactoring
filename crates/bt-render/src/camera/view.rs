@@ -255,6 +255,19 @@ pub fn move_towards(position: &mut Vec3, target: &Vec3, distance: f32) {
     vec3::add_assign(position, &offset);
 }
 
+/// The lens of a view ([`View::lens`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lens {
+    /// The field of view in degrees.
+    pub fov: f32,
+    /// The aspect ratio.
+    pub aspect: f32,
+    /// The near distance.
+    pub near: f32,
+    /// The far distance.
+    pub far: f32,
+}
+
 impl View {
     /// A view of zeros: the state of a block before the set-up.
     pub fn zeroed() -> View {
@@ -443,12 +456,17 @@ impl View {
     }
 
     /// The field of view, the aspect ratio, the near and the far
-    /// distance, in this order.
+    /// distance.
     ///
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_800CA7BC")]
-    pub fn lens(&self) -> (f32, f32, f32, f32) {
-        (self.fov, self.aspect, self.near, self.far)
+    pub fn lens(&self) -> Lens {
+        Lens {
+            fov: self.fov,
+            aspect: self.aspect,
+            near: self.near,
+            far: self.far,
+        }
     }
 
     /// Sets the near and the far distance.
@@ -635,14 +653,15 @@ impl View {
         vec3::add_assign(&mut self.position, &delta);
     }
 
-    /// The offset from the position to `point`, written to `offset`, and
-    /// its length along the view direction of the last rebuild (the
-    /// point's depth; negative behind the camera).
+    /// The offset from the position to `point`, and its length along the
+    /// view direction of the last rebuild (the point's depth; negative
+    /// behind the camera).
     #[doc(alias = "func_800CA704")]
     #[doc(alias = "func_800E3928")]
-    pub fn depth_of(&self, point: &Vec3, offset: &mut Vec3) -> f32 {
-        vec3::subtract(offset, point, &self.position);
-        vec3::dot(&self.forward, offset)
+    pub fn depth_of(&self, point: &Vec3) -> (Vec3, f32) {
+        let mut offset = Vec3::ZERO;
+        vec3::subtract(&mut offset, point, &self.position);
+        (offset, vec3::dot(&self.forward, &offset))
     }
 
     /// The distance from the position to `point`.
@@ -769,31 +788,30 @@ impl View {
     /// for it.
     #[doc(alias = "func_800CAA24")]
     pub fn box_is_visible(&self, min: &Vec3, max: &Vec3) -> bool {
-        for plane in &self.planes {
-            let mut term_x = plane.normal.x;
-            let mut term_y = plane.normal.y;
-            let mut term_z = plane.normal.z;
-            term_x *= if term_x >= 0.0 { min.x } else { max.x };
-            term_y *= if term_y >= 0.0 { min.y } else { max.y };
-            term_z *= if term_z >= 0.0 { min.z } else { max.z };
-            if plane.distance + (term_x + term_y + term_z) >= 0.0 {
-                return false;
-            }
-        }
-        true
+        self.corners_inside_planes([min.x, min.y, min.z], [max.x, max.y, max.z])
     }
 
     /// As [`View::box_is_visible`], for a box with integer corners.
     #[doc(alias = "func_800CAB70")]
     pub fn short_box_is_visible(&self, min: &ShortVec3, max: &ShortVec3) -> bool {
+        self.corners_inside_planes([min.x, min.y, min.z], [max.x, max.y, max.z])
+    }
+
+    /// The test of [`View::box_is_visible`] for corners of any component
+    /// type that converts to `f32`.
+    fn corners_inside_planes<T: Copy + Into<f32>>(&self, min: [T; 3], max: [T; 3]) -> bool {
         for plane in &self.planes {
-            let mut term_x = plane.normal.x;
-            let mut term_y = plane.normal.y;
-            let mut term_z = plane.normal.z;
-            term_x *= f32::from(if term_x >= 0.0 { min.x } else { max.x });
-            term_y *= f32::from(if term_y >= 0.0 { min.y } else { max.y });
-            term_z *= f32::from(if term_z >= 0.0 { min.z } else { max.z });
-            if plane.distance + (term_x + term_y + term_z) >= 0.0 {
+            let normal = [plane.normal.x, plane.normal.y, plane.normal.z];
+            let mut terms = normal;
+            for axis in 0..3 {
+                let corner = if normal[axis] >= 0.0 {
+                    min[axis]
+                } else {
+                    max[axis]
+                };
+                terms[axis] *= corner.into();
+            }
+            if plane.distance + (terms[0] + terms[1] + terms[2]) >= 0.0 {
                 return false;
             }
         }
@@ -847,10 +865,14 @@ impl View {
     /// the range of ±32767 that a fixed-point matrix holds, the near
     /// distance is moved so that it is exactly at that limit.
     ///
+    /// `out` stays an out-parameter: the matrix is stored before the
+    /// normalisation's conversion, which can stop the console.
+    ///
     /// # Panics
     ///
     /// Never for the distances a view holds in the game: the
-    /// normalisation is at most `131072 / 102`.
+    /// normalisation is at most `131072 / 102`. A NaN distance reaches the
+    /// conversion with NaN, after `out` is written.
     #[doc(alias = "func_800CB124")]
     pub fn perspective(&self, out: &mut Mat4) -> u16 {
         let mut near = self.near;
@@ -861,16 +883,16 @@ impl View {
         if far < near + MIN_DEPTH_RANGE {
             far = near + MIN_DEPTH_RANGE;
         }
-        let mut depth_translation = ((2.0 * near) * far) / (near - far);
-        if (depth_translation * 0.5) > MAX_DEPTH_TRANSLATION
-            || (depth_translation * 0.5) < -MAX_DEPTH_TRANSLATION
-        {
-            depth_translation = if (depth_translation * 0.5) > MAX_DEPTH_TRANSLATION {
-                MAX_DEPTH_TRANSLATION
-            } else {
-                -MAX_DEPTH_TRANSLATION
-            };
-            near = ((-(depth_translation / 0.5)) * far) / ((2.0 * far) - (depth_translation / 0.5));
+        let depth_translation = ((2.0 * near) * far) / (near - far);
+        let limit = if (depth_translation * 0.5) > MAX_DEPTH_TRANSLATION {
+            Some(MAX_DEPTH_TRANSLATION)
+        } else if (depth_translation * 0.5) < -MAX_DEPTH_TRANSLATION {
+            Some(-MAX_DEPTH_TRANSLATION)
+        } else {
+            None
+        };
+        if let Some(limit) = limit {
+            near = ((-(limit / 0.5)) * far) / ((2.0 * far) - (limit / 0.5));
         }
         matrix::set_identity(out);
         out.rows[0][0] = self.cot_half_fov / self.aspect;

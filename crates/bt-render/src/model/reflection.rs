@@ -56,7 +56,7 @@ pub fn reflection_look_at(
     // into vectors (`func_800EFA4C`); the up vector is a local one.
     let mut up_copy = Vec3::ZERO;
     vec3::set(&mut up_copy, up.x, up.y, up.z);
-    look_at_reflect(&mut matrix, lights, eye, at, &mut up_copy);
+    *lights = look_at_reflect(&mut matrix, eye, at, &mut up_copy);
     FixedPointMatrix::from_floats(&matrix)
 }
 

@@ -250,43 +250,40 @@ const UNPROJECT_DEPTH: f32 = 200.0;
 
 /// The point of the world 200 units behind the near plane at the position
 /// (`x`, `y`) of the current slot's screen
-/// ([`lens::unproject_from_screen`]), in `world`. `rotation` gets the
-/// rotation of the current view `view`, before anything else. Returns 1.
+/// ([`lens::unproject_from_screen`]). `rotation` gets the rotation of the
+/// current view `view` before anything else: it stays an out-parameter
+/// because the original stores it before the projection, which stops the
+/// console for a slot without a view. The original returns the constant
+/// 1, which the port leaves out.
 ///
 /// # Panics
 ///
-/// As [`lens::unproject_from_screen`].
+/// As [`lens::unproject_from_screen`], after `rotation` is written.
 #[doc(alias = "func_800E40DC")]
 pub fn unproject_from_current_screen(
     view: &View,
     slots: &mut impl ViewSlots,
     x: f32,
     y: f32,
-    world: &mut Vec3,
     rotation: &mut Vec3,
-) -> f32 {
+) -> Vec3 {
     *rotation = view.rotation();
-    let mut screen = Vec3::default();
-    vec3::set(&mut screen, x, y, UNPROJECT_DEPTH);
+    let screen = Vec3::new(x, y, UNPROJECT_DEPTH);
     let view_index = slots.current();
-    lens::unproject_from_screen(slots, view_index, &screen, world);
-    1.0
+    lens::unproject_from_screen(slots, view_index, &screen)
 }
 
 /// Projects a point of the world to the screen of the current slot
-/// ([`lens::project_to_screen`]) and tells whether it is on the screen.
+/// ([`lens::project_to_screen`]): whether it is on the screen, and the
+/// position ([`ScreenProjection::position`]).
 ///
 /// # Panics
 ///
 /// As [`lens::project_to_screen`].
 #[doc(alias = "func_800E4140")]
-pub fn is_on_current_screen(
-    slots: &mut impl ViewSlots,
-    world: &Vec3,
-    screen: &mut [f32; 2],
-) -> bool {
-    let found = project_to_current_screen(slots, world, screen);
-    found.on_screen && found.in_front
+pub fn is_on_current_screen(slots: &mut impl ViewSlots, world: &Vec3) -> (bool, [f32; 2]) {
+    let found = project_to_current_screen(slots, world);
+    (found.on_screen && found.in_front, found.position)
 }
 
 /// Projects a point of the world to the screen of the current slot
@@ -298,13 +295,9 @@ pub fn is_on_current_screen(
 ///
 /// As [`lens::project_to_screen`].
 #[doc(alias = "func_800E4190")]
-pub fn project_to_current_screen(
-    slots: &mut impl ViewSlots,
-    world: &Vec3,
-    screen: &mut [f32; 2],
-) -> ScreenProjection {
+pub fn project_to_current_screen(slots: &mut impl ViewSlots, world: &Vec3) -> ScreenProjection {
     let view_index = slots.current();
-    lens::project_to_screen(slots, view_index, world, screen)
+    lens::project_to_screen(slots, view_index, world)
 }
 
 /// The current view's yaw minus `angle`, truncated to whole degrees and
@@ -333,14 +326,13 @@ pub fn yaw_relative_to(view: &View, angle: f32) -> i32 {
 /// component.
 #[doc(alias = "func_800E3D0C")]
 pub fn box_is_visible(view: &View, mirror: &mut impl Mirror, min: &Vec3, max: &Vec3) -> bool {
-    let mut result = view.box_is_visible(min, max);
-    if mirror.is_active() && !result {
+    let direct = view.box_is_visible(min, max);
+    or_in_mirror(mirror, direct, |mirror| {
         let mut mirror_min = mirror.reflect(min);
         let mut mirror_max = mirror.reflect(max);
         order_corners(&mut mirror_min, &mut mirror_max);
-        result = view.box_is_visible(&mirror_min, &mirror_max);
-    }
-    result
+        view.box_is_visible(&mirror_min, &mirror_max)
+    })
 }
 
 /// As [`box_is_visible`], for a box with integer corners
@@ -353,8 +345,8 @@ pub fn short_box_is_visible(
     min: &ShortVec3,
     max: &ShortVec3,
 ) -> bool {
-    let mut result = view.short_box_is_visible(min, max);
-    if mirror.is_active() && !result {
+    let direct = view.short_box_is_visible(min, max);
+    or_in_mirror(mirror, direct, |mirror| {
         let mut min_vec = Vec3::ZERO;
         let mut max_vec = Vec3::ZERO;
         vec3::short_to_float(&mut min_vec, min);
@@ -362,9 +354,24 @@ pub fn short_box_is_visible(
         min_vec = mirror.reflect(&min_vec);
         max_vec = mirror.reflect(&max_vec);
         order_corners(&mut min_vec, &mut max_vec);
-        result = view.box_is_visible(&min_vec, &max_vec);
+        view.box_is_visible(&min_vec, &max_vec)
+    })
+}
+
+/// The frame of the mirror-aware tests: the direct result, or, when it is
+/// false and a mirror is active, the test of the mirror image. The mirror
+/// is asked whether it is active even when the direct test passed, as in
+/// the original.
+fn or_in_mirror<M: Mirror>(
+    mirror: &mut M,
+    direct: bool,
+    mirrored: impl FnOnce(&mut M) -> bool,
+) -> bool {
+    if mirror.is_active() && !direct {
+        mirrored(mirror)
+    } else {
+        direct
     }
-    result
 }
 
 /// Swaps the components in which `max` is below `min`.
@@ -390,12 +397,10 @@ pub fn sphere_is_visible(
     center: &Vec3,
     radius: f32,
 ) -> bool {
-    let mut result = view.sphere_is_visible(center, radius);
-    if mirror.is_active() && !result {
-        let mirrored = mirror.reflect(center);
-        result = view.sphere_is_visible(&mirrored, radius);
-    }
-    result
+    let direct = view.sphere_is_visible(center, radius);
+    or_in_mirror(mirror, direct, |mirror| {
+        view.sphere_is_visible(&mirror.reflect(center), radius)
+    })
 }
 
 /// Whether the point is visible, directly ([`View::point_is_visible`])
@@ -404,14 +409,11 @@ pub fn sphere_is_visible(
 /// No caller in the game (decomp `dd255b2`).
 #[doc(alias = "func_800E3EFC")]
 pub fn point_is_visible(view: &View, mirror: &mut impl Mirror, x: f32, y: f32, z: f32) -> bool {
-    let mut result = view.point_is_visible(x, y, z);
-    if mirror.is_active() && !result {
-        let mut point = Vec3::ZERO;
-        vec3::set(&mut point, x, y, z);
-        let mirrored = mirror.reflect(&point);
-        result = view.point_is_visible(mirrored.x, mirrored.y, mirrored.z);
-    }
-    result
+    let direct = view.point_is_visible(x, y, z);
+    or_in_mirror(mirror, direct, |mirror| {
+        let mirrored = mirror.reflect(&Vec3::new(x, y, z));
+        view.point_is_visible(mirrored.x, mirrored.y, mirrored.z)
+    })
 }
 
 /// Whether the point is below the top plane
@@ -425,14 +427,11 @@ pub fn point_is_below_top_plane(
     y: f32,
     z: f32,
 ) -> bool {
-    let mut result = view.point_is_below_top_plane(x, y, z);
-    if mirror.is_active() && !result {
-        let mut point = Vec3::ZERO;
-        vec3::set(&mut point, x, y, z);
-        let mirrored = mirror.reflect(&point);
-        result = view.point_is_below_top_plane(mirrored.x, mirrored.y, mirrored.z);
-    }
-    result
+    let direct = view.point_is_below_top_plane(x, y, z);
+    or_in_mirror(mirror, direct, |mirror| {
+        let mirrored = mirror.reflect(&Vec3::new(x, y, z));
+        view.point_is_below_top_plane(mirrored.x, mirrored.y, mirrored.z)
+    })
 }
 
 /// Sets the matrix stack to the view-projection of `view`: `base` (the

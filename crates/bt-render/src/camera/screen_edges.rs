@@ -58,12 +58,10 @@ impl ScreenEdgeDirections {
     /// If no sine table is installed.
     #[doc(alias = "func_800A5320")]
     pub fn compute(side_factor: f32) -> ScreenEdgeDirections {
-        let mut down = Vec3::ZERO;
-        let mut edge = Vec3::ZERO;
+        let down = Vec3::new(0.0, -1.0, 0.0);
         let mut center = Vec3::ZERO;
-        vec3::set(&mut down, 0.0, -1.0, 0.0);
         vec3::rotate_x(&mut center, &down, CENTER_PITCH);
-        vec3::set(&mut edge, side_factor * center.y, 0.0, center.z);
+        let edge = Vec3::new(side_factor * center.y, 0.0, center.z);
         ScreenEdgeDirections {
             center,
             corners: [

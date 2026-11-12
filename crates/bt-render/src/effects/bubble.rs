@@ -299,8 +299,7 @@ pub fn draw_bubble(
     });
     let width = truncate_to_i32(bubble.size[0] * QUAD_PER_SIZE * bubble.scale);
     let height = truncate_to_i32(bubble.size[1] * QUAD_PER_SIZE * bubble.scale);
-    let mut screen = [0.0f32; 2];
-    is_on_current_screen(env, &bubble.position, &mut screen);
+    let (_, screen) = is_on_current_screen(env, &bubble.position);
     // Keep the framebuffer copy area on screen.
     let x = truncate_to_i32(screen[0] + bubble.size[0] * WINDOW_PER_SIZE).clamp(0, WINDOW_MAX_X);
     let y = truncate_to_i32(screen[1] + bubble.size[1] * WINDOW_PER_SIZE).clamp(0, WINDOW_MAX_Y);

@@ -82,9 +82,11 @@ fn direction(axis: &Vec3) -> [i8; 3] {
     ]
 }
 
-/// Builds the view matrix of a camera at `eye` that looks at `at`, and
-/// the two lights of reflection mapping. `up` is replaced by the camera's
-/// y axis. The fourth column of the matrix is that of the identity.
+/// Builds the view matrix of a camera at `eye` that looks at `at` into
+/// `matrix`, and returns the two lights of reflection mapping. `up` is
+/// replaced by the camera's y axis. The fourth column of the matrix is that
+/// of the identity. The matrix stays an out-parameter: the original stores
+/// it before the lights, whose conversions are where the console can stop.
 ///
 /// Degenerate input is not an error: for `eye == at`, or an `up` along
 /// the view direction, the axes that have no direction are zero vectors.
@@ -93,15 +95,9 @@ fn direction(axis: &Vec3) -> [i8; 3] {
 ///
 /// If an axis component times 128 is below the `i32` range, which a
 /// normalised axis cannot be: only where the lengths overflow a float
-/// (inputs beyond about 1e19).
+/// (inputs beyond about 1e19). The matrix and `up` are written then.
 #[doc(alias = "func_800F2984")]
-pub fn look_at_reflect(
-    matrix: &mut Mat4,
-    lights: &mut LookAtLights,
-    eye: &Vec3,
-    at: &Vec3,
-    up: &mut Vec3,
-) {
+pub fn look_at_reflect(matrix: &mut Mat4, eye: &Vec3, at: &Vec3, up: &mut Vec3) -> LookAtLights {
     let mut z_axis = Vec3::ZERO;
     let mut x_axis = Vec3::ZERO;
     vec3::subtract(&mut z_axis, at, eye);
@@ -111,23 +107,24 @@ pub fn look_at_reflect(
     vec3::cross(up, &z_axis, &x_axis);
     vec3::normalize(up);
     matrix::set_identity(matrix);
-    let (x, y, z) = (
-        [x_axis.x, x_axis.y, x_axis.z],
-        [up.x, up.y, up.z],
-        [z_axis.x, z_axis.y, z_axis.z],
-    );
-    for i in 0..3 {
-        matrix.rows[i][0] = x[i];
-        matrix.rows[i][1] = y[i];
-        matrix.rows[i][2] = z[i];
+    for (column, axis) in [x_axis, *up, z_axis].iter().enumerate() {
+        matrix.rows[0][column] = axis.x;
+        matrix.rows[1][column] = axis.y;
+        matrix.rows[2][column] = axis.z;
     }
     matrix.rows[3][0] = -vec3::dot(eye, &x_axis);
     matrix.rows[3][1] = -vec3::dot(eye, up);
     matrix.rows[3][2] = -vec3::dot(eye, &z_axis);
-    lights.x_axis.direction = direction(&x_axis);
-    lights.y_axis.direction = direction(up);
-    lights.x_axis.color = Rgb8::new(0, 0, 0);
-    lights.y_axis.color = Rgb8::new(0, 128, 0);
+    LookAtLights {
+        x_axis: LookAtLight {
+            direction: direction(&x_axis),
+            color: Rgb8::new(0, 0, 0),
+        },
+        y_axis: LookAtLight {
+            direction: direction(up),
+            color: Rgb8::new(0, 128, 0),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -148,15 +145,8 @@ mod tests {
     #[test]
     fn looking_down_the_negative_z_axis_is_the_identity_rotation() {
         let mut matrix = Mat4::default();
-        let mut lights = LookAtLights::default();
         let mut up = Vec3::new(0.0, 1.0, 0.0);
-        look_at_reflect(
-            &mut matrix,
-            &mut lights,
-            &Vec3::new(0.0, 0.0, 5.0),
-            &Vec3::ZERO,
-            &mut up,
-        );
+        let lights = look_at_reflect(&mut matrix, &Vec3::new(0.0, 0.0, 5.0), &Vec3::ZERO, &mut up);
         assert_eq!(matrix.rows[0], [1.0, 0.0, 0.0, 0.0]);
         assert_eq!(matrix.rows[1], [0.0, 1.0, 0.0, 0.0]);
         assert_eq!(matrix.rows[2], [0.0, 0.0, 1.0, 0.0]);

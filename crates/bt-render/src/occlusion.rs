@@ -504,12 +504,11 @@ impl OcclusionProbes {
         let sample = &mut probe.samples[frame][slot];
         // The original clears the flag only where it is set.
         sample.pending = false;
-        let mut screen = sample.screen;
-        let projection = project_to_screen(environment, slot, &world, &mut screen);
-        sample.screen = screen;
+        let projection = project_to_screen(environment, slot, &world);
+        sample.screen = projection.position;
         if projection.in_front && projection.on_screen {
-            let mut offset = Vec3::default();
-            sample.distance = current_view.depth_of(&world, &mut offset);
+            let (_, distance) = current_view.depth_of(&world);
+            sample.distance = distance;
             sample.camera_position = current_view.position();
             sample.probe_position = world;
             sample.pending = true;

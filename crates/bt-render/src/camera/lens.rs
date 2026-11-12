@@ -133,8 +133,12 @@ pub struct ViewportSize {
 }
 
 /// Where [`project_to_screen`] found a point of the world.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ScreenProjection {
+    /// The position on the screen: zeros behind the camera, inside the
+    /// viewport (without its origin) when outside it, on the screen (with
+    /// the viewport's origin) otherwise. The original's `screen`.
+    pub position: [f32; 2],
     /// The point is in front of the camera and inside the viewport: the
     /// original's return value.
     pub on_screen: bool,
@@ -200,17 +204,17 @@ pub struct ViewLenses {
 
 /// Scales a position from the 304 by 228 screen to the viewport of a
 /// slot: x by the viewport's width over 304, y by its height over 228.
-/// The third component of `scaled` is not written.
 #[doc(alias = "func_800C5008")]
 pub fn scale_to_viewport(
     slots: &mut impl ViewSlots,
     view_index: usize,
     position: &[f32; 2],
-    scaled: &mut [f32; 2],
-) {
+) -> [f32; 2] {
     let viewport = slots.viewport(view_index);
-    scaled[0] = position[0] * (viewport.width as f32 / SCREEN_WIDTH);
-    scaled[1] = position[1] * (viewport.height as f32 / SCREEN_HEIGHT);
+    [
+        position[0] * (viewport.width as f32 / SCREEN_WIDTH),
+        position[1] * (viewport.height as f32 / SCREEN_HEIGHT),
+    ]
 }
 
 /// Gives a slot the field of view `fov` (degrees), corrected for a
@@ -241,10 +245,10 @@ pub fn apply_fov(slots: &mut impl ViewSlots, view_index: usize, mut fov: f32) {
 ///
 /// The point is taken relative to the camera of the slot's view and
 /// rotated into camera space. If it is not in front of the camera (its
-/// depth is not below `-1e-05`), `screen` is set to zeros. Otherwise
-/// `screen` gets the position inside the slot's viewport; if that lies
-/// inside the viewport (its edges included), the viewport's origin is
-/// added and the point is on the screen.
+/// depth is not below `-1e-05`), the position is zeros. Otherwise it is
+/// the position inside the slot's viewport; if that lies inside the
+/// viewport (its edges included), the viewport's origin is added and the
+/// point is on the screen.
 ///
 /// # Panics
 ///
@@ -255,7 +259,6 @@ pub fn project_to_screen(
     slots: &mut impl ViewSlots,
     view_index: usize,
     world: &Vec3,
-    screen: &mut [f32; 2],
 ) -> ScreenProjection {
     let view = slots.view(view_index).expect("the slot has no view");
     let camera_position = view.position();
@@ -266,8 +269,8 @@ pub fn project_to_screen(
     let (cot_half_fov, view_aspect) = (view.cot_half_fov(), view.aspect());
     let in_front = relative.z < -PROJECTION_EPSILON;
     if !in_front {
-        *screen = [0.0; 2];
         return ScreenProjection {
+            position: [0.0; 2],
             on_screen: false,
             in_front,
         };
@@ -277,17 +280,21 @@ pub fn project_to_screen(
     let focal = cot_half_fov * height * 0.5;
     let inverse_depth = 1.0 / relative.z;
     let aspect = width / height / view_aspect;
-    screen[0] = width * 0.5 - relative.x * focal * inverse_depth * aspect;
-    screen[1] = relative.y * focal * inverse_depth + height * 0.5;
-    if screen[0] < 0.0 || width < screen[0] || screen[1] < 0.0 || height < screen[1] {
+    let mut position = [
+        width * 0.5 - relative.x * focal * inverse_depth * aspect,
+        relative.y * focal * inverse_depth + height * 0.5,
+    ];
+    if position[0] < 0.0 || width < position[0] || position[1] < 0.0 || height < position[1] {
         return ScreenProjection {
+            position,
             on_screen: false,
             in_front,
         };
     }
-    screen[0] += viewport.x as f32;
-    screen[1] += viewport.y as f32;
+    position[0] += viewport.x as f32;
+    position[1] += viewport.y as f32;
     ScreenProjection {
+        position,
         on_screen: true,
         in_front,
     }
@@ -304,12 +311,7 @@ pub fn project_to_screen(
 /// If the slot has no view (the console stops at address 0, see the module
 /// doc).
 #[doc(alias = "func_800C4E58")]
-pub fn unproject_from_screen(
-    slots: &mut impl ViewSlots,
-    view_index: usize,
-    screen: &Vec3,
-    world: &mut Vec3,
-) {
+pub fn unproject_from_screen(slots: &mut impl ViewSlots, view_index: usize, screen: &Vec3) -> Vec3 {
     let view = slots.view(view_index).expect("the slot has no view");
     let (cot_half_fov, view_aspect, near) = (view.cot_half_fov(), view.aspect(), view.near());
     let (camera_to_world, camera_position) = (*view.camera_to_world(), view.position());
@@ -317,8 +319,7 @@ pub fn unproject_from_screen(
     let (width, height) = (viewport.width as f32, viewport.height as f32);
     let focal = cot_half_fov * height * 0.5;
     if scalar::zero_if_small(focal, PROJECTION_EPSILON) == 0.0 {
-        vec3::clear(world);
-        return;
+        return Vec3::ZERO;
     }
     let inverse_focal = 1.0 / focal;
     let aspect = width / height / view_aspect;
@@ -328,8 +329,10 @@ pub fn unproject_from_screen(
         y: (screen.y - height * 0.5) * depth * inverse_focal,
         z: depth,
     };
-    matrix::transform_point_row_vector(world, &camera_to_world, &in_camera);
-    vec3::add_assign(world, &camera_position);
+    let mut world = Vec3::ZERO;
+    matrix::transform_point_row_vector(&mut world, &camera_to_world, &in_camera);
+    vec3::add_assign(&mut world, &camera_position);
+    world
 }
 
 impl Default for ViewLenses {
@@ -440,12 +443,11 @@ impl ViewLenses {
     #[doc(alias = "func_800C51A4")]
     pub fn set_zoom(&mut self, slots: &mut impl ViewSlots, view_index: usize, zoom: f32) {
         self.zoom[view_index] = zoom;
+        let fov = self.fov(view_index);
         if zoom != 1.0 {
-            let fov = self.fov(view_index);
             let half_fov = trig::atan2_degrees(trig::tan_degrees(fov * 0.5), zoom);
             apply_fov(slots, view_index, half_fov + half_fov);
         } else {
-            let fov = self.fov(view_index);
             apply_fov(slots, view_index, fov);
         }
     }
@@ -547,8 +549,7 @@ mod tests {
             width: 152,
             height: 114,
         });
-        let mut scaled = [0.0; 2];
-        scale_to_viewport(&mut slots, 0, &[100.0, 50.0], &mut scaled);
+        let scaled = scale_to_viewport(&mut slots, 0, &[100.0, 50.0]);
         assert_eq!(scaled, [50.0, 25.0]);
     }
 
@@ -570,20 +571,17 @@ mod tests {
             y: 6.0,
             z: -93.0,
         };
-        let mut screen = [9.0; 2];
-        let found = project_to_screen(&mut slots, 0, &ahead, &mut screen);
+        let found = project_to_screen(&mut slots, 0, &ahead);
         assert!(found.on_screen && found.in_front);
-        assert_eq!(screen, [162.0, 134.0]);
+        assert_eq!(found.position, [162.0, 134.0]);
 
         // And back: 99 behind the near plane at the middle of the viewport.
-        let mut world = Vec3::default();
         let middle = Vec3 {
             x: 152.0,
             y: 114.0,
             z: 99.0,
         };
-        unproject_from_screen(&mut slots, 0, &middle, &mut world);
-        assert_eq!(world, ahead);
+        assert_eq!(unproject_from_screen(&mut slots, 0, &middle), ahead);
 
         // Behind the camera: zeros, and not in front.
         let behind = Vec3 {
@@ -591,9 +589,8 @@ mod tests {
             y: 6.0,
             z: 8.0,
         };
-        let found = project_to_screen(&mut slots, 0, &behind, &mut screen);
+        let found = project_to_screen(&mut slots, 0, &behind);
         assert_eq!(found, ScreenProjection::default());
-        assert_eq!(screen, [0.0; 2]);
 
         // Far to the side: in front, outside the viewport, no origin added.
         let aside = Vec3 {
@@ -601,9 +598,9 @@ mod tests {
             y: 6.0,
             z: -93.0,
         };
-        let found = project_to_screen(&mut slots, 0, &aside, &mut screen);
+        let found = project_to_screen(&mut slots, 0, &aside);
         assert!(found.in_front && !found.on_screen);
-        assert_eq!(screen[1], 114.0);
+        assert_eq!(found.position[1], 114.0);
     }
 
     #[test]
@@ -612,13 +609,10 @@ mod tests {
         let mut view = view_at(Vec3::default());
         view.cot_half_fov = 0.0;
         slots.view = Some(view);
-        let mut world = Vec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        unproject_from_screen(&mut slots, 0, &Vec3::default(), &mut world);
-        assert_eq!(world, Vec3::default());
+        assert_eq!(
+            unproject_from_screen(&mut slots, 0, &Vec3::default()),
+            Vec3::default()
+        );
     }
 
     #[test]

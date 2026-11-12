@@ -439,8 +439,7 @@ impl SpriteRenderer {
         out_position: &mut Vec3,
     ) -> bool {
         let max_distance = self.draw_distance as f32 * view.scale();
-        let mut offset = Vec3::default();
-        let distance = view.depth_of(position, &mut offset);
+        let (_, distance) = view.depth_of(position);
         vec3::copy(out_position, position);
         if distance < 0.0 || max_distance < distance {
             return false;
