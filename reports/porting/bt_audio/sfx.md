@@ -24,7 +24,7 @@ the wave cache's ROM-DMA stub is declared).
   player's `SoundHandles`), the six settings globals in `SourceSettings`. A source is
   a `SourceId` (a `u8`, 0 none) as in the original; the allocation order is the
   original's (first free from 1). The bit field at +0x78 and the halfword at +0x7C
-  are typed (`ReleasePolicy`, `SourceState`, `PitchMode`, `PendingChanges`).
+  are typed (`ReleasePolicy`, `SourceState`, `PitchMode`, `SourceFlags`).
 - **Interfaces.** Everything outside is the trait `Environment`, one method per call
   of the original with typed arguments, with the supertraits `SoundPlayback` (the
   sound player) and `MusicRequests` (`bt_audio::music`, ported at the same time: a
@@ -64,10 +64,10 @@ counted and not compared (see below). All numbers are from the final run.
 | `func_800C11F8` | `SoundSource::set_release_policy` | 1 | 545 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C1210` | `SoundSource::set_state` | 1 | 540 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C122C` | `SourceSettings::reverb_mix` | 1 | 1012 (0, 0) | 150 (150, 0, 0) | 0 |
-| `func_800C13A0` | `SoundSource::mark_pending` | 1 | 580 (0, 0) | 150 (150, 0, 0) | 0 |
-| `func_800C13B0` | `SoundSource::clear_pending` | 1 | 580 (0, 0) | 150 (150, 0, 0) | 0 |
-| `func_800C13C4` | `SoundSource::pending_among` | 1 | 580 (0, 0) | 150 (150, 0, 0) | 0 |
-| `func_800C13D0` | `SoundSource::none_pending` | 1 | 540 (0, 0) | 150 (150, 0, 0) | 0 |
+| `func_800C13A0` | `SoundSource::set_flags` | 1 | 580 (0, 0) | 150 (150, 0, 0) | 0 |
+| `func_800C13B0` | `SoundSource::clear_flags` | 1 | 580 (0, 0) | 150 (150, 0, 0) | 0 |
+| `func_800C13C4` | `SoundSource::flags_among` | 1 | 580 (0, 0) | 150 (150, 0, 0) | 0 |
+| `func_800C13D0` | `SoundSource::no_flags_among` | 1 | 540 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C13E4` | `SoundSources::clear_all_sources` | 1 | 500 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C1414` | `SoundSources::source` | 1 | 506 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C1430` | `VoiceTable::owner` | 1 | 504 (0, 0) | 150 (150, 0, 0) | 0 |

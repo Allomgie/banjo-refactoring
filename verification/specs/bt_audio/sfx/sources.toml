@@ -583,7 +583,7 @@ inputs = [
 
 [[function]]
 original = "func_800C13A0"
-rust = "SoundSource::mark_pending"
+rust = "SoundSource::set_flags"
 inputs = [
   { name = "slot", type = "u32", range = [2148699024.0, 2148699024.0], special = [2148699152, 2148699280, 2148699408, 2148702864, 2148706576] },
   { name = "mask", type = "u32", range = [0.0, 65535.0], special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 65535, 65536, 4294967295] },
@@ -591,7 +591,7 @@ inputs = [
 
 [[function]]
 original = "func_800C13B0"
-rust = "SoundSource::clear_pending"
+rust = "SoundSource::clear_flags"
 inputs = [
   { name = "slot", type = "u32", range = [2148699024.0, 2148699024.0], special = [2148699152, 2148699280, 2148699408, 2148702864, 2148706576] },
   { name = "mask", type = "u32", range = [0.0, 65535.0], special = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 65535, 65536, 4294967295] },
@@ -599,7 +599,7 @@ inputs = [
 
 [[function]]
 original = "func_800C13C4"
-rust = "SoundSource::pending_among"
+rust = "SoundSource::flags_among"
 returns = "i32"
 inputs = [
   { name = "slot", type = "u32", range = [2148699024.0, 2148699024.0], special = [2148699152, 2148699280, 2148699408, 2148702864, 2148706576] },
@@ -608,7 +608,7 @@ inputs = [
 
 [[function]]
 original = "func_800C13D0"
-rust = "SoundSource::none_pending"
+rust = "SoundSource::no_flags_among"
 returns = "i32"
 inputs = [
   { name = "slot", type = "u32", range = [2148699024.0, 2148699024.0], special = [2148699152, 2148699280, 2148699408, 2148702864, 2148706576] },

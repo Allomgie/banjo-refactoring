@@ -27,7 +27,8 @@ use bt_assets::RomSource;
 use bt_core::math::vec3::{self, Vec3};
 
 use super::{
-    Context, Environment, PendingChanges, SoundSources, SourceId, SourceState, stop_voice,
+    Context, Environment, ListenerMode, PitchMode, ReleasePolicy, SoundSources, SourceFlags,
+    SourceId, SourceState, pitch_slot, stop_voice,
 };
 
 /// The panic message of a script that ends before its end word.
@@ -268,7 +269,7 @@ impl SoundSources {
             let context = ctx.env.map_id();
             let source = &mut self.sources[usize::from(handle.0)];
             vec3::copy(&mut source.position, position);
-            source.mark_pending(PendingChanges::POSITIONAL);
+            source.flags.insert(SourceFlags::POSITIONAL);
             source.positional = 1;
             source.context = context;
         }
@@ -308,7 +309,7 @@ impl SoundSources {
         if position.is_none() {
             self.set_positional_flag(handle, 0);
         }
-        self.set_policy(handle, 1);
+        self.set_policy(handle, ReleasePolicy::WHEN_ENDED);
         self.set_countdown(handle, 0);
         self.play(ctx, handle);
     }
@@ -335,29 +336,37 @@ impl SoundSources {
                     source.positional = 1;
                     source.inner_radius_squared = near * near;
                     source.outer_radius_squared = far * far;
-                    source.mark_pending(PendingChanges::POSITIONAL);
+                    source.flags.insert(SourceFlags::POSITIONAL);
                 }
             }
             Opcode::DistanceFalloff => self.sources[index].distance_falloff = op.immediate,
             Opcode::VolumeDucked => {
                 if immediate != 0 {
-                    self.sources[index].clear_pending(PendingChanges::UNSCALED_VOLUME);
+                    self.sources[index]
+                        .flags
+                        .remove(SourceFlags::UNSCALED_VOLUME);
                 } else {
-                    self.sources[index].mark_pending(PendingChanges::UNSCALED_VOLUME);
+                    self.sources[index]
+                        .flags
+                        .insert(SourceFlags::UNSCALED_VOLUME);
                 }
             }
             Opcode::RawReverb => {
                 if immediate != 0 {
-                    self.sources[index].clear_pending(PendingChanges::RAW_REVERB);
+                    self.sources[index].flags.remove(SourceFlags::RAW_REVERB);
                 } else {
-                    self.sources[index].mark_pending(PendingChanges::RAW_REVERB);
+                    self.sources[index].flags.insert(SourceFlags::RAW_REVERB);
                 }
             }
             Opcode::AlwaysAudible => {
                 if immediate != 0 {
-                    self.sources[index].mark_pending(PendingChanges::ALWAYS_AUDIBLE);
+                    self.sources[index]
+                        .flags
+                        .insert(SourceFlags::ALWAYS_AUDIBLE);
                 } else {
-                    self.sources[index].clear_pending(PendingChanges::ALWAYS_AUDIBLE);
+                    self.sources[index]
+                        .flags
+                        .remove(SourceFlags::ALWAYS_AUDIBLE);
                 }
             }
             Opcode::End => return Flow::Return(i32::from(handle.0)),
@@ -368,64 +377,64 @@ impl SoundSources {
             Opcode::Reverb => {
                 let source = &mut self.sources[index];
                 source.reverb = op.immediate;
-                source.mark_pending(PendingChanges::REVERB);
+                source.flags.insert(SourceFlags::REVERB);
             }
             Opcode::ReleasePolicy => self.sources[index].set_release_policy(immediate as i32),
             Opcode::Countdown => self.sources[index].countdown = op.immediate,
             Opcode::FixedPan => {
                 let source = &mut self.sources[index];
                 source.fixed_pan = op.immediate;
-                source.mark_pending(PendingChanges::PAN);
+                source.flags.insert(SourceFlags::PAN);
             }
             Opcode::SmoothPan => self.sources[index].smooth_pan = u8::from(op.immediate != 0),
             Opcode::Pitch => {
                 let source = &mut self.sources[index];
                 source.pitch = op.fraction(0);
-                source.mark_pending(PendingChanges::PITCH);
+                source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::PitchSweep => {
                 let source = &mut self.sources[index];
                 let (pitch, limit, speed) = (op.fraction(0), op.fraction(1), op.fraction(2));
-                source.set_pitch_mode(1);
+                source.mode = PitchMode::SWEEP;
                 source.pitch = pitch;
-                source.pitch_parameters[1] = limit;
-                source.pitch_parameters[0] = speed;
-                source.mark_pending(PendingChanges::PITCH);
+                source.pitch_parameters[pitch_slot::SWEEP_LIMIT] = limit;
+                source.pitch_parameters[pitch_slot::SWEEP_SPEED] = speed;
+                source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::PitchCurve => {
                 let source = &mut self.sources[index];
-                source.set_pitch_mode(3);
+                source.mode = PitchMode::CURVE;
                 for at in 0..4 {
                     source.pitch_parameters[at] = op.fraction(at);
                 }
-                source.mark_pending(PendingChanges::PITCH);
+                source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::RandomPitch => {
                 let (low, high) = (op.fraction(0), op.fraction(1));
                 let pitch = ctx.env.random_float(low, high);
                 let source = &mut self.sources[index];
                 source.pitch = pitch;
-                source.mark_pending(PendingChanges::PITCH);
+                source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::DefaultPitch => {
                 let pitch = self.settings.default_pitch;
                 let source = &mut self.sources[index];
                 source.pitch = pitch;
-                source.mark_pending(PendingChanges::PITCH);
+                source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::PitchWobble => {
                 let source = &mut self.sources[index];
                 let (low, high, step) = (op.fraction(0), op.fraction(1), op.fraction(2));
-                source.set_pitch_mode(2);
-                source.pitch_parameters[1] = low;
-                source.pitch_parameters[0] = high;
-                source.pitch_parameters[2] = step;
+                source.mode = PitchMode::WOBBLE;
+                source.pitch_parameters[pitch_slot::WOBBLE_LOW] = low;
+                source.pitch_parameters[pitch_slot::WOBBLE_HIGH] = high;
+                source.pitch_parameters[pitch_slot::WOBBLE_STEP] = step;
                 source.pitch = (low + high) * 0.5;
-                source.mark_pending(PendingChanges::PITCH);
+                source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::PlayOnce => {
                 let source = &mut self.sources[index];
-                source.set_release_policy(1);
+                source.policy = ReleasePolicy::WHEN_ENDED;
                 *play_at_end = true;
                 source.countdown = 0;
             }
@@ -448,9 +457,9 @@ impl SoundSources {
                     let source = &mut self.sources[index];
                     source.positional = op.immediate;
                     if immediate != 0 {
-                        source.mark_pending(PendingChanges::POSITIONAL);
+                        source.flags.insert(SourceFlags::POSITIONAL);
                     } else {
-                        source.clear_pending(PendingChanges::POSITIONAL);
+                        source.flags.remove(SourceFlags::POSITIONAL);
                     }
                 }
             }
@@ -480,7 +489,7 @@ impl SoundSources {
                 let source = &mut self.sources[index];
                 source.listener_volume = [op.fraction(0), op.fraction(1)];
             }
-            Opcode::ListenerMode => self.set_listener_mode(handle, immediate as i32),
+            Opcode::ListenerMode => self.set_listener_mode(handle, ListenerMode(immediate as i32)),
             Opcode::DuckMusic => self.sources[index].ducks_music = true,
             Opcode::DefaultSound => {
                 let sound = i32::from(self.settings.default_sound);
@@ -488,11 +497,11 @@ impl SoundSources {
             }
             Opcode::PitchRiseHoldFall => {
                 let source = &mut self.sources[index];
-                source.set_pitch_mode(4);
+                source.mode = PitchMode::RISE_HOLD_FALL;
                 for at in 0..6 {
                     source.pitch_parameters[at] = op.fraction(at);
                 }
-                source.mark_pending(PendingChanges::PITCH);
+                source.flags.insert(SourceFlags::PITCH);
             }
         }
         Flow::Continue

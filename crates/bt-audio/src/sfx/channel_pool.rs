@@ -40,7 +40,7 @@
 use bt_assets::RomSource;
 use bt_core::math::vec3::Vec3;
 
-use super::{Context, Environment, SoundSources, SourceId};
+use super::{Context, Environment, ListenerMode, ReleasePolicy, SoundSources, SourceId};
 
 /// The categories of sound the pool has channels for.
 pub const CATEGORY_COUNT: usize = 13;
@@ -143,16 +143,16 @@ impl ChannelPool {
         if position.is_some() {
             sources.set_audible_range(source, NEAR_DISTANCE, FAR_DISTANCE);
         }
-        sources.set_policy(source, 3);
+        sources.set_policy(source, ReleasePolicy::HELD);
         if pan_mode >= 0 {
             if pan_mode != 0 {
-                sources.set_listener_mode(source, 1);
+                sources.set_listener_mode(source, ListenerMode::MUFFLED_ABOVE_WATER);
                 sources.set_reverb(source, 0x40);
             } else {
-                sources.set_listener_mode(source, 2);
+                sources.set_listener_mode(source, ListenerMode::MUFFLED_UNDERWATER);
             }
         } else {
-            sources.set_listener_mode(source, 0);
+            sources.set_listener_mode(source, ListenerMode::UNAFFECTED);
         }
         sources.run_script(ctx, source, position, script);
         sources.set_release_when_timed_out(source, 0);

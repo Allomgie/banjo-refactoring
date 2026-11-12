@@ -39,14 +39,14 @@
 //! A source is 0x80 bytes in the original and one [`SoundSource`] here. Its
 //! fields are named for what the functions do with them; the bit field at
 //! +0x78 and the halfword of pending changes at +0x7C are typed fields
-//! ([`SourceState`], [`ReleasePolicy`], [`PitchMode`], [`PendingChanges`]).
+//! ([`SourceState`], [`ReleasePolicy`], [`PitchMode`], [`SourceFlags`]).
 //! A source is named by a [`SourceId`], a byte whose 0 means none, as in the
 //! original; the pool has room for [`SOURCE_COUNT`] and hands out 1 to 59.
 //!
 //! A game object allocates a source ([`SoundSources::allocate_source`]), sets
 //! what it wants (sound, volume, pitch, position, reverb, release policy) and
 //! starts it ([`SoundSources::play`]). The setters only store the value and
-//! mark it pending ([`PendingChanges`]); the per-frame update
+//! mark it pending ([`SourceFlags`]); the per-frame update
 //! ([`SoundSources::update`], `func_800C2718`) steps the volume envelope and
 //! the pitch mode, applies the pending changes to the voice
 //! ([`SoundSources::update_voice`]) and frees sources by their release policy.
@@ -129,10 +129,12 @@ pub mod script;
 pub mod sound_api;
 pub mod sound_list;
 
+use core::ops::ControlFlow;
+
 use bt_assets::RomSource;
 use bt_assets::sound::SoundBanks;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::scalar::{clamp_f32, max_f32, max_i32, min_f32, min_i32, remap_clamped};
+use bt_core::math::scalar::{clamp_f32, max_f32, max_i32, min_f32, remap_clamped};
 use bt_core::math::vec3::{self, Vec3};
 use bt_core::time::FrameCounter;
 
@@ -200,6 +202,11 @@ impl VoiceHandle {
 pub struct SourceState(pub u8);
 
 impl SourceState {
+    /// The state of the low three bits of `bits`, as the field stores them.
+    pub fn from_bits(bits: u32) -> SourceState {
+        SourceState((bits & 7) as u8)
+    }
+
     /// Not started, or its voice was given back to wait for a better time.
     pub const IDLE: SourceState = SourceState(0);
     /// The voice plays.
@@ -216,6 +223,11 @@ impl SourceState {
 pub struct ReleasePolicy(pub u8);
 
 impl ReleasePolicy {
+    /// The policy of the low three bits of `bits`, as the field stores them.
+    pub fn from_bits(bits: i32) -> ReleasePolicy {
+        ReleasePolicy((bits & 7) as u8)
+    }
+
     /// The owner frees the source.
     pub const MANUAL: ReleasePolicy = ReleasePolicy(0);
     /// Free it when its voice has ended.
@@ -231,6 +243,11 @@ impl ReleasePolicy {
 pub struct PitchMode(pub u8);
 
 impl PitchMode {
+    /// The mode of the low four bits of `bits`, as the field stores them.
+    pub fn from_bits(bits: u32) -> PitchMode {
+        PitchMode((bits & 0xF) as u8)
+    }
+
     /// The pitch stays what was set.
     pub const CONSTANT: PitchMode = PitchMode(0);
     /// The pitch moves with a speed until it reaches a limit.
@@ -243,38 +260,99 @@ impl PitchMode {
     pub const RISE_HOLD_FALL: PitchMode = PitchMode(4);
 }
 
-/// The changes of a source that have not been applied to its voice yet: the
-/// halfword at +0x7C.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct PendingChanges(pub u16);
+/// What each slot of [`SoundSource::pitch_parameters`] holds, by pitch mode.
+pub mod pitch_slot {
+    /// [`PitchMode::SWEEP`](super::PitchMode::SWEEP): the change per second.
+    pub const SWEEP_SPEED: usize = 0;
+    /// The pitch the sweep stops at.
+    pub const SWEEP_LIMIT: usize = 1;
+    /// [`PitchMode::WOBBLE`](super::PitchMode::WOBBLE): the upper bound.
+    pub const WOBBLE_HIGH: usize = 0;
+    /// The lower bound.
+    pub const WOBBLE_LOW: usize = 1;
+    /// The largest step per second.
+    pub const WOBBLE_STEP: usize = 2;
+    /// [`PitchMode::CURVE`](super::PitchMode::CURVE): when the ramp starts.
+    pub const CURVE_START_TIME: usize = 0;
+    /// When it ends.
+    pub const CURVE_END_TIME: usize = 1;
+    /// The pitch at its start.
+    pub const CURVE_START_PITCH: usize = 2;
+    /// The pitch at its end.
+    pub const CURVE_END_PITCH: usize = 3;
+    /// [`PitchMode::RISE_HOLD_FALL`](super::PitchMode::RISE_HOLD_FALL): how
+    /// long the pitch rises.
+    pub const RISE_TIME: usize = 0;
+    /// How long it holds.
+    pub const HOLD_TIME: usize = 1;
+    /// How long it falls.
+    pub const FALL_TIME: usize = 2;
+    /// The pitch the rise starts from.
+    pub const RISE_PITCH: usize = 3;
+    /// The pitch it holds.
+    pub const HOLD_PITCH: usize = 4;
+    /// The pitch the fall ends at.
+    pub const FALL_PITCH: usize = 5;
+}
 
-impl PendingChanges {
+/// The flags of a source, the halfword at +0x7C: changes not applied to its
+/// voice yet (`PITCH`, `VOLUME`, `REVERB`, `PAN`), the state of the release
+/// policy and of a sustained sound (`REFRESHED`, `WAITING_FOR_VOICE`), and
+/// modes that last (`POSITIONAL`, `LISTENER_VOLUME`, `LISTENER_UNDERWATER`,
+/// `UNSCALED_VOLUME`, `RAW_REVERB`, `ALWAYS_AUDIBLE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SourceFlags(pub u16);
+
+impl SourceFlags {
     /// The owner played the source since the last frame (policy 2).
-    pub const REFRESHED: u32 = 0x1;
+    pub const REFRESHED: SourceFlags = SourceFlags(0x1);
     /// The source is positional: its volume and pan follow the listener.
-    pub const POSITIONAL: u32 = 0x2;
+    pub const POSITIONAL: SourceFlags = SourceFlags(0x2);
     /// The pitch changed.
-    pub const PITCH: u32 = 0x4;
+    pub const PITCH: SourceFlags = SourceFlags(0x4);
     /// The volume changed.
-    pub const VOLUME: u32 = 0x8;
+    pub const VOLUME: SourceFlags = SourceFlags(0x8);
     /// The reverb changed.
-    pub const REVERB: u32 = 0x10;
+    pub const REVERB: SourceFlags = SourceFlags(0x10);
     /// The sustained sound waits for a voice.
-    pub const WAITING_FOR_VOICE: u32 = 0x20;
+    pub const WAITING_FOR_VOICE: SourceFlags = SourceFlags(0x20);
     /// The volume depends on whether the listener is under water (see
     /// [`SoundSource::listener_volume`]).
-    pub const LISTENER_VOLUME: u32 = 0x40;
-    /// With [`PendingChanges::LISTENER_VOLUME`]: the volume is scaled while the
+    pub const LISTENER_VOLUME: SourceFlags = SourceFlags(0x40);
+    /// With [`SourceFlags::LISTENER_VOLUME`]: the volume is scaled while the
     /// listener is under water, not while it is above.
-    pub const LISTENER_UNDERWATER: u32 = 0x80;
+    pub const LISTENER_UNDERWATER: SourceFlags = SourceFlags(0x80);
     /// The fixed pan changed.
-    pub const PAN: u32 = 0x100;
+    pub const PAN: SourceFlags = SourceFlags(0x100);
     /// The volume is not scaled by the duck factor.
-    pub const UNSCALED_VOLUME: u32 = 0x200;
+    pub const UNSCALED_VOLUME: SourceFlags = SourceFlags(0x200);
     /// The reverb value is the effect mix itself.
-    pub const RAW_REVERB: u32 = 0x400;
+    pub const RAW_REVERB: SourceFlags = SourceFlags(0x400);
     /// Audible whatever the distance.
-    pub const ALWAYS_AUDIBLE: u32 = 0x800;
+    pub const ALWAYS_AUDIBLE: SourceFlags = SourceFlags(0x800);
+
+    /// Whether all of `flags` are set.
+    pub fn contains(self, flags: SourceFlags) -> bool {
+        self.0 & flags.0 == flags.0
+    }
+
+    /// Sets `flags`.
+    pub fn insert(&mut self, flags: SourceFlags) {
+        self.0 |= flags.0;
+    }
+
+    /// Clears `flags`.
+    pub fn remove(&mut self, flags: SourceFlags) {
+        self.0 &= !flags.0;
+    }
+}
+
+impl core::ops::BitOr for SourceFlags {
+    type Output = SourceFlags;
+
+    fn bitor(self, other: SourceFlags) -> SourceFlags {
+        SourceFlags(self.0 | other.0)
+    }
 }
 
 /// A function of the game that the source calls when its voice is stopped.
@@ -309,9 +387,9 @@ pub struct SoundSource {
     pub zone_group: i32,
     /// The volume inside that group, cached likewise (+0x24).
     pub zone_volume: i32,
-    /// The parameters of the pitch mode (+0x28 to +0x3C), by the original's
-    /// offsets: sweep speed and limit, wobble bounds and step, curve and
-    /// rise-hold-fall times and pitches.
+    /// The parameters of the pitch mode (+0x28 to +0x3C), by the slots of
+    /// [`pitch_slot`]. A slot means something else in each mode, and a mode
+    /// leaves the slots it does not use as they were.
     pub pitch_parameters: [f32; 6],
     /// Seconds of the volume envelope's attack (+0x40).
     pub attack: f32,
@@ -373,8 +451,8 @@ pub struct SoundSource {
     pub release_when_timed_out: bool,
     /// The lowest bit of +0x7B, which no function touches.
     pub unused_flag: bool,
-    /// The changes not yet applied to the voice.
-    pub pending: PendingChanges,
+    /// The flags of the halfword at +0x7C.
+    pub flags: SourceFlags,
 }
 
 impl Default for SoundSource {
@@ -422,51 +500,55 @@ impl Default for SoundSource {
             ducks_music: false,
             release_when_timed_out: false,
             unused_flag: false,
-            pending: PendingChanges(0),
+            flags: SourceFlags(0),
         }
     }
 }
 
 impl SoundSource {
+    // The original's accessors of the bit fields, with its raw values; the
+    // module itself uses the typed fields.
+
     /// Sets the release policy: the low three bits of `policy`.
     #[doc(alias = "func_800C11F8")]
     pub fn set_release_policy(&mut self, policy: i32) {
-        self.policy = ReleasePolicy((policy & 7) as u8);
+        self.policy = ReleasePolicy::from_bits(policy);
     }
 
     /// Sets the state: the low three bits of `state`.
     #[doc(alias = "func_800C1210")]
     pub fn set_state(&mut self, state: u32) {
-        self.state = SourceState((state & 7) as u8);
+        self.state = SourceState::from_bits(state);
     }
 
-    /// Sets the pitch mode: the low four bits of `mode`.
-    pub fn set_pitch_mode(&mut self, mode: u32) {
-        self.mode = PitchMode((mode & 0xF) as u8);
-    }
-
-    /// Marks changes as pending: the bits of `mask` that fit in the halfword.
+    /// Sets the flags of `mask` that fit in the halfword.
     #[doc(alias = "func_800C13A0")]
-    pub fn mark_pending(&mut self, mask: u32) {
-        self.pending.0 |= mask as u16;
+    pub fn set_flags(&mut self, mask: u32) {
+        self.flags.0 |= mask as u16;
     }
 
-    /// Clears pending changes.
+    /// Clears the flags of `mask`.
     #[doc(alias = "func_800C13B0")]
-    pub fn clear_pending(&mut self, mask: u32) {
-        self.pending.0 &= !(mask as u16);
+    pub fn clear_flags(&mut self, mask: u32) {
+        self.flags.0 &= !(mask as u16);
     }
 
-    /// The pending changes among `mask` (nonzero if any is pending).
+    /// The flags among `mask` that are set (nonzero if any is).
     #[doc(alias = "func_800C13C4")]
-    pub fn pending_among(&self, mask: u32) -> u32 {
-        u32::from(self.pending.0) & mask
+    pub fn flags_among(&self, mask: u32) -> u32 {
+        u32::from(self.flags.0) & mask
     }
 
-    /// Whether none of the changes in `mask` is pending.
+    /// Whether none of the flags in `mask` is set.
     #[doc(alias = "func_800C13D0")]
-    pub fn none_pending(&self, mask: i32) -> bool {
-        (i32::from(self.pending.0) & mask) == 0
+    pub fn no_flags_among(&self, mask: i32) -> bool {
+        (i32::from(self.flags.0) & mask) == 0
+    }
+
+    /// Whether the source is positional and behind the listener: its effect
+    /// mix is in the upper half (see [`SourceSettings::reverb_mix`]).
+    pub fn sounds_behind(&self) -> bool {
+        self.positional != 0 && self.behind_listener != 0
     }
 }
 
@@ -586,26 +668,23 @@ impl SourceSettings {
     /// the scale and clamped to 0 to 127; 128 is added for a positional
     /// source behind the listener.
     #[doc(alias = "func_800C122C")]
-    pub fn reverb_mix(&self, reverb: i32, positional: i32, behind: i32, raw: i32) -> i32 {
-        if raw != 0 {
-            if positional == 0 || behind == 0 {
-                return reverb;
-            }
-            return reverb.wrapping_add(128);
+    pub fn reverb_mix(&self, reverb: i32, behind: bool, raw: bool) -> i32 {
+        if raw {
+            return if behind {
+                reverb.wrapping_add(128)
+            } else {
+                reverb
+            };
         }
         let value = (reverb as f32 + self.reverb_offset * 127.0) * self.reverb_scale;
         // The original's MAX_C(0, MIN_C(127, value)).
         let clamped = max_f32(0.0, min_f32(127.0, value));
-        if positional == 0 || behind == 0 {
-            return truncate_to_i32(clamped);
+        if behind {
+            truncate_to_i32(clamped + 128.0)
+        } else {
+            truncate_to_i32(clamped)
         }
-        truncate_to_i32(clamped + 128.0)
     }
-}
-
-/// The low 16 bits of an integer, as a store into an `s16` keeps them.
-fn low_16(value: i32) -> i16 {
-    value as i16
 }
 
 /// What the sound player does for the sources (the original's calls of
@@ -684,17 +763,20 @@ pub trait Environment: SoundPlayback + MusicRequests {
     fn random_int(&mut self, low: i32, high: i32) -> i32;
 
     /// Writes the camera's position to `out` (`func_800E3980`,
-    /// `bt_render::camera`).
+    /// `bt_render::camera`). An out-parameter, not a return value: the
+    /// original passes the caller's vector, which can be one of the
+    /// source's, and the verification compares that pointer.
     fn camera_position(&mut self, out: &mut Vec3);
 
-    /// Writes the camera's rotation in degrees to `out` (`func_800E3A58`).
+    /// Writes the camera's rotation in degrees to `out` (`func_800E3A58`;
+    /// an out-parameter as for [`Environment::camera_position`]).
     fn camera_rotation(&mut self, out: &mut Vec3);
 
     /// The number of players in the game (`func_800F5310`).
     fn player_count(&mut self) -> i32;
 
     /// Whether the map section has the flag (`func_800EA068`).
-    fn section_flag(&mut self, flag: i32) -> i32;
+    fn section_flag(&mut self, flag: i32) -> bool;
 
     /// The player nearest to `point`; writes its position to `out`
     /// (`_plsu_entrypoint_0`, the overlay `pl/su`).
@@ -713,14 +795,14 @@ pub trait Environment: SoundPlayback + MusicRequests {
     fn camera_view_position(&mut self, camera: i32, out: &mut Vec3);
 
     /// Whether the camera is submerged (`func_8010FFD8`).
-    fn camera_submerged(&mut self, camera: i32) -> i32;
+    fn camera_submerged(&mut self, camera: i32) -> bool;
 
     /// The swimming state of a player: 2 under water (`func_800F5D18`; the
     /// decomp declares it `void`, and the callers use its result).
     fn player_swim_state(&mut self, player: i32) -> i32;
 
     /// Whether the current player's camera is submerged (`func_800A5490`).
-    fn current_camera_submerged(&mut self) -> i32;
+    fn current_camera_submerged(&mut self) -> bool;
 
     /// The map the game is on (`func_800EA05C`).
     fn map_id(&mut self) -> i16;
@@ -734,10 +816,11 @@ pub trait Environment: SoundPlayback + MusicRequests {
 
     /// Looks the position up in the map's zones, with the cache the source
     /// keeps (`func_800CCEF4`): `group` and `volume` are read and written.
-    fn zone_lookup(&mut self, position: &Vec3, group: &mut i32, volume: &mut i32) -> i32;
+    /// Whether the position is in a zone.
+    fn zone_lookup(&mut self, position: &Vec3, group: &mut i32, volume: &mut i32) -> bool;
 
     /// Whether a zone group has the reverb flag (`func_800CBC00`).
-    fn zone_group_flag(&mut self, group: i32) -> i32;
+    fn zone_group_flag(&mut self, group: i32) -> bool;
 
     /// The kind of a zone group (`func_800CBBE0`): 2 to 6 set the reverb
     /// of a new voice to 25, 20, 15, 10 and 5.
@@ -773,7 +856,7 @@ pub struct Context<'a, E, R> {
 #[doc(alias = "func_800C1070")]
 pub fn listener_position(env: &mut impl Environment, listener: &mut Vec3, position: &Vec3) {
     if env.player_count() != 0 {
-        if env.section_flag(0x20) != 0 {
+        if env.section_flag(0x20) {
             env.nearest_player(listener, position);
             return;
         }
@@ -792,7 +875,7 @@ pub fn listener_position(env: &mut impl Environment, listener: &mut Vec3, positi
 pub fn listener_is_underwater(env: &mut impl Environment, position: &Vec3) -> bool {
     let mut unused = Vec3::ZERO;
     if env.player_count() != 0 {
-        if env.section_flag(0x20) != 0 {
+        if env.section_flag(0x20) {
             let player = env.nearest_player(&mut unused, position);
             return env.player_swim_state(player) == 2;
         }
@@ -801,9 +884,9 @@ pub fn listener_is_underwater(env: &mut impl Environment, position: &Vec3) -> bo
         if env.camera_mode(camera) == 2 {
             return env.player_swim_state(player) == 2;
         }
-        return env.camera_submerged(camera) != 0;
+        return env.camera_submerged(camera);
     }
-    env.current_camera_submerged() != 0
+    env.current_camera_submerged()
 }
 
 /// The sound sources and the voice handles.
@@ -845,6 +928,12 @@ impl SoundSources {
     /// The source with this number, to change.
     pub fn source_mut(&mut self, id: SourceId) -> &mut SoundSource {
         &mut self.sources[usize::from(id.0)]
+    }
+
+    /// The source with this number, to change; `None` for
+    /// [`SourceId::NONE`], which the original's setters skip.
+    pub fn get_mut(&mut self, id: SourceId) -> Option<&mut SoundSource> {
+        (!id.is_none()).then(|| &mut self.sources[usize::from(id.0)])
     }
 
     /// Marks every source free.
@@ -916,8 +1005,8 @@ impl SoundSources {
 #[doc(alias = "func_800C1860")]
 pub fn stop_voice(source: &mut SoundSource, voices: &VoiceTable, env: &mut impl Environment) {
     if source.state == SourceState::PLAYING {
-        source.clear_pending(0x20);
-        source.set_state(2);
+        source.flags.remove(SourceFlags::WAITING_FOR_VOICE);
+        source.state = SourceState::STOPPING;
         let handle = source.voice_handle;
         if handle != VoiceHandle::NONE {
             sound_api::stop_sound_if_alive(env, voices.sound(handle));
@@ -926,23 +1015,20 @@ pub fn stop_voice(source: &mut SoundSource, voices: &VoiceTable, env: &mut impl 
 }
 
 /// Sets the effect mix of a voice from a source's reverb and flags
-/// (`func_800C18C8`).
+/// (`func_800C18C8`; the original's `positional` and `behind` arguments
+/// count only together, as `behind`).
 #[doc(alias = "func_800C18C8")]
-// The original's five arguments, and the voices, the settings and the
-// environment that replace its globals and callees.
-#[allow(clippy::too_many_arguments)]
 pub fn set_voice_effect_mix(
     voices: &VoiceTable,
     settings: &SourceSettings,
     env: &mut impl Environment,
     handle: VoiceHandle,
     reverb: i32,
-    positional: i32,
-    behind: i32,
-    raw: i32,
+    behind: bool,
+    raw: bool,
 ) {
     if handle != VoiceHandle::NONE {
-        let mix = settings.reverb_mix(reverb, positional, behind, raw);
+        let mix = settings.reverb_mix(reverb, behind, raw);
         sound_api::set_sound_fx_mix(env, voices.sound(handle), mix);
     }
 }
@@ -983,11 +1069,11 @@ pub fn set_voice_volume(
     env: &mut impl Environment,
     handle: VoiceHandle,
     volume: i32,
-    unscaled: u32,
+    unscaled: bool,
 ) {
     if handle != VoiceHandle::NONE {
         let mut volume = volume;
-        if unscaled == 0 {
+        if !unscaled {
             volume = truncate_to_i32(volume as f32 * settings.duck_factor);
         }
         sound_api::set_sound_volume(env, voices.sound(handle), (volume & 0xFFFF) as u16);
@@ -1061,16 +1147,14 @@ pub fn update_pan(
             }
             angle = yaw;
         }
-        let raw = source.pending_among(PendingChanges::RAW_REVERB);
         set_voice_effect_mix(
             voices,
             settings,
             env,
             source.voice_handle,
             i32::from(source.reverb),
-            i32::from(source.positional),
-            i32::from(source.behind_listener),
-            raw as i32,
+            source.sounds_behind(),
+            source.flags.contains(SourceFlags::RAW_REVERB),
         );
         let angle = angle.unwrap_or_else(|| panic!("{UNREAD_ANGLE}"));
         let target = truncate_to_i32(angle * 0.7 + 64.0);
@@ -1097,9 +1181,9 @@ pub fn scale_volume_for_listener(
     volume: i32,
 ) -> i32 {
     let mut volume = volume;
-    if source.pending_among(PendingChanges::LISTENER_VOLUME) != 0 {
+    if source.flags.contains(SourceFlags::LISTENER_VOLUME) {
         let underwater = listener_is_underwater(env, &source.position);
-        if source.pending_among(PendingChanges::LISTENER_UNDERWATER) != 0 {
+        if source.flags.contains(SourceFlags::LISTENER_UNDERWATER) {
             if underwater {
                 volume = truncate_to_i32(volume as f32 * source.listener_volume[1]);
             }
@@ -1139,22 +1223,21 @@ fn update_voice(
     if source.state == SourceState::PLAYING && source.voice_handle != VoiceHandle::NONE {
         let handle = source.voice_handle;
         let context_changed = i32::from(env.map_id()) != i32::from(source.context);
-        if source.pending_among(PendingChanges::PITCH) > 0 {
+        if source.flags.contains(SourceFlags::PITCH) {
             set_voice_pitch(voices, env, handle, source.pitch);
         }
-        if source.pending_among(PendingChanges::REVERB) != 0 && source.positional == 0 {
+        if source.flags.contains(SourceFlags::REVERB) && source.positional == 0 {
             set_voice_effect_mix(
                 voices,
                 settings,
                 env,
                 handle,
                 i32::from(source.reverb),
-                i32::from(source.positional),
-                i32::from(source.behind_listener),
-                source.pending_among(PendingChanges::RAW_REVERB) as i32,
+                source.sounds_behind(),
+                source.flags.contains(SourceFlags::RAW_REVERB),
             );
         }
-        if source.pending_among(PendingChanges::POSITIONAL) != 0 {
+        if source.flags.contains(SourceFlags::POSITIONAL) {
             if context_changed {
                 set_voice_volume(
                     voices,
@@ -1162,7 +1245,7 @@ fn update_voice(
                     env,
                     handle,
                     i32::from(source.applied_volume),
-                    source.pending_among(PendingChanges::UNSCALED_VOLUME),
+                    source.flags.contains(SourceFlags::UNSCALED_VOLUME),
                 );
             } else {
                 let mut volume = if source.distance_falloff != 0 {
@@ -1181,14 +1264,14 @@ fn update_voice(
                     env,
                     handle,
                     volume,
-                    source.pending_among(PendingChanges::UNSCALED_VOLUME),
+                    source.flags.contains(SourceFlags::UNSCALED_VOLUME),
                 );
-                if env.section_flag(0x20) == 0 {
+                if !env.section_flag(0x20) {
                     update_pan(voices, settings, env, source);
                 }
             }
         } else {
-            if source.pending_among(PendingChanges::PAN) != 0 {
+            if source.flags.contains(SourceFlags::PAN) {
                 set_voice_pan(voices, env, handle, i32::from(source.fixed_pan));
             }
             if context_changed {
@@ -1198,9 +1281,9 @@ fn update_voice(
                     env,
                     handle,
                     i32::from(source.applied_volume),
-                    source.pending_among(PendingChanges::UNSCALED_VOLUME),
+                    source.flags.contains(SourceFlags::UNSCALED_VOLUME),
                 );
-            } else if source.pending_among(PendingChanges::VOLUME) != 0 {
+            } else if source.flags.contains(SourceFlags::VOLUME) {
                 let volume = scale_volume_for_listener(env, source, i32::from(source.volume));
                 source.applied_volume = volume as i16;
                 if volume < 0x64 {
@@ -1212,13 +1295,13 @@ fn update_voice(
                     env,
                     handle,
                     volume,
-                    source.pending_among(PendingChanges::UNSCALED_VOLUME),
+                    source.flags.contains(SourceFlags::UNSCALED_VOLUME),
                 );
             }
         }
-        source.clear_pending(PendingChanges::PITCH);
-        source.clear_pending(PendingChanges::VOLUME);
-        source.clear_pending(PendingChanges::REVERB);
+        source.flags.remove(SourceFlags::PITCH);
+        source.flags.remove(SourceFlags::VOLUME);
+        source.flags.remove(SourceFlags::REVERB);
     }
     if env.scene_mode() == 4 {
         quiet += 1;
@@ -1258,18 +1341,18 @@ fn finish_source(
     env: &mut impl Environment,
 ) {
     stop_with_callback(source, id, voices, env);
-    source.set_state(3);
+    source.state = SourceState::FINISHED;
 }
 
 impl SoundSources {
     /// Stops a source's voice and runs its stop callback (`func_800C3CE8`).
     #[doc(alias = "func_800C3CE8")]
-    pub fn stop(&mut self, env: &mut impl Environment, handle: SourceId) {
-        if handle.is_none() {
+    pub fn stop(&mut self, env: &mut impl Environment, id: SourceId) {
+        if id.is_none() {
             return;
         }
-        let source = &mut self.sources[usize::from(handle.0)];
-        stop_with_callback(source, handle, &self.voices, env);
+        let source = &mut self.sources[usize::from(id.0)];
+        stop_with_callback(source, id, &self.voices, env);
     }
 
     /// Stops a source and marks it finished; the update frees it once its
@@ -1294,9 +1377,10 @@ impl SoundSources {
         self.voices.sound(source.voice_handle).is_none()
     }
 
-    /// The per-frame update of one source: the volume envelope, the pitch
-    /// mode, the release policy, and the start and stop of the voice
-    /// (`func_800C2000`).
+    /// The per-frame update of one source: the volume, the end of a timed
+    /// envelope, the pitch mode, the release policy, and the voice of a
+    /// sustained sound (`func_800C2000`). A source that finishes on the way
+    /// is not updated further.
     #[doc(alias = "func_800C2000")]
     pub fn update_source<E: Environment, R: RomSource>(
         &mut self,
@@ -1305,66 +1389,12 @@ impl SoundSources {
     ) {
         let dt = ctx.env.frame_delta();
         let index = usize::from(id.0);
-        self.sources[index].elapsed += dt;
-        if self.sources[index].stopping {
-            let source = &mut self.sources[index];
-            if source.decay == 0.0 {
-                source.volume = 0;
-            } else {
-                source.volume = truncate_to_i32(
-                    f32::from(source.volume)
-                        - (f32::from(source.maximum_volume) / source.decay) * dt,
-                ) as i16;
-                source.volume = max_i32(0, i32::from(source.volume)) as i16;
-                if ctx.env.map_id() != source.context {
-                    source.applied_volume =
-                        min_i32(i32::from(source.applied_volume), i32::from(source.volume)) as i16;
-                }
-            }
-            if source.volume <= 0 {
-                finish_source(source, id, &self.voices, ctx.env);
-                return;
-            }
-            source.mark_pending(PendingChanges::VOLUME);
-        } else if self.sources[index].envelope {
-            let source = &mut self.sources[index];
-            let span = i32::from(source.minimum_volume) + i32::from(source.maximum_volume);
-            if source.elapsed < source.attack {
-                source.volume = low_16(truncate_to_i32(
-                    (source.elapsed / source.attack) * span as f32 / 2.0,
-                ));
-            } else if source.elapsed <= source.attack + source.hold {
-                if source.volume < source.minimum_volume || source.maximum_volume < source.volume {
-                    source.volume = (span / 2) as i16;
-                }
-                let drift = ctx.env.random_float(-1.0, 1.0) * source.drift;
-                source.volume = low_16(truncate_to_i32(f32::from(source.volume) + drift));
-                let current = i32::from(source.volume);
-                let bound = i32::from(source.maximum_volume);
-                source.volume = if bound < current { bound } else { current } as i16;
-                let current = i32::from(source.volume);
-                let bound = i32::from(source.minimum_volume);
-                source.volume = if current < bound { bound } else { current } as i16;
-            } else {
-                source.volume = truncate_to_i32(
-                    (1.0 - (source.elapsed - source.attack - source.hold) / source.decay)
-                        * span as f32
-                        / 2.0,
-                ) as i16;
-            }
-            if ctx.env.map_id() != source.context {
-                source.applied_volume =
-                    min_i32(i32::from(source.applied_volume), i32::from(source.volume)) as i16;
-            }
-            source.mark_pending(PendingChanges::VOLUME);
-        }
         let source = &mut self.sources[index];
-        if source.timed && source.attack + source.hold + source.decay <= source.elapsed {
-            if source.release_when_timed_out {
-                finish_source(source, id, &self.voices, ctx.env);
-                return;
-            }
-            stop_voice(source, &self.voices, ctx.env);
+        source.elapsed += dt;
+        if step_volume(source, id, &self.voices, ctx.env, dt).is_break()
+            || end_timed_envelope(source, id, &self.voices, ctx.env).is_break()
+        {
+            return;
         }
         if source.voice_handle != VoiceHandle::NONE
             && source.state == SourceState::PLAYING
@@ -1372,26 +1402,8 @@ impl SoundSources {
         {
             update_pitch(source, dt, ctx.env);
         }
-        match source.policy {
-            ReleasePolicy::WHEN_ENDED => {
-                if source.state == SourceState::IDLE
-                    || (source.state == SourceState::PLAYING
-                        && source.voice_handle == VoiceHandle::NONE)
-                {
-                    finish_source(source, id, &self.voices, ctx.env);
-                    return;
-                }
-            }
-            ReleasePolicy::WHEN_NOT_REFRESHED => {
-                if source.state == SourceState::PLAYING
-                    && source.none_pending(PendingChanges::REFRESHED as i32)
-                {
-                    stop_with_callback(source, id, &self.voices, ctx.env);
-                } else {
-                    source.clear_pending(PendingChanges::REFRESHED);
-                }
-            }
-            _ => {}
+        if apply_release_policy(source, id, &self.voices, ctx.env).is_break() {
+            return;
         }
         let quiet = update_voice(
             &mut self.voices,
@@ -1399,35 +1411,7 @@ impl SoundSources {
             ctx.env,
             &mut self.sources[index],
         );
-        let sound = i32::from(self.sources[index].sound);
-        if self.sources[index].state == SourceState::PLAYING && is_sustained_sound(ctx, sound) {
-            if self.sources[index].pending_among(PendingChanges::WAITING_FOR_VOICE) != 0 {
-                if quiet == 0 {
-                    let handle = self.voices.allocate();
-                    ctx.env.set_audio_thread_priority(0x33);
-                    start_voice(
-                        &mut self.sources[index],
-                        &mut self.voices,
-                        &self.settings,
-                        ctx,
-                        handle,
-                    );
-                    self.sources[index].clear_pending(PendingChanges::WAITING_FOR_VOICE);
-                    update_voice(
-                        &mut self.voices,
-                        &self.settings,
-                        ctx.env,
-                        &mut self.sources[index],
-                    );
-                    ctx.env.set_audio_thread_priority(0x14);
-                }
-            } else if quiet != 0 {
-                let source = &mut self.sources[index];
-                stop_voice(source, &self.voices, ctx.env);
-                source.set_state(1);
-                source.mark_pending(PendingChanges::WAITING_FOR_VOICE);
-            }
-        }
+        self.manage_sustained_voice(ctx, index, quiet);
         let source = &mut self.sources[index];
         if source.voice_handle != VoiceHandle::NONE
             && self.voices.sound(source.voice_handle).is_none()
@@ -1436,40 +1420,221 @@ impl SoundSources {
             source.voice_handle = VoiceHandle::NONE;
         }
     }
+
+    /// The voice of a playing sustained sound (part of `func_800C2000`):
+    /// given back while the source is quiet, taken again once it is not.
+    fn manage_sustained_voice<E: Environment, R: RomSource>(
+        &mut self,
+        ctx: &mut Context<'_, E, R>,
+        index: usize,
+        quiet: i32,
+    ) {
+        let sound = i32::from(self.sources[index].sound);
+        if self.sources[index].state != SourceState::PLAYING || !is_sustained_sound(ctx, sound) {
+            return;
+        }
+        if self.sources[index]
+            .flags
+            .contains(SourceFlags::WAITING_FOR_VOICE)
+        {
+            if quiet == 0 {
+                let handle = self.voices.allocate();
+                ctx.env.set_audio_thread_priority(0x33);
+                start_voice(
+                    &mut self.sources[index],
+                    &mut self.voices,
+                    &self.settings,
+                    ctx,
+                    handle,
+                );
+                self.sources[index]
+                    .flags
+                    .remove(SourceFlags::WAITING_FOR_VOICE);
+                update_voice(
+                    &mut self.voices,
+                    &self.settings,
+                    ctx.env,
+                    &mut self.sources[index],
+                );
+                ctx.env.set_audio_thread_priority(0x14);
+            }
+        } else if quiet != 0 {
+            let source = &mut self.sources[index];
+            stop_voice(source, &self.voices, ctx.env);
+            source.state = SourceState::PLAYING;
+            source.flags.insert(SourceFlags::WAITING_FOR_VOICE);
+        }
+    }
+}
+
+/// The volume of a source that fades out or follows its envelope (part of
+/// `func_800C2000`). Breaks when the fade-out has finished the source.
+fn step_volume(
+    source: &mut SoundSource,
+    id: SourceId,
+    voices: &VoiceTable,
+    env: &mut impl Environment,
+    dt: f32,
+) -> ControlFlow<()> {
+    if source.stopping {
+        if source.decay == 0.0 {
+            source.volume = 0;
+        } else {
+            source.volume = truncate_to_i32(
+                f32::from(source.volume) - (f32::from(source.maximum_volume) / source.decay) * dt,
+            ) as i16;
+            source.volume = max_i32(0, i32::from(source.volume)) as i16;
+            cap_applied_volume(source, env);
+        }
+        if source.volume <= 0 {
+            finish_source(source, id, voices, env);
+            return ControlFlow::Break(());
+        }
+    } else if source.envelope {
+        follow_envelope(source, env);
+        cap_applied_volume(source, env);
+    } else {
+        return ControlFlow::Continue(());
+    }
+    source.flags.insert(SourceFlags::VOLUME);
+    ControlFlow::Continue(())
+}
+
+/// The volume of the envelope at the source's time: rising during the
+/// attack, drifting at random within its bounds during the hold, falling
+/// during the decay.
+fn follow_envelope(source: &mut SoundSource, env: &mut impl Environment) {
+    let span = i32::from(source.minimum_volume) + i32::from(source.maximum_volume);
+    if source.elapsed < source.attack {
+        let volume = truncate_to_i32((source.elapsed / source.attack) * span as f32 / 2.0);
+        source.volume = volume as i16;
+    } else if source.elapsed <= source.attack + source.hold {
+        if source.volume < source.minimum_volume || source.maximum_volume < source.volume {
+            source.volume = (span / 2) as i16;
+        }
+        let drift = env.random_float(-1.0, 1.0) * source.drift;
+        let volume = truncate_to_i32(f32::from(source.volume) + drift);
+        source.volume = volume as i16;
+        // Not `clamp`, which panics for bounds the wrong way round.
+        source.volume = source
+            .volume
+            .min(source.maximum_volume)
+            .max(source.minimum_volume);
+    } else {
+        source.volume = truncate_to_i32(
+            (1.0 - (source.elapsed - source.attack - source.hold) / source.decay) * span as f32
+                / 2.0,
+        ) as i16;
+    }
+}
+
+/// On another map than the source's, the volume last given to the voice
+/// does not stay above the source's volume.
+fn cap_applied_volume(source: &mut SoundSource, env: &mut impl Environment) {
+    if env.map_id() != source.context {
+        source.applied_volume = source.applied_volume.min(source.volume);
+    }
+}
+
+/// The end of a timed envelope (part of `func_800C2000`): the source is
+/// finished, or only its voice stops. Breaks when the source finished.
+fn end_timed_envelope(
+    source: &mut SoundSource,
+    id: SourceId,
+    voices: &VoiceTable,
+    env: &mut impl Environment,
+) -> ControlFlow<()> {
+    if source.timed && source.attack + source.hold + source.decay <= source.elapsed {
+        if source.release_when_timed_out {
+            finish_source(source, id, voices, env);
+            return ControlFlow::Break(());
+        }
+        stop_voice(source, voices, env);
+    }
+    ControlFlow::Continue(())
+}
+
+/// What the release policy does each frame (part of `func_800C2000`):
+/// "when ended" finishes a source that is idle or has lost its voice, "when
+/// not refreshed" stops a playing source that its owner has not played
+/// again since the last frame. Breaks when the source finished.
+fn apply_release_policy(
+    source: &mut SoundSource,
+    id: SourceId,
+    voices: &VoiceTable,
+    env: &mut impl Environment,
+) -> ControlFlow<()> {
+    match source.policy {
+        ReleasePolicy::WHEN_ENDED => {
+            if source.state == SourceState::IDLE
+                || (source.state == SourceState::PLAYING
+                    && source.voice_handle == VoiceHandle::NONE)
+            {
+                finish_source(source, id, voices, env);
+                return ControlFlow::Break(());
+            }
+        }
+        ReleasePolicy::WHEN_NOT_REFRESHED => {
+            if source.state == SourceState::PLAYING
+                && !source.flags.contains(SourceFlags::REFRESHED)
+            {
+                stop_with_callback(source, id, voices, env);
+            } else {
+                source.flags.remove(SourceFlags::REFRESHED);
+            }
+        }
+        _ => {}
+    }
+    ControlFlow::Continue(())
 }
 
 /// Steps a source's pitch by its mode (`func_800C2000`).
 fn update_pitch(source: &mut SoundSource, dt: f32, env: &mut impl Environment) {
+    use pitch_slot::*;
     let p = source.pitch_parameters;
     match source.mode {
         PitchMode::SWEEP => {
-            source.pitch += p[0] * dt;
-            if p[0] > 0.0 {
-                source.pitch = min_f32(source.pitch, p[1]);
+            source.pitch += p[SWEEP_SPEED] * dt;
+            if p[SWEEP_SPEED] > 0.0 {
+                source.pitch = min_f32(source.pitch, p[SWEEP_LIMIT]);
             } else {
-                source.pitch = max_f32(source.pitch, p[1]);
+                source.pitch = max_f32(source.pitch, p[SWEEP_LIMIT]);
             }
-            source.mark_pending(PendingChanges::PITCH);
+            source.flags.insert(SourceFlags::PITCH);
         }
         PitchMode::WOBBLE => {
-            source.pitch += env.random_float(-p[2], p[2]) * dt;
-            source.pitch = clamp_f32(source.pitch, p[1], p[0]);
-            source.mark_pending(PendingChanges::PITCH);
+            let step = p[WOBBLE_STEP];
+            source.pitch += env.random_float(-step, step) * dt;
+            source.pitch = clamp_f32(source.pitch, p[WOBBLE_LOW], p[WOBBLE_HIGH]);
+            source.flags.insert(SourceFlags::PITCH);
         }
         PitchMode::CURVE => {
-            source.pitch = remap_clamped(source.elapsed, p[0], p[1], p[2], p[3]);
-            source.mark_pending(PendingChanges::PITCH);
+            source.pitch = remap_clamped(
+                source.elapsed,
+                p[CURVE_START_TIME],
+                p[CURVE_END_TIME],
+                p[CURVE_START_PITCH],
+                p[CURVE_END_PITCH],
+            );
+            source.flags.insert(SourceFlags::PITCH);
         }
         PitchMode::RISE_HOLD_FALL => {
             let t = source.elapsed;
-            if t < p[0] {
-                source.pitch = remap_clamped(t, 0.0, p[0], p[3], p[4]);
-            } else if t < p[0] + p[1] {
-                source.pitch = p[4];
+            let (rise, hold) = (p[RISE_TIME], p[HOLD_TIME]);
+            if t < rise {
+                source.pitch = remap_clamped(t, 0.0, rise, p[RISE_PITCH], p[HOLD_PITCH]);
+            } else if t < rise + hold {
+                source.pitch = p[HOLD_PITCH];
             } else {
-                source.pitch = remap_clamped(t - (p[0] + p[1]), 0.0, p[2], p[4], p[5]);
+                source.pitch = remap_clamped(
+                    t - (rise + hold),
+                    0.0,
+                    p[FALL_TIME],
+                    p[HOLD_PITCH],
+                    p[FALL_PITCH],
+                );
             }
-            source.mark_pending(PendingChanges::PITCH);
+            source.flags.insert(SourceFlags::PITCH);
         }
         _ => {}
     }
@@ -1492,18 +1657,17 @@ pub fn start_voice<E: Environment, R: RomSource>(
         voices.release(source.voice_handle);
     }
     source.voice_handle = handle;
-    source.set_state(1);
-    source.mark_pending(PendingChanges::PITCH);
-    source.mark_pending(PendingChanges::VOLUME);
-    source.mark_pending(PendingChanges::REVERB);
+    source.state = SourceState::PLAYING;
+    source.flags.insert(SourceFlags::PITCH);
+    source.flags.insert(SourceFlags::VOLUME);
+    source.flags.insert(SourceFlags::REVERB);
     source.zone_group = -1;
     source.zone_volume = -1;
     if ctx.env.zone_lookup(
         &source.position,
         &mut source.zone_group,
         &mut source.zone_volume,
-    ) != 0
-        && ctx.env.zone_group_flag(source.zone_group) != 0
+    ) && ctx.env.zone_group_flag(source.zone_group)
     {
         match ctx.env.zone_group_kind(source.zone_group) {
             2 => source.reverb = 25,
@@ -1514,12 +1678,10 @@ pub fn start_voice<E: Environment, R: RomSource>(
             _ => {}
         }
     }
-    let raw = source.pending_among(PendingChanges::RAW_REVERB);
     let mix = settings.reverb_mix(
         i32::from(source.reverb),
-        i32::from(source.positional),
-        i32::from(source.behind_listener),
-        raw as i32,
+        source.sounds_behind(),
+        source.flags.contains(SourceFlags::RAW_REVERB),
     );
     let owner = voices.owner(i32::from(source.voice_handle.0));
     sound_api::start_sound(
@@ -1536,34 +1698,35 @@ pub fn start_voice<E: Environment, R: RomSource>(
 
 /// How a source's volume depends on the listener being under water
 /// ([`SoundSources::set_listener_mode`]).
+/// The original passes it as an integer; a value other than these three
+/// changes nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ListenerMode;
+pub struct ListenerMode(pub i32);
 
 impl ListenerMode {
     /// The volume does not depend on the listener.
-    pub const UNAFFECTED: i32 = 0;
+    pub const UNAFFECTED: ListenerMode = ListenerMode(0);
     /// The volume is scaled while the listener is above the water (a sound
     /// from under the water).
-    pub const MUFFLED_ABOVE_WATER: i32 = 1;
+    pub const MUFFLED_ABOVE_WATER: ListenerMode = ListenerMode(1);
     /// The volume is scaled while the listener is under water (a sound from
     /// the air).
-    pub const MUFFLED_UNDERWATER: i32 = 2;
+    pub const MUFFLED_UNDERWATER: ListenerMode = ListenerMode(2);
 }
 
 /// Whether a source is loud enough to be worth a voice: always for
-/// [`PendingChanges::ALWAYS_AUDIBLE`], else by its volume (at its distance
+/// [`SourceFlags::ALWAYS_AUDIBLE`], else by its volume (at its distance
 /// for a positional source) being at least 101 (`func_800C39D0`).
 #[doc(alias = "func_800C39D0")]
 pub fn is_audible(env: &mut impl Environment, source: &SoundSource) -> bool {
-    if source.pending_among(PendingChanges::ALWAYS_AUDIBLE) != 0 {
+    if source.flags.contains(SourceFlags::ALWAYS_AUDIBLE) {
         return true;
     }
-    let volume =
-        if source.distance_falloff != 0 && source.pending_among(PendingChanges::POSITIONAL) != 0 {
-            distance_volume(env, source, i32::from(source.volume))
-        } else {
-            i32::from(source.volume)
-        };
+    let volume = if source.distance_falloff != 0 && source.flags.contains(SourceFlags::POSITIONAL) {
+        distance_volume(env, source, i32::from(source.volume))
+    } else {
+        i32::from(source.volume)
+    };
     volume >= 0x65
 }
 
@@ -1576,12 +1739,12 @@ impl SoundSources {
     pub fn play<E: Environment, R: RomSource>(
         &mut self,
         ctx: &mut Context<'_, E, R>,
-        handle: SourceId,
+        id: SourceId,
     ) {
-        if handle.is_none() {
+        if id.is_none() {
             return;
         }
-        let index = usize::from(handle.0);
+        let index = usize::from(id.0);
         if self.sources[index].ducks_music {
             ctx.env.duck_music(4);
         }
@@ -1589,12 +1752,12 @@ impl SoundSources {
         if is_audible(ctx.env, &self.sources[index]) || is_sustained_sound(ctx, sound) {
             let source = &mut self.sources[index];
             if source.policy == ReleasePolicy::WHEN_NOT_REFRESHED {
-                source.mark_pending(PendingChanges::REFRESHED);
+                source.flags.insert(SourceFlags::REFRESHED);
                 if source.state == SourceState::PLAYING {
                     return;
                 }
             } else if source.state == SourceState::PLAYING {
-                stop_with_callback(source, handle, &self.voices, ctx.env);
+                stop_with_callback(source, id, &self.voices, ctx.env);
             }
             let voice = self.voices.allocate();
             ctx.env.set_audio_thread_priority(0x33);
@@ -1726,7 +1889,7 @@ impl SoundSources {
     /// and the flags that only a new source resets.
     fn set_source_defaults(&mut self, env: &mut impl Environment, id: SourceId) {
         let context = env.map_id();
-        let source = &mut self.sources[usize::from(id.0)];
+        let source = self.source_mut(id);
         source.stop_callback = None;
         source.sound = -1;
         source.applied_volume = 0;
@@ -1737,7 +1900,7 @@ impl SoundSources {
         source.pitch = 1.0;
         source.context = context;
         source.distance_falloff = 1;
-        source.set_pitch_mode(0);
+        source.mode = PitchMode::CONSTANT;
         source.timed = false;
         source.hold = 3.0;
         source.release_when_timed_out = true;
@@ -1747,13 +1910,10 @@ impl SoundSources {
         source.attack = 1.0;
         source.decay = 1.0;
         source.elapsed = 0.0;
-        source.set_state(0);
-        source.set_release_policy(0);
-        source.mark_pending(
-            PendingChanges::REFRESHED
-                | PendingChanges::PITCH
-                | PendingChanges::VOLUME
-                | PendingChanges::REVERB,
+        source.state = SourceState::IDLE;
+        source.policy = ReleasePolicy::MANUAL;
+        source.flags.insert(
+            SourceFlags::REFRESHED | SourceFlags::PITCH | SourceFlags::VOLUME | SourceFlags::REVERB,
         );
         source.inner_radius_squared = 6.25e4;
         source.outer_radius_squared = 1.44e6;
@@ -1762,19 +1922,23 @@ impl SoundSources {
         source.smooth_pan = 0;
         source.positional = 0;
         vec3::clear(&mut source.position);
-        source.clear_pending(PendingChanges::POSITIONAL | PendingChanges::WAITING_FOR_VOICE);
+        source
+            .flags
+            .remove(SourceFlags::POSITIONAL | SourceFlags::WAITING_FOR_VOICE);
     }
 
     /// Sets a newly allocated source to its defaults (`func_800C2C4C`).
     #[doc(alias = "func_800C2C4C")]
     pub fn initialize_source(&mut self, env: &mut impl Environment, id: SourceId) {
         self.set_source_defaults(env, id);
-        let source = &mut self.sources[usize::from(id.0)];
+        let source = self.source_mut(id);
         source.voice_handle = VoiceHandle::NONE;
         source.behind_listener = 0;
         source.always_behind = 0;
-        source.clear_pending(PendingChanges::UNSCALED_VOLUME | PendingChanges::RAW_REVERB);
-        self.set_listener_mode(id, 2);
+        source
+            .flags
+            .remove(SourceFlags::UNSCALED_VOLUME | SourceFlags::RAW_REVERB);
+        self.set_listener_mode(id, ListenerMode::MUFFLED_UNDERWATER);
         self.set_listener_volume(id, 0.2, 0.1);
     }
 
@@ -1796,7 +1960,7 @@ impl SoundSources {
     pub fn reinitialize_source<E: Environment>(&mut self, env: &mut E, id: SourceId) {
         self.stop(env, id);
         self.set_source_defaults(env, id);
-        self.set_listener_mode(id, 2);
+        self.set_listener_mode(id, ListenerMode::MUFFLED_UNDERWATER);
         self.set_listener_volume(id, 0.2, 0.1);
     }
 
@@ -1817,8 +1981,8 @@ impl SoundSources {
     /// Sets the sound of a source (`func_800C301C`).
     #[doc(alias = "func_800C301C")]
     pub fn set_sound(&mut self, id: SourceId, sound: i32) {
-        if !id.is_none() {
-            self.sources[usize::from(id.0)].sound = sound as i16;
+        if let Some(source) = self.get_mut(id) {
+            source.sound = sound as i16;
         }
     }
 
@@ -1826,15 +1990,14 @@ impl SoundSources {
     /// (`func_800C3058`).
     #[doc(alias = "func_800C3058")]
     pub fn set_volume(&mut self, id: SourceId, volume: u32) {
-        if !id.is_none() {
-            let source = &mut self.sources[usize::from(id.0)];
+        if let Some(source) = self.get_mut(id) {
             source.volume = volume as i16;
             if !source.envelope {
                 source.minimum_volume = volume as i16;
                 source.maximum_volume = volume as i16;
                 source.drift = 0.0;
             }
-            source.mark_pending(PendingChanges::VOLUME);
+            source.flags.insert(SourceFlags::VOLUME);
         }
     }
 
@@ -1847,7 +2010,7 @@ impl SoundSources {
     pub fn set_volume_by_distance(
         &mut self,
         env: &mut impl Environment,
-        id: i32,
+        id: SourceId,
         volume: i32,
         position: &Vec3,
         near_distance: f32,
@@ -1864,31 +2027,29 @@ impl SoundSources {
             1.0
         };
         let scaled = truncate_to_i32(volume as f32 * scale);
-        self.set_volume(SourceId(id as u8), scaled as u32);
+        self.set_volume(id, scaled as u32);
     }
 
     /// Switches the volume envelope on with its bounds and drift
     /// (`func_800C316C`).
     #[doc(alias = "func_800C316C")]
     pub fn enable_envelope(&mut self, id: SourceId, minimum: i32, maximum: i32, drift: f32) {
-        if !id.is_none() {
-            let source = &mut self.sources[usize::from(id.0)];
+        if let Some(source) = self.get_mut(id) {
             source.envelope = true;
             source.minimum_volume = minimum as i16;
             source.maximum_volume = maximum as i16;
             source.drift = drift;
             source.volume = 0;
-            source.mark_pending(PendingChanges::VOLUME);
+            source.flags.insert(SourceFlags::VOLUME);
         }
     }
 
     /// Sets the pitch (`func_800C31DC`).
     #[doc(alias = "func_800C31DC")]
     pub fn set_pitch(&mut self, id: SourceId, pitch: f32) {
-        if !id.is_none() {
-            let source = &mut self.sources[usize::from(id.0)];
+        if let Some(source) = self.get_mut(id) {
             source.pitch = pitch;
-            source.mark_pending(PendingChanges::PITCH);
+            source.flags.insert(SourceFlags::PITCH);
         }
     }
 
@@ -1898,7 +2059,7 @@ impl SoundSources {
         if id.is_none() {
             return 1.0;
         }
-        self.sources[usize::from(id.0)].pitch
+        self.source(id).pitch
     }
 
     /// Moves the pitch by a random step within `minimum` and `maximum`, or a
@@ -1927,28 +2088,27 @@ impl SoundSources {
     /// Sets the reverb (`func_800C32C4`).
     #[doc(alias = "func_800C32C4")]
     pub fn set_reverb(&mut self, id: SourceId, reverb: i32) {
-        if !id.is_none() {
-            let source = &mut self.sources[usize::from(id.0)];
+        if let Some(source) = self.get_mut(id) {
             source.reverb = reverb as u8;
-            source.mark_pending(PendingChanges::REVERB);
+            source.flags.insert(SourceFlags::REVERB);
         }
     }
 
-    /// Sets the release policy (`func_800C330C`).
+    /// Sets the release policy (`func_800C330C`, which takes the bits:
+    /// [`ReleasePolicy::from_bits`]).
     #[doc(alias = "func_800C330C")]
-    pub fn set_policy(&mut self, id: SourceId, policy: i32) {
-        if !id.is_none() {
-            self.sources[usize::from(id.0)].set_release_policy(policy);
+    pub fn set_policy(&mut self, id: SourceId, policy: ReleasePolicy) {
+        if let Some(source) = self.get_mut(id) {
+            source.policy = policy;
         }
     }
 
     /// Sets a fixed pan (`func_800C334C`).
     #[doc(alias = "func_800C334C")]
     pub fn set_fixed_pan(&mut self, id: SourceId, pan: i32) {
-        if !id.is_none() {
-            let source = &mut self.sources[usize::from(id.0)];
+        if let Some(source) = self.get_mut(id) {
             source.fixed_pan = pan as u8;
-            source.mark_pending(PendingChanges::PAN);
+            source.flags.insert(SourceFlags::PAN);
         }
     }
 
@@ -1957,12 +2117,11 @@ impl SoundSources {
     #[doc(alias = "func_800C3394")]
     pub fn set_stop_callback(
         &mut self,
-        handle: SourceId,
+        id: SourceId,
         callback: Option<StopCallback>,
         argument: i32,
     ) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+        if let Some(source) = self.get_mut(id) {
             source.stop_callback = callback;
             source.callback_argument = argument;
         }
@@ -1971,9 +2130,9 @@ impl SoundSources {
     /// Sets whether the source is positional (`func_800C33DC`: the flag byte
     /// only; [`SoundSources::set_positional`] also marks the change).
     #[doc(alias = "func_800C33DC")]
-    pub fn set_positional_flag(&mut self, handle: SourceId, positional: i32) {
-        if !handle.is_none() {
-            self.sources[usize::from(handle.0)].positional = positional as u8;
+    pub fn set_positional_flag(&mut self, id: SourceId, positional: i32) {
+        if let Some(source) = self.get_mut(id) {
+            source.positional = positional as u8;
         }
     }
 
@@ -1981,21 +2140,20 @@ impl SoundSources {
     /// of the [`ListenerMode`] values (`func_800C3418`); another value does
     /// nothing.
     #[doc(alias = "func_800C3418")]
-    pub fn set_listener_mode(&mut self, handle: SourceId, mode: i32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+    pub fn set_listener_mode(&mut self, id: SourceId, mode: ListenerMode) {
+        if let Some(source) = self.get_mut(id) {
             match mode {
                 ListenerMode::UNAFFECTED => {
-                    source.clear_pending(PendingChanges::LISTENER_VOLUME);
-                    source.clear_pending(PendingChanges::LISTENER_UNDERWATER);
+                    source.flags.remove(SourceFlags::LISTENER_VOLUME);
+                    source.flags.remove(SourceFlags::LISTENER_UNDERWATER);
                 }
                 ListenerMode::MUFFLED_ABOVE_WATER => {
-                    source.mark_pending(PendingChanges::LISTENER_VOLUME);
-                    source.clear_pending(PendingChanges::LISTENER_UNDERWATER);
+                    source.flags.insert(SourceFlags::LISTENER_VOLUME);
+                    source.flags.remove(SourceFlags::LISTENER_UNDERWATER);
                 }
                 ListenerMode::MUFFLED_UNDERWATER => {
-                    source.mark_pending(PendingChanges::LISTENER_VOLUME);
-                    source.mark_pending(PendingChanges::LISTENER_UNDERWATER);
+                    source.flags.insert(SourceFlags::LISTENER_VOLUME);
+                    source.flags.insert(SourceFlags::LISTENER_UNDERWATER);
                 }
                 _ => {}
             }
@@ -2005,26 +2163,24 @@ impl SoundSources {
     /// Whether the volume follows the duck factor: with a flag it does, else
     /// it is applied as it is (`func_800C34CC`).
     #[doc(alias = "func_800C34CC")]
-    pub fn set_volume_ducked(&mut self, handle: SourceId, ducked: i32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+    pub fn set_volume_ducked(&mut self, id: SourceId, ducked: i32) {
+        if let Some(source) = self.get_mut(id) {
             if ducked != 0 {
-                source.clear_pending(PendingChanges::UNSCALED_VOLUME);
+                source.flags.remove(SourceFlags::UNSCALED_VOLUME);
             } else {
-                source.mark_pending(PendingChanges::UNSCALED_VOLUME);
+                source.flags.insert(SourceFlags::UNSCALED_VOLUME);
             }
         }
     }
 
     /// Whether the reverb is the effect mix itself (`func_800C3528`).
     #[doc(alias = "func_800C3528")]
-    pub fn set_reverb_raw(&mut self, handle: SourceId, raw: i32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+    pub fn set_reverb_raw(&mut self, id: SourceId, raw: i32) {
+        if let Some(source) = self.get_mut(id) {
             if raw != 0 {
-                source.mark_pending(PendingChanges::RAW_REVERB);
+                source.flags.insert(SourceFlags::RAW_REVERB);
             } else {
-                source.clear_pending(PendingChanges::RAW_REVERB);
+                source.flags.remove(SourceFlags::RAW_REVERB);
             }
         }
     }
@@ -2032,90 +2188,85 @@ impl SoundSources {
     /// Sets the distances of full volume and silence and makes the source
     /// positional (`func_800C3584`).
     #[doc(alias = "func_800C3584")]
-    pub fn set_audible_range(&mut self, handle: SourceId, near_distance: f32, far_distance: f32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+    pub fn set_audible_range(&mut self, id: SourceId, near_distance: f32, far_distance: f32) {
+        if let Some(source) = self.get_mut(id) {
             source.inner_radius_squared = near_distance * near_distance;
             source.outer_radius_squared = far_distance * far_distance;
-            self.set_positional(handle, 1);
+            self.set_positional(id, 1);
         }
     }
 
     /// Sets the position, makes the source positional and records the map
     /// it is on (`func_800C35E8`).
     #[doc(alias = "func_800C35E8")]
-    pub fn set_position(&mut self, env: &mut impl Environment, handle: SourceId, position: &Vec3) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+    pub fn set_position(&mut self, env: &mut impl Environment, id: SourceId, position: &Vec3) {
+        if let Some(source) = self.get_mut(id) {
             vec3::copy(&mut source.position, position);
-            self.set_positional(handle, 1);
-            self.sources[usize::from(handle.0)].context = env.map_id();
+            self.set_positional(id, 1);
+            self.source_mut(id).context = env.map_id();
         }
     }
 
     /// Records the map the source is on (`func_800C3648`).
     #[doc(alias = "func_800C3648")]
-    pub fn set_context_to_current_map(&mut self, env: &mut impl Environment, handle: SourceId) {
-        if !handle.is_none() {
-            self.sources[usize::from(handle.0)].context = env.map_id();
+    pub fn set_context_to_current_map(&mut self, env: &mut impl Environment, id: SourceId) {
+        if let Some(source) = self.get_mut(id) {
+            source.context = env.map_id();
         }
     }
 
     /// Makes the source positional or not (`func_800C368C`).
     #[doc(alias = "func_800C368C")]
-    pub fn set_positional(&mut self, handle: SourceId, positional: i32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
+    pub fn set_positional(&mut self, id: SourceId, positional: i32) {
+        if let Some(source) = self.get_mut(id) {
             if positional != 0 {
-                source.mark_pending(PendingChanges::POSITIONAL);
+                source.flags.insert(SourceFlags::POSITIONAL);
             } else {
-                source.clear_pending(PendingChanges::POSITIONAL);
+                source.flags.remove(SourceFlags::POSITIONAL);
             }
-            self.set_positional_flag(handle, positional);
+            self.set_positional_flag(id, positional);
         }
     }
 
     /// Sets the countdown in updates (255 for none) (`func_800C36F4`).
     #[doc(alias = "func_800C36F4")]
-    pub fn set_countdown(&mut self, handle: SourceId, updates: i32) {
-        if !handle.is_none() {
-            self.sources[usize::from(handle.0)].countdown = updates as u8;
+    pub fn set_countdown(&mut self, id: SourceId, updates: i32) {
+        if let Some(source) = self.get_mut(id) {
+            source.countdown = updates as u8;
         }
     }
 
     /// Starts a pitch sweep: the pitch moves with `speed` per second until
     /// it reaches `limit` (`func_800C3730`).
     #[doc(alias = "func_800C3730")]
-    pub fn set_pitch_sweep(&mut self, handle: SourceId, pitch: f32, limit: f32, speed: f32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
-            source.set_pitch_mode(1);
-            source.pitch_parameters[0] = speed;
-            source.pitch_parameters[1] = limit;
-            self.set_pitch(handle, pitch);
+    pub fn set_pitch_sweep(&mut self, id: SourceId, pitch: f32, limit: f32, speed: f32) {
+        if let Some(source) = self.get_mut(id) {
+            source.mode = PitchMode::SWEEP;
+            source.pitch_parameters[pitch_slot::SWEEP_SPEED] = speed;
+            source.pitch_parameters[pitch_slot::SWEEP_LIMIT] = limit;
+            self.set_pitch(id, pitch);
         }
     }
 
     /// Sets the volume factors for a listener above and under water
     /// (`func_800C3798`).
     #[doc(alias = "func_800C3798")]
-    pub fn set_listener_volume(&mut self, handle: SourceId, above: f32, underwater: f32) {
-        if !handle.is_none() {
-            self.sources[usize::from(handle.0)].listener_volume = [above, underwater];
+    pub fn set_listener_volume(&mut self, id: SourceId, above: f32, underwater: f32) {
+        if let Some(source) = self.get_mut(id) {
+            source.listener_volume = [above, underwater];
         }
     }
 
     /// Starts a pitch wobble between two pitches with a step per second
     /// (`func_800C37E0`).
     #[doc(alias = "func_800C37E0")]
-    pub fn set_pitch_wobble(&mut self, handle: SourceId, low: f32, high: f32, step: f32) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
-            source.set_pitch_mode(2);
-            source.pitch_parameters[2] = step;
-            source.pitch_parameters[1] = low;
-            source.pitch_parameters[0] = high;
-            self.set_pitch(handle, (low + high) * 0.5);
+    pub fn set_pitch_wobble(&mut self, id: SourceId, low: f32, high: f32, step: f32) {
+        if let Some(source) = self.get_mut(id) {
+            source.mode = PitchMode::WOBBLE;
+            source.pitch_parameters[pitch_slot::WOBBLE_STEP] = step;
+            source.pitch_parameters[pitch_slot::WOBBLE_LOW] = low;
+            source.pitch_parameters[pitch_slot::WOBBLE_HIGH] = high;
+            self.set_pitch(id, (low + high) * 0.5);
         }
     }
 
@@ -2123,20 +2274,19 @@ impl SoundSources {
     #[doc(alias = "func_800C3868")]
     pub fn set_pitch_curve(
         &mut self,
-        handle: SourceId,
+        id: SourceId,
         start_time: f32,
         end_time: f32,
         pitch: f32,
         end_pitch: f32,
     ) {
-        if !handle.is_none() {
-            let source = &mut self.sources[usize::from(handle.0)];
-            source.set_pitch_mode(3);
-            source.pitch_parameters[0] = start_time;
-            source.pitch_parameters[1] = end_time;
-            source.pitch_parameters[2] = pitch;
-            source.pitch_parameters[3] = end_pitch;
-            self.set_pitch(handle, pitch);
+        if let Some(source) = self.get_mut(id) {
+            source.mode = PitchMode::CURVE;
+            source.pitch_parameters[pitch_slot::CURVE_START_TIME] = start_time;
+            source.pitch_parameters[pitch_slot::CURVE_END_TIME] = end_time;
+            source.pitch_parameters[pitch_slot::CURVE_START_PITCH] = pitch;
+            source.pitch_parameters[pitch_slot::CURVE_END_PITCH] = end_pitch;
+            self.set_pitch(id, pitch);
         }
     }
 
@@ -2144,37 +2294,37 @@ impl SoundSources {
     ///
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_800C38E4")]
-    pub fn sound(&self, handle: SourceId) -> i16 {
-        if handle.is_none() {
+    pub fn sound(&self, id: SourceId) -> i16 {
+        if id.is_none() {
             return 0;
         }
-        self.sources[usize::from(handle.0)].sound
+        self.source(id).sound
     }
 
     /// The volume of a source; 0 for none (`func_800C3920`).
     #[doc(alias = "func_800C3920")]
-    pub fn volume(&self, handle: SourceId) -> i16 {
-        if handle.is_none() {
+    pub fn volume(&self, id: SourceId) -> i16 {
+        if id.is_none() {
             return 0;
         }
-        self.sources[usize::from(handle.0)].volume
+        self.source(id).volume
     }
 
     /// The release policy of a source (`func_800C39A0`; source 0 for none).
     #[doc(alias = "func_800C39A0")]
-    pub fn release_policy(&self, handle: SourceId) -> i32 {
-        i32::from(self.sources[usize::from(handle.0)].policy.0)
+    pub fn release_policy(&self, id: SourceId) -> ReleasePolicy {
+        self.source(id).policy
     }
 
     /// Starts a timed volume envelope: attack, hold and decay in seconds
     /// (`func_800C3A40`). The volume becomes the envelope's bounds the first
     /// time.
     #[doc(alias = "func_800C3A40")]
-    pub fn start_envelope(&mut self, handle: SourceId, attack: f32, hold: f32, decay: f32) {
-        if handle.is_none() {
+    pub fn start_envelope(&mut self, id: SourceId, attack: f32, hold: f32, decay: f32) {
+        if id.is_none() {
             return;
         }
-        let source = &mut self.sources[usize::from(handle.0)];
+        let source = self.source_mut(id);
         source.timed = true;
         source.release_when_timed_out = true;
         source.attack = attack;
@@ -2193,37 +2343,39 @@ impl SoundSources {
     /// Scales the volume of a source, or the bounds of its envelope
     /// (`func_800C3AE0`).
     #[doc(alias = "func_800C3AE0")]
-    pub fn scale_volume(&mut self, handle: SourceId, scale: f32) {
-        if handle.is_none() {
+    pub fn scale_volume(&mut self, id: SourceId, scale: f32) {
+        if id.is_none() {
             return;
         }
-        let source = &mut self.sources[usize::from(handle.0)];
+        let scaled = |volume: i16| {
+            let volume = truncate_to_i32(f32::from(volume) * scale);
+            volume as i16
+        };
+        let source = self.source_mut(id);
         if source.envelope {
-            source.minimum_volume =
-                low_16(truncate_to_i32(f32::from(source.minimum_volume) * scale));
-            source.maximum_volume =
-                low_16(truncate_to_i32(f32::from(source.maximum_volume) * scale));
+            source.minimum_volume = scaled(source.minimum_volume);
+            source.maximum_volume = scaled(source.maximum_volume);
         } else {
-            source.volume = low_16(truncate_to_i32(f32::from(source.volume) * scale));
+            source.volume = scaled(source.volume);
         }
     }
 
     /// Sets whether the source is freed when its timed envelope ends
     /// (`func_800C3B8C`; only the lowest bit of `flag` counts).
     #[doc(alias = "func_800C3B8C")]
-    pub fn set_release_when_timed_out(&mut self, handle: SourceId, flag: i32) {
-        if !handle.is_none() {
-            self.sources[usize::from(handle.0)].release_when_timed_out = flag & 1 != 0;
+    pub fn set_release_when_timed_out(&mut self, id: SourceId, flag: i32) {
+        if let Some(source) = self.get_mut(id) {
+            source.release_when_timed_out = flag & 1 != 0;
         }
     }
 
     /// Whether the source's voice is playing (`func_800C3D78`).
     #[doc(alias = "func_800C3D78")]
-    pub fn is_playing(&self, handle: SourceId) -> bool {
-        if handle.is_none() {
+    pub fn is_playing(&self, id: SourceId) -> bool {
+        if id.is_none() {
             return false;
         }
-        let source = self.source(handle);
+        let source = self.source(id);
         source.state == SourceState::PLAYING
             && source.voice_handle != VoiceHandle::NONE
             && self.voices.sound(source.voice_handle).is_some()
@@ -2244,8 +2396,8 @@ impl SoundSources {
     /// Sets whether the volume falls off with the distance; no check of the
     /// handle (`func_800C431C`).
     #[doc(alias = "func_800C431C")]
-    pub fn set_distance_falloff(&mut self, handle: SourceId, falloff: i32) {
-        self.sources[usize::from(handle.0)].distance_falloff = falloff as u8;
+    pub fn set_distance_falloff(&mut self, id: SourceId, falloff: i32) {
+        self.source_mut(id).distance_falloff = falloff as u8;
     }
 
     /// Allocates a source, sets its sound and release policy, and returns
@@ -2255,12 +2407,12 @@ impl SoundSources {
         &mut self,
         env: &mut impl Environment,
         sound: i32,
-        policy: i32,
-    ) -> i32 {
-        let handle = self.allocate_source(env);
-        self.set_sound(handle, sound);
-        self.set_policy(handle, policy);
-        i32::from(handle.0)
+        policy: ReleasePolicy,
+    ) -> SourceId {
+        let id = self.allocate_source(env);
+        self.set_sound(id, sound);
+        self.set_policy(id, policy);
+        id
     }
 
     // ---- play helpers ----
@@ -2275,7 +2427,7 @@ impl SoundSources {
         pitch: f32,
         volume: i32,
         reverb: i32,
-        listener_mode: i32,
+        listener_mode: ListenerMode,
     ) {
         let id = self.allocate_source(ctx.env);
         if !id.is_none() {
@@ -2283,7 +2435,7 @@ impl SoundSources {
             self.set_volume(id, volume as u32);
             self.set_pitch(id, pitch);
             self.set_reverb(id, reverb);
-            self.set_policy(id, 1);
+            self.set_policy(id, ReleasePolicy::WHEN_ENDED);
             self.set_listener_mode(id, listener_mode);
             self.set_countdown(id, 0);
             self.play(ctx, id);
@@ -2298,7 +2450,14 @@ impl SoundSources {
         ctx: &mut Context<'_, E, R>,
         sound: i32,
     ) {
-        self.play_sound(ctx, sound, 1.0, i32::from(DEFAULT_VOLUME), 0, 2);
+        self.play_sound(
+            ctx,
+            sound,
+            1.0,
+            i32::from(DEFAULT_VOLUME),
+            0,
+            ListenerMode::MUFFLED_UNDERWATER,
+        );
     }
 
     /// Plays a sound at the default pitch and volume, whatever the
@@ -2309,7 +2468,14 @@ impl SoundSources {
         ctx: &mut Context<'_, E, R>,
         sound: i32,
     ) {
-        self.play_sound(ctx, sound, 1.0, i32::from(DEFAULT_VOLUME), 0, 0);
+        self.play_sound(
+            ctx,
+            sound,
+            1.0,
+            i32::from(DEFAULT_VOLUME),
+            0,
+            ListenerMode::UNAFFECTED,
+        );
     }
 
     /// Plays a sound at a volume (`func_800C3EE4`).
@@ -2322,7 +2488,7 @@ impl SoundSources {
         sound: i32,
         volume: i32,
     ) {
-        self.play_sound(ctx, sound, 1.0, volume, 0, 2);
+        self.play_sound(ctx, sound, 1.0, volume, 0, ListenerMode::MUFFLED_UNDERWATER);
     }
 
     /// Plays a sound at a pitch (`func_800C3F14`).
@@ -2333,7 +2499,14 @@ impl SoundSources {
         sound: i32,
         pitch: f32,
     ) {
-        self.play_sound(ctx, sound, pitch, i32::from(DEFAULT_VOLUME), 0, 2);
+        self.play_sound(
+            ctx,
+            sound,
+            pitch,
+            i32::from(DEFAULT_VOLUME),
+            0,
+            ListenerMode::MUFFLED_UNDERWATER,
+        );
     }
 
     /// Plays the sound of a packed word: the sound in bits 0 to 10, the
@@ -2346,7 +2519,14 @@ impl SoundSources {
         packed: u32,
     ) {
         let (sound, volume, pitch) = unpack_sound(packed);
-        self.play_sound(ctx, sound as i32, pitch, volume as i32, 0, 2);
+        self.play_sound(
+            ctx,
+            sound as i32,
+            pitch,
+            volume as i32,
+            0,
+            ListenerMode::MUFFLED_UNDERWATER,
+        );
     }
 
     /// Plays a sound at a pitch and volume (`func_800C3FC0`).
@@ -2358,7 +2538,14 @@ impl SoundSources {
         pitch: f32,
         volume: i32,
     ) {
-        self.play_sound(ctx, sound, pitch, volume, 0, 2);
+        self.play_sound(
+            ctx,
+            sound,
+            pitch,
+            volume,
+            0,
+            ListenerMode::MUFFLED_UNDERWATER,
+        );
     }
 
     /// Plays a sound at a pitch and volume, whatever the listener
@@ -2371,7 +2558,7 @@ impl SoundSources {
         pitch: f32,
         volume: i32,
     ) {
-        self.play_sound(ctx, sound, pitch, volume, 0, 0);
+        self.play_sound(ctx, sound, pitch, volume, 0, ListenerMode::UNAFFECTED);
     }
 
     /// Plays a positional sound unless the listener is `far_distance` or
@@ -2391,7 +2578,7 @@ impl SoundSources {
         position: &Vec3,
         near_distance: f32,
         far_distance: f32,
-        listener_mode: i32,
+        listener_mode: ListenerMode,
     ) {
         let mut listener = Vec3::ZERO;
         listener_position(ctx.env, &mut listener, position);
@@ -2400,18 +2587,18 @@ impl SoundSources {
         #[allow(clippy::neg_cmp_op_on_partial_ord)]
         let in_range = !(far_distance <= vec3::distance(&listener, position));
         if in_range {
-            let handle = self.allocate_source(ctx.env);
-            if !handle.is_none() {
-                self.set_listener_mode(handle, listener_mode);
-                self.set_sound(handle, sound);
-                self.set_volume(handle, volume as u32);
-                self.set_pitch(handle, pitch);
-                self.set_audible_range(handle, near_distance, far_distance);
-                self.set_position(ctx.env, handle, position);
-                self.set_policy(handle, 1);
-                self.set_positional_flag(handle, 1);
-                self.set_countdown(handle, 0);
-                self.play(ctx, handle);
+            let id = self.allocate_source(ctx.env);
+            if !id.is_none() {
+                self.set_listener_mode(id, listener_mode);
+                self.set_sound(id, sound);
+                self.set_volume(id, volume as u32);
+                self.set_pitch(id, pitch);
+                self.set_audible_range(id, near_distance, far_distance);
+                self.set_position(ctx.env, id, position);
+                self.set_policy(id, ReleasePolicy::WHEN_ENDED);
+                self.set_positional_flag(id, 1);
+                self.set_countdown(id, 0);
+                self.play(ctx, id);
             }
         }
     }
@@ -2438,7 +2625,7 @@ impl SoundSources {
             position,
             (distances & 0xFFFF) as f32,
             ((distances >> 16) & 0xFFFF) as f32,
-            2,
+            ListenerMode::MUFFLED_UNDERWATER,
         );
     }
 }
@@ -2461,7 +2648,7 @@ pub fn unload_music(env: &mut impl MusicRequests) {
 
 /// Does nothing (`func_800C2A5C`; the original is empty).
 #[doc(alias = "func_800C2A5C")]
-pub fn unused_source_hook(_unknown_0: i32, _unknown_1: i32) {}
+pub fn unused_source_hook(_: i32, _: i32) {}
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -2556,8 +2743,8 @@ pub(crate) mod tests {
             0
         }
 
-        fn section_flag(&mut self, _flag: i32) -> i32 {
-            0
+        fn section_flag(&mut self, _flag: i32) -> bool {
+            false
         }
 
         fn nearest_player(&mut self, _out: &mut Vec3, _point: &Vec3) -> i32 {
@@ -2574,16 +2761,16 @@ pub(crate) mod tests {
 
         fn camera_view_position(&mut self, _camera: i32, _out: &mut Vec3) {}
 
-        fn camera_submerged(&mut self, _camera: i32) -> i32 {
-            0
+        fn camera_submerged(&mut self, _camera: i32) -> bool {
+            false
         }
 
         fn player_swim_state(&mut self, _player: i32) -> i32 {
             0
         }
 
-        fn current_camera_submerged(&mut self) -> i32 {
-            0
+        fn current_camera_submerged(&mut self) -> bool {
+            false
         }
 
         fn map_id(&mut self) -> i16 {
@@ -2598,12 +2785,12 @@ pub(crate) mod tests {
             self.dialog
         }
 
-        fn zone_lookup(&mut self, _position: &Vec3, _group: &mut i32, _volume: &mut i32) -> i32 {
-            0
+        fn zone_lookup(&mut self, _position: &Vec3, _group: &mut i32, _volume: &mut i32) -> bool {
+            false
         }
 
-        fn zone_group_flag(&mut self, _group: i32) -> i32 {
-            0
+        fn zone_group_flag(&mut self, _group: i32) -> bool {
+            false
         }
 
         fn zone_group_kind(&mut self, _group: i32) -> i32 {
@@ -2657,13 +2844,13 @@ pub(crate) mod tests {
         assert_eq!(source.listener_volume, [0.2, 0.1]);
         assert!(source.release_when_timed_out);
         assert_eq!(
-            source.pending.0 as u32,
-            PendingChanges::REFRESHED
-                | PendingChanges::PITCH
-                | PendingChanges::VOLUME
-                | PendingChanges::REVERB
-                | PendingChanges::LISTENER_VOLUME
-                | PendingChanges::LISTENER_UNDERWATER
+            source.flags,
+            SourceFlags::REFRESHED
+                | SourceFlags::PITCH
+                | SourceFlags::VOLUME
+                | SourceFlags::REVERB
+                | SourceFlags::LISTENER_VOLUME
+                | SourceFlags::LISTENER_UNDERWATER
         );
     }
 
@@ -2696,15 +2883,15 @@ pub(crate) mod tests {
         settings.reverb_offset = 0.5;
         settings.reverb_scale = 2.0;
         // (10 + 63.5) * 2 = 147, clamped to 127.
-        assert_eq!(settings.reverb_mix(10, 0, 0, 0), 127);
+        assert_eq!(settings.reverb_mix(10, false, false), 127);
         settings.reverb_offset = 0.0;
         settings.reverb_scale = 1.0;
-        assert_eq!(settings.reverb_mix(10, 0, 0, 0), 10);
+        assert_eq!(settings.reverb_mix(10, false, false), 10);
         // A positional source behind the listener adds the sound's own bit 7.
-        assert_eq!(settings.reverb_mix(10, 1, 1, 0), 138);
+        assert_eq!(settings.reverb_mix(10, true, false), 138);
         // The raw reverb is passed on, with 128 added the same way.
-        assert_eq!(settings.reverb_mix(300, 1, 1, 1), 428);
-        assert_eq!(settings.reverb_mix(300, 1, 0, 1), 300);
+        assert_eq!(settings.reverb_mix(300, true, true), 428);
+        assert_eq!(settings.reverb_mix(300, false, true), 300);
     }
 
     #[test]
@@ -2759,12 +2946,12 @@ pub(crate) mod tests {
     #[test]
     fn the_pending_changes_are_masked_to_sixteen_bits() {
         let mut source = SoundSource::default();
-        source.mark_pending(0x1_0004);
-        assert_eq!(source.pending.0, 4);
-        assert_eq!(source.pending_among(0xFFFF_0004), 4);
-        source.clear_pending(0xFFFF_FFFF);
-        assert_eq!(source.pending.0, 0);
-        assert!(source.none_pending(-1));
+        source.set_flags(0x1_0004);
+        assert_eq!(source.flags.0, 4);
+        assert_eq!(source.flags_among(0xFFFF_0004), 4);
+        source.clear_flags(0xFFFF_FFFF);
+        assert_eq!(source.flags.0, 0);
+        assert!(source.no_flags_among(-1));
     }
 
     #[test]
@@ -2789,7 +2976,8 @@ pub(crate) mod tests {
         assert!(is_audible(&mut env, pool.source(id)));
         pool.source_mut(id).volume = 0;
         pool.source_mut(id)
-            .mark_pending(PendingChanges::ALWAYS_AUDIBLE);
+            .flags
+            .insert(SourceFlags::ALWAYS_AUDIBLE);
         assert!(is_audible(&mut env, pool.source(id)));
     }
 

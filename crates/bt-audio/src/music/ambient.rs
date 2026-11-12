@@ -47,7 +47,7 @@ use bt_assets::RomSource;
 use bt_core::math::float::truncate_to_i32;
 
 use super::Music;
-use crate::sfx::{self, Context, SoundSources, SourceId};
+use crate::sfx::{self, Context, ReleasePolicy, SoundSources, SourceId};
 
 /// The number of ambient slots the theme has.
 pub const AMBIENT_SLOTS: usize = 2;
@@ -119,7 +119,7 @@ impl Music {
             let handle = sources.allocate_source(ctx.env);
             self.theme.ambient_handles[slot] = handle.0;
             let record = self.tables.ambient_sounds[(sound - 1) as usize];
-            sources.set_policy(handle, 3);
+            sources.set_policy(handle, ReleasePolicy::HELD);
             sources.set_sound(handle, i32::from(record.sound));
             sources.set_volume(handle, scaled_volume(&record, volume));
             sources.set_pitch(handle, record.pitch);
