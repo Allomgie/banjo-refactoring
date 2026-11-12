@@ -588,7 +588,7 @@ impl SoundPlayer {
             sound: None,
             data: 0,
         };
-        self.queue.post(timer, self.update_interval, true);
+        self.queue.post_with_last_item(timer, self.update_interval);
     }
 
     /// Makes the next event of the queue the current one. With an empty
@@ -616,7 +616,7 @@ impl SoundPlayer {
             sound: Some(sound),
             data,
         };
-        self.queue.post(event, delay, false);
+        self.queue.post(event, delay);
     }
 
     fn voice(&self, sound: SoundId) -> VoiceId {
@@ -1281,7 +1281,6 @@ impl SoundPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::evtq::POSTED_LIST;
     use bt_assets::sound::{PoolLimits, WAVE_RECORD_SIZE, WAVE_SLOTS};
 
     /// A ROM that must not be read: every wave the tests ask for is cached.
@@ -1541,7 +1540,7 @@ mod tests {
         player.handle_event(&mut ctx);
         assert_eq!(player.count_lists().playing, 0);
         assert_eq!(player.count_lists().free, 4);
-        assert_eq!(player.queue.links[POSTED_LIST].next, None);
+        assert!(player.queue.is_empty());
     }
 
     #[test]

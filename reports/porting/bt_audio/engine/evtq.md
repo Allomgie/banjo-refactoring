@@ -64,11 +64,15 @@ takes 1 s. Verification kind: **snapshot**, confirmed.
   code (`TypedEvent`).
 - **[E]** `next_event` returns `None` for an empty queue, where the original
   writes the type -1 into the caller's event and returns 0.
-- **[E]** `remove_where` is the loop of `func_800266B0` with the test as a
-  parameter; the sound player's `func_800201A4` is the same loop with another
-  test and calls it.
+- **[E]** `walk_posted` is the loop of `func_800266B0` with the test and its
+  consequence as a parameter; `remove_where` is `func_800266B0` with any test.
+  The sound player's `func_800201A4` and the sequence player's `func_800298E4`
+  and `func_8002A6A4` are the same loop with other tests and call it; the
+  sequence player's `func_80024C9C` (`insert_by_delay`) and the queue half of
+  its tempo change (`retime_where`) live here too.
 - **[E]** The last argument of `func_80026500` (non-zero: the post may take
-  the last free item) is a `bool`.
+  the last free item) is the choice between `post` and
+  `post_with_last_item`.
 
 ## Mutation check
 

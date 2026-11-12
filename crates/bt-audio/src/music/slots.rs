@@ -917,10 +917,10 @@ pub(crate) mod tests {
             assert_eq!(slot.track, -1);
             assert_eq!(slot.player.state, PlayerState::Stopped);
             // The stop is posted: the slot's track was 0, not -1.
-            assert!(slot.player.queue.links[1].next.is_some());
+            assert!(!slot.player.queue.is_empty());
             assert!(slot.player.oscillators_installed);
             assert_eq!(slot.player.channels.len(), 0x20);
-            assert_eq!(slot.player.queue.items.len(), 0x78);
+            assert_eq!(slot.player.queue.items().len(), 0x78);
         }
     }
 }
