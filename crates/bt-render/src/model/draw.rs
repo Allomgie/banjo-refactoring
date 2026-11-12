@@ -114,7 +114,7 @@
 //!   the camera ([`DrawEnvironment::reload_projection`], `func_800E4640`)
 //!   instead of popping.
 //! - **Reading the model.** The model's header is read through
-//!   [`ModelMemory`](super::geometry::ModelMemory) at the offsets of the original's struct (`ModelBinHeader`:
+//!   [`ModelMemory`] at the offsets of the original's struct (`ModelBinHeader`:
 //!   the texture offset at +8 is a halfword, the flags at +10 a halfword, the
 //!   others words). The flags are read once; the original reads them again at
 //!   each use, and nothing in between writes the model \[A\].
@@ -150,14 +150,16 @@ use bt_core::math::vec3::{self, Vec3};
 use crate::camera::current::{MatrixPool, MatrixSlot};
 use crate::camera::look_at::LookAtLights;
 use crate::effects::fog::FogState;
-use crate::gfx::address::{Address, FrameBuffer, Segment, StaticData};
+use crate::gfx::address::{Address, Segment, StaticData};
 use crate::gfx::display_list::{Command, DisplayList};
 use crate::gfx::modes::{
     CycleType, GeometryMode, LookAtAxis, MatrixOperation, MatrixTarget, PipelineMode,
 };
 use crate::lighting::environment_map::EnvironmentMap;
 use crate::lighting::model_target::ContextHandle;
-use crate::model::geometry::{GeometryEnvironment, GeometryView, ModeLists, NodeWalker};
+use crate::model::geometry::{
+    GeometryEnvironment, GeometryView, ModeLists, ModelMemory, NodeWalker,
+};
 use crate::model::reflection::reflection_look_at;
 use crate::model::settings::{
     BoneMatricesHandle, ColorMode, DEFAULT_DRAW_DISTANCE, DrawHook, DrawSettings, ExtraTransform,
@@ -197,34 +199,139 @@ const MATRIX_BYTES: u32 = 64;
 /// The blend colour that every draw sets: black, alpha 128.
 const BLEND_COLOR: Rgba8 = Rgba8::new(0, 0, 0, 128);
 
-// The geometry flags of the model (`ModelBinHeader::geo_typ_A`).
-/// The model uses the table of mode lists of flag 2.
-const FLAG_MODE_LISTS_2: i16 = 2;
-/// The model is drawn with environment mapping.
-const FLAG_ENVIRONMENT_MAP: i16 = 4;
-/// The model calls the lighting callbacks of the environment map directly.
-const FLAG_LIGHTING_CALLBACKS: i16 = 16;
-/// The model sets the fog colour.
-const FLAG_FOG_COLOR: i16 = 32;
-/// The model is skinned.
-const FLAG_SKINNED: i16 = 64;
-/// The model uses the table of mode lists of flag 128.
-const FLAG_MODE_LISTS_128: i16 = 128;
-/// The model uses the table of mode lists of flag 256.
-const FLAG_MODE_LISTS_256: i16 = 256;
-/// The flags that choose a table of mode lists.
-const FLAGS_MODE_LISTS: i16 = FLAG_MODE_LISTS_2 | FLAG_MODE_LISTS_128 | FLAG_MODE_LISTS_256;
+/// The geometry flags of a model (`ModelBinHeader::geo_typ_A`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct GeometryFlags(i16);
 
-// The offsets in the model's header (`ModelBinHeader`).
-const HEADER_NODES: i32 = 4;
-const HEADER_TEXTURES: i32 = 8;
-const HEADER_FLAGS: i32 = 10;
-const HEADER_DISPLAY_LISTS: i32 = 12;
-const HEADER_VERTICES: i32 = 16;
-const HEADER_SKELETON: i32 = 24;
-const HEADER_ZONES: i32 = 32;
-const HEADER_ANIMATION: i32 = 40;
-const HEADER_NORMALS: i32 = 56;
+impl GeometryFlags {
+    /// The model uses the table of mode lists of flag 2.
+    const MODE_LISTS_2: i16 = 2;
+    /// The model is drawn with environment mapping.
+    const ENVIRONMENT_MAP: i16 = 4;
+    /// The model calls the lighting callbacks of the environment map directly.
+    const LIGHTING_CALLBACKS: i16 = 16;
+    /// The model sets the fog colour.
+    const FOG_COLOR: i16 = 32;
+    /// The model is skinned.
+    const SKINNED: i16 = 64;
+    /// The model uses the table of mode lists of flag 128.
+    const MODE_LISTS_128: i16 = 128;
+    /// The model uses the table of mode lists of flag 256.
+    const MODE_LISTS_256: i16 = 256;
+
+    fn has(self, flag: i16) -> bool {
+        self.0 & flag != 0
+    }
+
+    /// The table of mode lists the flags choose: that of the first of the
+    /// flags 2, 128 and 256 that is set.
+    fn mode_lists(self) -> Option<ModeLists> {
+        if self.has(Self::MODE_LISTS_2) {
+            Some(ModeLists::Flag2)
+        } else if self.has(Self::MODE_LISTS_128) {
+            Some(ModeLists::Flag128)
+        } else if self.has(Self::MODE_LISTS_256) {
+            Some(ModeLists::Flag256)
+        } else {
+            None
+        }
+    }
+
+    fn environment_map(self) -> bool {
+        self.has(Self::ENVIRONMENT_MAP)
+    }
+
+    fn lighting_callbacks(self) -> bool {
+        self.has(Self::LIGHTING_CALLBACKS)
+    }
+
+    fn fog_color(self) -> bool {
+        self.has(Self::FOG_COLOR)
+    }
+
+    fn skinned(self) -> bool {
+        self.has(Self::SKINNED)
+    }
+}
+
+/// The header of a model (`ModelBinHeader`): the offsets of its blocks from
+/// the model's start, 0 for a block the model does not have. The words are
+/// read where the draw needs them, as the original reads them.
+#[derive(Debug, Clone, Copy)]
+struct ModelHeader(ModelAddress);
+
+impl ModelHeader {
+    const NODES: i32 = 4;
+    const TEXTURES: i32 = 8;
+    const FLAGS: i32 = 10;
+    const DISPLAY_LISTS: i32 = 12;
+    const VERTICES: i32 = 16;
+    const SKELETON: i32 = 24;
+    const ZONES: i32 = 32;
+    const ANIMATION: i32 = 40;
+    const NORMALS: i32 = 56;
+
+    /// The block whose word offset is at `at`.
+    fn block(self, env: &impl ModelMemory, at: i32) -> ModelAddress {
+        self.0.offset(env.read_i32(self.0.offset(at)))
+    }
+
+    /// The block whose word offset is at `at`; `None` for the offset 0.
+    fn optional_block(self, env: &impl ModelMemory, at: i32) -> Option<ModelAddress> {
+        let offset = env.read_i32(self.0.offset(at));
+        (offset != 0).then(|| self.0.offset(offset))
+    }
+
+    /// The node the walker starts at.
+    fn nodes(self, env: &impl ModelMemory) -> ModelAddress {
+        self.block(env, Self::NODES)
+    }
+
+    /// The texture block (its offset is a halfword).
+    fn textures(self, env: &impl ModelMemory) -> ModelAddress {
+        self.0
+            .offset(i32::from(env.read_i16(self.0.offset(Self::TEXTURES))))
+    }
+
+    fn flags(self, env: &impl ModelMemory) -> GeometryFlags {
+        GeometryFlags(env.read_i16(self.0.offset(Self::FLAGS)))
+    }
+
+    fn display_lists(self, env: &impl ModelMemory) -> ModelAddress {
+        self.block(env, Self::DISPLAY_LISTS)
+    }
+
+    fn vertices(self, env: &impl ModelMemory) -> ModelAddress {
+        self.block(env, Self::VERTICES)
+    }
+
+    fn skeleton(self, env: &impl ModelMemory) -> Option<ModelAddress> {
+        self.optional_block(env, Self::SKELETON)
+    }
+
+    fn zones(self, env: &impl ModelMemory) -> Option<ModelAddress> {
+        self.optional_block(env, Self::ZONES)
+    }
+
+    fn animation(self, env: &impl ModelMemory) -> Option<ModelAddress> {
+        self.optional_block(env, Self::ANIMATION)
+    }
+
+    fn normals(self, env: &impl ModelMemory) -> Option<ModelAddress> {
+        self.optional_block(env, Self::NORMALS)
+    }
+}
+
+/// Where a draw that passed the cull puts the model.
+struct Placed {
+    /// The model's position.
+    position: Vec3,
+    /// The model's position relative to the camera.
+    view_position: Vec3,
+    /// The model's distance from the camera.
+    distance: f32,
+}
+
 // The offsets in the vertex block and the texture block.
 const VERTEX_LOCAL_RADIUS: i32 = 18;
 const VERTEX_GLOBAL_RADIUS: i32 = 20;
@@ -399,23 +506,11 @@ pub struct ModelDraw<'a, E, P> {
     pub env: &'a mut E,
 }
 
-/// The table of mode lists the geometry flags choose.
-fn mode_lists_of(flags: i16) -> Option<ModeLists> {
-    if flags & FLAG_MODE_LISTS_2 != 0 {
-        Some(ModeLists::Flag2)
-    } else if flags & FLAG_MODE_LISTS_128 != 0 {
-        Some(ModeLists::Flag128)
-    } else if flags & FLAG_MODE_LISTS_256 != 0 {
-        Some(ModeLists::Flag256)
-    } else {
-        None
-    }
-}
-
-/// A colour component of the settings as the byte the command holds: the low
-/// eight bits.
-fn channel(value: i32) -> u8 {
-    value as u8
+/// A colour of the settings as the bytes the command holds: the low eight
+/// bits of each channel.
+fn rgba(color: [i32; 4]) -> Rgba8 {
+    let [r, g, b, a] = color.map(|channel| channel as u8);
+    Rgba8::new(r, g, b, a)
 }
 
 impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
@@ -470,41 +565,87 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
         extra_transform: Option<&Vec3>,
         model: Option<ModelAddress>,
     ) -> Option<ModelAddress> {
+        let Some(placed) = self.cull(position, scale, model) else {
+            self.settings.reset();
+            return None;
+        };
+        if let Some(hook) = self.settings.pre_draw_hook.callback {
+            self.env
+                .run_hook(hook, self.settings.pre_draw_hook.argument);
+        }
+        let Some(model) = model.or_else(|| self.env.model_asset(self.settings.model_override))
+        else {
+            self.settings.reset();
+            return None;
+        };
+        let header = ModelHeader(model);
+
+        self.fill_context(header);
+        self.fade_with_distance(placed.distance);
+        self.write_segments();
+        self.write_pipeline_setup();
+        let flags = header.flags(&*self.env);
+        self.write_model_modes(flags, placed.view_position);
+        self.prepare_pose_and_zones(header, scale, &placed.position);
+        self.load_model_matrix(flags, &placed.position, rotation, scale, extra_transform);
+        self.fill_callback_context(placed.position, rotation, scale, extra_transform);
+        let hooks = self.begin_callbacks(flags);
+
+        let nodes = header.nodes(&*self.env);
+        NodeWalker {
+            settings: &mut *self.settings,
+            view: &*self.view,
+            stack: &mut *self.stack,
+            list: &mut *self.list,
+            pool: &mut *self.pool,
+            env: &mut *self.env,
+        }
+        .walk(nodes);
+
+        self.close(flags, hooks);
+        Some(model)
+    }
+
+    /// Asks the camera for its place and decides whether the model is drawn:
+    /// not if it is more than 30000 units away along an axis, beyond its draw
+    /// distance (which a far model shrinks to what its size allows, and the
+    /// camera scales), or outside the view when the frustum is tested. `None`
+    /// for a rejected draw; the caller resets the settings.
+    fn cull(
+        &mut self,
+        position: Option<&Vec3>,
+        scale: f32,
+        model: Option<ModelAddress>,
+    ) -> Option<Placed> {
         self.settings.visible = false;
         let (camera_position, camera_rotation) = self.env.camera_position_and_rotation();
         self.view.camera_position = camera_position;
         self.view.camera_pitch = camera_rotation.x;
         self.view.camera_yaw = camera_rotation.y;
 
-        let mut object_position = Vec3::ZERO;
-        match position {
-            Some(position) => vec3::copy(&mut object_position, position),
-            None => vec3::clear(&mut object_position),
-        }
+        let object_position = position.copied().unwrap_or(Vec3::ZERO);
         let mut view_position = Vec3::ZERO;
         vec3::subtract(
             &mut view_position,
             &object_position,
             &self.view.camera_position,
         );
-        if AXIS_DISTANCE_LIMIT < abs_f32(view_position.x)
-            || AXIS_DISTANCE_LIMIT < abs_f32(view_position.y)
-            || AXIS_DISTANCE_LIMIT < abs_f32(view_position.z)
+        if [view_position.x, view_position.y, view_position.z]
+            .into_iter()
+            .any(|component| AXIS_DISTANCE_LIMIT < abs_f32(component))
         {
-            self.settings.reset();
             return None;
         }
 
         // The radii that size the draw distance and the frustum test.
         let (local_radius, global_radius) = match model {
             Some(model) => {
-                let vertices = match self.settings.context.vertex_block {
-                    Some(block) => block,
-                    None => model.offset(self.env.read_i32(model.offset(HEADER_VERTICES))),
-                };
-                let local = self.env.read_i16(vertices.offset(VERTEX_LOCAL_RADIUS)) as u16;
-                let global = self.env.read_i16(vertices.offset(VERTEX_GLOBAL_RADIUS)) as u16;
-                (f32::from(local), f32::from(global))
+                let vertices = self
+                    .settings
+                    .context
+                    .vertex_block
+                    .unwrap_or_else(|| ModelHeader(model).vertices(&*self.env));
+                self.vertex_radii(vertices)
             }
             None => (
                 self.settings.override_draw_radius,
@@ -512,9 +653,8 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             ),
         };
 
-        let view_distance = vec3::length(&view_position);
-        if view_distance >= SHRINK_DISTANCE && self.settings.draw_distance == DEFAULT_DRAW_DISTANCE
-        {
+        let distance = vec3::length(&view_position);
+        if distance >= SHRINK_DISTANCE && self.settings.draw_distance == DEFAULT_DRAW_DISTANCE {
             let sized = local_radius * scale * self.settings.draw_distance_scale * SIZE_FACTOR;
             if sized < self.settings.draw_distance {
                 self.settings.draw_distance = sized;
@@ -522,40 +662,53 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
         }
         let camera_scale = self.env.camera_scale();
         self.settings.draw_distance *= camera_scale;
-        if self.settings.draw_distance <= view_distance {
-            self.settings.reset();
+        if self.settings.draw_distance <= distance {
             return None;
         }
 
-        self.settings.visible = if self.settings.frustum_test {
-            self.env
-                .sphere_is_visible(&object_position, global_radius * scale)
-        } else {
-            true
+        self.settings.visible = !self.settings.frustum_test
+            || self
+                .env
+                .sphere_is_visible(&object_position, global_radius * scale);
+        self.settings.visible.then_some(Placed {
+            position: object_position,
+            view_position,
+            distance,
+        })
+    }
+
+    /// The local and the global radius of a vertex block (unsigned
+    /// halfwords).
+    fn vertex_radii(&self, vertices: ModelAddress) -> (f32, f32) {
+        let radius = |at: i32| {
+            let halfword = self.env.read_i16(vertices.offset(at)) as u16;
+            f32::from(halfword)
         };
-        if !self.settings.visible {
-            self.settings.reset();
-            return None;
+        (radius(VERTEX_LOCAL_RADIUS), radius(VERTEX_GLOBAL_RADIUS))
+    }
+
+    /// Fills the blocks of the render context that the caller did not set,
+    /// from the model's header.
+    fn fill_context(&mut self, header: ModelHeader) {
+        let env = &*self.env;
+        let context = &mut self.settings.context;
+        if context.gfx_block.is_none() {
+            context.gfx_block = Some(header.display_lists(env));
         }
-
-        if let Some(hook) = self.settings.pre_draw_hook.callback {
-            self.env
-                .run_hook(hook, self.settings.pre_draw_hook.argument);
+        if context.texture_block.is_none() {
+            context.texture_block = Some(header.textures(env));
         }
-        let model = match model {
-            Some(model) => model,
-            None => match self.env.model_asset(self.settings.model_override) {
-                Some(model) => model,
-                None => {
-                    self.settings.reset();
-                    return None;
-                }
-            },
-        };
+        if context.vertex_block.is_none() {
+            context.vertex_block = Some(header.vertices(env));
+        }
+        context.zone_block = header.zones(env);
+        if context.vertex_normals.is_none() {
+            context.vertex_normals = header.normals(env);
+        }
+    }
 
-        self.fill_context(model);
-        self.fade_with_distance(view_distance);
-
+    /// The segments of the vertices, the textures and the animated textures.
+    fn write_segments(&mut self) {
         let context = self.settings.context;
         let vertices = context
             .vertex_block
@@ -583,27 +736,41 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
                 }
             }
         }
+    }
 
-        self.write_pipeline_setup();
-
-        let flags = self.env.read_i16(model.offset(HEADER_FLAGS));
-        self.view.mode_lists = mode_lists_of(flags);
+    /// The commands the model's geometry flags ask for: the table of mode
+    /// lists, the reflection look-at of environment mapping and the fog
+    /// colour.
+    fn write_model_modes(&mut self, flags: GeometryFlags, view_position: Vec3) {
+        self.view.mode_lists = flags.mode_lists();
         if let Some(lists) = self.view.mode_lists {
             self.list
                 .push(Command::CallList(Address::Static(lists.data())));
         }
-        if flags & FLAG_ENVIRONMENT_MAP != 0 {
+        if flags.environment_map() {
             self.write_look_at(view_position);
         }
-        if flags & FLAG_FOG_COLOR != 0 {
+        if flags.fog_color() {
             self.fog.emit_fog_color(self.list);
         }
+    }
 
-        self.prepare_pose_and_zones(model, scale, &object_position);
-
+    /// Builds the model matrix on the stack (the position, rotation, scale
+    /// and extra transform argument, then the settings' extra transform),
+    /// writes it to the pool and loads it: a skinned model multiplies it onto
+    /// the projection and sets the segments of its bones, any other model
+    /// loads it onto the model-view stack.
+    fn load_model_matrix(
+        &mut self,
+        flags: GeometryFlags,
+        position: &Vec3,
+        rotation: Option<&Vec3>,
+        scale: f32,
+        extra_transform: Option<&Vec3>,
+    ) {
         self.stack.reset_to_identity();
         self.stack
-            .apply_transform(Some(&object_position), rotation, scale, extra_transform);
+            .apply_transform(Some(position), rotation, scale, extra_transform);
         match self.settings.extra_transform {
             ExtraTransform::None => {}
             ExtraTransform::Rotation(angles) => {
@@ -618,42 +785,14 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
         self.stack.get(&mut self.view.model_matrix);
         let slot = self.pool.write_stack_top(self.stack);
 
-        if flags & FLAG_SKINNED != 0 {
+        if flags.skinned() {
             self.list.push(Command::Matrix {
                 matrix: slot.address(),
                 target: MatrixTarget::Projection,
                 operation: MatrixOperation::Multiply,
                 push: false,
             });
-            if self.settings.context.skin_matrices.is_none() {
-                let bones = self
-                    .settings
-                    .context
-                    .bone_matrices
-                    .expect("a skinned model has bone matrices");
-                let first = self.pool.next_slot();
-                self.env.write_bone_matrices(bones, self.pool);
-                self.settings.context.skin_matrices =
-                    Some(ModelAddress(first.0.wrapping_add(MATRIX_BYTES)));
-            }
-            let skin = self
-                .settings
-                .context
-                .skin_matrices
-                .expect("the draw has set the skin matrices");
-            self.list.push(Command::SetSegment {
-                segment: Segment::new(SKIN_SEGMENT),
-                base: Address::Frame {
-                    buffer: FrameBuffer::Matrices,
-                    offset: skin.word(),
-                },
-            });
-            if let Some(lists) = self.view.mode_lists {
-                self.list.push(Command::SetSegment {
-                    segment: Segment::new(SKIN_MODE_LISTS_SEGMENT),
-                    base: Address::Static(lists.data()),
-                });
-            }
+            self.write_skin_segments();
         } else {
             self.list.push(Command::Matrix {
                 matrix: slot.address(),
@@ -662,9 +801,50 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
                 push: true,
             });
         }
+    }
 
+    /// The segments of a skinned model: its bone matrices, which follow the
+    /// model matrix in the pool unless the caller set them, and its table of
+    /// mode lists.
+    fn write_skin_segments(&mut self) {
+        if self.settings.context.skin_matrices.is_none() {
+            let bones = self
+                .settings
+                .context
+                .bone_matrices
+                .expect("a skinned model has bone matrices");
+            let first = self.pool.next_slot();
+            self.env.write_bone_matrices(bones, self.pool);
+            self.settings.context.skin_matrices =
+                Some(MatrixSlot(first.0.wrapping_add(MATRIX_BYTES)));
+        }
+        let skin = self
+            .settings
+            .context
+            .skin_matrices
+            .expect("the draw has set the skin matrices");
+        self.list.push(Command::SetSegment {
+            segment: Segment::new(SKIN_SEGMENT),
+            base: skin.address(),
+        });
+        if let Some(lists) = self.view.mode_lists {
+            self.list.push(Command::SetSegment {
+                segment: Segment::new(SKIN_MODE_LISTS_SEGMENT),
+                base: Address::Static(lists.data()),
+            });
+        }
+    }
+
+    /// Fills the render context with the draw's arguments, for the callbacks.
+    fn fill_callback_context(
+        &mut self,
+        position: Vec3,
+        rotation: Option<&Vec3>,
+        scale: f32,
+        extra_transform: Option<&Vec3>,
+    ) {
         let context = &mut self.settings.context;
-        context.position = object_position;
+        context.position = position;
         context.rotation = rotation.copied();
         context.scale = scale;
         context.extra_transform = extra_transform.copied();
@@ -672,8 +852,14 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             ExtraTransform::Rotation(angles) => Some(angles),
             _ => None,
         };
+    }
 
-        if flags & FLAG_LIGHTING_CALLBACKS != 0 {
+    /// Starts the callbacks: the environment map's lighting for a model with
+    /// geometry flag 16, then, if the callbacks are on, the begin callback of
+    /// the settings' set, whose geometry callback the walker gets. Returns
+    /// the hooks of the set if the callbacks are on.
+    fn begin_callbacks(&mut self, flags: GeometryFlags) -> Option<CallbackHooks> {
+        if flags.lighting_callbacks() {
             self.environment_map.begin(
                 self.stack,
                 &self.settings.context,
@@ -681,40 +867,34 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
                 &self.view.camera_position,
             );
         }
-        let hooks = if self.settings.callbacks_enabled {
-            let hooks = self.env.callback_hooks(self.settings.callback_set);
-            if let Some(begin) = hooks.begin {
-                self.env.run_begin_callback(
-                    begin,
-                    self.stack,
-                    &self.settings.context,
-                    self.settings.callback_args,
-                    &self.view.camera_position,
-                );
-            }
-            self.view.render_callback = hooks.geometry;
-            Some(hooks)
-        } else {
-            None
-        };
-
-        let nodes = model.offset(self.env.read_i32(model.offset(HEADER_NODES)));
-        NodeWalker {
-            settings: &mut *self.settings,
-            view: &*self.view,
-            stack: &mut *self.stack,
-            list: &mut *self.list,
-            pool: &mut *self.pool,
-            env: &mut *self.env,
+        if !self.settings.callbacks_enabled {
+            return None;
         }
-        .walk(nodes);
+        let hooks = self.env.callback_hooks(self.settings.callback_set);
+        if let Some(begin) = hooks.begin {
+            self.env.run_begin_callback(
+                begin,
+                self.stack,
+                &self.settings.context,
+                self.settings.callback_args,
+                &self.view.camera_position,
+            );
+        }
+        self.view.render_callback = hooks.geometry;
+        Some(hooks)
+    }
 
-        if flags & FLAG_SKINNED != 0 {
+    /// Closes the draw: pops the model matrix (a skinned model reloads the
+    /// projection), ends the mode lists, runs the end callback of the set and
+    /// the environment map's end, the post-draw hook, and resets the
+    /// settings.
+    fn close(&mut self, flags: GeometryFlags, hooks: Option<CallbackHooks>) {
+        if flags.skinned() {
             self.env.reload_projection(self.list);
         } else {
             self.list.push(Command::PopMatrix { count: 1 });
         }
-        if flags & (FLAGS_MODE_LISTS) != 0 {
+        if flags.mode_lists().is_some() {
             self.list.push(Command::CallList(Address::Static(
                 StaticData::ModelEndModes,
             )));
@@ -725,7 +905,7 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             }
             self.view.render_callback = None;
         }
-        if flags & FLAG_LIGHTING_CALLBACKS != 0 {
+        if flags.lighting_callbacks() {
             self.environment_map.end();
         }
         if let Some(hook) = self.settings.post_draw_hook.callback {
@@ -733,30 +913,6 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
                 .run_hook(hook, self.settings.post_draw_hook.argument);
         }
         self.settings.reset();
-        Some(model)
-    }
-
-    /// Fills the blocks of the render context that the caller did not set,
-    /// from the model's header.
-    fn fill_context(&mut self, model: ModelAddress) {
-        if self.settings.context.gfx_block.is_none() {
-            let offset = self.env.read_i32(model.offset(HEADER_DISPLAY_LISTS));
-            self.settings.context.gfx_block = Some(model.offset(offset));
-        }
-        if self.settings.context.texture_block.is_none() {
-            let offset = i32::from(self.env.read_i16(model.offset(HEADER_TEXTURES)));
-            self.settings.context.texture_block = Some(model.offset(offset));
-        }
-        if self.settings.context.vertex_block.is_none() {
-            let offset = self.env.read_i32(model.offset(HEADER_VERTICES));
-            self.settings.context.vertex_block = Some(model.offset(offset));
-        }
-        let zones = self.env.read_i32(model.offset(HEADER_ZONES));
-        self.settings.context.zone_block = (zones != 0).then(|| model.offset(zones));
-        if self.settings.context.vertex_normals.is_none() {
-            let normals = self.env.read_i32(model.offset(HEADER_NORMALS));
-            self.settings.context.vertex_normals = (normals != 0).then(|| model.offset(normals));
-        }
     }
 
     /// Fades the model out over the last 700 units of its draw distance, if
@@ -796,20 +952,10 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
         self.list.push(Command::SetPrimColor {
             min_level: 0,
             lod_fraction: 0,
-            color: Rgba8::new(
-                channel(prim[0]),
-                channel(prim[1]),
-                channel(prim[2]),
-                channel(prim[3]),
-            ),
+            color: rgba(prim),
         });
-        self.list.push(Command::SetEnvColor(Rgba8::new(
-            channel(env[0]),
-            channel(env[1]),
-            channel(env[2]),
-            channel(env[3]),
-        )));
-        let (clear, set) = if self.settings.render_mode != 0 {
+        self.list.push(Command::SetEnvColor(rgba(env)));
+        let (clear, set) = if self.settings.uses_z_buffer() {
             (GeometryMode::NONE, GeometryMode::Z_BUFFER)
         } else {
             (GeometryMode::Z_BUFFER, GeometryMode::NONE)
@@ -866,13 +1012,12 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
 
     /// Makes or drops the pose container as the model needs, marks the zones
     /// and runs the animation overlay.
-    fn prepare_pose_and_zones(&mut self, model: ModelAddress, scale: f32, position: &Vec3) {
-        let skeleton_offset = self.env.read_i32(model.offset(HEADER_SKELETON));
+    fn prepare_pose_and_zones(&mut self, header: ModelHeader, scale: f32, position: &Vec3) {
+        let skeleton = header.skeleton(&*self.env);
         let has_bones = self.settings.context.bone_matrices.is_some();
-        if has_bones && skeleton_offset == 0 {
+        if has_bones && skeleton.is_none() {
             self.settings.context.bone_matrices = None;
-        } else if !has_bones && skeleton_offset != 0 {
-            let skeleton = model.offset(skeleton_offset);
+        } else if !has_bones && let Some(skeleton) = skeleton {
             let variant = self.settings.bone_matrix_variant;
             if variant == 0 {
                 self.env
@@ -892,11 +1037,9 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             }
         }
 
-        let animation_offset = self.env.read_i32(model.offset(HEADER_ANIMATION));
-        if animation_offset != 0
+        if let Some(animation) = header.animation(&*self.env)
             && let Some(bones) = self.settings.context.bone_matrices
         {
-            let animation = model.offset(animation_offset);
             self.settings.context.anim_block = Some(animation);
             let context = self.settings.context;
             let vertices = context
@@ -974,7 +1117,8 @@ mod tests {
     use bt_core::math::trig::{SINE_TABLE_LEN, SineTable};
 
     use super::*;
-    use crate::model::geometry::{ModelMemory, StackMatrix};
+    use crate::gfx::address::FrameBuffer;
+    use crate::model::geometry::StackMatrix;
     use crate::model::settings::{HookSlot, ModelPointsHandle, RenderContext};
 
     /// Where the test model starts in the environment's memory.
@@ -1291,13 +1435,7 @@ mod tests {
             }
         }
 
-        fn draw(
-            &mut self,
-            position: Option<&Vec3>,
-            rotation: Option<&Vec3>,
-            scale: f32,
-            extra: Option<&Vec3>,
-        ) -> Option<ModelAddress> {
+        fn model_draw(&mut self) -> ModelDraw<'_, TestEnv, TestPool> {
             ModelDraw {
                 settings: &mut self.settings,
                 view: &mut self.view,
@@ -1308,7 +1446,17 @@ mod tests {
                 pool: &mut self.pool,
                 env: &mut self.env,
             }
-            .draw(position, rotation, scale, extra, TestEnv::model())
+        }
+
+        fn draw(
+            &mut self,
+            position: Option<&Vec3>,
+            rotation: Option<&Vec3>,
+            scale: f32,
+            extra: Option<&Vec3>,
+        ) -> Option<ModelAddress> {
+            self.model_draw()
+                .draw(position, rotation, scale, extra, TestEnv::model())
         }
 
         fn commands(&self) -> &[Command] {
@@ -1821,17 +1969,7 @@ mod tests {
     fn a_model_from_the_asset_cache_is_asked_for_by_the_override() {
         let mut parts = Parts::new(TestEnv::new(0, 0));
         parts.settings.set_model_override(0x637, 100.0, 50.0);
-        let drawn = ModelDraw {
-            settings: &mut parts.settings,
-            view: &mut parts.view,
-            environment_map: &mut parts.environment_map,
-            fog: &mut parts.fog,
-            stack: &mut parts.stack,
-            list: &mut parts.list,
-            pool: &mut parts.pool,
-            env: &mut parts.env,
-        }
-        .draw(None, None, 1.0, None, None);
+        let drawn = parts.model_draw().draw(None, None, 1.0, None, None);
         assert_eq!(drawn, TestEnv::model());
         assert_eq!(parts.env.log, ["sphere", "asset 1591"]);
     }
@@ -1841,17 +1979,7 @@ mod tests {
         install_sine_table();
         let mut parts = Parts::new(TestEnv::new(0, 0));
         parts.settings.render_mode = 3;
-        let drawn = ModelDraw {
-            settings: &mut parts.settings,
-            view: &mut parts.view,
-            environment_map: &mut parts.environment_map,
-            fog: &mut parts.fog,
-            stack: &mut parts.stack,
-            list: &mut parts.list,
-            pool: &mut parts.pool,
-            env: &mut parts.env,
-        }
-        .draw_in_screen_space(
+        let drawn = parts.model_draw().draw_in_screen_space(
             Some([100.0, 50.0]),
             15.0,
             0.5,
@@ -1886,17 +2014,9 @@ mod tests {
         assert_eq!(parts.pool.slots, 3);
         // Without widescreen in the argument the position is not scaled.
         let mut parts = Parts::new(TestEnv::new(0, 0));
-        ModelDraw {
-            settings: &mut parts.settings,
-            view: &mut parts.view,
-            environment_map: &mut parts.environment_map,
-            fog: &mut parts.fog,
-            stack: &mut parts.stack,
-            list: &mut parts.list,
-            pool: &mut parts.pool,
-            env: &mut parts.env,
-        }
-        .draw_in_screen_space(None, 0.0, 1.0, None, false, TestEnv::model());
+        parts
+            .model_draw()
+            .draw_in_screen_space(None, 0.0, 1.0, None, false, TestEnv::model());
         assert_eq!(parts.settings.context.position, Vec3::new(0.0, 0.0, -10.0));
         assert_eq!(parts.settings.context.extra_transform, Some(Vec3::ZERO));
     }

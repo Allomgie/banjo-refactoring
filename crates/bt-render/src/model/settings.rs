@@ -99,6 +99,7 @@ use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::Vec3;
 
+use crate::camera::current::MatrixSlot;
 use crate::gfx::display_list::{Address, StaticData};
 
 /// An address of the game's model data (the pointer word of the original).
@@ -323,8 +324,9 @@ pub struct RenderContext {
     /// The model's section at `+0x28`, which the draw entry passes to the
     /// animation overlay (`+0x34`).
     pub anim_block: Option<ModelAddress>,
-    /// The matrices of a skinned model (`+0x38`).
-    pub skin_matrices: Option<ModelAddress>,
+    /// The bone matrices of a skinned model in the frame's matrix pool
+    /// (`+0x38`).
+    pub skin_matrices: Option<MatrixSlot>,
 }
 
 /// The number of part selectors a model has.
@@ -832,7 +834,7 @@ impl DrawSettings {
 
     /// Sets the skin matrices of the next draw.
     #[doc(alias = "func_800DF714")]
-    pub fn set_skin_matrices(&mut self, matrices: Option<ModelAddress>) {
+    pub fn set_skin_matrices(&mut self, matrices: Option<MatrixSlot>) {
         self.context.skin_matrices = matrices;
     }
 
@@ -918,6 +920,11 @@ impl DrawSettings {
     #[doc(alias = "func_800DF824")]
     pub fn set_vertex_normals(&mut self, block: Option<ModelAddress>) {
         self.context.vertex_normals = block;
+    }
+
+    /// Whether the draw uses the Z-buffer: every render mode but 0.
+    pub fn uses_z_buffer(&self) -> bool {
+        self.render_mode != 0
     }
 
     /// Sets the render mode of the next draw.
