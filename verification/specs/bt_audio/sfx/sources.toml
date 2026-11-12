@@ -631,11 +631,11 @@ inputs = [
 
 [[function]]
 original = "func_800C1430"
-rust = "VoiceTable::owner"
+rust = "VoiceHandle::owner"
 returns = "i32"
-notes = "Returns the address of the entry of the handle table; the port returns the entry number, which the adapter turns into the address."
+notes = "Returns the address of the entry of the handle table; the port returns the entry number, which the adapter turns into the address. The handle is a byte in the game (the caller passes the source's byte at +0x79), so the inputs stay within 0 to 255; -1 is no input the game can produce."
 inputs = [
-  { name = "handle", type = "i32", range = [0.0, 17.0], special = [0, 1, 16, -1] },
+  { name = "handle", type = "i32", range = [0.0, 17.0], special = [0, 1, 16, 255] },
 ]
 
 [[function]]

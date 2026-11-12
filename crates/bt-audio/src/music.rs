@@ -223,13 +223,13 @@ pub trait MusicEnvironment {
     /// Sets a progress flag of the game. The original's `func_800DA544`.
     fn set_progress_flag(&mut self, flag: i32);
 
-    /// The value of a progress flag of the game, 0 or 1. The original's
-    /// `func_800DA298`.
-    fn progress_flag(&mut self, flag: i32) -> i32;
+    /// Whether a progress flag of the game is set. The original's
+    /// `func_800DA298`, which returns 0 or 1.
+    fn progress_flag(&mut self, flag: i32) -> bool;
 
-    /// Sets a progress flag of the game to 0 and tells what it was, 0 or 1.
-    /// The original's `func_800DA9E4(flag, 0)`.
-    fn take_progress_flag(&mut self, flag: i32) -> i32;
+    /// Clears a progress flag of the game and tells whether it was set. The
+    /// original's `func_800DA9E4(flag, 0)`, which returns 0 or 1.
+    fn take_progress_flag(&mut self, flag: i32) -> bool;
 
     /// The map the game is on. The original's `func_800EA05C`.
     fn current_map(&mut self) -> i32;

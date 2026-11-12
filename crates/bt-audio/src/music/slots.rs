@@ -817,11 +817,11 @@ pub(crate) mod tests {
         fn release_asset(&mut self, _: i32) {}
         fn evict_asset(&mut self, _: i32) {}
         fn set_progress_flag(&mut self, _: i32) {}
-        fn progress_flag(&mut self, _: i32) -> i32 {
-            0
+        fn progress_flag(&mut self, _: i32) -> bool {
+            false
         }
-        fn take_progress_flag(&mut self, _: i32) -> i32 {
-            0
+        fn take_progress_flag(&mut self, _: i32) -> bool {
+            false
         }
         fn current_map(&mut self) -> i32 {
             0

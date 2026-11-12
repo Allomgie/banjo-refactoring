@@ -203,7 +203,7 @@ impl Music {
         let tables = &self.tables.level_theme;
         let mut resolved = map;
         for entry in until_terminator(&tables.overrides, |entry| entry.map == 0) {
-            if resolved == i32::from(entry.map) && env.progress_flag(i32::from(entry.flag)) != 0 {
+            if resolved == i32::from(entry.map) && env.progress_flag(i32::from(entry.flag)) {
                 resolved = i32::from(entry.replacement);
             }
         }
@@ -326,10 +326,10 @@ impl Music {
                 self.unload_track(&mut *ctx.env, track);
             }
         }
-        if MusicEnvironment::take_progress_flag(&mut *ctx.env, KEEP_PHASE_FLAG) == 0 {
+        if !MusicEnvironment::take_progress_flag(&mut *ctx.env, KEEP_PHASE_FLAG) {
             self.set_theme_phase(0);
         }
-        if MusicEnvironment::take_progress_flag(&mut *ctx.env, KEEP_AMBIENT_FLAG) == 0 {
+        if !MusicEnvironment::take_progress_flag(&mut *ctx.env, KEEP_AMBIENT_FLAG) {
             for slot in 0..AMBIENT_SLOTS {
                 self.set_ambient_source(sources, ctx, slot, 0, 1.0, 0.0);
             }
@@ -345,7 +345,7 @@ impl Music {
     #[doc(alias = "func_800FE8EC")]
     pub fn switch_level_theme(&mut self, env: &mut dyn MusicEnvironment, new_map: i32) {
         self.theme.map_changed = true;
-        if env.progress_flag(KEEP_PHASE_FLAG) == 0 {
+        if !env.progress_flag(KEEP_PHASE_FLAG) {
             self.set_theme_phase(0);
         }
         self.keep_theme_between_linked_maps(env, new_map);
@@ -462,10 +462,10 @@ mod tests {
         fn set_progress_flag(&mut self, flag: i32) {
             self.set.push(flag);
         }
-        fn progress_flag(&mut self, flag: i32) -> i32 {
-            i32::from(self.flags.contains(&flag))
+        fn progress_flag(&mut self, flag: i32) -> bool {
+            self.flags.contains(&flag)
         }
-        fn take_progress_flag(&mut self, flag: i32) -> i32 {
+        fn take_progress_flag(&mut self, flag: i32) -> bool {
             self.taken.push(flag);
             let was = self.progress_flag(flag);
             self.flags.retain(|&f| f != flag);

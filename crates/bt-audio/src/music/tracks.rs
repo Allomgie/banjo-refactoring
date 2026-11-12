@@ -873,12 +873,12 @@ impl Music {
         self.ramp_tempo(slot, tempo, seconds)
     }
 
-    /// The progress flag of a track: the value of the flag of the track's
-    /// entry in the progress table, 1 for a track that has none.
+    /// The progress flag of a track: 1 if the flag of the track's entry in
+    /// the progress table is set, 0 if not, 1 for a track that has none.
     #[doc(alias = "func_800FCF50")]
     pub fn track_progress_flag(&self, env: &mut dyn MusicEnvironment, track: i32) -> i32 {
         match self.tables.progress_index(track) {
-            Some(index) => env.progress_flag(FIRST_PROGRESS_FLAG + index as i32),
+            Some(index) => i32::from(env.progress_flag(FIRST_PROGRESS_FLAG + index as i32)),
             None => 1,
         }
     }

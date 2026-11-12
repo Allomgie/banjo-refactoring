@@ -70,7 +70,7 @@ counted and not compared (see below). All numbers are from the final run.
 | `func_800C13D0` | `SoundSource::no_flags_among` | 1 | 540 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C13E4` | `SoundSources::clear_all_sources` | 1 | 500 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C1414` | `SoundSources::source` | 1 | 506 (0, 0) | 150 (150, 0, 0) | 0 |
-| `func_800C1430` | `VoiceTable::owner` | 1 | 504 (0, 0) | 150 (150, 0, 0) | 0 |
+| `func_800C1430` | `VoiceHandle::owner` | 1 | 504 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C1448` | `VoiceTable::sound` | 1 | 502 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C145C` | `SoundSources::allocate_id` | 1 | 500 (0, 0) | 150 (150, 0, 0) | 0 |
 | `func_800C1568` | `VoiceTable::release` | 1 | 502 (0, 0) | 150 (150, 0, 0) | 0 |

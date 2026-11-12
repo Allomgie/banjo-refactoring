@@ -188,6 +188,15 @@ impl VoiceHandle {
     /// No voice handle.
     pub const NONE: VoiceHandle = VoiceHandle(0);
 
+    /// The variable of the sound player's `owner` argument for the handle:
+    /// its entry's number counted from 0 (the original returns the entry's
+    /// address). [`VoiceHandle::NONE`] gives the number before the first,
+    /// wrapped (`u32::MAX`), as the original's address before the table.
+    #[doc(alias = "func_800C1430")]
+    pub fn owner(self) -> HandleId {
+        HandleId(u32::from(self.0).wrapping_sub(1))
+    }
+
     /// The table entry of the handle.
     fn index(self) -> usize {
         assert!(
@@ -573,13 +582,6 @@ pub struct VoiceTable {
 }
 
 impl VoiceTable {
-    /// The variable of the sound player's `owner` argument for a handle:
-    /// the entry's number.
-    #[doc(alias = "func_800C1430")]
-    pub fn owner(&self, handle: i32) -> HandleId {
-        HandleId(handle.wrapping_sub(1) as u32)
-    }
-
     /// The sound the handle follows, if it is still alive.
     #[doc(alias = "func_800C1448")]
     pub fn sound(&self, handle: VoiceHandle) -> Option<SoundId> {
@@ -1686,7 +1688,7 @@ pub fn start_voice<E: Environment, R: RomSource>(
         source.sounds_behind(),
         source.flags.contains(SourceFlags::RAW_REVERB),
     );
-    let owner = voices.owner(i32::from(source.voice_handle.0));
+    let owner = source.voice_handle.owner();
     sound_api::start_sound(
         ctx,
         voices,

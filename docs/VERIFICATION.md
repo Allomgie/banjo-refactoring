@@ -632,11 +632,12 @@ notes = "..."
 - `stubs` replaces callees (R-7.4):
   `{ callee = "func_…", args = ["u32", "ptr"], returns = "i32", value = "random" }`.
   The arguments named in `args` are logged, pointers as references, and
-  the log (callee, arguments, order) is compared. `value` is a number, or
-  `"random"` for a value drawn per case and the same on both sides; without
-  it the stub returns 0. The Rust side calls the stub through the adapter
-  (`Call::stub` with the arguments as words, `Call::stub_with` with typed
-  arguments).
+  the log (callee, arguments, order) is compared. `value` is a number,
+  `"random"` for a value drawn per case and the same on both sides, or
+  `"random_bool"` for 0 or 1 drawn per case (a callee that answers yes or
+  no, such as a flag of the game); without it the stub returns 0. The Rust
+  side calls the stub through the adapter (`Call::stub` with the arguments
+  as words, `Call::stub_with` with typed arguments).
 
   `args` lists the callee's arguments from the first on, as many as it has
   (I15, §3): the runner finds each in its register or on the stack from the

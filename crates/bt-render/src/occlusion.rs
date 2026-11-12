@@ -268,8 +268,6 @@ pub struct Probe {
     pub samples: [[ProbeSample; VIEW_COUNT]; FRAME_COUNT],
     /// How the update decides the samples' visibility.
     pub mode: ProbeMode,
-    /// The two bytes after the mode; no function reads or writes them.
-    pub reserved: u16,
 }
 
 impl Probe {
