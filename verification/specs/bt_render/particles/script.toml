@@ -1,6 +1,8 @@
 # Harness specification for bt_render::particles (docs/VERIFICATION.md §4): the emitter script interpreter (core2/1E93440.c).
 #
 # The emitter is an object of the settings (its live range is empty: the pointers are one constant); the script is 14 random words and a zero tail. The opcodes that create an emitter allocate in the heap; a case in which one runs is undefined.
+#
+# Stops halfway. Some opcodes convert and store their scaled operands one after the other. A conversion out of range stops the console, and the stores before it stay; the emitter is compared after the stop. The game's scales never reach such a stop. So the random scripts of func_800BBD18 take a scale of 200000 as a special value (the opcodes that use the caller's scale), and four entries of func_800BBD18 run a fixed script per opcode that uses the factor of 0x13 (the layouts Script*), at scales of 100000 to 400000.
 
 module = "bt_render::particles::script"
 tu = "core2/1E93440.c"
@@ -154,6 +156,54 @@ fields = [
   { offset = 28, type = "i16[20]", name = "end", range = [0.0, 0.0] },
 ]
 
+# A script that turns on the factor of 0x13 (the word 0x0113) and runs 0x01 (acceleration range) on
+# 6 random operands; the rest of the 34 words are zero.
+[[layout]]
+name = "ScriptAccelerationRange"
+size = 68
+fields = [
+  { offset = 0, type = "i16", name = "scaled_operands", range = [275.0, 275.0] },
+  { offset = 2, type = "i16", name = "opcode", range = [1.0, 1.0] },
+  { offset = 4, type = "i16[6]", name = "operands", range = [1.0, 13567.0] },
+  { offset = 16, type = "i16[26]", name = "end", range = [0.0, 0.0] },
+]
+
+# A script that turns on the factor of 0x13 (the word 0x0113) and runs 0x1B (vertical acceleration range) on
+# 2 random operands; the rest of the 34 words are zero.
+[[layout]]
+name = "ScriptVerticalAccelerationRange"
+size = 68
+fields = [
+  { offset = 0, type = "i16", name = "scaled_operands", range = [275.0, 275.0] },
+  { offset = 2, type = "i16", name = "opcode", range = [27.0, 27.0] },
+  { offset = 4, type = "i16[2]", name = "operands", range = [1.0, 13567.0] },
+  { offset = 8, type = "i16[30]", name = "end", range = [0.0, 0.0] },
+]
+
+# A script that turns on the factor of 0x13 (the word 0x0113) and runs 0x2C (velocity box) on
+# 6 random operands; the rest of the 34 words are zero.
+[[layout]]
+name = "ScriptVelocityBox"
+size = 68
+fields = [
+  { offset = 0, type = "i16", name = "scaled_operands", range = [275.0, 275.0] },
+  { offset = 2, type = "i16", name = "opcode", range = [44.0, 44.0] },
+  { offset = 4, type = "i16[6]", name = "operands", range = [1.0, 13567.0] },
+  { offset = 16, type = "i16[26]", name = "end", range = [0.0, 0.0] },
+]
+
+# A script that turns on the factor of 0x13 (the word 0x0113) and runs 0x2D (radial velocity) on
+# 2 random operands; the rest of the 34 words are zero.
+[[layout]]
+name = "ScriptRadialVelocity"
+size = 68
+fields = [
+  { offset = 0, type = "i16", name = "scaled_operands", range = [275.0, 275.0] },
+  { offset = 2, type = "i16", name = "opcode", range = [45.0, 45.0] },
+  { offset = 4, type = "i16[2]", name = "operands", range = [1.0, 13567.0] },
+  { offset = 8, type = "i16[30]", name = "end", range = [0.0, 0.0] },
+]
+
 [[function]]
 original = "func_800BABB8"
 rust = "run_script"
@@ -201,7 +251,7 @@ inputs = [
   { name = "emitter", type = "ScriptEmitter*" },
   { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
   { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
-  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 0.5] },
+  { name = "scale", type = "f32", range = [0.1, 4.0], special = [1.0, 0.5, 200000.0] },
   { name = "script", type = "Script*" },
 ]
 stubs = [
@@ -209,5 +259,81 @@ stubs = [
   { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
   { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
 ]
-notes = "Runs the script on the emitter and updates it once (its live range is empty). Declared int without a return."
+traps = "float_to_int"
+notes = "Runs the script on the emitter and updates it once (its live range is empty). Declared int without a return. The scale 200000 is not a game value: it makes the conversion of an operand of 10,738 or more stop the console, so a case stops in the middle of an opcode that converts and stores one value after the other with the caller's scale (0x0A, 0x0B, 0x0E) and the emitter compares the stores before the stop; the opcodes that scale with the factor of 0x13 have entries of their own below. Only this function has the scale: the adapter of run_script cannot read back an emitter that the call took by value, and create_from_script has no emitter of the case."
 
+[[function]]
+original = "func_800BBD18"
+rust = "run_script_then_update (acceleration range)"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+inputs = [
+  { name = "emitter", type = "ScriptEmitter*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [100000.0, 400000.0] },
+  { name = "script", type = "ScriptAccelerationRange*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+traps = "float_to_int"
+notes = "Opcode 0x01 converts and stores its 6 scaled operands one after the other. The scale is not a game value: an operand of 5,369 or more (at the scale 400000) stops the console in its conversion, so many cases stop after the first stores, and the emitter compares those stores (a port that converts all operands before it stores, as the setter does, fails here)."
+
+[[function]]
+original = "func_800BBD18"
+rust = "run_script_then_update (vertical acceleration range)"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+inputs = [
+  { name = "emitter", type = "ScriptEmitter*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [100000.0, 400000.0] },
+  { name = "script", type = "ScriptVerticalAccelerationRange*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+traps = "float_to_int"
+notes = "Opcode 0x1B converts and stores its 2 scaled operands one after the other. The scale is not a game value: an operand of 5,369 or more (at the scale 400000) stops the console in its conversion, so many cases stop after the first stores, and the emitter compares those stores (a port that converts all operands before it stores, as the setter does, fails here)."
+
+[[function]]
+original = "func_800BBD18"
+rust = "run_script_then_update (velocity box)"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+inputs = [
+  { name = "emitter", type = "ScriptEmitter*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [100000.0, 400000.0] },
+  { name = "script", type = "ScriptVelocityBox*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+traps = "float_to_int"
+notes = "Opcode 0x2C converts and stores its 6 scaled operands one after the other. The scale is not a game value: an operand of 5,369 or more (at the scale 400000) stops the console in its conversion, so many cases stop after the first stores, and the emitter compares those stores (a port that converts all operands before it stores, as the setter does, fails here)."
+
+[[function]]
+original = "func_800BBD18"
+rust = "run_script_then_update (radial velocity)"
+allow = ["func_800B53A4", "func_800B5534", "func_800B5450", "func_800BA2E8", "func_800BA2C4", "rare_memset", "func_800B5698", "func_800DC178", "func_800DC128", "func_800DC0C0", "func_800DC090", "func_800DC298", "func_800D8FF8", "func_800EFA6C", "func_800EE940", "func_800EFA4C", "func_800F31EC", "func_800F31FC", "func_800B4790", "func_800B46B0", "func_800B9B50", "func_800EE88C", "func_800EFE50", "func_800EF214", "func_800EF1B8", "func_800EEDA0", "func_800EF368", "func_800F0E44", "func_800EF4E4", "sqrtf", "func_800EF334", "func_800EEAA4", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0"]
+inputs = [
+  { name = "emitter", type = "ScriptEmitter*" },
+  { name = "position", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0] },
+  { name = "scale", type = "f32", range = [100000.0, 400000.0] },
+  { name = "script", type = "ScriptRadialVelocity*" },
+]
+stubs = [
+  { callee = "func_800D738C", args = ["u32"], returns = "u8", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = 0x80300000 },
+  { callee = "func_800AF5A0", args = ["u32"], returns = "u8", value = "random" },
+]
+traps = "float_to_int"
+notes = "Opcode 0x2D converts and stores its 2 scaled operands one after the other. The scale is not a game value: an operand of 5,369 or more (at the scale 400000) stops the console in its conversion, so many cases stop after the first stores, and the emitter compares those stores (a port that converts all operands before it stores, as the setter does, fails here)."

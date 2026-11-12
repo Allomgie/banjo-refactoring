@@ -285,39 +285,39 @@ fn interpolate_triangle_color(
 impl FloorTint {
     /// The floor colour under the player, 0 to 255 per channel, from the
     /// floor triangle's vertex colours, the height above the floor, the
-    /// fade effect and the floor flags (`func_800A1968`). `color` is
-    /// white until the computation has gone through.
+    /// fade effect and the floor flags (`func_800A1968`); white when the
+    /// player is not tinted, too high above the floor or on a floor without
+    /// a tint.
     ///
-    /// `color` stays an out-parameter: the console stops at a float
-    /// conversion of the fade step with the channels before it already
-    /// stored, and the verification compares them.
+    /// The original writes the channels into its caller's array one by one,
+    /// but the channels are clamped to 0 to 255 before the fade step's
+    /// conversions, so no conversion stops halfway and the returned colour
+    /// is what the array holds at the end.
     ///
     /// # Panics
     ///
-    /// At a float conversion where the console stops.
+    /// At the fade step's conversion of a channel that is not a number. The
+    /// console stops earlier, at the invalid operation that made it (an
+    /// interpolation that overflows on a floor triangle that is almost a
+    /// line through the player).
     #[doc(alias = "func_800A1968")]
-    pub fn sample_floor_color(
-        &self,
-        environment: &mut impl FloorTintEnvironment,
-        color: &mut Vec3,
-    ) {
-        *color = WHITE;
+    pub fn sample_floor_color(&self, environment: &mut impl FloorTintEnvironment) -> Vec3 {
         if !environment.top_state_has(TINTED_STATE) {
-            return;
+            return WHITE;
         }
         let position = environment.position();
         if position.y - environment.floor_height() > FADE_HEIGHT {
-            return;
+            return WHITE;
         }
         let floor_flags = environment.floor_flags();
         if floor_flags & FLOOR_FLAG_NO_TINT != 0 {
-            return;
+            return WHITE;
         }
         let vertices = environment.floor_triangle();
         let rgb = environment
             .floor_triangle_colors()
             .map(|[r, g, b, _]| [i32::from(r), i32::from(g), i32::from(b)]);
-        *color = if rgb[0] == rgb[1] && rgb[0] == rgb[2] {
+        let mut color = if rgb[0] == rgb[1] && rgb[0] == rgb[2] {
             Vec3 {
                 x: rgb[0][0] as f32,
                 y: rgb[0][1] as f32,
@@ -359,6 +359,7 @@ impl FloorTint {
             color.y = color.y * span * CHANNEL_SCALE + ambient as f32;
             color.z = color.z * span * CHANNEL_SCALE + ambient as f32;
         }
+        color
     }
 
     /// The smoothed tint rounded to whole colour values (`func_800A1F0C`).
@@ -431,11 +432,7 @@ impl FloorTint {
         let target = match self.mode {
             TintMode::WHITE => WHITE,
             TintMode::HELD => self.color,
-            _ if environment.has_floor() => {
-                let mut target = Vec3::default();
-                self.sample_floor_color(environment, &mut target);
-                target
-            }
+            _ if environment.has_floor() => self.sample_floor_color(environment),
             _ => self.color,
         };
         for (channel, goal) in [
