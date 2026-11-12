@@ -144,7 +144,7 @@
 
 use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
-use bt_core::math::vec3::{self, ShortVec3, Vec3};
+use bt_core::math::vec3::{self, Vec3};
 
 use crate::camera::current::{MatrixPool, MatrixSlot};
 use crate::gfx::display_list::{Address, Command, DisplayList, StaticData};
@@ -342,9 +342,6 @@ pub enum GeometryCommand {
 }
 
 impl GeometryCommand {
-    /// The number of commands in a table.
-    pub const COUNT: usize = 25;
-
     /// The command a number names; `None` outside 0 to 24.
     pub const fn from_number(number: i32) -> Option<GeometryCommand> {
         Some(match number {
@@ -381,9 +378,11 @@ impl GeometryCommand {
 /// The draw's scale applied to a point: the model's coordinates scaled.
 #[doc(alias = "func_800DC580")]
 pub fn scaled_point(context: &RenderContext, source: &Vec3) -> Vec3 {
-    let mut point = Vec3::ZERO;
-    vec3::scale_into(&mut point, source, context.scale);
-    point
+    Vec3::new(
+        source.x * context.scale,
+        source.y * context.scale,
+        source.z * context.scale,
+    )
 }
 
 /// The draw's scale and position applied to a point: the model's coordinates
@@ -397,16 +396,210 @@ pub fn scaled_and_moved_point(context: &RenderContext, source: &Vec3) -> Vec3 {
     )
 }
 
-/// How a node's points are placed: by the table the draw uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Placement {
-    /// Transformed by the matrix stack's top.
-    Local,
-    /// Scaled by the draw's scale.
-    Scaled,
-    /// Scaled and moved to the draw's position.
-    ScaledAndMoved,
+/// The layouts of the nodes (the original's node structs): the offsets of
+/// their fields from the node's start, and the bits of their flags. The
+/// offset of a child is from the start of the node that holds it.
+mod layout {
+    /// The command number (a word).
+    pub const COMMAND: i32 = 0;
+    /// The offset of the next node (a word; 0 ends the chain).
+    pub const NEXT: i32 = 4;
+    /// The flag of the callback nodes that runs the sphere-map lighting
+    /// pass.
+    pub const LIGHTING_PASS: i16 = 1;
+
+    /// Commands 3 and 7.
+    pub mod call {
+        /// The display list of command 3 (a halfword index).
+        pub const LIST: i32 = 8;
+        /// The display list of command 7 (a halfword index).
+        pub const SECOND_LIST: i32 = 10;
+    }
+
+    /// Command 6.
+    pub mod jump {
+        /// The offset of the node to run (a word).
+        pub const TARGET: i32 = 8;
+    }
+
+    /// Command 16.
+    pub mod mode_list {
+        /// The list of the table: 1 or 2, any other number for none (a word).
+        pub const LIST: i32 = 8;
+    }
+
+    /// Command 2.
+    pub mod bone {
+        /// The offset of the child (an unsigned byte; 0 for none).
+        pub const CHILD: i32 = 8;
+        /// The bone (a signed byte).
+        pub const BONE: i32 = 9;
+    }
+
+    /// Command 0.
+    pub mod billboard {
+        /// The offset of the child (a halfword; 0 for none).
+        pub const CHILD: i32 = 8;
+        /// Not 0 if the node turns by the camera's yaw only (a halfword).
+        pub const YAW_ONLY: i32 = 0xA;
+        /// The center (three floats).
+        pub const CENTER: i32 = 0xC;
+    }
+
+    /// Command 1.
+    pub mod sort {
+        /// The first point (three floats).
+        pub const FIRST_POINT: i32 = 8;
+        /// The second point (three floats).
+        pub const SECOND_POINT: i32 = 0x14;
+        /// The bone of the points (a signed byte).
+        pub const BONE: i32 = 0x20;
+        /// The flags (a byte).
+        pub const FLAGS: i32 = 0x21;
+        /// The offset of the first child (a halfword; 0 for none).
+        pub const FIRST_CHILD: i32 = 0x22;
+        /// The offset of the second child (a word; 0 for none).
+        pub const SECOND_CHILD: i32 = 0x24;
+        /// Flag: only the child of the camera's side runs.
+        pub const ONE_CHILD: u8 = 1;
+        /// Flag: the points are on the bone.
+        pub const ON_BONE: u8 = 2;
+    }
+
+    /// Commands 5, 18, 22 and 24.
+    pub mod lists {
+        /// The display lists (halfword indices, up to a 0).
+        pub const LISTS: i32 = 8;
+        /// The arguments of the callbacks with the matrix below the top, one
+        /// halfword per list.
+        pub const PREVIOUS_ARGUMENTS: i32 = 0x14;
+        /// The arguments of the callbacks with the top matrix, one halfword
+        /// per list.
+        pub const TOP_ARGUMENTS: i32 = 0x20;
+        /// The value of the callbacks (a halfword).
+        pub const VALUE: i32 = 0x2C;
+        /// The flags of the callbacks (a halfword).
+        pub const FLAGS: i32 = 0x2E;
+    }
+
+    /// Command 17.
+    pub mod list_with_callbacks {
+        /// The display list (a halfword index).
+        pub const LIST: i32 = 8;
+        /// The value of the callbacks (a halfword).
+        pub const VALUE: i32 = 0xA;
+        /// The argument of the callbacks (a halfword).
+        pub const ARGUMENT: i32 = 0xC;
+        /// The flags of the callbacks (a halfword).
+        pub const FLAGS: i32 = 0xE;
+    }
+
+    /// Command 21.
+    pub mod bone_callbacks {
+        /// The number of entries (a halfword).
+        pub const COUNT: i32 = 8;
+        /// The value of the callbacks (a halfword).
+        pub const VALUE: i32 = 0xA;
+        /// The entries: a halfword bone and a halfword argument each.
+        pub const ENTRIES: i32 = 0xC;
+        /// The size of an entry.
+        pub const ENTRY_SIZE: i32 = 4;
+        /// The bone of an entry.
+        pub const ENTRY_BONE: i32 = 0;
+        /// The argument of an entry.
+        pub const ENTRY_ARGUMENT: i32 = 2;
+    }
+
+    /// Command 23.
+    pub mod matrix_callbacks {
+        /// The value of the callbacks (a halfword).
+        pub const VALUE: i32 = 8;
+        /// The argument of the callbacks with the top matrix (a halfword).
+        pub const TOP_ARGUMENT: i32 = 0xA;
+        /// The argument of the callbacks with the matrix below the top (a
+        /// halfword).
+        pub const PREVIOUS_ARGUMENT: i32 = 0xC;
+        /// The flags of the callbacks (a halfword).
+        pub const FLAGS: i32 = 0xE;
+    }
+
+    /// Command 8.
+    pub mod level_of_detail {
+        /// The maximum distance (a float).
+        pub const MAXIMUM: i32 = 8;
+        /// The minimum distance (a float).
+        pub const MINIMUM: i32 = 0xC;
+        /// The point whose distance counts (three floats).
+        pub const POINT: i32 = 0x10;
+        /// The offset of the child (a word; 0 for none).
+        pub const CHILD: i32 = 0x1C;
+    }
+
+    /// Command 10.
+    pub mod point {
+        /// The index in the point buffer (a halfword).
+        pub const INDEX: i32 = 8;
+        /// The bone (a halfword).
+        pub const BONE: i32 = 0xA;
+        /// The point (three floats).
+        pub const POINT: i32 = 0xC;
+    }
+
+    /// Command 12.
+    pub mod select {
+        /// The number of children (a halfword).
+        pub const COUNT: i32 = 8;
+        /// The index of the part selector (a halfword).
+        pub const SELECTOR: i32 = 0xA;
+        /// The offsets of the children (words).
+        pub const CHILDREN: i32 = 0xC;
+    }
+
+    /// Command 13.
+    pub mod box_cull {
+        /// The minimum corner (three halfwords).
+        pub const MIN: i32 = 8;
+        /// The maximum corner (three halfwords).
+        pub const MAX: i32 = 0xE;
+        /// The offset of the child (a halfword; 0 for none).
+        pub const CHILD: i32 = 0x14;
+    }
+
+    /// Command 14.
+    pub mod sphere {
+        /// The center (three halfwords).
+        pub const CENTER: i32 = 8;
+        /// The radius (a halfword).
+        pub const RADIUS: i32 = 0xE;
+        /// The offset of the child (a halfword; 0 for none).
+        pub const CHILD: i32 = 0x10;
+        /// The bone (a halfword; -1 for none).
+        pub const BONE: i32 = 0x12;
+    }
+
+    /// Command 15.
+    pub mod zone {
+        /// The offset of the child (a halfword).
+        pub const CHILD: i32 = 8;
+        /// The number of zones (a byte).
+        pub const COUNT: i32 = 0xA;
+        /// The flags (a byte).
+        pub const FLAGS: i32 = 0xB;
+        /// The zone to mark active (a byte; 0 for none).
+        pub const MARK: i32 = 0xC;
+        /// The zones (bytes).
+        pub const ZONES: i32 = 0xD;
+        /// Flag: the child runs when every zone is outside.
+        pub const WHEN_OUTSIDE: u8 = 1;
+        /// Flag: the child runs when a zone is inside.
+        pub const WHEN_INSIDE: u8 = 2;
+    }
 }
+
+use layout::{
+    LIGHTING_PASS, billboard, bone, bone_callbacks, box_cull, call, jump, level_of_detail,
+    list_with_callbacks, lists, matrix_callbacks, mode_list, point, select, sort, sphere, zone,
+};
 
 /// Runs the nodes of a model: the state of one run of the geometry commands.
 pub struct NodeWalker<'a, E: GeometryEnvironment, P: MatrixPool> {
@@ -438,17 +631,31 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
         )
     }
 
-    fn short_vec3_at(&self, address: ModelAddress) -> ShortVec3 {
-        ShortVec3::new(
-            self.env.read_i16(address),
-            self.env.read_i16(address.offset(2)),
-            self.env.read_i16(address.offset(4)),
+    /// A vector of three halfwords, as floats.
+    fn halfword_vec3_at(&self, address: ModelAddress) -> Vec3 {
+        Vec3::new(
+            f32::from(self.env.read_i16(address)),
+            f32::from(self.env.read_i16(address.offset(2))),
+            f32::from(self.env.read_i16(address.offset(4))),
         )
     }
 
-    /// The node `offset` bytes on.
-    fn child(node: ModelAddress, offset: i32) -> ModelAddress {
-        node.offset(offset)
+    /// Runs the child whose offset is the halfword at `at`, unless the
+    /// offset is 0.
+    fn walk_halfword_child(&mut self, node: ModelAddress, at: i32) {
+        let offset = i32::from(self.env.read_i16(node.offset(at)));
+        if offset != 0 {
+            self.walk(node.offset(offset));
+        }
+    }
+
+    /// Runs the child whose offset is the word at `at`, unless the offset is
+    /// 0.
+    fn walk_word_child(&mut self, node: ModelAddress, at: i32) {
+        let offset = self.env.read_i32(node.offset(at));
+        if offset != 0 {
+            self.walk(node.offset(offset));
+        }
     }
 
     // ---- the draw's blocks ----
@@ -476,6 +683,11 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     fn call_list(&mut self, index: i32) {
         let address = self.model_list(index);
         self.list.push(Command::CallList(address));
+    }
+
+    /// Display list `entry` of a node of several lists.
+    fn list_index(&self, node: ModelAddress, entry: i32) -> i32 {
+        i32::from(self.env.read_i16(node.offset(lists::LISTS + 2 * entry)))
     }
 
     /// The bone matrices of the draw.
@@ -509,17 +721,32 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
         self.list.push(Command::PopMatrix { count: 1 });
     }
 
-    /// A point of the node, placed as the table says.
-    fn place(&self, placement: Placement, point: &Vec3) -> Vec3 {
-        match placement {
-            Placement::Local => {
+    /// A point of the node, placed as the table says: transformed by the
+    /// stack's top (the model's table), scaled, or scaled and moved.
+    fn place(&self, table: GeometryTable, point: &Vec3) -> Vec3 {
+        match table {
+            GeometryTable::Local => {
                 let mut placed = Vec3::ZERO;
                 self.stack.transform_point(&mut placed, point);
                 placed
             }
-            Placement::Scaled => scaled_point(&self.settings.context, point),
-            Placement::ScaledAndMoved => scaled_and_moved_point(&self.settings.context, point),
+            GeometryTable::Scaled => scaled_point(&self.settings.context, point),
+            GeometryTable::ScaledAndMoved => scaled_and_moved_point(&self.settings.context, point),
         }
+    }
+
+    /// A point in the model's coordinates transformed by the stack's top,
+    /// with the matrix of `bone` pushed for it if the draw has bone matrices.
+    fn place_on_bone(&mut self, bone: i32, point: &Vec3) -> Vec3 {
+        let bones = self.bones();
+        if let Some(bones) = bones {
+            self.push_bone_matrix(bones, bone);
+        }
+        let placed = self.place(GeometryTable::Local, point);
+        if bones.is_some() {
+            self.stack.pop();
+        }
+        placed
     }
 
     // ---- the walker ----
@@ -530,9 +757,9 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     pub fn walk(&mut self, node: ModelAddress) {
         let mut node = node;
         loop {
-            let number = self.env.read_i32(node);
+            let number = self.env.read_i32(node.offset(layout::COMMAND));
             self.dispatch(self.settings.geometry_table, number, node);
-            let next = self.env.read_i32(node.offset(4));
+            let next = self.env.read_i32(node.offset(layout::NEXT));
             if next == 0 {
                 break;
             }
@@ -621,15 +848,15 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// Runs the node at the offset the node holds in its first field.
     #[doc(alias = "func_800DD19C")]
     pub fn jump_to_node(&mut self, node: ModelAddress) {
-        let offset = self.env.read_i32(node.offset(8));
-        self.walk(Self::child(node, offset));
+        let offset = self.env.read_i32(node.offset(jump::TARGET));
+        self.walk(node.offset(offset));
     }
 
     /// Calls display list `index` of the model, the index being the halfword
     /// at +8.
     #[doc(alias = "func_800DD024")]
     pub fn call_display_list(&mut self, node: ModelAddress) {
-        let index = i32::from(self.env.read_i16(node.offset(8)));
+        let index = i32::from(self.env.read_i16(node.offset(call::LIST)));
         self.call_list(index);
     }
 
@@ -637,7 +864,7 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// at +10 (command 7).
     #[doc(alias = "func_800DD1C0")]
     pub fn call_display_list_second_field(&mut self, node: ModelAddress) {
-        let index = i32::from(self.env.read_i16(node.offset(10)));
+        let index = i32::from(self.env.read_i16(node.offset(call::SECOND_LIST)));
         self.call_list(index);
     }
 
@@ -652,7 +879,7 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// 0x80000000.
     #[doc(alias = "func_800DCEC8")]
     pub fn call_mode_list(&mut self, node: ModelAddress) {
-        let offset = match self.env.read_i32(node.offset(8)) {
+        let offset = match self.env.read_i32(node.offset(mode_list::LIST)) {
             1 => 0x68,
             2 => 0,
             _ => return,
@@ -676,14 +903,14 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     pub fn bone_node(&mut self, node: ModelAddress) {
         let bones = self.bones();
         if let Some(bones) = bones {
-            let bone = i32::from(self.env.read_i8(node.offset(9)));
+            let bone = i32::from(self.env.read_i8(node.offset(bone::BONE)));
             self.push_bone_matrix(bones, bone);
             let slot = self.write_top();
             self.load_matrix(slot);
         }
-        let offset = i32::from(self.env.read_u8(node.offset(8)));
+        let offset = i32::from(self.env.read_u8(node.offset(bone::CHILD)));
         if offset != 0 {
-            self.walk(Self::child(node, offset));
+            self.walk(node.offset(offset));
         }
         if bones.is_some() {
             self.stack.pop();
@@ -693,21 +920,21 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
 
     // ---- billboards ----
 
-    fn billboard(&mut self, node: ModelAddress, placement: Placement) {
-        let child_offset = i32::from(self.env.read_i16(node.offset(8)));
+    fn billboard(&mut self, node: ModelAddress, table: GeometryTable) {
+        let child_offset = i32::from(self.env.read_i16(node.offset(billboard::CHILD)));
         if child_offset != 0 {
-            let center = self.vec3_at(node.offset(0xC));
-            let placed = self.place(placement, &center);
+            let center = self.vec3_at(node.offset(billboard::CENTER));
+            let placed = self.place(table, &center);
             self.stack.push_translation(placed.x, placed.y, placed.z);
             self.stack.rotate_yaw(self.view.camera_yaw);
-            if self.env.read_i16(node.offset(0xA)) == 0 {
+            if self.env.read_i16(node.offset(billboard::YAW_ONLY)) == 0 {
                 self.stack.rotate_pitch(self.view.camera_pitch);
             }
             self.stack.scale_uniform(self.settings.context.scale);
             self.stack.translate(-center.x, -center.y, -center.z);
             let slot = self.write_top();
             self.load_matrix(slot);
-            self.walk(Self::child(node, child_offset));
+            self.walk(node.offset(child_offset));
             self.stack.pop();
             self.pop_matrix();
         }
@@ -718,22 +945,31 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// child).
     #[doc(alias = "func_800DC634")]
     pub fn billboard_local(&mut self, node: ModelAddress) {
-        self.billboard(node, Placement::Local);
+        self.billboard(node, GeometryTable::Local);
     }
 
     /// A billboard node, its center scaled.
     #[doc(alias = "func_800DC740")]
     pub fn billboard_scaled(&mut self, node: ModelAddress) {
-        self.billboard(node, Placement::Scaled);
+        self.billboard(node, GeometryTable::Scaled);
     }
 
     /// A billboard node, its center scaled and moved.
     #[doc(alias = "func_800DC84C")]
     pub fn billboard_scaled_and_moved(&mut self, node: ModelAddress) {
-        self.billboard(node, Placement::ScaledAndMoved);
+        self.billboard(node, GeometryTable::ScaledAndMoved);
     }
 
     // ---- sort ----
+
+    /// The two points of a sort node, placed as the table says.
+    fn sort_points(&self, node: ModelAddress, table: GeometryTable) -> (Vec3, Vec3) {
+        let first = self.vec3_at(node.offset(sort::FIRST_POINT));
+        let first = self.place(table, &first);
+        let second = self.vec3_at(node.offset(sort::SECOND_POINT));
+        let second = self.place(table, &second);
+        (first, second)
+    }
 
     /// Runs the two children of a sort node in the order the camera's side
     /// gives, from the node's two points as placed.
@@ -745,39 +981,21 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
         let facing = -(direction.x * toward_camera.x
             + direction.y * toward_camera.y
             + direction.z * toward_camera.z);
-        let flags = self.env.read_u8(node.offset(0x21));
-        if flags & 1 != 0 {
+        let flags = self.env.read_u8(node.offset(sort::FLAGS));
+        // A NaN `facing` is neither side: one child runs none, two children
+        // run second first.
+        if flags & sort::ONE_CHILD != 0 {
             if facing >= 0.0 {
-                let offset = self.env.read_i32(node.offset(0x24));
-                if offset != 0 {
-                    self.walk(Self::child(node, offset));
-                    return;
-                }
-            }
-            if facing < 0.0 {
-                let offset = i32::from(self.env.read_i16(node.offset(0x22)));
-                if offset != 0 {
-                    self.walk(Self::child(node, offset));
-                }
+                self.walk_word_child(node, sort::SECOND_CHILD);
+            } else if facing < 0.0 {
+                self.walk_halfword_child(node, sort::FIRST_CHILD);
             }
         } else if facing >= 0.0 {
-            let offset = i32::from(self.env.read_i16(node.offset(0x22)));
-            if offset != 0 {
-                self.walk(Self::child(node, offset));
-            }
-            let offset = self.env.read_i32(node.offset(0x24));
-            if offset != 0 {
-                self.walk(Self::child(node, offset));
-            }
+            self.walk_halfword_child(node, sort::FIRST_CHILD);
+            self.walk_word_child(node, sort::SECOND_CHILD);
         } else {
-            let offset = self.env.read_i32(node.offset(0x24));
-            if offset != 0 {
-                self.walk(Self::child(node, offset));
-            }
-            let offset = i32::from(self.env.read_i16(node.offset(0x22)));
-            if offset != 0 {
-                self.walk(Self::child(node, offset));
-            }
+            self.walk_word_child(node, sort::SECOND_CHILD);
+            self.walk_halfword_child(node, sort::FIRST_CHILD);
         }
     }
 
@@ -793,19 +1011,16 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// If the bone flag is set and the draw has no bone matrices.
     #[doc(alias = "func_800DC958")]
     pub fn sort_local(&mut self, node: ModelAddress) {
-        let bone_flag = self.env.read_u8(node.offset(0x21)) & 2 != 0;
-        if bone_flag {
+        let on_bone = self.env.read_u8(node.offset(sort::FLAGS)) & sort::ON_BONE != 0;
+        if on_bone {
             let bones = self
                 .bones()
                 .expect("a sort node with the bone flag needs the draw's bone matrices");
-            let bone = i32::from(self.env.read_i8(node.offset(0x20)));
+            let bone = i32::from(self.env.read_i8(node.offset(sort::BONE)));
             self.push_bone_matrix(bones, bone);
         }
-        let first = self.vec3_at(node.offset(8));
-        let first = self.place(Placement::Local, &first);
-        let second = self.vec3_at(node.offset(0x14));
-        let second = self.place(Placement::Local, &second);
-        if bone_flag {
+        let (first, second) = self.sort_points(node, GeometryTable::Local);
+        if on_bone {
             self.stack.pop();
         }
         self.sort_children(node, first, second);
@@ -814,76 +1029,76 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// A sort node with its points scaled.
     #[doc(alias = "func_800DCB58")]
     pub fn sort_scaled(&mut self, node: ModelAddress) {
-        let first = self.vec3_at(node.offset(8));
-        let first = self.place(Placement::Scaled, &first);
-        let second = self.vec3_at(node.offset(0x14));
-        let second = self.place(Placement::Scaled, &second);
+        let (first, second) = self.sort_points(node, GeometryTable::Scaled);
         self.sort_children(node, first, second);
     }
 
     /// A sort node with its points scaled and moved.
     #[doc(alias = "func_800DCD10")]
     pub fn sort_scaled_and_moved(&mut self, node: ModelAddress) {
-        let first = self.vec3_at(node.offset(8));
-        let first = self.place(Placement::ScaledAndMoved, &first);
-        let second = self.vec3_at(node.offset(0x14));
-        let second = self.place(Placement::ScaledAndMoved, &second);
+        let (first, second) = self.sort_points(node, GeometryTable::ScaledAndMoved);
         self.sort_children(node, first, second);
     }
 
     // ---- several display lists ----
 
-    /// The flags and values of the callbacks that the nodes with a halfword
-    /// table share: `lighting` runs the sphere-map pass for the entries the
-    /// flag selects, `callbacks` the render callback.
-    fn run_entry_callbacks(
+    /// Runs a node's callbacks with the stack's top matrix and the matrix
+    /// below it, each for an argument that is not 0: the sphere-map lighting
+    /// pass (if `lighting`) with `value_copy`, then the render callback (if
+    /// the draw has one) with `value`.
+    fn run_callbacks(
         &mut self,
-        node: ModelAddress,
-        index: i32,
+        top_argument: i16,
+        previous_argument: i16,
+        lighting: bool,
         value: &mut i32,
         value_copy: &mut i32,
     ) {
-        let top_argument = self.env.read_i16(node.offset(0x20 + 2 * index));
-        let previous_argument = self.env.read_i16(node.offset(0x14 + 2 * index));
-        let flags = self.env.read_i16(node.offset(0x2E));
-        if flags != 0 && flags & 1 != 0 {
-            if top_argument != 0 {
-                self.env.transform_vertex_normals(
-                    self.stack,
-                    StackMatrix::Top,
-                    value_copy,
-                    top_argument,
-                );
-            }
-            if previous_argument != 0 {
-                self.env.transform_vertex_normals(
-                    self.stack,
-                    StackMatrix::Previous,
-                    value_copy,
-                    previous_argument,
-                );
+        let matrices = [
+            (StackMatrix::Top, top_argument),
+            (StackMatrix::Previous, previous_argument),
+        ];
+        if lighting {
+            for (matrix, argument) in matrices {
+                if argument != 0 {
+                    self.env
+                        .transform_vertex_normals(self.stack, matrix, value_copy, argument);
+                }
             }
         }
         if let Some(hook) = self.view.render_callback {
-            if top_argument != 0 {
-                self.env.run_render_callback(
-                    hook,
-                    self.stack,
-                    StackMatrix::Top,
-                    value,
-                    top_argument,
-                );
-            }
-            if previous_argument != 0 {
-                self.env.run_render_callback(
-                    hook,
-                    self.stack,
-                    StackMatrix::Previous,
-                    value,
-                    previous_argument,
-                );
+            for (matrix, argument) in matrices {
+                if argument != 0 {
+                    self.env
+                        .run_render_callback(hook, self.stack, matrix, value, argument);
+                }
             }
         }
+    }
+
+    /// Runs the callbacks of list `entry` of a node of several lists with
+    /// callbacks: its two arguments, and the flags of the node.
+    fn run_entry_callbacks(
+        &mut self,
+        node: ModelAddress,
+        entry: i32,
+        value: &mut i32,
+        value_copy: &mut i32,
+    ) {
+        let top_argument = self
+            .env
+            .read_i16(node.offset(lists::TOP_ARGUMENTS + 2 * entry));
+        let previous_argument = self
+            .env
+            .read_i16(node.offset(lists::PREVIOUS_ARGUMENTS + 2 * entry));
+        let flags = self.env.read_i16(node.offset(lists::FLAGS));
+        self.run_callbacks(
+            top_argument,
+            previous_argument,
+            flags & LIGHTING_PASS != 0,
+            value,
+            value_copy,
+        );
     }
 
     /// Calls the display lists the halfwords from +8 on name, up to a 0: the
@@ -891,18 +1106,16 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// stack's top.
     #[doc(alias = "func_800DD07C")]
     pub fn call_display_lists(&mut self, node: ModelAddress) {
-        let first = i32::from(self.env.read_i16(node.offset(8)));
+        let first = self.list_index(node, 0);
         self.call_list(first);
         let slot = self.write_top();
-        let mut i = 1;
-        loop {
-            let index = i32::from(self.env.read_i16(node.offset(8 + 2 * i)));
+        for entry in 1.. {
+            let index = self.list_index(node, entry);
             if index == 0 {
                 break;
             }
             self.load_matrix(slot);
             self.call_list(index);
-            i += 1;
         }
     }
 
@@ -911,22 +1124,20 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// then the render callback) run before each list.
     #[doc(alias = "func_800DD728")]
     pub fn call_display_lists_with_callbacks(&mut self, node: ModelAddress) {
-        let mut value = i32::from(self.env.read_i16(node.offset(0x2C)));
+        let mut value = i32::from(self.env.read_i16(node.offset(lists::VALUE)));
         let mut value_copy = value;
         let slot = self.write_top();
         self.run_entry_callbacks(node, 0, &mut value, &mut value_copy);
-        let first = i32::from(self.env.read_i16(node.offset(8)));
+        let first = self.list_index(node, 0);
         self.call_list(first);
-        let mut i = 1;
-        loop {
-            let index = i32::from(self.env.read_i16(node.offset(8 + 2 * i)));
+        for entry in 1.. {
+            let index = self.list_index(node, entry);
             if index == 0 {
                 break;
             }
-            self.run_entry_callbacks(node, i, &mut value, &mut value_copy);
+            self.run_entry_callbacks(node, entry, &mut value, &mut value_copy);
             self.load_matrix(slot);
             self.call_list(index);
-            i += 1;
         }
     }
 
@@ -935,17 +1146,15 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// node's callbacks run before each list.
     #[doc(alias = "func_800DD998")]
     pub fn call_display_lists_with_callbacks_matrix_first(&mut self, node: ModelAddress) {
-        let mut value = i32::from(self.env.read_i16(node.offset(0x2C)));
+        let mut value = i32::from(self.env.read_i16(node.offset(lists::VALUE)));
         let mut value_copy = value;
         let slot = self.write_top();
-        let mut i = 0;
-        loop {
-            self.run_entry_callbacks(node, i, &mut value, &mut value_copy);
-            let index = i32::from(self.env.read_i16(node.offset(8 + 2 * i)));
+        for entry in 0.. {
+            self.run_entry_callbacks(node, entry, &mut value, &mut value_copy);
+            let index = self.list_index(node, entry);
             self.call_list(index);
             self.load_matrix(slot);
-            i += 1;
-            if self.env.read_i16(node.offset(8 + 2 * i)) == 0 {
+            if self.list_index(node, entry + 1) == 0 {
                 break;
             }
         }
@@ -956,13 +1165,11 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     #[doc(alias = "func_800DDB38")]
     pub fn call_display_lists_matrix_first(&mut self, node: ModelAddress) {
         let slot = self.write_top();
-        let mut i = 0;
-        loop {
-            let index = i32::from(self.env.read_i16(node.offset(8 + 2 * i)));
+        for entry in 0.. {
+            let index = self.list_index(node, entry);
             self.call_list(index);
             self.load_matrix(slot);
-            i += 1;
-            if self.env.read_i16(node.offset(8 + 2 * i)) == 0 {
+            if self.list_index(node, entry + 1) == 0 {
                 break;
             }
         }
@@ -974,25 +1181,25 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// the value at +0xA.
     #[doc(alias = "func_800DD65C")]
     pub fn call_display_list_with_callbacks(&mut self, node: ModelAddress) {
-        let mut value = i32::from(self.env.read_i16(node.offset(0xA)));
-        let argument = self.env.read_i16(node.offset(0xC));
-        let flags = self.env.read_i16(node.offset(0xE));
-        if flags != 0 {
+        let mut value = i32::from(self.env.read_i16(node.offset(list_with_callbacks::VALUE)));
+        let argument = self
+            .env
+            .read_i16(node.offset(list_with_callbacks::ARGUMENT));
+        let flags = self.env.read_i16(node.offset(list_with_callbacks::FLAGS));
+        if flags & LIGHTING_PASS != 0 {
             let mut value_copy = value;
-            if flags & 1 != 0 {
-                self.env.transform_vertex_normals(
-                    self.stack,
-                    StackMatrix::Top,
-                    &mut value_copy,
-                    argument,
-                );
-            }
+            self.env.transform_vertex_normals(
+                self.stack,
+                StackMatrix::Top,
+                &mut value_copy,
+                argument,
+            );
         }
         if let Some(hook) = self.view.render_callback {
             self.env
                 .run_render_callback(hook, self.stack, StackMatrix::Top, &mut value, argument);
         }
-        let index = i32::from(self.env.read_i16(node.offset(8)));
+        let index = i32::from(self.env.read_i16(node.offset(list_with_callbacks::LIST)));
         self.call_list(index);
     }
 
@@ -1008,26 +1215,24 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// If the draw has a render callback and no bone matrices.
     #[doc(alias = "func_800DE0D8")]
     pub fn bone_callbacks(&mut self, node: ModelAddress) {
-        let mut value = i32::from(self.env.read_i16(node.offset(0xA)));
-        if let Some(hook) = self.view.render_callback {
-            let count = i32::from(self.env.read_i16(node.offset(8)));
-            for i in 0..count {
-                let entry = node.offset(0xC + 4 * i);
-                let bone = i32::from(self.env.read_i16(entry));
-                let argument = self.env.read_i16(entry.offset(2));
-                let bones = self
-                    .bones()
-                    .expect("a bone callback node needs the draw's bone matrices");
-                self.push_bone_matrix(bones, bone);
-                self.env.run_render_callback(
-                    hook,
-                    self.stack,
-                    StackMatrix::Top,
-                    &mut value,
-                    argument,
-                );
-                self.stack.pop();
-            }
+        let mut value = i32::from(self.env.read_i16(node.offset(bone_callbacks::VALUE)));
+        let Some(hook) = self.view.render_callback else {
+            return;
+        };
+        let count = i32::from(self.env.read_i16(node.offset(bone_callbacks::COUNT)));
+        for i in 0..count {
+            let entry = node.offset(bone_callbacks::ENTRIES + bone_callbacks::ENTRY_SIZE * i);
+            let bone = i32::from(self.env.read_i16(entry.offset(bone_callbacks::ENTRY_BONE)));
+            let argument = self
+                .env
+                .read_i16(entry.offset(bone_callbacks::ENTRY_ARGUMENT));
+            let bones = self
+                .bones()
+                .expect("a bone callback node needs the draw's bone matrices");
+            self.push_bone_matrix(bones, bone);
+            self.env
+                .run_render_callback(hook, self.stack, StackMatrix::Top, &mut value, argument);
+            self.stack.pop();
         }
     }
 
@@ -1037,51 +1242,22 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// the halfword at +8.
     #[doc(alias = "func_800DE1C4")]
     pub fn matrix_callbacks(&mut self, node: ModelAddress) {
-        let mut value = i32::from(self.env.read_i16(node.offset(8)));
-        let top_argument = self.env.read_i16(node.offset(0xA));
-        let previous_argument = self.env.read_i16(node.offset(0xC));
-        let flags = self.env.read_i16(node.offset(0xE));
-        if flags != 0 {
-            let mut value_copy = value;
-            if flags & 1 != 0 {
-                if top_argument != 0 {
-                    self.env.transform_vertex_normals(
-                        self.stack,
-                        StackMatrix::Top,
-                        &mut value_copy,
-                        top_argument,
-                    );
-                }
-                if previous_argument != 0 {
-                    self.env.transform_vertex_normals(
-                        self.stack,
-                        StackMatrix::Previous,
-                        &mut value_copy,
-                        previous_argument,
-                    );
-                }
-            }
-        }
-        if let Some(hook) = self.view.render_callback {
-            if top_argument != 0 {
-                self.env.run_render_callback(
-                    hook,
-                    self.stack,
-                    StackMatrix::Top,
-                    &mut value,
-                    top_argument,
-                );
-            }
-            if previous_argument != 0 {
-                self.env.run_render_callback(
-                    hook,
-                    self.stack,
-                    StackMatrix::Previous,
-                    &mut value,
-                    previous_argument,
-                );
-            }
-        }
+        let mut value = i32::from(self.env.read_i16(node.offset(matrix_callbacks::VALUE)));
+        let top_argument = self
+            .env
+            .read_i16(node.offset(matrix_callbacks::TOP_ARGUMENT));
+        let previous_argument = self
+            .env
+            .read_i16(node.offset(matrix_callbacks::PREVIOUS_ARGUMENT));
+        let flags = self.env.read_i16(node.offset(matrix_callbacks::FLAGS));
+        let mut value_copy = value;
+        self.run_callbacks(
+            top_argument,
+            previous_argument,
+            flags & LIGHTING_PASS != 0,
+            &mut value,
+            &mut value_copy,
+        );
     }
 
     // ---- level of detail ----
@@ -1091,9 +1267,9 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// square of the maximum (the float at +8).
     fn within_distance(&self, node: ModelAddress, point: &Vec3) -> bool {
         let distance_squared = vec3::distance_squared(point, &self.view.camera_position);
-        let minimum = self.env.read_f32(node.offset(0xC));
+        let minimum = self.env.read_f32(node.offset(level_of_detail::MINIMUM));
         if minimum * minimum < distance_squared {
-            let maximum = self.env.read_f32(node.offset(8));
+            let maximum = self.env.read_f32(node.offset(level_of_detail::MAXIMUM));
             distance_squared <= maximum * maximum
         } else {
             false
@@ -1107,7 +1283,7 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// within the node's distance range of the camera.
     #[doc(alias = "func_800DD214")]
     pub fn level_of_detail_local(&mut self, node: ModelAddress) {
-        let offset = self.env.read_i32(node.offset(0x1C));
+        let offset = self.env.read_i32(node.offset(level_of_detail::CHILD));
         if offset == 0 {
             return;
         }
@@ -1115,24 +1291,20 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
         if selector.level != 0 {
             selector.seen = selector.seen.wrapping_add(1);
             if selector.level == selector.seen {
-                self.walk(Self::child(node, offset));
+                self.walk(node.offset(offset));
             }
         } else {
-            let point = self.vec3_at(node.offset(0x10));
-            let point = self.place(Placement::Local, &point);
-            if self.within_distance(node, &point) {
-                self.walk(Self::child(node, offset));
-            }
+            self.level_of_detail(node, GeometryTable::Local);
         }
     }
 
-    fn level_of_detail(&mut self, node: ModelAddress, placement: Placement) {
-        let offset = self.env.read_i32(node.offset(0x1C));
+    fn level_of_detail(&mut self, node: ModelAddress, table: GeometryTable) {
+        let offset = self.env.read_i32(node.offset(level_of_detail::CHILD));
         if offset != 0 {
-            let point = self.vec3_at(node.offset(0x10));
-            let point = self.place(placement, &point);
+            let point = self.vec3_at(node.offset(level_of_detail::POINT));
+            let point = self.place(table, &point);
             if self.within_distance(node, &point) {
-                self.walk(Self::child(node, offset));
+                self.walk(node.offset(offset));
             }
         }
     }
@@ -1140,25 +1312,21 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// A level-of-detail node with its point scaled (no level selector).
     #[doc(alias = "func_800DD2E8")]
     pub fn level_of_detail_scaled(&mut self, node: ModelAddress) {
-        self.level_of_detail(node, Placement::Scaled);
+        self.level_of_detail(node, GeometryTable::Scaled);
     }
 
     /// A level-of-detail node with its point scaled and moved (no level
     /// selector).
     #[doc(alias = "func_800DD37C")]
     pub fn level_of_detail_scaled_and_moved(&mut self, node: ModelAddress) {
-        self.level_of_detail(node, Placement::ScaledAndMoved);
+        self.level_of_detail(node, GeometryTable::ScaledAndMoved);
     }
 
     // ---- model points ----
 
-    fn store_point(&mut self, node: ModelAddress, point: &Vec3) {
-        let buffer = self
-            .settings
-            .point_buffer
-            .expect("a point node runs only while the draw has a point buffer");
-        let index = i32::from(self.env.read_i16(node.offset(8)));
-        self.env.store_model_point(buffer, index, point);
+    fn store_point(&mut self, buffer: ModelPointsHandle, node: ModelAddress, placed: &Vec3) {
+        let index = i32::from(self.env.read_i16(node.offset(point::INDEX)));
+        self.env.store_model_point(buffer, index, placed);
     }
 
     /// A point node in the model's coordinates: stores the point at +0xC,
@@ -1167,39 +1335,34 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// draw's point buffer. Does nothing if the draw has no point buffer.
     #[doc(alias = "func_800DD410")]
     pub fn store_point_local(&mut self, node: ModelAddress) {
-        if self.settings.point_buffer.is_some() {
-            let source = self.vec3_at(node.offset(0xC));
-            let point = if let Some(bones) = self.bones() {
-                let bone = i32::from(self.env.read_i16(node.offset(0xA)));
-                self.push_bone_matrix(bones, bone);
-                let point = self.place(Placement::Local, &source);
-                self.stack.pop();
-                point
-            } else {
-                self.place(Placement::Local, &source)
-            };
-            self.store_point(node, &point);
-        }
+        let Some(buffer) = self.settings.point_buffer else {
+            return;
+        };
+        let source = self.vec3_at(node.offset(point::POINT));
+        let bone = i32::from(self.env.read_i16(node.offset(point::BONE)));
+        let placed = self.place_on_bone(bone, &source);
+        self.store_point(buffer, node, &placed);
     }
 
     /// A point node with its point scaled.
     #[doc(alias = "func_800DD4AC")]
     pub fn store_point_scaled(&mut self, node: ModelAddress) {
-        if self.settings.point_buffer.is_some() {
-            let source = self.vec3_at(node.offset(0xC));
-            let point = self.place(Placement::Scaled, &source);
-            self.store_point(node, &point);
-        }
+        self.store_placed_point(node, GeometryTable::Scaled);
     }
 
     /// A point node with its point scaled and moved.
     #[doc(alias = "func_800DD504")]
     pub fn store_point_scaled_and_moved(&mut self, node: ModelAddress) {
-        if self.settings.point_buffer.is_some() {
-            let source = self.vec3_at(node.offset(0xC));
-            let point = self.place(Placement::ScaledAndMoved, &source);
-            self.store_point(node, &point);
-        }
+        self.store_placed_point(node, GeometryTable::ScaledAndMoved);
+    }
+
+    fn store_placed_point(&mut self, node: ModelAddress, table: GeometryTable) {
+        let Some(buffer) = self.settings.point_buffer else {
+            return;
+        };
+        let source = self.vec3_at(node.offset(point::POINT));
+        let placed = self.place(table, &source);
+        self.store_point(buffer, node, &placed);
     }
 
     // ---- selection ----
@@ -1216,23 +1379,24 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// If the selector index is outside the 60 selectors.
     #[doc(alias = "func_800DD56C")]
     pub fn select_children(&mut self, node: ModelAddress) {
-        let selector_index = i32::from(self.env.read_i16(node.offset(0xA)));
+        let selector_index = i32::from(self.env.read_i16(node.offset(select::SELECTOR)));
         let selector = self.settings.part_selector(selector_index);
         if selector_index == 0 || selector == 0 {
             return;
         }
-        let count = i32::from(self.env.read_i16(node.offset(8)));
+        let count = i32::from(self.env.read_i16(node.offset(select::COUNT)));
+        let child = |i: i32| node.offset(select::CHILDREN + 4 * i);
         if selector > 0 {
             if selector <= count {
-                let offset = self.env.read_i32(node.offset(0xC + 4 * (selector - 1)));
-                self.walk(Self::child(node, offset));
+                let offset = self.env.read_i32(child(selector - 1));
+                self.walk(node.offset(offset));
             }
         } else {
             let mut mask = selector.wrapping_neg();
             for i in 0..count {
                 if mask & 1 != 0 {
-                    let offset = self.env.read_i32(node.offset(0xC + 4 * i));
-                    self.walk(Self::child(node, offset));
+                    let offset = self.env.read_i32(child(i));
+                    self.walk(node.offset(offset));
                 }
                 mask >>= 1;
             }
@@ -1241,58 +1405,52 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
 
     // ---- culling ----
 
+    /// Runs the child of a box node if the box of its two corners, placed as
+    /// the table says, may be visible.
+    fn box_cull(&mut self, node: ModelAddress, table: GeometryTable) {
+        let offset = i32::from(self.env.read_i16(node.offset(box_cull::CHILD)));
+        if offset != 0 {
+            let min = self.place(table, &self.halfword_vec3_at(node.offset(box_cull::MIN)));
+            let max = self.place(table, &self.halfword_vec3_at(node.offset(box_cull::MAX)));
+            if self.env.box_is_visible(&min, &max) {
+                self.walk(node.offset(offset));
+            }
+        }
+    }
+
     /// A box node with its corners scaled (the model's and the scaled
     /// tables): runs the child (the halfword offset at +0x14, 0 for none) if
     /// the box of the two corners of halfwords (from +8 and from +0xE) may be
     /// visible.
     #[doc(alias = "func_800DDC28")]
     pub fn box_cull_scaled(&mut self, node: ModelAddress) {
-        let offset = i32::from(self.env.read_i16(node.offset(0x14)));
-        if offset != 0 {
-            let scale = self.settings.context.scale;
-            let mut min = Vec3::ZERO;
-            let mut max = Vec3::ZERO;
-            let components = |v: &mut Vec3, corner: ShortVec3| {
-                v.x = f32::from(corner.x) * scale;
-                v.y = f32::from(corner.y) * scale;
-                v.z = f32::from(corner.z) * scale;
-            };
-            components(&mut min, self.short_vec3_at(node.offset(8)));
-            components(&mut max, self.short_vec3_at(node.offset(0xE)));
-            if self.env.box_is_visible(&min, &max) {
-                self.walk(Self::child(node, offset));
-            }
-        }
+        self.box_cull(node, GeometryTable::Scaled);
     }
 
     /// A box node with its corners scaled and moved.
     #[doc(alias = "func_800DDD14")]
     pub fn box_cull_scaled_and_moved(&mut self, node: ModelAddress) {
-        let offset = i32::from(self.env.read_i16(node.offset(0x14)));
-        if offset != 0 {
-            let mut min = Vec3::ZERO;
-            let mut max = Vec3::ZERO;
-            vec3::short_to_float(&mut min, &self.short_vec3_at(node.offset(8)));
-            vec3::short_to_float(&mut max, &self.short_vec3_at(node.offset(0xE)));
-            vec3::scale_assign(&mut min, self.settings.context.scale);
-            vec3::scale_assign(&mut max, self.settings.context.scale);
-            vec3::add_assign(&mut min, &self.settings.context.position);
-            vec3::add_assign(&mut max, &self.settings.context.position);
-            if self.env.box_is_visible(&min, &max) {
-                self.walk(Self::child(node, offset));
-            }
-        }
+        self.box_cull(node, GeometryTable::ScaledAndMoved);
+    }
+
+    /// The radius of a sphere node, scaled.
+    fn sphere_radius(&self, node: ModelAddress) -> f32 {
+        f32::from(self.env.read_i16(node.offset(sphere::RADIUS))) * self.settings.context.scale
     }
 
     /// Runs the child of a sphere node (the halfword offset at +0x10, 0 for
     /// none) if the sphere may be visible: the visibility is asked first.
     fn sphere_child(&mut self, node: ModelAddress, center: &Vec3, radius: f32) {
         if self.env.sphere_is_visible(center, radius) {
-            let offset = i32::from(self.env.read_i16(node.offset(0x10)));
-            if offset != 0 {
-                self.walk(Self::child(node, offset));
-            }
+            self.walk_halfword_child(node, sphere::CHILD);
         }
+    }
+
+    /// A sphere node with its center placed as the table says.
+    fn sphere_cull(&mut self, node: ModelAddress, table: GeometryTable) {
+        let center = self.place(table, &self.halfword_vec3_at(node.offset(sphere::CENTER)));
+        let radius = self.sphere_radius(node);
+        self.sphere_child(node, &center, radius);
     }
 
     /// A sphere node in the model's coordinates (the center a halfword vector
@@ -1301,24 +1459,13 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// the bone's matrix (if the draw has bone matrices) and the stack's top.
     #[doc(alias = "func_800DDDC4")]
     pub fn sphere_cull_local(&mut self, node: ModelAddress) {
-        let bone = i32::from(self.env.read_i16(node.offset(0x12)));
-        let scale = self.settings.context.scale;
-        let mut center = Vec3::ZERO;
-        vec3::short_to_float(&mut center, &self.short_vec3_at(node.offset(8)));
+        let bone = i32::from(self.env.read_i16(node.offset(sphere::BONE)));
         if bone == -1 {
-            vec3::scale_assign(&mut center, scale);
-            let radius = f32::from(self.env.read_i16(node.offset(0xE))) * scale;
-            self.sphere_child(node, &center, radius);
+            self.sphere_cull(node, GeometryTable::Scaled);
         } else {
-            let radius = f32::from(self.env.read_i16(node.offset(0xE))) * scale;
-            let source = center;
-            if let Some(bones) = self.bones() {
-                self.push_bone_matrix(bones, bone);
-                self.stack.transform_point(&mut center, &source);
-                self.stack.pop();
-            } else {
-                self.stack.transform_point(&mut center, &source);
-            }
+            let radius = self.sphere_radius(node);
+            let source = self.halfword_vec3_at(node.offset(sphere::CENTER));
+            let center = self.place_on_bone(bone, &source);
             self.sphere_child(node, &center, radius);
         }
     }
@@ -1326,24 +1473,13 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// A sphere node with its center scaled.
     #[doc(alias = "func_800DDF14")]
     pub fn sphere_cull_scaled(&mut self, node: ModelAddress) {
-        let scale = self.settings.context.scale;
-        let mut center = Vec3::ZERO;
-        vec3::short_to_float(&mut center, &self.short_vec3_at(node.offset(8)));
-        vec3::scale_assign(&mut center, scale);
-        let radius = f32::from(self.env.read_i16(node.offset(0xE))) * scale;
-        self.sphere_child(node, &center, radius);
+        self.sphere_cull(node, GeometryTable::Scaled);
     }
 
     /// A sphere node with its center scaled and moved.
     #[doc(alias = "func_800DDFA0")]
     pub fn sphere_cull_scaled_and_moved(&mut self, node: ModelAddress) {
-        let scale = self.settings.context.scale;
-        let mut center = Vec3::ZERO;
-        vec3::short_to_float(&mut center, &self.short_vec3_at(node.offset(8)));
-        vec3::scale_assign(&mut center, scale);
-        vec3::add_assign(&mut center, &self.settings.context.position);
-        let radius = f32::from(self.env.read_i16(node.offset(0xE))) * scale;
-        self.sphere_child(node, &center, radius);
+        self.sphere_cull(node, GeometryTable::ScaledAndMoved);
     }
 
     // ---- zones ----
@@ -1355,20 +1491,24 @@ impl<E: GeometryEnvironment, P: MatrixPool> NodeWalker<'_, E, P> {
     /// 0) is marked active first.
     #[doc(alias = "func_800DE03C")]
     pub fn zone_node(&mut self, node: ModelAddress) {
-        let count = self.env.read_u8(node.offset(0xA));
-        let inside =
-            self.env
-                .any_zone_inside(self.settings.context.zone_block, node.offset(0xD), count);
-        let flags = self.env.read_u8(node.offset(0xB));
-        if (!inside && flags & 1 != 0) || (inside && flags & 2 != 0) {
+        let count = self.env.read_u8(node.offset(zone::COUNT));
+        let inside = self.env.any_zone_inside(
+            self.settings.context.zone_block,
+            node.offset(zone::ZONES),
+            count,
+        );
+        let flags = self.env.read_u8(node.offset(zone::FLAGS));
+        if (!inside && flags & zone::WHEN_OUTSIDE != 0)
+            || (inside && flags & zone::WHEN_INSIDE != 0)
+        {
             if let Some(state) = self.settings.zone_state {
-                let zone = self.env.read_u8(node.offset(0xC));
-                if zone != 0 {
-                    self.env.mark_zone_active(state.get(), zone);
+                let marked = self.env.read_u8(node.offset(zone::MARK));
+                if marked != 0 {
+                    self.env.mark_zone_active(state.get(), marked);
                 }
             }
-            let offset = i32::from(self.env.read_i16(node.offset(8)));
-            self.walk(Self::child(node, offset));
+            let offset = i32::from(self.env.read_i16(node.offset(zone::CHILD)));
+            self.walk(node.offset(offset));
         }
     }
 }
