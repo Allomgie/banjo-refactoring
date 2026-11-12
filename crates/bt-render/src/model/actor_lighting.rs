@@ -63,7 +63,7 @@
 
 use bt_assets::model::{Model, Section};
 
-use super::settings::{DrawSettings, ModelAddress};
+use super::settings::{DrawSettings, LightingCallbacks, ModelAddress};
 
 /// The number of lights the collector of the actors holds.
 pub const ACTOR_LIGHT_COUNT: i32 = 6;
@@ -131,8 +131,9 @@ pub trait ActorLightingEnvironment {
     ) -> i32;
     /// The radius of the first light of the collector (the original's
     /// `func_800B37A4`, which returns the lights' range, of which the
-    /// first light's `radius` is read).
-    fn first_light(&mut self, collector: LightCollector) -> FirstLight;
+    /// first light's radius is read; the caller reads it only when point
+    /// lights were found).
+    fn first_light_radius(&mut self, collector: LightCollector) -> f32;
     /// The ambient light and the light made of it for an actor with room
     /// for another light (the original's `func_800C8960`).
     fn ambient_light(&mut self) -> ([i32; 3], [i32; 3]);
@@ -145,15 +146,6 @@ pub trait ActorLightingEnvironment {
         ambient: &[i32; 3],
         radius: f32,
     );
-}
-
-/// What `func_800B37A4` hands over: the place of the first light, whose
-/// radius is read only if a point light was found, and the range's other
-/// end (which nothing reads).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FirstLight {
-    /// The first light's radius; read only when point lights were found.
-    pub radius: f32,
 }
 
 /// Each channel of `color` times the channel of `scale`, shifted right by 8:
@@ -225,12 +217,12 @@ impl ActorLighting {
         self.set_floor_ambient(environment, collector, &color);
         let (centre, radius) = environment.model_centre_and_radius(actor);
         let light_count = environment.gather_point_lights(collector, &centre, radius);
-        let first = environment.first_light(collector);
+        let first_radius = environment.first_light_radius(collector);
         if light_count < i32::from(actor.count) && actor.special {
             let (mut ambient, light_colour) = environment.ambient_light();
             scale_color(&mut ambient, &color);
             let radius = if light_count != 0 {
-                first.radius
+                first_radius
             } else {
                 AMBIENT_LIGHT_RADIUS
             };
@@ -253,17 +245,23 @@ impl ActorLighting {
         environment: &mut impl ActorLightingEnvironment,
     ) {
         let alpha = i32::from(actor.color[3]);
-        if actor.count != 0 {
-            if i32::from(actor.mode) >> 15 != 0 {
-                settings.set_render_callbacks(3, i32::from(actor.count), 0, alpha);
-                settings.set_packed_vertices(environment.packed_vertices(actor.id));
-                return;
+        if actor.count == 0 {
+            if actor.active {
+                settings.set_env_color(
+                    u32::from(actor.color[0]),
+                    u32::from(actor.color[1]),
+                    u32::from(actor.color[2]),
+                    alpha,
+                );
             }
-            if actor.flat {
-                settings.set_render_callbacks(2, i32::from(actor.count), 0, alpha);
-                settings.set_packed_vertices(environment.packed_vertices(actor.id));
-                return;
-            }
+            return;
+        }
+        let count = i32::from(actor.count);
+        if actor.mode < 0 {
+            settings.set_lighting_callbacks(LightingCallbacks::NegativeMode, count, 0, alpha);
+        } else if actor.flat {
+            settings.set_lighting_callbacks(LightingCallbacks::Flat, count, 0, alpha);
+        } else {
             let lights = self.gather_lights(actor, environment);
             if model.section_offset(Section::VertexNormals).is_none() {
                 actor.count = 0;
@@ -272,25 +270,21 @@ impl ActorLighting {
             }
             match lights {
                 Some(collector) => {
-                    settings.set_render_callbacks(1, 0, collector.0 as i32, alpha);
+                    // The collector's handle is the callbacks' second argument.
+                    settings.set_lighting_callbacks(
+                        LightingCallbacks::Lit,
+                        0,
+                        collector.0 as i32,
+                        alpha,
+                    );
                 }
                 None => {
-                    let count = i32::from(actor.count);
                     let count = if actor.negative { -count } else { count };
-                    settings.set_render_callbacks(1, count, 0, alpha);
+                    settings.set_lighting_callbacks(LightingCallbacks::Lit, count, 0, alpha);
                 }
             }
-            settings.set_packed_vertices(environment.packed_vertices(actor.id));
-            return;
         }
-        if actor.active {
-            settings.set_env_color(
-                u32::from(actor.color[0]),
-                u32::from(actor.color[1]),
-                u32::from(actor.color[2]),
-                alpha,
-            );
-        }
+        settings.set_packed_vertices(environment.packed_vertices(actor.id));
     }
 }
 

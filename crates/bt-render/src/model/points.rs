@@ -80,17 +80,13 @@ impl ModelPoints {
     /// clearing of the original).
     #[doc(alias = "func_800DBFF8")]
     pub fn new() -> ModelPoints {
-        let mut buffer = ModelPoints::default();
-        buffer.clear();
-        buffer
+        ModelPoints::default()
     }
 
     /// Sets every point to the origin.
     #[doc(alias = "func_800DBEB0")]
     pub fn clear(&mut self) {
-        for point in &mut self.points {
-            vec3::clear(point);
-        }
+        self.points = [Vec3::ZERO; MODEL_POINT_COUNT];
     }
 
     /// Stores `point` at `index`.
@@ -100,17 +96,17 @@ impl ModelPoints {
     /// If `index` is not a place of the buffer.
     #[doc(alias = "func_800DC028")]
     pub fn set(&mut self, index: i32, point: &Vec3) {
-        vec3::copy(&mut self.points[ModelPoints::place(index)], point);
+        self.points[ModelPoints::place(index)] = *point;
     }
 
-    /// Copies the point at `index` into `out`.
+    /// The point at `index` (the original copies it to its out-parameter).
     ///
     /// # Panics
     ///
     /// If `index` is not a place of the buffer.
     #[doc(alias = "func_800DBEFC")]
-    pub fn get(&self, index: i32, out: &mut Vec3) {
-        vec3::copy(out, &self.points[ModelPoints::place(index)]);
+    pub fn get(&self, index: i32) -> Vec3 {
+        self.points[ModelPoints::place(index)]
     }
 
     /// Converts the point at `index` to integers (truncated towards zero)
@@ -130,7 +126,7 @@ impl ModelPoints {
     }
 
     /// The direction from the point at `from` to the point at `to`: their
-    /// difference, normalised, into `out`.
+    /// difference, normalised (left as it is when it is zero).
     ///
     /// # Panics
     ///
@@ -138,13 +134,15 @@ impl ModelPoints {
     ///
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_800DBF74")]
-    pub fn direction(&self, from: i32, to: i32, out: &mut Vec3) {
+    pub fn direction(&self, from: i32, to: i32) -> Vec3 {
         let (from, to) = (
             self.points[ModelPoints::place(from)],
             self.points[ModelPoints::place(to)],
         );
-        vec3::subtract(out, &to, &from);
-        vec3::normalize(out);
+        let mut direction = Vec3::ZERO;
+        vec3::subtract(&mut direction, &to, &from);
+        vec3::normalize(&mut direction);
+        direction
     }
 
     /// Frees the buffer (drops it).
@@ -162,9 +160,7 @@ mod tests {
     fn a_new_buffer_holds_the_origin_everywhere() {
         let buffer = ModelPoints::new();
         for index in 0..MODEL_POINT_COUNT as i32 {
-            let mut out = Vec3::new(1.0, 2.0, 3.0);
-            buffer.get(index, &mut out);
-            assert_eq!(out, Vec3::ZERO);
+            assert_eq!(buffer.get(index), Vec3::ZERO);
         }
     }
 
@@ -172,14 +168,10 @@ mod tests {
     fn a_stored_point_is_read_back_by_its_index_only() {
         let mut buffer = ModelPoints::new();
         buffer.set(22, &Vec3::new(1.0, -2.0, 3.5));
-        let mut out = Vec3::ZERO;
-        buffer.get(22, &mut out);
-        assert_eq!(out, Vec3::new(1.0, -2.0, 3.5));
-        buffer.get(21, &mut out);
-        assert_eq!(out, Vec3::ZERO);
+        assert_eq!(buffer.get(22), Vec3::new(1.0, -2.0, 3.5));
+        assert_eq!(buffer.get(21), Vec3::ZERO);
         buffer.clear();
-        buffer.get(22, &mut out);
-        assert_eq!(out, Vec3::ZERO);
+        assert_eq!(buffer.get(22), Vec3::ZERO);
     }
 
     #[test]
@@ -196,11 +188,8 @@ mod tests {
         let mut buffer = ModelPoints::new();
         buffer.set(3, &Vec3::new(1.0, 0.0, 0.0));
         buffer.set(5, &Vec3::new(1.0, 0.0, 4.0));
-        let mut out = Vec3::ZERO;
-        buffer.direction(3, 5, &mut out);
-        assert_eq!(out, Vec3::new(0.0, 0.0, 1.0));
-        buffer.direction(5, 3, &mut out);
-        assert_eq!(out, Vec3::new(0.0, 0.0, -1.0));
+        assert_eq!(buffer.direction(3, 5), Vec3::new(0.0, 0.0, 1.0));
+        assert_eq!(buffer.direction(5, 3), Vec3::new(0.0, 0.0, -1.0));
     }
 
     #[test]
@@ -212,7 +201,6 @@ mod tests {
     #[test]
     #[should_panic(expected = "outside the buffer")]
     fn a_negative_index_panics() {
-        let mut out = Vec3::ZERO;
-        ModelPoints::new().get(-1, &mut out);
+        ModelPoints::new().get(-1);
     }
 }

@@ -114,11 +114,10 @@ impl AnimTextures {
     }
 
     fn slot_mut(&mut self, index: u8) -> &mut AnimTextureSlot {
-        let pool = self
-            .pool
+        self.pool
             .as_mut()
-            .expect("the original reads the slots of a pool that does not exist");
-        &mut pool.slots[usize::from(index)].value
+            .expect("the original reads the slots of a pool that does not exist")
+            .at_mut(i32::from(index))
     }
 
     /// The place of an entry number in a slot.
@@ -176,10 +175,12 @@ impl AnimTextures {
             .pool
             .get_or_insert_with(|| FreeListPool::new(ANIM_POOL_INITIAL_SLOTS));
         let (index, anim) = pool.take_slot();
-        for i in 0..ANIM_ENTRY_COUNT {
-            anim.entries[i].stride = 0;
-            anim.frames[i] = 0.0;
+        for (entry, frame) in anim.entries.iter_mut().zip(&mut anim.frames) {
+            entry.stride = 0;
+            *frame = 0.0;
         }
+        // The original returns the slot number as a byte: a pool grown past
+        // 255 slots wraps it.
         index as u8
     }
 
@@ -234,13 +235,12 @@ impl AnimTextures {
             if !pool.is_element_alive(i) {
                 continue;
             }
-            let anim = &mut pool.slots[i as usize].value;
-            for j in 0..ANIM_ENTRY_COUNT {
-                let entry = anim.entries[j];
+            let anim = pool.at_mut(i);
+            for (entry, frame) in anim.entries.iter().zip(&mut anim.frames) {
                 if entry.stride != 0 {
-                    anim.frames[j] += entry.speed * delta;
-                    if truncate_to_i32(anim.frames[j]) >= i32::from(entry.frame_count) {
-                        anim.frames[j] -= f32::from(entry.frame_count);
+                    *frame += entry.speed * delta;
+                    if truncate_to_i32(*frame) >= i32::from(entry.frame_count) {
+                        *frame -= f32::from(entry.frame_count);
                     }
                 }
             }

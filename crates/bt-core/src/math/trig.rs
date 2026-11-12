@@ -115,7 +115,7 @@
 use std::fmt;
 use std::sync::OnceLock;
 
-use crate::math::float::truncate_to_i32;
+use crate::math::float::{round_to_i32, truncate_to_i32};
 
 /// 1 / (2π): the turns per radian. The bit pattern is that of the
 /// nearest `f32`.
@@ -521,12 +521,6 @@ impl fmt::Debug for ArcsineIndex {
 }
 
 static ARCSINE_INDEX: OnceLock<ArcsineIndex> = OnceLock::new();
-
-/// Rounds to the nearest integer, ties to even, like `round.w.s`; panics
-/// where the console stops the game (outside the `i32` range, NaN, infinity).
-fn round_to_i32(value: f32) -> i32 {
-    truncate_to_i32(value.round_ties_even())
-}
 
 /// The part of an angle that the table lookup uses: the remainder after
 /// whole periods, as a fraction of a period, scaled by 2^23 and rounded.

@@ -30,7 +30,7 @@
 //!   the camera's function replaces it with the camera's y axis, and the
 //!   caller's vector stays as it was.
 
-use bt_core::math::vec3::{self, Vec3};
+use bt_core::math::vec3::Vec3;
 
 use crate::camera::look_at::{LookAtLights, look_at_reflect};
 use crate::gfx::matrix::FixedPointMatrix;
@@ -54,8 +54,7 @@ pub fn reflection_look_at(
     let mut matrix = Mat4::default();
     // The original takes the nine components as arguments and packs them
     // into vectors (`func_800EFA4C`); the up vector is a local one.
-    let mut up_copy = Vec3::ZERO;
-    vec3::set(&mut up_copy, up.x, up.y, up.z);
+    let mut up_copy = *up;
     *lights = look_at_reflect(&mut matrix, eye, at, &mut up_copy);
     FixedPointMatrix::from_floats(&matrix)
 }

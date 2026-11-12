@@ -41,7 +41,7 @@
 //!   normals instead of colours is not tinted by the game; the functions do
 //!   not check.
 
-use bt_assets::model::VertexList;
+use bt_assets::model::{N64Vertex, VertexList};
 use bt_core::math::color::IntRgb;
 
 /// The mask of the flags word that `func_800B25D8` takes as the palette index.
@@ -56,6 +56,30 @@ pub trait VertexTintEnvironment {
     /// The original's `_dbpalette_entrypoint_0`: the colour of entry
     /// `index` of the palette `palette_id`.
     fn palette_color(&mut self, palette_id: i32, index: u16) -> IntRgb;
+}
+
+/// The destination's vertices with the source's at the same places.
+///
+/// # Panics
+///
+/// If the source list has fewer vertices than the destination.
+fn with_sources<'a>(
+    dst: &'a mut VertexList,
+    src: &'a VertexList,
+) -> impl Iterator<Item = (&'a mut N64Vertex, &'a N64Vertex)> {
+    let (dst, src) = (dst.vertices_mut(), src.vertices());
+    assert!(
+        src.len() >= dst.len(),
+        "the source has {} vertices, the destination {}",
+        src.len(),
+        dst.len()
+    );
+    dst.iter_mut().zip(src)
+}
+
+/// Writes the list's vertices back through the cache.
+fn write_back(list: &VertexList, env: &mut impl VertexTintEnvironment) {
+    env.write_back_vertices(list.vertices().len() * N64Vertex::SIZE);
 }
 
 /// `(source * tint) >> 8` as a byte.
@@ -81,13 +105,12 @@ pub fn tint_vertex_colors(
         return;
     }
     let tint = [tint.r, tint.g, tint.b];
-    for (index, vertex) in dst.vertices_mut().iter_mut().enumerate() {
-        let source = &src.vertices()[index];
-        for (c, out) in vertex.color.iter_mut().take(3).enumerate() {
-            *out = tinted(source.color[c], tint[c]);
+    for (vertex, source) in with_sources(dst, src) {
+        for ((out, &channel), tint) in vertex.color.iter_mut().zip(&source.color).zip(tint) {
+            *out = tinted(channel, tint);
         }
     }
-    env.write_back_vertices(dst.vertices().len() * 16);
+    write_back(dst, env);
 }
 
 /// Sets the colours of every vertex of the list to `rgb` (each channel keeps
@@ -103,7 +126,7 @@ pub fn set_vertex_colors(
         vertex.color[1] = rgb.g as u8;
         vertex.color[2] = rgb.b as u8;
     }
-    env.write_back_vertices(list.vertices().len() * 16);
+    write_back(list, env);
 }
 
 /// Sets the colours of the destination list to the source list's colours times
@@ -121,15 +144,18 @@ pub fn recolor_from_palette(
     palette_id: i32,
     env: &mut impl VertexTintEnvironment,
 ) {
-    for (index, vertex) in dst.vertices_mut().iter_mut().enumerate() {
-        let source = &src.vertices()[index];
+    for (vertex, source) in with_sources(dst, src) {
         let rgb = env.palette_color(palette_id, source.flags & PALETTE_INDEX_MASK);
-        let rgb = [rgb.r, rgb.g, rgb.b];
-        for (c, out) in vertex.color.iter_mut().take(3).enumerate() {
-            *out = tinted(source.color[c], rgb[c]);
+        for ((out, &channel), tint) in vertex
+            .color
+            .iter_mut()
+            .zip(&source.color)
+            .zip([rgb.r, rgb.g, rgb.b])
+        {
+            *out = tinted(channel, tint);
         }
     }
-    env.write_back_vertices(dst.vertices().len() * 16);
+    write_back(dst, env);
 }
 
 #[cfg(test)]

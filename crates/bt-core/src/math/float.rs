@@ -60,6 +60,27 @@ pub fn truncate_to_i32(value: f32) -> i32 {
     value as i32
 }
 
+/// Rounds like `round.w.s` on the console (and `cvt.w.s` in the default
+/// rounding mode): to the nearest integer, ties to even.
+///
+/// # Panics
+///
+/// Where [`truncate_to_i32`] panics, tested on the value before the
+/// rounding: for NaN, infinity, a subnormal value and a value outside the
+/// `i32` range. The console stops the game there (the exception is raised
+/// for the operand). The panic names the caller's line.
+#[track_caller]
+#[must_use]
+pub fn round_to_i32(value: f32) -> i32 {
+    if !converts_to_i32(value) {
+        float_trap(format_args!(
+            "float-to-int conversion of {value:e} is out of range"
+        ));
+    }
+    // lint: allow(float_to_int) the value is checked above and integral after rounding
+    value.round_ties_even() as i32
+}
+
 /// Whether `value` converts to an `i32` without a floating-point exception:
 /// zero or a normal value in the `i32` range, before rounding.
 pub fn converts_to_i32(value: f32) -> bool {

@@ -40,9 +40,6 @@
 
 use bt_core::math::color::IntRgba;
 
-/// The mask of one channel of an entry.
-const CHANNEL_MASK: u32 = 0xFF;
-
 /// The channels of the palette entry `index`.
 ///
 /// # Panics
@@ -50,13 +47,8 @@ const CHANNEL_MASK: u32 = 0xFF;
 /// If `index` is not an entry of `palette`.
 #[doc(alias = "dbpalette_entrypoint_0")]
 pub fn unpack_entry(palette: &[u32], index: usize) -> IntRgba {
-    let entry = palette[index];
-    IntRgba::new(
-        (entry & CHANNEL_MASK) as i32,
-        ((entry >> 8) & CHANNEL_MASK) as i32,
-        ((entry >> 16) & CHANNEL_MASK) as i32,
-        ((entry >> 24) & CHANNEL_MASK) as i32,
-    )
+    let [r, g, b, a] = palette[index].to_le_bytes().map(i32::from);
+    IntRgba::new(r, g, b, a)
 }
 
 /// Stores the four channels as the palette entry `index`: the red channel as
@@ -68,12 +60,10 @@ pub fn unpack_entry(palette: &[u32], index: usize) -> IntRgba {
 /// If `index` is not an entry of `palette`.
 #[doc(alias = "dbpalette_entrypoint_1")]
 pub fn pack_entry(palette: &mut [u32], index: usize, channels: &IntRgba) {
-    let entry = &mut palette[index];
-    *entry = 0;
-    *entry = channels.r as u32;
-    *entry |= (channels.g as u32) << 8;
-    *entry |= (channels.b as u32) << 16;
-    *entry |= (channels.a as u32) << 24;
+    palette[index] = channels.r as u32
+        | (channels.g as u32) << 8
+        | (channels.b as u32) << 16
+        | (channels.a as u32) << 24;
 }
 
 #[cfg(test)]

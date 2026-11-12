@@ -67,8 +67,10 @@ pub struct ShiftRecord {
     pub axis_u: Vec2,
     /// The second axis of the plane (at `+8`).
     pub axis_v: Vec2,
-    /// The scale of the first and of the second coordinate (at `+0x10` and `+0x14`).
-    pub scale: [f32; 2],
+    /// The scale of the first coordinate (at `+0x10`).
+    pub scale_u: f32,
+    /// The scale of the second coordinate (at `+0x14`).
+    pub scale_v: f32,
     /// The index of the first vertex of the model's list the record covers.
     pub first_vertex: i16,
     /// The origin of each vertex on the plane, in the order of the vertices.
@@ -107,7 +109,8 @@ impl ShiftSection {
             records.push(ShiftRecord {
                 axis_u: vector(at)?,
                 axis_v: vector(at + 8)?,
-                scale: [bytes.f32(at + 0x10)?, bytes.f32(at + 0x14)?],
+                scale_u: bytes.f32(at + 0x10)?,
+                scale_v: bytes.f32(at + 0x14)?,
                 first_vertex: bytes.i16(at + 0x18)?,
                 entries,
             });
@@ -141,19 +144,22 @@ impl ShiftSection {
     /// cannot be converted (see the module documentation).
     #[doc(alias = "dbshift_entrypoint_1")]
     pub fn project_record(&self, record_index: i32, vertices: &mut VertexList, point: &Vec2) {
-        if record_index < 0 || record_index >= self.record_count {
+        // The records are as many as a positive count says.
+        let Some(record) = usize::try_from(record_index)
+            .ok()
+            .and_then(|index| self.records.get(index))
+        else {
             return;
-        }
-        let record = &self.records[record_index as usize];
+        };
         let first = i32::from(record.first_vertex);
         for (i, entry) in record.entries.iter().enumerate() {
             let st = project_onto_axes(entry, &record.axis_u, point, &record.axis_v);
             let index = usize::try_from(first + i as i32).expect("a vertex of the list");
             let vertex = &mut vertices.vertices_mut()[index];
             vertex.texture[0] =
-                truncate_to_i32((-st.x * record.scale[0] - HALF_TEXEL) * FIXED_POINT_SCALE) as i16;
+                truncate_to_i32((-st.x * record.scale_u - HALF_TEXEL) * FIXED_POINT_SCALE) as i16;
             vertex.texture[1] =
-                truncate_to_i32((st.y * record.scale[1] - HALF_TEXEL) * FIXED_POINT_SCALE) as i16;
+                truncate_to_i32((st.y * record.scale_v - HALF_TEXEL) * FIXED_POINT_SCALE) as i16;
         }
     }
 }

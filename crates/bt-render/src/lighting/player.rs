@@ -72,7 +72,7 @@ use bt_core::math::vec3::{IntVec3, Vec3, add_assign, dot, length, set, subtract}
 
 use super::light_list::LightList;
 use super::light_set::{DIRECTIONAL_LIGHT_DISTANCE, LightSet};
-use crate::model::settings::DrawSettings;
+use crate::model::settings::{DrawSettings, LightingCallbacks};
 
 /// The bytes of the floor-tint block (`func_800A1960`).
 pub const FLOOR_TINT_SIZE: i32 = 0x10;
@@ -693,7 +693,7 @@ impl PlayerLightQuery {
             self.updated = true;
         }
         let block = self.light_set.as_ref().map_or(0, |owned| owned.handle.0);
-        settings.set_render_callbacks(1, 0, block as i32, alpha);
+        settings.set_lighting_callbacks(LightingCallbacks::Lit, 0, block as i32, alpha);
     }
 }
 

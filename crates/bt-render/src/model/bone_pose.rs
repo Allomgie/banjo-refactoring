@@ -12,10 +12,10 @@
 //! | Original | Rust |
 //! |---|---|
 //! | `func_800DFAD0` | [`BonePose::reset_to_identity`] |
-//! | `func_800DFB40` | [`BonePose::copy_rotation`] |
-//! | `func_800DFB7C` | [`BonePose::copy_bone`] |
-//! | `func_800DFBE0` | [`BonePose::copy_scale`] |
-//! | `func_800DFC20` | [`BonePose::copy_translation`] |
+//! | `func_800DFB40` | [`BonePose::rotation`] |
+//! | `func_800DFB7C` | [`BonePose::bone`] |
+//! | `func_800DFBE0` | [`BonePose::scale`] |
+//! | `func_800DFC20` | [`BonePose::translation`] |
 //! | `func_800DFC60`, `func_800DFCC0` | [`BonePose::free`] |
 //! | `func_800DFC80`, `func_800DFD10`, `func_801040D0` | [`BonePose::identity`] |
 //! | `func_800DFD64` | [`BonePose::blend`] |
@@ -79,7 +79,7 @@
 //!   The port uses a [`Quat`] (category D).
 
 use bt_core::math::quaternion::{self, Quat};
-use bt_core::math::vec3::{self, Vec3};
+use bt_core::math::vec3::Vec3;
 
 /// The number of bones of the poses the game allocates (`0x6D`).
 pub const POSE_BONE_COUNT: usize = 0x6D;
@@ -145,11 +145,9 @@ impl BonePose {
     #[doc(alias = "func_800DFD10")]
     #[doc(alias = "func_801040D0")]
     pub fn identity() -> BonePose {
-        let mut pose = BonePose {
+        BonePose {
             bones: vec![PoseBone::IDENTITY; POSE_BONE_COUNT],
-        };
-        pose.reset_to_identity();
-        pose
+        }
     }
 
     /// Frees the pose: from the heap (`func_800DFC60`) or from the handle
@@ -162,68 +160,48 @@ impl BonePose {
     /// (1, 1, 1), translation (0, 0, 0).
     #[doc(alias = "func_800DFAD0")]
     pub fn reset_to_identity(&mut self) {
-        for bone in &mut self.bones {
-            bone.rotation.x = 0.0;
-            bone.rotation.y = 0.0;
-            bone.rotation.z = 0.0;
-            bone.rotation.w = 1.0;
-            bone.scale.x = 1.0;
-            bone.scale.y = 1.0;
-            bone.scale.z = 1.0;
-            bone.translation.x = 0.0;
-            bone.translation.y = 0.0;
-            bone.translation.z = 0.0;
-        }
+        self.bones.fill(PoseBone::IDENTITY);
     }
 
-    /// Copies the rotation of a bone to `out`.
+    /// The rotation of a bone (the original copies it to its out-parameter).
     ///
     /// # Panics
     ///
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFB40")]
-    pub fn copy_rotation(&self, index: usize, out: &mut Quat) {
-        quaternion::copy(out, &self.bones[index].rotation);
+    pub fn rotation(&self, index: usize) -> Quat {
+        self.bones[index].rotation
     }
 
-    /// Copies the rotation, the scale and the translation of a bone to the
-    /// three outputs, in that order.
+    /// A bone: its rotation, scale and translation (the original copies the
+    /// three to its three out-parameters, in that order).
     ///
     /// # Panics
     ///
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFB7C")]
-    pub fn copy_bone(
-        &self,
-        index: usize,
-        rotation_out: &mut Quat,
-        scale_out: &mut Vec3,
-        translation_out: &mut Vec3,
-    ) {
-        let bone = &self.bones[index];
-        quaternion::copy(rotation_out, &bone.rotation);
-        vec3::copy(scale_out, &bone.scale);
-        vec3::copy(translation_out, &bone.translation);
+    pub fn bone(&self, index: usize) -> PoseBone {
+        self.bones[index]
     }
 
-    /// Copies the scale of a bone to `out`.
+    /// The scale of a bone.
     ///
     /// # Panics
     ///
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFBE0")]
-    pub fn copy_scale(&self, index: usize, out: &mut Vec3) {
-        vec3::copy(out, &self.bones[index].scale);
+    pub fn scale(&self, index: usize) -> Vec3 {
+        self.bones[index].scale
     }
 
-    /// Copies the translation of a bone to `out`.
+    /// The translation of a bone.
     ///
     /// # Panics
     ///
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFC20")]
-    pub fn copy_translation(&self, index: usize, out: &mut Vec3) {
-        vec3::copy(out, &self.bones[index].translation);
+    pub fn translation(&self, index: usize) -> Vec3 {
+        self.bones[index].translation
     }
 
     /// Blends two poses into this one: the rotation is interpolated along the
@@ -240,11 +218,12 @@ impl BonePose {
     /// [`quaternion::slerp_shortest`] does.
     #[doc(alias = "func_800DFD64")]
     pub fn blend(&mut self, a: &BonePose, b: &BonePose, blend: f32) {
+        let lerp = |a: f32, b: f32| a + (b - a) * blend;
         for (index, dst) in self.bones.iter_mut().enumerate() {
             let bone_a = &a.bones[index];
             let bone_b = &b.bones[index];
             if quaternion::equal(&bone_a.rotation, &bone_b.rotation) {
-                quaternion::copy(&mut dst.rotation, &bone_a.rotation);
+                dst.rotation = bone_a.rotation;
             } else {
                 quaternion::slerp_shortest(
                     &mut dst.rotation,
@@ -253,20 +232,21 @@ impl BonePose {
                     blend,
                 );
             }
-            dst.scale.x = bone_a.scale.x + (bone_b.scale.x - bone_a.scale.x) * blend;
-            dst.scale.y = bone_a.scale.y + (bone_b.scale.y - bone_a.scale.y) * blend;
-            dst.scale.z = bone_a.scale.z + (bone_b.scale.z - bone_a.scale.z) * blend;
-            dst.translation.x =
-                bone_a.translation.x + (bone_b.translation.x - bone_a.translation.x) * blend;
-            dst.translation.y =
-                bone_a.translation.y + (bone_b.translation.y - bone_a.translation.y) * blend;
-            dst.translation.z =
-                bone_a.translation.z + (bone_b.translation.z - bone_a.translation.z) * blend;
+            dst.scale = Vec3::new(
+                lerp(bone_a.scale.x, bone_b.scale.x),
+                lerp(bone_a.scale.y, bone_b.scale.y),
+                lerp(bone_a.scale.z, bone_b.scale.z),
+            );
+            dst.translation = Vec3::new(
+                lerp(bone_a.translation.x, bone_b.translation.x),
+                lerp(bone_a.translation.y, bone_b.translation.y),
+                lerp(bone_a.translation.z, bone_b.translation.z),
+            );
         }
     }
 
-    /// Copies all bones of `src` into this pose, bone by bone: rotation,
-    /// scale and translation. This pose is the original's `*dst`.
+    /// Copies all bones of `src` into the first bones of this pose. This pose
+    /// is the original's `*dst`.
     ///
     /// No caller in the game (decomp `dd255b2`).
     ///
@@ -275,12 +255,7 @@ impl BonePose {
     /// If this pose has fewer bones than `src`.
     #[doc(alias = "func_800DFEA8")]
     pub fn copy_from(&mut self, src: &BonePose) {
-        for (index, src_bone) in src.bones.iter().enumerate() {
-            let dst = &mut self.bones[index];
-            quaternion::copy(&mut dst.rotation, &src_bone.rotation);
-            vec3::copy(&mut dst.scale, &src_bone.scale);
-            vec3::copy(&mut dst.translation, &src_bone.translation);
-        }
+        self.bones[..src.len()].copy_from_slice(&src.bones);
     }
 
     /// Sets the rotation of a bone.
@@ -290,7 +265,7 @@ impl BonePose {
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFF2C")]
     pub fn set_rotation(&mut self, index: usize, rotation: &Quat) {
-        quaternion::copy(&mut self.bones[index].rotation, rotation);
+        self.bones[index].rotation = *rotation;
     }
 
     /// Sets the scale of a bone.
@@ -300,7 +275,7 @@ impl BonePose {
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFF64")]
     pub fn set_scale(&mut self, index: usize, scale: &Vec3) {
-        vec3::copy(&mut self.bones[index].scale, scale);
+        self.bones[index].scale = *scale;
     }
 
     /// Sets the translation of a bone.
@@ -310,7 +285,7 @@ impl BonePose {
     /// If `index` is not a bone of the pose.
     #[doc(alias = "func_800DFFA0")]
     pub fn set_translation(&mut self, index: usize, translation: &Vec3) {
-        vec3::copy(&mut self.bones[index].translation, translation);
+        self.bones[index].translation = *translation;
     }
 
     /// Sets the rotation of a bone from Euler angles in degrees, converted by
@@ -356,8 +331,9 @@ mod tests {
     #[test]
     fn a_bone_is_copied_out_and_set() {
         let mut pose = BonePose::from_bones(vec![bone(1.0), bone(2.0)]);
-        let (mut rotation, mut scale, mut translation) = (Quat::IDENTITY, Vec3::ZERO, Vec3::ZERO);
-        pose.copy_bone(1, &mut rotation, &mut scale, &mut translation);
+        let PoseBone {
+            scale, translation, ..
+        } = pose.bone(1);
         assert_eq!(scale, Vec3::new(2.0, 3.0, 4.0));
         assert_eq!(translation, Vec3::new(20.0, 40.0, 60.0));
         pose.set_scale(0, &scale);
@@ -392,7 +368,6 @@ mod tests {
     #[should_panic]
     fn a_bone_outside_the_pose_panics() {
         let pose = BonePose::from_bones(vec![bone(1.0)]);
-        let mut out = Vec3::ZERO;
-        pose.copy_scale(1, &mut out);
+        pose.scale(1);
     }
 }

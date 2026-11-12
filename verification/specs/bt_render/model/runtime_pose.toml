@@ -192,7 +192,7 @@ notes = "Callers: func_800DFC80 and func_800DFD10 (a new pose of 109 bones), fun
 
 [[function]]
 original = "func_800DFB40"
-rust = "BonePose::copy_rotation"
+rust = "BonePose::rotation"
 allow = ["func_800D9600"]
 inputs = [
   { name = "pose", type = "PoseHeaderFull*" },
@@ -203,7 +203,7 @@ notes = "One caller, overlays/ch/newfreezy.c (a bone's rotation). The index is a
 
 [[function]]
 original = "func_800DFB7C"
-rust = "BonePose::copy_bone"
+rust = "BonePose::bone"
 allow = ["func_800D9600", "func_800EE7F8"]
 inputs = [
   { name = "pose", type = "PoseHeaderFull*" },
@@ -216,7 +216,7 @@ notes = "One caller, core2/1E875C0.c (the bone matrices, with the bone id of eac
 
 [[function]]
 original = "func_800DFBE0"
-rust = "BonePose::copy_scale"
+rust = "BonePose::scale"
 allow = ["func_800EE7F8"]
 inputs = [
   { name = "pose", type = "PoseHeaderFull*" },
@@ -227,7 +227,7 @@ notes = "One caller, overlays/ch/inflatableboss.c."
 
 [[function]]
 original = "func_800DFC20"
-rust = "BonePose::copy_translation"
+rust = "BonePose::translation"
 allow = ["func_800EE7F8"]
 inputs = [
   { name = "pose", type = "PoseHeaderFull*" },

@@ -73,6 +73,7 @@
 //!
 //! The findings are in `reports/porting/bt_render/model_zones.md`.
 
+use bt_assets::model::ModelError;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::{ShortVec3, Vec3, float_to_short};
 
@@ -85,8 +86,10 @@ const ZONE_HEADER_SIZE: usize = 2;
 /// One zone: a box in model space and the flag "the last point was inside".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Zone {
-    /// The minimum of x, y and z, then the maximum of x, y and z.
-    pub bounds: [i16; 6],
+    /// The lower corner of the box (x, y, z).
+    pub min: [i16; 3],
+    /// The upper corner of the box (x, y, z).
+    pub max: [i16; 3],
     /// Whether the point of the last [`ZoneList::update_inside_flags`] was
     /// inside.
     pub inside: bool,
@@ -96,13 +99,7 @@ impl Zone {
     /// Whether `point` is inside the box, borders included.
     #[doc(alias = "func_8080010C_dbzone")]
     pub fn contains(&self, point: [i16; 3]) -> bool {
-        let bounds = &self.bounds;
-        point[0] >= bounds[0]
-            && point[0] <= bounds[3]
-            && point[1] >= bounds[1]
-            && point[1] <= bounds[4]
-            && point[2] >= bounds[2]
-            && point[2] <= bounds[5]
+        (0..3).all(|axis| (self.min[axis]..=self.max[axis]).contains(&point[axis]))
     }
 }
 
@@ -116,23 +113,33 @@ impl ZoneList {
     /// Reads the section from the bytes that start at it: a count byte, a
     /// padding byte, and then the entries (six big-endian halfwords for the
     /// box, a flag byte and a padding byte). The bytes may continue past the
-    /// section. `None` if they end before the last entry does.
-    pub fn from_bytes(bytes: &[u8]) -> Option<ZoneList> {
-        let count = usize::from(*bytes.first()?);
+    /// section.
+    ///
+    /// # Errors
+    ///
+    /// If the bytes end before the last entry does.
+    pub fn from_bytes(bytes: &[u8]) -> Result<ZoneList, ModelError> {
+        let too_short = |needed| ModelError::TooShort {
+            needed,
+            available: bytes.len(),
+        };
+        let count = usize::from(*bytes.first().ok_or(too_short(1))?);
         let end = ZONE_HEADER_SIZE + count * ZONE_ENTRY_SIZE;
         if bytes.len() < end {
-            return None;
+            return Err(too_short(end));
         }
         let zones = bytes[ZONE_HEADER_SIZE..end]
             .chunks_exact(ZONE_ENTRY_SIZE)
-            .map(|entry| Zone {
-                bounds: std::array::from_fn(|i| {
-                    i16::from_be_bytes([entry[2 * i], entry[2 * i + 1]])
-                }),
-                inside: entry[12] != 0,
+            .map(|entry| {
+                let halfword = |i: usize| i16::from_be_bytes([entry[2 * i], entry[2 * i + 1]]);
+                Zone {
+                    min: std::array::from_fn(halfword),
+                    max: std::array::from_fn(|i| halfword(3 + i)),
+                    inside: entry[12] != 0,
+                }
             })
             .collect();
-        Some(ZoneList { zones })
+        Ok(ZoneList { zones })
     }
 
     /// The zones, in the file's order.
@@ -198,25 +205,22 @@ impl ZoneList {
         self.zones.iter().position(|zone| zone.contains(point))
     }
 
-    /// Writes the indices of all zones that contain the position into `out`,
-    /// in order, and returns how many there are. The original has no limit
-    /// for the buffer.
+    /// The indices of all zones that contain the position, in order (the
+    /// original writes them into a buffer without a limit and returns how
+    /// many there are).
     ///
     /// # Panics
     ///
-    /// If `out` is too small for the zones found (the original writes past
-    /// its buffer), or on the conversion of the position, as above.
+    /// On the conversion of the position, as above (before the iterator is
+    /// returned).
     #[doc(alias = "dbzone_entrypoint_4")]
-    pub fn zones_containing(&self, position: &Vec3, out: &mut [u8]) -> usize {
+    pub fn zones_containing(&self, position: &Vec3) -> impl Iterator<Item = u8> + '_ {
         let point = short_point(position);
-        let mut found = 0;
-        for (index, zone) in self.zones.iter().enumerate() {
-            if zone.contains(point) {
-                out[found] = index as u8;
-                found += 1;
-            }
-        }
-        found
+        // A zone index fits a byte: the count of the section is one.
+        (0u8..)
+            .zip(&self.zones)
+            .filter(move |(_, zone)| zone.contains(point))
+            .map(|(index, _)| index)
     }
 
     /// The two queries of [`locate_zone`] on this list and a position.
@@ -241,10 +245,10 @@ pub trait ZoneQueries {
     /// original's `dbzone_entrypoint_2`, [`ZoneList::zone_contains`].
     fn zone_contains(&mut self, index: i32) -> bool;
 
-    /// The 0-based index of the first zone that contains the position, or
-    /// -1: the original's `dbzone_entrypoint_3`,
+    /// The 0-based index of the first zone that contains the position (the
+    /// original returns -1 for none): the original's `dbzone_entrypoint_3`,
     /// [`ZoneList::first_zone_containing`].
-    fn first_zone_containing(&mut self) -> i32;
+    fn first_zone_containing(&mut self) -> Option<usize>;
 }
 
 /// A [`ZoneList`] and a position as [`ZoneQueries`].
@@ -259,10 +263,8 @@ impl ZoneQueries for ListLocator<'_> {
         self.list.zone_contains(self.position, index)
     }
 
-    fn first_zone_containing(&mut self) -> i32 {
-        self.list
-            .first_zone_containing(self.position)
-            .map_or(-1, |index| index as i32)
+    fn first_zone_containing(&mut self) -> Option<usize> {
+        self.list.first_zone_containing(self.position)
     }
 }
 
@@ -270,8 +272,6 @@ impl ZoneQueries for ListLocator<'_> {
 /// hysteresis: while the position is still inside the zone `previous` (also
 /// 1-based, 0 for none), that zone is kept; otherwise the first zone that
 /// contains it is the answer.
-///
-/// The sum wraps like the original's `int`.
 ///
 /// # Panics
 ///
@@ -281,7 +281,9 @@ pub fn locate_zone(queries: &mut impl ZoneQueries, previous: i32) -> i32 {
     if previous != 0 && queries.zone_contains(previous.wrapping_sub(1)) {
         return previous;
     }
-    queries.first_zone_containing().wrapping_add(1)
+    queries.first_zone_containing().map_or(0, |index| {
+        i32::try_from(index).expect("a zone index fits a byte") + 1
+    })
 }
 
 /// The set of the zones that are active this frame: the zone count in byte
@@ -298,9 +300,7 @@ impl ZoneSet {
     pub fn new(zone_count: u8) -> ZoneSet {
         let mut bytes = vec![0; usize::from(zone_count) + 1];
         bytes[0] = zone_count;
-        let mut set = ZoneSet { bytes };
-        set.clear();
-        set
+        ZoneSet { bytes }
     }
 
     /// A set read back from its bytes (the count, then the flags).
@@ -389,8 +389,8 @@ mod tests {
         assert_eq!(list.zones().len(), 2);
         assert!(!list.zones()[0].inside);
         assert!(list.zones()[1].inside);
-        assert_eq!(ZoneList::from_bytes(&[2, 0, 1]), None);
-        assert_eq!(ZoneList::from_bytes(&[]), None);
+        assert!(ZoneList::from_bytes(&[2, 0, 1]).is_err());
+        assert!(ZoneList::from_bytes(&[]).is_err());
     }
 
     #[test]
@@ -406,9 +406,7 @@ mod tests {
         let list = list();
         let position = Vec3::new(7.0, 7.0, 7.0);
         assert_eq!(list.first_zone_containing(&position), Some(0));
-        let mut out = [0; 4];
-        assert_eq!(list.zones_containing(&position, &mut out), 2);
-        assert_eq!(&out[..2], &[0, 1]);
+        assert_eq!(list.zones_containing(&position).collect::<Vec<_>>(), [0, 1]);
         assert_eq!(list.first_zone_containing(&Vec3::new(30.0, 0.0, 0.0)), None);
     }
 

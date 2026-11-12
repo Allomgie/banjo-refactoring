@@ -161,6 +161,28 @@ pub struct HookSlot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BoneMatricesHandle(pub u32);
 
+/// The lighting callback sets the game chooses by number (records of the
+/// table `D_80123030`, whose set 0 is the environment map's). Named by what
+/// the actors' lighting chooses them for; which vertex lighting mode each
+/// holds is open in the mapping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightingCallbacks {
+    /// Lit by lights: a light set (the player's, the actors' collector) or a
+    /// count of lights.
+    Lit = 1,
+    /// A flat-lit actor.
+    Flat = 2,
+    /// An actor whose mode is negative.
+    NegativeMode = 3,
+}
+
+impl LightingCallbacks {
+    /// The number of the set ([`DrawSettings::callback_set`]).
+    pub fn set(self) -> u8 {
+        self as u8
+    }
+}
+
 /// The handle of a model point buffer ([`ModelPoints`](super::points::ModelPoints))
 /// that the geometry commands store into during one draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -752,6 +774,23 @@ impl DrawSettings {
         self.callback_args = [argument_1, argument_2];
         self.callback_set = callback_set as u8;
         self.set_env_alpha(env_alpha);
+    }
+
+    /// [`DrawSettings::set_render_callbacks`] with one of the lighting
+    /// callback sets the game names.
+    pub fn set_lighting_callbacks(
+        &mut self,
+        callbacks: LightingCallbacks,
+        argument_1: i32,
+        argument_2: i32,
+        env_alpha: i32,
+    ) {
+        self.set_render_callbacks(
+            i32::from(callbacks.set()),
+            argument_1,
+            argument_2,
+            env_alpha,
+        );
     }
 
     /// Sets the primitive colour to one value (at most 255) in all four

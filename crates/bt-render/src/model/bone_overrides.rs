@@ -140,9 +140,9 @@ pub struct BoneOverrideEntry {
 pub struct BoneOverrideList {
     entries: Vec<BoneOverrideEntry>,
     capacity: i16,
-    has_rotations: bool,
-    has_scales: bool,
-    has_translations: bool,
+    /// Whether an entry of each kind was added, indexed by the kind (the
+    /// order of [`OverrideKind`]).
+    has_kinds: [bool; 3],
     weight: f32,
     bones: [u32; 4],
 }
@@ -163,9 +163,7 @@ impl BoneOverrideList {
         BoneOverrideList {
             entries,
             capacity,
-            has_rotations: has_kinds[0],
-            has_scales: has_kinds[1],
-            has_translations: has_kinds[2],
+            has_kinds,
             weight,
             bones,
         }
@@ -182,9 +180,15 @@ impl BoneOverrideList {
     }
 
     /// Whether a rotation, a scale and a translation entry was added since
-    /// the last reset, in that order (the header bytes `+8`, `+9`, `+0xA`).
+    /// the last reset, in the order of [`OverrideKind`] (the header bytes
+    /// `+8`, `+9`, `+0xA`).
     pub fn has_kinds(&self) -> [bool; 3] {
-        [self.has_rotations, self.has_scales, self.has_translations]
+        self.has_kinds
+    }
+
+    /// Whether an entry of `kind` was added since the last reset.
+    pub fn has(&self, kind: OverrideKind) -> bool {
+        self.has_kinds[kind as usize]
     }
 
     /// The list's weight (the header float at `+0xC`).
@@ -209,9 +213,7 @@ impl BoneOverrideList {
         let mut list = BoneOverrideList {
             entries: Vec::with_capacity(usize::try_from(capacity).unwrap_or(0)),
             capacity,
-            has_rotations: false,
-            has_scales: false,
-            has_translations: false,
+            has_kinds: [false; 3],
             weight: 0.0,
             bones: [0; 4],
         };
@@ -231,9 +233,7 @@ impl BoneOverrideList {
     pub fn reset(&mut self) {
         self.bones = [0; 4];
         self.entries.clear();
-        self.has_rotations = false;
-        self.has_scales = false;
-        self.has_translations = false;
+        self.has_kinds = [false; 3];
     }
 
     /// Sets the list's weight, which every entry's weight is multiplied by
@@ -257,7 +257,7 @@ impl BoneOverrideList {
     #[doc(alias = "func_800E0AFC")]
     #[doc(alias = "func_800E0B8C")]
     #[doc(alias = "func_800E0C20")]
-    pub fn add(&mut self, kind: OverrideKind, bone: u8, weight: f32, x: f32, y: f32, z: f32) {
+    pub fn add(&mut self, kind: OverrideKind, bone: u8, weight: f32, value: Vec3) {
         if self.entries.len() as i32 >= i32::from(self.capacity) {
             return;
         }
@@ -267,16 +267,23 @@ impl BoneOverrideList {
         );
         self.entries.push(BoneOverrideEntry {
             weight,
-            value: Vec3::new(x, y, z),
+            value,
             bone,
             kind,
         });
         self.bones[usize::from(bone >> 5)] |= 1 << (bone & 31);
-        match kind {
-            OverrideKind::Rotation => self.has_rotations = true,
-            OverrideKind::Scale => self.has_scales = true,
-            OverrideKind::Translation => self.has_translations = true,
-        }
+        self.has_kinds[kind as usize] = true;
+    }
+
+    /// The entries of `kind` for `bone`, in order.
+    fn entries_of(
+        &self,
+        bone: u8,
+        kind: OverrideKind,
+    ) -> impl Iterator<Item = &BoneOverrideEntry> + '_ {
+        self.entries
+            .iter()
+            .filter(move |entry| entry.bone == bone && entry.kind == kind)
     }
 
     /// Applies the rotation entries of `bone`, in order, to `rotation`: an
@@ -291,29 +298,24 @@ impl BoneOverrideList {
     /// As [`quaternion::from_euler_degrees_zyx`] and [`quaternion::slerp`].
     #[doc(alias = "func_800E0CB4")]
     pub fn apply_rotations(&self, bone: u8, rotation: &mut Quat) {
-        for entry in &self.entries {
-            if entry.bone == bone && entry.kind == OverrideKind::Rotation {
-                let weight = entry.weight * self.weight;
-                let mut euler = entry.value;
-                if weight == -1.0 {
-                    quaternion::from_euler_degrees_zyx(rotation, &euler);
-                    return;
-                }
-                let mut entry_rotation = Quat::IDENTITY;
-                if weight < 0.0 {
-                    quaternion::from_euler_degrees_zyx(&mut entry_rotation, &euler);
-                    let mut blended = Quat::IDENTITY;
-                    quaternion::slerp(&mut blended, rotation, &entry_rotation, -weight);
-                    rotation.x = blended.x;
-                    rotation.y = blended.y;
-                    rotation.z = blended.z;
-                    rotation.w = blended.w;
-                } else if weight > 0.0 {
-                    vec3::scale_assign(&mut euler, weight);
-                    quaternion::from_euler_degrees_zyx(&mut entry_rotation, &euler);
-                    let current = *rotation;
-                    quaternion::multiply(rotation, &current, &entry_rotation);
-                }
+        for entry in self.entries_of(bone, OverrideKind::Rotation) {
+            let weight = entry.weight * self.weight;
+            let mut euler = entry.value;
+            if weight == -1.0 {
+                quaternion::from_euler_degrees_zyx(rotation, &euler);
+                return;
+            }
+            let mut entry_rotation = Quat::IDENTITY;
+            if weight < 0.0 {
+                quaternion::from_euler_degrees_zyx(&mut entry_rotation, &euler);
+                let mut blended = Quat::IDENTITY;
+                quaternion::slerp(&mut blended, rotation, &entry_rotation, -weight);
+                *rotation = blended;
+            } else if weight > 0.0 {
+                vec3::scale_assign(&mut euler, weight);
+                quaternion::from_euler_degrees_zyx(&mut entry_rotation, &euler);
+                let current = *rotation;
+                quaternion::multiply(rotation, &current, &entry_rotation);
             }
         }
     }
@@ -323,18 +325,16 @@ impl BoneOverrideList {
     /// the scale by `1 + (target - 1) * weight` per component.
     #[doc(alias = "func_800E0E94")]
     pub fn apply_scales(&self, bone: u8, scale: &mut Vec3) {
-        for entry in &self.entries {
-            if entry.bone == bone && entry.kind == OverrideKind::Scale {
-                let weight = entry.weight * self.weight;
-                if weight < 0.0 {
-                    scale.x += (entry.value.x - scale.x) * -weight;
-                    scale.y += (entry.value.y - scale.y) * -weight;
-                    scale.z += (entry.value.z - scale.z) * -weight;
-                } else if weight > 0.0 {
-                    scale.x *= 1.0 + (entry.value.x - 1.0) * weight;
-                    scale.y *= 1.0 + (entry.value.y - 1.0) * weight;
-                    scale.z *= 1.0 + (entry.value.z - 1.0) * weight;
-                }
+        for entry in self.entries_of(bone, OverrideKind::Scale) {
+            let weight = entry.weight * self.weight;
+            if weight < 0.0 {
+                scale.x += (entry.value.x - scale.x) * -weight;
+                scale.y += (entry.value.y - scale.y) * -weight;
+                scale.z += (entry.value.z - scale.z) * -weight;
+            } else if weight > 0.0 {
+                scale.x *= 1.0 + (entry.value.x - 1.0) * weight;
+                scale.y *= 1.0 + (entry.value.y - 1.0) * weight;
+                scale.z *= 1.0 + (entry.value.z - 1.0) * weight;
             }
         }
     }
@@ -344,18 +344,16 @@ impl BoneOverrideList {
     /// weight adds the translation times the weight.
     #[doc(alias = "func_800E0FE8")]
     pub fn apply_translations(&self, bone: u8, position: &mut Vec3) {
-        for entry in &self.entries {
-            if entry.bone == bone && entry.kind == OverrideKind::Translation {
-                let weight = entry.weight * self.weight;
-                if weight < 0.0 {
-                    position.x += (entry.value.x - position.x) * -weight;
-                    position.y += (entry.value.y - position.y) * -weight;
-                    position.z += (entry.value.z - position.z) * -weight;
-                } else if weight > 0.0 {
-                    position.x += entry.value.x * weight;
-                    position.y += entry.value.y * weight;
-                    position.z += entry.value.z * weight;
-                }
+        for entry in self.entries_of(bone, OverrideKind::Translation) {
+            let weight = entry.weight * self.weight;
+            if weight < 0.0 {
+                position.x += (entry.value.x - position.x) * -weight;
+                position.y += (entry.value.y - position.y) * -weight;
+                position.z += (entry.value.z - position.z) * -weight;
+            } else if weight > 0.0 {
+                position.x += entry.value.x * weight;
+                position.y += entry.value.y * weight;
+                position.z += entry.value.z * weight;
             }
         }
     }
@@ -378,8 +376,8 @@ mod tests {
     #[test]
     fn add_marks_the_bone_and_the_kind() {
         let mut list = BoneOverrideList::new(4);
-        list.add(OverrideKind::Scale, 33, 0.5, 1.0, 2.0, 3.0);
-        list.add(OverrideKind::Translation, 0, 1.0, 0.0, 0.0, 0.0);
+        list.add(OverrideKind::Scale, 33, 0.5, Vec3::new(1.0, 2.0, 3.0));
+        list.add(OverrideKind::Translation, 0, 1.0, Vec3::ZERO);
         assert_eq!(list.bone_set(), [1, 2, 0, 0]);
         assert_eq!(list.has_kinds(), [false, true, true]);
         assert_eq!(list.entries().len(), 2);
@@ -394,8 +392,8 @@ mod tests {
     #[test]
     fn a_full_list_ignores_an_add() {
         let mut list = BoneOverrideList::new(1);
-        list.add(OverrideKind::Rotation, 5, 1.0, 0.0, 0.0, 0.0);
-        list.add(OverrideKind::Rotation, 6, 1.0, 0.0, 0.0, 0.0);
+        list.add(OverrideKind::Rotation, 5, 1.0, Vec3::ZERO);
+        list.add(OverrideKind::Rotation, 6, 1.0, Vec3::ZERO);
         assert_eq!(list.entries().len(), 1);
         assert_eq!(list.bone_set(), [1 << 5, 0, 0, 0]);
     }
@@ -404,14 +402,14 @@ mod tests {
     #[should_panic]
     fn a_bone_past_the_set_panics() {
         let mut list = BoneOverrideList::new(1);
-        list.add(OverrideKind::Rotation, 128, 1.0, 0.0, 0.0, 0.0);
+        list.add(OverrideKind::Rotation, 128, 1.0, Vec3::ZERO);
     }
 
     #[test]
     fn scale_entries_blend_or_multiply() {
         let mut list = BoneOverrideList::new(2);
         list.set_weight(1.0);
-        list.add(OverrideKind::Scale, 7, -0.5, 3.0, 3.0, 3.0);
+        list.add(OverrideKind::Scale, 7, -0.5, Vec3::new(3.0, 3.0, 3.0));
         let mut scale = Vec3::new(1.0, 2.0, 3.0);
         list.apply_scales(7, &mut scale);
         assert_eq!(scale, Vec3::new(2.0, 2.5, 3.0));
@@ -423,7 +421,7 @@ mod tests {
     fn translation_entries_add_or_blend() {
         let mut list = BoneOverrideList::new(2);
         list.set_weight(2.0);
-        list.add(OverrideKind::Translation, 1, 0.5, 1.0, 2.0, 3.0);
+        list.add(OverrideKind::Translation, 1, 0.5, Vec3::new(1.0, 2.0, 3.0));
         let mut position = Vec3::new(10.0, 10.0, 10.0);
         list.apply_translations(1, &mut position);
         assert_eq!(position, Vec3::new(11.0, 12.0, 13.0));

@@ -123,11 +123,11 @@
 use bt_assets::model::skeleton::Skeleton;
 use bt_core::math::matrix::{self, Mat3, Mat4};
 use bt_core::math::matrix_stack::MatrixStack;
-use bt_core::math::quaternion::{self, Quat};
+use bt_core::math::quaternion;
 use bt_core::math::vec3::Vec3;
 
 use super::bone_overrides::BoneOverrideList;
-use super::bone_pose::BonePose;
+use super::bone_pose::{BonePose, PoseBone};
 
 /// The animation evaluation the renderer provides: it computes the matrix of
 /// every bone from the pose, the skeleton and the override list.
@@ -421,15 +421,9 @@ impl BoneMatrixList {
         self.grow_to(count);
         self.count = count;
         for (index, joint) in skeleton.joints().iter().enumerate().take(count) {
-            let mut rotation = Quat::IDENTITY;
-            let mut scale = Vec3::ZERO;
-            let mut translation = Vec3::ZERO;
-            pose.copy_bone(
-                usize::try_from(joint.bone_id).expect("a bone id is not negative"),
-                &mut rotation,
-                &mut scale,
-                &mut translation,
-            );
+            let PoseBone {
+                rotation, scale, ..
+            } = pose.bone(usize::try_from(joint.bone_id).expect("a bone id is not negative"));
             if joint.parent == -1 {
                 stack.reset_to_identity();
             } else if i32::from(joint.parent) + 1 != index as i32 {
@@ -463,20 +457,20 @@ impl BoneMatrixList {
     /// The position of the joint with the bone id `bone_id`, transformed by
     /// its bone matrix, or `None` if the skeleton's bone count differs from
     /// the list's count or no joint has the id (the original returns 0 and
-    /// leaves `out` alone).
+    /// leaves its out-parameter alone, or 1 and writes the position there).
     #[doc(alias = "func_800AE630")]
-    pub fn bone_position(&self, skeleton: &Skeleton, bone_id: i32, out: &mut Vec3) -> bool {
+    pub fn bone_position(&self, skeleton: &Skeleton, bone_id: i32) -> Option<Vec3> {
         if self.count as i32 != skeleton.bone_count() {
-            return false;
+            return None;
         }
-        for (matrix, joint) in self.matrices[..self.count].iter().zip(skeleton.joints()) {
-            if bone_id == i32::from(joint.bone_id) {
-                let position = Vec3::new(joint.position[0], joint.position[1], joint.position[2]);
-                matrix::transform_point_row_vector(out, matrix, &position);
-                return true;
-            }
-        }
-        false
+        let (matrix, joint) = self.matrices[..self.count]
+            .iter()
+            .zip(skeleton.joints())
+            .find(|(_, joint)| bone_id == i32::from(joint.bone_id))?;
+        let [x, y, z] = joint.position;
+        let mut position = Vec3::ZERO;
+        matrix::transform_point_row_vector(&mut position, matrix, &Vec3::new(x, y, z));
+        Some(position)
     }
 
     /// The list's override list, if it has one.
@@ -510,7 +504,7 @@ impl BoneMatrixList {
         dst_skeleton: &Skeleton,
         stack: &mut MatrixStack,
     ) -> bool {
-        if Self::count_or(Some(self), 1) == 0 {
+        if self.count == 0 {
             return false;
         }
         if source_skeleton.bone_count() < dst_skeleton.bone_count() {
@@ -618,9 +612,8 @@ mod tests {
         assert!(list.find_bone_matrix(&skeleton, 30).is_none());
         let other = self::skeleton(&[(0.0, 10, -1)], 1.0);
         assert!(list.find_bone_matrix(&other, 10).is_none());
-        let mut out = Vec3::ZERO;
-        assert!(!list.bone_position(&other, 10, &mut out));
-        assert!(list.bone_position(&skeleton, 10, &mut out));
+        assert_eq!(list.bone_position(&other, 10), None);
+        assert!(list.bone_position(&skeleton, 10).is_some());
     }
 
     #[test]

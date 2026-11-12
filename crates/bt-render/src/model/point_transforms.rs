@@ -64,7 +64,7 @@
 //!   of the assembly, kept as a bit pattern (the report asks the author to
 //!   approve this reading under R-1.10a).
 
-use bt_core::math::float;
+use bt_core::math::float::round_to_i32;
 use bt_core::math::matrix::Mat4;
 use bt_core::math::vec3::Vec3;
 
@@ -86,23 +86,6 @@ fn elements(count: i32) -> usize {
     usize::try_from(count.max(1)).expect("a positive count fits usize")
 }
 
-/// Rounds to the nearest integer, ties to even, like `round.w.s` and
-/// `cvt.w.s` in the default rounding mode.
-///
-/// # Panics
-///
-/// Where the console stops the game: for NaN, infinity, a subnormal value
-/// and a value outside the `i32` range.
-pub(super) fn round_to_i32(value: f32) -> i32 {
-    if !float::converts_to_i32(value) {
-        float::float_trap(format_args!(
-            "float-to-int conversion of {value:e} is out of range"
-        ));
-    }
-    // lint: allow(float_to_int) the value is checked above and integral after rounding
-    value.round_ties_even() as i32
-}
-
 /// Turns packed normals into float vectors rotated by the upper-left 3x3 of
 /// `matrix`: `out[k]` is `n.z * m[2][i] + (n.y * m[1][i] + n.x * m[0][i])`
 /// for column `i`, with `n` the unpacked normal `normals[k]`.
@@ -113,9 +96,10 @@ pub(super) fn round_to_i32(value: f32) -> i32 {
 #[doc(alias = "func_801163B0")]
 pub fn rotate_packed_normals(normals: &[[i8; 3]], matrix: &Mat4, out: &mut [Vec3], count: i32) {
     let m = &matrix.rows;
-    for k in 0..elements(count) {
-        let n = unpack(normals[k]);
-        out[k] = Vec3::new(
+    let n = elements(count);
+    for (&normal, out) in normals[..n].iter().zip(&mut out[..n]) {
+        let n = unpack(normal);
+        *out = Vec3::new(
             n.z * m[2][0] + (n.y * m[1][0] + n.x * m[0][0]),
             n.z * m[2][1] + (n.y * m[1][1] + n.x * m[0][1]),
             n.z * m[2][2] + (n.y * m[1][2] + n.x * m[0][2]),
@@ -151,10 +135,15 @@ pub fn unpack_normals_with_projection(
     projections: &mut [f32],
     count: i32,
 ) {
-    for k in 0..elements(count) {
-        let n = unpack(normals[k]);
-        vectors[k] = n;
-        projections[k] = (n.x * direction.x + n.y * direction.y) + n.z * direction.z;
+    let n = elements(count);
+    for ((&normal, vector), projection) in normals[..n]
+        .iter()
+        .zip(&mut vectors[..n])
+        .zip(&mut projections[..n])
+    {
+        let n = unpack(normal);
+        *vector = n;
+        *projection = (n.x * direction.x + n.y * direction.y) + n.z * direction.z;
     }
 }
 
@@ -192,8 +181,9 @@ pub fn transform_points(
     destination: &mut [[i16; 3]],
     count: i32,
 ) {
-    for k in 0..elements(count) {
-        transform_point(matrix, source[k], &mut destination[k]);
+    let n = elements(count);
+    for (&source, destination) in source[..n].iter().zip(&mut destination[..n]) {
+        transform_point(matrix, source, destination);
     }
 }
 

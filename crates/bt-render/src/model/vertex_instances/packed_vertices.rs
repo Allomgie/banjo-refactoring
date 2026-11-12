@@ -150,7 +150,7 @@ pub fn pack_vertices(
     mut palette: Option<&mut dyn PaletteReader>,
     tint: Option<&IntRgb>,
 ) -> PackedVertices {
-    let tint = tint.filter(|tint| tint.r != WHITE || tint.g != WHITE || tint.b != WHITE);
+    let tint = tint.filter(|&&tint| tint != IntRgb::new(WHITE, WHITE, WHITE));
     let vertices = list
         .vertices()
         .iter()

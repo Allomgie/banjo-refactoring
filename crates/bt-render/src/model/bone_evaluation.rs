@@ -104,7 +104,7 @@ use bt_core::math::quaternion::Quat;
 use bt_core::math::vec3::Vec3;
 
 use super::bone_matrices::BoneMatrixEvaluator;
-use super::bone_overrides::{BONE_SET_CAPACITY, BoneOverrideList};
+use super::bone_overrides::{BONE_SET_CAPACITY, BoneOverrideList, OverrideKind};
 use super::bone_pose::BonePose;
 
 /// What the original's test for the identity rotation adds to the `w` bits
@@ -121,23 +121,43 @@ fn accumulated(matrix: &Mat4) -> (Quat, Vec3) {
     )
 }
 
-/// Whether the hook of the override list runs for this bone: the header
-/// has an entry of the kind and the bone's bit is in the set.
+/// The override list and the bone as the list names it, if the hook of the
+/// list runs for this bone: the header has an entry of the kind and the
+/// bone's bit is in the set.
+///
+/// # Panics
+///
+/// If the list has an entry of the kind and the bone is outside its set of
+/// bones.
 fn overridden(
     list: Option<&BoneOverrideList>,
-    kind: usize,
-    bone: u16,
-) -> Option<&BoneOverrideList> {
+    kind: OverrideKind,
+    bone: usize,
+) -> Option<(&BoneOverrideList, u8)> {
     let list = list?;
-    if !list.has_kinds()[kind] {
+    if !list.has(kind) {
         return None;
     }
-    let bone = usize::from(bone);
     assert!(
         bone < BONE_SET_CAPACITY,
         "bone {bone} is outside the list's set of bones"
     );
-    (list.bone_set()[bone >> 5] & (1 << (bone & 31)) != 0).then_some(list)
+    let in_set = list.bone_set()[bone >> 5] & (1 << (bone & 31)) != 0;
+    in_set.then(|| {
+        (
+            list,
+            u8::try_from(bone).expect("a bone of the set fits a byte"),
+        )
+    })
+}
+
+/// The bone id of a joint as an index of the pose.
+///
+/// # Panics
+///
+/// For a negative id.
+fn bone_index(bone_id: i16) -> usize {
+    usize::try_from(bone_id).expect("a bone id is not negative")
 }
 
 /// The parent's matrix block of a joint, or `None` for the root (parent -1).
@@ -171,12 +191,12 @@ fn accumulate_rotations_and_scales(
             None => (Quat::IDENTITY, Vec3::new(1.0, 1.0, 1.0)),
             Some(parent) => accumulated(&matrices[parent]),
         };
-        let bone = &pose.bones()[usize::from(joint.bone_id as u16)];
-        let bone_id = joint.bone_id as u16;
+        let bone_id = bone_index(joint.bone_id);
+        let bone = &pose.bones()[bone_id];
 
         let mut rotation = bone.rotation;
-        if let Some(list) = overridden(overrides, 0, bone_id) {
-            list.apply_rotations(bone_id as u8, &mut rotation);
+        if let Some((list, bone)) = overridden(overrides, OverrideKind::Rotation, bone_id) {
+            list.apply_rotations(bone, &mut rotation);
         }
         let (p, q) = (parent_rotation, rotation);
         let identity_test = IDENTITY_TEST_OFFSET.wrapping_add(q.w.to_bits())
@@ -195,8 +215,8 @@ fn accumulate_rotations_and_scales(
         };
 
         let mut scale = bone.scale;
-        if let Some(list) = overridden(overrides, 1, bone_id) {
-            list.apply_scales(bone_id as u8, &mut scale);
+        if let Some((list, bone)) = overridden(overrides, OverrideKind::Scale, bone_id) {
+            list.apply_scales(bone, &mut scale);
         }
 
         let block = &mut matrices[index].rows;
@@ -272,10 +292,10 @@ fn place_bones(
                 )
             }
         };
-        let bone_id = joint.bone_id as u16;
-        let mut translation = pose.bones()[usize::from(bone_id)].translation;
-        if let Some(list) = overridden(overrides, 2, bone_id) {
-            list.apply_translations(bone_id as u8, &mut translation);
+        let bone_id = bone_index(joint.bone_id);
+        let mut translation = pose.bones()[bone_id].translation;
+        if let Some((list, bone)) = overridden(overrides, OverrideKind::Translation, bone_id) {
+            list.apply_translations(bone, &mut translation);
         }
         let [jx, jy, jz] = joint.position;
         // The joint's offset from its parent's origin.

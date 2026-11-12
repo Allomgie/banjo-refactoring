@@ -47,10 +47,10 @@ conversion is the renderer's); that is not a display list either.
 | Original | Rust | Spec | Cases | Traps | Mismatches |
 |---|---|---|---:|---:|---:|
 | `func_800DFAD0` | `BonePose::reset_to_identity` | `runtime_pose.toml` | 500 | 0 | 0 |
-| `func_800DFB40` | `BonePose::copy_rotation` | `runtime_pose.toml` | 514 | 0 | 0 |
-| `func_800DFB7C` | `BonePose::copy_bone` | `runtime_pose.toml` | 1186 | 0 | 0 |
-| `func_800DFBE0` | `BonePose::copy_scale` | `runtime_pose.toml` | 514 | 0 | 0 |
-| `func_800DFC20` | `BonePose::copy_translation` | `runtime_pose.toml` | 514 | 0 | 0 |
+| `func_800DFB40` | `BonePose::rotation` | `runtime_pose.toml` | 514 | 0 | 0 |
+| `func_800DFB7C` | `BonePose::bone` | `runtime_pose.toml` | 1186 | 0 | 0 |
+| `func_800DFBE0` | `BonePose::scale` | `runtime_pose.toml` | 514 | 0 | 0 |
+| `func_800DFC20` | `BonePose::translation` | `runtime_pose.toml` | 514 | 0 | 0 |
 | `func_800DFC60` | `BonePose::free` | `runtime_pose.toml` | 500 | 0 | 0 |
 | `func_800DFC80` | `BonePose::identity` | `runtime_pose.toml` | 500 | 0 | 0 |
 | `func_800DFCC0` | `BonePose::free (handle)` | `runtime_pose.toml` | 504 | 0 | 0 |

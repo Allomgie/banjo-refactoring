@@ -161,7 +161,7 @@ use crate::model::geometry::{GeometryEnvironment, GeometryView, ModeLists, NodeW
 use crate::model::reflection::reflection_look_at;
 use crate::model::settings::{
     BoneMatricesHandle, ColorMode, DEFAULT_DRAW_DISTANCE, DrawHook, DrawSettings, ExtraTransform,
-    LOOK_AT_SLOT_COUNT, ModelAddress, RenderContext, RenderModeLists,
+    LOOK_AT_SLOT_COUNT, LightingCallbacks, ModelAddress, RenderContext, RenderModeLists,
 };
 
 /// The handle the lighting callbacks keep for "the model being drawn": the
@@ -907,8 +907,8 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
                 .expect("the draw has set the vertex block");
             let callbacks = context.vertex_normals.is_some()
                 && self.settings.callbacks_enabled
-                && self.settings.callback_set != 2
-                && self.settings.callback_set != 3;
+                && self.settings.callback_set != LightingCallbacks::Flat.set()
+                && self.settings.callback_set != LightingCallbacks::NegativeMode.set();
             self.env.animate_vertices(
                 animation,
                 vertices,

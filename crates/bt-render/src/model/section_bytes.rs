@@ -16,7 +16,7 @@ impl SectionBytes<'_> {
     fn array<const N: usize>(&self, at: usize) -> Result<[u8; N], ModelError> {
         self.0
             .get(at..at + N)
-            .map(|bytes| std::array::from_fn(|i| bytes[i]))
+            .and_then(|bytes| bytes.try_into().ok())
             .ok_or(ModelError::TooShort {
                 needed: at + N,
                 available: self.0.len(),

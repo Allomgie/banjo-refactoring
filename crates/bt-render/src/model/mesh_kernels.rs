@@ -130,19 +130,39 @@ pub struct Offset {
 
 /// A rotation of a mesh group about the centre of its bounds: the angle in
 /// degrees from one value to another over a time, and the two corners of the
-/// bounds (`min x, min y, min z, max x, max y, max z`).
+/// bounds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rotation {
     /// The angle at time 0.
     pub from: f32,
     /// The angle at the end of the duration.
     pub to: f32,
-    /// The bounds of the group.
-    pub bounds: [i16; 6],
+    /// The lower corner of the group's bounds (x, y, z).
+    pub min: [i16; 3],
+    /// The upper corner of the group's bounds (x, y, z).
+    pub max: [i16; 3],
     /// The time that has passed.
     pub time: f32,
     /// The duration.
     pub duration: f32,
+}
+
+/// The source vertices with the destination vertices at the same places.
+///
+/// # Panics
+///
+/// If `dst` is shorter than `src`.
+fn pairs<'a>(
+    src: &'a [N64Vertex],
+    dst: &'a mut [N64Vertex],
+) -> impl Iterator<Item = (&'a N64Vertex, &'a mut N64Vertex)> {
+    assert!(
+        dst.len() >= src.len(),
+        "the destination has {} vertices, the source {}",
+        dst.len(),
+        src.len()
+    );
+    src.iter().zip(dst)
 }
 
 /// A colour channel from a float: through the `unsigned` conversion, keeping
@@ -167,7 +187,7 @@ fn position(value: f32) -> i16 {
 pub fn fade_vertex_colors(blend: &ColorBlend, src: &[N64Vertex], dst: &mut [N64Vertex]) {
     let t = blend.time / blend.duration;
     let step = blend_step(blend, t);
-    for (src, dst) in src.iter().zip(dst.iter_mut()) {
+    for (src, dst) in pairs(src, dst) {
         for (c, out) in dst.color.iter_mut().enumerate() {
             *out = channel((blend.from[c] + step[c]) * f32::from(src.color[c]));
         }
@@ -176,12 +196,7 @@ pub fn fade_vertex_colors(blend: &ColorBlend, src: &[N64Vertex], dst: &mut [N64V
 
 /// `(to - from) * t` per channel.
 fn blend_step(blend: &ColorBlend, t: f32) -> [f32; 4] {
-    [
-        (blend.to[0] - blend.from[0]) * t,
-        (blend.to[1] - blend.from[1]) * t,
-        (blend.to[2] - blend.from[2]) * t,
-        (blend.to[3] - blend.from[3]) * t,
-    ]
+    std::array::from_fn(|c| (blend.to[c] - blend.from[c]) * t)
 }
 
 /// Writes `source + offset` into the positions of the destination vertices,
@@ -205,7 +220,7 @@ pub fn translate_vertices(
     }
     let mut offset = Vec3::ZERO;
     geometry::lerp(&mut offset, &state.start, &state.end, t);
-    for (src, dst) in src.iter().zip(dst.iter_mut()) {
+    for (src, dst) in pairs(src, dst) {
         dst.position[0] = position(f32::from(src.position[0]) + offset.x);
         dst.position[1] = position(f32::from(src.position[1]) + offset.y);
         dst.position[2] = position(f32::from(src.position[2]) + offset.z);
@@ -227,7 +242,7 @@ pub fn offset_vertices(state: &Offset, axis: Axis, src: &[N64Vertex], dst: &mut 
         Axis::Y => 1,
         Axis::Z => 2,
     };
-    for (src, dst) in src.iter().zip(dst.iter_mut()) {
+    for (src, dst) in pairs(src, dst) {
         dst.position[component] = src.position[component].wrapping_add(offset);
     }
 }
@@ -258,13 +273,9 @@ pub fn lerp_vertex_colors(blend: &ColorBlend, dst: &mut [N64Vertex]) {
 #[doc(alias = "func_800ED424")]
 pub fn scale_vertex_colors(blend: &ColorBlend, src: &[N64Vertex], dst: &mut [N64Vertex]) {
     let t = blend.time / blend.duration;
-    let scale = [
-        (blend.from[0] + (blend.to[0] - blend.from[0]) * t) / 255.0,
-        (blend.from[1] + (blend.to[1] - blend.from[1]) * t) / 255.0,
-        (blend.from[2] + (blend.to[2] - blend.from[2]) * t) / 255.0,
-        (blend.from[3] + (blend.to[3] - blend.from[3]) * t) / 255.0,
-    ];
-    for (src, dst) in src.iter().zip(dst.iter_mut()) {
+    let step = blend_step(blend, t);
+    let scale: [f32; 4] = std::array::from_fn(|c| (blend.from[c] + step[c]) / 255.0);
+    for (src, dst) in pairs(src, dst) {
         for (c, out) in dst.color.iter_mut().enumerate() {
             *out = channel(f32::from(src.color[c]) * scale[c]);
         }
@@ -301,21 +312,19 @@ pub fn lerp_vertex_alpha(blend: &ColorBlend, dst: &mut [N64Vertex]) {
 pub fn rotate_vertices_about_center(state: &Rotation, src: &[N64Vertex], dst: &mut [N64Vertex]) {
     let angle = state.from + (state.time / state.duration) * (state.to - state.from);
     let center = [
-        (i32::from(state.bounds[0]) + i32::from(state.bounds[3])) as f32 * 0.5,
-        (i32::from(state.bounds[1]) + i32::from(state.bounds[4])) as f32 * 0.5,
+        (i32::from(state.min[0]) + i32::from(state.max[0])) as f32 * 0.5,
+        (i32::from(state.min[1]) + i32::from(state.max[1])) as f32 * 0.5,
     ];
-    for (src, dst) in src.iter().zip(dst.iter_mut()) {
-        let mut relative = Vec3::ZERO;
-        vec3::set(
-            &mut relative,
+    for (src, dst) in pairs(src, dst) {
+        let relative = Vec3::new(
             f32::from(src.position[0]) - center[0],
             f32::from(src.position[1]) - center[1],
             0.0,
         );
-        let before = relative;
-        vec3::rotate_z(&mut relative, &before, angle);
-        dst.position[0] = position(center[0] + relative.x);
-        dst.position[1] = position(center[1] + relative.y);
+        let mut rotated = Vec3::ZERO;
+        vec3::rotate_z(&mut rotated, &relative, angle);
+        dst.position[0] = position(center[0] + rotated.x);
+        dst.position[1] = position(center[1] + rotated.y);
     }
 }
 

@@ -51,10 +51,10 @@
 //!   and uses the registers for the conversion; nothing of that is
 //!   observable.
 
+use bt_core::math::float::round_to_i32;
 use bt_core::math::matrix::Mat4;
 
 use super::bone_matrices::MatrixPoolWriter;
-use super::point_transforms::round_to_i32;
 use crate::gfx::arena::Arena;
 use crate::gfx::matrix::FixedPointMatrix;
 
