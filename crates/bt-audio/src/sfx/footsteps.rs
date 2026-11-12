@@ -79,8 +79,9 @@ pub trait FootstepEnvironment {
     fn actor_position(&mut self, actor: ActorRef) -> Vec3;
 
     /// The actor's flag that selects the channel's pan mode (bit 0 of the
-    /// word at +0x70).
-    fn actor_pan_flag(&mut self, actor: ActorRef) -> i32;
+    /// word at +0x70): set for a sound muted above water, clear for one
+    /// muted under water ([`ChannelPool::play`]).
+    fn actor_pan_flag(&mut self, actor: ActorRef) -> bool;
 
     /// Whether the actor's animation is at `frame` (`func_80101E14`).
     fn animation_at_frame(&mut self, actor: ActorRef, frame: f32) -> bool;
@@ -88,7 +89,8 @@ pub trait FootstepEnvironment {
     /// The collision flags of the floor under the actor (`func_8010518C`).
     fn floor_flags(&mut self, actor: ActorRef) -> i32;
 
-    /// Whether the game is in mode 3 (`func_800D3948`).
+    /// Whether the game is in mode 3 (`func_800D3948`). What the mode
+    /// is has no name yet; the footsteps are silent in it.
     fn game_mode_is_three(&mut self) -> bool;
 
     /// The player's position (`func_8010D640`).
@@ -113,8 +115,13 @@ pub fn floor_material(env: &mut impl FootstepEnvironment, actor: ActorRef) -> i3
 
 /// Plays a footstep when the actor's animation is at one of the frames (a
 /// list ending with -1, or the default one), if the actor is within 1500
-/// units of the player. Returns 1 when the animation was at a frame (whether
-/// the surface has a sound or not), else 0.
+/// units of the player. Returns whether the animation was at a frame
+/// (whether the surface has a sound or not).
+///
+/// # Panics
+///
+/// With [`UNTERMINATED_FRAMES`] if the list has no end and the animation is
+/// at none of its frames.
 #[doc(alias = "func_80105230")]
 pub fn play_footsteps<E, R>(
     pool: &mut ChannelPool,
@@ -123,30 +130,29 @@ pub fn play_footsteps<E, R>(
     data: &FootstepData,
     actor: ActorRef,
     frames: Option<&[f32]>,
-) -> i32
+) -> bool
 where
     E: Environment + FootstepEnvironment,
     R: RomSource,
 {
     if ctx.env.game_mode_is_three() {
-        return 0;
+        return false;
     }
     let player_position = ctx.env.player_position();
     let actor_position = ctx.env.actor_position(actor);
     if SILENT_DISTANCE_SQUARED <= vec3::distance_squared(&player_position, &actor_position) {
-        return 0;
+        return false;
     }
     let frames = frames.unwrap_or(&data.default_frames);
-    let mut index = 0;
-    loop {
-        let frame = *frames.get(index).expect(UNTERMINATED_FRAMES);
+    for (index, &frame) in frames.iter().enumerate() {
         if frame == -1.0 {
-            return 0;
+            return false;
         }
         if ctx.env.animation_at_frame(actor, frame) {
             let material = floor_material(ctx.env, actor);
-            if let Some(step) = ctx.env.footstep_sound(material, (index & 1) as i32) {
-                let pan_flag = ctx.env.actor_pan_flag(actor);
+            let foot = (index & 1) as i32;
+            if let Some(step) = ctx.env.footstep_sound(material, foot) {
+                let pan_mode = i32::from(ctx.env.actor_pan_flag(actor));
                 sources.set_default_pitch(step.pitch);
                 sources.set_default_volume(step.volume);
                 sources.set_default_sound(step.sound as u32);
@@ -154,13 +160,13 @@ where
                     sources,
                     ctx,
                     FOOTSTEP_CATEGORY,
-                    pan_flag,
+                    pan_mode,
                     Some(&actor_position),
                     Some(&data.script),
                 );
             }
-            return 1;
+            return true;
         }
-        index += 1;
     }
+    panic!("{UNTERMINATED_FRAMES}");
 }

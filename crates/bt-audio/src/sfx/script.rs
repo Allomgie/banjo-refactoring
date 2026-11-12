@@ -170,7 +170,29 @@ impl Opcode {
             Opcode::VolumeEnvelope => 3,
             Opcode::PitchCurve => 4,
             Opcode::PitchRiseHoldFall => 6,
-            _ => 0,
+            Opcode::DistanceFalloff
+            | Opcode::End
+            | Opcode::Finish
+            | Opcode::Reverb
+            | Opcode::ReleasePolicy
+            | Opcode::Countdown
+            | Opcode::FixedPan
+            | Opcode::SmoothPan
+            | Opcode::PlayOnce
+            | Opcode::Reinitialize
+            | Opcode::Play
+            | Opcode::Cancel
+            | Opcode::Positional
+            | Opcode::FullVolume
+            | Opcode::ListenerMode
+            | Opcode::DuckMusic
+            | Opcode::DefaultPitch
+            | Opcode::DefaultVolume
+            | Opcode::AlwaysBehind
+            | Opcode::VolumeDucked
+            | Opcode::DefaultSound
+            | Opcode::RawReverb
+            | Opcode::AlwaysAudible => 0,
         }
     }
 }
@@ -242,14 +264,15 @@ impl<'a> ScriptReader<'a> {
 /// What carrying out an op decides about the rest of the script.
 enum Flow {
     Continue,
-    Return(i32),
+    Return(SourceId),
 }
 
 impl SoundSources {
-    /// Runs a sound script on a source, allocating one for handle 0, and
-    /// returns the handle (0 if none could be allocated, or if the script
-    /// finished the source). With a position the source becomes positional.
-    /// Without a script the source is played. `func_800C4350`.
+    /// Runs a sound script on a source, allocating one for
+    /// [`SourceId::NONE`], and returns the handle ([`SourceId::NONE`] if none
+    /// could be allocated, or if the script finished the source). With a
+    /// position the source becomes positional. Without a script the source
+    /// is played. `func_800C4350`.
     #[doc(alias = "func_800C4350")]
     pub fn run_script<E: Environment, R: RomSource>(
         &mut self,
@@ -257,13 +280,14 @@ impl SoundSources {
         handle: SourceId,
         position: Option<&Vec3>,
         script: Option<&[i16]>,
-    ) -> i32 {
-        let mut handle = handle;
+    ) -> SourceId {
+        let handle = if handle.is_none() {
+            self.allocate_source(ctx.env)
+        } else {
+            handle
+        };
         if handle.is_none() {
-            handle = self.allocate_source(ctx.env);
-            if handle.is_none() {
-                return 0;
-            }
+            return SourceId::NONE;
         }
         if let Some(position) = position {
             let context = ctx.env.map_id();
@@ -274,10 +298,8 @@ impl SoundSources {
             source.context = context;
         }
         let Some(script) = script else {
-            if !handle.is_none() {
-                self.play(ctx, handle);
-            }
-            return i32::from(handle.0);
+            self.play(ctx, handle);
+            return handle;
         };
         let mut reader = ScriptReader::new(script);
         let mut play_at_end = false;
@@ -290,7 +312,7 @@ impl SoundSources {
         if play_at_end {
             self.play(ctx, handle);
         }
-        i32::from(handle.0)
+        handle
     }
 
     /// Runs a script on a new source and plays it (`func_800C4AF0`).
@@ -301,9 +323,8 @@ impl SoundSources {
         position: Option<&Vec3>,
         script: Option<&[i16]>,
     ) {
-        let result = self.run_script(ctx, SourceId::NONE, position, script);
-        let handle = SourceId(result as u8);
-        if result == 0 {
+        let handle = self.run_script(ctx, SourceId::NONE, position, script);
+        if handle.is_none() {
             return;
         }
         if position.is_none() {
@@ -314,7 +335,9 @@ impl SoundSources {
         self.play(ctx, handle);
     }
 
-    /// Carries out one op.
+    /// Carries out one op. `handle` is a source (not [`SourceId::NONE`]), so
+    /// the setters of [`SoundSources`] that check for none write what the
+    /// original's inlined stores write.
     fn apply_op<E: Environment, R: RomSource>(
         &mut self,
         ctx: &mut Context<'_, E, R>,
@@ -369,10 +392,10 @@ impl SoundSources {
                         .remove(SourceFlags::ALWAYS_AUDIBLE);
                 }
             }
-            Opcode::End => return Flow::Return(i32::from(handle.0)),
+            Opcode::End => return Flow::Return(handle),
             Opcode::Finish => {
                 self.finish(ctx.env, handle);
-                return Flow::Return(0);
+                return Flow::Return(SourceId::NONE);
             }
             Opcode::Reverb => {
                 let source = &mut self.sources[index];
@@ -387,50 +410,27 @@ impl SoundSources {
                 source.flags.insert(SourceFlags::PAN);
             }
             Opcode::SmoothPan => self.sources[index].smooth_pan = u8::from(op.immediate != 0),
-            Opcode::Pitch => {
-                let source = &mut self.sources[index];
-                source.pitch = op.fraction(0);
-                source.flags.insert(SourceFlags::PITCH);
-            }
+            Opcode::Pitch => self.set_pitch(handle, op.fraction(0)),
             Opcode::PitchSweep => {
-                let source = &mut self.sources[index];
-                let (pitch, limit, speed) = (op.fraction(0), op.fraction(1), op.fraction(2));
-                source.mode = PitchMode::SWEEP;
-                source.pitch = pitch;
-                source.pitch_parameters[pitch_slot::SWEEP_LIMIT] = limit;
-                source.pitch_parameters[pitch_slot::SWEEP_SPEED] = speed;
-                source.flags.insert(SourceFlags::PITCH);
+                self.set_pitch_sweep(handle, op.fraction(0), op.fraction(1), op.fraction(2));
             }
             Opcode::PitchCurve => {
+                // Unlike `set_pitch_curve`, the opcode leaves the pitch as it is.
                 let source = &mut self.sources[index];
                 source.mode = PitchMode::CURVE;
-                for at in 0..4 {
-                    source.pitch_parameters[at] = op.fraction(at);
-                }
+                source.pitch_parameters[pitch_slot::CURVE_START_TIME] = op.fraction(0);
+                source.pitch_parameters[pitch_slot::CURVE_END_TIME] = op.fraction(1);
+                source.pitch_parameters[pitch_slot::CURVE_START_PITCH] = op.fraction(2);
+                source.pitch_parameters[pitch_slot::CURVE_END_PITCH] = op.fraction(3);
                 source.flags.insert(SourceFlags::PITCH);
             }
             Opcode::RandomPitch => {
-                let (low, high) = (op.fraction(0), op.fraction(1));
-                let pitch = ctx.env.random_float(low, high);
-                let source = &mut self.sources[index];
-                source.pitch = pitch;
-                source.flags.insert(SourceFlags::PITCH);
+                let pitch = ctx.env.random_float(op.fraction(0), op.fraction(1));
+                self.set_pitch(handle, pitch);
             }
-            Opcode::DefaultPitch => {
-                let pitch = self.settings.default_pitch;
-                let source = &mut self.sources[index];
-                source.pitch = pitch;
-                source.flags.insert(SourceFlags::PITCH);
-            }
+            Opcode::DefaultPitch => self.set_pitch(handle, self.settings.default_pitch),
             Opcode::PitchWobble => {
-                let source = &mut self.sources[index];
-                let (low, high, step) = (op.fraction(0), op.fraction(1), op.fraction(2));
-                source.mode = PitchMode::WOBBLE;
-                source.pitch_parameters[pitch_slot::WOBBLE_LOW] = low;
-                source.pitch_parameters[pitch_slot::WOBBLE_HIGH] = high;
-                source.pitch_parameters[pitch_slot::WOBBLE_STEP] = step;
-                source.pitch = (low + high) * 0.5;
-                source.flags.insert(SourceFlags::PITCH);
+                self.set_pitch_wobble(handle, op.fraction(0), op.fraction(1), op.fraction(2));
             }
             Opcode::PlayOnce => {
                 let source = &mut self.sources[index];
@@ -498,9 +498,12 @@ impl SoundSources {
             Opcode::PitchRiseHoldFall => {
                 let source = &mut self.sources[index];
                 source.mode = PitchMode::RISE_HOLD_FALL;
-                for at in 0..6 {
-                    source.pitch_parameters[at] = op.fraction(at);
-                }
+                source.pitch_parameters[pitch_slot::RISE_TIME] = op.fraction(0);
+                source.pitch_parameters[pitch_slot::HOLD_TIME] = op.fraction(1);
+                source.pitch_parameters[pitch_slot::FALL_TIME] = op.fraction(2);
+                source.pitch_parameters[pitch_slot::RISE_PITCH] = op.fraction(3);
+                source.pitch_parameters[pitch_slot::HOLD_PITCH] = op.fraction(4);
+                source.pitch_parameters[pitch_slot::FALL_PITCH] = op.fraction(5);
                 source.flags.insert(SourceFlags::PITCH);
             }
         }

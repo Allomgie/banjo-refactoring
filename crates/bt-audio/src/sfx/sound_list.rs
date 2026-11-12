@@ -29,7 +29,7 @@ use super::{Context, Environment, SoundSources};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SoundList {
     /// The scripts, by index.
-    pub scripts: Vec<Vec<i16>>,
+    scripts: Vec<Vec<i16>>,
 }
 
 impl SoundList {
@@ -40,9 +40,9 @@ impl SoundList {
 
     /// The script of sound `index`.
     fn script(&self, index: i32) -> &[i16] {
-        let index = index as u32 as usize;
-        self.scripts
-            .get(index)
+        usize::try_from(index)
+            .ok()
+            .and_then(|at| self.scripts.get(at))
             .unwrap_or_else(|| panic!("the sound list has no sound {index}"))
     }
 

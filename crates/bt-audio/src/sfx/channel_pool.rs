@@ -29,7 +29,10 @@
 //! - **The counts are ROM content.** `D_80124730` is initialised data; the
 //!   caller reads it from the ROM and passes it to [`ChannelPool::new`].
 //! - **A count above 2 panics.** The original would write into the next
-//!   category's entries; the data has counts of 1 and 2 only.
+//!   category's entries; the data has counts of 1 and 2 only. The port
+//!   stops before it touches the channels of such a category.
+//! - **No result.** `func_8010D930` returns 1 in every case;
+//!   [`ChannelPool::play`] returns nothing.
 //! - **The ignored arguments.** `func_8010DA30` calls `func_800C2FDC` with
 //!   three arguments; the callee takes one.
 //! - **The distances are code.** The range of a positional channel (200 to
@@ -50,15 +53,28 @@ pub const CHANNELS_PER_CATEGORY: usize = 2;
 pub const NEAR_DISTANCE: f32 = 200.0;
 /// The distance from which a positional channel is silent.
 pub const FAR_DISTANCE: f32 = 3000.0;
+/// The start time of a free channel; it sorts before every frame, so a free
+/// channel is the oldest.
+pub const NOT_STARTED: i32 = -1;
+/// The reverb of a channel that is muted above water.
+pub const ABOVE_WATER_REVERB: i32 = 0x40;
 
 /// One channel: a source and the frame it was started at (8 bytes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Channel {
     /// The source, or none.
     pub source: SourceId,
-    /// The frame counter when the channel was started; -1 for a channel
-    /// that is free.
+    /// The frame counter when the channel was started; [`NOT_STARTED`] for
+    /// a channel that is free.
     pub start_time: i32,
+}
+
+impl Channel {
+    /// A free channel.
+    pub const FREE: Channel = Channel {
+        source: SourceId::NONE,
+        start_time: NOT_STARTED,
+    };
 }
 
 /// The channels.
@@ -81,28 +97,33 @@ impl ChannelPool {
         }
     }
 
+    /// The channels in use, category by category.
+    ///
+    /// # Panics
+    ///
+    /// At a category whose count is above [`CHANNELS_PER_CATEGORY`] (module
+    /// documentation).
+    fn active_mut(&mut self) -> impl Iterator<Item = &mut Channel> {
+        self.channels
+            .iter_mut()
+            .zip(self.channel_counts)
+            .flat_map(|(row, count)| &mut row[..usize::from(count)])
+    }
+
     /// Frees every channel without stopping its source.
     #[doc(alias = "func_8010D790")]
     pub fn reset(&mut self) {
-        for category in 0..CATEGORY_COUNT {
-            for channel in 0..usize::from(self.channel_counts[category]) {
-                self.channels[category][channel] = Channel {
-                    source: SourceId::NONE,
-                    start_time: -1,
-                };
-            }
+        for channel in self.active_mut() {
+            *channel = Channel::FREE;
         }
     }
 
     /// Frees the channels whose source has stopped playing.
     #[doc(alias = "func_8010D7EC")]
     pub fn free_finished(&mut self, sources: &mut SoundSources, env: &mut impl Environment) {
-        for category in 0..CATEGORY_COUNT {
-            for channel in 0..usize::from(self.channel_counts[category]) {
-                let entry = &mut self.channels[category][channel];
-                if !entry.source.is_none() && !sources.is_playing(entry.source) {
-                    Self::free_channel(entry, sources, env);
-                }
+        for channel in self.active_mut() {
+            if !channel.source.is_none() && !sources.is_playing(channel.source) {
+                Self::free_channel(channel, sources, env);
             }
         }
     }
@@ -110,10 +131,8 @@ impl ChannelPool {
     /// Frees every channel, finishing the sources it holds.
     #[doc(alias = "func_8010D89C")]
     pub fn free_all(&mut self, sources: &mut SoundSources, env: &mut impl Environment) {
-        for category in 0..CATEGORY_COUNT {
-            for channel in 0..usize::from(self.channel_counts[category]) {
-                Self::free_channel(&mut self.channels[category][channel], sources, env);
-            }
+        for channel in self.active_mut() {
+            Self::free_channel(channel, sources, env);
         }
     }
 
@@ -122,7 +141,7 @@ impl ChannelPool {
     /// one gets a new source. A positional sound is audible from 200 to 3000
     /// away. `pan_mode` is negative for a sound that the listener's position
     /// does not change, 0 for one muted under water, and positive for one
-    /// muted above it with a reverb of 0x40. Returns 1.
+    /// muted above it with a reverb of [`ABOVE_WATER_REVERB`].
     #[doc(alias = "func_8010D930")]
     pub fn play<E: Environment, R: RomSource>(
         &mut self,
@@ -132,7 +151,7 @@ impl ChannelPool {
         pan_mode: i32,
         position: Option<&Vec3>,
         script: Option<&[i16]>,
-    ) -> i32 {
+    ) {
         let oldest = self.oldest_index(category);
         if self.channels[category][oldest].source.is_none() {
             self.channels[category][oldest].source = sources.allocate_source(ctx.env);
@@ -144,21 +163,18 @@ impl ChannelPool {
             sources.set_audible_range(source, NEAR_DISTANCE, FAR_DISTANCE);
         }
         sources.set_policy(source, ReleasePolicy::HELD);
-        if pan_mode >= 0 {
-            if pan_mode != 0 {
+        match pan_mode {
+            ..=-1 => sources.set_listener_mode(source, ListenerMode::UNAFFECTED),
+            0 => sources.set_listener_mode(source, ListenerMode::MUFFLED_UNDERWATER),
+            1.. => {
                 sources.set_listener_mode(source, ListenerMode::MUFFLED_ABOVE_WATER);
-                sources.set_reverb(source, 0x40);
-            } else {
-                sources.set_listener_mode(source, ListenerMode::MUFFLED_UNDERWATER);
+                sources.set_reverb(source, ABOVE_WATER_REVERB);
             }
-        } else {
-            sources.set_listener_mode(source, ListenerMode::UNAFFECTED);
         }
         sources.run_script(ctx, source, position, script);
         sources.set_release_when_timed_out(source, 0);
         sources.play(ctx, source);
         self.channels[category][oldest].start_time = ctx.frames.frames();
-        1
     }
 
     /// Frees a channel: finishes its source if it holds one, and marks it
@@ -174,7 +190,7 @@ impl ChannelPool {
             sources.finish(env, source);
             channel.source = SourceId::NONE;
         }
-        channel.start_time = -1;
+        channel.start_time = NOT_STARTED;
     }
 
     /// The index of the channel of a category that was started longest ago;

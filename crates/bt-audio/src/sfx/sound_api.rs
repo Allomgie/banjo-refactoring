@@ -109,7 +109,7 @@ pub fn set_sound_pitch(env: &mut impl SoundPlayback, sound: Option<SoundId>, pit
 /// Sets the volume of a sound, at most 0x7FFF.
 #[doc(alias = "func_800DC454")]
 pub fn set_sound_volume(env: &mut impl SoundPlayback, sound: Option<SoundId>, volume: u16) {
-    let volume = if volume >= 0x8000 { 0x7FFF } else { volume };
+    let volume = volume.min(0x7FFF);
     env.post_sound_event(sound, SoundEventKind::SET_VOLUME, u32::from(volume));
 }
 
