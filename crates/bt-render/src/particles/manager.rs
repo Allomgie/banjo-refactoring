@@ -220,6 +220,39 @@ impl EmitterManager {
         }
     }
 
+    /// Updates the emitter with the id once, with the manager's switch and
+    /// bounce sound cooldown: the step [`run_script_then_update`] takes
+    /// after its script. Unlike [`update`](Self::update), it neither counts
+    /// the cooldown down nor frees the emitter.
+    ///
+    /// [`run_script_then_update`]: super::script::run_script_then_update
+    ///
+    /// # Panics
+    ///
+    /// When the emitter is not in the list.
+    pub fn update_one(
+        &mut self,
+        id: EmitterId,
+        environment: &mut impl ParticleEnvironment,
+        delta: f32,
+        rng: &mut Rng,
+    ) {
+        let entry = self
+            .emitters
+            .iter_mut()
+            .flatten()
+            .find(|entry| entry.id == id)
+            .expect("the emitter is in the list");
+        update_emitter(
+            &mut entry.emitter,
+            environment,
+            self.update_enabled,
+            delta,
+            &mut self.bounce_sound_cooldown,
+            rng,
+        );
+    }
+
     /// Clears the flag that makes the emitter free itself when it has run
     /// out (the emitters of the shared cache are freed by their owner).
     #[doc(alias = "func_800B5534")]
@@ -261,24 +294,19 @@ impl EmitterManager {
         if self.emitters.is_none() {
             return freed;
         }
-        let count = self.emitters.as_ref().map_or(0, Vec::len);
-        for index in 0..count {
-            let update_enabled = self.update_enabled;
-            let mut cooldown = self.bounce_sound_cooldown;
-            let entry = &mut self.emitters.as_mut().expect("list")[index];
+        for entry in self.emitters.iter_mut().flatten() {
             update_emitter(
                 &mut entry.emitter,
                 environment,
-                update_enabled,
+                self.update_enabled,
                 delta,
-                &mut cooldown,
+                &mut self.bounce_sound_cooldown,
                 rng,
             );
             let settings = &mut entry.emitter.settings;
             settings.finished = settings.free_when_finished
                 && settings.spawn_mode == SPAWN_STOPPED
                 && entry.emitter.live_end == 0;
-            self.bounce_sound_cooldown = cooldown;
         }
         let list = self.emitters.as_mut().expect("list");
         let mut index = 0;
