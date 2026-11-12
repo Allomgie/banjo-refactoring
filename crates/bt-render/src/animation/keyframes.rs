@@ -134,58 +134,15 @@ pub fn evaluate_track(track: &Track, frame: f32, span: i32) -> f32 {
         return f32::from(keys[0].value) * VALUE_SCALE;
     }
     let last = keys.len() - 1;
-    let frame_of = |index: usize| u32::from(keys[index].frame());
     // `trunc.w.s` and then an unsigned comparison: a negative frame is a
     // large number.
     let target = truncate_to_i32(frame) as u32;
-    let span_bits = span as u32;
-
-    let first_frame = frame_of(0);
-    // The segment: the two keyframes and their frame numbers.
-    let (lower, upper, lower_frame, upper_frame);
-    if target < first_frame {
-        if span != 0 {
-            lower = last;
-            upper = 0;
-            lower_frame = frame_of(last).wrapping_sub(span_bits);
-            upper_frame = first_frame;
-        } else {
-            lower = 0;
-            upper = 0;
-            lower_frame = first_frame;
-            upper_frame = first_frame;
-        }
-    } else if target < frame_of(last) {
-        // The keyframes are sorted: the search halves the index range of
-        // `lower` and `upper` until they are neighbours.
-        let (mut low, mut high) = (0, last);
-        loop {
-            let half = (high - low) / 2;
-            if half == 0 {
-                break;
-            }
-            let middle = low + half;
-            if target < frame_of(middle) {
-                high = middle;
-            } else {
-                low = middle;
-            }
-        }
-        lower = low;
-        upper = high;
-        lower_frame = frame_of(low);
-        upper_frame = frame_of(high);
-    } else if span != 0 {
-        lower = last;
-        upper = 0;
-        lower_frame = frame_of(last);
-        upper_frame = first_frame.wrapping_add(span_bits);
-    } else {
-        lower = last;
-        upper = last;
-        lower_frame = frame_of(last);
-        upper_frame = lower_frame;
-    }
+    let Segment {
+        lower,
+        upper,
+        lower_frame,
+        upper_frame,
+    } = segment(keys, target, span);
 
     // The weight of the upper keyframe in the segment.
     let mut weight = 1.0f32;
@@ -220,36 +177,17 @@ pub fn evaluate_track(track: &Track, frame: f32, span: i32) -> f32 {
     } else {
         i32::from(keys[0].value)
     };
-    let (value_before, mut value_lower, mut value_upper, mut value_after) = (
+    let mut values = [
         before,
         i32::from(lower_key.value),
         i32::from(upper_key.value),
         after,
-    );
-
-    // A rotation: consecutive values more than half a turn (360 degrees)
-    // apart are brought together by a full 720 degrees, as the differences
-    // of the values; the values are rebuilt from the first one.
+    ];
     let is_angle = track.code >= FIRST_ANGLE_CODE;
     if is_angle {
-        let bring_together = |difference: i32| {
-            if (difference.wrapping_add(HALF_RANGE) as u32) > FULL_RANGE as u32 {
-                if difference < 0 {
-                    difference + FULL_RANGE
-                } else {
-                    difference - FULL_RANGE
-                }
-            } else {
-                difference
-            }
-        };
-        let first_difference = bring_together(value_lower - value_before);
-        let second_difference = bring_together(value_upper - value_lower);
-        let third_difference = bring_together(value_after - value_upper);
-        value_lower = value_before + first_difference;
-        value_upper = value_lower + second_difference;
-        value_after = value_upper + third_difference;
+        values = unwrap_angles(values);
     }
+    let [value_before, value_lower, value_upper, value_after] = values;
 
     let mut result = if flags == 0 {
         let from = value_lower as f32 * VALUE_SCALE;
@@ -269,16 +207,126 @@ pub fn evaluate_track(track: &Track, frame: f32, span: i32) -> f32 {
     };
 
     if is_angle {
-        // Reduced into 0 to 360: the whole turns are cut off towards zero,
-        // and a negative result gets a turn added.
-        let negative_or_nan = result.abs() != result;
-        let turns = truncate_to_i32(INVERSE_TURN * result) as f32;
-        result -= turns * TURN;
-        if negative_or_nan {
-            result += TURN;
-        }
+        result = reduce_angle(result);
     }
     result
+}
+
+/// The segment of a track around a frame: the indices of its two keyframes
+/// and their frame numbers.
+struct Segment {
+    lower: usize,
+    upper: usize,
+    lower_frame: u32,
+    upper_frame: u32,
+}
+
+/// The segment that holds the frame `target` in a track of two or more
+/// keyframes. Before the first keyframe and from the last one on, a wrapped
+/// animation (`span` not 0) runs from the last keyframe to the first across
+/// the span; otherwise the segment is the first or the last keyframe alone.
+fn segment(keys: &[Keyframe], target: u32, span: i32) -> Segment {
+    let last = keys.len() - 1;
+    let frame_of = |index: usize| u32::from(keys[index].frame());
+    let span_bits = span as u32;
+    let first_frame = frame_of(0);
+    if target < first_frame {
+        if span != 0 {
+            Segment {
+                lower: last,
+                upper: 0,
+                lower_frame: frame_of(last).wrapping_sub(span_bits),
+                upper_frame: first_frame,
+            }
+        } else {
+            Segment {
+                lower: 0,
+                upper: 0,
+                lower_frame: first_frame,
+                upper_frame: first_frame,
+            }
+        }
+    } else if target < frame_of(last) {
+        // The keyframes are sorted: the search halves the index range of
+        // `lower` and `upper` until they are neighbours.
+        let (mut low, mut high) = (0, last);
+        loop {
+            let half = (high - low) / 2;
+            if half == 0 {
+                break;
+            }
+            let middle = low + half;
+            if target < frame_of(middle) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        Segment {
+            lower: low,
+            upper: high,
+            lower_frame: frame_of(low),
+            upper_frame: frame_of(high),
+        }
+    } else if span != 0 {
+        Segment {
+            lower: last,
+            upper: 0,
+            lower_frame: frame_of(last),
+            upper_frame: first_frame.wrapping_add(span_bits),
+        }
+    } else {
+        Segment {
+            lower: last,
+            upper: last,
+            lower_frame: frame_of(last),
+            upper_frame: frame_of(last),
+        }
+    }
+}
+
+/// A difference of two rotation values brought into half a turn (360
+/// degrees) either way by a full 720 degrees.
+fn bring_together(difference: i32) -> i32 {
+    if (difference.wrapping_add(HALF_RANGE) as u32) > FULL_RANGE as u32 {
+        if difference < 0 {
+            difference + FULL_RANGE
+        } else {
+            difference - FULL_RANGE
+        }
+    } else {
+        difference
+    }
+}
+
+/// The four values of a rotation segment with consecutive values more than
+/// half a turn apart brought together ([`bring_together`] on the
+/// differences); the values are rebuilt from the first one.
+fn unwrap_angles([before, lower, upper, after]: [i32; 4]) -> [i32; 4] {
+    let first_difference = bring_together(lower - before);
+    let second_difference = bring_together(upper - lower);
+    let third_difference = bring_together(after - upper);
+    let lower = before + first_difference;
+    let upper = lower + second_difference;
+    let after = upper + third_difference;
+    [before, lower, upper, after]
+}
+
+/// A rotation reduced into 0 to 360: the whole turns are cut off towards
+/// zero, and a negative result gets a turn added.
+///
+/// # Panics
+///
+/// Where the console stops: the result divided by 360 is NaN, infinite or
+/// outside the `i32` range.
+fn reduce_angle(result: f32) -> f32 {
+    let negative_or_nan = result.abs() != result;
+    let turns = truncate_to_i32(INVERSE_TURN * result) as f32;
+    let mut reduced = result - turns * TURN;
+    if negative_or_nan {
+        reduced += TURN;
+    }
+    reduced
 }
 
 /// The keyframe evaluator of the animation files: [`evaluate_track`].

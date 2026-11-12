@@ -85,6 +85,11 @@
 //!   `core2/anctrl.c` (`func_8008AEE4`, `func_8008AF04`) pass them on from
 //!   their own second parameter, which the C declares without (a K&R
 //!   artefact). The port takes the value as an explicit parameter.
+//! * **The third slot** is a word of the object in both modes. In
+//!   [`PoseMode::Double`] the original never sets it, and the third-slot
+//!   functions (`func_8008BC4C`, `func_8008BD74`) read it whatever the mode,
+//!   so the port keeps three slots next to the mode rather than an
+//!   `Option` for the third.
 //! * **Return values.** `func_8008C200`, `func_8008C238`, `func_8008BC2C`,
 //!   `func_8008BC4C`, `func_8008BC6C` and the others declared `int` without
 //!   a `return` hand on the result of their last call, or nothing. The
@@ -141,7 +146,7 @@ pub type PostProcess<E> = fn(&mut E, <E as PoseBuffers>::Buffer, i32);
 pub struct AnimationInstance<E: AnimationEvaluator> {
     callback: Option<PostProcess<E>>,
     callback_argument: i32,
-    current_slot: u8,
+    current_slot: usize,
     slots: [PoseSlot; SLOT_COUNT],
     timer: f32,
     blend: f32,
@@ -181,7 +186,7 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
     pub fn from_parts(
         callback: Option<PostProcess<E>>,
         callback_argument: i32,
-        current_slot: u8,
+        current_slot: usize,
         slots: [PoseSlot; 3],
         timer: f32,
         blend: f32,
@@ -245,7 +250,7 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
     }
 
     /// The index of the current slot (0 or 1).
-    pub fn current_slot_index(&self) -> u8 {
+    pub fn current_slot_index(&self) -> usize {
         self.current_slot
     }
 
@@ -306,7 +311,7 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
     /// Resets the current slot's pose to the identity (`func_8008BC2C`).
     #[doc(alias = "func_8008BC2C")]
     pub fn reset_current_pose(&self, cache: &mut PoseCache, env: &mut E) {
-        self.reset_slot_pose(usize::from(self.current_slot), cache, env);
+        self.reset_slot_pose(self.current_slot, cache, env);
     }
 
     /// Resets the third slot's pose to the identity (`func_8008BC4C`).
@@ -324,7 +329,7 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
     /// Whether the current slot holds a pose buffer (`func_8008BC94`).
     #[doc(alias = "func_8008BC94")]
     pub fn current_pose_held(&self, cache: &PoseCache) -> bool {
-        self.slot_holds_pose(usize::from(self.current_slot), cache)
+        self.slot_holds_pose(self.current_slot, cache)
     }
 
     /// Whether the other slot holds a pose buffer (`func_8008BCB4`).
@@ -344,7 +349,7 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
     #[doc(alias = "func_8008BD1C")]
     #[doc(alias = "func_8008C27C")]
     pub fn current_pose(&self, cache: &mut PoseCache, env: &mut E) -> E::Buffer {
-        self.slot_pose(usize::from(self.current_slot), cache, env)
+        self.slot_pose(self.current_slot, cache, env)
     }
 
     /// The other pose, the previous one (`func_8008BD3C`).
@@ -365,22 +370,21 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
     #[doc(alias = "func_8008BD94")]
     pub fn evaluate_double_buffered(&mut self, cache: &mut PoseCache, env: &mut E) {
         if self.command == PoseCommand::SwapPoses && self.current_pose_held(cache) {
-            self.current_slot = if self.current_slot != 0 { 0 } else { 1 };
+            self.current_slot = self.other_slot_index();
         }
         self.command = PoseCommand::None;
-        if self.blend < 1.0 && self.other_pose_held(cache) {
-            let asset = env.animation_asset(self.animation_id);
-            let pose = self.current_pose(cache, env);
-            env.evaluate_animation(asset, self.timer, self.use_span, pose);
+        // The evaluation below touches only the current slot's entry, so the
+        // other slot holds a buffer after it as before.
+        let blending = self.blend < 1.0 && self.other_pose_held(cache);
+        let asset = env.animation_asset(self.animation_id);
+        let pose = self.current_pose(cache, env);
+        env.evaluate_animation(asset, self.timer, self.use_span, pose);
+        if blending {
             let destination = self.current_pose(cache, env);
             let from = self.other_pose(cache, env);
             let to = self.current_pose(cache, env);
             env.blend_poses(destination, from, to, self.blend);
-            return;
         }
-        let asset = env.animation_asset(self.animation_id);
-        let pose = self.current_pose(cache, env);
-        env.evaluate_animation(asset, self.timer, self.use_span, pose);
     }
 
     /// Evaluates the animation into the third pose and blends the other pose
@@ -393,7 +397,7 @@ impl<E: AnimationEvaluator> AnimationInstance<E> {
         let command = self.command;
         if command == PoseCommand::SwapPoses && !self.first_frame {
             if self.current_pose_held(cache) {
-                self.current_slot = if self.current_slot != 0 { 0 } else { 1 };
+                self.current_slot = self.other_slot_index();
                 self.reset_third_pose(cache, env);
             }
         } else if command == PoseCommand::ResetPose {

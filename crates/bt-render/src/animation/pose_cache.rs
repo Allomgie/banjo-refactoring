@@ -27,7 +27,7 @@
 //! | `func_8008B954` | [`PoseCache::release_slot`] |
 //! | `func_8008B9C4` | [`PoseCache::refresh_slot`] |
 //! | `func_8008BA5C` | [`PoseCache::defragment`] (empty) |
-//! | `func_8008BAC0` | `PoseCache::find_free_entry` (private) |
+//! | `func_8008BAC0` | `PoseCache::claim_free_entry` (private) |
 //! | `func_8008BBC0` | `PoseCache::clear_entries` (private) |
 //!
 //! | Original global | Rust |
@@ -58,7 +58,14 @@
 //!   [`PoseCache::release_all_and_shrink`] (which grows a pool shorter than
 //!   10 entries to 10 without clearing them) is only called on the pool of
 //!   10 or more entries that [`PoseCache::initialise`] and the growth keep
-//!   \[A\]. The port's entries are zero.
+//!   \[A\]. The port's entries are zero. `Vec::resize` already makes the
+//!   new entries empty, so the port's `clear_entries` after a growth changes
+//!   nothing; it stays as the ported function.
+//! * **The handle** of an entry is `Option<PoseHandle>`: the original's 0
+//!   for "no buffer" is `None` ([`PoseHandle::from_word`],
+//!   [`PoseHandle::word`]). The flush asks the library to release handle 0
+//!   for an entry without a buffer; the port passes [`PoseHandle::ZERO`]
+//!   there.
 //! * **The used flag** is an `s16` in the original that only the pool
 //!   functions write (1 or 0); it is a `bool` here.
 //! * **A slot that is not in the pool.** The original reads and writes 6
@@ -68,7 +75,7 @@
 //!   [`PoseCache::claim_slot`], and the pool never shrinks below its last
 //!   used entry \[A\].
 
-use super::PoseBuffers;
+use super::{PoseBuffers, PoseHandle};
 
 /// The entries a new pool has (`heap_alloc(0x3C)` of 6-byte entries).
 pub const INITIAL_ENTRY_COUNT: usize = 10;
@@ -113,8 +120,8 @@ impl PoseSlot {
 /// One entry of the pool (6 bytes in the original).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PoolEntry {
-    /// The handle of the pose buffer behind the slot, 0 for none.
-    pub handle: i16,
+    /// The handle of the pose buffer behind the slot.
+    pub handle: Option<PoseHandle>,
     /// The frames left before the buffer is given back.
     pub time_to_live: i16,
     /// Whether a slot has claimed the entry.
@@ -169,9 +176,8 @@ impl PoseCache {
     pub fn free_all(&mut self, buffers: &mut impl PoseBuffers) -> Vec<PoolEntry> {
         for entry in &mut self.entries {
             if entry.used {
-                if entry.handle != 0 {
-                    buffers.release_pose(entry.handle);
-                    entry.handle = 0;
+                if let Some(handle) = entry.handle.take() {
+                    buffers.release_pose(handle);
                 }
                 entry.used = false;
             }
@@ -186,9 +192,11 @@ impl PoseCache {
     #[doc(alias = "func_8008B6E0")]
     pub fn release_stale_buffers(&mut self, buffers: &mut impl PoseBuffers) {
         for entry in &mut self.entries {
-            if entry.used && entry.handle != 0 && entry.time_to_live <= STALE_LIFETIME_LIMIT {
-                buffers.release_pose(entry.handle);
-                entry.handle = 0;
+            if !entry.used || entry.time_to_live > STALE_LIFETIME_LIMIT {
+                continue;
+            }
+            if let Some(handle) = entry.handle.take() {
+                buffers.release_pose(handle);
             }
         }
     }
@@ -204,8 +212,7 @@ impl PoseCache {
         for (index, entry) in self.entries.iter_mut().enumerate() {
             if entry.used {
                 entry.time_to_live = 0;
-                buffers.release_pose(entry.handle);
-                entry.handle = 0;
+                buffers.release_pose(entry.handle.take().unwrap_or(PoseHandle::ZERO));
                 count = index + 1;
             }
         }
@@ -222,12 +229,13 @@ impl PoseCache {
             if !entry.used {
                 continue;
             }
-            if entry.handle != 0 {
-                entry.time_to_live = entry.time_to_live.wrapping_sub(1);
-                if entry.time_to_live <= 0 {
-                    buffers.release_pose(entry.handle);
-                    entry.handle = 0;
-                }
+            let Some(handle) = entry.handle else {
+                continue;
+            };
+            entry.time_to_live = entry.time_to_live.wrapping_sub(1);
+            if entry.time_to_live <= 0 {
+                buffers.release_pose(handle);
+                entry.handle = None;
             }
         }
     }
@@ -237,17 +245,17 @@ impl PoseCache {
     /// [`GROWTH_ENTRY_COUNT`] when no entry is free.
     #[doc(alias = "func_8008B8E0")]
     pub fn claim_slot(&mut self) -> PoseSlot {
-        let index = self.find_free_entry();
+        let index = self.claim_free_entry();
         let entry = &mut self.entries[index];
         entry.time_to_live = 0;
-        entry.handle = 0;
+        entry.handle = None;
         PoseSlot::of_entry(index)
     }
 
     /// Whether the slot holds a pose buffer at the moment (`func_8008B90C`).
     #[doc(alias = "func_8008B90C")]
     pub fn slot_holds_buffer(&self, slot: PoseSlot) -> bool {
-        self.entries[slot.index()].handle != 0
+        self.entries[slot.index()].handle.is_some()
     }
 
     /// Gives the slot's buffer back, if it has one, and releases the slot
@@ -255,9 +263,8 @@ impl PoseCache {
     #[doc(alias = "func_8008B954")]
     pub fn release_slot(&mut self, slot: PoseSlot, buffers: &mut impl PoseBuffers) {
         let entry = &mut self.entries[slot.index()];
-        if entry.handle != 0 {
-            buffers.release_pose(entry.handle);
-            entry.handle = 0;
+        if let Some(handle) = entry.handle.take() {
+            buffers.release_pose(handle);
         }
         entry.used = false;
         entry.time_to_live = 0;
@@ -274,18 +281,11 @@ impl PoseCache {
     ) -> SlotBuffer<P::Buffer> {
         let entry = &mut self.entries[slot.index()];
         entry.time_to_live = BUFFER_LIFETIME_FRAMES;
-        if entry.handle != 0 {
-            let buffer = buffers.pose_buffer(entry.handle);
-            return SlotBuffer {
-                buffer,
-                newly_allocated: false,
-            };
-        }
-        entry.handle = buffers.allocate_pose();
-        let buffer = buffers.pose_buffer(entry.handle);
+        let newly_allocated = entry.handle.is_none();
+        let handle = *entry.handle.get_or_insert_with(|| buffers.allocate_pose());
         SlotBuffer {
-            buffer,
-            newly_allocated: true,
+            buffer: buffers.pose_buffer(handle),
+            newly_allocated,
         }
     }
 
@@ -298,13 +298,15 @@ impl PoseCache {
     /// [`GROWTH_ENTRY_COUNT`] cleared entries when there is none, and
     /// returns its 0-based index (`func_8008BAC0`).
     #[doc(alias = "func_8008BAC0")]
-    fn find_free_entry(&mut self) -> usize {
+    fn claim_free_entry(&mut self) -> usize {
         let index = match self.entries.iter().position(|entry| !entry.used) {
             Some(index) => index,
             None => {
                 let old_count = self.entries.len();
                 self.entries
                     .resize(old_count + GROWTH_ENTRY_COUNT, PoolEntry::default());
+                // The original's clearing of the new entries: `resize` has
+                // made them empty already.
                 self.clear_entries(old_count, old_count + GROWTH_ENTRY_COUNT);
                 old_count
             }
@@ -338,17 +340,17 @@ mod tests {
     impl PoseBuffers for Library {
         type Buffer = i16;
 
-        fn allocate_pose(&mut self) -> i16 {
+        fn allocate_pose(&mut self) -> PoseHandle {
             self.next_handle += 1;
-            self.next_handle
+            PoseHandle(self.next_handle)
         }
 
-        fn release_pose(&mut self, handle: i16) {
-            self.released.push(handle);
+        fn release_pose(&mut self, handle: PoseHandle) {
+            self.released.push(handle.0);
         }
 
-        fn pose_buffer(&mut self, handle: i16) -> i16 {
-            handle
+        fn pose_buffer(&mut self, handle: PoseHandle) -> i16 {
+            handle.0
         }
 
         fn reset_pose_to_identity(&mut self, _pose: i16) {}
@@ -429,7 +431,7 @@ mod tests {
         }
         cache.release_all_and_shrink(&mut library);
         assert_eq!(cache.entries().len(), 13);
-        assert!(cache.entries().iter().all(|entry| entry.handle == 0));
+        assert!(cache.entries().iter().all(|entry| entry.handle.is_none()));
         assert!(cache.entries().iter().all(|entry| entry.used));
         assert_eq!(library.released.len(), 13);
     }
@@ -471,7 +473,11 @@ mod tests {
         assert!(cache.entries().is_empty());
         assert_eq!(library.released, vec![1]);
         assert_eq!(freed.len(), 10);
-        assert!(freed.iter().all(|entry| entry.handle == 0 && !entry.used));
+        assert!(
+            freed
+                .iter()
+                .all(|entry| entry.handle.is_none() && !entry.used)
+        );
     }
 
     #[test]

@@ -58,6 +58,37 @@ pub mod instance;
 pub mod keyframes;
 pub mod pose_cache;
 
+/// The handle of a pose buffer of the [`PoseBuffers`] library (an `s16` in
+/// the original). The library hands out handles other than 0: the
+/// original's allocator answers 0 only when its handle table is full, a
+/// limit the port does not have (R-4.11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PoseHandle(pub i16);
+
+impl PoseHandle {
+    /// Handle 0, which no buffer has. The flush of the pose cache
+    /// ([`pose_cache::PoseCache::release_all_and_shrink`]) asks the library
+    /// to release it for an entry without a buffer, as the original does.
+    pub const ZERO: PoseHandle = PoseHandle(0);
+
+    /// The handle of the original's word: `None` for 0.
+    pub const fn from_word(word: i16) -> Option<PoseHandle> {
+        if word == 0 {
+            None
+        } else {
+            Some(PoseHandle(word))
+        }
+    }
+
+    /// The original's word of a handle: 0 for `None`.
+    pub const fn word(handle: Option<PoseHandle>) -> i16 {
+        match handle {
+            Some(handle) => handle.0,
+            None => 0,
+        }
+    }
+}
+
 /// The pose buffer library: the pool of bone-transform buffers behind the
 /// handles of the pose cache (`core2/1EB93C0.c`, ported by the model unit).
 pub trait PoseBuffers {
@@ -67,13 +98,13 @@ pub trait PoseBuffers {
 
     /// Allocates a pose buffer holding the identity pose and returns its
     /// handle. The original's `func_800DFD10`.
-    fn allocate_pose(&mut self) -> i16;
+    fn allocate_pose(&mut self) -> PoseHandle;
 
     /// Releases the buffer of a handle. The original's `func_800DFCC0`.
-    fn release_pose(&mut self, handle: i16);
+    fn release_pose(&mut self, handle: PoseHandle);
 
     /// The buffer of a handle. The original's `func_800DFCE8`.
-    fn pose_buffer(&mut self, handle: i16) -> Self::Buffer;
+    fn pose_buffer(&mut self, handle: PoseHandle) -> Self::Buffer;
 
     /// Resets every bone of a pose to the identity transform. The original's
     /// `func_800DFAD0`.
@@ -182,19 +213,19 @@ pub(crate) mod fake {
     impl PoseBuffers for Fake {
         type Buffer = i16;
 
-        fn allocate_pose(&mut self) -> i16 {
+        fn allocate_pose(&mut self) -> PoseHandle {
             self.next_handle += 1;
             self.calls.push(Call::Allocate(self.next_handle));
-            self.next_handle
+            PoseHandle(self.next_handle)
         }
 
-        fn release_pose(&mut self, handle: i16) {
-            self.calls.push(Call::Release(handle));
+        fn release_pose(&mut self, handle: PoseHandle) {
+            self.calls.push(Call::Release(handle.0));
         }
 
-        fn pose_buffer(&mut self, handle: i16) -> i16 {
-            self.calls.push(Call::Buffer(handle));
-            handle
+        fn pose_buffer(&mut self, handle: PoseHandle) -> i16 {
+            self.calls.push(Call::Buffer(handle.0));
+            handle.0
         }
 
         fn reset_pose_to_identity(&mut self, pose: i16) {

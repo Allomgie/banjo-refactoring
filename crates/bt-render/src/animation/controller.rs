@@ -307,28 +307,24 @@ impl<E: AnimationEvaluator> AnimationController<E> {
     #[doc(alias = "func_8008B518")]
     pub fn new(cache: &mut PoseCache, settings: &AnimationSettings) -> Self {
         let animation = AnimationInstance::new(PoseMode::Triple, cache);
-        let mut controller = AnimationController {
+        // The setters the original calls next (the whole subrange, the
+        // durations, the smooth transition, forward), as their results.
+        AnimationController {
             timer: 0.0,
             subrange_start: 0.0,
-            subrange_end: 0.0,
-            duration: 0.0,
-            transition_duration: 0.0,
+            subrange_end: 1.0,
+            duration: NEW_DURATION_SECONDS,
+            transition_duration: DEFAULT_TRANSITION_SECONDS,
             start_position: 0.0,
             animation_index: 0,
             playback_type: PlaybackType::None,
-            direction: Direction::Backward,
-            smooth_transition: false,
+            direction: Direction::Forward,
+            smooth_transition: true,
             default_start: true,
             timing_mode: Self::default_timing_mode(settings),
             looping: true,
             animation,
-        };
-        controller.set_subrange(0.0, 1.0);
-        controller.set_duration(NEW_DURATION_SECONDS);
-        controller.set_transition_duration(DEFAULT_TRANSITION_SECONDS);
-        controller.set_smooth_transition(true);
-        controller.set_direction(Direction::Forward);
-        controller
+        }
     }
 
     /// The timing mode a new or reset controller gets.
@@ -457,24 +453,13 @@ impl<E: AnimationEvaluator> AnimationController<E> {
     #[doc(alias = "func_8008ADE4")]
     pub fn update(&mut self, timing: &mut impl ControllerTiming) {
         match self.playback_type {
-            PlaybackType::Once => {
-                self.advance_once(timing);
-                self.animation.set_use_span(self.looping);
-            }
-            PlaybackType::Loop => {
-                self.advance_looping(timing);
-                self.animation.set_use_span(self.looping);
-            }
-            PlaybackType::LoopSubrange => {
-                self.advance_subrange_looping(timing);
-                self.animation.set_use_span(self.looping);
-            }
-            PlaybackType::Stopped => {
-                self.advance_transition(timing);
-                self.animation.set_use_span(self.looping);
-            }
-            PlaybackType::None => {}
+            PlaybackType::Once => self.advance_once(timing),
+            PlaybackType::Loop => self.advance_looping(timing),
+            PlaybackType::LoopSubrange => self.advance_subrange_looping(timing),
+            PlaybackType::Stopped => self.advance_transition(timing),
+            PlaybackType::None => return,
         }
+        self.animation.set_use_span(self.looping);
     }
 
     /// Sets the index of the animation that [`AnimationController::start`]
@@ -525,7 +510,7 @@ impl<E: AnimationEvaluator> AnimationController<E> {
         self.set_duration(RESET_DURATION_SECONDS);
         self.set_transition_duration(DEFAULT_TRANSITION_SECONDS);
         self.set_direction(Direction::Forward);
-        self.set_timing_mode(Self::default_timing_mode(settings).code().into());
+        self.set_timing_mode(Self::default_timing_mode(settings));
     }
 
     /// Puts the animation's timer at the start: 0 going forward and
@@ -683,11 +668,11 @@ impl<E: AnimationEvaluator> AnimationController<E> {
         self.timer = timer;
     }
 
-    /// Sets the timing mode; the lowest two bits of `timing_mode` count
-    /// (`func_8008B2E8`).
+    /// Sets the timing mode (`func_8008B2E8`, which keeps the lowest two
+    /// bits of its argument: [`TimingMode::from_code`]).
     #[doc(alias = "func_8008B2E8")]
-    pub fn set_timing_mode(&mut self, timing_mode: u32) {
-        self.timing_mode = TimingMode::from_code(timing_mode);
+    pub fn set_timing_mode(&mut self, timing_mode: TimingMode) {
+        self.timing_mode = timing_mode;
     }
 
     /// The timing mode.
@@ -819,11 +804,11 @@ mod tests {
     fn each_timing_mode_asks_its_own_source() {
         let (mut controller, _, mut env) = controller();
         assert_eq!(controller.step_seconds(&mut env), 0.1);
-        controller.set_timing_mode(1);
+        controller.set_timing_mode(TimingMode::FixedThirtieth);
         assert_eq!(controller.step_seconds(&mut env), FIXED_STEP_SECONDS);
-        controller.set_timing_mode(2);
+        controller.set_timing_mode(TimingMode::IntroSync);
         assert_eq!(controller.step_seconds(&mut env), 0.05);
-        controller.set_timing_mode(3);
+        controller.set_timing_mode(TimingMode::Unassigned);
         assert_eq!(controller.step_seconds(&mut env), 0.1);
         assert_eq!(
             env.calls,
