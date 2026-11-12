@@ -553,7 +553,11 @@ impl PlayerLightQuery {
             if self.light_set.is_none() {
                 self.light_set = Some(OwnedLightSet {
                     word: block_word,
-                    set: LightSet::new(i32::from(self.limit), lights),
+                    set: LightSet::new(
+                        usize::try_from(self.limit)
+                            .expect("a light set has a capacity of 0 or more"),
+                        lights,
+                    ),
                 });
             }
         } else if let Some(owned) = self.light_set.take() {
@@ -618,7 +622,7 @@ impl PlayerLightQuery {
             .expect("the light query has a light set")
             .set;
         let mut light_count = set.gather(lights, &center, range);
-        if light_count < i32::from(limit) && enabled {
+        if usize::try_from(limit).is_ok_and(|limit| light_count < limit) && enabled {
             let light = lights.directional_light();
             let mut color = light.color;
             let direction = light.direction;
@@ -628,7 +632,7 @@ impl PlayerLightQuery {
             } else {
                 DIRECTIONAL_LIGHT_DISTANCE
             };
-            light_count += i32::from(set.push(&direction, &color, distance));
+            light_count += usize::from(set.push(&direction, &color, distance));
         }
         if light_count != 0 {
             let first = &mut set.entries_mut()[0];

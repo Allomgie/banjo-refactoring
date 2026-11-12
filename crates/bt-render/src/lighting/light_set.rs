@@ -110,13 +110,10 @@ pub(super) fn reserve_sorted<T: Copy>(
     limit: usize,
     goes_before: impl Fn(&T) -> bool,
 ) -> Option<usize> {
-    let mut entry = 0;
-    while entry < *cursor {
-        if goes_before(&slots[entry]) {
-            break;
-        }
-        entry += 1;
-    }
+    let entry = slots[..*cursor]
+        .iter()
+        .position(goes_before)
+        .unwrap_or(*cursor);
     if entry == *cursor {
         if *cursor < limit {
             *cursor += 1;
@@ -154,37 +151,51 @@ pub struct LightSet {
     end: usize,
 }
 
+/// The fields of a [`LightSet`], for code that restores a saved state
+/// ([`LightSet::from_parts`]). `cursor` and `end` are entry indices;
+/// `capacity` is the word the set keeps, which need not be the length of
+/// `slots`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LightSetParts {
+    /// The ambient colour.
+    pub ambient: IntVec3,
+    /// The capacity word.
+    pub capacity: i32,
+    /// All the room of the block.
+    pub slots: Vec<SceneLight>,
+    /// The index of the first free entry.
+    pub cursor: usize,
+    /// The index the cursor may not reach.
+    pub end: usize,
+}
+
 impl LightSet {
     /// Makes a set with room for `capacity` entries, empty, with the map's
-    /// ambient colour (`func_800B3310`).
-    ///
-    /// # Panics
-    ///
-    /// For a negative capacity (the original asks the heap for a huge block
-    /// and writes into NULL).
+    /// ambient colour (`func_800B3310`). The original takes an `int`; a
+    /// negative one makes it ask the heap for a huge block and write into
+    /// NULL, so the callers convert.
     #[doc(alias = "func_800B3310")]
-    pub fn new(capacity: i32, lights: &LightList) -> LightSet {
-        let room = usize::try_from(capacity).expect("a light set has a capacity of 0 or more");
+    pub fn new(capacity: usize, lights: &LightList) -> LightSet {
         let mut set = LightSet {
             ambient: IntVec3::default(),
-            capacity,
-            slots: vec![SceneLight::default(); room],
+            capacity: capacity as i32,
+            slots: vec![SceneLight::default(); capacity],
             cursor: 0,
-            end: room,
+            end: capacity,
         };
         set.set_ambient_to_map_color(lights);
         set
     }
 
-    /// A set from its parts, for code that restores a saved state. `cursor`
-    /// and `end` are entry indices.
-    pub fn from_parts(
-        ambient: IntVec3,
-        capacity: i32,
-        slots: Vec<SceneLight>,
-        cursor: usize,
-        end: usize,
-    ) -> LightSet {
+    /// A set from its parts, for code that restores a saved state.
+    pub fn from_parts(parts: LightSetParts) -> LightSet {
+        let LightSetParts {
+            ambient,
+            capacity,
+            slots,
+            cursor,
+            end,
+        } = parts;
         LightSet {
             ambient,
             capacity,
@@ -199,7 +210,7 @@ impl LightSet {
         &self.ambient
     }
 
-    /// The capacity the set was made for (`+0x0C`).
+    /// The capacity word (`+0x0C`): the capacity the set was made for.
     pub fn capacity(&self) -> i32 {
         self.capacity
     }
@@ -253,7 +264,7 @@ impl LightSet {
     /// If a light lies exactly at `position` (the console stops at the
     /// product of the offset 0 with the infinite scale).
     #[doc(alias = "func_800B3494")]
-    pub fn gather(&mut self, lights: &LightList, position: &Vec3, range: f32) -> i32 {
+    pub fn gather(&mut self, lights: &LightList, position: &Vec3, range: f32) -> usize {
         self.cursor = 0;
         for id in lights.matching(|light| light.flags.intersects(LightFlags::OBJECT)) {
             self.gather_light(lights, id, position, range);
@@ -285,12 +296,7 @@ impl LightSet {
         entry.direction.y = delta.y * scale;
         entry.direction.z = delta.z * scale;
         distance -= range;
-        let light_color = lights.color_or_black(id);
-        let light_color = IntVec3 {
-            x: light_color.r,
-            y: light_color.g,
-            z: light_color.b,
-        };
+        let light_color: IntVec3 = lights.color_or_black(id).into();
         if distance <= radii[0] {
             copy_int(&mut entry.color, &light_color);
         } else {
@@ -332,8 +338,8 @@ impl LightSet {
 
     /// The number of entries in use (`func_800B3784`).
     #[doc(alias = "func_800B3784")]
-    pub fn len(&self) -> i32 {
-        self.cursor as i32
+    pub fn len(&self) -> usize {
+        self.cursor
     }
 
     /// Whether the set has no entry.
@@ -368,26 +374,26 @@ impl LightSet {
     /// # Panics
     ///
     /// If this set's end pointer is beyond the room of its block (see the
-    /// module doc).
+    /// module doc), after the entries that fit are copied, as the original's
+    /// loop writes them one by one.
     #[doc(alias = "func_800B37E4")]
     pub fn copy_from(&mut self, src: &LightSet) {
-        self.cursor = 0;
-        while self.cursor < src.cursor && self.cursor < self.end {
-            self.slots[self.cursor] = src.slots[self.cursor];
-            self.cursor += 1;
-        }
+        let count = src.cursor.min(self.end);
+        let fits = count.min(self.slots.len()).min(src.slots.len());
+        self.slots[..fits].copy_from_slice(&src.slots[..fits]);
+        self.cursor = fits;
+        assert!(
+            fits == count,
+            "the light set's end is beyond the room of its block"
+        );
         copy_int(&mut self.ambient, &src.ambient);
     }
 
     /// Limits the set to `count` entries by moving the end pointer
     /// (`func_800B388C`). The capacity stays.
-    ///
-    /// # Panics
-    ///
-    /// For a negative count (the callers pass an absolute value).
     #[doc(alias = "func_800B388C")]
-    pub fn set_limit(&mut self, count: i32) {
-        self.end = usize::try_from(count).expect("the limit of a light set is 0 or more");
+    pub fn set_limit(&mut self, count: usize) {
+        self.end = count;
     }
 
     /// Sets the ambient colour (`func_800B38A8`).
@@ -407,7 +413,7 @@ impl LightSet {
 mod tests {
     use super::*;
 
-    fn set_of(capacity: i32) -> LightSet {
+    fn set_of(capacity: usize) -> LightSet {
         LightSet::new(capacity, &LightList::new())
     }
 

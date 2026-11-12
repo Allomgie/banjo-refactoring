@@ -255,6 +255,20 @@ pub struct LightList {
     directional: DirectionalLight,
 }
 
+/// The fields of a [`LightList`], for code that restores a saved state
+/// ([`LightList::from_parts`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LightListParts {
+    /// The lights; light `n` is entry `n - 1`.
+    pub lights: Vec<PointLight>,
+    /// The map's ambient colour.
+    pub map_ambient_color: IntVec3,
+    /// The map's second colour (the tint).
+    pub map_secondary_color: IntVec3,
+    /// The map's directional light.
+    pub directional: DirectionalLight,
+}
+
 impl LightList {
     /// An empty list with zeroed light state (the globals before the map
     /// set-up has run).
@@ -263,21 +277,18 @@ impl LightList {
     }
 
     /// A list over existing lights (for the adapter and tests).
-    pub fn from_parts(
-        lights: Vec<PointLight>,
-        map_ambient_color: IntVec3,
-        map_secondary_color: IntVec3,
-        direction_color: IntVec3,
-        direction: Vec3,
-    ) -> LightList {
+    pub fn from_parts(parts: LightListParts) -> LightList {
+        let LightListParts {
+            lights,
+            map_ambient_color,
+            map_secondary_color,
+            directional,
+        } = parts;
         LightList {
             lights,
             map_ambient_color,
             map_secondary_color,
-            directional: DirectionalLight {
-                color: direction_color,
-                direction,
-            },
+            directional,
         }
     }
 

@@ -22,7 +22,7 @@
 //!   function reads the words at `+0x20` and `+0x34` of it, which the render
 //!   context holds as the bone matrices and the animation block. A context
 //!   without bone matrices leaves `0` in the result register (the C has no
-//!   `return` there): [`LightingTarget::is_bone_transformed`] is false.
+//!   `return` there): [`is_bone_transformed`] is false.
 //!   (`bt_render::model::settings::has_zones_without_section_34` is the same
 //!   test on a model asset, whose words at these offsets are other sections;
 //!   the callbacks never pass one.)
@@ -55,12 +55,6 @@ pub fn is_bone_transformed(context: &RenderContext) -> bool {
 }
 
 impl LightingTarget<'_> {
-    /// Whether the draw has bone matrices and no animation block
-    /// (see [`is_bone_transformed`]).
-    pub fn is_bone_transformed(&self) -> bool {
-        is_bone_transformed(self.context)
-    }
-
     /// The bounding sphere of the model in the space of the matrix on top of
     /// the stack: the centre transformed, the radius times the draw's scale
     /// (the lines that open every begin callback).

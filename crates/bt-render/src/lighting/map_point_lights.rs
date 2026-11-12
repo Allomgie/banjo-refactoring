@@ -590,6 +590,7 @@ fn add_light(
 
 #[cfg(test)]
 mod tests {
+    use super::super::light_list::{DirectionalLight, LightListParts};
     use super::*;
     use bt_core::math::vec3::Vec3;
 
@@ -700,13 +701,15 @@ mod tests {
             switched_off: false,
             moved: false,
         };
-        let lights = LightList::from_parts(
-            vec![light],
-            Default::default(),
-            Default::default(),
-            Default::default(),
-            Vec3::ZERO,
-        );
+        let lights = LightList::from_parts(LightListParts {
+            lights: vec![light],
+            map_ambient_color: Default::default(),
+            map_secondary_color: Default::default(),
+            directional: DirectionalLight {
+                color: Default::default(),
+                direction: Vec3::ZERO,
+            },
+        });
         let mut scratch = CellScratch::new();
         let mut asked = Vec::new();
         grid.update(&lights, &mut vertices, 2, &mut scratch, |cell, _, _| {

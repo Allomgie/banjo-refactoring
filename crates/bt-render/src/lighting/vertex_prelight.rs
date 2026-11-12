@@ -172,6 +172,7 @@ pub fn bake_static_lights(
 
 #[cfg(test)]
 mod tests {
+    use super::super::light_list::{DirectionalLight, LightListParts};
     use super::*;
     use bt_core::math::vec3::Vec3;
 
@@ -237,13 +238,15 @@ mod tests {
             switched_off: false,
             moved: false,
         };
-        let lights = LightList::from_parts(
-            vec![light],
-            Default::default(),
-            Default::default(),
-            Default::default(),
-            Vec3::ZERO,
-        );
+        let lights = LightList::from_parts(LightListParts {
+            lights: vec![light],
+            map_ambient_color: Default::default(),
+            map_secondary_color: Default::default(),
+            directional: DirectionalLight {
+                color: Default::default(),
+                direction: Vec3::ZERO,
+            },
+        });
         // The normal points at the light; a normal facing away is not lit.
         bake_static_lights(&section, &mut vertices, |_| [0, 127, 0], &lights);
         let lit = vertices[0].color;

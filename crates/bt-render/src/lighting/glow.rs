@@ -79,6 +79,22 @@ pub struct Glow {
     limit: usize,
 }
 
+/// The fields of a [`Glow`], for code that restores a saved state
+/// ([`Glow::from_parts`]). `cursor` and `limit` are entry indices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GlowParts {
+    /// The word of the render context.
+    pub model: u32,
+    /// The number of lights the last gather found.
+    pub count: i32,
+    /// All the room of the buffer.
+    pub entries: [GlowLight; BUFFER_CAPACITY],
+    /// The index of the first free entry.
+    pub cursor: usize,
+    /// The index the cursor may not pass.
+    pub limit: usize,
+}
+
 impl Default for Glow {
     fn default() -> Glow {
         Glow::new()
@@ -98,13 +114,14 @@ impl Glow {
     }
 
     /// A state from its parts, for code that restores a saved one.
-    pub fn from_parts(
-        model: u32,
-        count: i32,
-        entries: [GlowLight; BUFFER_CAPACITY],
-        cursor: usize,
-        limit: usize,
-    ) -> Glow {
+    pub fn from_parts(parts: GlowParts) -> Glow {
+        let GlowParts {
+            model,
+            count,
+            entries,
+            cursor,
+            limit,
+        } = parts;
         Glow {
             model,
             count,
@@ -314,7 +331,13 @@ mod tests {
             },
             brightness: 1,
         };
-        Glow::from_parts(0, 1, entries, 1, BUFFER_CAPACITY)
+        Glow::from_parts(GlowParts {
+            model: 0,
+            count: 1,
+            entries,
+            cursor: 1,
+            limit: BUFFER_CAPACITY,
+        })
     }
 
     fn vertex() -> N64Vertex {
@@ -348,7 +371,13 @@ mod tests {
             words: [0; 3],
             color: [1, 2, 3, 0],
         }];
-        glow = Glow::from_parts(0, 0, *glow.entries(), 0, BUFFER_CAPACITY);
+        glow = Glow::from_parts(GlowParts {
+            model: 0,
+            count: 0,
+            entries: *glow.entries(),
+            cursor: 0,
+            limit: BUFFER_CAPACITY,
+        });
         let dirty = glow.apply(&mut vertices, true, &colors);
         assert_eq!(vertices[0].color, [1, 2, 3, 7]);
         assert!(!dirty);

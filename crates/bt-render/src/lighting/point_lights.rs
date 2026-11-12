@@ -71,8 +71,8 @@
 //!   the loop over the map's lights if its flag 1 is set, so it can be in the
 //!   buffer twice (once with -1).
 //! - **`func_8010E810`** returns the address of the draw state, which the
-//!   overlay pokes into by offsets. The port passes the state itself; the
-//!   method [`PointLights::state`] stands for the function.
+//!   overlay pokes into by offsets. The port passes the state itself
+//!   ([`PointLights`] carries the function's name as an alias).
 //! - **`func_800DF8D4`** is called without its argument (category D, see
 //!   [`super::model_target`]).
 
@@ -83,7 +83,7 @@ use bt_core::math::vec3::{IntVec3, Vec3};
 use super::falloff::{FixedLight, squared_distance};
 use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
-use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
+use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG, is_bone_transformed};
 use crate::model::settings::apply_inverse_of_draw_transform;
 
 /// The entries the light buffer `D_8013709C` has room for.
@@ -100,8 +100,10 @@ pub struct ModelSpaceLight {
     pub distance: f32,
 }
 
-/// The state of the point-light mode (`D_80137080` and the buffer behind it).
+/// The state of the point-light mode (`D_80137080` and the buffer behind it;
+/// `func_8010E810` returns its address to the overlay of the Angler).
 #[derive(Debug, Clone, PartialEq)]
+#[doc(alias = "func_8010E810")]
 pub struct PointLights {
     /// The word of the render context the mode was begun with (`+0x00`).
     pub model: u32,
@@ -114,6 +116,26 @@ pub struct PointLights {
     entries: [ModelSpaceLight; BUFFER_CAPACITY],
     cursor: usize,
     limit: usize,
+}
+
+/// The fields of a [`PointLights`], for code that restores a saved state
+/// ([`PointLights::from_parts`]). `cursor` and `limit` are entry indices.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PointLightsParts {
+    /// The word of the render context.
+    pub model: u32,
+    /// The ambient colour.
+    pub ambient: IntVec3,
+    /// Whether the draw has bone matrices and no animation block.
+    pub bone_transformed: bool,
+    /// The number of lights the last gather found.
+    pub count: u8,
+    /// All the room of the buffer.
+    pub entries: [ModelSpaceLight; BUFFER_CAPACITY],
+    /// The index of the first free entry.
+    pub cursor: usize,
+    /// The index the cursor may not pass.
+    pub limit: usize,
 }
 
 impl Default for PointLights {
@@ -137,15 +159,16 @@ impl PointLights {
     }
 
     /// A state from its parts, for code that restores a saved one.
-    pub fn from_parts(
-        model: u32,
-        ambient: IntVec3,
-        bone_transformed: bool,
-        count: u8,
-        entries: [ModelSpaceLight; BUFFER_CAPACITY],
-        cursor: usize,
-        limit: usize,
-    ) -> PointLights {
+    pub fn from_parts(parts: PointLightsParts) -> PointLights {
+        let PointLightsParts {
+            model,
+            ambient,
+            bone_transformed,
+            count,
+            entries,
+            cursor,
+            limit,
+        } = parts;
         PointLights {
             model,
             ambient,
@@ -155,13 +178,6 @@ impl PointLights {
             cursor,
             limit,
         }
-    }
-
-    /// The draw state the overlay of the Angler writes into
-    /// (`func_8010E810`).
-    #[doc(alias = "func_8010E810")]
-    pub fn state(&mut self) -> &mut PointLights {
-        self
     }
 
     /// Whether the draw has bone matrices and no animation block.
@@ -357,7 +373,7 @@ impl PointLights {
         colors: &[PackedVertex],
     ) {
         self.model = target.context_word;
-        self.bone_transformed = target.is_bone_transformed();
+        self.bone_transformed = is_bone_transformed(target.context);
         self.cursor = 0;
         self.gather(lights, stack, target, limit, pinned);
         self.ambient = lights.map_ambient_color();
@@ -384,19 +400,19 @@ mod tests {
             },
             distance: 1.0,
         };
-        PointLights::from_parts(
-            0,
-            IntVec3 {
+        PointLights::from_parts(PointLightsParts {
+            model: 0,
+            ambient: IntVec3 {
                 x: 10,
                 y: 20,
                 z: 30,
             },
-            false,
-            1,
+            bone_transformed: false,
+            count: 1,
             entries,
-            1,
-            BUFFER_CAPACITY,
-        )
+            cursor: 1,
+            limit: BUFFER_CAPACITY,
+        })
     }
 
     fn vertex_at(x: i16) -> N64Vertex {

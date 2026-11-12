@@ -66,13 +66,14 @@ use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix::Mat4;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::{IntVec3, Vec3, length, set_length};
+use std::ops::Range;
 
 use super::light_list::LightList;
 use super::light_set::LightSet;
 use super::model_target::{LightingTarget, PackedVertex, is_bone_transformed};
 
 /// The entries the light set of the mode has room for.
-pub const LIGHT_SET_CAPACITY: i32 = 4;
+pub const LIGHT_SET_CAPACITY: usize = 4;
 
 /// The length a light's direction is scaled to in the model's space.
 pub const DIRECTION_LENGTH: f32 = 256.0;
@@ -90,7 +91,25 @@ pub struct DirectionalLighting {
     /// The number of lights of the draw (`+0x11`).
     count: u8,
     light_set: Option<LightSet>,
-    lights: Option<(usize, usize)>,
+    lights: Option<Range<usize>>,
+}
+
+/// The fields of a [`DirectionalLighting`], for code that restores a saved
+/// state ([`DirectionalLighting::from_parts`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DirectionalLightingParts {
+    /// The word of the render context.
+    pub model: u32,
+    /// The ambient colour.
+    pub ambient: IntVec3,
+    /// Whether the draw has bone matrices and no animation block.
+    pub bone_transformed: bool,
+    /// The number of lights of the draw.
+    pub count: u8,
+    /// The light set.
+    pub light_set: Option<LightSet>,
+    /// The range of the light set's entries the draw uses.
+    pub lights: Option<Range<usize>>,
 }
 
 impl Default for DirectionalLighting {
@@ -113,14 +132,15 @@ impl DirectionalLighting {
     }
 
     /// A state from its parts, for code that restores a saved one.
-    pub fn from_parts(
-        model: u32,
-        ambient: IntVec3,
-        bone_transformed: bool,
-        count: u8,
-        light_set: Option<LightSet>,
-        lights: Option<(usize, usize)>,
-    ) -> DirectionalLighting {
+    pub fn from_parts(parts: DirectionalLightingParts) -> DirectionalLighting {
+        let DirectionalLightingParts {
+            model,
+            ambient,
+            bone_transformed,
+            count,
+            light_set,
+            lights,
+        } = parts;
         DirectionalLighting {
             model,
             ambient,
@@ -144,8 +164,8 @@ impl DirectionalLighting {
     /// The range of the light set's entries the draw uses: from the first
     /// entry to the end of those in use; `None` before the first draw and
     /// after the end callback.
-    pub fn lights(&self) -> Option<(usize, usize)> {
-        self.lights
+    pub fn lights(&self) -> Option<Range<usize>> {
+        self.lights.clone()
     }
 
     /// Makes the light set, with room for [`LIGHT_SET_CAPACITY`] entries
@@ -185,7 +205,9 @@ impl DirectionalLighting {
         limit: i32,
     ) {
         let set = self.light_set.as_mut().expect("the light set exists");
-        set.set_limit(limit.wrapping_abs());
+        set.set_limit(
+            usize::try_from(limit.wrapping_abs()).expect("the limit of a light set is 0 or more"),
+        );
         let (center, radius) = target.sphere_in_view(stack);
         set.gather(lights, &center, radius);
         if limit < 0 {
@@ -206,7 +228,7 @@ impl DirectionalLighting {
     pub fn prepare(&mut self, stack: &MatrixStack) {
         let set = self.light_set.as_mut().expect("the light set exists");
         self.count = set.len() as u8;
-        self.lights = Some((0, set.entries().len()));
+        self.lights = Some(0..set.entries().len());
         if !self.bone_transformed {
             for light in set.entries_mut() {
                 let direction = light.direction;
@@ -284,41 +306,40 @@ impl DirectionalLighting {
         }
     }
 
-    /// Lights `count` vertices from index `*cursor` on and advances the
-    /// cursor: the ambient colour plus the lights dotted with the normals,
-    /// times the base colour of the packed vertices (`func_8010E4C4`).
+    /// Lights `count` vertices from index `cursor` on and returns the cursor
+    /// behind them: the ambient colour plus the lights dotted with the
+    /// normals, times the base colour of the packed vertices
+    /// (`func_8010E4C4`, whose cursor is an `int *` it advances first).
     /// `matrix` is the matrix of the geometry command, used when the draw is
     /// bone-transformed.
     ///
     /// # Panics
     ///
-    /// If the arrays are too short for the range, or the cursor is negative,
-    /// or the light set is missing, and at a float conversion where the
-    /// console stops.
+    /// If the arrays are too short for the range, or the light set is
+    /// missing, and at a float conversion where the console stops.
     #[doc(alias = "func_8010E4C4")]
     pub fn light_vertices(
         &self,
         matrix: &Mat4,
-        cursor: &mut i32,
-        count: i32,
+        cursor: usize,
+        count: usize,
         vertices: &mut [N64Vertex],
         normals: &[[u8; 4]],
         colors: &mut [PackedVertex],
-    ) {
-        let start = usize::try_from(*cursor).expect("the vertex cursor is not negative");
-        *cursor = cursor.wrapping_add(count);
-        let range = start..start + usize::try_from(count).unwrap_or(0);
+    ) -> usize {
+        let range = cursor..cursor + count;
+        let colors = &mut colors[range.clone()];
         if self.count != 0 {
-            for color in &mut colors[range.clone()] {
+            for color in colors.iter_mut() {
                 color.words = [
                     self.ambient.x as i16,
                     self.ambient.y as i16,
                     self.ambient.z as i16,
                 ];
             }
-            if let Some((first, end)) = self.lights {
+            if let Some(lights) = &self.lights {
                 let set = self.light_set.as_ref().expect("the light set exists");
-                for light in &set.slots()[first..end] {
+                for light in &set.slots()[lights.clone()] {
                     let direction = if self.bone_transformed {
                         Self::direction_in_bone_space(matrix, &light.direction)
                     } else {
@@ -329,42 +350,40 @@ impl DirectionalLighting {
                         }
                     };
                     let light_color = [light.color.x, light.color.y, light.color.z];
-                    for index in range.clone() {
-                        let normal = normals[index];
+                    for (normal, color) in normals[range.clone()].iter().zip(colors.iter_mut()) {
                         let value = direction
                             .x
                             .wrapping_mul(i32::from(normal[0] as i8))
                             .wrapping_add(direction.y.wrapping_mul(i32::from(normal[1] as i8)))
                             .wrapping_add(direction.z.wrapping_mul(i32::from(normal[2] as i8)));
                         if value > 0 {
-                            for (channel, word) in colors[index].words.iter_mut().enumerate() {
-                                let added = value.wrapping_mul(light_color[channel]) >> 15;
+                            for (word, &channel) in color.words.iter_mut().zip(&light_color) {
+                                let added = value.wrapping_mul(channel) >> 15;
                                 *word = i32::from(*word).wrapping_add(added) as i16;
                             }
                         }
                     }
                 }
             }
-            for index in range {
-                for channel in 0..3 {
-                    let mut value = i32::from(colors[index].words[channel])
-                        .wrapping_mul(i32::from(colors[index].color[channel]))
-                        >> 8;
-                    if value >= 256 {
-                        value = 255;
-                    }
-                    vertices[index].color[channel] = value as u8;
+            for (vertex, color) in vertices[range].iter_mut().zip(colors.iter()) {
+                for ((out, &word), &base) in
+                    vertex.color.iter_mut().zip(&color.words).zip(&color.color)
+                {
+                    let value = i32::from(word).wrapping_mul(i32::from(base)) >> 8;
+                    *out = if value >= 256 { 255 } else { value as u8 };
                 }
             }
         } else {
             let ambient = [self.ambient.x, self.ambient.y, self.ambient.z];
-            for index in range {
-                for (channel, ambient) in ambient.iter().enumerate() {
-                    vertices[index].color[channel] =
-                        (i32::from(colors[index].color[channel]).wrapping_mul(*ambient) >> 8) as u8;
+            for (vertex, color) in vertices[range].iter_mut().zip(colors.iter()) {
+                for ((out, &base), &ambient) in
+                    vertex.color.iter_mut().zip(&color.color).zip(&ambient)
+                {
+                    *out = (i32::from(base).wrapping_mul(ambient) >> 8) as u8;
                 }
             }
         }
+        cursor + count
     }
 
     /// The end callback: clears the model and the range of lights
@@ -408,18 +427,18 @@ mod tests {
 
     #[test]
     fn without_lights_the_vertices_get_the_ambient_colour_times_the_base() {
-        let state = DirectionalLighting::from_parts(
-            0,
-            IntVec3 {
+        let state = DirectionalLighting::from_parts(DirectionalLightingParts {
+            model: 0,
+            ambient: IntVec3 {
                 x: 128,
                 y: 64,
                 z: 255,
             },
-            false,
-            0,
-            None,
-            None,
-        );
+            bone_transformed: false,
+            count: 0,
+            light_set: None,
+            lights: None,
+        });
         let mut vertices = vec![
             N64Vertex {
                 position: [0; 3],
@@ -437,15 +456,8 @@ mod tests {
             };
             3
         ];
-        let mut cursor = 1;
-        state.light_vertices(
-            &Mat4::default(),
-            &mut cursor,
-            2,
-            &mut vertices,
-            &normals,
-            &mut colors,
-        );
+        let cursor =
+            state.light_vertices(&Mat4::default(), 1, 2, &mut vertices, &normals, &mut colors);
         assert_eq!(cursor, 3);
         assert_eq!(vertices[0].color, [0; 4]);
         assert_eq!(vertices[2].color[..3], [100, 50, 199]);
@@ -453,8 +465,14 @@ mod tests {
 
     #[test]
     fn the_end_callback_clears_the_model_and_the_range() {
-        let mut state =
-            DirectionalLighting::from_parts(5, IntVec3::default(), true, 2, None, Some((0, 1)));
+        let mut state = DirectionalLighting::from_parts(DirectionalLightingParts {
+            model: 5,
+            ambient: IntVec3::default(),
+            bone_transformed: true,
+            count: 2,
+            light_set: None,
+            lights: Some(0..1),
+        });
         state.end();
         assert_eq!(state.model, 0);
         assert_eq!(state.lights(), None);

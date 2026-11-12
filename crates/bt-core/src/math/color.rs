@@ -16,7 +16,7 @@
 //! signatures declare `s32` for a pointer. A colour is not a vector: its
 //! channels have names, and it is scaled, blended and clamped, never used in
 //! the vector operations (products, lengths, rotations). So the port does not
-//! reuse [`IntVec3`](crate::math::vec3::IntVec3). Four small structs with named
+//! reuse [`IntVec3`]. Four small structs with named
 //! channels model the original's four array shapes: [`Rgb8`] and [`Rgba8`]
 //! (bytes) and [`IntRgb`] and [`IntRgba`] (`i32` channels, which hold
 //! 0 to 255 in the game, but are not limited to it). The in-memory layout is
@@ -83,6 +83,7 @@
 //! game (decomp `dd255b2`); their docs say so.
 
 use crate::math::float::truncate_to_i32;
+use crate::math::vec3::IntVec3;
 
 /// A colour of three bytes: red, green and blue (catalogue entry `Rgb8`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -140,6 +141,19 @@ impl IntRgb {
     /// A colour from its channels.
     pub const fn new(r: i32, g: i32, b: i32) -> IntRgb {
         IntRgb { r, g, b }
+    }
+}
+
+impl From<IntRgb> for IntVec3 {
+    /// The channels as the components x, y, z: the form of the structures
+    /// that keep a colour in an `s32[3]` beside vectors (the light list and
+    /// the light sets of `bt_render`).
+    fn from(color: IntRgb) -> IntVec3 {
+        IntVec3 {
+            x: color.r,
+            y: color.g,
+            z: color.b,
+        }
     }
 }
 
