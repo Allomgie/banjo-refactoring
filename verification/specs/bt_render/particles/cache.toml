@@ -102,15 +102,6 @@ fields = [
 ]
 
 [[layout]]
-name = "CacheSlotOwned"
-size = 12
-fields = [
-  { offset = 0, type = "f32", name = "keepalive", range = [-1.0, 2.0], special = [0.0, 1.0, 0.5] },
-  { offset = 4, type = "ptr", name = "emitter", points_to = "ListEmitter" },
-  { offset = 8, type = "u32", name = "bits", special = [0, 0x80000000, 0xFFFFFFFF, 0x7FE00000, 0x00200000, 0x801FFFFF] },
-]
-
-[[layout]]
 name = "DebrisSlots"
 size = 3
 fields = [

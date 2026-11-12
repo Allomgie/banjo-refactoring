@@ -39,13 +39,6 @@ free = "heap_free"
 
 
 [[layout]]
-name = "PoolPointer"
-size = 4
-fields = [
-  { offset = 0, type = "ptr", name = "pool", points_to = "AnimPool" },
-]
-
-[[layout]]
 name = "NoPool"
 size = 4
 fields = [
