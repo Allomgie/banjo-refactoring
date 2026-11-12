@@ -77,10 +77,10 @@
 //!   [`super::model_target`]).
 
 use bt_assets::model::N64Vertex;
-use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::{IntVec3, Vec3};
 
+use super::falloff::{FixedLight, squared_distance};
 use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
 use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
@@ -89,21 +89,12 @@ use crate::model::settings::apply_inverse_of_draw_transform;
 /// The entries the light buffer `D_8013709C` has room for.
 pub const BUFFER_CAPACITY: usize = 9;
 
-/// A map light of flag 1 in the model's space: position, inner radius times
-/// 256, outer radius squared, falloff factor, colour and distance to the
+/// A map light of flag 1 in the model's space with its distance to the
 /// model (the sort key).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ModelSpaceLight {
-    /// The position in the model's space, in whole units (`+0x00`).
-    pub position: [i32; 3],
-    /// The inner radius times 256 (`+0x0C`).
-    pub inner: i32,
-    /// The outer radius squared (`+0x10`).
-    pub radius_squared: i32,
-    /// 16384 divided by the width of the falloff ring (`+0x14`).
-    pub falloff: i32,
-    /// The light's colour (`+0x18`).
-    pub color: [i32; 3],
+    /// The light in the fixed point of the shading (`+0x00` to `+0x23`).
+    pub light: FixedLight,
     /// The distance of the light to the centre of the model (`+0x24`), or
     /// -1 for the pinned light.
     pub distance: f32,
@@ -129,17 +120,6 @@ impl Default for PointLights {
     fn default() -> PointLights {
         PointLights::new()
     }
-}
-
-/// The squared length of the offset of a light to a vertex, in the
-/// original's order of operations.
-fn squared_distance(light: &[i32; 3], vertex: &[i16; 3]) -> i32 {
-    let dx = light[0].wrapping_sub(i32::from(vertex[0]));
-    let dy = light[1].wrapping_sub(i32::from(vertex[1]));
-    let dz = light[2].wrapping_sub(i32::from(vertex[2]));
-    dx.wrapping_mul(dx)
-        .wrapping_add(dy.wrapping_mul(dy))
-        .wrapping_add(dz.wrapping_mul(dz))
 }
 
 impl PointLights {
@@ -245,7 +225,7 @@ impl PointLights {
         scale: f32,
     ) -> Option<usize> {
         let light_position = lights.position(id);
-        let mut radii = lights.radii(id);
+        let radii = lights.radii(id);
         let delta = Vec3 {
             x: light_position.x - center.x,
             y: light_position.y - center.y,
@@ -259,19 +239,12 @@ impl PointLights {
         self.entries[slot].distance = distance;
         let mut in_model = Vec3::default();
         stack.transform_point(&mut in_model, &light_position);
-        // One store after the other, as the original: a stop of the console
-        // at a conversion leaves the earlier stores in place.
-        let entry = &mut self.entries[slot];
-        entry.position[0] = truncate_to_i32(in_model.x);
-        entry.position[1] = truncate_to_i32(in_model.y);
-        entry.position[2] = truncate_to_i32(in_model.z);
-        radii[0] /= scale;
-        radii[1] /= scale;
-        entry.inner = truncate_to_i32(radii[0] * 256.0);
-        entry.radius_squared = truncate_to_i32(radii[1] * radii[1]);
-        entry.falloff = truncate_to_i32(16384.0 / (radii[1] - radii[0]));
-        let color = lights.color_or_black(id);
-        entry.color = [color.r, color.g, color.b];
+        self.entries[slot].light.store_in_model_space(
+            &in_model,
+            radii,
+            scale,
+            lights.color_or_black(id).into(),
+        );
         Some(slot)
     }
 
@@ -330,25 +303,14 @@ impl PointLights {
                 }
                 let base = colors[index].color;
                 let mut sum = [self.ambient.x, self.ambient.y, self.ambient.z];
-                for light in &self.entries[..self.cursor] {
-                    let distance_squared = squared_distance(&light.position, &vertex.position);
-                    if distance_squared < light.radius_squared {
-                        let distance = truncate_to_i32((distance_squared as f32).sqrt() * 256.0);
-                        let mut falloff = 0x10000i32;
-                        if light.inner < distance {
-                            let attenuation = 0x4000i32.wrapping_sub(
-                                light
-                                    .falloff
-                                    .wrapping_mul(distance.wrapping_sub(light.inner))
-                                    >> 8,
-                            );
-                            falloff = attenuation.wrapping_shl(16);
-                            falloff >>= 14;
-                        }
-                        for (channel, total) in sum.iter_mut().enumerate() {
-                            *total = total
-                                .wrapping_add(light.color[channel].wrapping_mul(falloff) >> 16);
-                        }
+                for entry in &self.entries[..self.cursor] {
+                    let light = &entry.light;
+                    let squared = squared_distance(&light.position, &vertex.position);
+                    let Some(weight) = light.radii.shading_weight(squared) else {
+                        continue;
+                    };
+                    for (total, &channel) in sum.iter_mut().zip(&light.color) {
+                        *total = total.wrapping_add(channel.wrapping_mul(weight) >> 16);
                     }
                 }
                 for (channel, total) in sum.iter().enumerate() {
@@ -405,16 +367,21 @@ impl PointLights {
 
 #[cfg(test)]
 mod tests {
+    use super::super::falloff::FixedRadii;
     use super::*;
 
     fn one_light_state() -> PointLights {
         let mut entries = [ModelSpaceLight::default(); BUFFER_CAPACITY];
         entries[0] = ModelSpaceLight {
-            position: [0, 0, 0],
-            inner: 0,
-            radius_squared: 10_000,
-            falloff: 163,
-            color: [100, 100, 100],
+            light: FixedLight {
+                position: [0, 0, 0],
+                radii: FixedRadii {
+                    inner: 0,
+                    radius_squared: 10_000,
+                    falloff: 163,
+                },
+                color: [100, 100, 100],
+            },
             distance: 1.0,
         };
         PointLights::from_parts(

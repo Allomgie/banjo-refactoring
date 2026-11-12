@@ -21,6 +21,7 @@
 pub mod animator;
 pub mod directional;
 pub mod environment_map;
+pub mod falloff;
 pub mod glow;
 pub mod light_list;
 pub mod light_section;

@@ -143,6 +143,14 @@ impl IntRgb {
     }
 }
 
+impl From<IntRgb> for [i32; 3] {
+    /// The channels in the order red, green, blue: the `s32[3]` of the
+    /// original's colour arrays.
+    fn from(color: IntRgb) -> [i32; 3] {
+        [color.r, color.g, color.b]
+    }
+}
+
 /// A colour of four `i32` channels: red, green, blue and alpha (catalogue
 /// entry `IntRgba`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

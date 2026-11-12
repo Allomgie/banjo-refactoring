@@ -98,8 +98,9 @@
 //!
 //! See `reports/porting/bt_render/lighting.md`, part 4.
 
+use super::falloff::{FixedLight, FixedRadii, INVERSE_RANGE_SCALE, RADIUS_SCALE, squared_distance};
 use super::light_list::{Change, LightFlags, LightId, LightList, PointLight};
-use super::light_section::LightSection;
+use super::light_section::{LightSection, vertex_slot};
 use bt_assets::model::N64Vertex;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::ShortVec3;
@@ -115,18 +116,6 @@ const CELL_PADDING: i32 = 20;
 
 /// The `dirty` value of a cell without vertices.
 const EMPTY_CELL: i8 = -1;
-
-/// The factor from the light's inner radius to its fixed-point form.
-const RADIUS_SCALE: f32 = 256.0;
-
-/// The factor from a light's inverse range to its fixed-point form.
-const INVERSE_RANGE_SCALE: f32 = 16384.0;
-
-/// Full strength in the fixed-point scale of the update (`1.0` in 16.16).
-const FULL_SCALE: i32 = 0x10000;
-
-/// The falloff at the inner radius (`1.0` in 2.14).
-const FALLOFF_ONE: i32 = 0x4000;
 
 /// The fields of a light section that locate its cells in space.
 ///
@@ -187,9 +176,9 @@ pub struct LightCell {
     /// still have to be rewritten.
     pub dirty: i8,
     /// The lower corner of the cell's box.
-    pub min: [i16; 3],
+    pub min: ShortVec3,
     /// The upper corner of the cell's box.
-    pub max: [i16; 3],
+    pub max: ShortVec3,
     /// The first record of the cell (as stored; the update reads it signed).
     pub first: u16,
     /// The number of records of the cell (as stored; the update reads it
@@ -245,6 +234,13 @@ impl CellScratch {
     /// Whether no entry is live.
     pub fn is_empty(&self) -> bool {
         self.len == 0
+    }
+
+    /// The cell indices of the live entries, in order.
+    pub fn live(&self) -> impl Iterator<Item = usize> + '_ {
+        self.entries[..self.len]
+            .iter()
+            .map(|entry| entry.expect("a live entry holds a cell"))
     }
 
     /// The cell index in entry `slot`: live below [`CellScratch::len`], a
@@ -311,21 +307,21 @@ pub fn fixed_light_position(lights: &LightList, light: LightId, out: &mut [i32; 
 }
 
 /// Writes the radii of a light into `out` in the fixed point of the update: the
-/// inner radius times 256, the outer radius squared, and the inverse range
-/// times 16384 (all truncated, one after the other: a light whose inverse
-/// range is too large for the third stops the original after the first two
-/// are written, and so it does the port).
+/// inner radius times [`RADIUS_SCALE`], the outer radius squared, and the
+/// inverse range times [`INVERSE_RANGE_SCALE`] (all truncated, one after the
+/// other: a light whose inverse range is too large for the third stops the
+/// original after the first two are written, and so it does the port).
 ///
 /// # Panics
 ///
 /// Where the console stops the game: a value out of the `i32` range
 /// ([`truncate_to_i32`]).
 #[doc(alias = "func_808005AC_rtlight")]
-pub fn fixed_light_radii(lights: &LightList, light: LightId, out: &mut [i32; 3]) {
+pub fn fixed_light_radii(lights: &LightList, light: LightId, out: &mut FixedRadii) {
     let (radii, inverse_range) = lights.radii_and_inverse_range(light);
-    out[0] = truncate_to_i32(radii[0] * RADIUS_SCALE);
-    out[1] = truncate_to_i32(radii[1] * radii[1]);
-    out[2] = truncate_to_i32(inverse_range * INVERSE_RANGE_SCALE);
+    out.inner = truncate_to_i32(radii[0] * RADIUS_SCALE);
+    out.radius_squared = truncate_to_i32(radii[1] * radii[1]);
+    out.falloff = truncate_to_i32(inverse_range * INVERSE_RANGE_SCALE);
 }
 
 impl PointLightGrid {
@@ -353,26 +349,26 @@ impl PointLightGrid {
                     };
                 }
                 let at = bounds.cell_coordinates(index as i32);
-                let mut cell = LightCell {
+                let size = i32::from(cell_size);
+                let min = at.map(|c| c.wrapping_mul(size).wrapping_sub(CELL_PADDING) as i16);
+                let max = at.map(|c| {
+                    c.wrapping_add(1)
+                        .wrapping_mul(size)
+                        .wrapping_add(CELL_PADDING) as i16
+                });
+                LightCell {
                     first,
                     count,
+                    min: ShortVec3::new(min[0], min[1], min[2]),
+                    max: ShortVec3::new(max[0], max[1], max[2]),
                     ..LightCell::default()
-                };
-                for (axis, &coordinate) in at.iter().enumerate() {
-                    let low = coordinate.wrapping_mul(i32::from(cell_size));
-                    let high = coordinate
-                        .wrapping_add(1)
-                        .wrapping_mul(i32::from(cell_size));
-                    cell.min[axis] = low.wrapping_sub(CELL_PADDING) as i16;
-                    cell.max[axis] = high.wrapping_add(CELL_PADDING) as i16;
                 }
-                cell
             })
             .collect();
         let records = section
             .vertex_indices()
             .map(|index| {
-                let vertex = &vertices[usize::try_from(index).expect("a vertex index")];
+                let vertex = &vertices[vertex_slot(index)];
                 VertexRecord {
                     sum: [0; 3],
                     vertex_index: index,
@@ -479,135 +475,116 @@ impl PointLightGrid {
         vertices: &mut [N64Vertex],
         flag: i32,
         scratch: &mut CellScratch,
-        is_visible: &mut impl FnMut(usize, &ShortVec3, &ShortVec3) -> bool,
+        mut is_visible: impl FnMut(usize, &ShortVec3, &ShortVec3) -> bool,
     ) {
         // `func_800C8760(2, 2)`: the map lights that changed this frame.
         let is_updated = |light: &PointLight| {
             light.changed != Change::Unchanged && light.flags.intersects(LightFlags::MAP)
         };
         for id in lights.matching(is_updated) {
-            for cell in &mut self.cells {
-                if cell.dirty < 0 {
-                    continue;
-                }
-                if let Some(slot) = cell.slots.iter().position(|&s| i32::from(s) == id.0) {
-                    cell.slots[slot] = 0;
-                    cell.dirty = flag as i8;
-                }
-            }
-            let position = lights.position(id);
-            let radii = lights.radii(id);
-            self.collect_overlapping_cells(
-                &[position.x, position.y, position.z],
-                radii[1],
-                scratch,
-            );
-            for entry in 0..scratch.len() {
-                let index = scratch.entry(entry).expect("a live entry");
-                let cell = &mut self.cells[index];
-                if let Some(slot) = cell.slots.iter().position(|&s| s == 0) {
-                    cell.slots[slot] = id.0 as u8;
-                    cell.dirty = flag as i8;
-                }
-            }
+            self.remove_light(id, flag);
+            self.assign_light(lights, id, flag, scratch);
         }
-        for cell_index in 0..self.cells.len() {
-            let cell = self.cells[cell_index];
-            if cell.dirty <= 0 {
+        self.recolor_dirty_cells(lights, vertices, &mut is_visible);
+    }
+
+    /// Frees the slot of light `id` in every cell with vertices that holds
+    /// it, and marks those cells changed.
+    fn remove_light(&mut self, id: LightId, flag: i32) {
+        for cell in &mut self.cells {
+            if cell.dirty < 0 {
                 continue;
             }
-            let min = ShortVec3 {
-                x: cell.min[0],
-                y: cell.min[1],
-                z: cell.min[2],
-            };
-            let max = ShortVec3 {
-                x: cell.max[0],
-                y: cell.max[1],
-                z: cell.max[2],
-            };
-            if !is_visible(cell_index, &min, &max) {
+            if let Some(slot) = cell.slots.iter().position(|&s| i32::from(s) == id.0) {
+                cell.slots[slot] = 0;
+                cell.dirty = flag as i8;
+            }
+        }
+    }
+
+    /// Puts light `id` into the first free slot of every cell its outer
+    /// sphere overlaps, and marks those cells changed.
+    fn assign_light(
+        &mut self,
+        lights: &LightList,
+        id: LightId,
+        flag: i32,
+        scratch: &mut CellScratch,
+    ) {
+        let position = lights.position(id);
+        let radii = lights.radii(id);
+        self.collect_overlapping_cells(&[position.x, position.y, position.z], radii[1], scratch);
+        for index in scratch.live() {
+            let cell = &mut self.cells[index];
+            if let Some(slot) = cell.slots.iter().position(|&s| s == 0) {
+                cell.slots[slot] = id.0 as u8;
+                cell.dirty = flag as i8;
+            }
+        }
+    }
+
+    /// Recolours the vertices of every changed cell in view: the baked
+    /// colours if no light touches the cell, else the baked colours plus
+    /// the weighted lights, clamped to 255. Counts the cell's frames down.
+    fn recolor_dirty_cells(
+        &mut self,
+        lights: &LightList,
+        vertices: &mut [N64Vertex],
+        is_visible: &mut impl FnMut(usize, &ShortVec3, &ShortVec3) -> bool,
+    ) {
+        let PointLightGrid { cells, records, .. } = self;
+        for (cell_index, cell) in cells.iter_mut().enumerate() {
+            if cell.dirty <= 0 || !is_visible(cell_index, &cell.min, &cell.max) {
                 continue;
             }
             let first = usize::try_from(cell.first as i16).expect("a record index");
             let count = usize::try_from(cell.count as i16).unwrap_or(0);
-            let records = &mut self.records[first..first + count];
-            match cell.slots.iter().position(|&s| s != 0) {
-                None => {
-                    for record in records.iter() {
-                        let vertex = &mut vertices[vertex_slot(record.vertex_index)];
-                        vertex.color[..3].copy_from_slice(&record.baked_color);
-                    }
+            let records = &mut records[first..first + count];
+            if cell.slots.iter().all(|&slot| slot == 0) {
+                for record in records.iter() {
+                    let vertex = &mut vertices[vertex_slot(record.vertex_index)];
+                    vertex.color[..3].copy_from_slice(&record.baked_color);
                 }
-                Some(first_used) => {
-                    for record in records.iter_mut() {
-                        record.sum = record.baked_color.map(i16::from);
-                    }
-                    for &slot in &cell.slots[first_used..] {
-                        if slot == 0 {
-                            continue;
-                        }
-                        let id = LightId(i32::from(slot));
-                        let mut light_pos = [0; 3];
-                        fixed_light_position(lights, id, &mut light_pos);
-                        let mut radius = [0; 3];
-                        fixed_light_radii(lights, id, &mut radius);
-                        let rgb = lights.color_or_black(id);
-                        let light_col = [rgb.r, rgb.g, rgb.b];
-                        for record in records.iter_mut() {
-                            let vertex = &vertices[vertex_slot(record.vertex_index)];
-                            add_light(record, vertex, &light_pos, &radius, &light_col);
-                        }
-                    }
-                    for record in records.iter() {
-                        let vertex = &mut vertices[vertex_slot(record.vertex_index)];
-                        for (channel, sum) in vertex.color.iter_mut().zip(record.sum) {
-                            let value = i32::from(sum);
-                            *channel = if value >= 0x100 { 0xFF } else { value as u8 };
-                        }
+            } else {
+                for record in records.iter_mut() {
+                    record.sum = record.baked_color.map(i16::from);
+                }
+                for slot in cell.slots.iter().copied().filter(|&slot| slot != 0) {
+                    add_light(records, vertices, lights, LightId(i32::from(slot)));
+                }
+                for record in records.iter() {
+                    let vertex = &mut vertices[vertex_slot(record.vertex_index)];
+                    for (channel, sum) in vertex.color.iter_mut().zip(record.sum) {
+                        let value = i32::from(sum);
+                        *channel = if value >= 0x100 { 0xFF } else { value as u8 };
                     }
                 }
             }
-            self.cells[cell_index].dirty -= 1;
+            cell.dirty -= 1;
         }
     }
 }
 
-fn vertex_slot(index: i16) -> usize {
-    usize::try_from(index).unwrap_or_else(|_| panic!("negative vertex index {index}"))
-}
-
-/// Adds one light's share to the colour sum of a record.
+/// Adds the share of light `id` to the colour sums of the records.
 fn add_light(
-    record: &mut VertexRecord,
-    vertex: &N64Vertex,
-    light_pos: &[i32; 3],
-    radius: &[i32; 3],
-    light_col: &[i32; 3],
+    records: &mut [VertexRecord],
+    vertices: &[N64Vertex],
+    lights: &LightList,
+    id: LightId,
 ) {
-    let dx = light_pos[0].wrapping_sub(i32::from(vertex.position[0]));
-    let dy = light_pos[1].wrapping_sub(i32::from(vertex.position[1]));
-    let dz = light_pos[2].wrapping_sub(i32::from(vertex.position[2]));
-    let squared = dx
-        .wrapping_mul(dx)
-        .wrapping_add(dy.wrapping_mul(dy))
-        .wrapping_add(dz.wrapping_mul(dz));
-    if squared >= radius[1] {
-        return;
-    }
-    let mut dist = squared;
-    if squared != 0 {
-        dist = truncate_to_i32((squared as f32).sqrt() * RADIUS_SCALE);
-    }
-    let scale = if radius[0] < dist {
-        let falloff =
-            FALLOFF_ONE.wrapping_sub(dist.wrapping_sub(radius[0]).wrapping_mul(radius[2]) >> 8);
-        falloff.wrapping_shl(2)
-    } else {
-        FULL_SCALE
-    };
-    for (sum, &colour) in record.sum.iter_mut().zip(light_col) {
-        *sum = i32::from(*sum).wrapping_add(colour.wrapping_mul(scale) >> 16) as i16;
+    let mut light = FixedLight::default();
+    fixed_light_position(lights, id, &mut light.position);
+    fixed_light_radii(lights, id, &mut light.radii);
+    light.color = lights.color_or_black(id).into();
+    for record in records {
+        let vertex = &vertices[vertex_slot(record.vertex_index)];
+        let squared = squared_distance(&light.position, &vertex.position);
+        let Some(weight) = light.radii.additive_weight(squared) else {
+            continue;
+        };
+        for (sum, &channel) in record.sum.iter_mut().zip(&light.color) {
+            *sum = i32::from(*sum).wrapping_add(channel.wrapping_mul(weight) >> 16) as i16;
+        }
     }
 }
 
@@ -703,8 +680,8 @@ mod tests {
             vertex(15, [4, 5, 6]),
         ];
         let mut grid = PointLightGrid::build(&section, &vertices);
-        assert_eq!(grid.cells[1].min, [-10, -20, -20]);
-        assert_eq!(grid.cells[1].max, [40, 30, 30]);
+        assert_eq!(grid.cells[1].min, ShortVec3::new(-10, -20, -20));
+        assert_eq!(grid.cells[1].max, ShortVec3::new(40, 30, 30));
         assert_eq!(grid.records[2].baked_color, [4, 5, 6]);
         let light = PointLight {
             position: ShortVec3 { x: 5, y: 0, z: 0 },
@@ -732,16 +709,10 @@ mod tests {
         );
         let mut scratch = CellScratch::new();
         let mut asked = Vec::new();
-        grid.update(
-            &lights,
-            &mut vertices,
-            2,
-            &mut scratch,
-            &mut |cell, _, _| {
-                asked.push(cell);
-                true
-            },
-        );
+        grid.update(&lights, &mut vertices, 2, &mut scratch, |cell, _, _| {
+            asked.push(cell);
+            true
+        });
         assert_eq!(asked, [0, 1]);
         // On the light: full strength, clamped. One unit away: 14746 of 16384.
         // The third vertex is exactly one outer radius away: not lit.
@@ -767,7 +738,7 @@ mod tests {
         grid.cells[0].dirty = 1;
         let lights = LightList::new();
         let mut scratch = CellScratch::new();
-        grid.update(&lights, &mut vertices, 2, &mut scratch, &mut |_, _, _| true);
+        grid.update(&lights, &mut vertices, 2, &mut scratch, |_, _, _| true);
         assert_eq!(vertices[0].color, [10, 20, 30, 99]);
         assert_eq!(grid.cells[0].dirty, 0);
         assert!(!scratch.has_run());

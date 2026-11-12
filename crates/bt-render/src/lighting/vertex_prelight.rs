@@ -70,7 +70,7 @@
 //! See `reports/porting/bt_render/lighting.md`, part 4.
 
 use super::light_list::{LightFlags, LightList};
-use super::light_section::LightSection;
+use super::light_section::{LightSection, vertex_slot};
 use bt_assets::model::N64Vertex;
 use bt_core::math::float::truncate_to_i32;
 
@@ -82,10 +82,6 @@ const TWO_SIDED: u16 = 0x8000;
 
 /// A tint that leaves the colours alone.
 const WHITE: u32 = 255;
-
-fn vertex_slot(index: i16) -> usize {
-    usize::try_from(index).unwrap_or_else(|_| panic!("negative vertex index {index}"))
-}
 
 /// Multiplies the colour of every listed vertex by the map's tint, unless
 /// the tint is white.
@@ -111,7 +107,7 @@ pub fn apply_tint(section: &LightSection, vertices: &mut [N64Vertex], tint: &[u3
 pub fn bake_static_lights(
     section: &LightSection,
     vertices: &mut [N64Vertex],
-    normals: &mut impl FnMut(i32) -> [i8; 3],
+    mut normals: impl FnMut(i32) -> [i8; 3],
     lights: &LightList,
 ) {
     for index in section.vertex_indices() {
@@ -127,48 +123,44 @@ pub fn bake_static_lights(
         let nz = f32::from(normal[2]) * NORMAL_SCALE;
         // `func_800C8760(0, 4)`: the static lights.
         for id in lights.matching(|light| light.flags.intersects(LightFlags::STATIC)) {
-            'light: {
-                let light_pos = lights.position(id);
-                let mut to_light = [
-                    light_pos.x - f32::from(vertex.position[0]),
-                    light_pos.y - f32::from(vertex.position[1]),
-                    light_pos.z - f32::from(vertex.position[2]),
-                ];
-                let dist = (to_light[0] * to_light[0]
-                    + to_light[1] * to_light[1]
-                    + to_light[2] * to_light[2])
+            let light_pos = lights.position(id);
+            let mut to_light = [
+                light_pos.x - f32::from(vertex.position[0]),
+                light_pos.y - f32::from(vertex.position[1]),
+                light_pos.z - f32::from(vertex.position[2]),
+            ];
+            let dist =
+                (to_light[0] * to_light[0] + to_light[1] * to_light[1] + to_light[2] * to_light[2])
                     .sqrt();
-                let (radii, inverse_range) = lights.radii_and_inverse_range(id);
-                if radii[1] < dist {
-                    break 'light;
+            let (radii, inverse_range) = lights.radii_and_inverse_range(id);
+            if radii[1] < dist {
+                continue;
+            }
+            let mut color: [i32; 3] = lights.color_or_black(id).into();
+            if dist != 0.0 {
+                let scale = 1.0 / dist;
+                to_light[0] *= scale;
+                to_light[1] *= scale;
+                to_light[2] *= scale;
+                let mut n_dot_l = to_light[0] * nx + to_light[1] * ny + to_light[2] * nz;
+                if n_dot_l < 0.0 {
+                    if vertex.flags & TWO_SIDED == 0 {
+                        continue;
+                    }
+                    n_dot_l = -n_dot_l;
                 }
-                let rgb = lights.color_or_black(id);
-                let mut color = [rgb.r, rgb.g, rgb.b];
-                if dist != 0.0 {
-                    let scale = 1.0 / dist;
-                    to_light[0] *= scale;
-                    to_light[1] *= scale;
-                    to_light[2] *= scale;
-                    let mut n_dot_l = to_light[0] * nx + to_light[1] * ny + to_light[2] * nz;
-                    if n_dot_l < 0.0 {
-                        if vertex.flags & TWO_SIDED == 0 {
-                            break 'light;
-                        }
-                        n_dot_l = -n_dot_l;
-                    }
-                    for channel in &mut color {
-                        *channel = truncate_to_i32(*channel as f32 * n_dot_l);
-                    }
+                for channel in &mut color {
+                    *channel = truncate_to_i32(*channel as f32 * n_dot_l);
                 }
-                if dist <= radii[0] {
-                    for (total, add) in sum.iter_mut().zip(color) {
-                        *total = total.wrapping_add(add);
-                    }
-                } else {
-                    let scale = 1.0 - ((dist - radii[0]) * inverse_range);
-                    for (total, add) in sum.iter_mut().zip(color) {
-                        *total = truncate_to_i32(*total as f32 + scale * add as f32);
-                    }
+            }
+            if dist <= radii[0] {
+                for (total, add) in sum.iter_mut().zip(color) {
+                    *total = total.wrapping_add(add);
+                }
+            } else {
+                let scale = 1.0 - ((dist - radii[0]) * inverse_range);
+                for (total, add) in sum.iter_mut().zip(color) {
+                    *total = truncate_to_i32(*total as f32 + scale * add as f32);
                 }
             }
         }
@@ -253,15 +245,15 @@ mod tests {
             Vec3::ZERO,
         );
         // The normal points at the light; a normal facing away is not lit.
-        bake_static_lights(&section, &mut vertices, &mut |_| [0, 127, 0], &lights);
+        bake_static_lights(&section, &mut vertices, |_| [0, 127, 0], &lights);
         let lit = vertices[0].color;
         assert!(lit[0] > 10 && lit[1] > 10 && lit[2] == 10, "{lit:?}");
         let mut away = [vertex([10, 10, 10])];
-        bake_static_lights(&section, &mut away, &mut |_| [0, -127, 0], &lights);
+        bake_static_lights(&section, &mut away, |_| [0, -127, 0], &lights);
         assert_eq!(away[0].color, [10, 10, 10, 77]);
         // A two-sided vertex takes the light from behind too.
         away[0].flags = 0x8000;
-        bake_static_lights(&section, &mut away, &mut |_| [0, -127, 0], &lights);
+        bake_static_lights(&section, &mut away, |_| [0, -127, 0], &lights);
         assert_eq!(away[0].color, lit);
     }
 
@@ -271,7 +263,7 @@ mod tests {
         let section = LightSection::new(&bytes).unwrap();
         let mut vertices = [vertex([200, 100, 50])];
         let lights = LightList::new();
-        bake_static_lights(&section, &mut vertices, &mut |_| [0, 127, 0], &lights);
+        bake_static_lights(&section, &mut vertices, |_| [0, 127, 0], &lights);
         assert_eq!(vertices[0].color, [200, 100, 50, 77]);
     }
 }

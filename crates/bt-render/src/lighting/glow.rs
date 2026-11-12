@@ -20,9 +20,11 @@
 //! # Rust shape
 //!
 //! [`Glow`] is the draw state `D_80137240` with its entries (`D_80137250`).
-//! The vertex block's dirty bit comes in as a `&mut bool` (the adapter, and
-//! the renderer, keep it in the block's count word). The begin callback
-//! (`func_8010F950`) is [`Glow::begin`].
+//! The vertex block's dirty bit comes in as a `bool` and the new bit is the
+//! result (the adapter, and the renderer, keep it in the block's count
+//! word). The begin callback (`func_8010F950`) is [`Glow::begin`]. The
+//! light's form and its weight are shared with the grid of the map's point
+//! lights ([`super::falloff`]).
 //!
 //! # Equivalence decisions
 //!
@@ -47,6 +49,7 @@ use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::Vec3;
 
+use super::falloff::{FixedLight, squared_distance};
 use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
 use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
@@ -58,16 +61,8 @@ pub const BUFFER_CAPACITY: usize = 5;
 /// A map light in the model's space with its brightness (the sort key).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct GlowLight {
-    /// The position in the model's space, in whole units (`+0x00`).
-    pub position: [i32; 3],
-    /// The inner radius times 256 (`+0x0C`).
-    pub inner: i32,
-    /// The outer radius squared (`+0x10`).
-    pub radius_squared: i32,
-    /// 16384 divided by the width of the falloff ring (`+0x14`).
-    pub falloff: i32,
-    /// The light's colour (`+0x18`).
-    pub color: [i32; 3],
+    /// The light in the fixed point of the shading (`+0x00` to `+0x23`).
+    pub light: FixedLight,
     /// The brightness of the light for the model (`+0x24`).
     pub brightness: i32,
 }
@@ -195,7 +190,7 @@ impl Glow {
         scale: f32,
     ) {
         let light_position = lights.position(id);
-        let mut range = lights.radii(id);
+        let range = lights.radii(id);
         let delta = Vec3 {
             x: light_position.x - center.x,
             y: light_position.y - center.y,
@@ -216,31 +211,28 @@ impl Glow {
         self.entries[slot].brightness = brightness;
         let mut in_model = Vec3::default();
         stack.transform_point(&mut in_model, &light_position);
-        let entry = &mut self.entries[slot];
-        // One store after the other, as the original: a stop of the console
-        // at a conversion leaves the earlier stores in place.
-        entry.position[0] = truncate_to_i32(in_model.x);
-        entry.position[1] = truncate_to_i32(in_model.y);
-        entry.position[2] = truncate_to_i32(in_model.z);
-        range[0] /= scale;
-        range[1] /= scale;
-        entry.inner = truncate_to_i32(range[0] * 256.0);
-        entry.radius_squared = truncate_to_i32(range[1] * range[1]);
-        entry.falloff = truncate_to_i32(16384.0 / (range[1] - range[0]));
-        entry.color = [color.r, color.g, color.b];
+        self.entries[slot]
+            .light
+            .store_in_model_space(&in_model, range, scale, color.into());
     }
 
     /// Adds the lights' colours onto the base colours of the vertices, or,
     /// when there is no light, restores the base colours once if the
-    /// vertices carry added colour (`func_8010F68C`). `dirty` is the bit of
-    /// the vertex block's count word.
+    /// vertices carry added colour (`func_8010F68C`). `was_dirty` is the bit
+    /// of the vertex block's count word; the result is its new value: set
+    /// when colour was added, clear otherwise.
     ///
     /// # Panics
     ///
     /// If `colors` has fewer entries than `vertices`, or at a float
     /// conversion where the console stops.
     #[doc(alias = "func_8010F68C")]
-    pub fn apply(&self, vertices: &mut [N64Vertex], dirty: &mut bool, colors: &[PackedVertex]) {
+    pub fn apply(
+        &self,
+        vertices: &mut [N64Vertex],
+        was_dirty: bool,
+        colors: &[PackedVertex],
+    ) -> bool {
         if self.count != 0 {
             for (index, vertex) in vertices.iter_mut().enumerate() {
                 if vertex.flags & VERTEX_SKIPPED_FLAG != 0 {
@@ -248,56 +240,38 @@ impl Glow {
                 }
                 let base = colors[index].color;
                 let mut sum = [i32::from(base[0]), i32::from(base[1]), i32::from(base[2])];
-                for light in &self.entries[..self.cursor] {
-                    let dx = light.position[0].wrapping_sub(i32::from(vertex.position[0]));
-                    let dy = light.position[1].wrapping_sub(i32::from(vertex.position[1]));
-                    let dz = light.position[2].wrapping_sub(i32::from(vertex.position[2]));
-                    let distance_squared = dx
-                        .wrapping_mul(dx)
-                        .wrapping_add(dy.wrapping_mul(dy))
-                        .wrapping_add(dz.wrapping_mul(dz));
-                    if distance_squared >= light.radius_squared {
+                for entry in &self.entries[..self.cursor] {
+                    let light = &entry.light;
+                    let squared = squared_distance(&light.position, &vertex.position);
+                    let Some(weight) = light.radii.additive_weight(squared) else {
+                        continue;
+                    };
+                    for (total, &channel) in sum.iter_mut().zip(&light.color) {
+                        *total = total.wrapping_add(channel.wrapping_mul(weight) >> 16);
+                    }
+                }
+                for (channel, total) in vertex.color.iter_mut().zip(sum) {
+                    *channel = total.min(255) as u8;
+                }
+            }
+            true
+        } else {
+            if was_dirty {
+                for (index, vertex) in vertices.iter_mut().enumerate() {
+                    if vertex.flags & VERTEX_SKIPPED_FLAG != 0 {
                         continue;
                     }
-                    let mut distance = distance_squared;
-                    if distance_squared != 0 {
-                        distance = truncate_to_i32((distance_squared as f32).sqrt() * 256.0);
-                    }
-                    let weight = if light.inner < distance {
-                        let term = 0x4000i32.wrapping_sub(
-                            light
-                                .falloff
-                                .wrapping_mul(distance.wrapping_sub(light.inner))
-                                >> 8,
-                        );
-                        term.wrapping_shl(2)
-                    } else {
-                        0x10000
-                    };
-                    for (channel, total) in sum.iter_mut().enumerate() {
-                        *total =
-                            total.wrapping_add(light.color[channel].wrapping_mul(weight) >> 16);
-                    }
-                }
-                for (channel, total) in sum.iter().enumerate() {
-                    vertex.color[channel] = (*total).min(255) as u8;
+                    let base = colors[index].color;
+                    vertex.color[..3].copy_from_slice(&base[..3]);
                 }
             }
-            *dirty = true;
-        } else if *dirty {
-            for (index, vertex) in vertices.iter_mut().enumerate() {
-                if vertex.flags & VERTEX_SKIPPED_FLAG != 0 {
-                    continue;
-                }
-                let base = colors[index].color;
-                vertex.color[..3].copy_from_slice(&base[..3]);
-            }
-            *dirty = false;
+            false
         }
     }
 
     /// The begin callback of the mode: gathers the lights for the model and
-    /// adds them onto its vertices (`func_8010F950`).
+    /// adds them onto its vertices (`func_8010F950`). Takes and returns the
+    /// dirty bit as [`Glow::apply`] does.
     ///
     /// # Panics
     ///
@@ -311,28 +285,33 @@ impl Glow {
         target: &LightingTarget,
         limit: i32,
         vertices: &mut [N64Vertex],
-        dirty: &mut bool,
+        was_dirty: bool,
         colors: &[PackedVertex],
-    ) {
+    ) -> bool {
         self.model = target.context_word;
         self.cursor = 0;
         self.gather(lights, stack, target, limit);
-        self.apply(vertices, dirty, colors);
+        self.apply(vertices, was_dirty, colors)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::falloff::FixedRadii;
     use super::*;
 
     fn glow_with_one_light(color: [i32; 3]) -> Glow {
         let mut entries = [GlowLight::default(); BUFFER_CAPACITY];
         entries[0] = GlowLight {
-            position: [0, 0, 0],
-            inner: 0,
-            radius_squared: 100,
-            falloff: 1,
-            color,
+            light: FixedLight {
+                position: [0, 0, 0],
+                radii: FixedRadii {
+                    inner: 0,
+                    radius_squared: 100,
+                    falloff: 1,
+                },
+                color,
+            },
             brightness: 1,
         };
         Glow::from_parts(0, 1, entries, 1, BUFFER_CAPACITY)
@@ -355,8 +334,7 @@ mod tests {
             words: [0; 3],
             color: [10, 250, 0, 0],
         }];
-        let mut dirty = false;
-        glow.apply(&mut vertices, &mut dirty, &colors);
+        let dirty = glow.apply(&mut vertices, false, &colors);
         assert_eq!(vertices[0].color[..3], [30, 255, 40]);
         assert!(dirty);
     }
@@ -370,13 +348,12 @@ mod tests {
             words: [0; 3],
             color: [1, 2, 3, 0],
         }];
-        let mut dirty = true;
         glow = Glow::from_parts(0, 0, *glow.entries(), 0, BUFFER_CAPACITY);
-        glow.apply(&mut vertices, &mut dirty, &colors);
+        let dirty = glow.apply(&mut vertices, true, &colors);
         assert_eq!(vertices[0].color, [1, 2, 3, 7]);
         assert!(!dirty);
         vertices[0].color = [5, 5, 5, 5];
-        glow.apply(&mut vertices, &mut dirty, &colors);
+        glow.apply(&mut vertices, dirty, &colors);
         assert_eq!(vertices[0].color, [5, 5, 5, 5]);
     }
 

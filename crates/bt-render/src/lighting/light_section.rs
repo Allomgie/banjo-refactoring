@@ -176,6 +176,16 @@ impl<'a> LightSection<'a> {
     }
 }
 
+/// The index of a vertex in the model's vertex slice, from its `s16` index.
+///
+/// # Panics
+///
+/// For a negative index, where the original reads before the vertex list
+/// (the map data never holds one).
+pub(super) fn vertex_slot(index: i16) -> usize {
+    usize::try_from(index).unwrap_or_else(|_| panic!("negative vertex index {index}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
