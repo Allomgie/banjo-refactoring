@@ -70,7 +70,7 @@ use std::ops::Range;
 
 use super::light_list::LightList;
 use super::light_set::LightSet;
-use super::model_target::{LightingTarget, PackedVertex, is_bone_transformed};
+use super::model_target::{ContextHandle, LightingTarget, PackedVertex, is_bone_transformed};
 
 /// The entries the light set of the mode has room for.
 pub const LIGHT_SET_CAPACITY: usize = 4;
@@ -81,9 +81,9 @@ pub const DIRECTION_LENGTH: f32 = 256.0;
 /// The state of the directional mode.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirectionalLighting {
-    /// The word of the render context the mode was begun with; 0 after the
-    /// end callback (`D_80137060` + 0x00).
-    pub model: u32,
+    /// The render context the mode was begun with; `None` after the end
+    /// callback (`D_80137060` + 0x00).
+    pub model: Option<ContextHandle>,
     /// The ambient colour (`D_80137064`).
     pub ambient: IntVec3,
     /// Whether the draw has bone matrices and no animation block (`+0x10`).
@@ -98,8 +98,8 @@ pub struct DirectionalLighting {
 /// state ([`DirectionalLighting::from_parts`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirectionalLightingParts {
-    /// The word of the render context.
-    pub model: u32,
+    /// The render context the mode was begun with.
+    pub model: Option<ContextHandle>,
     /// The ambient colour.
     pub ambient: IntVec3,
     /// Whether the draw has bone matrices and no animation block.
@@ -122,7 +122,7 @@ impl DirectionalLighting {
     /// A state of zeroed memory: no light set.
     pub fn new() -> DirectionalLighting {
         DirectionalLighting {
-            model: 0,
+            model: None,
             ambient: IntVec3::default(),
             bone_transformed: false,
             count: 0,
@@ -269,7 +269,7 @@ impl DirectionalLighting {
         limit: i32,
         source: Option<&LightSet>,
     ) {
-        self.model = target.context_word;
+        self.model = Some(target.handle);
         self.bone_transformed = is_bone_transformed(target.context);
         match source {
             Some(source) => self
@@ -390,7 +390,7 @@ impl DirectionalLighting {
     /// (`func_8010E7F4`).
     #[doc(alias = "func_8010E7F4")]
     pub fn end(&mut self) {
-        self.model = 0;
+        self.model = None;
         self.lights = None;
     }
 }
@@ -428,7 +428,7 @@ mod tests {
     #[test]
     fn without_lights_the_vertices_get_the_ambient_colour_times_the_base() {
         let state = DirectionalLighting::from_parts(DirectionalLightingParts {
-            model: 0,
+            model: None,
             ambient: IntVec3 {
                 x: 128,
                 y: 64,
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn the_end_callback_clears_the_model_and_the_range() {
         let mut state = DirectionalLighting::from_parts(DirectionalLightingParts {
-            model: 5,
+            model: Some(ContextHandle(5)),
             ambient: IntVec3::default(),
             bone_transformed: true,
             count: 2,
@@ -474,7 +474,7 @@ mod tests {
             lights: Some(0..1),
         });
         state.end();
-        assert_eq!(state.model, 0);
+        assert_eq!(state.model, None);
         assert_eq!(state.lights(), None);
     }
 }

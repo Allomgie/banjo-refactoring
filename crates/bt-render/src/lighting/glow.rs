@@ -52,7 +52,7 @@ use bt_core::math::vec3::Vec3;
 use super::falloff::{FixedLight, squared_distance};
 use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
-use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
+use super::model_target::{ContextHandle, LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
 use crate::model::settings::apply_inverse_of_draw_transform;
 
 /// The entries the buffer `D_80137250` has room for.
@@ -70,8 +70,8 @@ pub struct GlowLight {
 /// The state of the glow mode (`D_80137240` and the buffer behind it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Glow {
-    /// The word of the render context the mode was begun with (`+0x00`).
-    pub model: u32,
+    /// The render context the mode was begun with (`+0x00`).
+    pub model: Option<ContextHandle>,
     /// The number of lights the last gather found (`D_80137244`).
     count: i32,
     entries: [GlowLight; BUFFER_CAPACITY],
@@ -83,8 +83,8 @@ pub struct Glow {
 /// ([`Glow::from_parts`]). `cursor` and `limit` are entry indices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GlowParts {
-    /// The word of the render context.
-    pub model: u32,
+    /// The render context the mode was begun with.
+    pub model: Option<ContextHandle>,
     /// The number of lights the last gather found.
     pub count: i32,
     /// All the room of the buffer.
@@ -105,7 +105,7 @@ impl Glow {
     /// A state with nothing in it (zeroed memory, as at start).
     pub fn new() -> Glow {
         Glow {
-            model: 0,
+            model: None,
             count: 0,
             entries: [GlowLight::default(); BUFFER_CAPACITY],
             cursor: 0,
@@ -305,7 +305,7 @@ impl Glow {
         was_dirty: bool,
         colors: &[PackedVertex],
     ) -> bool {
-        self.model = target.context_word;
+        self.model = Some(target.handle);
         self.cursor = 0;
         self.gather(lights, stack, target, limit);
         self.apply(vertices, was_dirty, colors)
@@ -332,7 +332,7 @@ mod tests {
             brightness: 1,
         };
         Glow::from_parts(GlowParts {
-            model: 0,
+            model: None,
             count: 1,
             entries,
             cursor: 1,
@@ -372,7 +372,7 @@ mod tests {
             color: [1, 2, 3, 0],
         }];
         glow = Glow::from_parts(GlowParts {
-            model: 0,
+            model: None,
             count: 0,
             entries: *glow.entries(),
             cursor: 0,

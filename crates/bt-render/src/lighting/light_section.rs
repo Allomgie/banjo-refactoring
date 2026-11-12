@@ -21,7 +21,7 @@
 //! | `0x10` | `u16` | number of cells ([`LightSection::cell_count`]) |
 //! | `0x12` | `s16` | edge of a cell in world units ([`LightSection::cell_size`]) |
 //! | `0x14` | `s32` | number of vertex indices ([`LightSection::vertex_count`]) |
-//! | `0x18` | `(u16, u16)[cell_count]` | for each cell the first record and the number of records ([`LightSection::cell`]) |
+//! | `0x18` | `(u16, u16)[cell_count]` | for each cell the first record and the number of records ([`LightSection::cells`]) |
 //! | after the cells | `s16[vertex_count]` | the vertex indices ([`LightSection::vertex_indices`]) |
 //!
 //! `overlays/db/light.c` reads the word at `0x10` as the offset of the index
@@ -65,6 +65,16 @@ impl fmt::Display for SectionTooShort {
 }
 
 impl std::error::Error for SectionTooShort {}
+
+/// The records of one cell of the grid: the index of its first record and how
+/// many it has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellRecords {
+    /// The index of the cell's first record.
+    pub first: u16,
+    /// The number of the cell's records.
+    pub count: u16,
+}
 
 /// A view over the bytes of a model's light section.
 ///
@@ -148,15 +158,16 @@ impl<'a> LightSection<'a> {
         ])
     }
 
-    /// The first record and the number of records of a cell.
-    ///
-    /// # Panics
-    ///
-    /// If `index` is not below the cell count.
-    pub fn cell(&self, index: usize) -> (u16, u16) {
-        assert!(index < usize::from(self.cell_count()), "cell {index}");
-        let at = HEADER_SIZE + index * CELL_ENTRY_SIZE;
-        (self.u16_at(at), self.u16_at(at + 2))
+    /// The cells in the order of the file: the first record and the number
+    /// of records of each.
+    pub fn cells(&self) -> impl Iterator<Item = CellRecords> + '_ {
+        (0..usize::from(self.cell_count())).map(move |index| {
+            let at = HEADER_SIZE + index * CELL_ENTRY_SIZE;
+            CellRecords {
+                first: self.u16_at(at),
+                count: self.u16_at(at + 2),
+            }
+        })
     }
 
     /// Where the index list starts, from the start of the section.
@@ -221,7 +232,7 @@ mod tests {
             (s.cell_count(), s.cell_size(), s.vertex_count()),
             (2, 64, 3)
         );
-        assert_eq!(s.cell(1), (2, 1));
+        assert_eq!(s.cells().nth(1), Some(CellRecords { first: 2, count: 1 }));
         assert_eq!(s.index_list_offset(), 0x20);
         assert_eq!(s.vertex_indices().collect::<Vec<_>>(), [10, -3, 7]);
     }

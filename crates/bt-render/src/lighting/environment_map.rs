@@ -50,17 +50,17 @@
 //!   vector.
 
 use bt_core::math::matrix_stack::MatrixStack;
-use bt_core::math::vec3::{Vec3, cross, normalize, set, set_length, subtract};
+use bt_core::math::vec3::{Vec3, cross, normalize, set_length, subtract};
 
-use super::model_target::is_bone_transformed;
+use super::model_target::{ContextHandle, is_bone_transformed};
 use crate::model::settings::RenderContext;
 
 /// The environment-map state of the draw in progress.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct EnvironmentMap {
-    /// The word of the render context the mode was begun with; 0 after the
-    /// end callback.
-    pub model: u32,
+    /// The render context the mode was begun with; `None` after the end
+    /// callback.
+    pub model: Option<ContextHandle>,
     /// The direction from the model to the viewer, of length 1.
     pub view_direction: Vec3,
     /// The right vector of the basis.
@@ -84,33 +84,50 @@ impl EnvironmentMap {
         &mut self,
         stack: &MatrixStack,
         context: &RenderContext,
-        context_word: u32,
+        handle: ContextHandle,
         viewer: &Vec3,
     ) {
-        self.model = context_word;
-        self.bone_transformed = is_bone_transformed(context);
-        subtract(&mut self.view_direction, context.position(), viewer);
-        set_length(&mut self.view_direction, -1.0);
-        set(&mut self.up, 0.0, 1.0, 0.0);
-        let up = self.up;
-        cross(&mut self.right, &up, &self.view_direction);
-        normalize(&mut self.right);
-        let right = self.right;
-        cross(&mut self.up, &self.view_direction, &right);
-        normalize(&mut self.up);
-        if !self.bone_transformed {
-            let up = self.up;
-            stack.transform_direction_column_vector(&mut self.up, &up);
-            let right = self.right;
-            stack.transform_direction_column_vector(&mut self.right, &right);
+        let bone_transformed = is_bone_transformed(context);
+        let mut view_direction = Vec3::default();
+        subtract(&mut view_direction, context.position(), viewer);
+        set_length(&mut view_direction, -1.0);
+        let world_up = Vec3 {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        };
+        let mut right = Vec3::default();
+        cross(&mut right, &world_up, &view_direction);
+        normalize(&mut right);
+        let mut up = Vec3::default();
+        cross(&mut up, &view_direction, &right);
+        normalize(&mut up);
+        if !bone_transformed {
+            up = in_vertex_space(stack, &up);
+            right = in_vertex_space(stack, &right);
         }
+        *self = EnvironmentMap {
+            model: Some(handle),
+            view_direction,
+            right,
+            up,
+            bone_transformed,
+        };
     }
 
     /// Forgets the model (`func_8010F270`).
     #[doc(alias = "func_8010F270")]
     pub fn end(&mut self) {
-        self.model = 0;
+        self.model = None;
     }
+}
+
+/// A direction turned by the inverse rotation of the matrix on top of the
+/// stack, into the space of the vertices.
+fn in_vertex_space(stack: &MatrixStack, direction: &Vec3) -> Vec3 {
+    let mut turned = Vec3::default();
+    stack.transform_direction_column_vector(&mut turned, direction);
+    turned
 }
 
 #[cfg(test)]
@@ -129,14 +146,14 @@ mod tests {
         env.begin(
             &stack,
             &context,
-            0x1234,
+            ContextHandle(0x1234),
             &Vec3 {
                 x: 0.0,
                 y: 0.0,
                 z: 10.0,
             },
         );
-        assert_eq!(env.model, 0x1234);
+        assert_eq!(env.model, Some(ContextHandle(0x1234)));
         assert!(env.bone_transformed);
         assert_eq!(
             env.view_direction,
@@ -163,6 +180,6 @@ mod tests {
             }
         );
         env.end();
-        assert_eq!(env.model, 0);
+        assert_eq!(env.model, None);
     }
 }

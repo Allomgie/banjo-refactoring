@@ -88,7 +88,7 @@
 //!   on [`ModelDraw::environment_map`].
 //! - **Environment-map state and the context word.** `func_8010EF70` stores the
 //!   address of the render context (`D_8012C948`) as the word that marks "a
-//!   model is being drawn"; the port passes [`RENDER_CONTEXT_WORD`], the
+//!   model is being drawn"; the port passes [`RENDER_CONTEXT`], the
 //!   address of the global in the build.
 //! - **The look-at ring.** The ring of 32 look-ats is memory the RSP reads
 //!   through the commands `gSPLookAtX` and `gSPLookAtY` (`Command::SetLookAt`,
@@ -156,6 +156,7 @@ use crate::gfx::modes::{
     CycleType, GeometryMode, LookAtAxis, MatrixOperation, MatrixTarget, PipelineMode,
 };
 use crate::lighting::environment_map::EnvironmentMap;
+use crate::lighting::model_target::ContextHandle;
 use crate::model::geometry::{GeometryEnvironment, GeometryView, ModeLists, NodeWalker};
 use crate::model::reflection::reflection_look_at;
 use crate::model::settings::{
@@ -163,9 +164,9 @@ use crate::model::settings::{
     LOOK_AT_SLOT_COUNT, ModelAddress, RenderContext, RenderModeLists,
 };
 
-/// The word the lighting callbacks keep for "the model being drawn": the
+/// The handle the lighting callbacks keep for "the model being drawn": the
 /// address of the render context `D_8012C948` in the build.
-pub const RENDER_CONTEXT_WORD: u32 = 0x8012_C948;
+pub const RENDER_CONTEXT: ContextHandle = ContextHandle(0x8012_C948);
 
 /// The distance along an axis beyond which a model is not drawn.
 const AXIS_DISTANCE_LIMIT: f32 = 30000.0;
@@ -679,7 +680,7 @@ impl<E: DrawEnvironment, P: DrawMatrixPool> ModelDraw<'_, E, P> {
             self.environment_map.begin(
                 self.stack,
                 &self.settings.context,
-                RENDER_CONTEXT_WORD,
+                RENDER_CONTEXT,
                 &self.view.camera_position,
             );
         }

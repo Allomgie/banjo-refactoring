@@ -100,7 +100,7 @@
 
 use super::falloff::{FixedLight, FixedRadii, INVERSE_RANGE_SCALE, RADIUS_SCALE, squared_distance};
 use super::light_list::{Change, LightFlags, LightId, LightList, PointLight};
-use super::light_section::{LightSection, vertex_slot};
+use super::light_section::{CellRecords, LightSection, vertex_slot};
 use bt_assets::model::N64Vertex;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::ShortVec3;
@@ -339,9 +339,10 @@ impl PointLightGrid {
     pub fn build(section: &LightSection, vertices: &[N64Vertex]) -> PointLightGrid {
         let bounds = GridBounds::of_section(section);
         let cell_size = section.cell_size();
-        let cells = (0..usize::from(section.cell_count()))
-            .map(|index| {
-                let (first, count) = section.cell(index);
+        let cells = section
+            .cells()
+            .enumerate()
+            .map(|(index, CellRecords { first, count })| {
                 if count == 0 {
                     return LightCell {
                         dirty: EMPTY_CELL,

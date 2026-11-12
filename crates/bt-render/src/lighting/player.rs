@@ -48,9 +48,9 @@
 //! # Equivalence decisions
 //!
 //! - **The light set's address.** The light query hands the model renderer
-//!   the address of its set as a callback argument. The port keeps that word
-//!   ([`OwnedLightSet::word`]) as the owner assigned it when the set was
-//!   made, and passes it on.
+//!   the address of its set as a callback argument. The port keeps that
+//!   address ([`OwnedLightSet::handle`]) as the owner assigned it when the set
+//!   was made, and passes it on.
 //! - **`func_800A25D0` is called without its argument** by `func_800A2540` (the player is
 //!   still in the register; category D) and `func_800A25DC` is a K&R definition that the
 //!   dossier and the skeleton miss. The port passes the block.
@@ -471,11 +471,16 @@ pub struct LightQueryMapRow {
     pub enabled: bool,
 }
 
+/// The address of a light set's block, which the model renderer gets as a
+/// callback argument. The port never follows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LightSetHandle(pub u32);
+
 /// A light set with the address the model renderer knows it by.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OwnedLightSet {
     /// The address of the block in the original.
-    pub word: u32,
+    pub handle: LightSetHandle,
     /// The set.
     pub set: LightSet,
 }
@@ -509,7 +514,7 @@ pub fn scale_color_by_tint(color: &mut IntVec3, tint: &IntVec3) {
 impl PlayerLightQuery {
     /// Looks the current map up in `table` and sets the limit and the
     /// enable flag, then makes the light set to match (`func_800A21C8`).
-    /// `block_word` is the address of the set's block if one is made.
+    /// `block` is the address of the set's block if one is made.
     ///
     /// # Panics
     ///
@@ -520,7 +525,7 @@ impl PlayerLightQuery {
         environment: &mut impl PlayerLightingEnvironment,
         lights: &LightList,
         table: &[LightQueryMapRow],
-        block_word: u32,
+        block: LightSetHandle,
     ) {
         let map = environment.map_number();
         let row = *table
@@ -534,34 +539,36 @@ impl PlayerLightQuery {
             self.enabled = false;
         }
         self.limit = self.limit.min(2);
-        self.set_active(self.limit != 0, lights, block_word);
+        self.set_active(self.limit != 0, lights, block);
     }
 
     /// Switches the query off (`func_800A22A8`).
     #[doc(alias = "func_800A22A8")]
-    pub fn disable(&mut self, lights: &LightList) {
-        self.set_active(false, lights, 0);
+    pub fn disable(&mut self) {
+        self.active = 0;
+        if let Some(owned) = self.light_set.take() {
+            owned.set.release();
+        }
     }
 
     /// Sets the active flag and makes or frees the light set to match
-    /// (`func_800A25DC`). `block_word` is the address of the new block if one
-    /// is made.
+    /// (`func_800A25DC`). `block` is the address of the new block if one is
+    /// made.
     #[doc(alias = "func_800A25DC")]
-    pub fn set_active(&mut self, enable: bool, lights: &LightList, block_word: u32) {
-        self.active = u8::from(enable);
-        if enable {
-            if self.light_set.is_none() {
-                self.light_set = Some(OwnedLightSet {
-                    word: block_word,
-                    set: LightSet::new(
-                        usize::try_from(self.limit)
-                            .expect("a light set has a capacity of 0 or more"),
-                        lights,
-                    ),
-                });
-            }
-        } else if let Some(owned) = self.light_set.take() {
-            owned.set.release();
+    pub fn set_active(&mut self, enable: bool, lights: &LightList, block: LightSetHandle) {
+        if !enable {
+            self.disable();
+            return;
+        }
+        self.active = 1;
+        if self.light_set.is_none() {
+            self.light_set = Some(OwnedLightSet {
+                handle: block,
+                set: LightSet::new(
+                    usize::try_from(self.limit).expect("a light set has a capacity of 0 or more"),
+                    lights,
+                ),
+            });
         }
     }
 
@@ -685,8 +692,8 @@ impl PlayerLightQuery {
             self.update(floor_tint, environment, lights);
             self.updated = true;
         }
-        let word = self.light_set.as_ref().map_or(0, |owned| owned.word);
-        settings.set_render_callbacks(1, 0, word as i32, alpha);
+        let block = self.light_set.as_ref().map_or(0, |owned| owned.handle.0);
+        settings.set_render_callbacks(1, 0, block as i32, alpha);
     }
 }
 
@@ -820,12 +827,18 @@ mod tests {
             limit: 2,
             ..PlayerLightQuery::default()
         };
-        query.set_active(true, &lights, 0x8090_0000);
+        query.set_active(true, &lights, LightSetHandle(0x8090_0000));
         assert_eq!(query.active_flag(), 1);
-        assert_eq!(query.light_set.as_ref().map(|s| s.word), Some(0x8090_0000));
-        query.set_active(true, &lights, 0x8090_1000);
-        assert_eq!(query.light_set.as_ref().map(|s| s.word), Some(0x8090_0000));
-        query.disable(&lights);
+        assert_eq!(
+            query.light_set.as_ref().map(|s| s.handle),
+            Some(LightSetHandle(0x8090_0000))
+        );
+        query.set_active(true, &lights, LightSetHandle(0x8090_1000));
+        assert_eq!(
+            query.light_set.as_ref().map(|s| s.handle),
+            Some(LightSetHandle(0x8090_0000))
+        );
+        query.disable();
         assert_eq!(query.active_flag(), 0);
         assert!(query.light_set.is_none());
     }
@@ -858,9 +871,9 @@ mod tests {
         ];
         let lights = LightList::new();
         let mut query = PlayerLightQuery::default();
-        query.configure_for_map(&mut Map(7), &lights, &table, 1);
+        query.configure_for_map(&mut Map(7), &lights, &table, LightSetHandle(1));
         assert_eq!((query.limit, query.enabled, query.active), (1, true, 1));
-        query.configure_for_map(&mut Map(8), &lights, &table, 1);
+        query.configure_for_map(&mut Map(8), &lights, &table, LightSetHandle(1));
         assert_eq!((query.limit, query.enabled), (2, true));
     }
 
@@ -898,7 +911,7 @@ mod tests {
         let lights = LightList::new();
         for map in [3, 4] {
             let mut query = PlayerLightQuery::default();
-            query.configure_for_map(&mut Map(map), &lights, &table, 1);
+            query.configure_for_map(&mut Map(map), &lights, &table, LightSetHandle(1));
             assert_eq!(query.limit, 2);
             assert_eq!(query.light_set.as_ref().map(|s| s.set.capacity()), Some(2));
         }

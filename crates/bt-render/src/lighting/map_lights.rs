@@ -166,25 +166,23 @@ pub fn new_light(list: &mut LightList, defaults: &LightDefaults) -> LightId {
 }
 
 /// The id of the claimed, switched-on light with flags that is nearest to
-/// `position`, or 0 when there is none. Of two equally near lights the first
-/// is returned.
+/// `position` (the original returns 0 for none). Of two equally near lights
+/// the first is returned.
 #[doc(alias = "gclightsDll_entrypoint_3")]
 #[doc(alias = "func_800C9128")]
-pub fn nearest_light(list: &LightList, position: &Vec3) -> i32 {
-    let mut nearest = 0;
-    let mut nearest_distance = -1.0f32;
-    for (index, light) in list.lights().iter().enumerate() {
+pub fn nearest_light(list: &LightList, position: &Vec3) -> Option<LightId> {
+    let mut nearest: Option<(LightId, f32)> = None;
+    for (light, number) in list.lights().iter().zip(1..) {
         if !light.flags.is_free() && light.claimed && light.lit != 0 {
             let mut light_position = Vec3::ZERO;
             short_to_float(&mut light_position, &light.position);
             let dist = distance(position, &light_position);
-            if nearest == 0 || dist < nearest_distance {
-                nearest = index as i32 + 1;
-                nearest_distance = dist;
+            if nearest.is_none_or(|(_, nearest_distance)| dist < nearest_distance) {
+                nearest = Some((LightId(number), dist));
             }
         }
     }
-    nearest
+    nearest.map(|(id, _)| id)
 }
 
 /// Reads three words after `tag`.
@@ -196,6 +194,11 @@ fn expect_words(stream: &mut Reader, tag: u8) -> Option<[u32; 3]> {
 /// Parses the lights block of the map's set-up stream into the light list:
 /// resets the list to the map defaults, adds the lights and colours of the
 /// block in order, and releases the reserved lights at the end.
+///
+/// # Panics
+///
+/// On a tag that no record kind reads: the original offers it to the kinds
+/// again and again and never returns; the port stops.
 #[doc(alias = "gclightsDll_entrypoint_2")]
 #[doc(alias = "func_800C90F4")]
 pub fn parse_lights(
@@ -206,13 +209,14 @@ pub fn parse_lights(
 ) {
     let mut reserved: Vec<LightId> = Vec::new();
     reset_light_list(list, map_defaults);
-    if !stream.next_tag_is(tag::END) {
-        loop {
-            parse_record(list, stream, light_defaults, &mut reserved);
-            if stream.next_tag_is(tag::END) {
-                break;
-            }
-        }
+    while !stream.next_tag_is(tag::END) {
+        let before = (stream.position(), stream.peeked());
+        parse_record(list, stream, light_defaults, &mut reserved);
+        assert!(
+            (stream.position(), stream.peeked()) != before,
+            "no record of the lights block reads the tag {:?}",
+            before.1
+        );
     }
     for id in reserved {
         list.reset_to_defaults(id, light_defaults);
@@ -409,12 +413,12 @@ mod tests {
         let mut list = LightList::new();
         for x in [100, 10, 10] {
             let id = new_light(&mut list, &light_defaults());
-            list.lights_mut()[(id.0 - 1) as usize].position.x = x;
+            list.light_mut(id).position.x = x;
         }
-        assert_eq!(nearest_light(&list, &Vec3::ZERO), 2);
+        assert_eq!(nearest_light(&list, &Vec3::ZERO), Some(LightId(2)));
         list.lights_mut()[1].lit = 0;
-        assert_eq!(nearest_light(&list, &Vec3::ZERO), 3);
+        assert_eq!(nearest_light(&list, &Vec3::ZERO), Some(LightId(3)));
         list.lights_mut()[2].flags = LightFlags::FREE;
-        assert_eq!(nearest_light(&list, &Vec3::ZERO), 1);
+        assert_eq!(nearest_light(&list, &Vec3::ZERO), Some(LightId(1)));
     }
 }

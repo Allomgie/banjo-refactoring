@@ -151,10 +151,9 @@ impl TweenSlot {
             panic!("not a colour tween");
         };
         let t = self.elapsed / self.duration;
-        let mut color = [0u32; 3];
-        for i in 0..3 {
-            color[i] = truncate_to_i32(start[i] as f32 + delta[i] as f32 * t) as u32; // lint: allow(float-as-int) the conversion is truncate_to_i32; as u32 reinterprets
-        }
+        let color: [u32; 3] = std::array::from_fn(|i| {
+            truncate_to_i32(start[i] as f32 + delta[i] as f32 * t) as u32 // lint: allow(float-as-int) the conversion is truncate_to_i32; as u32 reinterprets
+        });
         list.set_color(self.id(), &color);
     }
 
@@ -168,10 +167,7 @@ impl TweenSlot {
             panic!("not a radii tween");
         };
         let t = self.elapsed / self.duration;
-        let mut radii = [0.0f32; 2];
-        for i in 0..2 {
-            radii[i] = start[i] + delta[i] * t;
-        }
+        let radii: [f32; 2] = std::array::from_fn(|i| start[i] + delta[i] * t);
         list.set_radii(self.id(), &radii);
     }
 
@@ -281,12 +277,13 @@ impl LightAnimator {
     /// Takes the first free slot (making the pool first when there is none,
     /// and pushing a slot when none is free) and starts a tween in it.
     #[doc(alias = "func_80800000_sulights")]
-    fn start(&mut self, light: i32, tween: Tween, duration: f32) {
+    fn start(&mut self, light: LightId, tween: Tween, duration: f32) {
         let slots = self
             .slots
             .get_or_insert_with(|| Vec::with_capacity(INITIAL_SLOTS));
         let slot = TweenSlot {
-            light: light as u8,
+            // The slot keeps the low byte of the id.
+            light: light.0 as u8,
             elapsed: 0.0,
             duration,
             tween,
@@ -302,28 +299,19 @@ impl LightAnimator {
     pub fn fade_color(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         from: &IntVec3,
         to: &IntVec3,
         duration: f32,
     ) {
-        let delta = [
-            to.x.wrapping_sub(from.x),
-            to.y.wrapping_sub(from.y),
-            to.z.wrapping_sub(from.z),
-        ];
+        let (from, to) = (components(from), components(to));
+        let delta = std::array::from_fn(|i| to[i].wrapping_sub(from[i]));
         self.start(
             light,
-            Tween::ColorFade {
-                start: [from.x, from.y, from.z],
-                delta,
-            },
+            Tween::ColorFade { start: from, delta },
             clamp_duration(duration),
         );
-        list.set_color(
-            LightId(light),
-            &[from.x as u32, from.y as u32, from.z as u32],
-        );
+        list.set_color(light, &from.map(|channel| channel as u32));
     }
 
     /// Fades a light's colour from its current colour (black when it is off).
@@ -331,11 +319,11 @@ impl LightAnimator {
     pub fn fade_color_from_current(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         to: &IntVec3,
         duration: f32,
     ) {
-        let current = list.color_or_black(LightId(light));
+        let current = list.color_or_black(light);
         let from = IntVec3 {
             x: current.r,
             y: current.g,
@@ -350,7 +338,7 @@ impl LightAnimator {
     pub fn fade_radii(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         from: &[f32; 2],
         to: &[f32; 2],
         duration: f32,
@@ -363,7 +351,7 @@ impl LightAnimator {
             },
             clamp_duration(duration),
         );
-        list.set_radii(LightId(light), from);
+        list.set_radii(light, from);
     }
 
     /// Fades a light's radii from its current radii.
@@ -371,11 +359,11 @@ impl LightAnimator {
     pub fn fade_radii_from_current(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         to: &[f32; 2],
         duration: f32,
     ) {
-        let current = list.radii(LightId(light));
+        let current = list.radii(light);
         self.fade_radii(list, light, &current, to, duration);
     }
 
@@ -385,28 +373,21 @@ impl LightAnimator {
     pub fn flicker_color(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         center: &IntVec3,
         range: &IntVec3,
         duration: f32,
     ) {
-        let clamped = if duration < MIN_DURATION {
-            MIN_DURATION
-        } else {
-            duration
-        };
+        let center = components(center);
         self.start(
             light,
             Tween::ColorFlicker {
-                center: [center.x, center.y, center.z],
-                range: [range.x, range.y, range.z],
+                center,
+                range: components(range),
             },
-            4.0f32 / clamped,
+            4.0f32 / clamp_duration(duration),
         );
-        list.set_color(
-            LightId(light),
-            &[center.x as u32, center.y as u32, center.z as u32],
-        );
+        list.set_color(light, &center.map(|channel| channel as u32));
     }
 
     /// Moves a light's colour to and fro between `from` and `to`; a trip
@@ -415,7 +396,7 @@ impl LightAnimator {
     pub fn ping_pong_color(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         from: &IntVec3,
         to: &IntVec3,
         duration: f32,
@@ -425,23 +406,10 @@ impl LightAnimator {
         } else {
             duration * 0.5f32
         };
-        let delta = [
-            to.x.wrapping_sub(from.x),
-            to.y.wrapping_sub(from.y),
-            to.z.wrapping_sub(from.z),
-        ];
-        self.start(
-            light,
-            Tween::ColorPingPong {
-                start: [from.x, from.y, from.z],
-                delta,
-            },
-            half,
-        );
-        list.set_color(
-            LightId(light),
-            &[from.x as u32, from.y as u32, from.z as u32],
-        );
+        let (from, to) = (components(from), components(to));
+        let delta = std::array::from_fn(|i| to[i].wrapping_sub(from[i]));
+        self.start(light, Tween::ColorPingPong { start: from, delta }, half);
+        list.set_color(light, &from.map(|channel| channel as u32));
     }
 
     /// Moves a light's radii to and fro between `from` and `to`; a trip takes
@@ -450,7 +418,7 @@ impl LightAnimator {
     pub fn ping_pong_radii(
         &mut self,
         list: &mut LightList,
-        light: i32,
+        light: LightId,
         from: &[f32; 2],
         to: &[f32; 2],
         duration: f32,
@@ -468,15 +436,15 @@ impl LightAnimator {
             },
             half,
         );
-        list.set_radii(LightId(light), from);
+        list.set_radii(light, from);
     }
 
     /// Cancels every tween of a light (frees its slots).
     #[doc(alias = "sulights_entrypoint_7")]
-    pub fn cancel(&mut self, light: i32) {
+    pub fn cancel(&mut self, light: LightId) {
         if let Some(slots) = self.slots.as_mut() {
             for slot in slots.iter_mut() {
-                if slot.tween != Tween::Free && light == i32::from(slot.light) {
+                if slot.tween != Tween::Free && light == slot.id() {
                     slot.release();
                 }
             }
@@ -515,6 +483,11 @@ impl LightAnimator {
     }
 }
 
+/// The three components of a vector, in the order x, y, z.
+fn components(vector: &IntVec3) -> [i32; 3] {
+    [vector.x, vector.y, vector.z]
+}
+
 /// The duration of a tween: at least [`MIN_DURATION`].
 fn clamp_duration(duration: f32) -> f32 {
     if duration < MIN_DURATION {
@@ -551,13 +524,7 @@ mod tests {
         let id = list.allocate(&defaults());
         let mut animator = LightAnimator::new();
         let mut rng = Rng::new();
-        animator.fade_color(
-            &mut list,
-            id.0,
-            &color(0, 100, 200),
-            &color(100, 0, 200),
-            1.0,
-        );
+        animator.fade_color(&mut list, id, &color(0, 100, 200), &color(100, 0, 200), 1.0);
         animator.update(&mut list, &mut rng, 0.5);
         assert_eq!(list.light(id).color.r, 50);
         animator.update(&mut list, &mut rng, 0.5);
@@ -571,7 +538,7 @@ mod tests {
         let id = list.allocate(&defaults());
         let mut animator = LightAnimator::new();
         let mut rng = Rng::new();
-        animator.ping_pong_radii(&mut list, id.0, &[10.0, 20.0], &[30.0, 60.0], 2.0);
+        animator.ping_pong_radii(&mut list, id, &[10.0, 20.0], &[30.0, 60.0], 2.0);
         animator.update(&mut list, &mut rng, 1.0);
         assert_eq!(list.light(id).outer_radius, 60);
         let slot = animator.slots().unwrap()[0];
@@ -591,13 +558,13 @@ mod tests {
         let a = list.allocate(&defaults());
         let b = list.allocate(&defaults());
         let mut animator = LightAnimator::new();
-        animator.fade_radii(&mut list, a.0, &[1.0, 2.0], &[3.0, 4.0], 1.0);
-        animator.fade_radii(&mut list, b.0, &[1.0, 2.0], &[3.0, 4.0], 1.0);
-        animator.cancel(a.0);
+        animator.fade_radii(&mut list, a, &[1.0, 2.0], &[3.0, 4.0], 1.0);
+        animator.fade_radii(&mut list, b, &[1.0, 2.0], &[3.0, 4.0], 1.0);
+        animator.cancel(a);
         let slots = animator.slots().unwrap();
         assert_eq!(slots[0].tween, Tween::Free);
         assert_ne!(slots[1].tween, Tween::Free);
-        animator.fade_radii(&mut list, b.0, &[1.0, 2.0], &[3.0, 4.0], 1.0);
+        animator.fade_radii(&mut list, b, &[1.0, 2.0], &[3.0, 4.0], 1.0);
         assert_eq!(animator.slots().unwrap().len(), 2);
     }
 
@@ -609,7 +576,7 @@ mod tests {
         let mut rng = Rng::new();
         animator.flicker_color(
             &mut list,
-            id.0,
+            id,
             &color(100, 100, 100),
             &color(10, 10, 10),
             1.0,

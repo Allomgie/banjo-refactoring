@@ -83,7 +83,9 @@ use bt_core::math::vec3::{IntVec3, Vec3};
 use super::falloff::{FixedLight, squared_distance};
 use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
-use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG, is_bone_transformed};
+use super::model_target::{
+    ContextHandle, LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG, is_bone_transformed,
+};
 use crate::model::settings::apply_inverse_of_draw_transform;
 
 /// The entries the light buffer `D_8013709C` has room for.
@@ -105,8 +107,8 @@ pub struct ModelSpaceLight {
 #[derive(Debug, Clone, PartialEq)]
 #[doc(alias = "func_8010E810")]
 pub struct PointLights {
-    /// The word of the render context the mode was begun with (`+0x00`).
-    pub model: u32,
+    /// The render context the mode was begun with (`+0x00`).
+    pub model: Option<ContextHandle>,
     /// The ambient colour (`D_80137084`).
     pub ambient: IntVec3,
     /// Whether the draw has bone matrices and no animation block (`+0x10`).
@@ -122,8 +124,8 @@ pub struct PointLights {
 /// ([`PointLights::from_parts`]). `cursor` and `limit` are entry indices.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PointLightsParts {
-    /// The word of the render context.
-    pub model: u32,
+    /// The render context the mode was begun with.
+    pub model: Option<ContextHandle>,
     /// The ambient colour.
     pub ambient: IntVec3,
     /// Whether the draw has bone matrices and no animation block.
@@ -148,7 +150,7 @@ impl PointLights {
     /// A state with nothing in it (zeroed memory, as at start).
     pub fn new() -> PointLights {
         PointLights {
-            model: 0,
+            model: None,
             ambient: IntVec3::default(),
             bone_transformed: false,
             count: 0,
@@ -372,7 +374,7 @@ impl PointLights {
         vertices: &mut [N64Vertex],
         colors: &[PackedVertex],
     ) {
-        self.model = target.context_word;
+        self.model = Some(target.handle);
         self.bone_transformed = is_bone_transformed(target.context);
         self.cursor = 0;
         self.gather(lights, stack, target, limit, pinned);
@@ -401,7 +403,7 @@ mod tests {
             distance: 1.0,
         };
         PointLights::from_parts(PointLightsParts {
-            model: 0,
+            model: None,
             ambient: IntVec3 {
                 x: 10,
                 y: 20,

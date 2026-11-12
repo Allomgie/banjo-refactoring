@@ -32,18 +32,25 @@ use bt_core::math::vec3::Vec3;
 
 use crate::model::settings::RenderContext;
 
+/// The address of a render context, which the lighting modes keep as their
+/// `model` while they light a draw. The port never follows it: it says which
+/// draw a state belongs to, as the word in the original does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContextHandle(pub u32);
+
 /// What the begin callbacks of the lighting modes read of the model: the
-/// render context, its address (kept as a word in the modes' state), and the
-/// bounding sphere of the vertex block.
+/// render context, its handle (kept in the modes' state), and the bounding
+/// sphere of the vertex block (`func_800B237C`), in the model's space.
 #[derive(Debug, Clone, Copy)]
 pub struct LightingTarget<'a> {
     /// The render context of the draw (the callbacks' `model`).
     pub context: &'a RenderContext,
-    /// The address of the context, the word the modes store as their model.
-    pub context_word: u32,
-    /// The centre and the radius of the vertex block's bounds
-    /// (`func_800B237C`), in the model's space.
-    pub bounds: ([f32; 3], f32),
+    /// The address of the context, which the modes store as their model.
+    pub handle: ContextHandle,
+    /// The centre of the vertex block's bounds.
+    pub center: Vec3,
+    /// The radius of the vertex block's bounds.
+    pub radius: f32,
 }
 
 /// Whether the draw has bone matrices and no animation block: then the
@@ -59,11 +66,9 @@ impl LightingTarget<'_> {
     /// the stack: the centre transformed, the radius times the draw's scale
     /// (the lines that open every begin callback).
     pub fn sphere_in_view(&self, stack: &MatrixStack) -> (Vec3, f32) {
-        let ([x, y, z], radius) = self.bounds;
-        let center = Vec3 { x, y, z };
         let mut transformed = Vec3::default();
-        stack.transform_point(&mut transformed, &center);
-        (transformed, radius * self.context.scale)
+        stack.transform_point(&mut transformed, &self.center);
+        (transformed, self.radius * self.context.scale)
     }
 }
 
