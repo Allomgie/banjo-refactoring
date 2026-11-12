@@ -43,6 +43,13 @@
 //!   state's look-up table mode, which the callers set).
 //! * **The two out-parameters are the return value**: the width and height
 //!   the original stores through its pointers.
+//! * **Typed arguments.** The original takes the texture memory, the render
+//!   tile and the two wrap modes as integers and uses their low 16, 3 and 2
+//!   bits; the port takes a `u16`, a [`TileIndex`] and two [`WrapMode`]s, and
+//!   the oracle's adapter decodes the integers.
+//! * **The palette load** is shared with the print queue's font sheets
+//!   (`push_palette_load` after the look-up table mode, which the queue
+//!   sets through its render-state cache).
 //! * **A frame without a known format flag** writes only the palette
 //!   commands (none if the flag for them is not set either). The flags are
 //!   tested in the order RGBA 32, RGBA 16, IA 16, CI 8, IA 8, I 8, CI 4, IA
@@ -95,7 +102,45 @@ pub(super) const FORMAT_I4: i32 = 0x20;
 /// Where the texture memory holds the palettes (`gDPLoadTLUT_pal*`): word 256.
 const PALETTE_MEMORY: u16 = 256;
 
-/// How a format is loaded and described.
+/// How a frame's texture repeats in one direction: the flags of
+/// `G_TX_MIRROR` and `G_TX_CLAMP`. The mask comes from the frame's size.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WrapMode {
+    /// Every second repetition is mirrored.
+    pub mirror: bool,
+    /// The coordinate is clamped to the frame.
+    pub clamp: bool,
+}
+
+impl WrapMode {
+    /// Repeated, not mirrored (`G_TX_NOMIRROR | G_TX_WRAP`).
+    pub const REPEAT: WrapMode = WrapMode {
+        mirror: false,
+        clamp: false,
+    };
+
+    /// Clamped, not mirrored (`G_TX_NOMIRROR | G_TX_CLAMP`).
+    pub const CLAMP: WrapMode = WrapMode {
+        mirror: false,
+        clamp: true,
+    };
+
+    /// The flags in the low two bits of `mode`, as the original reads its
+    /// argument: bit 0 mirrors, bit 1 clamps.
+    pub const fn from_bits(mode: i32) -> WrapMode {
+        WrapMode {
+            mirror: mode & 1 != 0,
+            clamp: mode & 2 != 0,
+        }
+    }
+
+    /// The tile's wrap with the low four bits of `mask`.
+    fn with_mask(self, mask: i32) -> TileWrap {
+        TileWrap::new(self.mirror, self.clamp, (mask & 0xF) as u8, 0)
+    }
+}
+
+/// How a frame's pixels are loaded and described.
 struct Format {
     /// The format of the load tile and of the texture image.
     load_format: ImageFormat,
@@ -105,6 +150,90 @@ struct Format {
     render_size: PixelSize,
     /// The format of the render tile.
     render_format: ImageFormat,
+    /// The last texel of the block load, in texels of the load size.
+    last_texel: i32,
+    /// The 64-bit words of a line of the render tile.
+    line: i32,
+    /// The `dxt` of the block load.
+    dxt: i32,
+}
+
+impl Format {
+    /// How a frame with the format flags `flags` and this size is loaded:
+    /// the first set flag decides, in the order of the module doc; `None`
+    /// without a known flag.
+    fn describe(flags: i32, width: i32, height: i32) -> Option<Format> {
+        let texels = width.wrapping_mul(height);
+        if flags & FORMAT_RGBA32 != 0 {
+            Some(Format::direct(
+                ImageFormat::Rgba,
+                PixelSize::Bits32,
+                width,
+                texels,
+                4,
+            ))
+        } else if flags & FORMAT_RGBA16 != 0 {
+            Some(Format::direct(
+                ImageFormat::Rgba,
+                PixelSize::Bits16,
+                width,
+                texels,
+                2,
+            ))
+        } else if flags & FORMAT_IA16 != 0 {
+            Some(Format::direct(
+                ImageFormat::IntensityAlpha,
+                PixelSize::Bits16,
+                width,
+                texels,
+                2,
+            ))
+        } else if let Some(render_format) = eight_bit_format(flags) {
+            // The 8-bit formats are loaded as 16-bit texels, two per texel of
+            // the block, and described as 8-bit texels.
+            Some(Format {
+                load_format: render_format,
+                load_size: PixelSize::Bits16,
+                render_size: PixelSize::Bits8,
+                render_format,
+                last_texel: (texels.wrapping_add(1) >> 1).wrapping_sub(1),
+                line: width.wrapping_add(7) >> 3,
+                dxt: dxt(line_words(width, 1)),
+            })
+        } else {
+            four_bit_formats(flags).map(|(load_format, render_format)| Format {
+                load_format,
+                load_size: PixelSize::Bits16,
+                render_size: PixelSize::Bits4,
+                render_format,
+                last_texel: (texels.wrapping_add(3) >> 2).wrapping_sub(1),
+                line: ((width >> 1).wrapping_add(7)) >> 3,
+                dxt: dxt((width / 16).max(1)),
+            })
+        }
+    }
+
+    /// A format of 16 or 32 bits a texel, loaded and described as itself;
+    /// `line_bits` is the factor of [`line_words`] for its `dxt` (the line
+    /// of the render tile counts two bytes a texel for both sizes, as the
+    /// original does).
+    fn direct(
+        format: ImageFormat,
+        size: PixelSize,
+        width: i32,
+        texels: i32,
+        line_bits: i32,
+    ) -> Format {
+        Format {
+            load_format: format,
+            load_size: size,
+            render_size: size,
+            render_format: format,
+            last_texel: texels.wrapping_sub(1),
+            line: width.wrapping_mul(2).wrapping_add(7) >> 3,
+            dxt: dxt(line_words(width, line_bits)),
+        }
+    }
 }
 
 /// The mask of a wrap: the number of bits of the size, for a size that is a
@@ -137,11 +266,23 @@ fn line_words(width: i32, bits: i32) -> i32 {
     (width * bits / 8).max(1)
 }
 
-/// Loads the palette of a colour-indexed frame (the commands of
-/// `gDPLoadTLUT_pal16` and `gDPLoadTLUT_pal256` behind the look-up table
-/// mode) from `palette`: `colors` is the number of colours minus one.
-fn load_palette(list: &mut DisplayList, palette: Address, colors: u16) {
-    list.push(Command::SetTextureLut(TextureLut::Rgba16));
+/// The number of colours minus one of the palette that a frame (or a font
+/// sheet) with the format flags `flags` loads: 15 for CI 4 (tested first),
+/// 255 for CI 8, `None` for a format without a palette.
+pub(super) fn palette_colors(flags: i32) -> Option<u16> {
+    if flags & FORMAT_CI4 != 0 {
+        Some(15)
+    } else if flags & FORMAT_CI8 != 0 {
+        Some(255)
+    } else {
+        None
+    }
+}
+
+/// Loads a palette of `colors` + 1 colours from `palette` into the palette
+/// words of the texture memory: the commands of `gDPLoadTLUT_pal16` and
+/// `gDPLoadTLUT_pal256` after the look-up table mode, which the caller sets.
+pub(super) fn push_palette_load(list: &mut DisplayList, palette: Address, colors: u16) {
     list.push(Command::SetTextureImage {
         format: ImageFormat::Rgba,
         size: PixelSize::Bits16,
@@ -167,16 +308,9 @@ fn load_palette(list: &mut DisplayList, palette: Address, colors: u16) {
     list.push(Command::PipeSync);
 }
 
-/// The wrap of one direction: the low two bits of `mode` are the mirror and
-/// clamp flags, the mask is the low four bits of the size's logarithm.
-fn wrap(mode: i32, mask: i32) -> TileWrap {
-    TileWrap::new(mode & 1 != 0, mode & 2 != 0, (mask & 0xF) as u8, 0)
-}
-
 /// Writes the commands that load `frame` of `sprite` into the texture memory
 /// at word `texture_memory` and describe it as `render_tile` with the wrap
-/// modes `wrap_s` and `wrap_t` (the flags of `G_TX_MIRROR` and `G_TX_CLAMP`
-/// in their low two bits), and returns the frame's size
+/// modes `wrap_s` and `wrap_t`, and returns the frame's size
 /// (`func_800AF614`).
 ///
 /// # Panics
@@ -189,10 +323,10 @@ pub fn load_frame_texture(
     list: &mut DisplayList,
     sprite: &SpriteAsset,
     frame: i32,
-    texture_memory: i32,
-    render_tile: i32,
-    wrap_s: i32,
-    wrap_t: i32,
+    texture_memory: u16,
+    render_tile: TileIndex,
+    wrap_s: WrapMode,
+    wrap_t: WrapMode,
 ) -> FrameSize {
     let header = sprite.header();
     let entry = sprite.frame_entry(frame);
@@ -200,78 +334,14 @@ pub fn load_frame_texture(
     let (width, height) = header.size_in_quarters();
     let size = FrameSize { width, height };
     let flags = i32::from(header.format_flags());
-    if flags & FORMAT_CI4 != 0 {
+    if let Some(colors) = palette_colors(flags) {
+        list.push(Command::SetTextureLut(TextureLut::Rgba16));
         let palette = sprite.address(image.wrapping_add(i32::from(entry.palette_offset)));
-        load_palette(list, palette, 15);
-    } else if flags & FORMAT_CI8 != 0 {
-        let palette = sprite.address(image.wrapping_add(i32::from(entry.palette_offset)));
-        load_palette(list, palette, 255);
+        push_palette_load(list, palette, colors);
     }
-    let mask_s = mask_of(width);
-    let mask_t = mask_of(height);
-    let (format, texels, line, dxt_value) = if flags & FORMAT_RGBA32 != 0 {
-        (
-            Format {
-                load_format: ImageFormat::Rgba,
-                load_size: PixelSize::Bits32,
-                render_size: PixelSize::Bits32,
-                render_format: ImageFormat::Rgba,
-            },
-            width.wrapping_mul(height).wrapping_sub(1),
-            width.wrapping_mul(2).wrapping_add(7) >> 3,
-            dxt(line_words(width, 4)),
-        )
-    } else if flags & FORMAT_RGBA16 != 0 {
-        (
-            Format {
-                load_format: ImageFormat::Rgba,
-                load_size: PixelSize::Bits16,
-                render_size: PixelSize::Bits16,
-                render_format: ImageFormat::Rgba,
-            },
-            width.wrapping_mul(height).wrapping_sub(1),
-            width.wrapping_mul(2).wrapping_add(7) >> 3,
-            dxt(line_words(width, 2)),
-        )
-    } else if flags & FORMAT_IA16 != 0 {
-        (
-            Format {
-                load_format: ImageFormat::IntensityAlpha,
-                load_size: PixelSize::Bits16,
-                render_size: PixelSize::Bits16,
-                render_format: ImageFormat::IntensityAlpha,
-            },
-            width.wrapping_mul(height).wrapping_sub(1),
-            width.wrapping_mul(2).wrapping_add(7) >> 3,
-            dxt(line_words(width, 2)),
-        )
-    } else if let Some(render_format) = eight_bit_format(flags) {
-        // The 8-bit formats are loaded as 16-bit texels, two per texel of
-        // the block, and described as 8-bit texels.
-        (
-            Format {
-                load_format: render_format,
-                load_size: PixelSize::Bits16,
-                render_size: PixelSize::Bits8,
-                render_format,
-            },
-            (width.wrapping_mul(height).wrapping_add(1) >> 1).wrapping_sub(1),
-            width.wrapping_add(7) >> 3,
-            dxt(line_words(width, 1)),
-        )
-    } else if let Some((load_format, render_format)) = four_bit_formats(flags) {
-        (
-            Format {
-                load_format,
-                load_size: PixelSize::Bits16,
-                render_size: PixelSize::Bits4,
-                render_format,
-            },
-            (width.wrapping_mul(height).wrapping_add(3) >> 2).wrapping_sub(1),
-            ((width >> 1).wrapping_add(7)) >> 3,
-            dxt((width / 16).max(1)),
-        )
-    } else {
+    let s = wrap_s.with_mask(mask_of(width));
+    let t = wrap_t.with_mask(mask_of(height));
+    let Some(format) = Format::describe(flags, width, height) else {
         return size;
     };
     list.push(Command::SetTextureImage {
@@ -284,34 +354,33 @@ pub fn load_frame_texture(
         format: format.load_format,
         size: format.load_size,
         line: 0,
-        memory_offset: texture_memory as u16,
+        memory_offset: texture_memory,
         tile: TileIndex::LOAD,
         palette: 0,
-        t: wrap(wrap_t, mask_t),
-        s: wrap(wrap_s, mask_s),
+        t,
+        s,
     });
     list.push(Command::LoadSync);
     list.push(Command::load_block(
         TileIndex::LOAD,
         0,
         0,
-        texels,
-        dxt_value,
+        format.last_texel,
+        format.dxt,
     ));
     list.push(Command::PipeSync);
-    let render = TileIndex::new((render_tile & 7) as u8);
     list.push(Command::SetTile {
         format: format.render_format,
         size: format.render_size,
-        line: line as u16,
-        memory_offset: texture_memory as u16,
-        tile: render,
+        line: format.line as u16,
+        memory_offset: texture_memory,
+        tile: render_tile,
         palette: 0,
-        t: wrap(wrap_t, mask_t),
-        s: wrap(wrap_s, mask_s),
+        t,
+        s,
     });
     list.push(Command::SetTileSize {
-        tile: render,
+        tile: render_tile,
         left: TexelCoord::from_texels(0),
         top: TexelCoord::from_texels(0),
         right: TexelCoord::from_texels(width.wrapping_sub(1)),
@@ -373,7 +442,15 @@ mod tests {
 
     fn load(flags: i16, width: i16, height: i16) -> (Vec<Command>, FrameSize) {
         let mut list = DisplayList::new();
-        let size = load_frame_texture(&mut list, &sprite(flags, width, height), 0, 0x100, 1, 2, 2);
+        let size = load_frame_texture(
+            &mut list,
+            &sprite(flags, width, height),
+            0,
+            0x100,
+            TileIndex::new(1),
+            WrapMode::CLAMP,
+            WrapMode::CLAMP,
+        );
         (list.commands().to_vec(), size)
     }
 

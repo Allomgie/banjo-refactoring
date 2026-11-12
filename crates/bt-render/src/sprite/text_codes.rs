@@ -176,11 +176,12 @@ pub fn end_of_string(text: &[u8]) -> usize {
     text.iter().position(|&b| b == 0).unwrap_or(text.len())
 }
 
-/// Appends the jitter code: on for `high` not zero, else off
-/// (`fxfontstring_entrypoint_0`). No caller in the game (decomp `dd255b2`).
+/// Appends the jitter code: on if `on` (the original's argument is not
+/// zero), else off (`fxfontstring_entrypoint_0`). No caller in the game
+/// (decomp `dd255b2`).
 #[doc(alias = "fxfontstring_entrypoint_0")]
-pub fn append_jitter(text: &mut Vec<u8>, high: bool) {
-    let code = if high {
+pub fn append_jitter(text: &mut Vec<u8>, on: bool) {
+    let code = if on {
         TextCode::JitterOn
     } else {
         TextCode::JitterOff

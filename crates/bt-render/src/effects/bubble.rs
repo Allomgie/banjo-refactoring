@@ -96,7 +96,7 @@ use crate::gfx::display_list::{
 };
 use crate::gfx::matrix::top_as_fixed_point;
 use crate::gfx::modes::{Blend, DepthMode};
-use crate::sprite::frame_texture::load_frame_texture;
+use crate::sprite::frame_texture::{WrapMode, load_frame_texture};
 use crate::sprite::{SpriteAsset, SpriteAssets};
 
 /// The asset of the picture of the bubble (the second texture).
@@ -407,7 +407,15 @@ pub fn draw_bubble(
     push_render_state(list);
     // The tile set-up of the first texture; its size is not used.
     let copy_setup = sprite(env, BUBBLE_COPY_SETUP);
-    load_frame_texture(list, &copy_setup, 0, 0, 0, 0, 0);
+    load_frame_texture(
+        list,
+        &copy_setup,
+        0,
+        0,
+        TileIndex::RENDER,
+        WrapMode::REPEAT,
+        WrapMode::REPEAT,
+    );
     // Copy the window of the colour image behind the bubble.
     let image = env.frame_image();
     push_copy_window(list, image, x, y);
@@ -427,7 +435,15 @@ pub fn draw_bubble(
     // The bubble's own picture; its size scales the second quad's texture
     // coordinates.
     let picture = sprite(env, BUBBLE_PICTURE);
-    let picture_size = load_frame_texture(list, &picture, 0, 0, 0, 2, 2);
+    let picture_size = load_frame_texture(
+        list,
+        &picture,
+        0,
+        0,
+        TileIndex::RENDER,
+        WrapMode::CLAMP,
+        WrapMode::CLAMP,
+    );
     list.push(Command::PipeSync);
     list.push(Command::SetCombine(PICTURE_COMBINE));
     list.push(Command::SetPrimColor {

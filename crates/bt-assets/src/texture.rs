@@ -98,6 +98,14 @@ pub const GLYPH_TABLE_OFFSET: i32 = 0xC;
 /// The size of one entry of a font's glyph table.
 pub const GLYPH_ENTRY_SIZE: i32 = 8;
 
+/// The number of frames of a sprite asset, its first halfword, read without
+/// the rest of the header (the frame animators read only this; a whole
+/// header gives it as [`SpriteHeader::frame_count`]). `None` if the asset is
+/// shorter than two bytes.
+pub fn sprite_frame_count(asset: &[u8]) -> Option<i16> {
+    (asset.len() >= 2).then(|| read_i16(asset, 0))
+}
+
 /// The header of a sprite asset: the fields the accessors of
 /// `core2/1E88E90.c` read.
 ///

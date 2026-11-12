@@ -63,6 +63,11 @@
 //!   the loop starts at the second character, so a string of one character,
 //!   or an empty one, returns 0; a zero as the first character does not end
 //!   the string, since only the characters from the second on are tested.
+//!   The end of the slice ends the string too, where the original reads the
+//!   bytes behind it.
+//! * **The printed count.** `func_80800224_fxkern` takes the index of the
+//!   last character, -1 for none; [`KernedText::print`] takes the number of
+//!   characters, that index plus one.
 //!
 //! # Findings
 //!
@@ -74,7 +79,7 @@ use bt_core::math::rng::Rng;
 use crate::gfx::display_list::DisplayList;
 
 use super::SpriteAssets;
-use super::bitmap_font::TextStyle;
+use super::bitmap_font::{SCREEN_WIDTH, TextStyle};
 use super::font::FontTable;
 
 /// The most characters the layout handles (the loop stops at the 64th).
@@ -87,9 +92,9 @@ pub const OFFSET_CAPACITY: usize = MAX_CHARACTERS + 1;
 /// The font the kerned text is printed in.
 pub const FONT: i32 = 1;
 
-/// The width of the screen the centred print uses, in pixels (the text
-/// printer's `SCREEN_WIDTH` as a float).
-const SCREEN: f32 = 304.0;
+/// The width of the screen the centred print uses, in pixels: the text
+/// printer's, as a float.
+const SCREEN: f32 = SCREEN_WIDTH as f32;
 
 /// The pixels the glyphs are moved together by, before the kerning.
 const SPACING: f32 = -4.0;
@@ -121,12 +126,13 @@ pub struct KernOffset {
 /// previous one or `*`, and (0, 0) if there is none (`func_80800000_fxkern`).
 #[doc(alias = "func_80800000_fxkern")]
 pub fn kerning(table: &[KerningPair], current: u8, previous: u8) -> (i32, i32) {
-    for pair in table.iter().take_while(|pair| pair.previous != 0) {
-        if pair.current == current && (pair.previous == previous || pair.previous == b'*') {
-            return (i32::from(pair.dx), i32::from(pair.dy));
-        }
-    }
-    (0, 0)
+    table
+        .iter()
+        .take_while(|pair| pair.previous != 0)
+        .find(|pair| {
+            pair.current == current && (pair.previous == previous || pair.previous == b'*')
+        })
+        .map_or((0, 0), |pair| (i32::from(pair.dx), i32::from(pair.dy)))
 }
 
 /// The state of the overlay `fx/kern`: the scale and the offsets of the last
@@ -154,13 +160,12 @@ impl KernedText {
     /// to the 64th; returns the index of the last character that has one
     /// (`func_80800084_fxkern`). The loop starts at the second character and
     /// stops at the first zero byte from there on (a zero as the first
-    /// character does not end it: the original tests from the second), or at
-    /// the 64th character.
+    /// character does not end it: the original tests from the second), at the
+    /// end of the slice, or at the 64th character.
     ///
     /// # Panics
     ///
-    /// If the string has no zero byte before the end of the slice (the
-    /// original reads on), and as [`FontTable::glyph_width`].
+    /// As [`FontTable::glyph_width`].
     #[doc(alias = "func_80800084_fxkern")]
     pub fn lay_out(
         &mut self,
@@ -168,32 +173,38 @@ impl KernedText {
         assets: &mut impl SpriteAssets,
         table: &[KerningPair],
         string: &[u8],
-    ) -> i32 {
-        self.offsets[0] = KernOffset { x: 0.0, y: 0.0 };
-        let mut i = 1;
-        while string[i] != 0 && i != MAX_CHARACTERS {
+    ) -> usize {
+        self.offsets[0] = KernOffset::default();
+        let pairs = string.iter().zip(string.iter().skip(1));
+        let mut last = 0;
+        for (index, (&previous, &current)) in (1..MAX_CHARACTERS).zip(pairs) {
+            if current == 0 {
+                break;
+            }
             let scale = self.scale;
-            let mut x = self.offsets[i - 1].x;
-            x += scale * (fonts.glyph_width(FONT, i32::from(string[i - 1]), assets) / 2) as f32;
-            x += scale * (fonts.glyph_width(FONT, i32::from(string[i]), assets) / 2) as f32;
+            let mut x = self.offsets[index - 1].x;
+            x += scale * (fonts.glyph_width(FONT, i32::from(previous), assets) / 2) as f32;
+            x += scale * (fonts.glyph_width(FONT, i32::from(current), assets) / 2) as f32;
             x += scale * SPACING;
-            let (dx, dy) = kerning(table, string[i], string[i - 1]);
+            let (dx, dy) = kerning(table, current, previous);
             x += scale * dx as f32;
             let mut y = dy as f32;
             y *= scale;
-            self.offsets[i] = KernOffset { x, y };
-            i += 1;
+            self.offsets[index] = KernOffset { x, y };
+            last = index;
         }
-        i as i32 - 1
+        last
     }
 
-    /// Prints the characters `last` down to the first of `string` at
+    /// Prints the first `count` characters of `string`, the last first, at
     /// (`x`, `y`) plus their offsets, in font 1, between the begin and the end
-    /// of the text printer (`func_80800224_fxkern`).
+    /// of the text printer (`func_80800224_fxkern`; see the module doc for the
+    /// count).
     ///
     /// # Panics
     ///
-    /// As [`TextStyle::draw_character`].
+    /// If `count` is beyond the string or the offsets, and as
+    /// [`TextStyle::draw_character`].
     #[doc(alias = "func_80800224_fxkern")]
     #[allow(clippy::too_many_arguments)]
     pub fn print(
@@ -206,13 +217,12 @@ impl KernedText {
         x: i32,
         y: i32,
         string: &[u8],
-        last: i32,
+        count: usize,
     ) {
         style.set_font(FONT);
         style.begin(list, fonts, assets);
-        let mut index = last;
-        while index >= 0 {
-            let offset = self.offsets[index as usize];
+        let characters = self.offsets[..count].iter().zip(&string[..count]);
+        for (offset, &ch) in characters.rev() {
             style.draw_character(
                 list,
                 fonts,
@@ -220,9 +230,8 @@ impl KernedText {
                 rng,
                 truncate_to_i32(offset.x + x as f32),
                 truncate_to_i32(offset.y + y as f32),
-                string[index as usize],
+                ch,
             );
-            index -= 1;
         }
         style.end(list);
     }
@@ -247,7 +256,7 @@ impl KernedText {
         string: &[u8],
     ) {
         let last = self.lay_out(fonts, assets, table, string);
-        self.print(style, list, fonts, assets, rng, x, y, string, last);
+        self.print(style, list, fonts, assets, rng, x, y, string, last + 1);
     }
 
     /// Lays `string` out and prints it at height `y` with its last character's
@@ -271,8 +280,8 @@ impl KernedText {
         string: &[u8],
     ) {
         let last = self.lay_out(fonts, assets, table, string);
-        let x = truncate_to_i32((SCREEN - self.offsets[last as usize].x) / 2.0_f32);
-        self.print(style, list, fonts, assets, rng, x, y, string, last);
+        let x = truncate_to_i32((SCREEN - self.offsets[last].x) / 2.0_f32);
+        self.print(style, list, fonts, assets, rng, x, y, string, last + 1);
     }
 
     /// Resets the text printer's style and sets the overlay's scale to 1

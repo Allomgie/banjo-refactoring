@@ -47,7 +47,7 @@ use crate::math::scalar::remap_clamped;
 /// One point of a piecewise-linear curve: the value `y` at the position `x`.
 /// The original's table is an array of pairs of `f32` (8 bytes each); the
 /// decomp calls the local struct `LocalEntry` in `core2/1ECD070.c`.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[doc(alias = "LocalEntry")]
 pub struct CurvePoint {
     /// The position along the curve; the table is sorted by it.

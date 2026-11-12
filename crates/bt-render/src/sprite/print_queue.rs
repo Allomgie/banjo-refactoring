@@ -121,7 +121,7 @@ use crate::gfx::render_state::{Combiner, RenderStateCache};
 use super::SpriteAssets;
 use super::bitmap_font::GlyphLoad;
 use super::font::{FontTable, GlyphEntry};
-use super::frame_texture::{FORMAT_CI4, FORMAT_CI8};
+use super::frame_texture::{palette_colors, push_palette_load};
 use super::renderer::{DrawTarget, SpriteEnvironment, SpriteMatrices, SpriteRenderer};
 use super::text_codes::{ESCAPE, EscapeLetter, MARKER_HIGH, MARKER_LOW};
 
@@ -422,36 +422,13 @@ pub fn prepare_entry(
         .expect("the font's sheet is loaded: the original reads at address 0");
     let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
     let format = i32::from(header.format_flags());
-    if format & (FORMAT_CI4 | FORMAT_CI8) != 0 {
+    if let Some(colors) = palette_colors(format) {
         let palette = Address::Asset {
             asset: fonts.asset_id(font),
             offset: header.data_base_offset(),
         };
         cache.set_texture_lut(list, TextureLut::Rgba16);
-        let colors = if format & FORMAT_CI4 != 0 { 15 } else { 255 };
-        list.push(Command::SetTextureImage {
-            format: ImageFormat::Rgba,
-            size: PixelSize::Bits16,
-            width: 1,
-            image: palette,
-        });
-        list.push(Command::TileSync);
-        list.push(Command::SetTile {
-            format: ImageFormat::Rgba,
-            size: PixelSize::Bits4,
-            line: 0,
-            memory_offset: 256,
-            tile: TileIndex::LOAD,
-            palette: 0,
-            t: TileWrap::default(),
-            s: TileWrap::default(),
-        });
-        list.push(Command::LoadSync);
-        list.push(Command::LoadTlut {
-            tile: TileIndex::LOAD,
-            count: colors,
-        });
-        list.push(Command::PipeSync);
+        push_palette_load(list, palette, colors);
     } else {
         cache.set_texture_lut(list, TextureLut::None);
     }
@@ -596,9 +573,8 @@ impl PrintState {
     ) -> Option<i32> {
         if self.mode == ParseMode::Text {
             let font = i32::from(self.font);
-            let glyph = fonts.glyph_index(font, i32::from(ch));
-            if glyph != -1 {
-                return Some(glyph);
+            if let Some(glyph) = fonts.glyph_index(font, i32::from(ch)) {
+                return Some(i32::from(glyph));
             }
             if ch == b' ' {
                 let advance = if self.fixed_spacing {
@@ -815,7 +791,8 @@ impl PrintState {
         let glyph_id = self.next_glyph(draw.fonts, ch, cursor);
         if self.has_pending_icon() {
             self.draw_icon(draw, cursor);
-            self.entry_font_ready = draw.fonts.is_loaded(i32::from(self.font), draw.assets);
+            self.entry_font_ready =
+                i32::from(draw.fonts.is_loaded(i32::from(self.font), draw.assets));
             return;
         }
         let Some(glyph_id) = glyph_id else {

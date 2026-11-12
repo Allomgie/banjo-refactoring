@@ -60,7 +60,8 @@
 //!   [`FrameAnimators::advance_all`]; the original asks for it first, also
 //!   with no pool.
 //! * **The sprite's frame count** comes from the first halfword of the sprite
-//!   asset, which the cache hands out ([`SpriteAssets::asset`]); a sprite id of
+//!   asset ([`sprite_frame_count`], without the rest of the header), which the
+//!   cache hands out ([`SpriteAssets::asset`]); a sprite id of
 //!   0 zeroes the element instead. A sprite the cache cannot load is a read at
 //!   address 0 in the original; the port panics.
 //! * **An index that is not an animator** reads a slot of the pool that is
@@ -75,6 +76,7 @@
 //!
 //! See `reports/porting/bt_render/sprite.md`.
 
+use bt_assets::texture::sprite_frame_count;
 use bt_core::collections::FreeListPool;
 use bt_core::math::curve_lookup::{CurvePoint, evaluate};
 use bt_core::math::float::truncate_to_i32;
@@ -90,14 +92,12 @@ pub const INITIAL_ELEMENTS: i32 = 2;
 /// The number of keys of the curve a new animator gets.
 pub const DEFAULT_KEY_COUNT: usize = 2;
 
-/// One key of an animator's curve: a phase and a value.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct AnimationKey {
-    /// The phase, from 0 to 1.
-    pub x: f32,
-    /// The curve's value there.
-    pub y: f32,
-}
+/// One key of an animator's curve: the phase from 0 to 1 (`x`) and the
+/// curve's value there (`y`), the point of the curve lookup.
+pub type AnimationKey = CurvePoint;
+
+/// The panic message of an access to an animator without the pool.
+const NO_POOL: &str = "there is a pool: the original reads NULL";
 
 /// One animator (an element of the pool, 0x50 bytes).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -140,14 +140,11 @@ impl FrameAnimator {
     /// before the table, or past the element).
     #[doc(alias = "func_800E8E3C")]
     pub fn evaluate(&mut self) {
-        let points: Vec<CurvePoint> = self.keys[..usize::try_from(self.key_count)
+        let count = usize::try_from(self.key_count)
             .ok()
             .filter(|count| (1..=KEY_CAPACITY).contains(count))
-            .expect("the animator has one to eight keys")]
-            .iter()
-            .map(|key| CurvePoint::new(key.x, key.y))
-            .collect();
-        self.value = evaluate(&points, self.phase);
+            .expect("the animator has one to eight keys");
+        self.value = evaluate(&self.keys[..count], self.phase);
     }
 }
 
@@ -181,16 +178,9 @@ impl FrameAnimators {
         let Some(pool) = &mut self.pool else {
             return;
         };
-        if pool.capacity() >= 2 {
-            let mut id = 1;
-            loop {
-                if pool.is_element_alive(id) {
-                    pool.slots[id as usize].value.advance(delta_time);
-                }
-                id += 1;
-                if id >= i32::from(pool.capacity()) {
-                    break;
-                }
+        for id in 1..i32::from(pool.capacity()) {
+            if pool.is_element_alive(id) {
+                pool.at_mut(id).advance(delta_time);
             }
         }
     }
@@ -226,17 +216,18 @@ impl FrameAnimators {
             .pool
             .get_or_insert_with(|| FreeListPool::new(INITIAL_ELEMENTS));
         let (id, animator) = pool.take_slot();
+        let id = id as u8;
         if sprite_id != 0 {
             let asset = assets
                 .asset(sprite_id as i32)
                 .expect("the sprite is loaded: the original reads at address 0");
-            let bytes = asset.bytes();
-            animator.frame_count = i16::from_be_bytes([bytes[0], bytes[1]]);
+            animator.frame_count =
+                sprite_frame_count(&asset.bytes()).expect("the sprite holds its frame count");
         } else {
             *animator = FrameAnimator::default();
         }
-        self.reset(id as u8, default_keys);
-        id as u8
+        self.reset(id, default_keys);
+        id
     }
 
     /// Takes the animator `id` out of the pool (`func_800E8C08`); the pool is
@@ -245,10 +236,7 @@ impl FrameAnimators {
     /// ignore it; the oracle compares the block's bytes.
     #[doc(alias = "func_800E8C08")]
     pub fn destroy(&mut self, id: u8) -> Option<FreeListPool<FrameAnimator>> {
-        let pool = self
-            .pool
-            .as_mut()
-            .expect("there is a pool: the original reads NULL");
+        let pool = self.pool.as_mut().expect(NO_POOL);
         pool.erase(i32::from(id));
         if pool.used_count() == 0 {
             self.pool.take()
@@ -264,18 +252,18 @@ impl FrameAnimators {
     /// If there is no pool or the id is not a slot of it.
     #[doc(alias = "func_800E8CB0")]
     pub fn animator(&mut self, id: u8) -> &mut FrameAnimator {
-        let pool = self
-            .pool
-            .as_mut()
-            .expect("there is a pool: the original reads NULL");
-        &mut pool.slots[usize::from(id)].value
+        self.pool.as_mut().expect(NO_POOL).at_mut(i32::from(id))
     }
 
     /// The frame of the sprite the animator shows: its value times the frame
     /// count, truncated, and at most the last frame (`func_800E8C58`).
+    ///
+    /// # Panics
+    ///
+    /// If there is no pool or the id is not a slot of it.
     #[doc(alias = "func_800E8C58")]
-    pub fn frame(&mut self, id: u8) -> i32 {
-        let animator = self.animator(id);
+    pub fn frame(&self, id: u8) -> i32 {
+        let animator = self.pool.as_ref().expect(NO_POOL).at(i32::from(id));
         let frame_count = i32::from(animator.frame_count);
         let mut frame = truncate_to_i32(animator.value * frame_count as f32);
         if frame >= frame_count {

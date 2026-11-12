@@ -115,7 +115,8 @@ use crate::gfx::modes::{Blend, CoverageMode, DepthMode};
 
 use super::font::{FontTable, GlyphEntry};
 use super::frame_texture::{
-    FORMAT_CI8, FORMAT_I4, FORMAT_I8, FORMAT_IA8, FORMAT_IA16, FORMAT_RGBA32, load_frame_texture,
+    FORMAT_CI8, FORMAT_I4, FORMAT_I8, FORMAT_IA8, FORMAT_IA16, FORMAT_RGBA32, WrapMode,
+    load_frame_texture,
 };
 use super::{SpriteAsset, SpriteAssets};
 
@@ -128,11 +129,11 @@ pub const SCREEN_WIDTH: i32 = 0x130;
 
 /// The texture memory word the gradient texture is loaded to
 /// (`func_800B7EA0`).
-const GRADIENT_TEXTURE_MEMORY: i32 = 0x100;
+const GRADIENT_TEXTURE_MEMORY: u16 = 0x100;
 /// The render tile of the gradient texture.
-const GRADIENT_TILE: i32 = 1;
+const GRADIENT_TILE: TileIndex = TileIndex::new(1);
 /// The wrap of the gradient texture: clamped in both directions.
-const GRADIENT_WRAP: i32 = 2;
+const GRADIENT_WRAP: WrapMode = WrapMode::CLAMP;
 
 /// The text style (`D_801282C0`, 0x18 bytes).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -340,7 +341,7 @@ impl TextStyle {
         }
         self.drawing = 1;
         // The `s32` answer is stored into a byte.
-        self.font_ready = fonts.is_loaded(i32::from(self.font), assets) as u8;
+        self.font_ready = u8::from(fonts.is_loaded(i32::from(self.font), assets));
     }
 
     /// Writes the command that sets the primitive colour to the style's
@@ -381,17 +382,14 @@ impl TextStyle {
         ch: u8,
     ) -> Option<GlyphSheet> {
         let font = i32::from(self.font);
-        let glyph = fonts.glyph_index(font, i32::from(ch));
-        if glyph == -1 {
-            return None;
-        }
+        let index = fonts.glyph_index(font, i32::from(ch))?;
         let sheet = fonts.texture(font, assets)?;
         let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
         self.glyph_format = i32::from(header.format_flags());
         Some(GlyphSheet {
             sheet,
             header,
-            index: glyph as u8,
+            index,
         })
     }
 

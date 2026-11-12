@@ -46,6 +46,14 @@
 //!   because `$a0` still holds the font and `$a1` the character (D finding,
 //!   the three callers pass both). The port has both parameters. The font
 //!   number is also the encoding.
+//! * **No glyph is `None`.** `func_800D35D0` returns -1 for a character
+//!   without a glyph and for an encoding other than 0 to 3; the port returns
+//!   `Option<u8>` (every glyph is below 0x100), and the oracle's adapter
+//!   writes -1 for `None`. The encodings are named inside the module
+//!   (`Encoding`); the callers keep passing the font number.
+//! * **`func_800D3724` answers a flag.** It returns 1 for a font whose sheet
+//!   was never asked for, else the cache's answer, which the port's
+//!   [`SpriteAssets::is_cached`] gives as a `bool`; the port returns `bool`.
 //! * **An index outside the table panics.** The original indexes `D_8011B560`
 //!   with the font number unchecked, and reads the glyph map with the
 //!   character unchecked. The callers pass the fonts 0 to 3 and characters of
@@ -57,7 +65,7 @@
 //!   of the game is.
 
 use bt_assets::cache::AssetData;
-use bt_assets::texture::glyph_entry_offset;
+use bt_assets::texture::{GLYPH_ENTRY_SIZE, glyph_entry_offset};
 use bt_core::math::float::truncate_to_i32;
 
 use super::SpriteAssets;
@@ -70,7 +78,7 @@ pub const FONT_COUNT: usize = 4;
 /// entries).
 pub const GLYPH_MAP_SIZE: usize = 128;
 
-/// A glyph's entry in a font's glyph sheet (8 bytes at
+/// A glyph's entry in a font's glyph sheet ([`GLYPH_ENTRY_SIZE`] bytes at
 /// [`glyph_entry_offset`]): the size of the glyph's pixels in the sheet, the
 /// extent it is drawn with, and where its pixels are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +98,12 @@ pub struct GlyphEntry {
     pub image_offset: i32,
 }
 
+/// [`GLYPH_ENTRY_SIZE`] as a length.
+const GLYPH_ENTRY_LEN: usize = GLYPH_ENTRY_SIZE as usize;
+
+/// Where in a glyph's entry its drawn width ([`GlyphEntry::width`]) is.
+const WIDTH_OFFSET: usize = 2;
+
 impl GlyphEntry {
     /// The entry of glyph `glyph` in `sheet`.
     ///
@@ -100,12 +114,12 @@ impl GlyphEntry {
         let bytes = sheet.bytes();
         let at = usize::try_from(glyph_entry_offset(glyph))
             .ok()
-            .filter(|at| at + 8 <= bytes.len())
+            .filter(|at| at + GLYPH_ENTRY_LEN <= bytes.len())
             .expect("the glyph entry is inside the sheet");
         GlyphEntry {
             source_width: bytes[at],
             source_height: bytes[at + 1],
-            width: bytes[at + 2],
+            width: bytes[at + WIDTH_OFFSET],
             height: bytes[at + 3],
             image_offset: i32::from_be_bytes([
                 bytes[at + 4],
@@ -113,6 +127,51 @@ impl GlyphEntry {
                 bytes[at + 6],
                 bytes[at + 7],
             ]),
+        }
+    }
+
+    /// The drawn width of glyph `glyph` in `sheet`: the one byte of the entry
+    /// the width lookup reads.
+    ///
+    /// # Panics
+    ///
+    /// If that byte is not inside the sheet (the original reads past it).
+    pub fn width_of(sheet: &AssetData, glyph: u8) -> u8 {
+        let at = usize::try_from(glyph_entry_offset(i32::from(glyph)))
+            .expect("the entry of a glyph lies after the sheet's start")
+            + WIDTH_OFFSET;
+        *sheet
+            .bytes()
+            .get(at)
+            .expect("the glyph's width is inside the sheet")
+    }
+}
+
+/// The four ways a character becomes a glyph; a text printer's font number
+/// is its encoding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Encoding {
+    /// 0: the ASCII range from `!` to `z`, glyph = character - 0x21.
+    Ascii,
+    /// 1: the game's own character set, through the glyph map; lower case
+    /// letters are upper case.
+    CharacterSet,
+    /// 2: any byte from 1 to 0xFC is its own glyph.
+    Bytes,
+    /// 3: the digits are glyphs 0 to 9 (and `:` 10); everything else is glyph
+    /// 11.
+    Digits,
+}
+
+impl Encoding {
+    /// The encoding with the number `number`, if there is one.
+    fn of(number: i32) -> Option<Encoding> {
+        match number {
+            0 => Some(Encoding::Ascii),
+            1 => Some(Encoding::CharacterSet),
+            2 => Some(Encoding::Bytes),
+            3 => Some(Encoding::Digits),
+            _ => None,
         }
     }
 }
@@ -231,52 +290,44 @@ impl FontTable {
         self.fonts[font as usize].descriptor.default_width
     }
 
-    /// The glyph of character `ch` in `encoding`, or -1 if there is none
+    /// The glyph of character `ch` in `encoding`, or `None` if there is none
     /// (`func_800D35D0`). The encodings are 0 (the ASCII range from `!` to
     /// `z`, glyph = character - 0x21), 1 (the own character set through the
     /// glyph map; lower case letters are upper case), 2 (any byte from 1 to
     /// 0xFC is its own glyph) and 3 (the digits are glyphs 0 to 9; everything
-    /// else is glyph 11). Lower case letters are made upper case in every
-    /// encoding but 0 and 2 before the lookup.
+    /// else is glyph 11); any other number has no glyphs.
     ///
     /// # Panics
     ///
     /// In encoding 1 if `ch` is negative (the original reads in front of the
     /// map).
     #[doc(alias = "func_800D35D0")]
-    pub fn glyph_index(&self, encoding: i32, ch: i32) -> i32 {
-        let mut ch = ch;
-        if encoding != 2 && encoding != 0 && (0x61..0x7B).contains(&ch) {
-            ch -= 0x20;
-        }
-        match encoding {
-            0 => {
-                if (0x21..0x7B).contains(&ch) {
-                    return ch - 0x21;
+    pub fn glyph_index(&self, encoding: i32, ch: i32) -> Option<u8> {
+        let glyph = match Encoding::of(encoding)? {
+            Encoding::Ascii => (0x21..0x7B).contains(&ch).then(|| ch - 0x21),
+            Encoding::CharacterSet => {
+                // The original makes the letter upper case for every encoding
+                // but 0 and 2; only the map's lookup tells the difference.
+                let ch = if (0x61..0x7B).contains(&ch) {
+                    ch - 0x20
+                } else {
+                    ch
+                };
+                if ch >= 0x80 {
+                    return None;
                 }
+                let index = usize::try_from(ch)
+                    .expect("a character of the own set is not negative: the original reads in front of the map");
+                Some(i32::from(self.glyph_map[index]))
             }
-            1 => {
-                if ch < 0x80 {
-                    let glyph = self.glyph_map[ch as usize];
-                    if glyph >= 0 {
-                        return i32::from(glyph);
-                    }
-                }
-            }
-            2 => {
-                if ch > 0 && ch < 0xFD {
-                    return ch;
-                }
-            }
-            3 => {
-                if (0x30..0x3B).contains(&ch) {
-                    return ch - 0x30;
-                }
-                return 0xB;
-            }
-            _ => {}
-        }
-        -1
+            Encoding::Bytes => (ch > 0 && ch < 0xFD).then_some(ch),
+            Encoding::Digits => Some(if (0x30..0x3B).contains(&ch) {
+                ch - 0x30
+            } else {
+                0xB
+            }),
+        };
+        glyph.and_then(|glyph| u8::try_from(glyph).ok())
     }
 
     /// Forgets every loaded glyph sheet (`func_800D36A8`), so the next use
@@ -301,33 +352,23 @@ impl FontTable {
     pub fn glyph_width(&mut self, font: i32, ch: i32, assets: &mut impl SpriteAssets) -> i32 {
         let glyph = self.glyph_index(font, ch);
         let texture = self.texture(font, assets);
-        match texture {
-            Some(texture) if glyph >= 0 => {
-                // The glyph's entry starts with its width at +2.
-                let at = glyph_entry_offset(glyph).wrapping_add(2);
-                i32::from(texture.bytes()[at as usize])
-            }
+        match (texture, glyph) {
+            (Some(texture), Some(glyph)) => i32::from(GlyphEntry::width_of(&texture, glyph)),
             _ => self.scaled_default_width(font),
         }
     }
 
-    /// Whether the font's glyph sheet is usable: 1 if it has not been asked
-    /// for yet (the original does not load it here), else whether the cache
-    /// still holds it (`func_800D3724`; the original returns the cache's
-    /// answer as it is, which the port's [`SpriteAssets::is_cached`] gives as
-    /// a flag).
+    /// Whether the font's glyph sheet is usable: true if it has not been
+    /// asked for yet (the original does not load it here), else whether the
+    /// cache still holds it (`func_800D3724`).
     ///
     /// # Panics
     ///
     /// If `font` is not a font number.
     #[doc(alias = "func_800D3724")]
-    pub fn is_loaded(&self, font: i32, assets: &mut impl SpriteAssets) -> i32 {
+    pub fn is_loaded(&self, font: i32, assets: &mut impl SpriteAssets) -> bool {
         let entry = &self.fonts[font as usize];
-        if entry.texture.is_some() {
-            i32::from(assets.is_cached(i32::from(entry.descriptor.asset_id)))
-        } else {
-            1
-        }
+        entry.texture.is_none() || assets.is_cached(i32::from(entry.descriptor.asset_id))
     }
 }
 
@@ -392,29 +433,29 @@ mod tests {
         let mut fonts = table();
         fonts.build_glyph_map(b"01AB");
         // Encoding 0: '!' to 'z', lower case stays.
-        assert_eq!(fonts.glyph_index(0, 0x21), 0);
-        assert_eq!(fonts.glyph_index(0, 0x7A), 0x59);
-        assert_eq!(fonts.glyph_index(0, 0x20), -1);
-        assert_eq!(fonts.glyph_index(0, 0x7B), -1);
+        assert_eq!(fonts.glyph_index(0, 0x21), Some(0));
+        assert_eq!(fonts.glyph_index(0, 0x7A), Some(0x59));
+        assert_eq!(fonts.glyph_index(0, 0x20), None);
+        assert_eq!(fonts.glyph_index(0, 0x7B), None);
         // Encoding 1: through the map, lower case becomes upper case.
-        assert_eq!(fonts.glyph_index(1, i32::from(b'A')), 2);
-        assert_eq!(fonts.glyph_index(1, i32::from(b'b')), 3);
-        assert_eq!(fonts.glyph_index(1, i32::from(b'C')), -1);
-        assert_eq!(fonts.glyph_index(1, 0x80), -1);
+        assert_eq!(fonts.glyph_index(1, i32::from(b'A')), Some(2));
+        assert_eq!(fonts.glyph_index(1, i32::from(b'b')), Some(3));
+        assert_eq!(fonts.glyph_index(1, i32::from(b'C')), None);
+        assert_eq!(fonts.glyph_index(1, 0x80), None);
         // Encoding 2: a byte is its own glyph from 1 to 0xFC.
-        assert_eq!(fonts.glyph_index(2, 0), -1);
-        assert_eq!(fonts.glyph_index(2, 1), 1);
-        assert_eq!(fonts.glyph_index(2, 0xFC), 0xFC);
-        assert_eq!(fonts.glyph_index(2, 0xFD), -1);
-        assert_eq!(fonts.glyph_index(2, 0x61), 0x61);
+        assert_eq!(fonts.glyph_index(2, 0), None);
+        assert_eq!(fonts.glyph_index(2, 1), Some(1));
+        assert_eq!(fonts.glyph_index(2, 0xFC), Some(0xFC));
+        assert_eq!(fonts.glyph_index(2, 0xFD), None);
+        assert_eq!(fonts.glyph_index(2, 0x61), Some(0x61));
         // Encoding 3: digits, else glyph 11.
-        assert_eq!(fonts.glyph_index(3, 0x30), 0);
-        assert_eq!(fonts.glyph_index(3, 0x3A), 10);
-        assert_eq!(fonts.glyph_index(3, 0x3B), 0xB);
-        assert_eq!(fonts.glyph_index(3, 0x41), 0xB);
+        assert_eq!(fonts.glyph_index(3, 0x30), Some(0));
+        assert_eq!(fonts.glyph_index(3, 0x3A), Some(10));
+        assert_eq!(fonts.glyph_index(3, 0x3B), Some(0xB));
+        assert_eq!(fonts.glyph_index(3, 0x41), Some(0xB));
         // No other encoding has glyphs.
-        assert_eq!(fonts.glyph_index(4, 0x41), -1);
-        assert_eq!(fonts.glyph_index(-1, 0x41), -1);
+        assert_eq!(fonts.glyph_index(4, 0x41), None);
+        assert_eq!(fonts.glyph_index(-1, 0x41), None);
     }
 
     #[test]
@@ -425,15 +466,15 @@ mod tests {
             asked: Vec::new(),
             cached: true,
         };
-        assert_eq!(fonts.is_loaded(2, &mut assets), 1);
+        assert!(fonts.is_loaded(2, &mut assets));
         assert!(fonts.texture(2, &mut assets).is_some());
         assert!(fonts.texture(2, &mut assets).is_some());
         assert_eq!(assets.asked, [0x12]);
-        assert_eq!(fonts.is_loaded(2, &mut assets), 1);
+        assert!(fonts.is_loaded(2, &mut assets));
         assets.cached = false;
-        assert_eq!(fonts.is_loaded(2, &mut assets), 0);
+        assert!(!fonts.is_loaded(2, &mut assets));
         fonts.drop_textures();
-        assert_eq!(fonts.is_loaded(2, &mut assets), 1);
+        assert!(fonts.is_loaded(2, &mut assets));
         // A sheet that cannot be loaded is asked for again.
         assets.sheet = None;
         assert!(fonts.texture(1, &mut assets).is_none());
