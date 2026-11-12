@@ -11,20 +11,21 @@
 //! background, gradient, scale and colour) that the default setters hold at
 //! that moment. At the end of the frame the draw function (deferred) walks
 //! the queue: for each entry it prepares the render state
-//! ([`PrintState::prepare_entry`]), resets the per-string state
+//! ([`prepare_entry`]), resets the per-string state
 //! ([`PrintState::start_entry`]) and draws the characters one after the other
 //! ([`PrintState::draw_character`]); then it clears the queue and resets the
 //! defaults. A character is a glyph (a textured rectangle) or a control
-//! code: `0xFD` starts an escape sequence ([`EscapeLetter`](super::text_codes::EscapeLetter)),
-//! `0xFE` and `0xFF` set a marker. The sequences set the per-string state:
-//! jitter on or off, the font, the alpha and the colour of what follows, and
-//! the id and size of an inline icon, which the next character draws as a
-//! sprite on the screen ([`PrintState::draw_icon`]). The gradient texture is
-//! a strip of rows of increasing intensity ([`PrintState::fill_gradient`]).
+//! code: [`ESCAPE`] starts an escape sequence ([`EscapeLetter`]),
+//! [`MARKER_LOW`] and [`MARKER_HIGH`] set a marker. The sequences set the
+//! per-string state: jitter on or off, the font, the alpha and the colour of
+//! what follows, and the id and size of an inline icon, which the next
+//! character draws as a sprite on the screen ([`PrintState::draw_icon`]). The
+//! gradient texture is a strip of rows of increasing intensity
+//! ([`PrintState::fill_gradient`]).
 //!
 //! | Original | Rust |
 //! |---|---|
-//! | `func_800B5C10` | [`PrintState::glyph_image`] |
+//! | `func_800B5C10` | [`glyph_image`] |
 //! | `func_800B5C7C` | [`PrintState::fill_gradient`] |
 //! | `func_800B5DD4` | [`PrintState::fill_default_gradient`] |
 //! | `func_800B5DF4`, `func_800B5DFC` | [`PrintState::initialise`], [`PrintState::update`] (empty) |
@@ -34,7 +35,7 @@
 //! | `func_800B60C0` | [`PrintState::draw_icon`] |
 //! | `func_800B62CC` | [`PrintState::draw_character`] |
 //! | `func_800B7174` | [`PrintState::start_entry`] |
-//! | `func_800B71F4` | [`PrintState::prepare_entry`] |
+//! | `func_800B71F4` | [`prepare_entry`] |
 //! | `func_800B798C` | [`PrintState::queue`] |
 //! | `func_800B7A98` | [`PrintState::reset_defaults`] |
 //! | `func_800B7ADC` | [`PrintState::set_default_alpha`] |
@@ -62,22 +63,29 @@
 //!   until the draw.
 //! * **The fields of the entry** that the original never sets keep the
 //!   zeros of a new heap block (the game has stale bytes there).
+//! * **The flags of the block are bools.** The original stores 0 or 1 in
+//!   them (the setters test their argument against 0).
 //! * **The gradient strip** has [`GRADIENT_STRIP_BYTES`] bytes (8 rows of 32);
 //!   the one caller fills 8 rows, and a count above 8 writes past the strip in
 //!   the original: the port panics (G, latent). A count of 1 divides by zero:
-//!   the console stops, and so does the port. The write-back of the data
-//!   cache (`osWritebackDCache`) goes through [`PrintEnvironment`].
+//!   the console stops, and so does the port. A count of 0 or below fills no
+//!   row and passes its negative size on to the write-back of the data cache
+//!   (`osWritebackDCache`), which goes through [`PrintEnvironment`].
 //! * **`func_800B5E74` is a state machine** over the bytes of the string: the
-//!   mode (`unk1C`) says which argument byte comes next. It returns 1 for a
-//!   byte it consumed, 0x21 for an ordinary byte, 0 for an escape letter it
-//!   does not know.
+//!   mode (`unk1C`, [`ParseMode`]) says which argument byte comes next. It
+//!   returns 1 for a byte it consumed, 0x21 for an ordinary byte, 0 for an
+//!   escape letter it does not know; the port returns a [`Consumed`], and the
+//!   oracle adapter makes the numbers.
 //! * **A character without a glyph** (`func_800B5FE4`) is a space (the cursor
 //!   moves by the font's width) or a control code; the function returns -1 for
-//!   both and the character is not drawn.
+//!   both and the character is not drawn; the port returns `None`.
 //! * **Icons.** The icon's sprite comes from the cache ([`SpriteAssets`]);
 //!   the sprite renderer draws it through its screen path
 //!   (`bt_render::sprite::renderer`), the render state's perspective is on
 //!   for the draw and the cache's reset follows.
+//! * **The cursor** of the draw is a [`TextCursor`] the caller passes by
+//!   reference: the console stops at a conversion of a position with the
+//!   cursor moved as far as it got, and the caller sees that cursor.
 //!
 //! # Not ported here
 //!
@@ -114,6 +122,7 @@ use super::SpriteAssets;
 use super::bitmap_font::GlyphLoad;
 use super::font::{FontTable, GlyphEntry};
 use super::renderer::{DrawTarget, SpriteEnvironment, SpriteMatrices, SpriteRenderer};
+use super::text_codes::{ESCAPE, EscapeLetter, MARKER_HIGH, MARKER_LOW};
 
 /// The bytes of the gradient strip: 8 rows of 32.
 pub const GRADIENT_STRIP_BYTES: usize = 0x100;
@@ -124,14 +133,25 @@ const GRADIENT_ROW_BYTES: usize = 0x20;
 /// The rows the default gradient has.
 const DEFAULT_GRADIENT_ROWS: i32 = 8;
 
+/// Where the gradient strip lies in texture memory, in 64-bit words.
+const GRADIENT_TEXTURE_MEMORY: u16 = 0x100;
+
+/// The tile the glyph is drawn with together with the gradient (the glyph
+/// is [`TileIndex::RENDER`]).
+const GRADIENT_TILE: TileIndex = TileIndex::new(1);
+
 /// The gradient-y value that means "no gradient".
 pub const NO_GRADIENT: i16 = -0x7FFF;
+
+/// The font the escape letter [`EscapeLetter::SelectFont2`] selects.
+const ESCAPE_FONT: u8 = 2;
 
 /// What the print queue asks of the platform.
 pub trait PrintEnvironment {
     /// Writes the data cache back to memory for `bytes` bytes of the gradient
-    /// strip (libultra's `osWritebackDCache`).
-    fn write_back_gradient(&mut self, bytes: usize);
+    /// strip (libultra's `osWritebackDCache`; the size is signed as the
+    /// original passes it).
+    fn write_back_gradient(&mut self, bytes: i32);
 }
 
 /// One queued string (0x14 bytes).
@@ -159,43 +179,167 @@ pub struct PrintEntry {
     pub color: Rgba8,
 }
 
+/// What the next byte of a string is to the control-code parser (the mode
+/// byte at +0x1C).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum ParseMode {
+    /// A character, or the start of a control code.
+    #[default]
+    Text = 0,
+    /// The letter of an escape sequence.
+    Letter = 1,
+    /// The red of a colour.
+    Red = 2,
+    /// The green of a colour.
+    Green = 3,
+    /// The blue of a colour.
+    Blue = 4,
+    /// The alpha.
+    Alpha = 5,
+    /// The low byte of an icon's sprite id.
+    IconLow = 6,
+    /// The high byte of an icon's sprite id.
+    IconHigh = 7,
+    /// The icon's size plus one.
+    IconSize = 8,
+}
+
+impl ParseMode {
+    /// The mode of a byte; `None` for a byte the original never stores.
+    pub fn from_byte(byte: u8) -> Option<ParseMode> {
+        Some(match byte {
+            0 => ParseMode::Text,
+            1 => ParseMode::Letter,
+            2 => ParseMode::Red,
+            3 => ParseMode::Green,
+            4 => ParseMode::Blue,
+            5 => ParseMode::Alpha,
+            6 => ParseMode::IconLow,
+            7 => ParseMode::IconHigh,
+            8 => ParseMode::IconSize,
+            _ => return None,
+        })
+    }
+}
+
+/// The marker a string set (the byte at +0x1D).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum Marker {
+    /// No marker.
+    #[default]
+    None = 0,
+    /// [`MARKER_LOW`] was read.
+    Low = 1,
+    /// [`MARKER_HIGH`] was read.
+    High = 2,
+}
+
+impl Marker {
+    /// The marker of a byte; `None` for a byte the original never stores.
+    pub fn from_byte(byte: u8) -> Option<Marker> {
+        match byte {
+            0 => Some(Marker::None),
+            1 => Some(Marker::Low),
+            2 => Some(Marker::High),
+            _ => None,
+        }
+    }
+}
+
+/// What [`PrintState::read_control_code`] did with a byte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Consumed {
+    /// The byte was part of a control code (the original returns 1).
+    ControlCode,
+    /// An ordinary character (0x21).
+    Ordinary,
+    /// An escape letter the parser does not know (0).
+    UnknownLetter,
+}
+
+/// The pen of a string being drawn: where the next character goes, and the
+/// string's scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextCursor {
+    /// The x position.
+    pub x: f32,
+    /// The y position.
+    pub y: f32,
+    /// The scale of the string.
+    pub scale: f32,
+}
+
+/// What the drawing of a character works with besides the print state.
+pub struct TextDraw<'a, 'b, M: SpriteMatrices, E: SpriteEnvironment, A: SpriteAssets> {
+    /// The display list, matrices and matrix stack of the frame.
+    pub target: &'a mut DrawTarget<'b, M>,
+    /// The sprite renderer, which draws the icons.
+    pub renderer: &'a mut SpriteRenderer,
+    /// The projection of the 2D draws.
+    pub projection: &'a mut ViewContext,
+    /// The widescreen setting.
+    pub widescreen: &'a WidescreenSetting,
+    /// What the sprite renderer asks of the rest of the game.
+    pub environment: &'a mut E,
+    /// The render-state cache.
+    pub cache: &'a mut RenderStateCache,
+    /// The fonts.
+    pub fonts: &'a mut FontTable,
+    /// The asset cache.
+    pub assets: &'a mut A,
+    /// The random stream of the jitter.
+    pub rng: &'a mut Rng,
+}
+
+/// A glyph's entry and where its pixels lie ([`glyph_image`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlyphImage {
+    /// The glyph's entry of the sheet.
+    pub entry: GlyphEntry,
+    /// The pixel format flags of the sheet.
+    pub format: i32,
+    /// The offset of the glyph's pixels from the sheet's start.
+    pub offset: i32,
+}
+
 /// The text print state (`D_80128180` and its neighbours).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PrintState {
     /// The queue; `None` until the first string (+0).
     pub entries: Option<Vec<PrintEntry>>,
-    /// Whether the entry being drawn has a usable font (+4).
+    /// Whether the entry being drawn has a usable font (+4; the word of
+    /// [`FontTable::is_loaded`]).
     pub entry_font_ready: i32,
     /// The rows of the gradient minus one (+8).
     pub gradient_rows: i32,
     /// The default colour of queued strings: red, green, blue, alpha (+0xC).
     pub default_color: Rgba8,
     /// The default background flag (+0x10).
-    pub default_background: u8,
+    pub default_background: bool,
     /// The default font (+0x11).
     pub default_font: u8,
     /// The default fixed-spacing flag (+0x12).
-    pub default_fixed_spacing: u8,
+    pub default_fixed_spacing: bool,
     /// The default jitter flag (+0x13).
-    pub default_jitter: u8,
+    pub default_jitter: bool,
     /// The default gradient y (+0x14).
     pub default_gradient_y: i16,
     /// The default scale (+0x18).
     pub default_scale: f32,
-    /// What the next byte of the string is: 0 a character, 1 the letter of an
-    /// escape sequence, 2 to 4 the colour bytes, 5 the alpha, 6 to 8 the icon
-    /// (+0x1C).
-    pub mode: u8,
-    /// The marker `0xFE` (1) or `0xFF` (2) set (+0x1D).
-    pub marker: u8,
+    /// What the next byte of the string is (+0x1C).
+    pub mode: ParseMode,
+    /// The marker the string set (+0x1D).
+    pub marker: Marker,
     /// The glyphs of the string shake (+0x1E).
-    pub jitter: u8,
+    pub jitter: bool,
     /// The string's first character has been centred (+0x1F).
-    pub centered: u8,
+    pub centered: bool,
     /// The font of the string (+0x20).
     pub font: u8,
     /// Fixed spacing for the string (+0x21).
-    pub fixed_spacing: u8,
+    pub fixed_spacing: bool,
     /// The gradient's y for the string (+0x22).
     pub gradient_y: i16,
     /// The red of the string's colour (+0x24).
@@ -214,6 +358,111 @@ pub struct PrintState {
     pub gradient: [u8; GRADIENT_STRIP_BYTES],
 }
 
+/// The glyph `glyph_id` of `font`: its entry, the pixel format flags of the
+/// sheet and the offset of the glyph's pixels from the sheet's start
+/// (`func_800B5C10`).
+///
+/// # Panics
+///
+/// If the font has no sheet (the original reads at address 0).
+#[doc(alias = "func_800B5C10")]
+pub fn glyph_image(
+    fonts: &mut FontTable,
+    assets: &mut impl SpriteAssets,
+    font: i32,
+    glyph_id: i32,
+) -> GlyphImage {
+    let sheet = fonts
+        .texture(font, assets)
+        .expect("the font's sheet is loaded: the original reads at address 0");
+    let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
+    let entry = GlyphEntry::read(&sheet, glyph_id);
+    GlyphImage {
+        entry,
+        format: i32::from(header.format_flags()),
+        offset: entry.image_offset.wrapping_add(header.data_base_offset()),
+    }
+}
+
+/// The asset of a font's sheet.
+fn font_asset(fonts: &FontTable, font: i32) -> AssetId {
+    AssetId(u32::from(
+        fonts.fonts[font as usize].descriptor.asset_id as u16,
+    ))
+}
+
+/// Sets the render state for an entry's font: the texture filter, the
+/// cycle type and combiner of the gradient or its absence, the colour and
+/// the look-up table of an indexed font (`func_800B71F4`).
+///
+/// # Panics
+///
+/// If the font has no sheet.
+#[doc(alias = "func_800B71F4")]
+pub fn prepare_entry(
+    entry: &PrintEntry,
+    list: &mut DisplayList,
+    cache: &mut RenderStateCache,
+    fonts: &mut FontTable,
+    assets: &mut impl SpriteAssets,
+) {
+    cache.set_texture_filter(
+        list,
+        if entry.font == 1 {
+            TextureFilter::Bilerp
+        } else {
+            TextureFilter::Point
+        },
+    );
+    if entry.gradient_y != NO_GRADIENT {
+        cache.set_cycle_type(list, CycleType::TwoCycle);
+        cache.set_combiner(list, Combiner::TwoTexturesTimesPrimitive);
+    } else {
+        cache.set_cycle_type(list, CycleType::OneCycle);
+        cache.set_combiner(list, Combiner::TextureTimesPrimitive);
+    }
+    cache.set_prim_color(list, entry.color);
+    let font = i32::from(entry.font);
+    let sheet = fonts
+        .texture(font, assets)
+        .expect("the font's sheet is loaded: the original reads at address 0");
+    let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
+    let format = i32::from(header.format_flags());
+    if format & 5 != 0 {
+        let palette = Address::Asset {
+            asset: font_asset(fonts, font),
+            offset: header.data_base_offset(),
+        };
+        cache.set_texture_lut(list, TextureLut::Rgba16);
+        let colors = if format & 1 != 0 { 15 } else { 255 };
+        list.push(Command::SetTextureImage {
+            format: ImageFormat::Rgba,
+            size: PixelSize::Bits16,
+            width: 1,
+            image: palette,
+        });
+        list.push(Command::TileSync);
+        list.push(Command::SetTile {
+            format: ImageFormat::Rgba,
+            size: PixelSize::Bits4,
+            line: 0,
+            memory_offset: 256,
+            tile: TileIndex::LOAD,
+            palette: 0,
+            t: TileWrap::default(),
+            s: TileWrap::default(),
+        });
+        list.push(Command::LoadSync);
+        list.push(Command::LoadTlut {
+            tile: TileIndex::LOAD,
+            count: colors,
+        });
+        list.push(Command::PipeSync);
+    } else {
+        cache.set_texture_lut(list, TextureLut::None);
+    }
+}
+
 impl PrintState {
     /// A block of zeros (the original's bss).
     pub const fn zeroed() -> PrintState {
@@ -227,18 +476,18 @@ impl PrintState {
                 b: 0,
                 a: 0,
             },
-            default_background: 0,
+            default_background: false,
             default_font: 0,
-            default_fixed_spacing: 0,
-            default_jitter: 0,
+            default_fixed_spacing: false,
+            default_jitter: false,
             default_gradient_y: 0,
             default_scale: 0.0,
-            mode: 0,
-            marker: 0,
-            jitter: 0,
-            centered: 0,
+            mode: ParseMode::Text,
+            marker: Marker::None,
+            jitter: false,
+            centered: false,
             font: 0,
-            fixed_spacing: 0,
+            fixed_spacing: false,
             gradient_y: 0,
             red: 0,
             green: 0,
@@ -250,32 +499,9 @@ impl PrintState {
         }
     }
 
-    /// The glyph `glyph_id` of `font`: its entry, the pixel format flags of
-    /// the sheet and the offset of the glyph's pixels from the sheet's start
-    /// (`func_800B5C10`).
-    ///
-    /// # Panics
-    ///
-    /// If the font has no sheet (the original reads at address 0).
-    #[doc(alias = "func_800B5C10")]
-    pub fn glyph_image(
-        fonts: &mut FontTable,
-        assets: &mut impl SpriteAssets,
-        font: i32,
-        glyph_id: i32,
-    ) -> (GlyphEntry, i32, i32) {
-        let sheet = fonts
-            .texture(font, assets)
-            .expect("the font's sheet is loaded: the original reads at address 0");
-        let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
-        let glyph = GlyphEntry::read(&sheet, glyph_id);
-        let format = i32::from(header.format_flags());
-        let image = glyph.image_offset.wrapping_add(header.data_base_offset());
-        (glyph, format, image)
-    }
-
     /// Fills the gradient strip with `count` rows ramping from 0 to 255
-    /// (`func_800B5C7C`) and writes the data cache back.
+    /// (`func_800B5C7C`) and writes the data cache back. A count of 0 or
+    /// below fills no row.
     ///
     /// # Panics
     ///
@@ -284,14 +510,12 @@ impl PrintState {
     #[doc(alias = "func_800B5C7C")]
     pub fn fill_gradient(&mut self, environment: &mut impl PrintEnvironment, count: i32) {
         self.gradient_rows = count.wrapping_sub(1);
-        let mut row = 0;
-        while row < count {
+        for row in 0..count {
             let start = row as usize * GRADIENT_ROW_BYTES;
             let value = (row.wrapping_mul(0xFF) / self.gradient_rows) as u8;
             self.gradient[start..start + GRADIENT_ROW_BYTES].fill(value);
-            row += 1;
         }
-        environment.write_back_gradient(count as usize * GRADIENT_ROW_BYTES);
+        environment.write_back_gradient(count.wrapping_mul(GRADIENT_ROW_BYTES as i32));
     }
 
     /// Fills the gradient strip with its 8 rows (`func_800B5DD4`).
@@ -315,96 +539,98 @@ impl PrintState {
     }
 
     /// Reads one byte of a string as the state machine of the control codes
-    /// does (`func_800B5E74`): 1 if the byte was part of a control code, 0x21
-    /// for an ordinary character, 0 for an escape letter that is unknown.
+    /// does (`func_800B5E74`).
     #[doc(alias = "func_800B5E74")]
-    pub fn read_control_code(&mut self, letter: u8) -> i32 {
-        let mode = self.mode;
-        self.mode = 0;
-        match mode {
-            2 => {
-                self.red = letter;
-                self.mode = 3;
+    pub fn read_control_code(&mut self, byte: u8) -> Consumed {
+        match std::mem::take(&mut self.mode) {
+            ParseMode::Red => {
+                self.red = byte;
+                self.mode = ParseMode::Green;
             }
-            3 => {
-                self.green = letter;
-                self.mode = 4;
+            ParseMode::Green => {
+                self.green = byte;
+                self.mode = ParseMode::Blue;
             }
-            4 => self.blue = letter,
-            5 => self.alpha = letter,
-            6 => {
-                self.icon_id = i16::from(letter);
-                self.mode = 7;
+            ParseMode::Blue => self.blue = byte,
+            ParseMode::Alpha => self.alpha = byte,
+            ParseMode::IconLow => {
+                self.icon_id = i16::from(byte);
+                self.mode = ParseMode::IconHigh;
             }
-            7 => {
-                self.icon_id |= (u16::from(letter) << 8) as i16;
-                self.mode = 8;
+            ParseMode::IconHigh => {
+                self.icon_id |= (u16::from(byte) << 8) as i16;
+                self.mode = ParseMode::IconSize;
             }
-            8 => self.icon_size = i16::from(letter),
-            1 => match letter {
-                b'l' => self.jitter = 0,
-                b'h' => self.jitter = 1,
-                b'j' => {
-                    self.font = 2;
-                    self.marker = 0;
+            ParseMode::IconSize => self.icon_size = i16::from(byte),
+            ParseMode::Letter => match EscapeLetter::from_byte(byte) {
+                Some(EscapeLetter::JitterOff) => self.jitter = false,
+                Some(EscapeLetter::JitterOn) => self.jitter = true,
+                Some(EscapeLetter::SelectFont2) => {
+                    self.font = ESCAPE_FONT;
+                    self.marker = Marker::None;
                 }
-                b'a' => self.mode = 5,
-                b'c' => self.mode = 2,
-                b'i' => self.mode = 6,
-                b'p' => {}
-                _ => return 0,
+                Some(EscapeLetter::Alpha) => self.mode = ParseMode::Alpha,
+                Some(EscapeLetter::Colour) => self.mode = ParseMode::Red,
+                Some(EscapeLetter::Icon) => self.mode = ParseMode::IconLow,
+                Some(EscapeLetter::Pause) => {}
+                None => return Consumed::UnknownLetter,
             },
-            _ => match letter {
-                0xFD => self.mode = 1,
-                0xFE => self.marker = 1,
-                0xFF => self.marker = 2,
-                _ => return 0x21,
+            ParseMode::Text => match byte {
+                ESCAPE => self.mode = ParseMode::Letter,
+                MARKER_LOW => self.marker = Marker::Low,
+                MARKER_HIGH => self.marker = Marker::High,
+                _ => return Consumed::Ordinary,
             },
         }
-        1
+        Consumed::ControlCode
     }
 
-    /// The glyph of a character, or -1 (`func_800B5FE4`): outside a control
-    /// code the font's glyph if there is one; a space moves the cursor by the
-    /// font's width times `scale`; anything else goes to the control code
-    /// state machine, and the character is not drawn.
+    /// The glyph of a character (`func_800B5FE4`): outside a control code
+    /// the font's glyph if there is one; a space moves the cursor by the
+    /// font's width times the scale; anything else goes to the control code
+    /// state machine. `None` when the character is not drawn.
     ///
     /// # Panics
     ///
     /// As [`FontTable::glyph_index`] for a font above 3.
     #[doc(alias = "func_800B5FE4")]
-    pub fn next_glyph(&mut self, fonts: &FontTable, ch: u8, cursor_x: &mut f32, scale: f32) -> i32 {
-        if self.mode == 0 {
+    pub fn next_glyph(
+        &mut self,
+        fonts: &FontTable,
+        ch: u8,
+        cursor: &mut TextCursor,
+    ) -> Option<i32> {
+        if self.mode == ParseMode::Text {
             let font = i32::from(self.font);
             let glyph = fonts.glyph_index(font, i32::from(ch));
             if glyph != -1 {
-                return glyph;
+                return Some(glyph);
             }
-            if ch == 0x20 {
-                let advance = if self.fixed_spacing != 0 {
+            if ch == b' ' {
+                let advance = if self.fixed_spacing {
                     i32::from(fonts.default_width(font))
                 } else {
                     fonts.scaled_default_width(font)
                 };
-                *cursor_x += advance as f32 * scale;
-                return -1;
+                cursor.x += advance as f32 * cursor.scale;
+                return None;
             }
         }
         self.read_control_code(ch);
-        -1
+        None
     }
 
     /// Resets the per-string state from the entry about to be drawn
     /// (`func_800B7174`).
     #[doc(alias = "func_800B7174")]
     pub fn start_entry(&mut self, entry: &PrintEntry) {
-        self.centered = 0;
-        self.mode = 0;
-        self.marker = 0;
+        self.centered = false;
+        self.mode = ParseMode::Text;
+        self.marker = Marker::None;
         self.font = entry.font;
         self.gradient_y = entry.gradient_y;
-        self.fixed_spacing = u8::from(entry.fixed_spacing);
-        self.jitter = u8::from(entry.jitter);
+        self.fixed_spacing = entry.fixed_spacing;
+        self.jitter = entry.jitter;
         self.icon_size = 0;
         self.icon_id = 0;
         self.red = entry.color.r;
@@ -418,78 +644,9 @@ impl PrintState {
         Rgba8::new(self.red, self.green, self.blue, self.alpha)
     }
 
-    /// Sets the render state for an entry's font: the texture filter, the
-    /// cycle type and combiner of the gradient or its absence, the colour and
-    /// the look-up table of an indexed font (`func_800B71F4`).
-    ///
-    /// # Panics
-    ///
-    /// If the font has no sheet.
-    #[doc(alias = "func_800B71F4")]
-    pub fn prepare_entry(
-        entry: &PrintEntry,
-        list: &mut DisplayList,
-        cache: &mut RenderStateCache,
-        fonts: &mut FontTable,
-        assets: &mut impl SpriteAssets,
-    ) {
-        cache.set_texture_filter(
-            list,
-            if entry.font == 1 {
-                TextureFilter::Bilerp
-            } else {
-                TextureFilter::Point
-            },
-        );
-        if entry.gradient_y != NO_GRADIENT {
-            cache.set_cycle_type(list, CycleType::TwoCycle);
-            cache.set_combiner(list, Combiner::TwoTexturesTimesPrimitive);
-        } else {
-            cache.set_cycle_type(list, CycleType::OneCycle);
-            cache.set_combiner(list, Combiner::TextureTimesPrimitive);
-        }
-        cache.set_prim_color(list, entry.color);
-        let font = i32::from(entry.font);
-        let sheet = fonts
-            .texture(font, assets)
-            .expect("the font's sheet is loaded: the original reads at address 0");
-        let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
-        let format = i32::from(header.format_flags());
-        if format & 5 != 0 {
-            let palette = Address::Asset {
-                asset: AssetId(u32::from(
-                    fonts.fonts[font as usize].descriptor.asset_id as u16,
-                )),
-                offset: header.data_base_offset(),
-            };
-            cache.set_texture_lut(list, TextureLut::Rgba16);
-            let colors = if format & 1 != 0 { 15 } else { 255 };
-            list.push(Command::SetTextureImage {
-                format: ImageFormat::Rgba,
-                size: PixelSize::Bits16,
-                width: 1,
-                image: palette,
-            });
-            list.push(Command::TileSync);
-            list.push(Command::SetTile {
-                format: ImageFormat::Rgba,
-                size: PixelSize::Bits4,
-                line: 0,
-                memory_offset: 256,
-                tile: TileIndex::LOAD,
-                palette: 0,
-                t: TileWrap::default(),
-                s: TileWrap::default(),
-            });
-            list.push(Command::LoadSync);
-            list.push(Command::LoadTlut {
-                tile: TileIndex::LOAD,
-                count: colors,
-            });
-            list.push(Command::PipeSync);
-        } else {
-            cache.set_texture_lut(list, TextureLut::None);
-        }
+    /// Whether the control codes set up an icon for the next character.
+    pub fn has_pending_icon(&self) -> bool {
+        self.icon_id != 0 && self.icon_size != 0
     }
 
     /// Queues a string at (`x`, `y`) with the current defaults
@@ -505,9 +662,9 @@ impl PrintState {
             y: y as i16,
             gradient_y: self.default_gradient_y,
             font: self.default_font & 0xF,
-            fixed_spacing: self.default_fixed_spacing & 1 != 0,
-            background: self.default_background & 1 != 0,
-            jitter: self.default_jitter & 1 != 0,
+            fixed_spacing: self.default_fixed_spacing,
+            background: self.default_background,
+            jitter: self.default_jitter,
             scale: self.default_scale,
             string: string.to_vec(),
             color: self.default_color,
@@ -519,9 +676,9 @@ impl PrintState {
     #[doc(alias = "func_800B7A98")]
     pub fn reset_defaults(&mut self) {
         self.default_color = Rgba8::new(0xFF, 0xFF, 0xFF, 0xFF);
-        self.default_jitter = 0;
-        self.default_background = 0;
-        self.default_fixed_spacing = 0;
+        self.default_jitter = false;
+        self.default_background = false;
+        self.default_fixed_spacing = false;
         self.default_font = 0;
         self.default_gradient_y = NO_GRADIENT;
         self.default_scale = 1.0;
@@ -536,10 +693,10 @@ impl PrintState {
     /// Sets the default background flag; turning it on also turns fixed
     /// spacing on (`func_800B7AE8`).
     #[doc(alias = "func_800B7AE8")]
-    pub fn set_default_background(&mut self, enabled: i32) {
-        self.default_background = u8::from(enabled != 0);
-        if enabled != 0 {
-            self.set_default_fixed_spacing(1);
+    pub fn set_default_background(&mut self, enabled: bool) {
+        self.default_background = enabled;
+        if enabled {
+            self.set_default_fixed_spacing(true);
         }
     }
 
@@ -557,14 +714,14 @@ impl PrintState {
 
     /// Sets the default jitter flag (`func_800B7B44`).
     #[doc(alias = "func_800B7B44")]
-    pub fn set_default_jitter(&mut self, enabled: i32) {
-        self.default_jitter = u8::from(enabled != 0);
+    pub fn set_default_jitter(&mut self, enabled: bool) {
+        self.default_jitter = enabled;
     }
 
     /// Sets the default fixed-spacing flag (`func_800B7B68`).
     #[doc(alias = "func_800B7B68")]
-    pub fn set_default_fixed_spacing(&mut self, enabled: i32) {
-        self.default_fixed_spacing = u8::from(enabled != 0);
+    pub fn set_default_fixed_spacing(&mut self, enabled: bool) {
+        self.default_fixed_spacing = enabled;
     }
 
     /// Sets the default colour, the low bytes of the channels
@@ -592,37 +749,30 @@ impl PrintState {
     /// If the cache cannot load the sprite, and as
     /// [`SpriteRenderer::draw_screen_sprite`].
     #[doc(alias = "func_800B60C0")]
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_icon<M: SpriteMatrices>(
+    pub fn draw_icon<M: SpriteMatrices, E: SpriteEnvironment, A: SpriteAssets>(
         &mut self,
-        target: &mut DrawTarget<'_, M>,
-        renderer: &mut SpriteRenderer,
-        projection: &mut ViewContext,
-        widescreen: &WidescreenSetting,
-        environment: &mut impl SpriteEnvironment,
-        cache: &mut RenderStateCache,
-        assets: &mut impl SpriteAssets,
-        rng: &mut Rng,
-        cursor_x: &mut f32,
-        cursor_y: &mut f32,
-        scale: f32,
+        draw: &mut TextDraw<'_, '_, M, E, A>,
+        cursor: &mut TextCursor,
     ) {
-        let data = assets
+        let scale = cursor.scale;
+        let data = draw
+            .assets
             .asset(i32::from(self.icon_id))
             .expect("the icon's sprite is loaded: the original reads at address 0");
-        let sprite = super::SpriteAsset::new(AssetId(self.icon_id as u16 as u32), data);
+        // The id is read as an unsigned halfword.
+        let sprite = super::SpriteAsset::new(AssetId(u32::from(self.icon_id as u16)), data);
         let (width, height) = sprite.header().icon_size();
         let quarter_width = width / 4;
         let quarter_height = height / 4;
-        if self.centered == 0 {
-            *cursor_x -= quarter_width as f32 * 0.5_f32 * scale;
-            self.centered = 1;
+        if !self.centered {
+            cursor.x -= quarter_width as f32 * 0.5_f32 * scale;
+            self.centered = true;
         }
-        let mut x = *cursor_x;
-        let mut y = *cursor_y;
-        if self.jitter != 0 {
-            x += rng.next_float_in(-1.0, 1.0) * scale;
-            y += rng.next_float_in(-1.0, 1.0) * scale;
+        let mut x = cursor.x;
+        let mut y = cursor.y;
+        if self.jitter {
+            x += draw.rng.next_float_in(-1.0, 1.0) * scale;
+            y += draw.rng.next_float_in(-1.0, 1.0) * scale;
         }
         y -= quarter_height as f32 * 0.5_f32 * scale;
         let position = [
@@ -630,6 +780,7 @@ impl PrintState {
             truncate_to_i32(y * 4.0_f32),
             0,
         ];
+        let renderer = &mut *draw.renderer;
         renderer.set_alpha(i32::from(self.alpha));
         renderer.set_primitive_color(
             i32::from(self.red),
@@ -638,19 +789,19 @@ impl PrintState {
         );
         renderer.set_size(width, height);
         renderer.set_scale(scale);
-        cache.set_texture_perspective(target.list, true);
+        draw.cache.set_texture_perspective(draw.target.list, true);
         renderer.draw_screen_sprite(
-            target,
-            projection,
-            widescreen,
-            environment,
+            draw.target,
+            draw.projection,
+            draw.widescreen,
+            draw.environment,
             &sprite,
             i32::from(self.icon_size) - 1,
             &position,
         );
-        *cursor_x += quarter_width as f32 * scale;
-        cache.reset();
-        cache.set_texture_perspective(target.list, false);
+        cursor.x += quarter_width as f32 * scale;
+        draw.cache.reset();
+        draw.cache.set_texture_perspective(draw.target.list, false);
         self.icon_id = 0;
         self.icon_size = 0;
     }
@@ -662,74 +813,53 @@ impl PrintState {
     ///
     /// # Panics
     ///
-    /// As [`PrintState::draw_icon`], [`PrintState::glyph_image`] and where the
-    /// console stops in a conversion of a position.
+    /// As [`PrintState::draw_icon`], [`glyph_image`] and where the console
+    /// stops in a conversion of a position.
     #[doc(alias = "func_800B62CC")]
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_character<M: SpriteMatrices>(
+    pub fn draw_character<M: SpriteMatrices, E: SpriteEnvironment, A: SpriteAssets>(
         &mut self,
-        target: &mut DrawTarget<'_, M>,
-        renderer: &mut SpriteRenderer,
-        projection: &mut ViewContext,
-        widescreen: &WidescreenSetting,
-        environment: &mut impl SpriteEnvironment,
-        cache: &mut RenderStateCache,
-        fonts: &mut FontTable,
-        assets: &mut impl SpriteAssets,
-        rng: &mut Rng,
+        draw: &mut TextDraw<'_, '_, M, E, A>,
         ch: u8,
-        cursor_x: &mut f32,
-        cursor_y: &mut f32,
-        scale: f32,
+        cursor: &mut TextCursor,
     ) {
-        let glyph_id = self.next_glyph(fonts, ch, cursor_x, scale);
-        if self.icon_id != 0 && self.icon_size != 0 {
-            self.draw_icon(
-                target,
-                renderer,
-                projection,
-                widescreen,
-                environment,
-                cache,
-                assets,
-                rng,
-                cursor_x,
-                cursor_y,
-                scale,
-            );
-            self.entry_font_ready = fonts.is_loaded(i32::from(self.font), assets);
+        let glyph_id = self.next_glyph(draw.fonts, ch, cursor);
+        if self.has_pending_icon() {
+            self.draw_icon(draw, cursor);
+            self.entry_font_ready = draw.fonts.is_loaded(i32::from(self.font), draw.assets);
             return;
         }
-        if glyph_id < 0 {
+        let Some(glyph_id) = glyph_id else {
             return;
-        }
-        let list = &mut *target.list;
-        cache.set_prim_color(list, self.current_color());
+        };
+        let scale = cursor.scale;
+        let list = &mut *draw.target.list;
+        draw.cache.set_prim_color(list, self.current_color());
         let font = i32::from(self.font);
-        let (glyph, format, image_offset) = PrintState::glyph_image(fonts, assets, font, glyph_id);
-        let advance = if self.fixed_spacing != 0 {
-            f32::from(fonts.default_width(font))
+        let GlyphImage {
+            entry: glyph,
+            format,
+            offset: image_offset,
+        } = glyph_image(draw.fonts, draw.assets, font, glyph_id);
+        let advance = if self.fixed_spacing {
+            f32::from(draw.fonts.default_width(font))
         } else {
             f32::from(glyph.width)
         };
-        if self.centered == 0 {
-            *cursor_x -= advance * 0.5_f32 * scale;
-            self.centered = 1;
+        if !self.centered {
+            cursor.x -= advance * 0.5_f32 * scale;
+            self.centered = true;
         }
-        let mut draw_x = *cursor_x;
-        let mut draw_y = *cursor_y;
-        if self.jitter != 0 {
-            draw_x += rng.next_float_in(-1.0, 1.0) * scale;
-            draw_y += rng.next_float_in(-1.0, 1.0) * scale;
+        let mut draw_x = cursor.x;
+        let mut draw_y = cursor.y;
+        if self.jitter {
+            draw_x += draw.rng.next_float_in(-1.0, 1.0) * scale;
+            draw_y += draw.rng.next_float_in(-1.0, 1.0) * scale;
         }
         let base_y = draw_y;
         draw_x += (advance - f32::from(glyph.width)) * 0.5_f32 * scale;
         draw_y -= f32::from(glyph.source_height) * 0.5_f32 * scale;
-        let asset = AssetId(u32::from(
-            fonts.fonts[font as usize].descriptor.asset_id as u16,
-        ));
         let image = Address::Asset {
-            asset,
+            asset: font_asset(draw.fonts, font),
             offset: image_offset,
         };
         if let Some(load) = GlyphLoad::of_format(format, &glyph, true) {
@@ -779,62 +909,7 @@ impl PrintState {
             });
         }
         if self.gradient_y != NO_GRADIENT {
-            let columns = i32::from(glyph.width);
-            let mut dst_offset =
-                truncate_to_i32((f32::from(self.gradient_y) - base_y) - self.gradient_rows as f32);
-            let mut src_start = dst_offset.wrapping_neg();
-            if src_start < 0 {
-                src_start = 0;
-            }
-            if self.gradient_rows < src_start {
-                src_start = self.gradient_rows;
-            }
-            if dst_offset < 0 {
-                dst_offset = 0;
-            }
-            let line = ((columns + 8) >> 3) as u16;
-            list.push(Command::SetTextureImage {
-                format: ImageFormat::Intensity,
-                size: PixelSize::Bits8,
-                width: 32,
-                image: Address::Static(StaticData::TextGradientStrip),
-            });
-            list.push(Command::SetTile {
-                format: ImageFormat::Intensity,
-                size: PixelSize::Bits8,
-                line,
-                memory_offset: 0x100,
-                tile: TileIndex::new(7),
-                palette: 0,
-                t: TileWrap::CLAMP,
-                s: TileWrap::CLAMP,
-            });
-            list.push(Command::LoadSync);
-            list.push(Command::LoadTile {
-                tile: TileIndex::new(7),
-                left: TexelCoord::from_texels(0),
-                top: TexelCoord::from_texels(src_start),
-                right: TexelCoord::from_texels(columns),
-                bottom: TexelCoord::from_texels(self.gradient_rows),
-            });
-            list.push(Command::PipeSync);
-            list.push(Command::SetTile {
-                format: ImageFormat::Intensity,
-                size: PixelSize::Bits8,
-                line,
-                memory_offset: 0x100,
-                tile: TileIndex::new(1),
-                palette: 0,
-                t: TileWrap::CLAMP,
-                s: TileWrap::CLAMP,
-            });
-            list.push(Command::SetTileSize {
-                tile: TileIndex::new(1),
-                left: TexelCoord::from_texels(0),
-                top: TexelCoord::from_texels(src_start.wrapping_add(dst_offset)),
-                right: TexelCoord::from_texels(columns),
-                bottom: TexelCoord::from_texels(self.gradient_rows.wrapping_add(dst_offset)),
-            });
+            self.load_gradient(list, i32::from(glyph.width), base_y);
         }
         let step = truncate_to_i32(1024.0_f32 / scale);
         list.push(Command::scissored_texture_rectangle(
@@ -848,8 +923,64 @@ impl PrintState {
             step,
             step,
         ));
-        *cursor_x += advance * scale;
-        cache.request_pipe_sync();
+        cursor.x += advance * scale;
+        draw.cache.request_pipe_sync();
+    }
+
+    /// Loads the rows of the gradient strip that a glyph `columns` wide at
+    /// `base_y` covers, into [`GRADIENT_TILE`] (a part of `func_800B62CC`).
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops in the conversion of the strip's offset.
+    fn load_gradient(&self, list: &mut DisplayList, columns: i32, base_y: f32) {
+        let offset =
+            truncate_to_i32((f32::from(self.gradient_y) - base_y) - self.gradient_rows as f32);
+        let src_start = offset.wrapping_neg().max(0).min(self.gradient_rows);
+        let dst_offset = offset.max(0);
+        let line = ((columns + 8) >> 3) as u16;
+        list.push(Command::SetTextureImage {
+            format: ImageFormat::Intensity,
+            size: PixelSize::Bits8,
+            width: GRADIENT_ROW_BYTES as u16,
+            image: Address::Static(StaticData::TextGradientStrip),
+        });
+        list.push(Command::SetTile {
+            format: ImageFormat::Intensity,
+            size: PixelSize::Bits8,
+            line,
+            memory_offset: GRADIENT_TEXTURE_MEMORY,
+            tile: TileIndex::LOAD,
+            palette: 0,
+            t: TileWrap::CLAMP,
+            s: TileWrap::CLAMP,
+        });
+        list.push(Command::LoadSync);
+        list.push(Command::LoadTile {
+            tile: TileIndex::LOAD,
+            left: TexelCoord::from_texels(0),
+            top: TexelCoord::from_texels(src_start),
+            right: TexelCoord::from_texels(columns),
+            bottom: TexelCoord::from_texels(self.gradient_rows),
+        });
+        list.push(Command::PipeSync);
+        list.push(Command::SetTile {
+            format: ImageFormat::Intensity,
+            size: PixelSize::Bits8,
+            line,
+            memory_offset: GRADIENT_TEXTURE_MEMORY,
+            tile: GRADIENT_TILE,
+            palette: 0,
+            t: TileWrap::CLAMP,
+            s: TileWrap::CLAMP,
+        });
+        list.push(Command::SetTileSize {
+            tile: GRADIENT_TILE,
+            left: TexelCoord::from_texels(0),
+            top: TexelCoord::from_texels(src_start.wrapping_add(dst_offset)),
+            right: TexelCoord::from_texels(columns),
+            bottom: TexelCoord::from_texels(self.gradient_rows.wrapping_add(dst_offset)),
+        });
     }
 }
 
@@ -857,10 +988,10 @@ impl PrintState {
 mod tests {
     use super::*;
 
-    struct Writes(Vec<usize>);
+    struct Writes(Vec<i32>);
 
     impl PrintEnvironment for Writes {
-        fn write_back_gradient(&mut self, bytes: usize) {
+        fn write_back_gradient(&mut self, bytes: i32) {
             self.0.push(bytes);
         }
     }
@@ -877,18 +1008,18 @@ mod tests {
         assert_eq!(state.default_color, Rgba8::new(255, 255, 255, 255));
         assert_eq!(state.default_gradient_y, NO_GRADIENT);
         assert_eq!(state.default_scale, 1.0);
-        assert_eq!((state.default_font, state.default_jitter), (0, 0));
+        assert_eq!((state.default_font, state.default_jitter), (0, false));
     }
 
     #[test]
     fn a_background_turns_fixed_spacing_on() {
         let mut state = defaults();
-        state.set_default_background(5);
-        assert_eq!(state.default_background, 1);
-        assert_eq!(state.default_fixed_spacing, 1);
-        state.set_default_background(0);
-        assert_eq!(state.default_background, 0);
-        assert_eq!(state.default_fixed_spacing, 1);
+        state.set_default_background(true);
+        assert!(state.default_background);
+        assert!(state.default_fixed_spacing);
+        state.set_default_background(false);
+        assert!(!state.default_background);
+        assert!(state.default_fixed_spacing);
     }
 
     #[test]
@@ -907,7 +1038,7 @@ mod tests {
     fn a_queued_string_keeps_the_defaults_of_the_moment() {
         let mut state = defaults();
         state.set_default_font(1);
-        state.set_default_jitter(1);
+        state.set_default_jitter(true);
         state.queue(10, -20, Some(b"ab"));
         state.set_default_font(2);
         state.queue(1, 2, Some(b"c"));
@@ -948,6 +1079,15 @@ mod tests {
     }
 
     #[test]
+    fn a_gradient_of_no_rows_passes_its_negative_size_on() {
+        let mut state = defaults();
+        let mut writes = Writes(Vec::new());
+        state.fill_gradient(&mut writes, -1);
+        assert_eq!(state.gradient_rows, -2);
+        assert_eq!(writes.0, [-0x20]);
+    }
+
+    #[test]
     #[should_panic]
     fn a_gradient_of_one_row_divides_by_zero() {
         defaults().fill_gradient(&mut Writes(Vec::new()), 1);
@@ -957,46 +1097,46 @@ mod tests {
     fn the_control_codes_set_the_string_state() {
         let mut state = defaults();
         let bytes = [
-            0xFD, b'c', 10, 20, 30, 0xFD, b'a', 99, 0xFD, b'i', 0x59, 0x0B, 4, 0xFD, b'h',
+            ESCAPE, b'c', 10, 20, 30, ESCAPE, b'a', 99, ESCAPE, b'i', 0x59, 0x0B, 4, ESCAPE, b'h',
         ];
         for byte in bytes {
-            assert_eq!(state.read_control_code(byte), 1);
+            assert_eq!(state.read_control_code(byte), Consumed::ControlCode);
         }
         assert_eq!(state.current_color(), Rgba8::new(10, 20, 30, 99));
         assert_eq!((state.icon_id, state.icon_size), (0x0B59, 4));
-        assert_eq!(state.jitter, 1);
-        assert_eq!(state.mode, 0);
+        assert!(state.jitter);
+        assert_eq!(state.mode, ParseMode::Text);
     }
 
     #[test]
     fn an_unknown_letter_and_an_ordinary_byte_are_told_apart() {
         let mut state = defaults();
-        assert_eq!(state.read_control_code(b'x'), 0x21);
-        assert_eq!(state.read_control_code(0xFD), 1);
-        assert_eq!(state.read_control_code(b'x'), 0);
-        assert_eq!(state.mode, 0);
-        assert_eq!(state.read_control_code(0xFE), 1);
-        assert_eq!(state.marker, 1);
-        assert_eq!(state.read_control_code(0xFF), 1);
-        assert_eq!(state.marker, 2);
-        state.read_control_code(0xFD);
+        assert_eq!(state.read_control_code(b'x'), Consumed::Ordinary);
+        assert_eq!(state.read_control_code(ESCAPE), Consumed::ControlCode);
+        assert_eq!(state.read_control_code(b'x'), Consumed::UnknownLetter);
+        assert_eq!(state.mode, ParseMode::Text);
+        assert_eq!(state.read_control_code(MARKER_LOW), Consumed::ControlCode);
+        assert_eq!(state.marker, Marker::Low);
+        assert_eq!(state.read_control_code(MARKER_HIGH), Consumed::ControlCode);
+        assert_eq!(state.marker, Marker::High);
+        state.read_control_code(ESCAPE);
         state.read_control_code(b'j');
-        assert_eq!((state.font, state.marker), (2, 0));
+        assert_eq!((state.font, state.marker), (2, Marker::None));
     }
 
     #[test]
     fn an_entry_resets_the_string_state() {
         let mut state = defaults();
-        state.mode = 3;
+        state.mode = ParseMode::Green;
         state.icon_id = 7;
         state.icon_size = 2;
-        state.centered = 1;
+        state.centered = true;
         state.queue(0, 0, Some(b"a"));
         let entry = state.entries.clone().expect("a queue").remove(0);
         state.start_entry(&entry);
         assert_eq!(
             (state.mode, state.icon_id, state.icon_size, state.centered),
-            (0, 0, 0, 0)
+            (ParseMode::Text, 0, 0, false)
         );
         assert_eq!(state.current_color(), Rgba8::new(255, 255, 255, 255));
         assert_eq!(state.gradient_y, NO_GRADIENT);
