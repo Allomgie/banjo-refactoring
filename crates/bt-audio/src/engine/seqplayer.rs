@@ -1697,7 +1697,7 @@ impl SequencePlayer {
         // The original ignores the answer: a voice that got no physical
         // voice goes through its life without a sound.
         ctx.synth.allocate_voice(id, config);
-        let sample = Sample::parse(&ctx.banks.waves[slot.index()]);
+        let sample = Sample::parse(ctx.banks.record(slot));
         let own_envelope = settings.use_channel_envelope;
         let mut cents =
             (i32::from(sample.detune) + (i32::from(key) - i32::from(sample.key_base)) * 100) as i16;
@@ -2249,7 +2249,7 @@ impl SequencePlayer {
     /// The sample of a voice.
     fn sample_of(&self, banks: &SoundBanks, voice: usize) -> Sample {
         let slot = self.voices[voice].sample.expect(VOICE_WITHOUT_SAMPLE);
-        Sample::parse(&banks.waves[slot.index()])
+        Sample::parse(banks.record(slot))
     }
 
     /// Takes a voice out of the mapped list and puts it at the front of the
@@ -2398,7 +2398,7 @@ impl SequencePlayer {
         while high >= low {
             let middle = (low + high) / 2;
             let slot = banks.wave(&rom, frames, instrument, middle - 1, Pool::Sequences);
-            let sample = Sample::parse(&banks.waves[slot.index()]);
+            let sample = Sample::parse(banks.record(slot));
             if key >= sample.key_min
                 && key <= sample.key_max
                 && velocity >= sample.velocity_min
@@ -2548,7 +2548,7 @@ impl SequencePlayer {
             return;
         }
         let slot = banks.wave(&rom, frames, instrument, 0, Pool::Sequences);
-        let sample = Sample::parse(&banks.waves[slot.index()]);
+        let sample = Sample::parse(banks.record(slot));
         let settings = &mut self.channels[usize::from(channel)];
         settings.attack_time = sample.attack_time;
         settings.decay_time = sample.decay_time;

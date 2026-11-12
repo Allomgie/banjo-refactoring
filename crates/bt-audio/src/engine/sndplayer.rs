@@ -735,7 +735,7 @@ impl SoundPlayer {
             let Some(slot) = self.states[sound.0].definition else {
                 return;
             };
-            let definition = SoundDefinition::parse(&ctx.banks.waves[slot.index()]);
+            let definition = SoundDefinition::parse(ctx.banks.record(slot));
             let next = self.links[sound.0].next;
             let voice = self.voice(sound);
             let playing = self.states[sound.0].phase == Phase::Playing;
@@ -1101,7 +1101,7 @@ impl SoundPlayer {
         }
         banks.retain_wave(slot);
 
-        let definition = SoundDefinition::parse(&banks.waves[slot.index()]);
+        let definition = SoundDefinition::parse(banks.record(slot));
         let sustained = definition.is_sustained();
         let state = &mut self.states[sound.0];
         state.definition = Some(slot);
@@ -1241,7 +1241,7 @@ impl SoundPlayer {
             let Some(sound) = self.allocate_state(banks, slot) else {
                 break;
             };
-            let definition = SoundDefinition::parse(&banks.waves[slot.index()]);
+            let definition = SoundDefinition::parse(banks.record(slot));
             self.last_allocated = Some(sound);
             let state = &mut self.states[sound.0];
             let pan = i32::from(params.pan) + i32::from(state.pan) - 0x40;
@@ -1338,7 +1338,7 @@ impl SoundPlayer {
             let slot = self.states[sound.0]
                 .definition
                 .expect("a playing sound has a definition");
-            if SoundDefinition::parse(&banks.waves[slot.index()]).group == group {
+            if SoundDefinition::parse(banks.record(slot)).group == group {
                 self.post(SoundEventKind::GROUP_VOLUME, sound, 0, 0);
             }
             current = self.links[sound.0].next.map(SoundId);
@@ -1368,7 +1368,7 @@ mod tests {
         let mut banks = SoundBanks::new(test_limits());
         for (wave, record) in records.iter().enumerate() {
             let slot = WaveSlot::new(47 + wave).unwrap();
-            banks.waves[slot.index()] = *record;
+            banks.slots[slot.index()].record = *record;
             banks.slot_of[wave][Pool::SoundEffects.index()] = Some(slot);
         }
         banks
@@ -1530,7 +1530,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(cells.0[0], Some(sound));
-        assert_eq!(banks.refcount[47], 1);
+        assert_eq!(banks.slots[47].refcount, 1);
         assert_eq!(player.phase(sound), Phase::Starting);
 
         let mut ctx = Context {
@@ -1560,7 +1560,7 @@ mod tests {
             ]
         );
         assert_eq!(cells.0[0], None);
-        assert_eq!(banks.refcount[47], 0);
+        assert_eq!(banks.slots[47].refcount, 0);
         assert_eq!(player.active_voices, 0);
         assert_eq!(player.count_lists().free, 4);
     }

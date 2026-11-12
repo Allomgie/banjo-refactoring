@@ -77,9 +77,10 @@
 //!   wave slots, the header and entries of the instrument table behind them,
 //!   and the two pool counters at the end (`D_80132558`, which the reset
 //!   function sees as a static of its own). The port has one field for each
-//!   part. The wave slots and the table do not overlap in use: slot 79 would
-//!   lie on top of the header, and the pools never hand it out (see the
-//!   findings), so [`WAVE_SLOTS`] is 79.
+//!   part, except that the four per-slot arrays and the wave slots are one
+//!   array of [`CacheSlot`]s. The wave slots and the table do not overlap in
+//!   use: slot 79 would lie on top of the header, and the pools never hand it
+//!   out (see the findings), so [`WAVE_SLOTS`] is 79.
 //! * **Wave records are bytes.** [`WaveRecord`] keeps the 0xD8 bytes of a
 //!   record as the game's sound engine will read them (`bt_audio`); only the
 //!   fields this module uses have accessors. The one the cache changes, the
@@ -112,9 +113,11 @@
 //!   made-up limits. (Decided by the author on 2026-11-10; the port had
 //!   named constants before.)
 //! * **Empty markers.** The original marks an empty slot with an instrument
-//!   of `-1` and an unused map entry with `0xFF`. The first is kept
-//!   ([`EMPTY_INSTRUMENT`]) because the slot's wave number is left as it is;
-//!   the second is `None`.
+//!   of `-1` ([`EMPTY_INSTRUMENT`]) and an unused map entry with `0xFF`; both
+//!   are `None` here ([`CacheSlot::instrument`], [`SoundBanks::slot_of`]).
+//!   An emptied slot keeps its wave number. No instrument the cache stores
+//!   has the halfword -1: such a number is outside the instrument table, and
+//!   the lookup stops before it is stored.
 //! * **Typed indices.** A slot is a [`WaveSlot`], a pool a [`Pool`], and the
 //!   pointer to a wave record that the original hands out is a [`WaveSlot`].
 //!   The functions that took such a pointer and turned it back into a slot
@@ -172,7 +175,8 @@ pub const WAVE_INDEX_CAPACITY: usize = 940;
 pub const WAVE_SLOTS: usize = 79;
 /// Pools of the wave cache.
 pub const POOL_COUNT: usize = 2;
-/// A slot that holds no wave has this instrument number.
+/// The original's instrument number of a slot that holds no wave
+/// ([`CacheSlot::instrument_word`]).
 pub const EMPTY_INSTRUMENT: i16 = -1;
 /// Frames without a request after which [`SoundBanks::evict_idle`] drops an
 /// unreferenced wave.
@@ -267,17 +271,18 @@ impl PoolLimits {
             first: [0; POOL_COUNT],
             end: [0; POOL_COUNT],
         };
-        for pool in 0..POOL_COUNT {
-            let (f, e) = (first[pool], end[pool]);
-            if f < 0 || e < f || e as usize > WAVE_SLOTS {
-                return Err(PoolLimitsError {
-                    pool,
-                    first: f,
-                    end: e,
-                });
-            }
-            limits.first[pool] = f as usize;
-            limits.end[pool] = e as usize;
+        for (pool, (&f, &e)) in first.iter().zip(&end).enumerate() {
+            let error = PoolLimitsError {
+                pool,
+                first: f,
+                end: e,
+            };
+            let (start, stop) = match (usize::try_from(f), usize::try_from(e)) {
+                (Ok(start), Ok(stop)) if start <= stop && stop <= WAVE_SLOTS => (start, stop),
+                _ => return Err(error),
+            };
+            limits.first[pool] = start;
+            limits.end[pool] = stop;
         }
         Ok(limits)
     }
@@ -421,6 +426,53 @@ impl Instrument {
     }
 }
 
+/// One slot of the wave cache: the original's per-slot arrays (the
+/// reference counts, the frames of last use, the instruments and the waves)
+/// and the slot's wave record, as one value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CacheSlot {
+    /// The number of holders of the wave.
+    pub refcount: u8,
+    /// The frame the wave was last asked for.
+    pub last_used: i32,
+    /// The instrument of the wave the slot holds; `None` for an empty slot.
+    pub instrument: Option<i16>,
+    /// The number of the wave in its instrument. An emptied slot keeps it.
+    pub wave: i16,
+    /// The wave record.
+    pub record: WaveRecord,
+}
+
+impl CacheSlot {
+    /// A slot before start-up: zero everywhere, as the original's bss, so
+    /// it holds instrument 0, wave 0.
+    pub const ZEROED: CacheSlot = CacheSlot {
+        refcount: 0,
+        last_used: 0,
+        instrument: Some(0),
+        wave: 0,
+        record: WaveRecord([0; WAVE_RECORD_SIZE]),
+    };
+
+    /// The instrument as the original's halfword: [`EMPTY_INSTRUMENT`] for
+    /// an empty slot.
+    pub const fn instrument_word(&self) -> i16 {
+        match self.instrument {
+            Some(instrument) => instrument,
+            None => EMPTY_INSTRUMENT,
+        }
+    }
+
+    /// The instrument of the original's halfword.
+    pub const fn instrument_from_word(word: i16) -> Option<i16> {
+        if word == EMPTY_INSTRUMENT {
+            None
+        } else {
+            Some(word)
+        }
+    }
+}
+
 /// The state of the instrument table and the wave cache: the original's
 /// globals `D_80131CE0` and the block behind it, `D_8012D690`, `D_80132560`,
 /// `D_80132650`, `D_80123510` and `D_80123524`.
@@ -446,16 +498,8 @@ pub struct SoundBanks {
     /// Set when start-up has loaded the table (`D_80123510`). Nothing reads
     /// it.
     pub ready: bool,
-    /// Per slot, the number of holders of the wave.
-    pub refcount: [u8; WAVE_SLOTS],
-    /// Per slot, the frame the wave was last asked for.
-    pub last_used: [i32; WAVE_SLOTS],
-    /// Per slot, the instrument of the wave it holds, or [`EMPTY_INSTRUMENT`].
-    pub slot_instrument: [i16; WAVE_SLOTS],
-    /// Per slot, the number of the wave in its instrument.
-    pub slot_wave: [i16; WAVE_SLOTS],
-    /// The wave records of the slots.
-    pub waves: [WaveRecord; WAVE_SLOTS],
+    /// The slots of the wave cache.
+    pub slots: [CacheSlot; WAVE_SLOTS],
     /// Per pool, the number of slots in use.
     pub used_count: [i32; POOL_COUNT],
     /// Per flat wave index and pool, the slot that holds the wave
@@ -480,11 +524,7 @@ impl SoundBanks {
             first_wave: [0; INSTRUMENT_CAPACITY],
             wave_records_rom: 0,
             ready: false,
-            refcount: [0; WAVE_SLOTS],
-            last_used: [0; WAVE_SLOTS],
-            slot_instrument: [0; WAVE_SLOTS],
-            slot_wave: [0; WAVE_SLOTS],
-            waves: [WaveRecord::default(); WAVE_SLOTS],
+            slots: [CacheSlot::ZEROED; WAVE_SLOTS],
             used_count: [0; POOL_COUNT],
             slot_of: [[WaveSlot::new(0); POOL_COUNT]; WAVE_INDEX_CAPACITY],
         }
@@ -503,11 +543,11 @@ impl SoundBanks {
     /// Empties both pools and the lookup table (`func_800E94E4`).
     #[doc(alias = "func_800E94E4")]
     pub fn reset_cache(&mut self) {
-        for slot in 0..WAVE_SLOTS {
-            self.refcount[slot] = 0;
-            self.last_used[slot] = 0;
-            self.slot_instrument[slot] = EMPTY_INSTRUMENT;
-            self.slot_wave[slot] = -1;
+        for slot in &mut self.slots {
+            slot.refcount = 0;
+            slot.last_used = 0;
+            slot.instrument = None;
+            slot.wave = -1;
         }
         self.used_count = [0; POOL_COUNT];
         self.slot_of = [[None; POOL_COUNT]; WAVE_INDEX_CAPACITY];
@@ -576,6 +616,11 @@ impl SoundBanks {
         &self.instruments[index]
     }
 
+    /// The wave record in `slot`.
+    pub fn record(&self, slot: WaveSlot) -> &WaveRecord {
+        &self.slots[slot.index()].record
+    }
+
     /// Reads wave `wave` of instrument `instrument` from the ROM into `slot`
     /// and turns its sample address into a cartridge address
     /// (`func_800E8F8C`).
@@ -592,7 +637,7 @@ impl SoundBanks {
         instrument: i32,
         wave: i32,
     ) {
-        let index = i32::from(self.first_wave[instrument as usize]).wrapping_add(wave);
+        let index = self.flat_wave(instrument, wave);
         let address = self
             .wave_records_rom
             .wrapping_add((index as u32).wrapping_mul(WAVE_RECORD_SIZE as u32));
@@ -600,27 +645,33 @@ impl SoundBanks {
         rom.read(address, &mut bytes);
         let mut record = WaveRecord(bytes);
         record.set_sample_address(record.sample_address().wrapping_add(SAMPLE_DATA_ROM));
-        self.waves[slot.index()] = record;
+        self.slots[slot.index()].record = record;
     }
 
     /// Counts one more holder of the wave in `slot` (`func_800E9070`).
     #[doc(alias = "func_800E9070")]
     pub fn retain_wave(&mut self, slot: WaveSlot) {
-        let count = &mut self.refcount[slot.index()];
+        let count = &mut self.slots[slot.index()].refcount;
         *count = count.wrapping_add(1);
     }
 
     /// Counts one holder less of the wave in `slot` (`func_800E90A4`).
     #[doc(alias = "func_800E90A4")]
     pub fn release_wave(&mut self, slot: WaveSlot) {
-        let count = &mut self.refcount[slot.index()];
+        let count = &mut self.slots[slot.index()].refcount;
         *count = count.wrapping_sub(1);
     }
 
     /// The flat index of a wave: its instrument's first wave index plus its
-    /// number in the instrument.
+    /// number in the instrument. A negative instrument panics as one past
+    /// the table.
+    fn flat_wave(&self, instrument: i32, wave: i32) -> i32 {
+        i32::from(self.first_wave[instrument as usize]).wrapping_add(wave)
+    }
+
+    /// [`SoundBanks::flat_wave`] as an index of the lookup table.
     fn flat_index(&self, instrument: i32, wave: i32) -> usize {
-        let index = i32::from(self.first_wave[instrument as usize]).wrapping_add(wave);
+        let index = self.flat_wave(instrument, wave);
         usize::try_from(index)
             .ok()
             .filter(|index| *index < WAVE_INDEX_CAPACITY)
@@ -663,7 +714,7 @@ impl SoundBanks {
         let key = self.flat_index(instrument, wave);
         let now = frames.frames();
         if let Some(slot) = self.slot_of[key][pool.index()] {
-            self.last_used[slot.index()] = now;
+            self.slots[slot.index()].last_used = now;
             return slot;
         }
         let range = self.limits.slots(pool);
@@ -672,19 +723,20 @@ impl SoundBanks {
             self.evict_older_than(0, pool, frames);
             if self.used_count[pool.index()] >= capacity {
                 let first = WaveSlot::new(range.start).expect("a pool starts inside the cache");
-                self.last_used[first.index()] = now;
+                self.slots[first.index()].last_used = now;
                 return first;
             }
         }
         let free = range
             .clone()
-            .find(|slot| self.slot_instrument[*slot] == EMPTY_INSTRUMENT);
+            .find(|slot| self.slots[*slot].instrument.is_none());
         let slot =
             WaveSlot::new(free.unwrap_or(range.end)).unwrap_or_else(|| panic!("{NO_FREE_SLOT}"));
         self.load_wave_record(rom, slot, instrument, wave);
-        self.slot_instrument[slot.index()] = instrument as i16;
-        self.slot_wave[slot.index()] = wave as i16;
-        self.last_used[slot.index()] = now;
+        let entry = &mut self.slots[slot.index()];
+        entry.instrument = Some(instrument as i16);
+        entry.wave = wave as i16;
+        entry.last_used = now;
         self.used_count[pool.index()] = self.used_count[pool.index()].wrapping_add(1);
         self.slot_of[key][pool.index()] = Some(slot);
         slot
@@ -699,19 +751,25 @@ impl SoundBanks {
     pub fn evict_older_than(&mut self, min_age: u32, pool: Pool, frames: &FrameCounter) {
         let now = frames.frames();
         for slot in self.limits.slots(pool) {
-            let instrument = self.slot_instrument[slot];
-            if instrument == EMPTY_INSTRUMENT {
+            let CacheSlot {
+                refcount,
+                last_used,
+                instrument,
+                wave,
+                ..
+            } = self.slots[slot];
+            let Some(instrument) = instrument else {
+                continue;
+            };
+            if refcount != 0 {
                 continue;
             }
-            if self.refcount[slot] != 0 {
+            if min_age >= now.wrapping_sub(last_used) as u32 {
                 continue;
             }
-            if min_age >= now.wrapping_sub(self.last_used[slot]) as u32 {
-                continue;
-            }
-            let key = self.flat_index(i32::from(instrument), i32::from(self.slot_wave[slot]));
+            let key = self.flat_index(i32::from(instrument), i32::from(wave));
             self.slot_of[key][pool.index()] = None;
-            self.slot_instrument[slot] = EMPTY_INSTRUMENT;
+            self.slots[slot].instrument = None;
             self.used_count[pool.index()] = self.used_count[pool.index()].wrapping_sub(1);
         }
     }
@@ -771,7 +829,7 @@ mod tests {
         // Entries end at 8 + 4 * 18 = 80, rounded up to 4 after adding 3.
         assert_eq!(banks.wave_records_rom, INSTRUMENT_TABLE_ROM + 80);
         assert!(banks.slot_of.iter().all(|pair| *pair == [None, None]));
-        assert!(banks.slot_instrument.iter().all(|i| *i == EMPTY_INSTRUMENT));
+        assert!(banks.slots.iter().all(|slot| slot.instrument.is_none()));
     }
 
     #[test]
@@ -783,15 +841,15 @@ mod tests {
         let frames = FrameCounter::from_frames(7);
         let first = banks.wave(&rom, &frames, 2, 1, Pool::Sequences);
         assert_eq!(first, WaveSlot::new(0).unwrap());
-        assert_eq!(banks.waves[0].as_bytes()[0], 4);
-        assert_eq!(banks.waves[0].sample_address(), 4 + SAMPLE_DATA_ROM);
+        assert_eq!(banks.record(first).as_bytes()[0], 4);
+        assert_eq!(banks.record(first).sample_address(), 4 + SAMPLE_DATA_ROM);
         assert_eq!(banks.used_count, [0, 1]);
-        assert_eq!(banks.last_used[0], 7);
+        assert_eq!(banks.slots[0].last_used, 7);
         // A second request hits and only refreshes the frame.
         let again = banks.wave(&rom, &FrameCounter::from_frames(9), 2, 1, Pool::Sequences);
         assert_eq!(again, first);
         assert_eq!(banks.used_count, [0, 1]);
-        assert_eq!(banks.last_used[0], 9);
+        assert_eq!(banks.slots[0].last_used, 9);
         // The other pool has its own copy, in its own slots.
         let effect = banks.wave(&rom, &frames, 2, 1, Pool::SoundEffects);
         assert_eq!(effect, WaveSlot::new(50).unwrap());
@@ -813,7 +871,7 @@ mod tests {
         assert_eq!(banks.used_count[1], 3);
         banks.evict_idle(Pool::Sequences, &FrameCounter::from_frames(201));
         assert_eq!(banks.used_count[1], 2);
-        assert_eq!(banks.slot_instrument[idle.index()], EMPTY_INSTRUMENT);
+        assert_eq!(banks.slots[idle.index()].instrument, None);
         assert_eq!(banks.slot_of[1][1], None);
         assert_eq!(banks.slot_of[0][1], Some(held));
         assert_eq!(banks.slot_of[2][1], Some(fresh));
@@ -846,8 +904,8 @@ mod tests {
             Pool::SoundEffects,
         );
         assert_eq!(other, WaveSlot::new(50).unwrap());
-        assert_eq!(banks.slot_wave[50], 0, "the first slot still holds wave 0");
-        assert_eq!(banks.last_used[50], 5);
+        assert_eq!(banks.slots[50].wave, 0, "the first slot still holds wave 0");
+        assert_eq!(banks.slots[50].last_used, 5);
         assert_eq!(banks.used_count[0], 29);
     }
 
@@ -856,9 +914,9 @@ mod tests {
         let mut banks = SoundBanks::new(limits());
         let slot = WaveSlot::new(3).unwrap();
         banks.release_wave(slot);
-        assert_eq!(banks.refcount[3], 255);
+        assert_eq!(banks.slots[3].refcount, 255);
         banks.retain_wave(slot);
-        assert_eq!(banks.refcount[3], 0);
+        assert_eq!(banks.slots[3].refcount, 0);
     }
 
     #[test]

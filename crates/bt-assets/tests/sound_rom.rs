@@ -78,7 +78,7 @@ fn the_instrument_table_fits_the_capacities_and_every_wave_can_be_cached() {
                     break 'instruments;
                 }
                 let slot = banks.wave(&image, &frames, instrument, wave, pool);
-                let address = banks.waves[slot.index()].sample_address();
+                let address = banks.record(slot).sample_address();
                 assert!(
                     address >= SAMPLE_DATA_ROM,
                     "instrument {instrument} wave {wave}"

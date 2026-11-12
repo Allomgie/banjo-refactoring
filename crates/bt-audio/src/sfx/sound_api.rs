@@ -166,5 +166,5 @@ pub fn wave_is_sustained(
     wave: i32,
 ) -> bool {
     let slot = banks.wave(rom, frames, instrument, wave, Pool::SoundEffects);
-    SoundDefinition::parse(&banks.waves[slot.index()]).is_sustained()
+    SoundDefinition::parse(banks.record(slot)).is_sustained()
 }

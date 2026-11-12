@@ -48,7 +48,9 @@ pub fn float_trap(detail: std::fmt::Arguments<'_>) -> ! {
 /// If `value` is NaN, infinite, subnormal or outside the `i32` range. The
 /// console stops the game in that case (see the module documentation); a
 /// panic is the equivalent. Callers whose inputs cannot get there say so
-/// where they call it.
+/// where they call it. The panic names the caller's line.
+#[track_caller]
+#[must_use]
 pub fn truncate_to_i32(value: f32) -> i32 {
     if !converts_to_i32(value) {
         float_trap(format_args!(
@@ -76,7 +78,9 @@ pub fn converts_to_i32(value: f32) -> bool {
 ///
 /// Where [`truncate_to_i32`] panics: from 2^31 on, below -2^31, and for
 /// NaN, infinity and subnormal values. The console stops the game there
-/// (see the module documentation).
+/// (see the module documentation). The panic names the caller's line.
+#[track_caller]
+#[must_use]
 pub fn truncate_to_u32(value: f32) -> u32 {
     let truncated = truncate_to_i32(value);
     if truncated < 0 {
@@ -103,25 +107,25 @@ mod tests {
     #[test]
     #[should_panic(expected = "out of range")]
     fn traps_at_two_to_the_31() {
-        truncate_to_i32(I32_LIMIT);
+        let _ = truncate_to_i32(I32_LIMIT);
     }
 
     #[test]
     #[should_panic(expected = "out of range")]
     fn traps_on_nan() {
-        truncate_to_i32(f32::NAN);
+        let _ = truncate_to_i32(f32::NAN);
     }
 
     #[test]
     #[should_panic(expected = "out of range")]
     fn traps_on_infinity() {
-        truncate_to_i32(f32::NEG_INFINITY);
+        let _ = truncate_to_i32(f32::NEG_INFINITY);
     }
 
     #[test]
     #[should_panic(expected = "out of range")]
     fn traps_on_subnormal() {
-        truncate_to_i32(f32::from_bits(1));
+        let _ = truncate_to_i32(f32::from_bits(1));
     }
 
     #[test]
@@ -146,12 +150,12 @@ mod tests {
     #[test]
     #[should_panic(expected = "out of range")]
     fn unsigned_traps_at_two_to_the_31() {
-        truncate_to_u32(I32_LIMIT);
+        let _ = truncate_to_u32(I32_LIMIT);
     }
 
     #[test]
     #[should_panic(expected = "out of range")]
     fn unsigned_traps_on_nan() {
-        truncate_to_u32(f32::NAN);
+        let _ = truncate_to_u32(f32::NAN);
     }
 }

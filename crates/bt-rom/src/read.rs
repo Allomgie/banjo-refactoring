@@ -197,7 +197,9 @@ impl AsyncRomReads {
         AsyncRomReads::default()
     }
 
-    /// A counter with `pending` reads started (the state of a test).
+    /// A counter with `pending` reads started: a state taken from elsewhere,
+    /// as the oracle test takes it from the original's word. The game starts
+    /// from [`AsyncRomReads::new`].
     pub fn with_pending(pending: u32) -> AsyncRomReads {
         AsyncRomReads { pending }
     }
