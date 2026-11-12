@@ -277,7 +277,7 @@ borrow of a local; the adapter logs it as `StubArg::local`. Its contents
 alone would not tell a temporary from a pointer to an object of the case
 (a callee may keep the pointer, or write through it), and the token alone
 would not compare what the callee reads; so both are logged.
-`harness::describe_in` names the first stub call that differs, each of its
+`harness::describe_with` names the first stub call that differs, each of its
 arguments that differ by index and type, a pointee's value by its field or
 element, and both values. First used by the sound player (the ten arguments
 of the voice start and the voice config, `bt_audio::engine::sndplayer`).
@@ -351,7 +351,7 @@ With `nullable` the output is NULL in about a quarter of the cases: the
 callee finds nothing, the candidate gets `None`, and a NULL test the
 port lacks (or has too many of) is a mismatch. `harness::describe` names
 an object a stub hands out by the stub and its first call, and
-`describe_in` the field of the layout (or the element of the array) that
+`describe_with` the field of the layout (or the element of the array) that
 holds the first differing byte, with both values, for every object of a
 layout. The fuzz codec has no bytes for these objects: there the
 pointers are NULL. First used by `runner/tests/i17_stub_objects.rs`.
