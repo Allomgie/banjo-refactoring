@@ -34,9 +34,10 @@
 //! The vertices are a slice of [`N64Vertex`] (the map model's vertex list,
 //! `VertexList::vertices_mut`; the original's `func_800B2190(model)` is the
 //! address of the first vertex). The light list is a [`LightList`]; its
-//! search with a predicate takes the predicate as an argument, and the
-//! predicate for index 0 of the build's table (`D_8011A9C0`) is
-//! `func_800C8594` ([`PointLight::masked_flags`]).
+//! search with a predicate takes the predicate as a closure. The original
+//! passes index 0 of the build's table (`D_8011A9C0`), `func_800C8594`
+//! ([`PointLight::masked_flags`](super::light_list::PointLight::masked_flags)),
+//! with the mask 4; the closure tests [`LightFlags::STATIC`].
 //!
 //! # Equivalence decisions
 //!
@@ -68,16 +69,10 @@
 //!
 //! See `reports/porting/bt_render/lighting.md`, part 4.
 
-use super::light_list::{LightId, LightList, PointLight};
+use super::light_list::{LightFlags, LightList};
 use super::light_section::LightSection;
 use bt_assets::model::N64Vertex;
-use bt_core::math::color::IntRgb;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::vec3::Vec3;
-
-/// The flag bit that marks a static point light (the argument of
-/// `func_800C8760(0, 4)`).
-pub const STATIC_LIGHT_FLAG: i32 = 4;
 
 /// The factor that turns a normal byte into a component (about 1/127).
 const NORMAL_SCALE: f32 = 0.007_874_015;
@@ -119,7 +114,6 @@ pub fn bake_static_lights(
     normals: &mut impl FnMut(i32) -> [i8; 3],
     lights: &LightList,
 ) {
-    let is_static = |light: &PointLight, mask: i32| light.masked_flags(mask as u32) != 0;
     for index in section.vertex_indices() {
         let normal = normals(i32::from(index));
         let vertex = &mut vertices[vertex_slot(index)];
@@ -131,12 +125,10 @@ pub fn bake_static_lights(
         let nx = f32::from(normal[0]) * NORMAL_SCALE;
         let ny = f32::from(normal[1]) * NORMAL_SCALE;
         let nz = f32::from(normal[2]) * NORMAL_SCALE;
-        let mut light = lights.find_first(is_static, STATIC_LIGHT_FLAG);
-        while light != 0 {
+        // `func_800C8760(0, 4)`: the static lights.
+        for id in lights.matching(|light| light.flags.intersects(LightFlags::STATIC)) {
             'light: {
-                let id = LightId(light);
-                let mut light_pos = Vec3::ZERO;
-                lights.position(id, &mut light_pos);
+                let light_pos = lights.position(id);
                 let mut to_light = [
                     light_pos.x - f32::from(vertex.position[0]),
                     light_pos.y - f32::from(vertex.position[1]),
@@ -146,13 +138,11 @@ pub fn bake_static_lights(
                     + to_light[1] * to_light[1]
                     + to_light[2] * to_light[2])
                     .sqrt();
-                let mut radii = [0.0f32; 3];
-                lights.radii_and_inverse_range(id, &mut radii);
+                let (radii, inverse_range) = lights.radii_and_inverse_range(id);
                 if radii[1] < dist {
                     break 'light;
                 }
-                let mut rgb = IntRgb::default();
-                lights.color_or_black(id, &mut rgb);
+                let rgb = lights.color_or_black(id);
                 let mut color = [rgb.r, rgb.g, rgb.b];
                 if dist != 0.0 {
                     let scale = 1.0 / dist;
@@ -175,13 +165,12 @@ pub fn bake_static_lights(
                         *total = total.wrapping_add(add);
                     }
                 } else {
-                    let scale = 1.0 - ((dist - radii[0]) * radii[2]);
+                    let scale = 1.0 - ((dist - radii[0]) * inverse_range);
                     for (total, add) in sum.iter_mut().zip(color) {
                         *total = truncate_to_i32(*total as f32 + scale * add as f32);
                     }
                 }
             }
-            light = lights.find_next(light, is_static, STATIC_LIGHT_FLAG);
         }
         for (channel, total) in vertex.color.iter_mut().zip(sum) {
             *channel = if total >= 0x100 { 0xFF } else { total as u8 };
@@ -192,6 +181,7 @@ pub fn bake_static_lights(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bt_core::math::vec3::Vec3;
 
     fn section_bytes(indices: &[i16]) -> Vec<u8> {
         let mut bytes = vec![0u8; 0x18];
@@ -232,7 +222,7 @@ mod tests {
 
     #[test]
     fn a_static_light_adds_its_colour_with_the_falloff() {
-        use super::super::light_list::PointLight;
+        use super::super::light_list::{Change, PointLight};
         use bt_core::math::color::Rgb8;
         use bt_core::math::vec3::ShortVec3;
         let bytes = section_bytes(&[0]);
@@ -248,12 +238,12 @@ mod tests {
                 b: 0,
             },
             inverse_range: 1.0 / 15.0,
-            claimed: 1,
-            flags: 4,
-            changed: 0,
+            claimed: true,
+            flags: LightFlags::STATIC,
+            changed: Change::Unchanged,
             lit: 1,
-            switched_off: 0,
-            moved: 0,
+            switched_off: false,
+            moved: false,
         };
         let lights = LightList::from_parts(
             vec![light],

@@ -81,7 +81,7 @@ use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::{IntVec3, Vec3};
 
-use super::light_list::{LightId, LightList, PointLight};
+use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
 use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
 use crate::model::settings::apply_inverse_of_draw_transform;
@@ -244,10 +244,8 @@ impl PointLights {
         radius: f32,
         scale: f32,
     ) -> Option<usize> {
-        let mut light_position = Vec3::default();
-        lights.position(id, &mut light_position);
-        let mut radii = [0.0f32; 2];
-        lights.radii(id, &mut radii);
+        let light_position = lights.position(id);
+        let mut radii = lights.radii(id);
         let delta = Vec3 {
             x: light_position.x - center.x,
             y: light_position.y - center.y,
@@ -272,8 +270,7 @@ impl PointLights {
         entry.inner = truncate_to_i32(radii[0] * 256.0);
         entry.radius_squared = truncate_to_i32(radii[1] * radii[1]);
         entry.falloff = truncate_to_i32(16384.0 / (radii[1] - radii[0]));
-        let mut color = bt_core::math::color::IntRgb::default();
-        lights.color_or_black(id, &mut color);
+        let color = lights.color_or_black(id);
         entry.color = [color.r, color.g, color.b];
         Some(slot)
     }
@@ -309,11 +306,8 @@ impl PointLights {
                 .expect("the pinned light has room (the original writes through NULL)");
             self.entries[slot].distance = -1.0;
         }
-        let predicate = |light: &PointLight, mask: i32| light.masked_flags(mask as u32) != 0;
-        let mut id = lights.find_first(predicate, 1);
-        while id != 0 {
-            self.add_light(lights, LightId(id), stack, &center, radius, scale);
-            id = lights.find_next(id, predicate, 1);
+        for id in lights.matching(|light| light.flags.intersects(LightFlags::OBJECT)) {
+            self.add_light(lights, id, stack, &center, radius, scale);
         }
         self.count = self.cursor as u8;
         stack.pop();
@@ -404,7 +398,7 @@ impl PointLights {
         self.bone_transformed = target.is_bone_transformed();
         self.cursor = 0;
         self.gather(lights, stack, target, limit, pinned);
-        lights.copy_map_ambient_color(&mut self.ambient);
+        self.ambient = lights.map_ambient_color();
         self.shade(vertices, colors);
     }
 }

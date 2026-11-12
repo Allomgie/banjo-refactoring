@@ -98,12 +98,11 @@
 //!
 //! See `reports/porting/bt_render/lighting.md`, part 4.
 
-use super::light_list::{LightId, LightList, PointLight};
+use super::light_list::{Change, LightFlags, LightId, LightList, PointLight};
 use super::light_section::LightSection;
 use bt_assets::model::N64Vertex;
-use bt_core::math::color::IntRgb;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::vec3::{ShortVec3, Vec3};
+use bt_core::math::vec3::ShortVec3;
 
 /// The number of light slots in a cell.
 pub const LIGHT_SLOTS: usize = 15;
@@ -113,10 +112,6 @@ pub const CELL_LIST_CAPACITY: usize = 150;
 
 /// How far a cell's box is padded, in world units.
 const CELL_PADDING: i32 = 20;
-
-/// The flag mask the lights are searched with in the per-frame update
-/// (`func_800C8760(2, 2)`).
-pub const UPDATED_LIGHT_FLAG: i32 = 2;
 
 /// The `dirty` value of a cell without vertices.
 const EMPTY_CELL: i8 = -1;
@@ -309,8 +304,7 @@ pub struct PointLightGrid {
 /// ([`truncate_to_i32`]).
 #[doc(alias = "func_80800544_rtlight")]
 pub fn fixed_light_position(lights: &LightList, light: LightId, out: &mut [i32; 3]) {
-    let mut position = Vec3::ZERO;
-    lights.position(light, &mut position);
+    let position = lights.position(light);
     out[0] = truncate_to_i32(position.x);
     out[1] = truncate_to_i32(position.y);
     out[2] = truncate_to_i32(position.z);
@@ -328,11 +322,10 @@ pub fn fixed_light_position(lights: &LightList, light: LightId, out: &mut [i32; 
 /// ([`truncate_to_i32`]).
 #[doc(alias = "func_808005AC_rtlight")]
 pub fn fixed_light_radii(lights: &LightList, light: LightId, out: &mut [i32; 3]) {
-    let mut radii = [0.0f32; 3];
-    lights.radii_and_inverse_range(light, &mut radii);
+    let (radii, inverse_range) = lights.radii_and_inverse_range(light);
     out[0] = truncate_to_i32(radii[0] * RADIUS_SCALE);
     out[1] = truncate_to_i32(radii[1] * radii[1]);
-    out[2] = truncate_to_i32(radii[2] * INVERSE_RANGE_SCALE);
+    out[2] = truncate_to_i32(inverse_range * INVERSE_RANGE_SCALE);
 }
 
 impl PointLightGrid {
@@ -488,23 +481,22 @@ impl PointLightGrid {
         scratch: &mut CellScratch,
         is_visible: &mut impl FnMut(usize, &ShortVec3, &ShortVec3) -> bool,
     ) {
-        let is_updated = |light: &PointLight, mask: i32| light.changed_flags_match(mask) != 0;
-        let mut light = lights.find_first(is_updated, UPDATED_LIGHT_FLAG);
-        while light != 0 {
+        // `func_800C8760(2, 2)`: the map lights that changed this frame.
+        let is_updated = |light: &PointLight| {
+            light.changed != Change::Unchanged && light.flags.intersects(LightFlags::MAP)
+        };
+        for id in lights.matching(is_updated) {
             for cell in &mut self.cells {
                 if cell.dirty < 0 {
                     continue;
                 }
-                if let Some(slot) = cell.slots.iter().position(|&s| i32::from(s) == light) {
+                if let Some(slot) = cell.slots.iter().position(|&s| i32::from(s) == id.0) {
                     cell.slots[slot] = 0;
                     cell.dirty = flag as i8;
                 }
             }
-            let id = LightId(light);
-            let mut position = Vec3::ZERO;
-            lights.position(id, &mut position);
-            let mut radii = [0.0f32; 2];
-            lights.radii(id, &mut radii);
+            let position = lights.position(id);
+            let radii = lights.radii(id);
             self.collect_overlapping_cells(
                 &[position.x, position.y, position.z],
                 radii[1],
@@ -514,11 +506,10 @@ impl PointLightGrid {
                 let index = scratch.entry(entry).expect("a live entry");
                 let cell = &mut self.cells[index];
                 if let Some(slot) = cell.slots.iter().position(|&s| s == 0) {
-                    cell.slots[slot] = light as u8;
+                    cell.slots[slot] = id.0 as u8;
                     cell.dirty = flag as i8;
                 }
             }
-            light = lights.find_next(light, is_updated, UPDATED_LIGHT_FLAG);
         }
         for cell_index in 0..self.cells.len() {
             let cell = self.cells[cell_index];
@@ -561,8 +552,7 @@ impl PointLightGrid {
                         fixed_light_position(lights, id, &mut light_pos);
                         let mut radius = [0; 3];
                         fixed_light_radii(lights, id, &mut radius);
-                        let mut rgb = IntRgb::default();
-                        lights.color_or_black(id, &mut rgb);
+                        let rgb = lights.color_or_black(id);
                         let light_col = [rgb.r, rgb.g, rgb.b];
                         for record in records.iter_mut() {
                             let vertex = &vertices[vertex_slot(record.vertex_index)];
@@ -624,6 +614,7 @@ fn add_light(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bt_core::math::vec3::Vec3;
 
     #[test]
     fn coordinates_split_the_index() {
@@ -725,12 +716,12 @@ mod tests {
                 b: 255,
             },
             inverse_range: 0.1,
-            claimed: 1,
-            flags: 2,
-            changed: 1,
+            claimed: true,
+            flags: LightFlags::MAP,
+            changed: Change::Changed,
             lit: 1,
-            switched_off: 0,
-            moved: 0,
+            switched_off: false,
+            moved: false,
         };
         let lights = LightList::from_parts(
             vec![light],

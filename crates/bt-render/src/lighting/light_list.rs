@@ -24,9 +24,12 @@
 //!
 //! [`LightList`] owns the lights (a `Vec<PointLight>`, which is the vector
 //! of the original; it grows as the original's `vector_push_back` does) and
-//! the four words. A light id is a [`LightId`]. The default values that
-//! `func_800C8A98` and `func_800C8B84` give a light are initialised data of
-//! the build (`D_8011A9CC` to `D_8011AA00`): ROM content, passed in as
+//! the four words. A light id is a [`LightId`]; the flags byte is a
+//! [`LightFlags`], the change byte a [`Change`], and the bytes that only hold
+//! 0 or 1 are bools. The getters return their values where the original
+//! writes through out-pointers. The default values that `func_800C8A98` and
+//! `func_800C8B84` give a light are initialised data of the build
+//! (`D_8011A9CC` to `D_8011AA00`): ROM content, passed in as
 //! [`LightDefaults`].
 //!
 //! # Equivalence decisions
@@ -36,6 +39,8 @@
 //! - **Bytes the port does not model.** The bytes 0xD to 0xF and 0x1A to 0x1B
 //!   of a light are not read or written by any function of this unit and are
 //!   not fields.
+//! - **Bools.** `claimed`, `switched_off` and `moved` are bytes the original
+//!   only sets to 0 or 1; the port keeps them as bools.
 //! - **A new light from `vector_push_back`** is uninitialised memory in the
 //!   original (the slot is not cleared); `func_800C8A98` compares the
 //!   default position, radii and colour against it. The port starts a pushed
@@ -45,7 +50,7 @@
 //!   comparison cannot be seen otherwise); the oracle test zeroes the room.
 //! - **Missing returns.** `func_800C8560` has no `return` on the path where
 //!   the light is not changed and leaves its local (0) in `$v0`: the port
-//!   returns 0. `func_800C8960`, `func_800C8900`, `func_800C8800`,
+//!   returns false. `func_800C8960`, `func_800C8900`, `func_800C8800`,
 //!   `func_800C8C90`, `func_800C8F08` and the setters return nothing in the
 //!   port (their value is a leftover; no caller reads it \[A\]).
 //! - **`vector_defrag`** (`func_800C9074`) only exists for the N64 heap and
@@ -57,24 +62,105 @@
 //!   `func_800C878C` search the list with a predicate chosen from a table of
 //!   function pointers in the build's data (`D_8011A9C0`); the runner cannot
 //!   take function pointers from case globals. They are ported
-//!   ([`LightList::find_first`], [`LightList::find_next`]) and unit-tested but
-//!   not yet compared with the original.
+//!   ([`LightList::find_first`], [`LightList::find_next`]; the callers walk
+//!   [`LightList::matching`]) and unit-tested but not yet compared with the
+//!   original. The three predicates of the table are
+//!   [`PointLight::changed_flags_match`], [`PointLight::is_claimed`] and
+//!   [`PointLight::masked_flags`].
 
-use bt_core::math::color::{IntRgb, Rgb8, rgb8_to_int_rgb, set_int_rgb};
+use std::ops::BitOr;
+
+use bt_core::math::color::{IntRgb, Rgb8};
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::vec3::{
-    IntVec3, ShortVec3, Vec3, copy, copy_int, float_to_short, normalize, short_to_float,
-};
+use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3, float_to_short, normalize, short_to_float};
 
 /// The id of a point light: its index in the list plus one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LightId(pub i32);
 
 impl LightId {
+    /// The id of the light at `index`.
+    fn from_index(index: usize) -> LightId {
+        LightId(index as i32 + 1)
+    }
+
     /// The index of the light in the list. An id below 1 gives an index
     /// that is out of range (the original reads before the vector).
     fn index(self) -> usize {
         (self.0 as usize).wrapping_sub(1)
+    }
+}
+
+/// The flags byte of a light (offset 0x15): which lightings use the light;
+/// 0 marks a free slot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LightFlags(pub u8);
+
+impl LightFlags {
+    /// A free slot.
+    pub const FREE: LightFlags = LightFlags(0);
+    /// The light lights objects: the light sets
+    /// ([`LightSet::gather`](super::light_set::LightSet::gather)) and the
+    /// point lights of models
+    /// ([`PointLights::gather`](super::point_lights::PointLights::gather)).
+    pub const OBJECT: LightFlags = LightFlags(1);
+    /// The light lights the map at run time: the vertex grid of
+    /// [`map_point_lights`](super::map_point_lights) and the glow mode
+    /// ([`glow`](super::glow)).
+    pub const MAP: LightFlags = LightFlags(2);
+    /// The light is baked into the map's vertex colours
+    /// ([`vertex_prelight`](super::vertex_prelight)).
+    pub const STATIC: LightFlags = LightFlags(4);
+    /// The flags of a light from [`LightList::allocate`]: `OBJECT | MAP`
+    /// and the bit 0x8, which no ported function reads.
+    pub const NEW: LightFlags = LightFlags(0x0B);
+    /// The flags the map set-up gives a light it claims
+    /// ([`new_light`](super::map_lights::new_light)): `OBJECT | STATIC` and
+    /// the bit 0x8.
+    pub const NEW_CLAIMED: LightFlags = LightFlags(0x0D);
+
+    /// Whether the slot is free (no flag is set).
+    pub fn is_free(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether any flag of `other` is set.
+    pub fn intersects(self, other: LightFlags) -> bool {
+        self.0 & other.0 != 0
+    }
+}
+
+impl BitOr for LightFlags {
+    type Output = LightFlags;
+
+    fn bitor(self, other: LightFlags) -> LightFlags {
+        LightFlags(self.0 | other.0)
+    }
+}
+
+/// The change byte of a light (offset 0x16).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Change {
+    /// Nothing changed this frame.
+    #[default]
+    Unchanged = 0,
+    /// A setter changed the light this frame.
+    Changed = 1,
+    /// The light is released at the end of the frame
+    /// ([`LightList::reset_to_defaults`]).
+    Released = 2,
+}
+
+impl Change {
+    /// The change of a byte; `None` for a byte the original never stores.
+    pub fn from_byte(byte: u8) -> Option<Change> {
+        match byte {
+            0 => Some(Change::Unchanged),
+            1 => Some(Change::Changed),
+            2 => Some(Change::Released),
+            _ => None,
+        }
     }
 }
 
@@ -92,38 +178,34 @@ pub struct PointLight {
     pub color: Rgb8,
     /// `1 / (outer_radius - inner_radius)` (0x10).
     pub inverse_range: f32,
-    /// Set to 1 by the map set-up once the light is claimed; lights that were
+    /// Set by the map set-up once the light is claimed; lights that were
     /// not claimed are released again (0x14).
-    pub claimed: u8,
-    /// Flags of the light; 0 marks a free slot (0x15).
-    pub flags: u8,
-    /// 0: unchanged, 1: changed, 2: to be released at the end of the frame
-    /// (0x16).
-    pub changed: u8,
-    /// Whether the light is switched on (0x17).
+    pub claimed: bool,
+    /// Flags of the light; [`LightFlags::FREE`] marks a free slot (0x15).
+    pub flags: LightFlags,
+    /// What changed this frame (0x16).
+    pub changed: Change,
+    /// Whether the light is switched on (0x17). A byte: the setter stores
+    /// its argument's low byte, and the lightings test it against 0.
     pub lit: u8,
     /// Set when the light was switched to 0 (0x18); cleared at the end of
     /// the frame.
-    pub switched_off: u8,
+    pub switched_off: bool,
     /// Set when the position or radii changed this frame (0x19).
-    pub moved: u8,
+    pub moved: bool,
 }
 
 impl PointLight {
-    /// The flags masked, but only for a light marked as changed; otherwise 0
-    /// (see the module doc on the missing return).
+    /// Whether the light is marked as changed and has a flag of `mask` (the
+    /// mask is compared as a word).
     #[doc(alias = "func_800C8560")]
-    pub fn changed_flags_match(&self, mask: i32) -> i32 {
-        if self.changed != 0 {
-            i32::from((i32::from(self.flags) & mask) != 0)
-        } else {
-            0
-        }
+    pub fn changed_flags_match(&self, mask: i32) -> bool {
+        self.changed != Change::Unchanged && (i32::from(self.flags.0) & mask) != 0
     }
 
-    /// The `claimed` byte.
+    /// Whether the light is claimed.
     #[doc(alias = "func_800C8588")]
-    pub fn claimed_byte(&self) -> u8 {
+    pub fn is_claimed(&self) -> bool {
         self.claimed
     }
 
@@ -131,7 +213,7 @@ impl PointLight {
     /// flags as an unsigned word).
     #[doc(alias = "func_800C8594")]
     pub fn masked_flags(&self, mask: u32) -> i32 {
-        (u32::from(self.flags) & mask) as i32
+        (u32::from(self.flags.0) & mask) as i32
     }
 }
 
@@ -152,18 +234,25 @@ pub struct LightDefaults {
     pub reset_color: [u32; 3],
 }
 
+/// The map's directional light: its colour and its direction.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct DirectionalLight {
+    /// `D_8012AB1C`: the colour.
+    pub color: IntVec3,
+    /// `D_8012AB28`: the direction (unit length once set).
+    pub direction: Vec3,
+}
+
 /// The light list and the global light state.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LightList {
     lights: Vec<PointLight>,
     /// `D_8012AB04`: the map's ambient colour (set from the map set-up).
-    pub map_ambient_color: IntVec3,
+    map_ambient_color: IntVec3,
     /// `D_8012AB10`: the map's second colour (set from the map set-up).
-    pub map_secondary_color: IntVec3,
-    /// `D_8012AB1C`: colour of the directional light.
-    pub direction_color: IntVec3,
-    /// `D_8012AB28`: direction of the directional light (unit length once set).
-    pub direction: Vec3,
+    map_secondary_color: IntVec3,
+    /// `D_8012AB1C` and `D_8012AB28`.
+    directional: DirectionalLight,
 }
 
 impl LightList {
@@ -185,8 +274,10 @@ impl LightList {
             lights,
             map_ambient_color,
             map_secondary_color,
-            direction_color,
-            direction,
+            directional: DirectionalLight {
+                color: direction_color,
+                direction,
+            },
         }
     }
 
@@ -212,141 +303,144 @@ impl LightList {
         &self.lights[id.index()]
     }
 
-    fn light_mut(&mut self, id: LightId) -> &mut PointLight {
+    /// The light of an id, mutable.
+    pub fn light_mut(&mut self, id: LightId) -> &mut PointLight {
         &mut self.lights[id.index()]
     }
 
-    /// The id of the first light that is in use, accepted by `predicate`, and
-    /// lit or switched off this frame; 0 for none.
-    #[doc(alias = "func_800C85A0")]
-    #[doc(alias = "func_800C8760")]
-    pub fn find_first(&self, predicate: impl Fn(&PointLight, i32) -> bool, arg: i32) -> i32 {
-        for (index, light) in self.lights.iter().enumerate() {
-            if light.flags != 0
-                && predicate(light, arg)
-                && (light.lit != 0 || light.switched_off != 0)
-            {
-                return index as i32 + 1;
-            }
-        }
-        0
+    /// The first light at or after the slot `first` that is in use, accepted
+    /// by `accept`, and lit or switched off this frame.
+    fn search_from(&self, first: usize, accept: impl Fn(&PointLight) -> bool) -> Option<LightId> {
+        self.lights
+            .iter()
+            .enumerate()
+            .skip(first)
+            .find(|(_, light)| {
+                !light.flags.is_free() && accept(light) && (light.lit != 0 || light.switched_off)
+            })
+            .map(|(index, _)| LightId::from_index(index))
     }
 
-    /// As [`LightList::find_first`], starting with the light after
-    /// `start_index` (a 1-based id; the search is empty for an id at or
-    /// beyond the end, and starts at the first light for 0, as the pointer
-    /// arithmetic of the original does).
+    /// The first light that is in use, accepted by `accept`, and lit or
+    /// switched off this frame.
+    #[doc(alias = "func_800C85A0")]
+    #[doc(alias = "func_800C8760")]
+    pub fn find_first(&self, accept: impl Fn(&PointLight) -> bool) -> Option<LightId> {
+        self.search_from(0, accept)
+    }
+
+    /// As [`LightList::find_first`], starting with the light after `after`
+    /// (the search is empty for an id at or beyond the end, and starts at
+    /// the first light for the id 0, as the pointer arithmetic of the
+    /// original does).
     #[doc(alias = "func_800C8678")]
     #[doc(alias = "func_800C878C")]
     pub fn find_next(
         &self,
-        start_index: i32,
-        predicate: impl Fn(&PointLight, i32) -> bool,
-        arg: i32,
-    ) -> i32 {
-        let first = LightId(start_index).index().wrapping_add(1);
-        for index in first..self.lights.len() {
-            let light = &self.lights[index];
-            if light.flags != 0
-                && predicate(light, arg)
-                && (light.lit != 0 || light.switched_off != 0)
-            {
-                return index as i32 + 1;
-            }
-        }
-        0
+        after: LightId,
+        accept: impl Fn(&PointLight) -> bool,
+    ) -> Option<LightId> {
+        self.search_from(after.index().wrapping_add(1), accept)
     }
 
-    /// Copies the map's ambient colour into `dst`.
+    /// Every light that [`LightList::find_first`] and
+    /// [`LightList::find_next`] visit with `accept`, in slot order (the
+    /// loop the callers of the original write with the two).
+    pub fn matching<'a>(
+        &'a self,
+        accept: impl Fn(&PointLight) -> bool + 'a,
+    ) -> impl Iterator<Item = LightId> + 'a {
+        std::iter::successors(self.find_first(&accept), move |&id| {
+            self.find_next(id, &accept)
+        })
+    }
+
+    /// The map's ambient colour.
     #[doc(alias = "func_800C87B8")]
-    pub fn copy_map_ambient_color(&self, dst: &mut IntVec3) {
-        copy_int(dst, &self.map_ambient_color);
+    pub fn map_ambient_color(&self) -> IntVec3 {
+        self.map_ambient_color
     }
 
-    /// Copies the map's second colour into `dst`.
+    /// The map's second colour.
     #[doc(alias = "func_800C87DC")]
-    pub fn copy_map_secondary_color(&self, dst: &mut IntVec3) {
-        copy_int(dst, &self.map_secondary_color);
+    pub fn map_secondary_color(&self) -> IntVec3 {
+        self.map_secondary_color
     }
 
-    /// Writes the position of a light as floats.
+    /// The position of a light as floats.
     ///
-    /// The original declares the output as `Actor **`; it is a `f32[3]`.
+    /// The original declares its output as `Actor **`; it is a `f32[3]`.
     #[doc(alias = "func_800C8800")]
-    pub fn position(&self, id: LightId, out: &mut Vec3) {
-        short_to_float(out, &self.light(id).position);
+    pub fn position(&self, id: LightId) -> Vec3 {
+        let mut position = Vec3::ZERO;
+        short_to_float(&mut position, &self.light(id).position);
+        position
     }
 
-    /// Writes the inner and outer radius of a light.
+    /// The inner and the outer radius of a light.
     #[doc(alias = "func_800C883C")]
-    pub fn radii(&self, id: LightId, out: &mut [f32; 2]) {
+    pub fn radii(&self, id: LightId) -> [f32; 2] {
         let light = self.light(id);
-        out[0] = f32::from(light.inner_radius);
-        out[1] = f32::from(light.outer_radius);
+        [f32::from(light.inner_radius), f32::from(light.outer_radius)]
     }
 
-    /// Writes the inner radius, the outer radius and `1 / (outer - inner)`
-    /// of a light.
+    /// The inner and outer radius of a light, and `1 / (outer - inner)`.
     #[doc(alias = "func_800C8898")]
-    pub fn radii_and_inverse_range(&self, id: LightId, out: &mut [f32; 3]) {
-        let light = self.light(id);
-        out[0] = f32::from(light.inner_radius);
-        out[1] = f32::from(light.outer_radius);
-        out[2] = light.inverse_range;
+    pub fn radii_and_inverse_range(&self, id: LightId) -> ([f32; 2], f32) {
+        (self.radii(id), self.light(id).inverse_range)
     }
 
-    /// Writes the colour of a light, or black when it is switched off.
+    /// The colour of a light, or black when it is switched off.
     #[doc(alias = "func_800C8900")]
-    pub fn color_or_black(&self, id: LightId, dst: &mut IntRgb) {
+    pub fn color_or_black(&self, id: LightId) -> IntRgb {
         let light = self.light(id);
         if light.lit == 0 {
-            set_int_rgb(dst, 0, 0, 0);
+            IntRgb::default()
         } else {
-            rgb8_to_int_rgb(dst, &light.color);
+            IntRgb {
+                r: i32::from(light.color.r),
+                g: i32::from(light.color.g),
+                b: i32::from(light.color.b),
+            }
         }
     }
 
-    /// Reads the colour and the direction of the directional light; a
-    /// destination that is `None` (NULL) is left alone.
+    /// The colour and the direction of the directional light (the original
+    /// writes them through two pointers, either of which may be NULL).
     #[doc(alias = "func_800C8960")]
-    pub fn directional_light(&self, color: Option<&mut IntVec3>, direction: Option<&mut Vec3>) {
-        if let Some(color) = color {
-            copy_int(color, &self.direction_color);
-        }
-        if let Some(direction) = direction {
-            copy(direction, &self.direction);
-        }
+    pub fn directional_light(&self) -> DirectionalLight {
+        self.directional
     }
 
-    /// The flags byte of a light.
+    /// The flags of a light.
     #[doc(alias = "func_800C89A8")]
-    pub fn flags(&self, id: LightId) -> u8 {
+    pub fn flags(&self, id: LightId) -> LightFlags {
         self.light(id).flags
     }
 
     /// Whether the light moved this frame.
     #[doc(alias = "func_800C89D8")]
-    pub fn moved(&self, id: LightId) -> i32 {
-        i32::from(self.light(id).moved)
+    pub fn moved(&self, id: LightId) -> bool {
+        self.light(id).moved
     }
 
-    /// Ends the frame for every light in use: a light marked 2 is released,
-    /// any other has its change flag cleared; the switched-off and moved
-    /// flags are cleared.
+    /// Ends the frame for every light in use: a light marked
+    /// [`Change::Released`] is released, any other has its change cleared;
+    /// the switched-off and moved flags are cleared.
     #[doc(alias = "func_800C8A08")]
     pub fn end_frame(&mut self) {
-        for light in self.lights.iter_mut() {
-            if light.flags != 0 {
-                if light.changed == 2 {
-                    light.flags = 0;
-                } else {
-                    light.changed = 0;
-                }
-                if light.switched_off != 0 {
-                    light.switched_off = 0;
-                }
-                light.moved = 0;
+        for light in self
+            .lights
+            .iter_mut()
+            .filter(|light| !light.flags.is_free())
+        {
+            if light.changed == Change::Released {
+                light.flags = LightFlags::FREE;
+            } else {
+                light.changed = Change::Unchanged;
             }
+            light.switched_off = false;
+            light.moved = false;
         }
     }
 
@@ -354,23 +448,21 @@ impl LightList {
     /// to the defaults for a new light. Returns its id.
     #[doc(alias = "func_800C8A98")]
     pub fn allocate(&mut self, defaults: &LightDefaults) -> LightId {
-        let index = match self.lights.iter().position(|light| light.flags == 0) {
+        let index = match self.lights.iter().position(|light| light.flags.is_free()) {
             Some(index) => index,
             None => {
                 self.lights.push(PointLight::default());
                 self.lights.len() - 1
             }
         };
-        let id = LightId(index as i32 + 1);
-        {
-            let light = &mut self.lights[index];
-            light.flags = 0x0B;
-            light.changed = 1;
-            light.lit = 1;
-            light.claimed = 0;
-            light.switched_off = 0;
-            light.moved = 0;
-        }
+        let light = &mut self.lights[index];
+        light.flags = LightFlags::NEW;
+        light.changed = Change::Changed;
+        light.lit = 1;
+        light.claimed = false;
+        light.switched_off = false;
+        light.moved = false;
+        let id = LightId::from_index(index);
         self.set_position(id, &defaults.new_position);
         self.set_radii(id, &defaults.new_radii);
         self.set_color(id, &defaults.new_color);
@@ -381,11 +473,10 @@ impl LightList {
     /// released at the end of the frame.
     #[doc(alias = "func_800C8B84")]
     pub fn reset_to_defaults(&mut self, id: LightId, defaults: &LightDefaults) {
-        let _ = self.light(id);
         self.set_position(id, &defaults.reset_position);
         self.set_radii(id, &defaults.reset_radii);
         self.set_color(id, &defaults.reset_color);
-        self.light_mut(id).changed = 2;
+        self.light_mut(id).changed = Change::Released;
     }
 
     /// The number of slots, used or free.
@@ -394,19 +485,25 @@ impl LightList {
         self.lights.len() as i32
     }
 
-    /// The number of lights whose `claimed` byte and flags are both set.
+    /// The number of lights that are in use and claimed.
     #[doc(alias = "func_800C8C18")]
     pub fn claimed_count(&self) -> i32 {
         self.lights
             .iter()
-            .filter(|light| light.flags != 0 && light.claimed != 0)
+            .filter(|light| !light.flags.is_free() && light.claimed)
             .count() as i32
     }
 
     /// Sets the map's ambient colour.
     #[doc(alias = "func_800C8C90")]
-    pub fn set_map_ambient_color(&mut self, src: &IntVec3) {
-        copy_int(&mut self.map_ambient_color, src);
+    pub fn set_map_ambient_color(&mut self, color: &IntVec3) {
+        self.map_ambient_color = *color;
+    }
+
+    /// Sets the map's second colour (the map set-up writes `D_8012AB10`
+    /// directly). Added for `map_lights`.
+    pub fn set_map_secondary_color(&mut self, color: &IntVec3) {
+        self.map_secondary_color = *color;
     }
 
     /// Sets the position of a light; marks it changed and moved when the
@@ -418,8 +515,8 @@ impl LightList {
         float_to_short(&mut new_position, position);
         if light.position != new_position {
             light.position = new_position;
-            light.changed = 1;
-            light.moved = 1;
+            light.changed = Change::Changed;
+            light.moved = true;
         }
     }
 
@@ -427,16 +524,17 @@ impl LightList {
     /// difference. The outer radius is raised to the inner one, and made one
     /// larger when they are equal. Marks the light changed and moved when a
     /// radius differs.
+    ///
+    /// The original then lowers the inner radius to the outer one when the
+    /// outer is smaller, which can no longer hold; the port leaves that test
+    /// out.
     #[doc(alias = "func_800C8D4C")]
     pub fn set_radii(&mut self, id: LightId, radii: &[f32; 2]) {
         let light = self.light_mut(id);
-        let mut inner = truncate_to_i32(radii[0]) as i16;
+        let inner = truncate_to_i32(radii[0]) as i16;
         let mut outer = truncate_to_i32(radii[1]) as i16;
         if outer < inner {
             outer = inner;
-        }
-        if outer < inner {
-            inner = outer;
         }
         if inner == outer {
             outer = outer.wrapping_add(1);
@@ -445,8 +543,8 @@ impl LightList {
             light.inner_radius = inner;
             light.outer_radius = outer;
             light.inverse_range = 1.0f32 / (i32::from(outer) - i32::from(inner)) as f32;
-            light.changed = 1;
-            light.moved = 1;
+            light.changed = Change::Changed;
+            light.moved = true;
         }
     }
 
@@ -471,7 +569,7 @@ impl LightList {
                 g: rgb[1] as u8,
                 b: rgb[2] as u8,
             };
-            light.changed = 1;
+            light.changed = Change::Changed;
         }
     }
 
@@ -480,11 +578,11 @@ impl LightList {
     #[doc(alias = "func_800C8F08")]
     pub fn set_directional_light(&mut self, color: Option<&IntVec3>, direction: Option<&Vec3>) {
         if let Some(color) = color {
-            copy_int(&mut self.direction_color, color);
+            self.directional.color = *color;
         }
         if let Some(direction) = direction {
-            copy(&mut self.direction, direction);
-            normalize(&mut self.direction);
+            self.directional.direction = *direction;
+            normalize(&mut self.directional.direction);
         }
     }
 
@@ -493,25 +591,25 @@ impl LightList {
     #[doc(alias = "func_800C8F64")]
     pub fn set_flags(&mut self, id: LightId, flags: i32) {
         let light = self.light_mut(id);
-        if flags != i32::from(light.flags) {
-            light.flags = flags as u8;
-            light.changed = 1;
+        if flags != i32::from(light.flags.0) {
+            light.flags = LightFlags(flags as u8);
+            light.changed = Change::Changed;
         }
     }
 
-    /// Switches a light on or off (`value` is stored as a byte). The change
-    /// flag is set when the stored byte differs from `value` (compared as a
-    /// word) and the light was not changed yet; switching to 0 marks the
-    /// light as switched off.
+    /// Switches a light on or off (`value` is stored as a byte). An
+    /// unchanged light is marked changed when the stored byte differs from
+    /// `value` (compared as a word); switching to 0 marks the light as
+    /// switched off.
     #[doc(alias = "func_800C8FE0")]
     pub fn set_lit(&mut self, id: LightId, value: i32) {
         let light = self.light_mut(id);
-        if light.changed == 0 {
-            light.changed = u8::from(i32::from(light.lit) != value);
+        if light.changed == Change::Unchanged && i32::from(light.lit) != value {
+            light.changed = Change::Changed;
         }
         light.lit = value as u8;
         if value == 0 {
-            light.switched_off = 1;
+            light.switched_off = true;
         }
     }
 
@@ -547,7 +645,7 @@ mod tests {
         let a = list.allocate(&defaults());
         let b = list.allocate(&defaults());
         assert_eq!((a, b), (LightId(1), LightId(2)));
-        list.lights_mut()[0].flags = 0;
+        list.lights_mut()[0].flags = LightFlags::FREE;
         assert_eq!(list.allocate(&defaults()), LightId(1));
         assert_eq!(list.slot_count(), 2);
     }
@@ -567,8 +665,28 @@ mod tests {
         let mut list = LightList::new();
         let id = list.allocate(&defaults());
         list.reset_to_defaults(id, &defaults());
-        assert_eq!(list.light(id).changed, 2);
+        assert_eq!(list.light(id).changed, Change::Released);
         list.end_frame();
-        assert_eq!(list.light(id).flags, 0);
+        assert!(list.light(id).flags.is_free());
+    }
+
+    #[test]
+    fn the_searches_skip_free_dark_and_rejected_lights() {
+        let mut list = LightList::new();
+        for _ in 0..5 {
+            list.allocate(&defaults());
+        }
+        let lights = list.lights_mut();
+        lights[0].flags = LightFlags::FREE;
+        lights[1].flags = LightFlags::STATIC;
+        lights[2].lit = 0;
+        lights[3].lit = 0;
+        lights[3].switched_off = true;
+        let object = |light: &PointLight| light.flags.intersects(LightFlags::OBJECT);
+        let found: Vec<LightId> = list.matching(object).collect();
+        assert_eq!(found, [LightId(4), LightId(5)]);
+        assert_eq!(list.find_first(object), Some(LightId(4)));
+        assert_eq!(list.find_next(LightId(0), object), Some(LightId(4)));
+        assert_eq!(list.find_next(LightId(5), object), None);
     }
 }

@@ -76,11 +76,10 @@
 //!   console stops. The port panics there (the same rule as every float
 //!   trap).
 
-use bt_core::math::color::IntRgb;
 use bt_core::math::float::{float_trap, truncate_to_i32};
 use bt_core::math::vec3::{IntVec3, Vec3, copy, copy_int, length, subtract};
 
-use super::light_list::{LightId, LightList};
+use super::light_list::{LightFlags, LightId, LightList};
 
 /// The bytes before the first entry of the block in the original (the
 /// ambient colour, the capacity, the cursor and the end pointer).
@@ -92,10 +91,6 @@ pub const ENTRY_SIZE: u32 = 0x1C;
 /// The distance the map's directional light is given when it is added to a
 /// set: farther than any point light.
 pub const DIRECTIONAL_LIGHT_DISTANCE: f32 = 500.0;
-
-/// The mask of the light's flags byte that marks a light for the lighting of
-/// objects (the first of the three predicates of the light list).
-pub const OBJECT_LIGHT_FLAG: u32 = 1;
 
 /// Reserves a slot in a sorted buffer of entries (the insertion that
 /// `func_800B3390`, `func_8010E81C` and `func_8010F280` each have a copy of):
@@ -260,21 +255,15 @@ impl LightSet {
     #[doc(alias = "func_800B3494")]
     pub fn gather(&mut self, lights: &LightList, position: &Vec3, range: f32) -> i32 {
         self.cursor = 0;
-        let predicate =
-            |light: &super::light_list::PointLight, mask: i32| light.masked_flags(mask as u32) != 0;
-        let mut id = lights.find_first(predicate, OBJECT_LIGHT_FLAG as i32);
-        while id != 0 {
-            self.gather_light(lights, LightId(id), position, range);
-            id = lights.find_next(id, predicate, OBJECT_LIGHT_FLAG as i32);
+        for id in lights.matching(|light| light.flags.intersects(LightFlags::OBJECT)) {
+            self.gather_light(lights, id, position, range);
         }
         self.len()
     }
 
     fn gather_light(&mut self, lights: &LightList, id: LightId, position: &Vec3, range: f32) {
-        let mut light_position = Vec3::default();
-        lights.position(id, &mut light_position);
-        let mut radii = [0.0f32; 3];
-        lights.radii_and_inverse_range(id, &mut radii);
+        let light_position = lights.position(id);
+        let (radii, inverse_range) = lights.radii_and_inverse_range(id);
         let mut delta = Vec3::default();
         subtract(&mut delta, &light_position, position);
         let mut distance = length(&delta);
@@ -296,8 +285,7 @@ impl LightSet {
         entry.direction.y = delta.y * scale;
         entry.direction.z = delta.z * scale;
         distance -= range;
-        let mut light_color = IntRgb::default();
-        lights.color_or_black(id, &mut light_color);
+        let light_color = lights.color_or_black(id);
         let light_color = IntVec3 {
             x: light_color.r,
             y: light_color.g,
@@ -306,7 +294,7 @@ impl LightSet {
         if distance <= radii[0] {
             copy_int(&mut entry.color, &light_color);
         } else {
-            let scale = 1.0f32 - (distance - radii[0]) * radii[2];
+            let scale = 1.0f32 - (distance - radii[0]) * inverse_range;
             entry.color.x = truncate_to_i32(light_color.x as f32 * scale);
             entry.color.y = truncate_to_i32(light_color.y as f32 * scale);
             entry.color.z = truncate_to_i32(light_color.z as f32 * scale);
@@ -338,10 +326,8 @@ impl LightSet {
     /// (`func_800B3748`).
     #[doc(alias = "func_800B3748")]
     pub fn add_directional_light(&mut self, lights: &LightList) -> bool {
-        let mut color = IntVec3::default();
-        let mut direction = Vec3::default();
-        lights.directional_light(Some(&mut color), Some(&mut direction));
-        self.push(&direction, &color, DIRECTIONAL_LIGHT_DISTANCE)
+        let light = lights.directional_light();
+        self.push(&light.direction, &light.color, DIRECTIONAL_LIGHT_DISTANCE)
     }
 
     /// The number of entries in use (`func_800B3784`).
@@ -413,7 +399,7 @@ impl LightSet {
     /// Sets the ambient colour to the map's (`func_800B38C8`).
     #[doc(alias = "func_800B38C8")]
     pub fn set_ambient_to_map_color(&mut self, lights: &LightList) {
-        lights.copy_map_ambient_color(&mut self.ambient);
+        self.ambient = lights.map_ambient_color();
     }
 }
 

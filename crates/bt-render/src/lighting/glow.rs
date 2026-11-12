@@ -43,21 +43,17 @@
 //!   the port keeps it as `i32`.
 
 use bt_assets::model::N64Vertex;
-use bt_core::math::color::IntRgb;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::vec3::Vec3;
 
-use super::light_list::{LightId, LightList, PointLight};
+use super::light_list::{LightFlags, LightId, LightList};
 use super::light_set::reserve_sorted;
 use super::model_target::{LightingTarget, PackedVertex, VERTEX_SKIPPED_FLAG};
 use crate::model::settings::apply_inverse_of_draw_transform;
 
 /// The entries the buffer `D_80137250` has room for.
 pub const BUFFER_CAPACITY: usize = 5;
-
-/// The flag of a map light that makes the glow mode use it.
-pub const GLOW_LIGHT_FLAG: i32 = 2;
 
 /// A map light in the model's space with its brightness (the sort key).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -182,11 +178,8 @@ impl Glow {
         let (center, radius) = target.sphere_in_view(stack);
         let scale = target.context.scale;
         apply_inverse_of_draw_transform(stack, target.context);
-        let predicate = |light: &PointLight, mask: i32| light.masked_flags(mask as u32) != 0;
-        let mut id = lights.find_first(predicate, GLOW_LIGHT_FLAG);
-        while id != 0 {
-            self.gather_light(lights, LightId(id), stack, &center, radius, scale);
-            id = lights.find_next(id, predicate, GLOW_LIGHT_FLAG);
+        for id in lights.matching(|light| light.flags.intersects(LightFlags::MAP)) {
+            self.gather_light(lights, id, stack, &center, radius, scale);
         }
         self.count = self.cursor as i32;
         stack.pop();
@@ -201,10 +194,8 @@ impl Glow {
         radius: f32,
         scale: f32,
     ) {
-        let mut light_position = Vec3::default();
-        lights.position(id, &mut light_position);
-        let mut range = [0.0f32; 2];
-        lights.radii(id, &mut range);
+        let light_position = lights.position(id);
+        let mut range = lights.radii(id);
         let delta = Vec3 {
             x: light_position.x - center.x,
             y: light_position.y - center.y,
@@ -214,8 +205,7 @@ impl Glow {
         if distance >= range[1] + radius {
             return;
         }
-        let mut color = IntRgb::default();
-        lights.color_or_black(id, &mut color);
+        let color = lights.color_or_black(id);
         let reach = range[1] + radius;
         let brightness = truncate_to_i32(
             color.r.wrapping_add(color.g).wrapping_add(color.b) as f32 * (1.0 - distance / reach),

@@ -177,7 +177,7 @@ notes = "No return on the unchanged path: the leftover 0 of the original; see th
 
 [[function]]
 original = "func_800C8588"
-rust = "PointLight::claimed_byte"
+rust = "PointLight::is_claimed"
 allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
 returns = "u8"
 inputs = [
@@ -197,7 +197,7 @@ inputs = [
 
 [[function]]
 original = "func_800C87B8"
-rust = "LightList::copy_map_ambient_color"
+rust = "LightList::map_ambient_color"
 allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
 inputs = [
   { name = "dst", type = "i32[3]", range = "any" },
@@ -205,7 +205,7 @@ inputs = [
 
 [[function]]
 original = "func_800C87DC"
-rust = "LightList::copy_map_secondary_color"
+rust = "LightList::map_secondary_color"
 allow = ["vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
 inputs = [
   { name = "dst", type = "i32[3]", range = "any" },

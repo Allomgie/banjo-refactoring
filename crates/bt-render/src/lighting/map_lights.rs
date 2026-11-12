@@ -64,7 +64,7 @@
 //!   be loaded next to this one, and a stub could not give different answers
 //!   for different tags in one call (VERIFICATION §3).
 
-use crate::lighting::light_list::{LightDefaults, LightId, LightList};
+use crate::lighting::light_list::{LightDefaults, LightFlags, LightId, LightList};
 use bt_assets::level::stream::Reader;
 use bt_core::math::vec3::{IntVec3, Vec3, distance, short_to_float};
 
@@ -138,7 +138,7 @@ pub fn reset_light_list(list: &mut LightList, defaults: &MapLightDefaults) {
 /// Sets the map's second colour.
 #[doc(alias = "gclightsDll_entrypoint_5")]
 pub fn set_map_secondary_color(list: &mut LightList, color: &IntVec3) {
-    bt_core::math::vec3::copy_int(&mut list.map_secondary_color, color);
+    list.set_map_secondary_color(color);
 }
 
 /// The light list the wrappers of `core2/1EA1DA0.c` work on: the original
@@ -154,14 +154,14 @@ pub fn light_list_handle(list: &mut LightList) -> &mut LightList {
 #[doc(alias = "gclightsDll_entrypoint_4")]
 pub fn new_light(list: &mut LightList, defaults: &LightDefaults) -> LightId {
     for light in list.lights_mut() {
-        if light.claimed == 0 {
-            light.flags = 0;
+        if !light.claimed {
+            light.flags = LightFlags::FREE;
         }
     }
     let id = list.allocate(defaults);
-    let light = &mut list.lights_mut()[(id.0 - 1) as usize];
-    light.claimed = 1;
-    light.flags = 0xD;
+    let light = list.light_mut(id);
+    light.claimed = true;
+    light.flags = LightFlags::NEW_CLAIMED;
     id
 }
 
@@ -174,7 +174,7 @@ pub fn nearest_light(list: &LightList, position: &Vec3) -> i32 {
     let mut nearest = 0;
     let mut nearest_distance = -1.0f32;
     for (index, light) in list.lights().iter().enumerate() {
-        if light.flags != 0 && light.claimed != 0 && light.lit != 0 {
+        if !light.flags.is_free() && light.claimed && light.lit != 0 {
             let mut light_position = Vec3::ZERO;
             short_to_float(&mut light_position, &light.position);
             let dist = distance(position, &light_position);
@@ -308,6 +308,7 @@ fn point_light_record(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lighting::light_list::Change;
     use bt_assets::level::stream::Writer;
 
     fn light_defaults() -> LightDefaults {
@@ -363,15 +364,15 @@ mod tests {
         assert_eq!((first.position.x, first.position.z), (10, 30));
         assert_eq!((first.inner_radius, first.outer_radius), (5, 50));
         assert_eq!(first.color.g, 100);
-        assert_eq!((first.claimed, first.flags), (1, 3));
-        assert_eq!(list.map_ambient_color, IntVec3 { x: 7, y: 8, z: 9 });
+        assert_eq!((first.claimed, first.flags), (true, LightFlags(3)));
+        assert_eq!(list.map_ambient_color(), IntVec3 { x: 7, y: 8, z: 9 });
         // The reserved light is released again at the end of the block.
         let reserved = list.light(LightId(2));
         assert_eq!(
             (reserved.claimed, reserved.flags, reserved.changed),
-            (1, 0xD, 2)
+            (true, LightFlags::NEW_CLAIMED, Change::Released)
         );
-        assert_eq!(list.direction.x, 1.0);
+        assert_eq!(list.directional_light().direction.x, 1.0);
     }
 
     #[test]
@@ -390,17 +391,17 @@ mod tests {
         let mut list = LightList::new();
         parse_lights(&mut list, &mut stream, &light_defaults(), &map_defaults());
         assert!(list.lights().is_empty());
-        assert_eq!(list.map_ambient_color, IntVec3 { x: 4, y: 5, z: 6 });
+        assert_eq!(list.map_ambient_color(), IntVec3 { x: 4, y: 5, z: 6 });
     }
 
     #[test]
     fn new_light_clears_unclaimed_slots_first() {
         let mut list = LightList::new();
         let a = new_light(&mut list, &light_defaults());
-        list.lights_mut()[0].claimed = 0;
+        list.lights_mut()[0].claimed = false;
         let b = new_light(&mut list, &light_defaults());
         assert_eq!((a, b), (LightId(1), LightId(1)));
-        assert_eq!(list.light(b).flags, 0xD);
+        assert_eq!(list.light(b).flags, LightFlags::NEW_CLAIMED);
     }
 
     #[test]
@@ -413,7 +414,7 @@ mod tests {
         assert_eq!(nearest_light(&list, &Vec3::ZERO), 2);
         list.lights_mut()[1].lit = 0;
         assert_eq!(nearest_light(&list, &Vec3::ZERO), 3);
-        list.lights_mut()[2].flags = 0;
+        list.lights_mut()[2].flags = LightFlags::FREE;
         assert_eq!(nearest_light(&list, &Vec3::ZERO), 1);
     }
 }

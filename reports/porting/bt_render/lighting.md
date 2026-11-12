@@ -87,10 +87,10 @@ populated cases (the others), plus the special-value combinations.
 | Function | Rust | Cases | Traps | Mismatches |
 |---|---|---|---|---|
 | `func_800C8560` | `PointLight::changed_flags_match` | 509 | 0 | 0 |
-| `func_800C8588` | `PointLight::claimed_byte` | 500 | 0 | 0 |
+| `func_800C8588` | `PointLight::is_claimed` | 500 | 0 | 0 |
 | `func_800C8594` | `PointLight::masked_flags` | 509 | 0 | 0 |
-| `func_800C87B8` | `LightList::copy_map_ambient_color` | 500 | 0 | 0 |
-| `func_800C87DC` | `LightList::copy_map_secondary_color` | 500 | 0 | 0 |
+| `func_800C87B8` | `LightList::map_ambient_color` | 500 | 0 | 0 |
+| `func_800C87DC` | `LightList::map_secondary_color` | 500 | 0 | 0 |
 | `func_800C8800` | `LightList::position` | 1500 | 0 | 0 |
 | `func_800C883C` | `LightList::radii` | 1500 | 0 | 0 |
 | `func_800C8898` | `LightList::radii_and_inverse_range` | 1500 | 0 | 0 |

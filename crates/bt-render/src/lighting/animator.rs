@@ -65,7 +65,6 @@
 //!   per update, before it reads the colour, as the original does.
 
 use crate::lighting::light_list::{LightId, LightList};
-use bt_core::math::color::IntRgb;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::IntVec3;
@@ -189,8 +188,7 @@ impl TweenSlot {
         } else {
             -1.0f32
         };
-        let mut current = IntRgb::default();
-        list.color_or_black(self.id(), &mut current);
+        let current = list.color_or_black(self.id());
         let mut color = [current.r, current.g, current.b];
         for i in 0..3 {
             color[i] = truncate_to_i32(
@@ -337,8 +335,7 @@ impl LightAnimator {
         to: &IntVec3,
         duration: f32,
     ) {
-        let mut current = IntRgb::default();
-        list.color_or_black(LightId(light), &mut current);
+        let current = list.color_or_black(LightId(light));
         let from = IntVec3 {
             x: current.r,
             y: current.g,
@@ -378,8 +375,7 @@ impl LightAnimator {
         to: &[f32; 2],
         duration: f32,
     ) {
-        let mut current = [0.0f32; 2];
-        list.radii(LightId(light), &mut current);
+        let current = list.radii(LightId(light));
         self.fade_radii(list, light, &current, to, duration);
     }
 

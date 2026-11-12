@@ -542,8 +542,7 @@ impl PlayerLightQuery {
     /// If the query has no light set (the original writes through NULL).
     #[doc(alias = "func_800A2314")]
     pub fn set_ambient(&mut self, lights: &LightList, tint: &IntVec3) {
-        let mut ambient = IntVec3::default();
-        lights.copy_map_ambient_color(&mut ambient);
+        let mut ambient = lights.map_ambient_color();
         scale_color_by_tint(&mut ambient, tint);
         self.light_set
             .as_mut()
@@ -582,9 +581,9 @@ impl PlayerLightQuery {
             .set;
         let mut light_count = set.gather(lights, &center, range);
         if light_count < i32::from(limit) && enabled != 0 {
-            let mut color = IntVec3::default();
-            let mut direction = Vec3::default();
-            lights.directional_light(Some(&mut color), Some(&mut direction));
+            let light = lights.directional_light();
+            let mut color = light.color;
+            let direction = light.direction;
             scale_color_by_tint(&mut color, &tint);
             let distance = if light_count != 0 {
                 set.entries()[0].distance
