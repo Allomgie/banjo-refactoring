@@ -75,6 +75,7 @@ fields = [
 [[function]]
 original = "func_800BBED8"
 rust = "pulse_scale"
+traps = "float_to_int"
 allow = ["func_800BBD60", "func_800BBED8", "func_800BBFDC", "func_800BC358", "func_800F13C4", "func_800F10B4", "mlAbsF", "func_800EFA4C"]
 b10 = "the pulse is computed from a period and phases of whole seconds: unreachable"
 inputs = [

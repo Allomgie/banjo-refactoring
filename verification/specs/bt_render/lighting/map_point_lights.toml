@@ -159,6 +159,7 @@ notes = "Returns the block of the served heap; its bytes at the end of the call 
 [[function]]
 original = "func_8080036C_rtlight"
 rust = "PointLightGrid::collect_overlapping_cells"
+traps = "float_to_int"
 inputs = [
   { name = "grid", type = "buffer", size = 12288 },
   { name = "pos", type = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0, -1.0, 64.0] },
@@ -180,6 +181,7 @@ inputs = [
 [[function]]
 original = "func_808005AC_rtlight"
 rust = "fixed_light_radii"
+traps = "float_to_int"
 allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
 inputs = [
   { name = "light", type = "i32", range = [1.0, 8.0], special = [1, 2] },
@@ -189,6 +191,7 @@ inputs = [
 [[function]]
 original = "rtlight_entrypoint_2"
 rust = "PointLightGrid::update"
+traps = "float_to_int"
 allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
 inputs = [
   { name = "grid", type = "buffer", size = 1456 },
@@ -204,6 +207,7 @@ notes = "Every cell that needs it is visible (the stub says 1). Callers: core2/1
 [[function]]
 original = "rtlight_entrypoint_2"
 rust = "PointLightGrid::update"
+traps = "float_to_int"
 allow = ["func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
 inputs = [
   { name = "grid", type = "buffer", size = 1456 },

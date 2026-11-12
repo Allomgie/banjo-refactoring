@@ -24,6 +24,23 @@
 /// The smallest `f32` that no longer fits an `i32` (2^31).
 const I32_LIMIT: f32 = 2_147_483_648.0;
 
+/// The start of every panic message that stands for a floating-point
+/// exception of the original. The oracle's harness recognises the trap by
+/// this prefix, so a port's other panics (a slice index, an assertion) never
+/// count as the original's exception.
+pub const FLOAT_TRAP: &str = "floating-point exception:";
+
+/// Stops like the console does on a floating-point exception that cannot be
+/// masked: panics with a message that starts with [`FLOAT_TRAP`].
+///
+/// # Panics
+///
+/// Always.
+#[track_caller]
+pub fn float_trap(detail: std::fmt::Arguments<'_>) -> ! {
+    panic!("{FLOAT_TRAP} {detail}")
+}
+
 /// Truncates like `trunc.w.s` on the console.
 ///
 /// # Panics
@@ -33,12 +50,18 @@ const I32_LIMIT: f32 = 2_147_483_648.0;
 /// panic is the equivalent. Callers whose inputs cannot get there say so
 /// where they call it.
 pub fn truncate_to_i32(value: f32) -> i32 {
-    assert!(
-        (value == 0.0 || value.is_normal()) && (-I32_LIMIT..I32_LIMIT).contains(&value),
-        "float-to-int conversion of {value:e} is out of range: the original raises a \
-         floating-point exception here"
-    );
+    if !converts_to_i32(value) {
+        float_trap(format_args!(
+            "float-to-int conversion of {value:e} is out of range"
+        ));
+    }
     value as i32
+}
+
+/// Whether `value` converts to an `i32` without a floating-point exception:
+/// zero or a normal value in the `i32` range, before rounding.
+pub fn converts_to_i32(value: f32) -> bool {
+    (value == 0.0 || value.is_normal()) && (-I32_LIMIT..I32_LIMIT).contains(&value)
 }
 
 /// Converts like IDO's cast from `float` to `unsigned`: the value is

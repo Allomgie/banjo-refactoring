@@ -442,6 +442,7 @@ notes = "Length with mlspline_entrypoint_10 and a limit from the caller (func_80
 original = "mlspline_entrypoint_13"
 rust = "parameter_after_arc_length"
 returns = "f32"
+traps = "float_to_int"
 allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800EFB24"]
 inputs = [
   { name = "count", type = "i32", range = [2, 2], special = [2] },
@@ -457,6 +458,7 @@ notes = "Newton stepping with mlspline_entrypoint_6. The callers pass a loop par
 original = "mlspline_entrypoint_13"
 rust = "parameter_after_arc_length"
 returns = "f32"
+traps = "float_to_int"
 allow = ["func_800EEF94", "sqrtf", "mlAbsF"]
 inputs = [
   { name = "count", type = "i32", range = [3, 3], special = [3] },
@@ -472,6 +474,7 @@ notes = "Newton stepping with mlspline_entrypoint_7. The callers pass a loop par
 original = "mlspline_entrypoint_13"
 rust = "parameter_after_arc_length"
 returns = "f32"
+traps = "float_to_int"
 allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
 inputs = [
   { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },
@@ -487,6 +490,7 @@ notes = "Newton stepping with mlspline_entrypoint_8. The callers pass a loop par
 original = "mlspline_entrypoint_13"
 rust = "parameter_after_arc_length"
 returns = "f32"
+traps = "float_to_int"
 allow = ["func_800EEF94", "sqrtf", "mlAbsF", "func_800F0D50"]
 inputs = [
   { name = "count", type = "i32", range = [4, 10], special = [4, 5, 10] },

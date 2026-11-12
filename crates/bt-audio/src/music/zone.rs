@@ -88,6 +88,12 @@ impl Music {
     /// Starts a track (`mode` not 0) or fades it out and stops it (`mode`
     /// 0). A track that plays already is faded to `mode` instead: mode 1
     /// switches its channels off, any other on.
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops the game: a float-to-integer conversion of
+    /// the fade out of range
+    /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C7618")]
     pub fn fade_zone_track(&mut self, env: &mut dyn MusicEnvironment, track: i32, mode: i32) {
         if mode != 0 {
@@ -109,6 +115,12 @@ impl Music {
     /// Suspends the layer (a warp pad, a cutscene): nests by a counter. The
     /// first suspension of a zone with a track of its own fades the track
     /// in the other direction and lifts the duck.
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops the game: a float-to-integer conversion of
+    /// the fade out of range
+    /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C76E8")]
     pub fn suspend_zone_music(&mut self, env: &mut dyn MusicEnvironment) {
         let mut suspended = self.zone.suspended;
@@ -122,6 +134,12 @@ impl Music {
     }
 
     /// Resumes the layer: the counterpart of [`Music::suspend_zone_music`].
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops the game: a float-to-integer conversion of
+    /// the fade out of range
+    /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C775C")]
     pub fn resume_zone_music(&mut self, env: &mut dyn MusicEnvironment) {
         if self.zone.suspended == 1 && self.zone.state != 0 && self.zone.state != 1 {
@@ -164,6 +182,12 @@ impl Music {
     }
 
     /// Suspends the layer if `suspend` is not 0, otherwise resumes it.
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops the game: a float-to-integer conversion of
+    /// the fade out of range
+    /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C78CC")]
     pub fn suspend_or_resume_zone_music(&mut self, env: &mut dyn MusicEnvironment, suspend: u32) {
         if suspend != 0 {

@@ -214,7 +214,7 @@
 use bt_assets::RomSource;
 use bt_assets::sound::{Pool, SoundBanks, WaveRecord, WaveSlot};
 use bt_core::collections::{LinkNode, link_insert_after, link_remove};
-use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
+use bt_core::math::float::{float_trap, truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::sin_radians;
 use bt_core::time::FrameCounter;
 
@@ -1880,10 +1880,9 @@ impl SequencePlayer {
                 }
                 let distance = (i32::from(value) - i32::from(settings.level)) as f32;
                 let steps = f32::from(settings.fade_time & 0x7F);
-                assert!(
-                    distance != 0.0 || steps != 0.0,
-                    "{FADE_STEP_INVALID}: the original raises a floating-point exception here"
-                );
+                if distance == 0.0 && steps == 0.0 {
+                    float_trap(format_args!("{FADE_STEP_INVALID}"));
+                }
                 let mut step = distance / steps;
                 if step < 0.0 {
                     step = -step;

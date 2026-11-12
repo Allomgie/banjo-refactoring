@@ -64,6 +64,7 @@
 //!   of the assembly, kept as a bit pattern (the report asks the author to
 //!   approve this reading under R-1.10a).
 
+use bt_core::math::float;
 use bt_core::math::matrix::Mat4;
 use bt_core::math::vec3::Vec3;
 
@@ -93,12 +94,11 @@ fn elements(count: i32) -> usize {
 /// Where the console stops the game: for NaN, infinity, a subnormal value
 /// and a value outside the `i32` range.
 pub(super) fn round_to_i32(value: f32) -> i32 {
-    const I32_LIMIT: f32 = 2_147_483_648.0;
-    assert!(
-        (value == 0.0 || value.is_normal()) && (-I32_LIMIT..I32_LIMIT).contains(&value),
-        "float-to-int conversion of {value:e} is out of range: the original raises a \
-         floating-point exception here"
-    );
+    if !float::converts_to_i32(value) {
+        float::float_trap(format_args!(
+            "float-to-int conversion of {value:e} is out of range"
+        ));
+    }
     // lint: allow(float_to_int) the value is checked above and integral after rounding
     value.round_ties_even() as i32
 }

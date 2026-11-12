@@ -193,6 +193,11 @@ pub fn draw_model_particles(emitter: &mut Emitter, renderer: &mut impl ParticleR
 /// Pulses the scale of a sprite: for each axis with a nonzero amplitude, a
 /// triangle wave of `time` (period [`EmitterSettings::pulse_period`], the axis's
 /// phase) between `1 - amplitude` and `1 + amplitude` multiplies the scale.
+///
+/// # Panics
+///
+/// Where the console stops the game in [`fmod`]: a quotient that does not
+/// convert to an integer, such as with a pulse period of 0.
 #[doc(alias = "func_800BBED8")]
 pub fn pulse_scale(settings: &EmitterSettings, time: f32, scale: &mut [f32; 3]) {
     let half_period = settings.pulse_period * 0.5;

@@ -77,7 +77,7 @@
 //!   trap).
 
 use bt_core::math::color::IntRgb;
-use bt_core::math::float::truncate_to_i32;
+use bt_core::math::float::{float_trap, truncate_to_i32};
 use bt_core::math::vec3::{IntVec3, Vec3, copy, copy_int, length, subtract};
 
 use super::light_list::{LightId, LightList};
@@ -286,10 +286,11 @@ impl LightSet {
         };
         let entry = &mut self.slots[slot];
         entry.distance = distance;
-        assert!(
-            distance != 0.0,
-            "a light at the lit position: 0 * infinity is out of range, the console stops"
-        );
+        if distance == 0.0 {
+            float_trap(format_args!(
+                "a light at the lit position: 0 * infinity is out of range"
+            ));
+        }
         let scale = 1.0f32 / distance;
         entry.direction.x = delta.x * scale;
         entry.direction.y = delta.y * scale;

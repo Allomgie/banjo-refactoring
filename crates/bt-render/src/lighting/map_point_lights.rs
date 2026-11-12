@@ -302,6 +302,11 @@ pub struct PointLightGrid {
 ///
 /// The position is converted from the light's float form by truncation, one
 /// component after the other.
+///
+/// # Panics
+///
+/// Where the console stops the game: a component out of the `i32` range
+/// ([`truncate_to_i32`]).
 #[doc(alias = "func_80800544_rtlight")]
 pub fn fixed_light_position(lights: &LightList, light: LightId, out: &mut [i32; 3]) {
     let mut position = Vec3::ZERO;
@@ -316,6 +321,11 @@ pub fn fixed_light_position(lights: &LightList, light: LightId, out: &mut [i32; 
 /// times 16384 (all truncated, one after the other: a light whose inverse
 /// range is too large for the third stops the original after the first two
 /// are written, and so it does the port).
+///
+/// # Panics
+///
+/// Where the console stops the game: a value out of the `i32` range
+/// ([`truncate_to_i32`]).
 #[doc(alias = "func_808005AC_rtlight")]
 pub fn fixed_light_radii(lights: &LightList, light: LightId, out: &mut [i32; 3]) {
     let mut radii = [0.0f32; 3];
