@@ -38,7 +38,7 @@
 //! [`ControllerButton`] numbers the buttons in the order of the original's
 //! `ButtonId` (start, Z, L, R, the D-pad, A, B, the C buttons), which is not
 //! the order of the hold counters of `bt_input::controller`
-//! ([`crate::controller::button`]). The per-frame update fills 14 hold counters
+//! ([`crate::controller::Button`]). The per-frame update fills 14 hold counters
 //! in this order from four getters of the controller.
 //!
 //! # Equivalence decisions
@@ -468,26 +468,26 @@ mod tests {
     /// An input state in which pad 1 holds exactly the given buttons, and its
     /// stick is `stick`.
     fn input_holding(held: &[ControllerButton], stick: [f32; 2]) -> InputState {
-        use crate::controller::button;
+        use crate::controller::Button;
         let mut input = InputState::default();
         for b in held {
             let counter = match b {
-                Start => button::START,
-                Z => button::Z,
-                L => button::L,
-                R => button::R,
-                DPadUp => button::DPAD_UP,
-                DPadDown => button::DPAD_DOWN,
-                DPadLeft => button::DPAD_LEFT,
-                DPadRight => button::DPAD_RIGHT,
-                A => button::A,
-                B => button::B,
-                CLeft => button::C_LEFT,
-                CDown => button::C_DOWN,
-                CUp => button::C_UP,
-                CRight => button::C_RIGHT,
+                Start => Button::Start,
+                Z => Button::Z,
+                L => Button::L,
+                R => Button::R,
+                DPadUp => Button::DPadUp,
+                DPadDown => Button::DPadDown,
+                DPadLeft => Button::DPadLeft,
+                DPadRight => Button::DPadRight,
+                A => Button::A,
+                B => Button::B,
+                CLeft => Button::CLeft,
+                CDown => Button::CDown,
+                CUp => Button::CUp,
+                CRight => Button::CRight,
             };
-            input.hold_frames[1][counter] = 3;
+            input.hold_frames[1][counter.index()] = 3;
         }
         input.pads[1].stick = stick;
         input

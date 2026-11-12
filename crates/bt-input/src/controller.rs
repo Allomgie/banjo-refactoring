@@ -216,9 +216,11 @@
 //! - **The stick direction.** The `magnitude_out` pointer of `func_80016A74`
 //!   may be NULL (the baddie code passes 0); [`InputState::stick_direction`]
 //!   returns the magnitude with the angle, and a caller that does not want it
-//!   drops it. The angle is converted with `truncate_to_i32`, which panics
-//!   where the console stops (R-4.5b); it is -1.0 or between 0 and 360, so it
-//!   cannot be reached. `sqrtf` is `f32::sqrt`: both are IEEE square roots.
+//!   drops it. A stick in the middle has no angle (`None`), where the
+//!   original returns -1. The angle is converted with `truncate_to_i32`,
+//!   which panics where the console stops (R-4.5b); it is between 0 and 360,
+//!   so it cannot be reached. `sqrtf` is `f32::sqrt`: both are IEEE square
+//!   roots.
 //! - **Rumble effect clock.** `func_80018444` reads the frame time through
 //!   `func_800D8FF8`; [`Rumble::advance_elapsed`] takes the [`FrameTime`].
 //! - **Envelopes and the timed queue.** The two envelopes put calls into the
@@ -286,27 +288,95 @@ pub const PAD_COUNT: usize = 4;
 /// Number of buttons that have a hold counter.
 pub const BUTTON_COUNT: usize = 14;
 
-/// The frames a pad's 14 buttons have been held, indexed by [`button`].
+/// The frames a pad's 14 buttons have been held, indexed by
+/// [`Button::index`].
 pub type HoldFrames = [i32; BUTTON_COUNT];
 
-/// Indices into [`HoldFrames`]. The order is the order of the original's
-/// counters, not the order of the bits in the button mask.
-pub mod button {
-    pub const A: usize = 0;
-    pub const B: usize = 1;
-    pub const C_LEFT: usize = 2;
-    pub const C_DOWN: usize = 3;
-    pub const C_UP: usize = 4;
-    pub const C_RIGHT: usize = 5;
-    pub const Z: usize = 6;
-    pub const L: usize = 7;
-    pub const R: usize = 8;
-    pub const DPAD_UP: usize = 9;
-    pub const DPAD_DOWN: usize = 10;
-    pub const DPAD_LEFT: usize = 11;
-    pub const DPAD_RIGHT: usize = 12;
-    pub const START: usize = 13;
+/// The buttons that have a hold counter, in the order of the original's
+/// counters (not the order of the bits in the button mask).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    A,
+    B,
+    CLeft,
+    CDown,
+    CUp,
+    CRight,
+    Z,
+    L,
+    R,
+    DPadUp,
+    DPadDown,
+    DPadLeft,
+    DPadRight,
+    Start,
 }
+
+impl Button {
+    /// Every button, in the order of [`Button::index`].
+    pub const ALL: [Button; BUTTON_COUNT] = [
+        Button::A,
+        Button::B,
+        Button::CLeft,
+        Button::CDown,
+        Button::CUp,
+        Button::CRight,
+        Button::Z,
+        Button::L,
+        Button::R,
+        Button::DPadUp,
+        Button::DPadDown,
+        Button::DPadLeft,
+        Button::DPadRight,
+        Button::Start,
+    ];
+
+    /// The position of the button's counter in [`HoldFrames`].
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// The button's bit in a pad's button mask (libultra's `CONT_*` bits).
+    pub const fn mask(self) -> u16 {
+        match self {
+            Button::A => 0x8000,
+            Button::B => 0x4000,
+            Button::CLeft => 0x0002,
+            Button::CDown => 0x0004,
+            Button::CUp => 0x0008,
+            Button::CRight => 0x0001,
+            Button::Z => 0x2000,
+            Button::L => 0x0020,
+            Button::R => 0x0010,
+            Button::DPadUp => 0x0800,
+            Button::DPadDown => 0x0400,
+            Button::DPadLeft => 0x0200,
+            Button::DPadRight => 0x0100,
+            Button::Start => 0x1000,
+        }
+    }
+}
+
+/// The buttons of [`InputState::face_and_c_hold_frames`].
+const FACE_AND_C: [Button; 6] = [
+    Button::A,
+    Button::B,
+    Button::CLeft,
+    Button::CDown,
+    Button::CUp,
+    Button::CRight,
+];
+
+/// The buttons of [`InputState::shoulder_hold_frames`].
+const SHOULDERS: [Button; 3] = [Button::Z, Button::L, Button::R];
+
+/// The buttons of [`InputState::dpad_hold_frames`].
+const DPAD: [Button; 4] = [
+    Button::DPadUp,
+    Button::DPadDown,
+    Button::DPadLeft,
+    Button::DPadRight,
+];
 
 /// The value the stick scale is derived from: `STICK_SCALE_BASE` minus the
 /// key.
@@ -326,21 +396,9 @@ const STICK_DEAD_ZONE: i32 = 7;
 const STICK_X_UPPER: i32 = 0x3B;
 const STICK_Y_UPPER: i32 = 0x3D;
 
-/// The button masks of the pads (libultra's `CONT_*` bits).
-const MASK_A: u16 = 0x8000;
-const MASK_B: u16 = 0x4000;
-const MASK_L: u16 = 0x0020;
-const MASK_R: u16 = 0x0010;
-
 /// The bit of a controller's error byte that says it did not answer
 /// (`CONT_NO_RESPONSE_ERROR`).
 const NO_RESPONSE_ERROR: u8 = 0x08;
-
-/// The button mask each hold counter counts, indexed by [`button`].
-const HOLD_MASKS: [u16; BUTTON_COUNT] = [
-    MASK_A, MASK_B, 0x0002, 0x0004, 0x0008, 0x0001, 0x2000, MASK_L, MASK_R, 0x0800, 0x0400, 0x0200,
-    0x0100, 0x1000,
-];
 
 /// What the per-frame update asks the session about the special sequences
 /// (the Jiggywiggy challenge and the attract demo), whose input comes from a
@@ -448,8 +506,9 @@ pub struct RumblePoint {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StickDirection {
     /// The direction in degrees from 0 to 360 (about: 360 can occur), truncated
-    /// to an integer; -1 when the stick is in the middle.
-    pub angle: i32,
+    /// to an integer; `None` when the stick is in the middle (the original
+    /// returns -1).
+    pub angle: Option<i32>,
     /// The distance from the middle, at most 1.
     pub magnitude: f32,
 }
@@ -458,6 +517,19 @@ pub struct StickDirection {
 /// product with 2^19, truncated.
 fn to_fixed_point(value: f32) -> i32 {
     truncate_to_i32(value * FIXED_POINT_ONE)
+}
+
+/// The four words of a queued rumble request: the channel, and the start
+/// intensity, the end intensity and the duration in fixed point, converted
+/// in that order (a conversion that panics leaves the later ones undone, as
+/// on the console).
+fn request_words(channel: usize, from: f32, to: f32, duration: f32) -> [u32; 4] {
+    [
+        channel as u32,
+        to_fixed_point(from) as u32,
+        to_fixed_point(to) as u32,
+        to_fixed_point(duration) as u32,
+    ]
 }
 
 /// Raw controller data: what the controller reports for one pad.
@@ -521,13 +593,32 @@ pub struct InputState {
 /// Counts one more frame for each button of `buttons` that is down in
 /// `holds`, and sets the others to 0.
 fn count_hold_frames(holds: &mut HoldFrames, buttons: u16) {
-    for (frames, mask) in holds.iter_mut().zip(HOLD_MASKS) {
-        *frames = if buttons & mask != 0 {
+    for (frames, button) in holds.iter_mut().zip(Button::ALL) {
+        *frames = if buttons & button.mask() != 0 {
             frames.wrapping_add(1)
         } else {
             0
         };
     }
+}
+
+/// The counters of `buttons` in `holds`, in the order given.
+fn counters<const N: usize>(holds: &HoldFrames, buttons: [Button; N]) -> [i32; N] {
+    buttons.map(|button| holds[button.index()])
+}
+
+/// One frame of an L+R+B combo counter: `None` while L and R are not both
+/// down, else `frames` one frame on if B is down too, or 0 if it is not.
+fn combo_step(buttons: u16, frames: i32) -> Option<i32> {
+    let shoulders = Button::L.mask() | Button::R.mask();
+    if buttons & shoulders != shoulders {
+        return None;
+    }
+    Some(if buttons & Button::B.mask() != 0 {
+        frames.wrapping_add(1)
+    } else {
+        0
+    })
 }
 
 impl InputState {
@@ -637,26 +728,19 @@ impl InputState {
             let reading = self.raw_pads[pad];
             self.pad_responding[pad] = reading.error & NO_RESPONSE_ERROR == 0;
 
-            if reading.buttons & MASK_L != 0 && reading.buttons & MASK_R != 0 {
-                self.combo_frames[pad][0] = if reading.buttons & MASK_B != 0 {
-                    self.combo_frames[pad][0].wrapping_add(1)
-                } else {
-                    0
-                };
-            } else {
-                self.combo_frames[pad] = [0; 2];
+            match combo_step(reading.buttons, self.combo_frames[pad][0]) {
+                Some(frames) => self.combo_frames[pad][0] = frames,
+                // Without L and R both down, the pad's readings clear both counters.
+                None => self.combo_frames[pad] = [0; 2],
             }
             count_hold_frames(&mut self.hold_frames[pad], reading.buttons);
 
             if pad == 0 {
                 let buttons = self.game_pad.buttons;
                 count_hold_frames(&mut self.game_pad_hold_frames, buttons);
-                if buttons & MASK_L != 0 && buttons & MASK_R != 0 {
-                    self.combo_frames[pad][1] = if buttons & MASK_B != 0 {
-                        self.combo_frames[pad][1].wrapping_add(1)
-                    } else {
-                        0
-                    };
+                // Without L and R both down, the real pad leaves its counter as it is.
+                if let Some(frames) = combo_step(buttons, self.combo_frames[pad][1]) {
+                    self.combo_frames[pad][1] = frames;
                 }
             }
 
@@ -683,7 +767,7 @@ impl InputState {
     }
 
     /// The direction and size of the stick of a pad: the angle in degrees
-    /// (0 to the right, 90 up), or -1 while the stick is exactly in the
+    /// (0 to the right, 90 up), or `None` while the stick is exactly in the
     /// middle, and the distance from the middle, at most 1.
     ///
     /// # Panics
@@ -694,30 +778,26 @@ impl InputState {
     #[doc(alias = "func_80016A74")]
     pub fn stick_direction(&self, pad: usize) -> StickDirection {
         let [x, y] = self.stick(pad);
-        let mut angle = -1.0;
         let magnitude = (x * x + y * y).sqrt();
-        if magnitude != 0.0 {
-            angle = atan2_degrees_with_hypot(y, x, magnitude);
-        }
+        let angle =
+            (magnitude != 0.0).then(|| truncate_to_i32(atan2_degrees_with_hypot(y, x, magnitude)));
         StickDirection {
-            angle: truncate_to_i32(angle),
+            angle,
             magnitude: if magnitude > 1.0 { 1.0 } else { magnitude },
         }
     }
 
     /// Hold frames of A, B and the four C buttons of a pad, in the order of
-    /// [`button`].
+    /// [`Button`].
     #[doc(alias = "func_80015E80")]
     pub fn face_and_c_hold_frames(&self, pad: usize) -> [i32; 6] {
-        let holds = &self.hold_frames[pad];
-        [holds[0], holds[1], holds[2], holds[3], holds[4], holds[5]]
+        counters(&self.hold_frames[pad], FACE_AND_C)
     }
 
     /// [`InputState::face_and_c_hold_frames`] for the real pad 0.
     #[doc(alias = "func_80015ECC")]
     pub fn game_pad_face_and_c_hold_frames(&self) -> [i32; 6] {
-        let holds = &self.game_pad_hold_frames;
-        [holds[0], holds[1], holds[2], holds[3], holds[4], holds[5]]
+        counters(&self.game_pad_hold_frames, FACE_AND_C)
     }
 
     /// One of the two L+R+B combo counters of a pad (`index` 0 or 1; see
@@ -730,21 +810,19 @@ impl InputState {
     /// Hold frames of Z, L and R of a pad.
     #[doc(alias = "func_80015F28")]
     pub fn shoulder_hold_frames(&self, pad: usize) -> [i32; 3] {
-        let holds = &self.hold_frames[pad];
-        [holds[button::Z], holds[button::L], holds[button::R]]
+        counters(&self.hold_frames[pad], SHOULDERS)
     }
 
     /// [`InputState::shoulder_hold_frames`] for the real pad 0.
     #[doc(alias = "func_80015F5C")]
     pub fn game_pad_shoulder_hold_frames(&self) -> [i32; 3] {
-        let holds = &self.game_pad_hold_frames;
-        [holds[button::Z], holds[button::L], holds[button::R]]
+        counters(&self.game_pad_hold_frames, SHOULDERS)
     }
 
     /// Frames the start button of a pad has been held.
     #[doc(alias = "func_80015F84")]
     pub fn start_hold_frames(&self, pad: usize) -> i32 {
-        self.hold_frames[pad][button::START]
+        self.hold_frames[pad][Button::Start.index()]
     }
 
     /// Frames the start button has been held, or 0 while the pads have never
@@ -756,9 +834,9 @@ impl InputState {
             return 0;
         }
         if pad != 0 {
-            self.hold_frames[pad][button::START]
+            self.hold_frames[pad][Button::Start.index()]
         } else {
-            self.game_pad_hold_frames[button::START]
+            self.game_pad_hold_frames[Button::Start.index()]
         }
     }
 
@@ -766,13 +844,7 @@ impl InputState {
     /// right).
     #[doc(alias = "func_80015FFC")]
     pub fn dpad_hold_frames(&self, pad: usize) -> [i32; 4] {
-        let holds = &self.hold_frames[pad];
-        [
-            holds[button::DPAD_UP],
-            holds[button::DPAD_DOWN],
-            holds[button::DPAD_LEFT],
-            holds[button::DPAD_RIGHT],
-        ]
+        counters(&self.hold_frames[pad], DPAD)
     }
 
     /// [`InputState::dpad_hold_frames`] for the real pad 0.
@@ -780,13 +852,7 @@ impl InputState {
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_80016038")]
     pub fn game_pad_dpad_hold_frames(&self) -> [i32; 4] {
-        let holds = &self.game_pad_hold_frames;
-        [
-            holds[button::DPAD_UP],
-            holds[button::DPAD_DOWN],
-            holds[button::DPAD_LEFT],
-            holds[button::DPAD_RIGHT],
-        ]
+        counters(&self.game_pad_hold_frames, DPAD)
     }
 
     /// The normalised stick of a pad (x, y).
@@ -822,7 +888,7 @@ impl InputState {
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_8001690C")]
     pub fn set_z_hold_frames(&mut self, pad: usize, frames: i32) {
-        self.hold_frames[pad][button::Z] = frames;
+        self.hold_frames[pad][Button::Z.index()] = frames;
     }
 
     /// The real pad 0, before a demo replaces its input (see the field
@@ -832,12 +898,12 @@ impl InputState {
         &self.game_pad
     }
 
-    /// Frames a button of a pad has been held. `button` is an index of
-    /// [`button`]; a larger one is out of range and panics, where the original
-    /// reads the next pad's counters.
+    /// Frames a button of a pad has been held. The original takes the
+    /// counter's index and would read the next pad's counters past 13; the
+    /// game passes constant buttons (A, B and C-down).
     #[doc(alias = "func_80016B30")]
-    pub fn hold_frames(&self, pad: usize, button: usize) -> i32 {
-        self.hold_frames[pad][button]
+    pub fn hold_frames(&self, pad: usize, button: Button) -> i32 {
+        self.hold_frames[pad][button.index()]
     }
 
     /// Frames a shoulder button of a pad has been held: 0 for Z, 1 for L, 2
@@ -845,7 +911,7 @@ impl InputState {
     /// original, and panics past the end of the pad's counters.
     #[doc(alias = "func_80016B54")]
     pub fn shoulder_button_hold_frames(&self, pad: usize, shoulder: usize) -> i32 {
-        self.hold_frames[pad][button::Z + shoulder]
+        self.hold_frames[pad][Button::Z.index() + shoulder]
     }
 
     /// Frames a D-pad direction of a pad has been held: 0 for up, 1 for down,
@@ -855,7 +921,7 @@ impl InputState {
     /// No caller in the game (decomp `dd255b2`).
     #[doc(alias = "func_80016B78")]
     pub fn dpad_button_hold_frames(&self, pad: usize, direction: usize) -> i32 {
-        self.hold_frames[pad][button::DPAD_UP + direction]
+        self.hold_frames[pad][Button::DPadUp.index() + direction]
     }
 
     /// The buttons of `mask` that are down on a pad in this frame.
@@ -1126,13 +1192,7 @@ impl Rumble {
             (attack + decay + sustain, sustain_level, 0.0, release),
         ];
         for (delay, from, to, duration) in stages {
-            let from = to_fixed_point(from);
-            let to = to_fixed_point(to);
-            let duration = to_fixed_point(duration);
-            queue.schedule_request(
-                delay,
-                [channel as u32, from as u32, to as u32, duration as u32],
-            );
+            queue.schedule_request(delay, request_words(channel, from, to, duration));
         }
     }
 
@@ -1163,17 +1223,14 @@ impl Rumble {
             let end_time = pair[1].time * time_scale;
             let start_intensity = pair[0].intensity * intensity_scale;
             let end_intensity = pair[1].intensity * intensity_scale;
-            let start_intensity = to_fixed_point(start_intensity);
-            let end_intensity = to_fixed_point(end_intensity);
-            let duration = to_fixed_point(end_time - start_time);
             queue.schedule_request(
                 start_time,
-                [
-                    channel as u32,
-                    start_intensity as u32,
-                    end_intensity as u32,
-                    duration as u32,
-                ],
+                request_words(
+                    channel,
+                    start_intensity,
+                    end_intensity,
+                    end_time - start_time,
+                ),
             );
         }
     }
@@ -1267,7 +1324,7 @@ mod tests {
         assert_eq!(state.shoulder_hold_frames(1), [106, 107, 108]);
         assert_eq!(state.dpad_hold_frames(3), [309, 310, 311, 312]);
         assert_eq!(state.start_hold_frames(1), 113);
-        assert_eq!(state.hold_frames(3, button::L), 307);
+        assert_eq!(state.hold_frames(3, Button::L), 307);
         assert_eq!(state.shoulder_button_hold_frames(2, 2), 208);
         assert_eq!(state.dpad_button_hold_frames(0, 3), 12);
         assert_eq!(state.game_pad_face_and_c_hold_frames()[5], 1005);
@@ -1295,7 +1352,7 @@ mod tests {
         state.pads[1].stick = [0.5, -0.5];
         state.combo_frames[2] = [3, 4];
         state.set_z_hold_frames(1, 77);
-        assert_eq!(state.hold_frames(1, button::Z), 77);
+        assert_eq!(state.hold_frames(1, Button::Z), 77);
         state.reset_pads();
         assert_eq!(state.pads, [PadState::default(); PAD_COUNT]);
         assert_eq!(state.combo_hold_frames(2, 1), 0);
@@ -1488,24 +1545,29 @@ mod tests {
         state.raw_pads[1] = reading(0x8000 | 0x0800 | 0x1000, 0, 0);
         update_plain(&mut state);
         update_plain(&mut state);
-        assert_eq!(state.hold_frames(1, button::A), 2);
-        assert_eq!(state.hold_frames(1, button::DPAD_UP), 2);
+        assert_eq!(state.hold_frames(1, Button::A), 2);
+        assert_eq!(state.hold_frames(1, Button::DPadUp), 2);
         assert_eq!(state.start_hold_frames(1), 2);
-        assert_eq!(state.hold_frames(1, button::B), 0);
-        assert_eq!(state.hold_frames(0, button::A), 0);
+        assert_eq!(state.hold_frames(1, Button::B), 0);
+        assert_eq!(state.hold_frames(0, Button::A), 0);
         state.raw_pads[1].buttons = 0x8000;
         update_plain(&mut state);
-        assert_eq!(state.hold_frames(1, button::A), 3);
-        assert_eq!(state.hold_frames(1, button::DPAD_UP), 0);
+        assert_eq!(state.hold_frames(1, Button::A), 3);
+        assert_eq!(state.hold_frames(1, Button::DPadUp), 0);
         // Every button has its own counter and mask.
-        for (index, mask) in HOLD_MASKS.iter().enumerate() {
+        for button in Button::ALL {
             let mut state = InputState::default();
-            state.raw_pads[3].buttons = *mask;
+            state.raw_pads[3].buttons = button.mask();
             update_plain(&mut state);
             let mut expected = [0; BUTTON_COUNT];
-            expected[index] = 1;
-            assert_eq!(state.hold_frames[3], expected, "mask {mask:#x}");
+            expected[button.index()] = 1;
+            assert_eq!(state.hold_frames[3], expected, "{button:?}");
         }
+        // The masks are the 14 bits of the controller's buttons.
+        let all = Button::ALL
+            .iter()
+            .fold(0, |bits, button| bits | button.mask());
+        assert_eq!(all, 0xFF3F);
     }
 
     #[test]
@@ -1608,12 +1670,12 @@ mod tests {
         let mut state = InputState::default();
         state.raw_pads[0].buttons = 0x0020 | 0x0010 | 0x4000 | 0x8000;
         state.combo_frames[0] = [i32::MAX, i32::MAX];
-        state.hold_frames[0][button::A] = i32::MAX;
-        state.game_pad_hold_frames[button::A] = i32::MAX;
+        state.hold_frames[0][Button::A.index()] = i32::MAX;
+        state.game_pad_hold_frames[Button::A.index()] = i32::MAX;
         update_plain(&mut state);
         assert_eq!(state.combo_frames[0], [i32::MIN, i32::MIN]);
-        assert_eq!(state.hold_frames[0][button::A], i32::MIN);
-        assert_eq!(state.game_pad_hold_frames[button::A], i32::MIN);
+        assert_eq!(state.hold_frames[0][Button::A.index()], i32::MIN);
+        assert_eq!(state.game_pad_hold_frames[Button::A.index()], i32::MIN);
     }
 
     #[test]
@@ -1641,10 +1703,10 @@ mod tests {
         // The real pad (Z) is in game_pad and its counters, the demo's input
         // (A and the stick) is in pad 0 of the readings and the counters.
         assert_eq!(state.game_pad.buttons, 0x2000);
-        assert_eq!(state.game_pad_hold_frames[button::Z], 1);
-        assert_eq!(state.game_pad_hold_frames[button::A], 0);
-        assert_eq!(state.hold_frames(0, button::A), 1);
-        assert_eq!(state.hold_frames(0, button::Z), 0);
+        assert_eq!(state.game_pad_hold_frames[Button::Z.index()], 1);
+        assert_eq!(state.game_pad_hold_frames[Button::A.index()], 0);
+        assert_eq!(state.hold_frames(0, Button::A), 1);
+        assert_eq!(state.hold_frames(0, Button::Z), 0);
         assert_eq!(state.raw_pads[0].stick_x, 30);
         assert_eq!(state.game_pad.stick_x, 0);
         // The recorded frame's retraces set the frame time (3 retraces: 0.05 s).
@@ -1676,7 +1738,7 @@ mod tests {
     fn a_stick_in_the_middle_has_no_direction() {
         let state = InputState::default();
         let direction = state.stick_direction(0);
-        assert_eq!(direction.angle, -1);
+        assert_eq!(direction.angle, None);
         assert_eq!(direction.magnitude, 0.0);
     }
 
