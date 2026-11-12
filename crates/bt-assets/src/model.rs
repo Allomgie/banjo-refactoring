@@ -96,6 +96,10 @@ pub enum ModelError {
     },
     /// The part has a negative count.
     NegativeCount,
+    /// The part names a negative index.
+    NegativeIndex,
+    /// The part steps to an offset before its start.
+    OffsetBeforeStart,
     /// The model has no such section.
     MissingSection,
 }
@@ -107,6 +111,8 @@ impl std::fmt::Display for ModelError {
                 write!(f, "needs {needed} bytes, {available} are left")
             }
             ModelError::NegativeCount => write!(f, "negative count"),
+            ModelError::NegativeIndex => write!(f, "negative index"),
+            ModelError::OffsetBeforeStart => write!(f, "offset before the start"),
             ModelError::MissingSection => write!(f, "the model has no such section"),
         }
     }

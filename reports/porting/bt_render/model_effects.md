@@ -42,7 +42,7 @@ What the oracle compared, and what it could not:
   because the structure the functions rely on (the flagged vertices, the number of normals, the
   alignment) has to match the lists they work on; the morph getters and the lookup also ran on
   the morph sections of the 25 models of the ROM that have one, the walk of the targets was checked
-  against the record sizes of those 25 (`targets_end`), and both skinning functions ran on the
+  against the record sizes of those 25 (the test sums the parsed targets), and both skinning functions ran on the
   skinning sections of the 106 models that have one (41 with normals), with lists and buffers big
   enough for the largest (3000 vertices, 100 matrices, groups of 200 points and 781 normals).
 - The assembly transforms of points and normals (`func_80116568`, `func_801163B0`,
@@ -103,7 +103,10 @@ channel was caught.
   has ported it. `skinning` and `morph` need two of its functions: they are methods of
   `SkinningEnvironment` (like `func_80116684` in `bone_matrices`), the oracle stubs them, and
   their maths is not checked. Who ports the unit, and whether its functions then come into
-  `skinning.rs` or a module of their own, is open. The transform of the points is `round.w.s`
+  `skinning.rs` or a module of their own, is open. (Since answered: the unit is ported as
+  `bt_render::model::point_transforms`; the trait's transform methods call those ports by
+  default, the oracle of these TUs keeps its stubs, and the maths is checked by the oracle of
+  `point_transforms`.) The transform of the points is `round.w.s`
   of a 3x3-and-translation product (nearest even), that of the normals multiplies by a
   constant (`D_80126630`, whose bits are those of 1/127) and the 3x3 part; the unit needs
   `mfc0`/`mtc0` of the status register (the FR bit), which the runner has not been tried
@@ -181,7 +184,9 @@ Decisions a reviewer should check:
    as `ScratchBuffers`; the methods get the whole scratch buffer as destination, because the stub writes a
    fixed number of entries. The alternative, porting the two assembly functions here, was left out: the
    unit `core2/1EEFCA0.s` is not mine, and one of them needs a constant that is initialised data
-   (`D_80126630`, the bits of 1/127), which guide §8 does not let me decide.
+   (`D_80126630`, the bits of 1/127), which guide §8 does not let me decide. (Since: the unit is
+   ported, and the transform methods default to the ports; they take the group's points and
+   normals, not the group.)
 2. The sections are parsed into typed records inside `bt_render` (not `bt_assets::model`, where the other
    sections' parsers are), as the brief placed the functions; they use `bt_assets::model::ModelError`
    and `VertexList`, and a private reader (`section_bytes.rs`). The dirty bit is not in `VertexList` (that

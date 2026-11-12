@@ -78,6 +78,8 @@
 //!
 //! The findings are in `reports/porting/bt_render/model_zones.md`.
 
+use std::ops::Range;
+
 use bt_assets::model::vertex_groups::VertexGroups;
 use bt_assets::model::{Model, N64Vertex, Section, VertexList};
 use bt_core::math::vec3::{ShortVec3, Vec3, add_assign_float_to_short, is_zero};
@@ -96,39 +98,78 @@ pub struct VertexRun {
     pub count: u16,
 }
 
+impl VertexRun {
+    /// The part of the vertex list the run covers.
+    pub fn range(self) -> Range<usize> {
+        let first = usize::from(self.first);
+        first..first + usize::from(self.count)
+    }
+}
+
 /// The vertices of one group: the runs, and a copy of the original vertices
-/// in the order of the runs.
+/// in the order of the runs, one for each vertex of the runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupChunk {
-    /// The id of the group.
-    pub group_id: i16,
-    /// The runs of the group's vertices.
-    pub runs: Vec<VertexRun>,
-    /// The vertices as the model had them, one for each vertex of the runs.
-    pub original: Vec<N64Vertex>,
+    group_id: i16,
+    runs: Vec<VertexRun>,
+    original: Vec<N64Vertex>,
 }
 
 impl GroupChunk {
-    /// The part of the vertex list a run covers.
-    fn run_range(run: VertexRun) -> std::ops::Range<usize> {
-        let first = usize::from(run.first);
-        first..first + usize::from(run.count)
+    /// The chunk of a group: its runs, and the original vertices in the
+    /// order of the runs.
+    ///
+    /// # Panics
+    ///
+    /// If the runs do not cover as many vertices as `original` holds.
+    pub fn new(group_id: i16, runs: Vec<VertexRun>, original: Vec<N64Vertex>) -> GroupChunk {
+        let covered: usize = runs.iter().map(|run| usize::from(run.count)).sum();
+        assert_eq!(
+            covered,
+            original.len(),
+            "one original vertex for each vertex of the runs"
+        );
+        GroupChunk {
+            group_id,
+            runs,
+            original,
+        }
+    }
+
+    /// The id of the group.
+    pub fn group_id(&self) -> i16 {
+        self.group_id
+    }
+
+    /// The runs of the group's vertices.
+    pub fn runs(&self) -> &[VertexRun] {
+        &self.runs
+    }
+
+    /// The vertices as the model had them, in the order of the runs.
+    pub fn original(&self) -> &[N64Vertex] {
+        &self.original
+    }
+
+    /// Each run with its part of the original vertices.
+    fn runs_with_originals(&self) -> impl Iterator<Item = (VertexRun, &[N64Vertex])> {
+        let mut rest = self.original.as_slice();
+        self.runs.iter().map(move |&run| {
+            let (original, tail) = rest.split_at(usize::from(run.count));
+            rest = tail;
+            (run, original)
+        })
     }
 }
 
 /// The mesh-group instance of a model.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeshGroups {
-    /// The model's asset id (`+0`).
-    pub model_id: i32,
-    /// The translation (`+8`) that a group's bounding box gets.
-    pub translation: Vec3,
-    /// The vertex list the iteration works on (`+0x14`).
-    pub vertex_list: VertexListRef,
-    /// The second vertex list (`+0x18`).
-    pub other_vertex_list: VertexListRef,
-    /// The chunks, in the order of the id section.
-    pub chunks: Vec<GroupChunk>,
+    model_id: i32,
+    translation: Vec3,
+    vertex_list: VertexListRef,
+    other_vertex_list: VertexListRef,
+    chunks: Vec<GroupChunk>,
 }
 
 /// The offset of the model's vertex-group section, or `None` if it has none.
@@ -147,6 +188,49 @@ pub fn group_vertex_count(groups: &VertexGroups, group_id: i32) -> i16 {
 }
 
 impl MeshGroups {
+    /// An instance of these parts, as [`MeshGroups::build`] makes one from
+    /// a model.
+    pub fn new(
+        model_id: i32,
+        translation: Vec3,
+        vertex_list: VertexListRef,
+        other_vertex_list: VertexListRef,
+        chunks: Vec<GroupChunk>,
+    ) -> MeshGroups {
+        MeshGroups {
+            model_id,
+            translation,
+            vertex_list,
+            other_vertex_list,
+            chunks,
+        }
+    }
+
+    /// The model's asset id (`+0`).
+    pub fn model_id(&self) -> i32 {
+        self.model_id
+    }
+
+    /// The translation (`+8`) that a group's bounding box gets.
+    pub fn translation(&self) -> Vec3 {
+        self.translation
+    }
+
+    /// The vertex list the iteration works on (`+0x14`).
+    pub fn vertex_list(&self) -> VertexListRef {
+        self.vertex_list
+    }
+
+    /// The second vertex list (`+0x18`).
+    pub fn other_vertex_list(&self) -> VertexListRef {
+        self.other_vertex_list
+    }
+
+    /// The chunks, in the order of the id section.
+    pub fn chunks(&self) -> &[GroupChunk] {
+        &self.chunks
+    }
+
     /// Sets the vertex list the iteration works on (`+0x14`).
     #[doc(alias = "glid_entrypoint_5")]
     pub fn set_vertex_list(&mut self, list: VertexListRef) {
@@ -184,15 +268,8 @@ impl MeshGroups {
         let Some(chunk) = self.chunk(group_id) else {
             return;
         };
-        let mut original = 0;
-        for &run in &chunk.runs {
-            let count = usize::from(run.count);
-            callback(
-                chunk.group_id,
-                &chunk.original[original..original + count],
-                &mut vertices[GroupChunk::run_range(run)],
-            );
-            original += count;
+        for (run, original) in chunk.runs_with_originals() {
+            callback(chunk.group_id, original, &mut vertices[run.range()]);
         }
     }
 
@@ -213,16 +290,12 @@ impl MeshGroups {
         let Some(chunk) = self.chunk(group_id) else {
             return;
         };
-        let mut original = 0;
-        for &run in &chunk.runs {
-            let count = usize::from(run.count);
-            let range = GroupChunk::run_range(run);
+        for (run, original) in chunk.runs_with_originals() {
             callback(
-                &chunk.original[original..original + count],
-                &mut vertices[range.clone()],
-                &mut other_vertices[range],
+                original,
+                &mut vertices[run.range()],
+                &mut other_vertices[run.range()],
             );
-            original += count;
         }
     }
 
@@ -266,15 +339,13 @@ impl MeshGroups {
         let Some(chunk) = self.chunk(group_id) else {
             return;
         };
-        let mut original = 0;
-        for &run in &chunk.runs {
-            let normals = normals_from(run.first);
-            let count = usize::from(run.count);
-            let run_vertices = &mut vertices[GroupChunk::run_range(run)];
-            for (index, vertex) in run_vertices.iter_mut().enumerate() {
-                callback(&chunk.original[original + index], vertex, &normals[index]);
+        for (run, original) in chunk.runs_with_originals() {
+            let normals = &normals_from(run.first)[..usize::from(run.count)];
+            for ((original, vertex), normal) in
+                original.iter().zip(&mut vertices[run.range()]).zip(normals)
+            {
+                callback(original, vertex, normal);
             }
-            original += count;
         }
     }
 
@@ -291,12 +362,9 @@ impl MeshGroups {
         mut callback: impl FnMut(i16, &N64Vertex, &mut N64Vertex),
     ) {
         for chunk in &self.chunks {
-            let mut original = 0;
-            for &run in &chunk.runs {
-                let range = GroupChunk::run_range(run);
-                for vertex in &mut vertices[range] {
-                    callback(chunk.group_id, &chunk.original[original], vertex);
-                    original += 1;
+            for (run, original) in chunk.runs_with_originals() {
+                for (original, vertex) in original.iter().zip(&mut vertices[run.range()]) {
+                    callback(chunk.group_id, original, vertex);
                 }
             }
         }
@@ -329,37 +397,21 @@ impl MeshGroups {
         vertices: &[N64Vertex],
         group_id: i32,
     ) -> (ShortVec3, ShortVec3) {
-        let mut min = ShortVec3::default();
-        let mut max = ShortVec3::default();
         let Some(group) = groups.find_group(group_id) else {
-            return (min, max);
+            return (ShortVec3::default(), ShortVec3::default());
         };
-        for (position, &index) in group.indices.iter().enumerate() {
-            let vertex =
-                &vertices[usize::try_from(index).expect("a vertex number is not negative")];
-            let point = vertex.position;
-            let mut lo = [min.x, min.y, min.z];
-            let mut hi = [max.x, max.y, max.z];
-            for axis in 0..3 {
-                if position == 0 {
-                    lo[axis] = point[axis];
-                    hi[axis] = point[axis];
-                } else {
-                    lo[axis] = if point[axis] < lo[axis] {
-                        point[axis]
-                    } else {
-                        lo[axis]
-                    };
-                    hi[axis] = if hi[axis] < point[axis] {
-                        point[axis]
-                    } else {
-                        hi[axis]
-                    };
-                }
-            }
-            min = ShortVec3::new(lo[0], lo[1], lo[2]);
-            max = ShortVec3::new(hi[0], hi[1], hi[2]);
-        }
+        let mut positions = group.indices.iter().map(|&index| {
+            vertices[usize::try_from(index).expect("a vertex number is not negative")].position
+        });
+        let first = positions.next().unwrap_or([0; 3]);
+        let (lo, hi) = positions.fold((first, first), |(lo, hi), point| {
+            (
+                std::array::from_fn(|axis| lo[axis].min(point[axis])),
+                std::array::from_fn(|axis| hi[axis].max(point[axis])),
+            )
+        });
+        let mut min = ShortVec3::new(lo[0], lo[1], lo[2]);
+        let mut max = ShortVec3::new(hi[0], hi[1], hi[2]);
         if let Some(translation) = self.applied_translation() {
             add_assign_float_to_short(&mut min, translation);
             add_assign_float_to_short(&mut max, translation);
@@ -402,6 +454,9 @@ impl MeshGroups {
         let list_start = model.unchecked_section_offset(Section::VertexList) as usize;
         let groups = VertexGroups::parse(&model.as_bytes()[section..])
             .expect("the vertex-group section fits the model");
+        // The vertices are read where the list's records lie, as the original
+        // reads them, not through the list's count word: whether a group of
+        // the game names a vertex past the count is not known.
         let vertex_at = |index: i16| {
             let index = usize::try_from(index).expect("a vertex number is not negative");
             let at = list_start + VertexList::VERTICES_OFFSET as usize + index * N64Vertex::SIZE;
@@ -488,26 +543,26 @@ mod tests {
     #[test]
     fn builds_runs_and_copies() {
         let groups = built();
-        assert_eq!(groups.model_id, 0x700);
-        assert_eq!(groups.vertex_list, VertexListRef(0x60));
-        assert_eq!(groups.chunks.len(), 2);
-        assert_eq!(groups.chunks[0].group_id, 5);
+        assert_eq!(groups.model_id(), 0x700);
+        assert_eq!(groups.vertex_list(), VertexListRef(0x60));
+        assert_eq!(groups.chunks().len(), 2);
+        assert_eq!(groups.chunks()[0].group_id(), 5);
         assert_eq!(
-            groups.chunks[0].runs,
-            vec![
+            groups.chunks()[0].runs(),
+            [
                 VertexRun { first: 1, count: 2 },
                 VertexRun { first: 4, count: 1 }
             ]
         );
-        let originals: Vec<u8> = groups.chunks[0]
-            .original
+        let originals: Vec<u8> = groups.chunks()[0]
+            .original()
             .iter()
             .map(|v| v.color[0])
             .collect();
         assert_eq!(originals, vec![1, 2, 4]);
         assert_eq!(
-            groups.chunks[1].runs,
-            vec![VertexRun { first: 0, count: 1 }]
+            groups.chunks()[1].runs(),
+            [VertexRun { first: 0, count: 1 }]
         );
     }
 

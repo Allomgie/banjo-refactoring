@@ -33,9 +33,13 @@
 //! - `func_80100480`, the scratch buffer of a slot, is [`ScratchBuffers`] and
 //!   the request that [`SkinningEnvironment::scratch_requested`] reports.
 //! - `func_80116568` and `func_801163B0`, the transforms of a run of points and
-//!   of normals, are assembly of `core2/1EEFCA0.s` (not ported yet):
-//!   [`SkinningEnvironment::transform_points`] and
-//!   [`SkinningEnvironment::transform_normals`].
+//!   of normals (assembly of `core2/1EEFCA0`), are ported in
+//!   [`point_transforms`]. The posing reaches them
+//!   through [`SkinningEnvironment::transform_points`] and
+//!   [`SkinningEnvironment::transform_normals`], whose default methods call
+//!   the ports; the oracle's environment replaces them by the stubs of the
+//!   specification, so that each call is compared where the original makes
+//!   it.
 //! - `osWritebackDCache` is [`SkinningEnvironment::write_back_vertices`] and
 //!   [`SkinningEnvironment::write_back_normals`].
 //!
@@ -64,17 +68,23 @@
 //! - **Conversions.** The normals are stored as `(int)(normal * 127.0)` and the
 //!   low byte, a conversion that stops (a panic) outside the `int` range.
 
-use bt_assets::model::{ModelError, VertexList};
+use bt_assets::model::{ModelError, N64Vertex, VertexList};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix::Mat4;
+use bt_core::math::vec3::Vec3;
 
 use super::bone_matrices::BoneMatrixList;
+use super::point_transforms;
 use super::section_bytes::SectionBytes;
+
+/// The scratch slot of the points (three halfwords each), the first argument
+/// of `func_80100480`.
+pub const POINT_SCRATCH_SLOT: u8 = 4;
+/// The scratch slot of the transformed normals (three floats each).
+pub const NORMAL_SCRATCH_SLOT: u8 = 2;
 
 /// The scale from a unit normal to the signed byte of the vertex list.
 const NORMAL_BYTE_SCALE: f32 = 127.0;
-/// The size of one vertex of the list in bytes (the write-back's unit).
-const VERTEX_BYTES: usize = 16;
 /// The size of one entry of the normal buffer in bytes (the write-back's unit).
 const NORMAL_ENTRY_BYTES: usize = 4;
 /// The separator between the vertices of two points.
@@ -87,44 +97,27 @@ pub struct SkinGroup {
     pub bone: i16,
     /// The points, in the bone's space.
     pub points: Vec<[i16; 3]>,
-    /// The number of normals the group's header names. With normals in the
-    /// section these are `normals`; without, they are not in the stream.
-    pub normal_count: i16,
-    /// The normals as signed bytes, in the bone's space.
+    /// The normals as signed bytes, in the bone's space (none if the section
+    /// has no normals: the counts of the group's header are not in the
+    /// stream then).
     pub normals: Vec<[i8; 3]>,
     /// The vertex numbers: those of the first point, `-1`, those of the second
     /// and so on. The terminator is not part of the list.
     pub vertex_numbers: Vec<i16>,
-    /// Where the group's record starts in the section, in bytes.
-    pub offset: u32,
-    /// Whether the section's normals are in the stream (the section's flag).
-    pub has_normals: bool,
 }
 
-impl SkinGroup {
-    /// Where the group's points start in the section, in bytes.
-    pub fn points_offset(&self) -> u32 {
-        self.offset + 6
-    }
-
-    /// Where the group's normals start in the section, in bytes.
-    pub fn normals_offset(&self) -> u32 {
-        self.points_offset() + 6 * self.points.len() as u32
-    }
-}
-
-/// The buffers of the scratch slots the skinning uses: the points (slot 4,
-/// three halfwords each) and the normals (slot 2, three floats each). They keep
-/// what the last use wrote.
+/// The buffers of the scratch slots the skinning uses: the points
+/// ([`POINT_SCRATCH_SLOT`]) and the normals ([`NORMAL_SCRATCH_SLOT`]). They
+/// keep what the last use wrote.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ScratchBuffers {
     points: Vec<[i16; 3]>,
-    normals: Vec<[f32; 3]>,
+    normals: Vec<Vec3>,
 }
 
 impl ScratchBuffers {
     /// Buffers that hold these entries.
-    pub fn from_parts(points: Vec<[i16; 3]>, normals: Vec<[f32; 3]>) -> ScratchBuffers {
+    pub fn from_parts(points: Vec<[i16; 3]>, normals: Vec<Vec3>) -> ScratchBuffers {
         ScratchBuffers { points, normals }
     }
 
@@ -134,7 +127,7 @@ impl ScratchBuffers {
     }
 
     /// The normals buffer.
-    pub fn normals(&self) -> &[[f32; 3]] {
+    pub fn normals(&self) -> &[Vec3] {
         &self.normals
     }
 
@@ -144,35 +137,42 @@ impl ScratchBuffers {
     }
 
     /// The normals buffer, grown to hold `count` normals (it never shrinks).
-    pub fn normals_for(&mut self, count: usize) -> &mut [[f32; 3]] {
-        grown(&mut self.normals, count, [0.0; 3])
+    pub fn normals_for(&mut self, count: usize) -> &mut [Vec3] {
+        grown(&mut self.normals, count, Vec3::ZERO)
     }
 }
 
 /// What the posing asks of the rest of the game: the scratch requests, the two
-/// assembly transforms and the cache write-back. The methods name the originals
-/// in their doc and carry no alias (guide §5).
+/// transforms and the cache write-back. The transforms are ported
+/// ([`point_transforms`]) and are the default methods; an environment
+/// replaces them only to observe the calls (the oracle). The methods name the
+/// originals in their doc and carry no alias (guide §5).
 pub trait SkinningEnvironment {
     /// The original's `func_80100480(slot, count)`: the scratch buffer of
-    /// `slot` is requested for `count` entries (slot 4 holds points, slot 2
-    /// normals).
+    /// `slot` is requested for `count` entries.
     fn scratch_requested(&mut self, slot: u8, count: usize);
 
-    /// The original's `func_80116568` (assembly): transforms the points of
-    /// `group` by `matrix` and writes them to the start of `dest`, the points
-    /// scratch buffer (at least as many entries as the group has points).
-    fn transform_points(&mut self, matrix: &Mat4, group: &SkinGroup, dest: &mut [[i16; 3]]);
+    /// The original's `func_80116568`: transforms `points` by `matrix` and
+    /// writes them to the start of `dest`, the points scratch buffer (at
+    /// least as many entries as there are points).
+    fn transform_points(&mut self, matrix: &Mat4, points: &[[i16; 3]], dest: &mut [[i16; 3]]) {
+        point_transforms::transform_points(matrix, points, dest, count_word(points.len()));
+    }
 
     /// The original's `func_80116568` called with the same buffer as source
     /// and destination: transforms the first `count` entries of `points`, the
     /// points scratch buffer, by `matrix` in place.
-    fn transform_points_in_place(&mut self, matrix: &Mat4, count: usize, points: &mut [[i16; 3]]);
+    fn transform_points_in_place(&mut self, matrix: &Mat4, count: usize, points: &mut [[i16; 3]]) {
+        point_transforms::transform_points_in_place(matrix, points, count_word(count));
+    }
 
-    /// The original's `func_801163B0` (assembly): transforms the normals of
-    /// `group` by the rotation of `matrix` and writes them, as unit vectors, to
-    /// the start of `dest`, the normals scratch buffer (at least as many
-    /// entries as the group has normals).
-    fn transform_normals(&mut self, matrix: &Mat4, group: &SkinGroup, dest: &mut [[f32; 3]]);
+    /// The original's `func_801163B0`: transforms the packed `normals` by the
+    /// rotation of `matrix` and writes them, as unit vectors, to the start of
+    /// `dest`, the normals scratch buffer (at least as many entries as there
+    /// are normals).
+    fn transform_normals(&mut self, matrix: &Mat4, normals: &[[i8; 3]], dest: &mut [Vec3]) {
+        point_transforms::rotate_packed_normals(normals, matrix, dest, count_word(normals.len()));
+    }
 
     /// The original's `osWritebackDCache` of the vertex list's vertices.
     fn write_back_vertices(&mut self, bytes: usize);
@@ -202,7 +202,6 @@ impl SkinningSection {
         let mut groups = Vec::new();
         let mut at = 4;
         for _ in 0..group_count.max(0) {
-            let offset = at;
             let point_count =
                 usize::try_from(bytes.i16(at + 2)?).map_err(|_| ModelError::NegativeCount)?;
             let normal_count = bytes.i16(at + 4)?;
@@ -237,11 +236,8 @@ impl SkinningSection {
             groups.push(SkinGroup {
                 bone: bytes.i16(at)?,
                 points,
-                normal_count,
                 normals,
                 vertex_numbers,
-                offset: offset as u32,
-                has_normals,
             });
             at = cursor;
         }
@@ -279,7 +275,7 @@ impl SkinningSection {
         env: &mut impl SkinningEnvironment,
     ) {
         for group in &self.groups {
-            env.scratch_requested(4, group.points.len());
+            env.scratch_requested(POINT_SCRATCH_SLOT, group.points.len());
             let points = scratch.points_for(group.points.len());
             transform_group_points(anim, group, points, env);
             scatter_positions(group, points, vertices, |_, _| {});
@@ -315,19 +311,19 @@ impl SkinningSection {
             normals: normal_buffer,
         } = scratch;
         for group in &self.groups {
-            env.scratch_requested(4, group.points.len());
+            env.scratch_requested(POINT_SCRATCH_SLOT, group.points.len());
             let points = grown(point_buffer, group.points.len(), [0; 3]);
             transform_group_points(anim, group, points, env);
-            env.scratch_requested(2, group.normals.len());
-            let unit_normals = grown(normal_buffer, group.normals.len(), [0.0; 3]);
+            env.scratch_requested(NORMAL_SCRATCH_SLOT, group.normals.len());
+            let unit_normals = grown(normal_buffer, group.normals.len(), Vec3::ZERO);
             let matrix = anim.matrix(i32::from(group.bone));
-            env.transform_normals(matrix, group, unit_normals);
-            let unit_normals: &[[f32; 3]] = unit_normals;
+            env.transform_normals(matrix, &group.normals, unit_normals);
+            let unit_normals: &[Vec3] = unit_normals;
             scatter_positions(group, points, vertices, |vertex_number, k| {
                 let normal = unit_normals[k];
                 for (byte, component) in normals[vertex_number * NORMAL_ENTRY_BYTES..]
                     .iter_mut()
-                    .zip(normal)
+                    .zip([normal.x, normal.y, normal.z])
                 {
                     *byte = truncate_to_i32(component * NORMAL_BYTE_SCALE) as u8;
                 }
@@ -347,7 +343,12 @@ fn grown<T: Copy>(buffer: &mut Vec<T>, count: usize, fill: T) -> &mut [T] {
 }
 
 fn vertex_bytes(vertices: &VertexList) -> usize {
-    vertices.vertices().len() * VERTEX_BYTES
+    vertices.vertices().len() * N64Vertex::SIZE
+}
+
+/// A count as the transforms take it (an `int`).
+fn count_word(count: usize) -> i32 {
+    i32::try_from(count).expect("a count of the section fits an int")
 }
 
 /// Asks for the group's points scratch, transforms the group's points with its
@@ -363,7 +364,7 @@ fn transform_group_points(
         "the original's transform loop would write one point"
     );
     let matrix = anim.matrix(i32::from(group.bone));
-    env.transform_points(matrix, group, points);
+    env.transform_points(matrix, &group.points, points);
 }
 
 /// Writes the points into the vertices of the group's numbers; `normal` is
@@ -403,21 +404,18 @@ mod tests {
             self.scratch.push((slot, count));
         }
 
-        fn transform_points(&mut self, matrix: &Mat4, group: &SkinGroup, dest: &mut [[i16; 3]]) {
+        fn transform_points(&mut self, matrix: &Mat4, points: &[[i16; 3]], dest: &mut [[i16; 3]]) {
             // Translates by the X translation of the matrix.
             let shift = matrix.rows[3][0] as i16;
-            for (out, point) in dest.iter_mut().zip(&group.points) {
+            for (out, point) in dest.iter_mut().zip(points) {
                 *out = point.map(|v| v + shift);
             }
         }
 
-        fn transform_points_in_place(&mut self, _: &Mat4, _: usize, _: &mut [[i16; 3]]) {
-            unreachable!("not used by the skinning");
-        }
-
-        fn transform_normals(&mut self, _: &Mat4, group: &SkinGroup, dest: &mut [[f32; 3]]) {
-            for (out, normal) in dest.iter_mut().zip(&group.normals) {
-                *out = normal.map(|v| f32::from(v) / 127.0);
+        fn transform_normals(&mut self, _: &Mat4, normals: &[[i8; 3]], dest: &mut [Vec3]) {
+            for (out, normal) in dest.iter_mut().zip(normals) {
+                let [x, y, z] = normal.map(|v| f32::from(v) / 127.0);
+                *out = Vec3::new(x, y, z);
             }
         }
 

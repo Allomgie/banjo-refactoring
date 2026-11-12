@@ -73,10 +73,13 @@
 //!   hold, which are the section and the id its callers pass. The port takes
 //!   both. No caller in the decomp.
 //! - **The scratch buffer.** `dbmorph_entrypoint_4` carries the points through
-//!   the scratch buffer of slot 4 (`func_80100480`), which the caller keeps as
-//!   [`ScratchBuffers`] and the environment is told of, as in the skinning
-//!   (`overlays/db/anim.c`, [`super::skinning`]). The transform of the points
-//!   is the assembly `func_80116568`, a method of [`SkinningEnvironment`].
+//!   the scratch buffer of [`POINT_SCRATCH_SLOT`] (`func_80100480`), which the
+//!   caller keeps as [`ScratchBuffers`] and the environment is told of, as in
+//!   the skinning (`overlays/db/anim.c`, [`super::skinning`]). The transform
+//!   of the points is the assembly `func_80116568`, reached through
+//!   [`SkinningEnvironment::transform_points_in_place`] (by default its port).
+//! - **Morph ids are `int`s**, as the callers pass them: only one in the range
+//!   of the record's byte can find a record.
 //!   A record with no vertices would make the assembly's loop write one point
 //!   past the buffer; the port panics (latent).
 
@@ -85,7 +88,7 @@ use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 
 use super::bone_matrices::BoneMatrixList;
 use super::section_bytes::SectionBytes;
-use super::skinning::{ScratchBuffers, SkinningEnvironment};
+use super::skinning::{POINT_SCRATCH_SLOT, ScratchBuffers, SkinningEnvironment};
 
 /// The flag of a vertex (in its flags word) that marks it as moved by a morph.
 pub const MORPH_VERTEX_FLAG: u16 = 0x4000;
@@ -111,17 +114,11 @@ pub struct MorphRecord {
     /// The id the callers look the record up by.
     pub id: u8,
     /// The index in the model's list of the first vertex the record covers.
-    pub first_vertex: i16,
+    pub first_vertex: usize,
     /// How many of the vertices from there on carry [`MORPH_VERTEX_FLAG`].
-    pub vertex_count: i16,
+    pub vertex_count: usize,
     /// The targets, one weight each.
     pub targets: Vec<MorphTarget>,
-    /// Where the record starts in the section, in bytes.
-    pub offset: u32,
-    /// Where the last target of the record ends, after the padding, in bytes.
-    /// For the sections of the game this is `offset` plus the size the record
-    /// states.
-    pub targets_end: u32,
 }
 
 /// The vertices a morph works on: the instance's list, which it changes, the
@@ -151,19 +148,23 @@ impl MorphSection {
     ///
     /// # Errors
     ///
-    /// If a count is negative or the bytes end before a record does.
+    /// If a vertex or delta count or a record's first vertex is negative, a
+    /// record's size steps back before the section, or the bytes end before
+    /// a record does.
     pub fn parse(bytes: &[u8]) -> Result<MorphSection, ModelError> {
         let bytes = SectionBytes(bytes);
         let record_count = bytes.i16(0)?;
         let first_field = bytes.i16(2)?;
         let mut records = Vec::new();
         let mut at = 4;
+        // A negative record count runs no record, as the original's loop
+        // does; [`MorphSection::record_count`] answers the word as it is.
         for _ in 0..record_count.max(0) {
             let target_count = bytes.u8(at + 3)?;
-            let vertex_count = bytes.i16(at + 6)?;
-            if vertex_count < 0 {
-                return Err(ModelError::NegativeCount);
-            }
+            let first_vertex =
+                usize::try_from(bytes.i16(at + 4)?).map_err(|_| ModelError::NegativeIndex)?;
+            let vertex_count =
+                usize::try_from(bytes.i16(at + 6)?).map_err(|_| ModelError::NegativeCount)?;
             let mut target_at = at + 0xC;
             let mut targets = Vec::new();
             for _ in 0..target_count {
@@ -205,15 +206,14 @@ impl MorphSection {
             records.push(MorphRecord {
                 bone: bytes.i16(at)?,
                 id: bytes.u8(at + 2)?,
-                first_vertex: bytes.i16(at + 4)?,
+                first_vertex,
                 vertex_count,
                 targets,
-                offset: at as u32,
-                targets_end: target_at as u32,
             });
-            let size = bytes.i32(at + 8)?;
-            at = usize::try_from(i64::try_from(at).expect("an offset") + i64::from(size))
-                .map_err(|_| ModelError::NegativeCount)?;
+            let size = isize::try_from(bytes.i32(at + 8)?).expect("an int fits isize");
+            at = at
+                .checked_add_signed(size)
+                .ok_or(ModelError::OffsetBeforeStart)?;
         }
         Ok(MorphSection {
             record_count,
@@ -274,8 +274,9 @@ impl MorphSection {
     /// # Panics
     ///
     /// If no record has the id, a vertex number is not a vertex of the lists,
-    /// the weights are fewer than the targets, or a conversion cannot be done
-    /// (see the module documentation).
+    /// fewer vertices carry the flag than the record counts (with the dirty
+    /// flag set), the weights are fewer than the targets, or a conversion
+    /// cannot be done (see the module documentation).
     #[doc(alias = "dbmorph_entrypoint_3")]
     pub fn apply_weights(&self, morph_id: i32, instance: &mut MorphInstance, weights: &[f32]) {
         let MorphInstance {
@@ -289,17 +290,16 @@ impl MorphSection {
             "a weight for each target"
         );
         let mut is_dirty = *dirty;
-        let first = usize::try_from(record.first_vertex).expect("a vertex of the list");
+        let first = record.first_vertex;
         if is_dirty {
-            let mut remaining = record.vertex_count;
-            let mut index = first;
-            while remaining != 0 {
-                if base.vertices()[index].flags & MORPH_VERTEX_FLAG != 0 {
-                    vertices.vertices_mut()[index] = base.vertices()[index];
-                    remaining -= 1;
-                }
-                index += 1;
-            }
+            for_first_flagged(
+                vertices.vertices_mut()[first..]
+                    .iter_mut()
+                    .zip(&base.vertices()[first..]),
+                record.vertex_count,
+                |(_, base)| base.flags,
+                |(vertex, base)| *vertex = *base,
+            );
             is_dirty = false;
         }
         for (target, &weight) in record.targets.iter().zip(weights) {
@@ -348,7 +348,7 @@ impl MorphSection {
     #[doc(alias = "dbmorph_entrypoint_4")]
     pub fn transform_flagged_vertices(
         &self,
-        morph_id: u32,
+        morph_id: i32,
         instance: &mut MorphInstance,
         anim: &BoneMatrixList,
         scratch: &mut ScratchBuffers,
@@ -359,49 +359,60 @@ impl MorphSection {
             dirty,
             base,
         } = instance;
-        let dirty = *dirty;
-        let record = self.record(morph_id as i32);
-        let count = usize::try_from(record.vertex_count).expect("a vertex count");
-        let first = usize::try_from(record.first_vertex).expect("a vertex of the list");
-        let source: &[N64Vertex] = if dirty {
+        let record = self.record(morph_id);
+        let (first, count) = (record.first_vertex, record.vertex_count);
+        let source: &[N64Vertex] = if *dirty {
             vertices.vertices()
         } else {
             base.vertices()
         };
-        let flagged_positions = || {
-            source[first..]
-                .iter()
-                .filter(|vertex| vertex.flags & MORPH_VERTEX_FLAG != 0)
-                .map(|vertex| vertex.position)
-                .take(count)
-        };
-        env.scratch_requested(4, count);
+        env.scratch_requested(POINT_SCRATCH_SLOT, count);
         assert!(
             count > 0,
             "the original's transform loop would write one point"
         );
         let points = scratch.points_for(count);
-        let mut found = 0;
-        for (slot, position) in points.iter_mut().zip(flagged_positions()) {
-            *slot = position;
-            found += 1;
-        }
-        assert_eq!(found, count, "the record's flagged vertices");
+        let mut slots = points.iter_mut();
+        for_first_flagged(
+            source[first..].iter(),
+            count,
+            |vertex| vertex.flags,
+            |vertex| *slots.next().expect("the buffer holds the count") = vertex.position,
+        );
         let matrix = anim.matrix(i32::from(record.bone));
         env.transform_points_in_place(matrix, count, points);
-        let points = points[..count].to_vec();
-        let mut points = points.into_iter();
-        let mut remaining = count;
-        let mut index = first;
-        while remaining != 0 {
-            let vertex = &mut vertices.vertices_mut()[index];
-            if vertex.flags & MORPH_VERTEX_FLAG != 0 {
-                vertex.position = points.next().expect("a transformed point");
-                remaining -= 1;
-            }
-            index += 1;
-        }
+        let mut moved = points.iter();
+        for_first_flagged(
+            vertices.vertices_mut()[first..].iter_mut(),
+            count,
+            |vertex| vertex.flags,
+            |vertex| vertex.position = *moved.next().expect("a transformed point"),
+        );
     }
+}
+
+/// Calls `apply` for the first `count` items whose `flags` carry
+/// [`MORPH_VERTEX_FLAG`], in order.
+///
+/// # Panics
+///
+/// If fewer than `count` items carry it (the original runs on past the
+/// list).
+fn for_first_flagged<T>(
+    items: impl Iterator<Item = T>,
+    count: usize,
+    flags: impl Fn(&T) -> u16,
+    mut apply: impl FnMut(T),
+) {
+    let mut found = 0;
+    for item in items
+        .filter(|item| flags(item) & MORPH_VERTEX_FLAG != 0)
+        .take(count)
+    {
+        apply(item);
+        found += 1;
+    }
+    assert_eq!(found, count, "the record's flagged vertices");
 }
 
 /// What one delta contributes: the offsets already multiplied by the weight.
@@ -427,7 +438,6 @@ impl Delta {
 
 #[cfg(test)]
 mod tests {
-    use super::super::skinning::SkinGroup;
     use super::*;
     use bt_core::math::matrix::Mat4;
 
@@ -441,10 +451,6 @@ mod tests {
             self.scratch.push((slot, count));
         }
 
-        fn transform_points(&mut self, _: &Mat4, _: &SkinGroup, _: &mut [[i16; 3]]) {
-            unreachable!("not used by the morph");
-        }
-
         fn transform_points_in_place(
             &mut self,
             matrix: &Mat4,
@@ -455,10 +461,6 @@ mod tests {
             for point in &mut points[..count] {
                 *point = point.map(|v| v + shift);
             }
-        }
-
-        fn transform_normals(&mut self, _: &Mat4, _: &SkinGroup, _: &mut [[f32; 3]]) {
-            unreachable!("not used by the morph");
         }
 
         fn write_back_vertices(&mut self, _: usize) {}
@@ -504,12 +506,12 @@ mod tests {
         let section = MorphSection::parse(&section()).unwrap();
         assert_eq!(section.record_count(), 2);
         assert_eq!(section.first_field(), 5);
-        assert_eq!(section.find_record(7).unwrap().offset, 4);
-        assert_eq!(section.find_record(9).unwrap().offset, 44);
+        assert_eq!(section.find_record(7).unwrap().vertex_count, 1);
+        assert_eq!(section.find_record(9).unwrap().vertex_count, 0);
         assert!(section.find_record(8).is_none());
         assert_eq!(section.target_count(7), 1);
         assert_eq!(section.target_count(9), 0);
-        assert_eq!(section.records()[0].targets_end, 44);
+        assert_eq!(section.records().len(), 2);
     }
 
     #[test]
