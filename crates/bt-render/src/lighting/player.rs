@@ -68,9 +68,7 @@
 //!   in the original; a zero word means no set.
 
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::vec3::{
-    IntVec3, Vec3, add_assign, copy, copy_int, dot, int_to_float, length, set, set_int, subtract,
-};
+use bt_core::math::vec3::{IntVec3, Vec3, add_assign, dot, length, set, subtract};
 
 use super::light_list::LightList;
 use super::light_set::{DIRECTIONAL_LIGHT_DISTANCE, LightSet};
@@ -93,6 +91,37 @@ const FLOOR_FLAG_NO_TINT: u32 = 0x20_0000;
 
 /// The floor flag that makes the tint grey.
 const FLOOR_FLAG_GREY: u32 = 0x400_0000;
+
+/// The bit of the player's top state that lets the floor tint the player
+/// (the mask the tint passes to `func_80091E80`).
+const TINTED_STATE: i32 = 4;
+
+/// The colour of the tint where the floor gives none.
+const WHITE: Vec3 = Vec3 {
+    x: 255.0,
+    y: 255.0,
+    z: 255.0,
+};
+
+/// The height above the floor at which the floor's colour has faded to
+/// white; above it the floor is not sampled.
+const FADE_HEIGHT: f32 = 1000.0;
+
+/// The bottom of the colour range in [`TintMode::DIM_FLOOR`].
+const DIM_FLOOR_AMBIENT: i32 = 50;
+
+/// The bottom of the colour range on a floor of class 0.
+const DARK_CLASS_AMBIENT: i32 = 200;
+
+/// The bottom of the colour range on any other floor.
+const FLOOR_AMBIENT: i32 = 250;
+
+/// `1 / 765` as the build has it: the sum of three channels to one grey
+/// channel of 0 to 1.
+const GREY_SCALE: f32 = 0.0013071895;
+
+/// `1 / 255` as the build has it: a channel to 0 to 1.
+const CHANNEL_SCALE: f32 = 0.0039215684;
 
 /// What the floor tint asks of the player and the world (the functions of
 /// `core2/1E6F080.c` and the fade overlay).
@@ -158,14 +187,31 @@ pub struct FadeObject(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FadeActor(pub u32);
 
+/// The mode of the floor tint (a byte of the block; [`FloorTint::set_mode`]
+/// stores the low byte of any number).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TintMode(pub u8);
+
+impl TintMode {
+    /// The tint moves towards white.
+    pub const WHITE: TintMode = TintMode(0);
+    /// The floor's colour, mapped to the range from 50 to 255 (the mode of
+    /// the maps not in `D_80119260`).
+    pub const DIM_FLOOR: TintMode = TintMode(1);
+    /// The floor's colour, mapped to the range from 200 or 250 to 255 (the
+    /// mode of the maps in `D_80119260`).
+    pub const FLOOR: TintMode = TintMode(2);
+    /// The colour is held.
+    pub const HELD: TintMode = TintMode(3);
+}
+
 /// The floor tint of the player (`PlayerState + 0x108`).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FloorTint {
-    /// The mode: 0 is white, 1 darkens the floor range, 2 is the mode of the
-    /// maps in `D_80119260`, 3 holds the colour.
-    pub mode: u8,
+    /// The mode (`+0x00`).
+    pub mode: TintMode,
     /// The mode before the last change (`+0x01`).
-    pub previous_mode: u8,
+    pub previous_mode: TintMode,
     /// The smoothed colour (`+0x04`).
     pub color: Vec3,
 }
@@ -182,11 +228,69 @@ pub const fn light_query_size() -> i32 {
     LIGHT_QUERY_SIZE
 }
 
+/// The colour of the floor triangle at the player's position, on the
+/// ground plane: the colour along the edge from vertex 1 to vertex 2 where
+/// the line from vertex 0 through the player meets it, then blended towards
+/// vertex 0's colour by how near the player is to vertex 0 (a part of
+/// `func_800A1968`).
+fn interpolate_triangle_color(
+    mut position: Vec3,
+    mut vertices: [Vec3; 3],
+    rgb: &[[i32; 3]; 3],
+) -> Vec3 {
+    for vertex in &mut vertices {
+        vertex.y = 0.0;
+    }
+    position.y = 0.0;
+    let mut to_v0 = Vec3::default();
+    subtract(&mut to_v0, &position, &vertices[0]);
+    to_v0.y = 0.0;
+    let mut edge01 = Vec3::default();
+    subtract(&mut edge01, &vertices[0], &vertices[1]);
+    edge01.y = 0.0;
+    let mut edge_perp = Vec3::default();
+    subtract(&mut edge_perp, &vertices[2], &vertices[1]);
+    edge_perp.y = 0.0;
+    let swap = edge_perp.x;
+    edge_perp.x = -edge_perp.z;
+    edge_perp.z = swap;
+    let mut denominator = dot(&to_v0, &edge_perp);
+    if denominator == 0.0 {
+        denominator = 0.1;
+    }
+    let along = -dot(&edge01, &edge_perp) / denominator;
+    let mut hit = Vec3::default();
+    set(
+        &mut hit,
+        vertices[0].x + to_v0.x * along,
+        0.0,
+        vertices[0].z + to_v0.z * along,
+    );
+    let mut offset = Vec3::default();
+    subtract(&mut offset, &hit, &vertices[1]);
+    let mut blend = length(&offset) / (length(&edge_perp) + 0.01);
+    let mut color = Vec3 {
+        x: rgb[1][0] as f32 + (rgb[2][0] - rgb[1][0]) as f32 * blend,
+        y: rgb[1][1] as f32 + (rgb[2][1] - rgb[1][1]) as f32 * blend,
+        z: rgb[1][2] as f32 + (rgb[2][2] - rgb[1][2]) as f32 * blend,
+    };
+    subtract(&mut offset, &hit, &vertices[0]);
+    blend = 1.0 - length(&to_v0) / (length(&offset) + 0.01);
+    color.x += (rgb[0][0] as f32 - color.x) * blend;
+    color.y += (rgb[0][1] as f32 - color.y) * blend;
+    color.z += (rgb[0][2] as f32 - color.z) * blend;
+    color
+}
+
 impl FloorTint {
     /// The floor colour under the player, 0 to 255 per channel, from the
     /// floor triangle's vertex colours, the height above the floor, the
     /// fade effect and the floor flags (`func_800A1968`). `color` is
     /// white until the computation has gone through.
+    ///
+    /// `color` stays an out-parameter: the console stops at a float
+    /// conversion of the fade step with the channels before it already
+    /// stored, and the verification compares them.
     ///
     /// # Panics
     ///
@@ -197,91 +301,39 @@ impl FloorTint {
         environment: &mut impl FloorTintEnvironment,
         color: &mut Vec3,
     ) {
-        color.x = 255.0;
-        color.y = 255.0;
-        color.z = 255.0;
-        if !environment.top_state_has(4) {
+        *color = WHITE;
+        if !environment.top_state_has(TINTED_STATE) {
             return;
         }
-        let mut position = environment.position();
-        if position.y - environment.floor_height() > 1000.0 {
+        let position = environment.position();
+        if position.y - environment.floor_height() > FADE_HEIGHT {
             return;
         }
         let floor_flags = environment.floor_flags();
         if floor_flags & FLOOR_FLAG_NO_TINT != 0 {
             return;
         }
-        let mut vertices = environment.floor_triangle();
-        let rgba = environment.floor_triangle_colors();
-        let mut rgb = [[0i32; 3]; 3];
-        for i in 0..3 {
-            vertices[i].y = 0.0;
-            for j in 0..3 {
-                rgb[i][j] = i32::from(rgba[i][j]);
+        let vertices = environment.floor_triangle();
+        let rgb = environment
+            .floor_triangle_colors()
+            .map(|[r, g, b, _]| [i32::from(r), i32::from(g), i32::from(b)]);
+        *color = if rgb[0] == rgb[1] && rgb[0] == rgb[2] {
+            Vec3 {
+                x: rgb[0][0] as f32,
+                y: rgb[0][1] as f32,
+                z: rgb[0][2] as f32,
             }
-        }
-        let colors = rgb.map(|c| bt_core::math::color::IntRgb {
-            r: c[0],
-            g: c[1],
-            b: c[2],
-        });
-        if bt_core::math::color::int_rgb_equal(&colors[0], &colors[1])
-            && bt_core::math::color::int_rgb_equal(&colors[0], &colors[2])
-        {
-            int_to_float(
-                color,
-                &IntVec3 {
-                    x: rgb[0][0],
-                    y: rgb[0][1],
-                    z: rgb[0][2],
-                },
-            );
         } else {
-            position.y = 0.0;
-            let mut to_v0 = Vec3::default();
-            subtract(&mut to_v0, &position, &vertices[0]);
-            to_v0.y = 0.0;
-            let mut edge01 = Vec3::default();
-            subtract(&mut edge01, &vertices[0], &vertices[1]);
-            edge01.y = 0.0;
-            let mut edge_perp = Vec3::default();
-            subtract(&mut edge_perp, &vertices[2], &vertices[1]);
-            edge_perp.y = 0.0;
-            let swap = edge_perp.x;
-            edge_perp.x = -edge_perp.z;
-            edge_perp.z = swap;
-            let mut denominator = dot(&to_v0, &edge_perp);
-            if denominator == 0.0 {
-                denominator = 0.1;
-            }
-            let along = -dot(&edge01, &edge_perp) / denominator;
-            let mut hit = Vec3::default();
-            set(
-                &mut hit,
-                vertices[0].x + to_v0.x * along,
-                0.0,
-                vertices[0].z + to_v0.z * along,
-            );
-            let mut offset = Vec3::default();
-            subtract(&mut offset, &hit, &vertices[1]);
-            let mut blend = length(&offset) / (length(&edge_perp) + 0.01);
-            color.x = rgb[1][0] as f32 + (rgb[2][0] - rgb[1][0]) as f32 * blend;
-            color.y = rgb[1][1] as f32 + (rgb[2][1] - rgb[1][1]) as f32 * blend;
-            color.z = rgb[1][2] as f32 + (rgb[2][2] - rgb[1][2]) as f32 * blend;
-            subtract(&mut offset, &hit, &vertices[0]);
-            blend = 1.0 - length(&to_v0) / (length(&offset) + 0.01);
-            color.x += (rgb[0][0] as f32 - color.x) * blend;
-            color.y += (rgb[0][1] as f32 - color.y) * blend;
-            color.z += (rgb[0][2] as f32 - color.z) * blend;
-        }
-        let blend = environment.height_above_floor() / 1000.0;
+            interpolate_triangle_color(position, vertices, &rgb)
+        };
+        let blend = environment.height_above_floor() / FADE_HEIGHT;
         color.x += (255.0 - color.x) * blend;
         color.y += (255.0 - color.y) * blend;
         color.z += (255.0 - color.z) * blend;
         for channel in [&mut color.x, &mut color.y, &mut color.z] {
             *channel = channel.clamp(0.0, 255.0);
         }
-        if environment.top_state_has(4)
+        if environment.top_state_has(TINTED_STATE)
             && let Some(object) = environment.fade_object()
         {
             let actor = environment.fade_actor(object);
@@ -290,23 +342,22 @@ impl FloorTint {
             color.y = (truncate_to_i32(color.y).wrapping_mul(fade.y) >> 8) as f32;
             color.z = (truncate_to_i32(color.z).wrapping_mul(fade.z) >> 8) as f32;
         }
-        let ambient: i32 = if self.mode == 1 {
-            50
+        let ambient = if self.mode == TintMode::DIM_FLOOR {
+            DIM_FLOOR_AMBIENT
         } else if environment.floor_class() == 0 {
-            200
+            DARK_CLASS_AMBIENT
         } else {
-            250
+            FLOOR_AMBIENT
         };
+        let span = 255.0 - ambient as f32;
         if floor_flags & FLOOR_FLAG_GREY != 0 {
-            color.x = (color.x + color.y + color.z) * (255.0 - ambient as f32) * 0.0013071895
-                + ambient as f32;
+            color.x = (color.x + color.y + color.z) * span * GREY_SCALE + ambient as f32;
             color.y = color.x;
             color.z = color.x;
         } else {
-            let scale = 0.0039215684f32;
-            color.x = color.x * (255.0 - ambient as f32) * scale + ambient as f32;
-            color.y = color.y * (255.0 - ambient as f32) * scale + ambient as f32;
-            color.z = color.z * (255.0 - ambient as f32) * scale + ambient as f32;
+            color.x = color.x * span * CHANNEL_SCALE + ambient as f32;
+            color.y = color.y * span * CHANNEL_SCALE + ambient as f32;
+            color.z = color.z * span * CHANNEL_SCALE + ambient as f32;
         }
     }
 
@@ -316,49 +367,50 @@ impl FloorTint {
     ///
     /// At a float conversion where the console stops.
     #[doc(alias = "func_800A1F0C")]
-    pub fn rounded_color(&self, dst: &mut IntVec3) {
-        let r = truncate_to_i32(self.color.x + 0.5);
-        let g = truncate_to_i32(self.color.y + 0.5);
-        let b = truncate_to_i32(self.color.z + 0.5);
-        set_int(dst, r, g, b);
+    pub fn rounded_color(&self) -> IntVec3 {
+        IntVec3 {
+            x: truncate_to_i32(self.color.x + 0.5),
+            y: truncate_to_i32(self.color.y + 0.5),
+            z: truncate_to_i32(self.color.z + 0.5),
+        }
     }
 
-    /// Starts the tint white, in mode 1, or in mode 2 on the maps of the
-    /// table `maps` (`D_80119260`, terminated by 0) (`func_800A1F78`).
+    /// Starts the tint white, in [`TintMode::DIM_FLOOR`], or in
+    /// [`TintMode::FLOOR`] on the maps of the table `maps` (`D_80119260`,
+    /// terminated by 0) (`func_800A1F78`).
     #[doc(alias = "func_800A1F78")]
     pub fn init(&mut self, environment: &mut impl PlayerLightingEnvironment, maps: &[i16]) {
         let map = environment.map_number();
-        self.color = Vec3 {
-            x: 255.0,
-            y: 255.0,
-            z: 255.0,
+        self.color = WHITE;
+        let listed = maps
+            .iter()
+            .take_while(|&&entry| entry != 0)
+            .any(|&entry| map == i32::from(entry));
+        self.mode = if listed {
+            TintMode::FLOOR
+        } else {
+            TintMode::DIM_FLOOR
         };
-        self.mode = 1;
-        for &entry in maps {
-            if entry == 0 {
-                break;
-            }
-            if map == i32::from(entry) {
-                self.mode = 2;
-                break;
-            }
-        }
         self.previous_mode = self.mode;
     }
 
     /// Changes the mode and remembers the old one, or, for -1, returns to the
-    /// remembered one (`func_800A2018`).
+    /// remembered one ([`FloorTint::restore_mode`]). The mode is compared as
+    /// a word and stored as a byte (`func_800A2018`).
     #[doc(alias = "func_800A2018")]
     pub fn set_mode(&mut self, mode: i32) {
         if mode == -1 {
-            self.mode = self.previous_mode;
-            return;
+            self.restore_mode();
+        } else if mode != i32::from(self.mode.0) {
+            self.previous_mode = self.mode;
+            self.mode = TintMode(mode as u8);
         }
-        let current = self.mode;
-        if mode != i32::from(current) {
-            self.previous_mode = current;
-            self.mode = mode as u8;
-        }
+    }
+
+    /// Returns to the mode before the last change (`func_800A2018` with
+    /// -1).
+    pub fn restore_mode(&mut self) {
+        self.mode = self.previous_mode;
     }
 
     /// Empty. Called once per frame by the player update with the player
@@ -367,26 +419,25 @@ impl FloorTint {
     pub fn frame_hook(_player: i32) {}
 
     /// Moves the smoothed colour towards its target by 40 per channel: the
-    /// target is white in mode 0, the held colour in mode 3, and otherwise
-    /// the floor colour if the player has a floor (`func_800A2060`).
+    /// target is white in [`TintMode::WHITE`], the held colour in
+    /// [`TintMode::HELD`], and otherwise the floor colour if the player has
+    /// a floor (`func_800A2060`).
     ///
     /// # Panics
     ///
     /// As [`FloorTint::sample_floor_color`].
     #[doc(alias = "func_800A2060")]
     pub fn update(&mut self, environment: &mut impl FloorTintEnvironment) {
-        let mut target = Vec3::default();
-        match self.mode {
-            0 => set(&mut target, 255.0, 255.0, 255.0),
-            3 => copy(&mut target, &self.color),
-            _ => {
-                if environment.has_floor() {
-                    self.sample_floor_color(environment, &mut target);
-                } else {
-                    copy(&mut target, &self.color);
-                }
+        let target = match self.mode {
+            TintMode::WHITE => WHITE,
+            TintMode::HELD => self.color,
+            _ if environment.has_floor() => {
+                let mut target = Vec3::default();
+                self.sample_floor_color(environment, &mut target);
+                target
             }
-        }
+            _ => self.color,
+        };
         for (channel, goal) in [
             (&mut self.color.x, target.x),
             (&mut self.color.y, target.y),
@@ -417,7 +468,7 @@ pub struct LightQueryMapRow {
     /// The limit of lights.
     pub limit: u8,
     /// Whether the map lights the player with them.
-    pub enabled: u8,
+    pub enabled: bool,
 }
 
 /// A light set with the address the model renderer knows it by.
@@ -435,11 +486,12 @@ pub struct PlayerLightQuery {
     /// The most lights the query uses (`+0x00`, a signed byte).
     pub limit: i8,
     /// Whether the map lets the player be lit by the lights (`+0x01`).
-    pub enabled: u8,
-    /// Whether the query is active (`+0x02`).
+    pub enabled: bool,
+    /// Whether the query is active (`+0x02`). A byte: the readers test it
+    /// against 0, and [`PlayerLightQuery::active_flag`] returns it as it is.
     pub active: u8,
     /// The once-per-frame guard (`+0x03`).
-    pub updated: u8,
+    pub updated: bool,
     /// The light set while the query is active (`+0x04`).
     pub light_set: Option<OwnedLightSet>,
     /// The smoothed colour of the nearest light (`+0x08`).
@@ -471,46 +523,33 @@ impl PlayerLightQuery {
         block_word: u32,
     ) {
         let map = environment.map_number();
-        let mut index = 0;
-        if table[0].map != -1 {
-            loop {
-                if map == i32::from(table[index].map) {
-                    break;
-                }
-                index += 1;
-                if table[index].map == -1 {
-                    break;
-                }
-            }
-        }
-        let row = table[index];
+        let row = *table
+            .iter()
+            .find(|row| row.map == -1 || map == i32::from(row.map))
+            .expect("the table ends with a row for map -1");
         self.limit = row.limit as i8;
         self.enabled = row.enabled;
         if row.map == -1 && lights.claimed_count() > 0 {
             self.limit = 2;
-            self.enabled = 0;
+            self.enabled = false;
         }
-        let mut limit = self.limit;
-        if limit >= 3 {
-            self.limit = 2;
-            limit = self.limit;
-        }
-        self.set_active(i32::from(limit), lights, block_word);
+        self.limit = self.limit.min(2);
+        self.set_active(self.limit != 0, lights, block_word);
     }
 
     /// Switches the query off (`func_800A22A8`).
     #[doc(alias = "func_800A22A8")]
     pub fn disable(&mut self, lights: &LightList) {
-        self.set_active(0, lights, 0);
+        self.set_active(false, lights, 0);
     }
 
     /// Sets the active flag and makes or frees the light set to match
     /// (`func_800A25DC`). `block_word` is the address of the new block if one
     /// is made.
     #[doc(alias = "func_800A25DC")]
-    pub fn set_active(&mut self, enable: i32, lights: &LightList, block_word: u32) {
-        self.active = u8::from(enable != 0);
-        if self.active != 0 {
+    pub fn set_active(&mut self, enable: bool, lights: &LightList, block_word: u32) {
+        self.active = u8::from(enable);
+        if enable {
             if self.light_set.is_none() {
                 self.light_set = Some(OwnedLightSet {
                     word: block_word,
@@ -531,7 +570,7 @@ impl PlayerLightQuery {
     /// Clears the once-per-frame guard (`func_800A2534`).
     #[doc(alias = "func_800A2534")]
     pub fn begin_frame(&mut self) {
-        self.updated = 0;
+        self.updated = false;
     }
 
     /// Sets the set's ambient colour to the map's ambient light times
@@ -566,8 +605,7 @@ impl PlayerLightQuery {
         environment: &mut impl PlayerLightingEnvironment,
         lights: &LightList,
     ) {
-        let mut tint = IntVec3::default();
-        floor_tint.rounded_color(&mut tint);
+        let tint = floor_tint.rounded_color();
         self.set_ambient(lights, &tint);
         let (mut center, range) = environment.light_search();
         let position = environment.position();
@@ -580,7 +618,7 @@ impl PlayerLightQuery {
             .expect("the light query has a light set")
             .set;
         let mut light_count = set.gather(lights, &center, range);
-        if light_count < i32::from(limit) && enabled != 0 {
+        if light_count < i32::from(limit) && enabled {
             let light = lights.directional_light();
             let mut color = light.color;
             let direction = light.direction;
@@ -594,9 +632,8 @@ impl PlayerLightQuery {
         }
         if light_count != 0 {
             let first = &mut set.entries_mut()[0];
-            let mut target = IntVec3::default();
-            copy_int(&mut target, &first.color);
-            copy_int(&mut first.color, &self.color);
+            let target = first.color;
+            first.color = self.color;
             let goals = [target.x, target.y, target.z];
             for (channel, goal) in [&mut first.color.x, &mut first.color.y, &mut first.color.z]
                 .into_iter()
@@ -614,7 +651,7 @@ impl PlayerLightQuery {
                     }
                 }
             }
-            copy_int(&mut self.color, &first.color);
+            self.color = first.color;
         }
     }
 
@@ -636,14 +673,13 @@ impl PlayerLightQuery {
         alpha: i32,
     ) {
         if self.active == 0 {
-            let mut tint = IntVec3::default();
-            floor_tint.rounded_color(&mut tint);
+            let tint = floor_tint.rounded_color();
             settings.set_env_color(tint.x as u32, tint.y as u32, tint.z as u32, alpha);
             return;
         }
-        if self.updated == 0 {
+        if !self.updated {
             self.update(floor_tint, environment, lights);
-            self.updated = 1;
+            self.updated = true;
         }
         let word = self.light_set.as_ref().map_or(0, |owned| owned.word);
         settings.set_render_callbacks(1, 0, word as i32, alpha);
@@ -698,22 +734,28 @@ mod tests {
     #[test]
     fn the_mode_changes_and_returns() {
         let mut tint = FloorTint {
-            mode: 1,
+            mode: TintMode::DIM_FLOOR,
             ..FloorTint::default()
         };
         tint.set_mode(2);
-        assert_eq!((tint.mode, tint.previous_mode), (2, 1));
+        assert_eq!(
+            (tint.mode, tint.previous_mode),
+            (TintMode::FLOOR, TintMode::DIM_FLOOR)
+        );
         tint.set_mode(2);
-        assert_eq!((tint.mode, tint.previous_mode), (2, 1));
+        assert_eq!(
+            (tint.mode, tint.previous_mode),
+            (TintMode::FLOOR, TintMode::DIM_FLOOR)
+        );
         tint.set_mode(-1);
-        assert_eq!(tint.mode, 1);
+        assert_eq!(tint.mode, TintMode::DIM_FLOOR);
     }
 
     #[test]
     fn the_tint_moves_towards_white_by_forty_and_stops_there() {
         let mut tint = FloorTint {
-            mode: 1,
-            previous_mode: 1,
+            mode: TintMode::DIM_FLOOR,
+            previous_mode: TintMode::DIM_FLOOR,
             color: Vec3 {
                 x: 100.0,
                 y: 230.0,
@@ -730,7 +772,7 @@ mod tests {
                 z: 255.0
             }
         );
-        tint.mode = 0;
+        tint.mode = TintMode::WHITE;
         tint.update(&mut White);
         assert_eq!(
             tint.color,
@@ -774,10 +816,10 @@ mod tests {
             limit: 2,
             ..PlayerLightQuery::default()
         };
-        query.set_active(1, &lights, 0x8090_0000);
+        query.set_active(true, &lights, 0x8090_0000);
         assert_eq!(query.active_flag(), 1);
         assert_eq!(query.light_set.as_ref().map(|s| s.word), Some(0x8090_0000));
-        query.set_active(1, &lights, 0x8090_1000);
+        query.set_active(true, &lights, 0x8090_1000);
         assert_eq!(query.light_set.as_ref().map(|s| s.word), Some(0x8090_0000));
         query.disable(&lights);
         assert_eq!(query.active_flag(), 0);
@@ -802,20 +844,20 @@ mod tests {
             LightQueryMapRow {
                 map: 7,
                 limit: 1,
-                enabled: 1,
+                enabled: true,
             },
             LightQueryMapRow {
                 map: -1,
                 limit: 2,
-                enabled: 1,
+                enabled: true,
             },
         ];
         let lights = LightList::new();
         let mut query = PlayerLightQuery::default();
         query.configure_for_map(&mut Map(7), &lights, &table, 1);
-        assert_eq!((query.limit, query.enabled, query.active), (1, 1, 1));
+        assert_eq!((query.limit, query.enabled, query.active), (1, true, 1));
         query.configure_for_map(&mut Map(8), &lights, &table, 1);
-        assert_eq!((query.limit, query.enabled), (2, 1));
+        assert_eq!((query.limit, query.enabled), (2, true));
     }
 
     #[test]
@@ -836,17 +878,17 @@ mod tests {
             LightQueryMapRow {
                 map: 3,
                 limit: 3,
-                enabled: 1,
+                enabled: true,
             },
             LightQueryMapRow {
                 map: 4,
                 limit: 4,
-                enabled: 0,
+                enabled: false,
             },
             LightQueryMapRow {
                 map: -1,
                 limit: 2,
-                enabled: 1,
+                enabled: true,
             },
         ];
         let lights = LightList::new();
