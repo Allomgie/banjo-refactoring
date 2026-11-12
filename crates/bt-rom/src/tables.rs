@@ -179,6 +179,16 @@ pub fn rom_offset(rom: &impl RomSource, id: i32) -> u32 {
     ASSET_DATA_ROM_OFFSET.wrapping_add(entry(rom, id).data_offset())
 }
 
+/// The first byte of the compressed core1 in the ROM
+/// (`core1_compressed_ROM_START`), which the boot code reads and inflates.
+pub const CORE1_COMPRESSED_ROM_START: u32 = 0x01E2_9B60;
+
+/// The end of the compressed core1 in the ROM (`core1_compressed_ROM_END`):
+/// core2's begins there.
+pub const CORE1_COMPRESSED_ROM_END: u32 = CORE2_COMPRESSED_ROM_START;
+
+const _: () = assert!(CORE1_COMPRESSED_ROM_START < CORE1_COMPRESSED_ROM_END);
+
 /// The first byte of the compressed core2 in the ROM (`core2_compressed_ROM_START`).
 pub const CORE2_COMPRESSED_ROM_START: u32 = 0x01E4_2550;
 

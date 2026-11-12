@@ -421,9 +421,10 @@ reads through `func_8001311C`, core2's loader through `func_80013224` and
 
 **The developer's ROM** (I9, [R-1.6](RULES.md#1-legal-boundary-the-rom)).
 Tests that take ROM content as input read the ROM at test time and never
-store or print it: the path comes from `BT_ROM` (and `BT_DECOMPRESSED_ROM`
-for the decompressed form the decomp builds) or from `rom` and
-`decompressed_rom` in `runner.local.toml`, which git ignores. The runner
+store or print it: the path comes from `BT_ROM` or from `rom` in
+`runner.local.toml`, which git ignores. Code the game inflates out of the
+ROM is inflated by the test from that file too, never taken from a build
+product of the decomp. The runner
 checks the SHA-1 of the file before anything reads it and refuses any other
 ROM (R-1.4); the hash is computed by the runner's own SHA-1 (FIPS 180-4,
 tested with the standard's examples), not a dependency. Without a ROM such a

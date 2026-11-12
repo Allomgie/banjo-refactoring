@@ -11,7 +11,7 @@ Module: `crates/bt-rom/src/verify.rs`. Specifications:
 overlay: the runner loads one overlay per image). Adapter and test in the
 runner repository: `port_tests/src/verify.rs`, `port_tests/tests/verify.rs`.
 Acceptance tests against the developer's ROM (skipped without
-`BT_DECOMPRESSED_ROM`): `crates/bt-rom/tests/verify_rom.rs`.
+`BT_ROM`): `crates/bt-rom/tests/verify_rom.rs`.
 
 ## Functions
 
@@ -32,7 +32,8 @@ error of the original is kept out of the ranges, see the spec).
 
 Further tests of the port (unit tests in `verify.rs` and the ROM tests):
 
-- All eight regions of the user's decompressed ROM match the values in its
+- All eight regions of the code inflated out of the user's ROM
+  (`LoadedCode`) match the values in its
   build data (`the_code_of_the_supported_rom_matches_its_build_data`). That
   is the acceptance test of R-1.8 for the checksum, and it checks the layout
   constants (`CODE_REGIONS`, `CODE_SEGMENTS`, `BUILD_DATA_ROM_OFFSET`): a
@@ -109,8 +110,8 @@ Further tests of the port (unit tests in `verify.rs` and the ROM tests):
 - **[G, latent]** `advance_crc_check`: a byte count that is not a multiple of
   4 wraps and the loop runs on. Reproduced; the compressor writes multiples
   of 4.
-- **[A]** The code the oracle checksums is read from the build's
-  `banjotooie_decompressed.z64`, in the original from RAM. Both are the same
+- **[A]** The code the oracle checksums is inflated out of the developer's
+  ROM (`LoadedCode`), in the original read from RAM. Both are the same
   bytes if the layout constants are right, which the comparison of every
   case also shows (a wrong offset in the segment table fails the oracle).
 - **[A]** `rom_read_word` is a stub that writes nothing (PI bus): the original

@@ -1,43 +1,46 @@
 //! Acceptance test of `bt_rom::verify` against the developer's ROM (R-1.8,
-//! R-1.6): the code checksum over the eight regions of the decompressed NTSC-U
-//! ROM equals the values in its build data, so the layout constants of the
-//! module (the regions, the segments, the offset of the build data) are right.
-//! Skipped without a ROM: set `BT_DECOMPRESSED_ROM` to the path of the
-//! decompressed ROM (the decompressed form that the decompilation builds from
-//! the developer's ROM). Nothing of the ROM is written anywhere.
+//! R-1.6): the code checksum over the eight regions of the NTSC-U code, as
+//! the game loads it from the cartridge image, equals the values in its build
+//! data, so the layout constants of the module (the regions, the segments,
+//! the offset of the build data) are right. Skipped without a ROM: set
+//! `BT_ROM` to the path of the developer's ROM. Nothing of the ROM is written
+//! anywhere.
 
 use bt_rom::verify::{
-    CODE_REGIONS, CodeCrcCheck, CrcSource, DecompressedRom, REGION_COUNT, check_code_regions,
+    CODE_REGIONS, CodeCrcCheck, CrcSource, LoadedCode, REGION_COUNT, check_code_regions,
 };
 
 fn rom() -> Option<Vec<u8>> {
-    let path = std::env::var_os("BT_DECOMPRESSED_ROM")?;
-    Some(std::fs::read(path).expect("BT_DECOMPRESSED_ROM is not readable"))
+    let path = std::env::var_os("BT_ROM")?;
+    Some(std::fs::read(path).expect("BT_ROM is not readable"))
+}
+
+fn code(rom: Vec<u8>) -> LoadedCode {
+    LoadedCode::from_rom(rom).expect("the code of the supported ROM loads")
 }
 
 #[test]
 fn the_code_of_the_supported_rom_matches_its_build_data() {
     let Some(rom) = rom() else {
-        eprintln!("skipped: BT_DECOMPRESSED_ROM is not set");
+        eprintln!("skipped: BT_ROM is not set");
         return;
     };
-    assert_eq!(check_code_regions(&DecompressedRom(&rom)), Ok(()));
+    assert_eq!(check_code_regions(&code(rom)), Ok(()));
 }
 
 #[test]
 fn a_changed_code_byte_is_found_in_its_region() {
-    let Some(mut rom) = rom() else {
-        eprintln!("skipped: BT_DECOMPRESSED_ROM is not set");
+    let Some(rom) = rom() else {
+        eprintln!("skipped: BT_ROM is not set");
         return;
     };
+    let mut code = code(rom);
     // Flip a bit of the first word of every region in turn.
     for (index, region) in CODE_REGIONS.iter().enumerate() {
-        let offset = bt_rom::verify::code_rom_offset(region.address).unwrap() as usize;
-        let length =
-            DecompressedRom(&rom).build_data_word(u32::from(region.build_data_word) * 4 + 8);
-        rom[offset] ^= 0x01;
-        let result = check_code_regions(&DecompressedRom(&rom));
-        rom[offset] ^= 0x01;
+        let length = code.build_data_word(u32::from(region.build_data_word) * 4 + 8);
+        *code.byte_mut(region.address).unwrap() ^= 0x01;
+        let result = check_code_regions(&code);
+        *code.byte_mut(region.address).unwrap() ^= 0x01;
         if length == 0 {
             // The build data of one region is empty: nothing is checked.
             assert_eq!(result, Ok(()), "region {index} has no bytes");
@@ -53,10 +56,10 @@ fn a_changed_code_byte_is_found_in_its_region() {
 #[test]
 fn every_region_is_walked_to_its_end() {
     let Some(rom) = rom() else {
-        eprintln!("skipped: BT_DECOMPRESSED_ROM is not set");
+        eprintln!("skipped: BT_ROM is not set");
         return;
     };
-    let source = DecompressedRom(&rom);
+    let source = code(rom);
     let mut check = CodeCrcCheck::default();
     check.restart(&source);
     let mut steps = 0u64;

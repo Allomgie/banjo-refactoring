@@ -17,12 +17,11 @@
 //!   keeps the algorithm and the state machine word for word
 //!   ([`CodeCrcCheck::restart`], [`CodeCrcCheck::select_region`] and
 //!   [`CodeCrcCheck::advance`]), but reads the code from the user's ROM
-//!   instead of from RAM: the code in RAM comes 1:1 from the decompressed ROM
-//!   (core1 and core2 are linked at fixed addresses), so [`CrcSource`] hands
-//!   out the word at a RAM address, and [`DecompressedRom`] does so from a
-//!   decompressed NTSC-U ROM image. Where the code lies, [`CODE_REGIONS`] and
-//!   [`CODE_SEGMENTS`], is layout knowledge of the supported version (D-21,
-//!   R-1.1), a code constant. The expected values are not in the port: they
+//!   instead of from RAM: [`CrcSource`] hands out the word at a RAM address,
+//!   and [`LoadedCode`] does so from core1 and core2 inflated out of the
+//!   cartridge image, as the game loads them to their link addresses. Where
+//!   the code lies, [`CODE_REGIONS`] and [`CODE_SEGMENTS`], is layout
+//!   knowledge of the supported version (D-21, R-1.1), a code constant. The expected values are not in the port: they
 //!   are read from the ROM's `build_data`. [`check_code_regions`] runs the
 //!   machine over all regions and is the "plain verification" of the module.
 //! * **The tamper values** the game uses (`gleeprom_entrypoint_0`,
@@ -84,7 +83,7 @@
 //!
 //! # Equivalence decisions
 //!
-//! * **Reads of RAM become reads of the ROM image.** `advance_crc_check` reads
+//! * **Reads of RAM become reads of the loaded code.** `advance_crc_check` reads
 //!   `*next_crc_word` from RAM, or from the ROM through `rom_read_word` when
 //!   `in_rom` is set. No region has `in_rom` set; the port keeps the flag and
 //!   the branch ([`CrcSource::code_word`]). `rom_read_word` of the build data
@@ -118,6 +117,12 @@
 //! # Findings
 //!
 //! See `reports/porting/bt_rom/verify.md`.
+
+use crate::compression::{InflateFailure, NO_LIMIT, inflate};
+use crate::tables::{
+    CORE1_COMPRESSED_ROM_END, CORE1_COMPRESSED_ROM_START, CORE2_COMPRESSED_ROM_END,
+    CORE2_COMPRESSED_ROM_START,
+};
 
 /// Bytes of one entry of the `build_data` block: the two checksums and the
 /// number of bytes (`CrcValues`).
@@ -192,37 +197,46 @@ pub const CODE_REGIONS: [CodeRegion; REGION_COUNT] = [
     },
 ];
 
-/// A piece of the decompressed ROM that is loaded at a fixed RAM address.
+/// A segment of code: stored compressed in the ROM, inflated to a fixed RAM
+/// address when the game loads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CodeSegment {
+    /// The link address the segment is loaded to.
     pub ram_address: u32,
-    pub rom_offset: u32,
+    /// The first byte of the compressed segment in the ROM.
+    pub rom_start: u32,
+    /// One past its last byte.
+    pub rom_end: u32,
+    /// The bytes it inflates to: its code, then its data.
     pub length: u32,
 }
 
-/// The code of the supported ROM: core1 and core2, each loaded 1:1 at its
-/// link address. Offsets are those of the decompressed ROM (layout
-/// knowledge, D-21).
+/// The code of the supported ROM: core1 and core2 (layout knowledge, D-21).
 pub const CODE_SEGMENTS: [CodeSegment; 2] = [
     CodeSegment {
         ram_address: 0x8001_2030,
-        rom_offset: 0x01E2_9B60,
+        rom_start: CORE1_COMPRESSED_ROM_START,
+        rom_end: CORE1_COMPRESSED_ROM_END,
         length: 0x3_1350,
     },
     CodeSegment {
         ram_address: 0x8008_15C0,
-        rom_offset: 0x01E5_AEB0,
+        rom_start: CORE2_COMPRESSED_ROM_START,
+        rom_end: CORE2_COMPRESSED_ROM_END,
         length: 0xA_5170,
     },
 ];
 
-/// The offset in the decompressed ROM of the code at a RAM address, `None`
-/// outside the code segments.
-pub fn code_rom_offset(ram_address: u32) -> Option<u32> {
-    CODE_SEGMENTS.iter().find_map(|segment| {
-        let delta = ram_address.checked_sub(segment.ram_address)?;
-        (delta < segment.length).then_some(segment.rom_offset + delta)
-    })
+/// The segment holding a RAM address and the offset into it, `None` outside
+/// the code segments.
+fn segment_offset(ram_address: u32) -> Option<(usize, usize)> {
+    CODE_SEGMENTS
+        .iter()
+        .enumerate()
+        .find_map(|(index, segment)| {
+            let delta = ram_address.checked_sub(segment.ram_address)?;
+            (delta < segment.length).then_some((index, delta as usize))
+        })
 }
 
 /// Where the checksum reads from: the code and the build data of the ROM.
@@ -237,38 +251,102 @@ pub trait CrcSource {
     fn build_data_word(&self, offset: u32) -> u32;
 }
 
-/// A decompressed NTSC-U ROM as the source of the checksum.
-#[derive(Debug, Clone, Copy)]
-pub struct DecompressedRom<'a>(pub &'a [u8]);
+/// Why the code of a cartridge image could not be loaded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CodeLoadError {
+    /// The image ends before the compressed segment does.
+    TooShort { segment: usize },
+    /// A stream of the segment does not inflate.
+    Inflate {
+        segment: usize,
+        failure: InflateFailure,
+    },
+    /// The segment inflates to another length than the supported ROM's.
+    Length { segment: usize, length: usize },
+}
 
-impl DecompressedRom<'_> {
-    fn word_at(&self, offset: u32) -> [u8; 4] {
+/// The code of a cartridge image as the game has it in RAM, the source of
+/// the checksum: core1 and core2 inflated out of the image, and the image
+/// itself for the build data.
+#[derive(Debug, Clone)]
+pub struct LoadedCode {
+    rom: Vec<u8>,
+    segments: [Vec<u8>; CODE_SEGMENTS.len()],
+}
+
+impl LoadedCode {
+    /// Inflates the [`CODE_SEGMENTS`] of a cartridge image. Each segment is
+    /// two streams, its code and then its data, stored one after the other;
+    /// the data lands at the code's end rounded up to 16 bytes, as the boot
+    /// code loads core1.
+    ///
+    /// # Errors
+    ///
+    /// If a segment lies past the end of `rom`, does not inflate, or does not
+    /// have the length of the supported ROM's.
+    pub fn from_rom(rom: Vec<u8>) -> Result<LoadedCode, CodeLoadError> {
+        let mut segments: [Vec<u8>; CODE_SEGMENTS.len()] = Default::default();
+        for (index, (segment, out)) in CODE_SEGMENTS.iter().zip(&mut segments).enumerate() {
+            let stored = rom
+                .get(segment.rom_start as usize..segment.rom_end as usize)
+                .ok_or(CodeLoadError::TooShort { segment: index })?;
+            let inflate = |stored: &[u8]| {
+                inflate(stored, NO_LIMIT).map_err(|failure| CodeLoadError::Inflate {
+                    segment: index,
+                    failure,
+                })
+            };
+            let code = inflate(stored)?;
+            let data = inflate(&stored[code.input_len()..])?;
+            *out = code.data().to_vec();
+            out.resize(code.aligned_len(), 0);
+            out.extend_from_slice(data.data());
+            if out.len() != segment.length as usize {
+                return Err(CodeLoadError::Length {
+                    segment: index,
+                    length: out.len(),
+                });
+            }
+        }
+        Ok(LoadedCode { rom, segments })
+    }
+
+    /// The byte of code at a RAM address, `None` outside [`CODE_SEGMENTS`].
+    /// Mutable for a test that changes the code.
+    pub fn byte_mut(&mut self, ram_address: u32) -> Option<&mut u8> {
+        let (segment, offset) = segment_offset(ram_address)?;
+        Some(&mut self.segments[segment][offset])
+    }
+
+    fn rom_word(&self, offset: u32) -> [u8; 4] {
         let at = offset as usize;
-        let bytes = self.0.get(at..at + 4).unwrap_or_else(|| {
+        let bytes = self.rom.get(at..at + 4).unwrap_or_else(|| {
             panic!(
                 "ROM offset {offset:#x} is outside the ROM image of {} bytes",
-                self.0.len()
+                self.rom.len()
             )
         });
         [bytes[0], bytes[1], bytes[2], bytes[3]]
     }
 }
 
-impl CrcSource for DecompressedRom<'_> {
+impl CrcSource for LoadedCode {
     /// # Panics
     ///
-    /// If a RAM address is outside [`CODE_SEGMENTS`], or the ROM is too short.
+    /// If a RAM address is outside [`CODE_SEGMENTS`] (or its word runs past
+    /// the segment's end), or a ROM offset is outside the image.
     fn code_word(&self, address: u32, in_rom: bool) -> [u8; 4] {
         if in_rom {
-            return self.word_at(address);
+            return self.rom_word(address);
         }
-        let offset = code_rom_offset(address)
+        let (segment, offset) = segment_offset(address)
             .unwrap_or_else(|| panic!("RAM address {address:#x} is outside the game's code"));
-        self.word_at(offset)
+        let bytes = &self.segments[segment][offset..offset + 4];
+        [bytes[0], bytes[1], bytes[2], bytes[3]]
     }
 
     fn build_data_word(&self, offset: u32) -> u32 {
-        u32::from_be_bytes(self.word_at(BUILD_DATA_ROM_OFFSET + offset))
+        u32::from_be_bytes(self.rom_word(BUILD_DATA_ROM_OFFSET + offset))
     }
 }
 
@@ -528,27 +606,29 @@ mod tests {
 
     #[test]
     fn code_offsets_follow_the_segments() {
-        assert_eq!(code_rom_offset(0x8001_2030), Some(0x01E2_9B60));
-        assert_eq!(
-            code_rom_offset(0x8001_2030 + 0x3_134C),
-            Some(0x01E2_9B60 + 0x3_134C)
-        );
-        assert_eq!(code_rom_offset(0x8001_2030 + 0x3_1350), None);
-        assert_eq!(code_rom_offset(0x8008_15C0), Some(0x01E5_AEB0));
-        assert_eq!(
-            code_rom_offset(0x8008_15C0 + 0xA_516C),
-            Some(0x01E5_AEB0 + 0xA_516C)
-        );
-        assert_eq!(code_rom_offset(0x8008_15C0 + 0xA_5170), None);
-        assert_eq!(code_rom_offset(0x8001_202C), None);
-        assert_eq!(code_rom_offset(0x8030_0000), None);
+        assert_eq!(segment_offset(0x8001_2030), Some((0, 0)));
+        assert_eq!(segment_offset(0x8001_2030 + 0x3_134C), Some((0, 0x3_134C)));
+        assert_eq!(segment_offset(0x8001_2030 + 0x3_1350), None);
+        assert_eq!(segment_offset(0x8008_15C0), Some((1, 0)));
+        assert_eq!(segment_offset(0x8008_15C0 + 0xA_516C), Some((1, 0xA_516C)));
+        assert_eq!(segment_offset(0x8008_15C0 + 0xA_5170), None);
+        assert_eq!(segment_offset(0x8001_202C), None);
+        assert_eq!(segment_offset(0x8030_0000), None);
     }
 
     #[test]
     fn every_region_starts_inside_the_code() {
         for region in CODE_REGIONS {
-            assert!(code_rom_offset(region.address).is_some());
+            assert!(segment_offset(region.address).is_some());
         }
+    }
+
+    #[test]
+    fn a_short_image_is_refused() {
+        assert_eq!(
+            LoadedCode::from_rom(vec![0; 16]).unwrap_err(),
+            CodeLoadError::TooShort { segment: 0 }
+        );
     }
 
     /// A source with one word per address and a build data block.

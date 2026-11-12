@@ -150,8 +150,8 @@ own streams 30 s; streaming decoder 166 s; loader 153 s.
   `runner/tests/store_doubleword.rs` (VERIFICATION §3).
 - **ROM stubs** (I9): `Machine::set_rom_stubs` replaces a cartridge read by a
   copy of the ROM range into guest memory (VERIFICATION §3).
-- **`mips_runner::rom`**: the paths of the developer's ROM (`BT_ROM`,
-  `BT_DECOMPRESSED_ROM`, or `runner.local.toml`), checked by SHA-1 before
+- **`mips_runner::rom`**: the paths of the developer's ROM (`BT_ROM`, or
+  `runner.local.toml`), checked by SHA-1 before
   anything reads them.
 
 ## Mutation check
