@@ -14,8 +14,8 @@
 //! | `func_800FE914` | [`Music::apply_ducks`] |
 //! | `func_800FDC28` | [`Music::set_theme_phase`] |
 //! | `func_800FE7A8` | [`Music::is_theme_track`] |
-//! | `func_800FEC28`, `func_800FEC60`, `func_800FECB8`, `func_800FED0C`, `func_800FED70`, `func_800FED90` | [`Music::duck_category`], [`Music::add_duck`], [`Music::remove_duck`], [`Music::add_duck_for_track`], [`Music::remove_duck_for_track`] |
-//! | `func_800FEC1C`, `func_800FE734`, `func_800FE844`, `func_800FE890`, `func_800FE89C`, `func_800FE8AC`, `func_800FE820`, `func_800FF000`, `func_800FF01C`, `func_800FE850`, `func_800FE870` | [`Music::set_duck_scale`], [`Music::set_theme_suspended`], [`Music::set_byte_ce`], [`Music::byte_ce`], [`Music::request_theme_retry`], [`Music::request_theme_reapply`], [`Music::set_theme_speed`], [`Music::set_theme_volume_enabled`], [`Music::set_theme_volume`], [`Music::set_theme_flag_674`], [`Music::set_theme_flag_675`] |
+//! | `func_800FEC28`, `func_800FEC60`, `func_800FECB8`, `func_800FED0C`, `func_800FED70`, `func_800FED90` | [`Music::duck_category`], [`Music::add_duck`], [`Music::remove_duck`], [`Music::change_track_duck`], [`Music::add_duck_for_track`], [`Music::remove_duck_for_track`] |
+//! | `func_800FEC1C`, `func_800FE734`, `func_800FE844`, `func_800FE890`, `func_800FE89C`, `func_800FE8AC`, `func_800FE820`, `func_800FF000`, `func_800FF01C`, `func_800FE850`, `func_800FE870` | [`Music::set_duck_scale`], [`Music::set_theme_suspended`], [`Music::set_theme_hold`], [`Music::theme_hold`], [`Music::request_theme_retry`], [`Music::request_theme_reapply`], [`Music::set_theme_speed`], [`Music::set_theme_volume_enabled`], [`Music::set_theme_volume`], [`Music::keep_theme_phase`], [`Music::keep_theme_ambient`] |
 //!
 //! `func_800FF060` is `bt_core::math::motion::motion_profile_step`.
 //!
@@ -31,7 +31,10 @@
 
 use bt_core::math::float::truncate_to_i32;
 
+use super::ambient::AMBIENT_SLOTS;
+use super::zone::MAIN_THEME_STATE;
 use super::{Music, MusicEnvironment, MusicTables};
+use crate::sfx::SourceId;
 
 /// The number of auxiliary track slots of the theme.
 pub const AUX_SLOTS: usize = 3;
@@ -41,6 +44,56 @@ const DEFAULT_DUCK_FADE_SECONDS: f32 = 1.75;
 
 /// The number of categories of volume duck.
 pub const DUCK_CATEGORIES: usize = 14;
+
+/// The category of duck that scales the volume limit by
+/// [`ThemeState::duck_scale`] instead of limiting it to a volume of the ROM.
+pub const SCALED_DUCK: usize = 3;
+
+/// The category the duck request 0 counts in while the game's mode is
+/// [`DUCK_MODE_0D`].
+const MODE_0D_DUCK: i32 = 7;
+
+/// The game's mode in which the duck request 0 counts in [`MODE_0D_DUCK`].
+const DUCK_MODE_0D: u8 = 0xD;
+
+/// The category of duck of the track with the id 2 (counting from 1).
+pub const TRACK_TWO_DUCK: usize = 0xC;
+
+/// The category of duck of the 20 tracks the game turns the music down for.
+pub const LISTED_TRACKS_DUCK: usize = 0xD;
+
+/// [`ThemeState::hold`]: the theme is not held.
+pub const HOLD_NONE: u8 = 0;
+
+/// [`ThemeState::hold`]: the next map plays the track that is playing, so
+/// the change of the map leaves the track alone
+/// ([`Music::switch_level_theme`] sets it).
+pub const HOLD_TRACK: u8 = 1;
+
+/// [`ThemeState::hold`]: the set-up for a map does the least
+/// ([`Music::set_up_level_theme`]).
+pub const HOLD_STATE: u8 = 2;
+
+/// The duck category a new level clears ([`Music::init_level_theme`]).
+pub const LEVEL_DUCK: usize = 6;
+
+/// The progress flag that keeps the phase of the theme across a map change.
+pub const KEEP_PHASE_FLAG: i32 = 0x674;
+
+/// The progress flag that keeps the ambient sources across a map change.
+pub const KEEP_AMBIENT_FLAG: i32 = 0x675;
+
+/// One auxiliary track slot of the theme: three parallel arrays in the
+/// original (`D_80135A20`, `D_80135A3C`, `D_80135A30`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct AuxSlot {
+    /// The track, 0 for a free slot.
+    pub track: i32,
+    /// The update of this frame still wants the track.
+    pub marked: bool,
+    /// The fade time of the track.
+    pub fade_time: f32,
+}
 
 /// The state of the level's music theme: `D_801359C0` (0x42 bytes) and the
 /// globals around it, which the original reads through five overlapping
@@ -60,12 +113,13 @@ pub struct ThemeState {
     pub volume_limit: i16,
     /// The low two bits of the level's table entry for the main track
     /// (+0xC): bit 0 tells the change of the game's state which way to
-    /// restart the track (`bt_audio::music::level_theme`).
+    /// restart the track ([`ThemeState::keeps_unmarked_tracks`]).
     pub track_variant: i16,
-    /// The byte `func_800FE844` sets and `func_800FE890` reads (+0xE,
-    /// `D_801359CE`). The level theme sets it to 1 when the next map plays
-    /// the track that is playing, so that the theme is left alone.
-    pub byte_ce: u8,
+    /// How far the level theme leaves the theme alone (+0xE, `D_801359CE`;
+    /// [`Music::set_theme_hold`], [`Music::theme_hold`]): [`HOLD_NONE`],
+    /// [`HOLD_TRACK`] or [`HOLD_STATE`]. The game may store any byte; the
+    /// level theme tests for 0 and for 2.
+    pub hold: u8,
     /// How many times the entry is tried again; `func_800FE89C` sets 1
     /// (+0xF, `D_801359CF`).
     pub retry: u8,
@@ -112,24 +166,18 @@ pub struct ThemeState {
     /// The factor the volume of the third category is scaled by (+0x30,
     /// `D_801359F0`).
     pub duck_scale: f32,
-    /// The handles of the two ambient sound sources, 0 for none (+0x34).
-    pub ambient_handles: [u8; 2],
+    /// The handles of the two ambient sound sources (+0x34).
+    pub ambient_handles: [SourceId; AMBIENT_SLOTS],
     /// The sounds of the ambient sources (+0x36).
-    pub ambient_sounds: [i16; 2],
+    pub ambient_sounds: [i16; AMBIENT_SLOTS],
     /// The phase of the level the theme is in (+0x40, `D_80135A00`).
     pub phase: u8,
     /// The theme was stopped (+0x41, `D_80135A01`).
     pub stopped: bool,
-    /// The tracks of the auxiliary slots, 0 for a free slot
-    /// (`D_80135A20`).
-    pub aux_tracks: [i32; AUX_SLOTS],
-    /// The slots whose track the update of this frame still wants
-    /// (`D_80135A3C`).
-    pub aux_marked: [bool; AUX_SLOTS],
-    /// The fade time of each auxiliary track (`D_80135A30`).
-    pub aux_fade_times: [f32; AUX_SLOTS],
+    /// The auxiliary track slots.
+    pub aux: [AuxSlot; AUX_SLOTS],
     /// The number of auxiliary tracks, or -1 before the first one
-    /// (`D_80135A40`).
+    /// (`D_80135A40`); the slots count only while it is above 0.
     pub aux_count: i32,
     /// How many requests of each category of duck are active
     /// (`D_80135A10`).
@@ -158,6 +206,14 @@ pub struct ThemeEntry {
     pub tempos: [i16; 2],
 }
 
+impl ThemeState {
+    /// Bit 0 of [`ThemeState::track_variant`]: a change of the game's state
+    /// that restarts the theme's track leaves the unmarked tracks playing.
+    pub fn keeps_unmarked_tracks(&self) -> bool {
+        self.track_variant & 1 != 0
+    }
+}
+
 impl MusicTables {
     /// The entry `index` of the theme's table (`D_80123E84`) for `variant`
     /// (0 or not): its channel mask and tempo. The original reads the table
@@ -167,14 +223,31 @@ impl MusicTables {
     ///
     /// For an index the table has no entry for.
     #[doc(alias = "func_800FEF94")]
-    pub fn theme_entry(&self, index: i32, variant: i32) -> (i32, i16) {
+    pub fn theme_entry(&self, index: i32, variant: bool) -> (i32, i16) {
         let entry = &self.theme_entries[index as usize];
-        let which = usize::from(variant != 0);
+        let which = usize::from(variant);
         (entry.masks[which], entry.tempos[which])
     }
 }
 
 impl Music {
+    /// The auxiliary slots whose track the update of this frame still wants,
+    /// with the track; none while [`ThemeState::aux_count`] is not above 0.
+    ///
+    /// The slots are taken as they are now: the callers change only the
+    /// slot they are at.
+    fn wanted_aux(&self) -> impl Iterator<Item = (usize, i32)> + use<> {
+        let theme = &self.theme;
+        let wanted: [Option<i32>; AUX_SLOTS] = std::array::from_fn(|slot| {
+            let aux = theme.aux[slot];
+            (theme.aux_count > 0 && aux.track != 0 && aux.marked).then_some(aux.track)
+        });
+        wanted
+            .into_iter()
+            .enumerate()
+            .filter_map(|(slot, track)| Some((slot, track?)))
+    }
+
     /// Resets the theme: no auxiliary tracks, no ambient sources, no ducks,
     /// the theme runs and is not suspended, and the phase 0
     /// ([`Music::set_theme_phase`]).
@@ -184,11 +257,9 @@ impl Music {
         theme.active = true;
         theme.suspended = false;
         theme.aux_count = -1;
-        theme.ambient_handles = [0; 2];
-        theme.ambient_sounds = [0; 2];
-        theme.aux_tracks = [0; AUX_SLOTS];
-        theme.aux_fade_times = [0.0; AUX_SLOTS];
-        theme.aux_marked = [false; AUX_SLOTS];
+        theme.ambient_handles = [SourceId::NONE; AMBIENT_SLOTS];
+        theme.ambient_sounds = [0; AMBIENT_SLOTS];
+        theme.aux = [AuxSlot::default(); AUX_SLOTS];
         theme.duck_counts = [0; DUCK_CATEGORIES];
         self.set_theme_phase(0);
     }
@@ -211,26 +282,18 @@ impl Music {
     #[doc(alias = "func_800FE3EC")]
     pub fn stop_theme_main_track(&mut self) {
         if self.theme.main_track != -1 {
-            self.stop_track_at_zero(self.theme.main_track as u32);
+            self.stop_track_at_zero(i32::from(self.theme.main_track));
         }
-        if self.theme.aux_count <= 0 {
-            return;
-        }
-        for slot in 0..AUX_SLOTS {
-            if self.theme.aux_tracks[slot] != 0 && self.theme.aux_marked[slot] {
-                self.stop_track_at_zero(self.theme.aux_tracks[slot] as u32);
-                self.give_up_aux_slot(slot);
-            }
+        for (slot, track) in self.wanted_aux() {
+            self.stop_track_at_zero(track);
+            self.give_up_aux_slot(slot);
         }
     }
 
     /// Takes an auxiliary track slot out of use.
     fn give_up_aux_slot(&mut self, slot: usize) {
-        let theme = &mut self.theme;
-        theme.aux_tracks[slot] = 0;
-        theme.aux_marked[slot] = false;
-        theme.aux_fade_times[slot] = 0.0;
-        theme.aux_count -= 1;
+        self.theme.aux[slot] = AuxSlot::default();
+        self.theme.aux_count -= 1;
     }
 
     /// Stops the theme: the zone layer goes back to the main theme, the phase
@@ -242,18 +305,14 @@ impl Music {
         if self.theme.suspended {
             return false;
         }
-        self.set_zone_state(env, 1);
+        self.set_zone_state(env, MAIN_THEME_STATE);
         self.set_theme_phase(0);
         if self.theme.main_track != -1 {
-            self.stop_track(self.theme.main_track as u32);
+            self.stop_track(i32::from(self.theme.main_track));
         }
-        if self.theme.aux_count > 0 {
-            for slot in 0..AUX_SLOTS {
-                if self.theme.aux_tracks[slot] != 0 && self.theme.aux_marked[slot] {
-                    self.stop_track(self.theme.aux_tracks[slot] as u32);
-                    self.give_up_aux_slot(slot);
-                }
-            }
+        for (slot, track) in self.wanted_aux() {
+            self.stop_track(track);
+            self.give_up_aux_slot(slot);
         }
         self.theme.stopped = true;
         true
@@ -290,7 +349,7 @@ impl Music {
         let mut fade_time = DEFAULT_DUCK_FADE_SECONDS;
         for category in 0..DUCK_CATEGORIES {
             if self.theme.duck_counts[category] != 0 {
-                if category == 3 {
+                if category == SCALED_DUCK {
                     let scaled = limit as f32 * self.theme.duck_scale;
                     if scaled < volume as f32 {
                         volume = truncate_to_i32(scaled);
@@ -316,35 +375,38 @@ impl Music {
             if main != -1 {
                 if !self.is_track_playing(main) {
                     let default_volume = i32::from(self.tables.track_volume(main));
-                    self.start_track_at(env, main, 1, true, default_volume);
+                    self.start_track_at(env, main, Some(1), true, Some(default_volume));
                 }
                 let seconds = if instant { 0.0 } else { fade_time };
-                let step = self.fade_step_of_track(main, -1, volume, seconds);
+                let step = self.fade_step_of_track(main, None, volume, seconds);
                 if step != 0 {
                     self.fade_track(env, main, volume, step, 0.0, 0);
                 }
             }
             self.theme.ducks_changed = false;
         }
+        // The last test cannot hold any more (the block above cleared the
+        // flag), but the original makes it.
         if volume != last || self.theme.aux_started || self.theme.ducks_changed {
             if self.theme.aux_count > 0 {
-                for slot in 0..AUX_SLOTS {
-                    let track = self.theme.aux_tracks[slot];
-                    if track != 0 && self.theme.aux_marked[slot] && self.is_track_playing(track) {
-                        let seconds = if instant {
-                            0.0
-                        } else {
-                            fade_time = if fade_time < self.theme.aux_fade_times[slot] {
-                                fade_time
-                            } else {
-                                self.theme.aux_fade_times[slot]
-                            };
+                for (slot, track) in self.wanted_aux() {
+                    if !self.is_track_playing(track) {
+                        continue;
+                    }
+                    // The shortest fade time so far (the slot's when the
+                    // comparison fails) carries over to the next slot.
+                    let aux_fade_time = self.theme.aux[slot].fade_time;
+                    if !instant {
+                        fade_time = if fade_time < aux_fade_time {
                             fade_time
+                        } else {
+                            aux_fade_time
                         };
-                        let step = self.fade_step_of_track(track, -1, volume, seconds);
-                        if step != 0 {
-                            self.fade_track(env, track, volume, step, 0.0, 0);
-                        }
+                    }
+                    let seconds = if instant { 0.0 } else { fade_time };
+                    let step = self.fade_step_of_track(track, None, volume, seconds);
+                    if step != 0 {
+                        self.fade_track(env, track, volume, step, 0.0, 0);
                     }
                 }
             } else {
@@ -364,14 +426,9 @@ impl Music {
         if track == i32::from(theme.main_track) {
             return true;
         }
-        if theme.aux_count > 0 {
-            for slot in 0..AUX_SLOTS {
-                if theme.aux_marked[slot] && track == theme.aux_tracks[slot] {
-                    return true;
-                }
-            }
-        }
-        false
+        // Unlike the other walks this one does not skip a free slot: a
+        // marked slot with track 0 answers for track 0.
+        theme.aux_count > 0 && theme.aux.iter().any(|aux| aux.marked && aux.track == track)
     }
 
     /// The category a duck request counts in: the request itself, but the
@@ -382,13 +439,10 @@ impl Music {
     /// 14 counters.
     #[doc(alias = "func_800FEC28")]
     pub fn duck_category(&self, env: &mut dyn MusicEnvironment, request: u32) -> i32 {
-        if request == 0 {
-            if env.game_mode() == 0xD {
-                return 7;
-            }
-            return 0;
+        match request {
+            0 if env.game_mode() == DUCK_MODE_0D => MODE_0D_DUCK,
+            _ => request as i32,
         }
-        request as i32
     }
 
     /// Adds a duck request: the music is turned down for as long as the
@@ -403,7 +457,7 @@ impl Music {
     pub fn add_duck(&mut self, env: &mut dyn MusicEnvironment, request: u32) {
         let index = self.duck_category(env, request) as usize;
         self.theme.duck_counts[index] = self.theme.duck_counts[index].wrapping_add(1);
-        if index == 3 {
+        if index == SCALED_DUCK {
             self.theme.duck_scale = 1.0;
         }
         self.theme.ducks_changed = true;
@@ -422,18 +476,20 @@ impl Music {
     }
 
     /// Changes the duck count of the category a track belongs to by `delta`
-    /// (as a byte). Most tracks belong to none and change nothing: category
-    /// 12 is the track with the id 2 (counting from 1), category 13 is a
-    /// list of 20 tracks that the game turns the music down for.
+    /// (the counts are bytes and wrap). Most tracks belong to none and change
+    /// nothing: [`TRACK_TWO_DUCK`] is the track with the id 2 (counting from
+    /// 1), [`LISTED_TRACKS_DUCK`] a list of 20 tracks that the game turns the
+    /// music down for. The original takes the delta as an `int` and adds its
+    /// low byte.
     #[doc(alias = "func_800FED0C")]
-    pub fn change_track_duck(&mut self, track: i32, delta: u32) {
+    pub fn change_track_duck(&mut self, track: i32, delta: i8) {
         let index = match (track as u32).wrapping_sub(1) {
-            1 => 0xC,
+            1 => TRACK_TWO_DUCK,
             4 | 9 | 10 | 11 | 12 | 17 | 21 | 22 | 23 | 26 | 45 | 48 | 57 | 67 | 82 | 95 | 118
-            | 130 | 42 | 103 => 0xD,
+            | 130 | 42 | 103 => LISTED_TRACKS_DUCK,
             _ => return,
         };
-        self.theme.duck_counts[index] = self.theme.duck_counts[index].wrapping_add(delta as u8);
+        self.theme.duck_counts[index] = self.theme.duck_counts[index].wrapping_add_signed(delta);
         self.theme.ducks_changed = true;
     }
 
@@ -446,7 +502,7 @@ impl Music {
     /// Takes the duck of a track that is no longer heard away (`-1`).
     #[doc(alias = "func_800FED90")]
     pub fn remove_duck_for_track(&mut self, track: i32) {
-        self.change_track_duck(track, u32::MAX);
+        self.change_track_duck(track, -1);
     }
 
     /// Sets the factor the third category of duck scales the volume by.
@@ -457,20 +513,21 @@ impl Music {
 
     /// Suspends the theme (or not): a suspended theme does not stop.
     #[doc(alias = "func_800FE734")]
-    pub fn set_theme_suspended(&mut self, suspended: u32) {
-        self.theme.suspended = suspended as u8 != 0;
+    pub fn set_theme_suspended(&mut self, suspended: bool) {
+        self.theme.suspended = suspended;
     }
 
-    /// Sets `D_801359CE`.
+    /// Sets how far the level theme leaves the theme alone
+    /// ([`ThemeState::hold`]; the low byte of `value`).
     #[doc(alias = "func_800FE844")]
-    pub fn set_byte_ce(&mut self, value: u32) {
-        self.theme.byte_ce = value as u8;
+    pub fn set_theme_hold(&mut self, value: u32) {
+        self.theme.hold = value as u8;
     }
 
-    /// Reads `D_801359CE`.
+    /// How far the level theme leaves the theme alone ([`ThemeState::hold`]).
     #[doc(alias = "func_800FE890")]
-    pub fn byte_ce(&self) -> u8 {
-        self.theme.byte_ce
+    pub fn theme_hold(&self) -> u8 {
+        self.theme.hold
     }
 
     /// Asks the theme to try its entry again at the next update.
@@ -496,8 +553,8 @@ impl Music {
 
     /// Enables or disables the theme's own volume and sets it to 0.2.
     #[doc(alias = "func_800FF000")]
-    pub fn set_theme_volume_enabled(&mut self, enable: u8) {
-        self.theme.volume_set = enable != 0;
+    pub fn set_theme_volume_enabled(&mut self, enable: bool) {
+        self.theme.volume_set = enable;
         self.theme.volume = 0.2;
     }
 
@@ -509,15 +566,56 @@ impl Music {
         self.theme.volume = volume;
     }
 
-    /// Sets the progress flag `FLAG2_674` the music reads.
+    /// Keeps the phase of the theme across the next map change: sets the
+    /// progress flag [`KEEP_PHASE_FLAG`] (`FLAG2_674`), which the change takes
+    /// back.
     #[doc(alias = "func_800FE850")]
-    pub fn set_theme_flag_674(&mut self, env: &mut dyn MusicEnvironment) {
-        env.set_progress_flag(0x674);
+    pub fn keep_theme_phase(&mut self, env: &mut dyn MusicEnvironment) {
+        env.set_progress_flag(KEEP_PHASE_FLAG);
     }
 
-    /// Sets the progress flag `FLAG2_675` the music reads.
+    /// Keeps the ambient sources across the next map change: sets the
+    /// progress flag [`KEEP_AMBIENT_FLAG`] (`FLAG2_675`), which the change
+    /// takes back.
     #[doc(alias = "func_800FE870")]
-    pub fn set_theme_flag_675(&mut self, env: &mut dyn MusicEnvironment) {
-        env.set_progress_flag(0x675);
+    pub fn keep_theme_ambient(&mut self, env: &mut dyn MusicEnvironment) {
+        env.set_progress_flag(KEEP_AMBIENT_FLAG);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LISTED_TRACKS_DUCK, TRACK_TWO_DUCK};
+    use crate::music::slots::tests::started;
+
+    #[test]
+    fn only_the_listed_tracks_duck_and_a_removal_undoes_an_addition() {
+        let mut music = started();
+        music.add_duck_for_track(2);
+        music.add_duck_for_track(1);
+        assert_eq!(music.theme.duck_counts[TRACK_TWO_DUCK], 1);
+        assert_eq!(
+            music.theme.duck_counts.iter().filter(|&&c| c != 0).count(),
+            1
+        );
+        music.remove_duck_for_track(2);
+        assert_eq!(music.theme.duck_counts[TRACK_TWO_DUCK], 0);
+        music.add_duck_for_track(131);
+        assert_eq!(music.theme.duck_counts[LISTED_TRACKS_DUCK], 1);
+    }
+
+    #[test]
+    fn the_wanted_aux_tracks_are_the_marked_used_slots_while_the_count_is_above_0() {
+        let mut music = started();
+        music.theme.aux[0].track = 5;
+        music.theme.aux[0].marked = true;
+        music.theme.aux[1].marked = true;
+        music.theme.aux[2].track = 7;
+        music.theme.aux_count = 0;
+        assert_eq!(music.wanted_aux().count(), 0);
+        music.theme.aux_count = 1;
+        assert_eq!(music.wanted_aux().collect::<Vec<_>>(), [(0, 5)]);
+        // The theme-track test takes the marked free slot for track 0.
+        assert!(music.is_theme_track(0) && music.is_theme_track(5) && !music.is_theme_track(7));
     }
 }

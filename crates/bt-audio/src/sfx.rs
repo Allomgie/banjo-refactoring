@@ -162,6 +162,9 @@ pub const WAIT_ROUNDS: usize = 64;
 /// original reads from an uninitialised local (see the module documentation).
 pub const UNREAD_ANGLE: &str = "the pan angle is an uninitialised local in the original";
 
+/// The countdown of [`SoundSources::set_countdown`] that never runs out.
+pub const NO_COUNTDOWN: i32 = 255;
+
 /// A source of the pool, by its number; 0 means none, as in the original.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
 pub struct SourceId(pub u8);
@@ -2228,7 +2231,8 @@ impl SoundSources {
         }
     }
 
-    /// Sets the countdown in updates (255 for none) (`func_800C36F4`).
+    /// Sets the countdown in updates ([`NO_COUNTDOWN`] for none)
+    /// (`func_800C36F4`).
     #[doc(alias = "func_800C36F4")]
     pub fn set_countdown(&mut self, id: SourceId, updates: i32) {
         if let Some(source) = self.get_mut(id) {

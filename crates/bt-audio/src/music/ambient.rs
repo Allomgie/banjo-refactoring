@@ -47,7 +47,7 @@ use bt_assets::RomSource;
 use bt_core::math::float::truncate_to_i32;
 
 use super::Music;
-use crate::sfx::{self, Context, ReleasePolicy, SoundSources, SourceId};
+use crate::sfx::{self, Context, NO_COUNTDOWN, ReleasePolicy, SoundSources, SourceId};
 
 /// The number of ambient slots the theme has.
 pub const AMBIENT_SLOTS: usize = 2;
@@ -73,6 +73,15 @@ fn scaled_volume(record: &AmbientSound, factor: f32) -> u32 {
 }
 
 impl Music {
+    /// The record of an ambient sound number (counted from 1).
+    ///
+    /// # Panics
+    ///
+    /// For 0 and for a number behind the table (module documentation).
+    fn ambient_record(&self, sound: i32) -> AmbientSound {
+        self.tables.ambient_sounds[(sound - 1) as usize]
+    }
+
     /// Starts, updates or stops the looping ambient source of `slot` (0 or
     /// 1): the same sound as before keeps playing at a new volume on the
     /// current map; another sound (or none) ends the old source, by fading
@@ -98,12 +107,12 @@ impl Music {
         volume: f32,
         fade_time: f32,
     ) {
-        let handle = SourceId(self.theme.ambient_handles[slot]);
+        let handle = self.theme.ambient_handles[slot];
         if sound == i32::from(self.theme.ambient_sounds[slot]) && sound != 0 {
             // The original passes the current map; the callee ignores it.
             let _ = ctx.env.map_id();
             sources.set_context_to_current_map(ctx.env, handle);
-            let record = self.tables.ambient_sounds[(sound - 1) as usize];
+            let record = self.ambient_record(sound);
             sources.set_volume(handle, scaled_volume(&record, volume));
             return;
         }
@@ -113,17 +122,17 @@ impl Music {
             } else {
                 sources.finish(ctx.env, handle);
             }
-            self.theme.ambient_handles[slot] = 0;
+            self.theme.ambient_handles[slot] = SourceId::NONE;
         }
         if sound != 0 {
             let handle = sources.allocate_source(ctx.env);
-            self.theme.ambient_handles[slot] = handle.0;
-            let record = self.tables.ambient_sounds[(sound - 1) as usize];
+            self.theme.ambient_handles[slot] = handle;
+            let record = self.ambient_record(sound);
             sources.set_policy(handle, ReleasePolicy::HELD);
             sources.set_sound(handle, i32::from(record.sound));
             sources.set_volume(handle, scaled_volume(&record, volume));
             sources.set_pitch(handle, record.pitch);
-            sources.set_countdown(handle, 255);
+            sources.set_countdown(handle, NO_COUNTDOWN);
             sources.set_positional(handle, 0);
             sources.set_positional_flag(handle, 0);
             sources.play(ctx, handle);
@@ -186,7 +195,7 @@ mod tests {
             frames: &frames,
         };
         music.set_ambient_source(&mut pool, &mut ctx, 1, 2, 0.5, 1.75);
-        let handle = SourceId(music.theme.ambient_handles[1]);
+        let handle = music.theme.ambient_handles[1];
         assert_eq!(handle, SourceId(1));
         assert_eq!(music.theme.ambient_sounds[1], 2);
         let source = pool.source(handle);
@@ -198,7 +207,7 @@ mod tests {
         assert_eq!(source.policy.0, 3);
         assert_eq!(source.state, SourceState::PLAYING);
         // The other slot is untouched.
-        assert_eq!(music.theme.ambient_handles[0], 0);
+        assert_eq!(music.theme.ambient_handles[0], SourceId::NONE);
     }
 
     #[test]
@@ -213,9 +222,9 @@ mod tests {
             frames: &frames,
         };
         music.set_ambient_source(&mut pool, &mut ctx, 0, 1, 1.0, 0.0);
-        let handle = SourceId(music.theme.ambient_handles[0]);
+        let handle = music.theme.ambient_handles[0];
         music.set_ambient_source(&mut pool, &mut ctx, 0, 1, 0.5, 0.0);
-        assert_eq!(SourceId(music.theme.ambient_handles[0]), handle);
+        assert_eq!(music.theme.ambient_handles[0], handle);
         assert_eq!(pool.source(handle).volume, 6500);
         assert_eq!(pool.source(handle).context, 1);
         assert!(!pool.source(SourceId(2)).in_use);
@@ -233,17 +242,17 @@ mod tests {
             frames: &frames,
         };
         music.set_ambient_source(&mut pool, &mut ctx, 0, 1, 1.0, 0.0);
-        let first = SourceId(music.theme.ambient_handles[0]);
+        let first = music.theme.ambient_handles[0];
         // With a fade time the old source gets a timed envelope.
         music.set_ambient_source(&mut pool, &mut ctx, 0, 2, 1.0, 1.5);
         assert!(pool.source(first).timed && pool.source(first).envelope);
         assert_eq!(pool.source(first).decay, 1.5);
-        let second = SourceId(music.theme.ambient_handles[0]);
+        let second = music.theme.ambient_handles[0];
         assert_ne!(second, first);
         // Without one it is finished (state 3) and the slot is empty.
         music.set_ambient_source(&mut pool, &mut ctx, 0, 0, 1.0, 0.0);
         assert_eq!(pool.source(second).state, SourceState::FINISHED);
-        assert_eq!(music.theme.ambient_handles[0], 0);
+        assert_eq!(music.theme.ambient_handles[0], SourceId::NONE);
         assert_eq!(music.theme.ambient_sounds[0], 0);
     }
 

@@ -167,15 +167,15 @@ from the progress table.
 | `func_800FED90` | `Music::remove_duck_for_track` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FEC1C` | `Music::set_duck_scale` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FE734` | `Music::set_theme_suspended` | 1000 | 1000 | 0 | 0 | 0 | 0 |
-| `func_800FE844` | `Music::set_byte_ce` | 1000 | 1000 | 0 | 0 | 0 | 0 |
-| `func_800FE890` | `Music::byte_ce` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `func_800FE844` | `Music::set_theme_hold` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `func_800FE890` | `Music::theme_hold` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FE89C` | `Music::request_theme_retry` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FE8AC` | `Music::request_theme_reapply` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FE820` | `Music::set_theme_speed` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FF000` | `Music::set_theme_volume_enabled` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FF01C` | `Music::set_theme_volume` | 1000 | 1000 | 0 | 0 | 0 | 0 |
-| `func_800FE850` | `Music::set_theme_flag_674` | 1000 | 1000 | 0 | 0 | 0 | 0 |
-| `func_800FE870` | `Music::set_theme_flag_675` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `func_800FE850` | `Music::keep_theme_phase` | 1000 | 1000 | 0 | 0 | 0 | 0 |
+| `func_800FE870` | `Music::keep_theme_ambient` | 1000 | 1000 | 0 | 0 | 0 | 0 |
 | `func_800FE3EC` | `Music::stop_theme_main_track` | 1000 | 757 | 243 | 0 | 0 | 0 |
 | `func_800FE4E4` | `Music::stop_theme` | 1000 | 792 | 208 | 0 | 0 | 0 |
 | `func_800FE6F8` | `Music::enable_theme` | 1000 | 941 | 59 | 0 | 0 | 0 |
@@ -238,8 +238,8 @@ worlds each, all equivalent:
 ### Open questions [Q]
 - Q-1: `D_80135A04` and `D_80135A08` point into ROM tables of 12-byte
   entries; a typed table reference is a decision shared with wave 4.
-- The flag names (`refresh_channels`, `byte_ce`, `flag_674`, `flag_675`) are
-  inferred from use.
+- The flag names (`refresh_channels`, `hold`, `KEEP_PHASE_FLAG`,
+  `KEEP_AMBIENT_FLAG`) are inferred from use.
 - The sfx trait for the ambient sources, shared with `bt_audio::sfx`
   (answered in the second unit: there is no trait; the music calls the
   sources directly).

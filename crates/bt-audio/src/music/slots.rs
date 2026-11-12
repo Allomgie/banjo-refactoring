@@ -186,15 +186,10 @@ impl Music {
     ) -> Music {
         banks.init(rom);
         let mut last = TRACK_PROBE_START;
-        if env.asset_type(last) == UNUSED_ASSET_TYPE {
-            loop {
-                last -= 1;
-                if last < TRACK_PROBE_FLOOR {
-                    break;
-                }
-                if env.asset_type(last) != UNUSED_ASSET_TYPE {
-                    break;
-                }
+        while env.asset_type(last) == UNUSED_ASSET_TYPE {
+            last -= 1;
+            if last < TRACK_PROBE_FLOOR {
+                break;
             }
         }
         let track_count = last.wrapping_sub(TRACK_COUNT_BASE) as u16;
@@ -323,6 +318,8 @@ impl Music {
         self.slots[slot].player.sequence = Some(CompactSequence::new(data));
         self.slots[slot].player.set_sequence();
         self.refresh_channels_of_slot(slot);
+        // The track is not -1 here, but the slot keeps only its low 16 bits:
+        // a track whose low half is 0xFFFF is -1 by now, as in the original.
         if self.slots[slot].track != -1 {
             let mask = self.track_channel_mask(i32::from(self.slots[slot].track));
             self.set_channel_mask(slot, mask, 0.0);
@@ -396,14 +393,12 @@ impl Music {
         }
         let _time = env.clock(&mut self.slots);
         loop {
-            let mut busy = 0;
-            for slot in 0..SLOT_COUNT {
-                if self.slot_player_state(slot) != 0 {
-                    busy += 1;
-                }
-            }
+            let busy = self
+                .slots
+                .iter()
+                .any(|slot| slot.player.state != PlayerState::Stopped);
             let _time = env.clock(&mut self.slots);
-            if busy == 0 {
+            if !busy {
                 break;
             }
         }
@@ -421,13 +416,13 @@ impl Music {
     /// Queues `track` for the slot at its default volume: the per-frame
     /// update starts it.
     #[doc(alias = "func_800172D4")]
-    pub fn queue_track(&mut self, slot: usize, track: u32) {
+    pub fn queue_track(&mut self, slot: usize, track: i32) {
         let entry = &mut self.slots[slot];
         entry.pending_track = track as i16;
         entry.change_pending = true;
         entry.hold = true;
         entry.muted = false;
-        entry.volume = self.tables.track_volume(track as i32) as i16;
+        entry.volume = self.tables.track_volume(track) as i16;
     }
 
     /// Takes a slot's track off the air at the next update: a track in
@@ -631,62 +626,46 @@ impl Music {
     /// (a tempo of 0).
     #[doc(alias = "func_800178C4")]
     pub fn set_channel_mask(&mut self, slot: usize, mask: u32, seconds: f32) -> bool {
-        let Some(sequence) = self.slots[slot].player.target() else {
-            for channel in 0..CHANNELS as u32 {
-                if self.channel_changed(slot, mask, channel) {
-                    let level = if mask & 1u32.wrapping_shl(channel) != 0 {
-                        self.channel_levels[channel as usize]
-                    } else {
-                        0
-                    };
-                    self.slots[slot]
-                        .player
-                        .set_channel_level(channel as i32, level);
-                }
+        // The channels to look at, whether they fade, and whether the player
+        // has a sequence.
+        let (count, fading, has_sequence) = match self.slots[slot].player.target() {
+            None => (CHANNELS as u32, false, false),
+            Some(sequence) => {
+                let division = header_word(sequence, 0);
+                let count = header_word(sequence, 4);
+                let tempo = self.slots[slot].player.tempo() as u32;
+                let microseconds = seconds * self.tables.microseconds_per_second;
+                let steps =
+                    truncate_to_u32(microseconds * u32_to_f32(division) / u32_to_f32(tempo));
+                (count, steps != 0, true)
             }
-            self.audible_channels[slot] = mask;
-            self.channel_levels = [0xFF; CHANNELS];
-            return false;
         };
-        let division = header_word(sequence, 0);
-        let count = header_word(sequence, 4);
-        let tempo = self.slots[slot].player.tempo() as u32;
-        let microseconds = seconds * self.tables.microseconds_per_second;
-        let steps = truncate_to_u32(microseconds * u32_to_f32(division) / u32_to_f32(tempo));
-        if steps == 0 {
-            for channel in 0..count {
-                if self.channel_changed(slot, mask, channel) {
-                    let level = if mask & 1u32.wrapping_shl(channel) != 0 {
-                        self.channel_levels[channel as usize]
-                    } else {
-                        0
-                    };
-                    self.slots[slot]
-                        .player
-                        .set_channel_level(channel as i32, level);
-                }
-            }
-            self.audible_channels[slot] = mask;
-        } else {
-            for channel in 0..count {
-                if self.channel_changed(slot, mask, channel) {
-                    let level = if mask & 1u32.wrapping_shl(channel) != 0 {
-                        self.channel_levels[channel as usize]
-                    } else {
-                        0
-                    };
-                    let player = &mut self.slots[slot].player;
-                    player.channels[channel as usize].fade_time =
-                        truncate_to_u32(seconds * FADE_TIME_UNITS_PER_SECOND) as u8;
-                    player.fade_channel(channel as i32, level);
-                }
-            }
-            self.audible_channels[slot] = mask;
-        }
         for channel in 0..count {
-            self.channel_levels[channel as usize] = 0xFF;
+            if !self.channel_changed(slot, mask, channel) {
+                continue;
+            }
+            let level = if mask & 1u32.wrapping_shl(channel) != 0 {
+                self.channel_levels[channel as usize]
+            } else {
+                0
+            };
+            let player = &mut self.slots[slot].player;
+            if fading {
+                // Converted for each channel, as in the original: a fade time
+                // the console cannot convert stops it at the first channel
+                // that changes, and not at all when none does.
+                player.channels[channel as usize].fade_time =
+                    truncate_to_u32(seconds * FADE_TIME_UNITS_PER_SECOND) as u8;
+                player.fade_channel(channel as i32, level);
+            } else {
+                player.set_channel_level(channel as i32, level);
+            }
         }
-        true
+        self.audible_channels[slot] = mask;
+        for channel in 0..count as usize {
+            self.channel_levels[channel] = 0xFF;
+        }
+        has_sequence
     }
 
     /// Asks for tempo `tempo` (microseconds per quarter note) on a slot's
@@ -922,82 +901,5 @@ pub(crate) mod tests {
             assert_eq!(slot.player.channels.len(), 0x20);
             assert_eq!(slot.player.queue.items().len(), 0x78);
         }
-    }
-}
-
-#[cfg(test)]
-mod manager_tests {
-    use super::tests::started;
-    use crate::music::tracks::{INSTANT_STEP, fade_step};
-
-    #[test]
-    fn a_fade_without_time_is_the_largest_step() {
-        assert_eq!(fade_step(0x55F0, 100, 200, 0.0), INSTANT_STEP);
-    }
-
-    #[test]
-    fn a_fade_without_distance_is_one_step_and_a_target_of_minus_one_is_the_default() {
-        assert_eq!(fade_step(0x55F0, 0x55F0, -1, 1.0), 1);
-        assert_eq!(fade_step(0x55F0, 0x55F0, 0x55F0, 1.0), 1);
-    }
-
-    #[test]
-    fn a_fade_takes_steps_of_the_distance_over_thirty_frames_a_second_plus_one() {
-        // 3000 over 1 s down: 3000 / 30 + 1 = 101. Up it is -3000 / 30 + 1 =
-        // -99, made positive: 99 (the original's rounding of the +1).
-        assert_eq!(fade_step(0, 3000, 0, 1.0), 101);
-        assert_eq!(fade_step(0, 0, 3000, 1.0), 99);
-    }
-
-    #[test]
-    fn the_request_list_starts_with_the_base_request_and_takes_the_lowest() {
-        let mut music = started();
-        music.reset_requests(0, 0x5000, 7);
-        assert_eq!(music.lowest_request(0), (0x5000, 7));
-        // A lower request of owner 1 wins; its number is kept.
-        let (volume, step) = music.add_volume_request(0, 0x2000, 3, 1);
-        assert_eq!((volume, step), (0x2000, 3));
-        assert_ne!(music.tracks[0].request_numbers[1], 0);
-        // A negative volume removes it again and gives back its step.
-        let (volume, step) = music.add_volume_request(0, -1, 9, 1);
-        assert_eq!((volume, step), (0x5000, 3));
-        assert_eq!(music.tracks[0].request_numbers[1], 0);
-    }
-
-    #[test]
-    fn only_the_listed_tracks_duck_and_a_removal_undoes_an_addition() {
-        let mut music = started();
-        music.add_duck_for_track(2);
-        music.add_duck_for_track(1);
-        assert_eq!(music.theme.duck_counts[0xC], 1);
-        assert_eq!(
-            music.theme.duck_counts.iter().filter(|&&c| c != 0).count(),
-            1
-        );
-        music.remove_duck_for_track(2);
-        assert_eq!(music.theme.duck_counts[0xC], 0);
-        music.add_duck_for_track(131);
-        assert_eq!(music.theme.duck_counts[0xD], 1);
-    }
-
-    #[test]
-    fn the_slot_search_prefers_the_track_then_the_first_free_slot() {
-        let mut music = started();
-        music.tracks[2].track = 5;
-        music.tracks[4].track = 5;
-        assert_eq!(music.track_slot_for(5), Some(2));
-        // No slot has track 9: the first free one (a track below 0).
-        for slot in 0..6 {
-            music.tracks[slot].track = if slot == 3 || slot == 5 {
-                -1
-            } else {
-                slot as i16
-            };
-        }
-        assert_eq!(music.track_slot_for(9), Some(3));
-        for slot in 0..6 {
-            music.tracks[slot].track = slot as i16;
-        }
-        assert_eq!(music.track_slot_for(9), None);
     }
 }

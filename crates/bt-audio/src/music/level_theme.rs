@@ -31,7 +31,7 @@
 //! | `D_801359C0`, the block the entry points take as `state` | [`Music::theme`](super::Music::theme) ([`ThemeState`](super::theme::ThemeState)); the offsets they write are named fields there |
 //! | `D_80800730_cothemedll` (235 entries of 3 halfwords), and `D_80800732`, `D_80800734` (the same table, seen from the second and third halfword) | [`LevelThemeTables::entries`] |
 //! | `D_80800D34_cothemedll` (15 entries of 3 halfwords) | [`LevelThemeTables::overrides`] |
-//! | `D_80800CB4_cothemedll` (32 pairs of halfwords) | [`LevelThemeTables::variation_modes`] |
+//! | `D_80800CB4_cothemedll` (32 pairs of halfwords) | [`LevelThemeTables::variation_modes`] ([`VariationMode`]) |
 //!
 //! The three tables are ROM content of the overlay (R-1.10): the caller reads
 //! them from the ROM and hands them over in
@@ -79,6 +79,9 @@
 use bt_assets::RomSource;
 
 use super::ambient::AMBIENT_SLOTS;
+use super::theme::{
+    HOLD_NONE, HOLD_STATE, HOLD_TRACK, KEEP_AMBIENT_FLAG, KEEP_PHASE_FLAG, LEVEL_DUCK,
+};
 use super::{Music, MusicEnvironment};
 use crate::sfx::{self, Context, SoundSources};
 
@@ -90,11 +93,39 @@ const MAYAHEM_MAPS: [i32; 5] = [0xB8, 0xBB, 0xC6, 0xC8, 0xC9];
 /// holds between two of them.
 const HAILFIRE_MAPS: [i32; 5] = [0x127, 0x12D, 0x12E, 0x12F, 0x130];
 
-/// The progress flag that keeps the phase of the theme across a map change.
-const KEEP_PHASE_FLAG: i32 = 0x674;
+/// The game's state ([`Music::theme_state_changed`]) in which the other
+/// tracks fade out and the music ducks ([`STATE_DUCK`]).
+pub const DUCKED_STATE: i32 = 1;
 
-/// The progress flag that keeps the ambient sources across a map change.
-const KEEP_AMBIENT_FLAG: i32 = 0x675;
+/// The duck category of [`DUCKED_STATE`].
+pub const STATE_DUCK: u32 = 2;
+
+/// The owner of the volume requests of [`Music::theme_state_changed`].
+const STATE_REQUEST_OWNER: usize = 4;
+
+/// The step of the fades of [`Music::theme_state_changed`].
+const STATE_FADE_STEP: i32 = 0xFA0;
+
+/// The entries of a table of the overlay before its terminator, which
+/// `is_end` recognises.
+///
+/// # Panics
+///
+/// When the walk reaches the end of a table without its terminator (the
+/// original reads on past it); not before, so that the calls made for the
+/// entries before happen as in the original.
+fn until_terminator<'a, T>(
+    table: &'a [T],
+    is_end: impl Fn(&T) -> bool + 'a,
+) -> impl Iterator<Item = &'a T> + 'a {
+    let mut entries = table.iter();
+    std::iter::from_fn(move || {
+        let entry = entries
+            .next()
+            .expect("music: a level theme table without its terminator");
+        (!is_end(entry)).then_some(entry)
+    })
+}
 
 /// One entry of the table of the maps' themes (`D_80800730`, 6 bytes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -133,6 +164,18 @@ pub struct MapOverride {
     pub flag: i16,
 }
 
+/// One entry of the table of how a map's track variation is chosen
+/// (`D_80800CB4`, 4 bytes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VariationMode {
+    /// The map; -1 ends the table (+0x0).
+    pub map: i16,
+    /// How the variation is chosen
+    /// ([`ThemeState::variation_mode`](super::theme::ThemeState::variation_mode))
+    /// (+0x2).
+    pub mode: i16,
+}
+
 /// The three tables of the overlay, ROM content.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LevelThemeTables {
@@ -141,9 +184,9 @@ pub struct LevelThemeTables {
     /// The maps that count as another while a flag is set (`D_80800D34`),
     /// ending with an entry of map 0.
     pub overrides: Vec<MapOverride>,
-    /// The pairs of a map and how its track variation is chosen
-    /// (`D_80800CB4`), ending with a first halfword of -1.
-    pub variation_modes: Vec<[i16; 2]>,
+    /// How each map's track variation is chosen (`D_80800CB4`), ending
+    /// with an entry of map -1.
+    pub variation_modes: Vec<VariationMode>,
 }
 
 impl Music {
@@ -159,32 +202,24 @@ impl Music {
     pub fn level_theme_entry(&self, env: &mut dyn MusicEnvironment, map: i32) -> usize {
         let tables = &self.tables.level_theme;
         let mut resolved = map;
-        let mut i = 0;
-        while tables.overrides[i].map != 0 {
-            let entry = tables.overrides[i];
+        for entry in until_terminator(&tables.overrides, |entry| entry.map == 0) {
             if resolved == i32::from(entry.map) && env.progress_flag(i32::from(entry.flag)) != 0 {
                 resolved = i32::from(entry.replacement);
             }
-            i += 1;
         }
-        let mut i = 0;
-        while tables.entries[i].map != 0 {
-            if resolved == i32::from(tables.entries[i].map) {
-                return i;
-            }
-            i += 1;
-        }
-        0
+        until_terminator(&tables.entries, |entry| entry.map == 0)
+            .position(|entry| resolved == i32::from(entry.map))
+            .unwrap_or(0)
     }
 
     /// Loads the track of a map's theme before the map starts, unless the
-    /// theme is to be left alone ([`Music::byte_ce`]).
+    /// theme is held ([`Music::theme_hold`]).
     ///
     /// No caller passes the map (the decomp calls it without argument and the
     /// map is the caller's `$a0`; decomp artefact D).
     #[doc(alias = "cothemedll_entrypoint_0")]
     pub fn preload_level_theme(&mut self, env: &mut dyn MusicEnvironment, map: i32) {
-        if self.byte_ce() == 0 {
+        if self.theme_hold() == HOLD_NONE {
             let index = self.level_theme_entry(env, map);
             let track = self.tables.level_theme.entries[index].track();
             if track != -1 {
@@ -204,8 +239,8 @@ impl Music {
 
     /// Sets the theme's state up for the map the game is on: the main track
     /// and its variant from the map's entry, the volume limit of the track,
-    /// and how the variations are chosen. Does the least while
-    /// [`Music::byte_ce`] is 2, and sets the main track only while the theme
+    /// and how the variations are chosen. Does the least while the hold
+    /// is [`HOLD_STATE`], and sets the main track only while the theme
     /// runs ([`ThemeState::active`](super::theme::ThemeState::active)).
     #[doc(alias = "cothemedll_entrypoint_3")]
     pub fn set_up_level_theme(&mut self, env: &mut dyn MusicEnvironment) {
@@ -217,7 +252,7 @@ impl Music {
         theme.zone_volume = -1;
         theme.variant = 0xFF;
         theme.section = -1;
-        if theme.byte_ce != 2 {
+        if theme.hold != HOLD_STATE {
             theme.cleared_word = 0;
             theme.entry_index = 0;
             theme.variation_mode = 0;
@@ -237,26 +272,24 @@ impl Music {
                 };
                 theme.last_duck_volume = 0;
                 let modes = &self.tables.level_theme.variation_modes;
-                let mut i = 0;
-                while modes[i][0] != -1 {
-                    if map == i32::from(modes[i][0]) {
-                        theme.variation_mode = modes[i][1];
+                for entry in until_terminator(modes, |entry| entry.map == -1) {
+                    if map == i32::from(entry.map) {
+                        theme.variation_mode = entry.mode;
                     }
-                    i += 1;
                 }
             }
         }
     }
 
     /// Sets the theme up for a new level (the game calls it when the map has
-    /// loaded): no table entry applied yet, no volume duck of category 6, no
+    /// loaded): no table entry applied yet, no volume duck of [`LEVEL_DUCK`], no
     /// remembered fade time, the state set up for the map
     /// ([`Music::set_up_level_theme`]) and the entry of the track variations
     /// for the map.
     #[doc(alias = "func_800FE740")]
     pub fn init_level_theme(&mut self, env: &mut dyn MusicEnvironment) {
         let map = env.current_map();
-        self.theme.duck_counts[6] = 0;
+        self.theme.duck_counts[LEVEL_DUCK] = 0;
         self.theme.applied_entry = 0;
         self.theme.duck_fade_time = 0.0;
         self.set_up_level_theme(env);
@@ -264,9 +297,10 @@ impl Music {
     }
 
     /// Ends the theme when the game leaves a map: unloads the map's track
-    /// (stopping it if it plays) unless the theme is to be left alone
-    /// ([`Music::byte_ce`]), sets the phase to 0 unless the progress flag
-    /// 0x674 was set, silences the two ambient sources unless 0x675 was set,
+    /// (stopping it if it plays) unless the theme is held
+    /// ([`Music::theme_hold`]), sets the phase to 0 unless
+    /// [`KEEP_PHASE_FLAG`] was set, silences the two ambient sources unless
+    /// [`KEEP_AMBIENT_FLAG`] was set,
     /// and marks the theme stopped. Both flags are cleared.
     ///
     /// The ambient sources are those of `sources`; `ctx` is their environment
@@ -282,12 +316,12 @@ impl Music {
         E: sfx::Environment + MusicEnvironment,
         R: RomSource,
     {
-        if self.byte_ce() == 0 {
+        if self.theme_hold() == HOLD_NONE {
             let index = self.level_theme_entry(&mut *ctx.env, map);
             let track = self.tables.level_theme.entries[index].track();
             if track != -1 {
                 if self.is_track_playing(track) {
-                    self.stop_track(track as u32);
+                    self.stop_track(track);
                 }
                 self.unload_track(&mut *ctx.env, track);
             }
@@ -305,8 +339,8 @@ impl Music {
 
     /// The game changes the map to `new_map`: the theme keeps the music when
     /// the next map plays the same track and the theme did not stop; else the
-    /// tracks fade out and the main track stops at zero. Unless the progress
-    /// flag 0x674 is set the phase goes back to 0.
+    /// tracks fade out and the main track stops at zero ([`HOLD_TRACK`]
+    /// otherwise). Unless [`KEEP_PHASE_FLAG`] is set the phase goes back to 0.
     #[doc(alias = "cothemedll_entrypoint_4")]
     #[doc(alias = "func_800FE8EC")]
     pub fn switch_level_theme(&mut self, env: &mut dyn MusicEnvironment, new_map: i32) {
@@ -315,14 +349,14 @@ impl Music {
             self.set_theme_phase(0);
         }
         self.keep_theme_between_linked_maps(env, new_map);
-        if self.byte_ce() == 0 {
+        if self.theme_hold() == HOLD_NONE {
             let index = self.level_theme_entry(env, new_map);
             let track = self.tables.level_theme.entries[index].track();
             if track != i32::from(self.theme.main_track) || self.theme.stopped {
                 self.fade_unmarked_tracks(env, 0, 0x7D0);
                 self.stop_theme_main_track();
             } else {
-                self.theme.byte_ce = 1;
+                self.theme.hold = HOLD_TRACK;
             }
         }
         self.theme.stopped = true;
@@ -330,14 +364,14 @@ impl Music {
 
     /// Keeps the ambient sources across a move between two maps of the
     /// temple of Mayahem (and its kickball map) or two of Hailfire Peaks'
-    /// lava side (and its kickball map), by setting the progress flag 0x675.
+    /// lava side (and its kickball map), by setting [`KEEP_AMBIENT_FLAG`].
     #[doc(alias = "func_80800388_cothemedll")]
     pub fn keep_theme_between_linked_maps(&mut self, env: &mut dyn MusicEnvironment, new_map: i32) {
         let current = env.current_map();
         for group in [&MAYAHEM_MAPS, &HAILFIRE_MAPS] {
             if group.contains(&current) {
                 if group.contains(&new_map) {
-                    self.set_theme_flag_675(env);
+                    self.keep_theme_ambient(env);
                 }
                 break;
             }
@@ -359,28 +393,29 @@ impl Music {
     }
 
     /// The game's state changes from `from` to `to` (`gsworldDll_entrypoint_3`
-    /// passes its current and next value): entering state 1 fades the other
-    /// tracks out and ducks the music (category 2), and leaving state 1 takes
-    /// that back; entering 0 or 2 restarts the theme track, unless the theme
-    /// is to be left alone (then that is cleared).
+    /// passes its current and next value): entering [`DUCKED_STATE`] fades
+    /// the other tracks out and ducks the music ([`STATE_DUCK`]), and leaving
+    /// it takes that back; entering 0 or 2 restarts the theme track, unless
+    /// the theme is held (then the hold is cleared).
     #[doc(alias = "cothemedll_entrypoint_5")]
     #[doc(alias = "func_800FE8BC")]
     pub fn theme_state_changed(&mut self, env: &mut dyn MusicEnvironment, from: i32, to: i32) {
-        if from == 1 {
-            self.fade_non_theme_tracks(env, -1, 0xFA0, 4);
-            self.remove_duck(env, 2);
+        if from == DUCKED_STATE {
+            // A negative volume takes the request away.
+            self.fade_non_theme_tracks(env, -1, STATE_FADE_STEP, STATE_REQUEST_OWNER);
+            self.remove_duck(env, STATE_DUCK);
         }
         match to {
-            1 => {
-                self.fade_non_theme_tracks(env, 0, 0xFA0, 4);
-                self.add_duck(env, 2);
+            DUCKED_STATE => {
+                self.fade_non_theme_tracks(env, 0, STATE_FADE_STEP, STATE_REQUEST_OWNER);
+                self.add_duck(env, STATE_DUCK);
             }
             0 | 2 => {
-                if self.byte_ce() == 0 {
-                    let stop_unmarked = self.theme.track_variant & 1 == 0;
+                if self.theme_hold() == HOLD_NONE {
+                    let stop_unmarked = !self.theme.keeps_unmarked_tracks();
                     self.recheck_theme_track(stop_unmarked);
                 } else {
-                    self.theme.byte_ce = 0;
+                    self.theme.hold = HOLD_NONE;
                 }
             }
             _ => {}
@@ -473,7 +508,11 @@ mod tests {
                 },
                 MapOverride::default(),
             ],
-            variation_modes: vec![[20, 4], [10, 2], [-1, 0]],
+            variation_modes: vec![
+                VariationMode { map: 20, mode: 4 },
+                VariationMode { map: 10, mode: 2 },
+                VariationMode { map: -1, mode: 0 },
+            ],
         };
         music.tables.track_volumes = vec![0x1111; 168];
         music
@@ -509,7 +548,7 @@ mod tests {
     fn setting_up_the_theme_takes_the_track_variant_and_mode_of_the_map() {
         let mut music = music_with_tables();
         music.theme.active = true;
-        music.theme.byte_ce = 0;
+        music.theme.hold = 0;
         let mut env = Env {
             map: 20,
             ..Env::default()
@@ -529,7 +568,7 @@ mod tests {
     fn a_theme_state_of_two_is_left_alone_but_for_its_zone_cache() {
         let mut music = music_with_tables();
         music.theme.active = true;
-        music.theme.byte_ce = 2;
+        music.theme.hold = 2;
         music.theme.main_track = 55;
         music.theme.stopped = true;
         let mut env = Env {
@@ -589,9 +628,9 @@ mod tests {
         let mut music = music_with_tables();
         let mut env = Env::default();
         music.theme.main_track = 7;
-        music.theme.byte_ce = 1;
+        music.theme.hold = 1;
         music.theme_state_changed(&mut env, 3, 0);
-        assert_eq!(music.theme.byte_ce, 0);
+        assert_eq!(music.theme.hold, 0);
         assert_eq!(music.theme.retry, 0);
         // The track does not play (no track manager slot has it): retry.
         music.theme_state_changed(&mut env, 3, 2);
@@ -608,12 +647,12 @@ mod tests {
         music.theme.main_track = 3;
         music.theme.stopped = false;
         music.switch_level_theme(&mut env, 10);
-        assert_eq!(music.theme.byte_ce, 1);
+        assert_eq!(music.theme.hold, 1);
         assert!(music.theme.stopped && music.theme.map_changed);
         // The second change finds the theme stopped: it fades out instead.
-        music.theme.byte_ce = 0;
+        music.theme.hold = 0;
         music.switch_level_theme(&mut env, 10);
-        assert_eq!(music.theme.byte_ce, 0);
+        assert_eq!(music.theme.hold, 0);
     }
 
     #[test]
@@ -680,7 +719,7 @@ mod tests {
     #[test]
     fn setting_up_a_level_clears_the_pointers_of_the_per_frame_update() {
         let mut music = music_with_tables();
-        music.theme.duck_counts[6] = 3;
+        music.theme.duck_counts[LEVEL_DUCK] = 3;
         music.theme.applied_entry = 0x1234;
         music.theme.duck_fade_time = 1.5;
         let mut env = Env {
@@ -688,7 +727,7 @@ mod tests {
             ..Env::default()
         };
         music.init_level_theme(&mut env);
-        assert_eq!(music.theme.duck_counts[6], 0);
+        assert_eq!(music.theme.duck_counts[LEVEL_DUCK], 0);
         assert_eq!(music.theme.applied_entry, 0);
         assert_eq!(music.theme.duck_fade_time, 0.0);
         assert_eq!(music.theme.entry_index, 6);

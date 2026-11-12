@@ -57,8 +57,17 @@
 //! - **The two nibbles of the byte at +0x30.** The high nibble is a mark that
 //!   keeps a track out of the bulk fades and stops
 //!   ([`TrackSlot::keep_mark`]); the low nibble says that the track's normal
-//!   pair was set by the game ([`TrackSlot::custom_pair`]). The decomp
-//!   declares them as bitfields named for neither.
+//!   pair was set by the game ([`TrackSlot::custom_pair`], a `bool`: the
+//!   game writes 0 and 1, and the original only tests it against 0). The
+//!   decomp declares them as bitfields named for neither.
+//! - **Defaults as `Option`s.** The original passes -1 for "the track's
+//!   default volume" and "the slot's volume", and a negative volume for "take
+//!   my request away". Where a caller passes the -1 as a constant, the port
+//!   takes an `Option` ([`Music::start_track_at`],
+//!   [`Music::fade_step_of_track`]'s current volume) or a [`VolumeChange`]
+//!   ([`Music::add_volume_request`]). The target of [`fade_step`] keeps the
+//!   -1: its callers pass a volume they computed, which the original also
+//!   reads as the default when it comes out as -1.
 //! - **Heard tracks and the progress flags** are the game's: the port
 //!   asks the environment ([`MusicEnvironment::set_progress_flag`],
 //!   [`MusicEnvironment::progress_flag`]); which track sets which flag is
@@ -68,6 +77,7 @@ use bt_core::collections::FreeListPool;
 use bt_core::math::float::truncate_to_i32;
 
 use super::{Music, MusicEnvironment, MusicTables, SLOT_COUNT};
+use crate::engine::seqplayer::PlayerState;
 
 /// The first progress flag a heard track sets: flag `FIRST_PROGRESS_FLAG + n`
 /// belongs to the track at index `n` of the progress table.
@@ -96,6 +106,32 @@ const NO_STEP: i32 = 0x4000_0000;
 
 /// The frames a second the fade steps are counted in.
 const FADE_FRAMES_PER_SECOND: f32 = 30.0;
+
+/// The target volume of [`fade_step`] that stands for the track's default
+/// volume.
+pub const DEFAULT_VOLUME: i32 = -1;
+
+/// What an owner asks of a track's volume ([`Music::add_volume_request`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeChange {
+    /// A request for this volume, new or in place of the owner's last one.
+    Set(i32),
+    /// The owner's request goes. An owner that holds none asks instead for
+    /// the higher of the track's default volume and the list's first
+    /// request.
+    Remove,
+}
+
+impl VolumeChange {
+    /// The original's argument: a negative volume takes the request away.
+    pub fn from_volume(volume: i32) -> Self {
+        if volume < 0 {
+            Self::Remove
+        } else {
+            Self::Set(volume)
+        }
+    }
+}
 
 /// A volume request on a track: the volume and the step of its fade (the
 /// original's `R_FB650`).
@@ -135,9 +171,9 @@ pub struct TrackSlot {
     /// The high nibble of the byte at +0x30: a mark other than 0 keeps the
     /// track out of the bulk fade and stop of the unmarked tracks.
     pub keep_mark: u8,
-    /// The low nibble of the byte at +0x30: not 0 once the game has set the
-    /// track's normal pair ([`Music::set_normal_pair`]).
-    pub custom_pair: u8,
+    /// The low nibble of the byte at +0x30: the game has set the track's
+    /// normal pair ([`Music::set_normal_pair`]).
+    pub custom_pair: bool,
     /// The track stops when its fade reaches 0 (+0x31).
     pub stop_at_zero: bool,
     /// Whether the channel mask of [`Music::set_track_channels`] has been
@@ -156,8 +192,8 @@ pub struct TrackSlot {
 
 /// How many steps a fade of `seconds` from `current` to `target` takes per
 /// frame, or [`INSTANT_STEP`] for no time and 1 for no distance. A target of
-/// -1 stands for the track's default volume, which the caller looks up
-/// (`default_volume`).
+/// [`DEFAULT_VOLUME`] stands for the track's default volume, which the caller
+/// looks up (`default_volume`).
 ///
 /// # Panics
 ///
@@ -167,7 +203,7 @@ pub fn fade_step(default_volume: u16, current: i32, target: i32, seconds: f32) -
     if seconds == 0.0 {
         return INSTANT_STEP;
     }
-    let target = if target == -1 {
+    let target = if target == DEFAULT_VOLUME {
         i32::from(default_volume)
     } else {
         target
@@ -190,15 +226,21 @@ pub fn fade_step(default_volume: u16, current: i32, target: i32, seconds: f32) -
 impl MusicTables {
     /// Whether `track` is one of the tracks that set a progress flag when
     /// they are heard, and which: the index of the track in the table.
-    fn progress_index(&self, track: i16) -> Option<usize> {
+    fn progress_index(&self, track: i32) -> Option<usize> {
         self.progress_tracks
             .iter()
             .take(PROGRESS_TRACKS)
-            .position(|&entry| entry == track)
+            .position(|&entry| i32::from(entry) == track)
     }
 }
 
 impl Music {
+    /// The track the slot plays, if it plays one (a track of 0 or more).
+    fn playing_track(&self, slot: usize) -> Option<i32> {
+        let track = i32::from(self.tracks[slot].track);
+        (track >= 0).then_some(track)
+    }
+
     /// The track manager's slot that plays `track`, else its first free one
     /// (a slot whose track is below 0), else none.
     #[doc(alias = "func_800FB5F8")]
@@ -235,8 +277,8 @@ impl Music {
         if self.tracks[slot].heard {
             return;
         }
-        let track = self.tracks[slot].track;
-        self.add_duck_for_track(i32::from(track));
+        let track = i32::from(self.tracks[slot].track);
+        self.add_duck_for_track(track);
         self.tracks[slot].heard = true;
         if let Some(index) = self.tables.progress_index(track) {
             env.set_progress_flag(FIRST_PROGRESS_FLAG + index as i32);
@@ -286,7 +328,7 @@ impl Music {
         entry.track = -1;
         entry.step = 0;
         entry.mask = u32::MAX;
-        entry.custom_pair = 0;
+        entry.custom_pair = false;
         entry.stop_at_zero = false;
         entry.mask_applied = false;
         entry.muted = false;
@@ -309,7 +351,7 @@ impl Music {
         let volume = self.tracks[slot].volume as i16;
         self.set_volume(slot, volume);
         self.reset_track_slot(slot, false);
-        self.queue_track(slot, u32::MAX);
+        self.queue_track(slot, -1);
     }
 
     /// Starts the track manager: stops what runs if it was up, gives every
@@ -323,16 +365,13 @@ impl Music {
         self.tracks_ready = true;
         self.default_pair = [0.0, 1.0];
         for slot in 0..SLOT_COUNT {
+            // The original also clears the track, the volumes, the step and
+            // the time here, which the reset sets again.
             let entry = &mut self.tracks[slot];
-            entry.track = -1;
-            entry.volume = 0;
-            entry.step = 0;
-            entry.target = 0;
-            entry.elapsed = 0.0;
             entry.keep_mark = 0;
             entry.requests = FreeListPool::new(REQUEST_CAPACITY);
+            entry.request_numbers = [0; REQUEST_OWNERS];
             self.reset_track_slot(slot, false);
-            self.tracks[slot].request_numbers = [0; REQUEST_OWNERS];
         }
         self.reset_theme();
         self.reset_channel_state();
@@ -359,33 +398,27 @@ impl Music {
         let capacity = i32::from(requests.capacity());
         let mut volume = NO_VOLUME;
         let mut step = NO_STEP;
-        let mut index = 1;
-        if capacity >= 2 {
-            loop {
-                if requests.is_element_alive(index) {
-                    let entry = requests.at(index);
-                    if entry.volume < volume || (volume == entry.volume && entry.step < step) {
-                        volume = entry.volume;
-                        step = entry.step;
-                    }
-                }
-                index += 1;
-                if index >= capacity {
-                    break;
+        for index in 1..capacity {
+            if requests.is_element_alive(index) {
+                let entry = requests.at(index);
+                if entry.volume < volume || (volume == entry.volume && entry.step < step) {
+                    volume = entry.volume;
+                    step = entry.step;
                 }
             }
         }
         (volume, step)
     }
 
-    /// Adds, changes or (with a negative volume) removes the request of an
-    /// owner on the slot's track, and returns the winning request: the
-    /// volume and step of [`Music::lowest_request`], or, for a removal, the
-    /// step of the request that went.
+    /// Adds, changes or removes the request of an owner on the slot's
+    /// track, and returns the winning request: the volume and step of
+    /// [`Music::lowest_request`], or, for a removal, the step of the request
+    /// that went.
     ///
     /// The owner's request number is
     /// [`TrackSlot::request_numbers`]`[owner]`; a number whose request is no
-    /// longer alive counts as none.
+    /// longer alive counts as none. The original takes a volume, a negative
+    /// one for [`VolumeChange::Remove`] ([`VolumeChange::from_volume`]).
     ///
     /// # Panics
     ///
@@ -395,7 +428,7 @@ impl Music {
     pub fn add_volume_request(
         &mut self,
         slot: usize,
-        mut volume: i32,
+        change: VolumeChange,
         step: i32,
         owner: usize,
     ) -> (i32, i32) {
@@ -403,24 +436,25 @@ impl Music {
         if number != 0 && !self.tracks[slot].requests.is_element_alive(number) {
             self.tracks[slot].request_numbers[owner] = 0;
         }
-        if volume < 0 {
-            let first = *self.tracks[slot].requests.at(1);
-            let default_volume =
-                i32::from(self.tables.track_volume(i32::from(self.tracks[slot].track)));
-            volume = if first.volume < default_volume {
-                default_volume
-            } else {
-                first.volume
-            };
-            let number = self.tracks[slot].request_numbers[owner];
-            if number != 0 {
-                let removed_step = self.tracks[slot].requests.at(number).step;
-                self.tracks[slot].requests.erase(number);
-                self.tracks[slot].request_numbers[owner] = 0;
-                let (lowest, _) = self.lowest_request(slot);
-                return (lowest, removed_step);
+        let volume = match change {
+            VolumeChange::Set(volume) => volume,
+            VolumeChange::Remove => {
+                // Looked up before the removal, as in the original: the
+                // table of default volumes may have no entry for the track.
+                let first = self.tracks[slot].requests.at(1).volume;
+                let default_volume =
+                    i32::from(self.tables.track_volume(i32::from(self.tracks[slot].track)));
+                let number = self.tracks[slot].request_numbers[owner];
+                if number != 0 {
+                    let removed_step = self.tracks[slot].requests.at(number).step;
+                    self.tracks[slot].requests.erase(number);
+                    self.tracks[slot].request_numbers[owner] = 0;
+                    let (lowest, _) = self.lowest_request(slot);
+                    return (lowest, removed_step);
+                }
+                first.max(default_volume)
             }
-        }
+        };
         if self.tracks[slot].request_numbers[owner] == 0 {
             let first = *self.tracks[slot].requests.at(1);
             if first.volume < volume || (volume == first.volume && step >= first.step) {
@@ -432,8 +466,7 @@ impl Music {
         }
         let number = self.tracks[slot].request_numbers[owner];
         if number != 0 {
-            self.tracks[slot].requests.slots[number as usize].value =
-                VolumeRequest { volume, step };
+            *self.tracks[slot].requests.at_mut(number) = VolumeRequest { volume, step };
         }
         self.lowest_request(slot)
     }
@@ -441,13 +474,13 @@ impl Music {
     /// Plays `track` in the dedicated slot (the last one) unless it plays
     /// there already.
     #[doc(alias = "func_800FC124")]
-    pub fn play_dedicated_track(&mut self, track: u32) {
+    pub fn play_dedicated_track(&mut self, track: i32) {
         let slot = DEDICATED_SLOT;
-        if track != i32::from(self.tracks[slot].track) as u32 {
+        if track != i32::from(self.tracks[slot].track) {
             self.reset_track_slot(slot, false);
             self.queue_track(slot, track);
             self.tracks[slot].track = track as i16;
-            let volume = i32::from(self.tables.track_volume(track as i32));
+            let volume = i32::from(self.tables.track_volume(track));
             self.tracks[slot].volume = volume;
             self.tracks[slot].step = 0;
             self.tracks[slot].elapsed = 0.0;
@@ -471,8 +504,7 @@ impl Music {
         step: i32,
     ) {
         for slot in 0..DEDICATED_SLOT {
-            if self.tracks[slot].track >= 0 {
-                let track = i32::from(self.tracks[slot].track);
+            if let Some(track) = self.playing_track(slot) {
                 self.fade_track(env, track, volume, step, 0.0, 1);
             }
         }
@@ -493,8 +525,9 @@ impl Music {
         owner: usize,
     ) {
         for slot in 0..DEDICATED_SLOT {
-            let track = i32::from(self.tracks[slot].track);
-            if track >= 0 && !self.is_theme_track(track) {
+            if let Some(track) = self.playing_track(slot)
+                && !self.is_theme_track(track)
+            {
                 self.fade_track(env, track, volume, step, 0.0, owner);
             }
         }
@@ -505,16 +538,17 @@ impl Music {
     #[doc(alias = "func_800FC2C4")]
     pub fn fade_unmarked_tracks(&mut self, env: &mut dyn MusicEnvironment, volume: i32, step: i32) {
         for slot in 0..DEDICATED_SLOT {
-            let track = i32::from(self.tracks[slot].track);
-            if track >= 0 && self.tracks[slot].keep_mark == 0 {
+            if let Some(track) = self.playing_track(slot)
+                && self.tracks[slot].keep_mark == 0
+            {
                 self.fade_track(env, track, volume, step, 0.0, 1);
             }
         }
     }
 
-    /// The step of a fade of `track` from `current` (-1: the volume of the
-    /// track's slot) to `target`, as [`fade_step`]; 0 for a current volume
-    /// of -1 and no slot to take it from.
+    /// The step of a fade of `track` from `current` (`None`: the volume of
+    /// the track's slot; the original passes -1) to `target`, as
+    /// [`fade_step`]; 0 for no current volume and no slot to take it from.
     ///
     /// # Panics
     ///
@@ -523,16 +557,19 @@ impl Music {
     pub fn fade_step_of_track(
         &self,
         track: i32,
-        mut current: i32,
+        current: Option<i32>,
         target: i32,
         seconds: f32,
     ) -> i32 {
-        if current == -1 {
-            let Some(slot) = self.track_slot_for(track) else {
-                return 0;
-            };
-            current = self.tracks[slot].volume;
-        }
+        let current = match current {
+            Some(current) => current,
+            None => {
+                let Some(slot) = self.track_slot_for(track) else {
+                    return 0;
+                };
+                self.tracks[slot].volume
+            }
+        };
         fade_step(self.tables.track_volume(track), current, target, seconds)
     }
 
@@ -540,15 +577,15 @@ impl Music {
     ///
     /// If the slot is free, or `force` is set, the slot is reset (the heard
     /// mark stays with `force`), the track is set, the request list restarts
-    /// from `base_volume` (-1: `volume`) and the music slot is queued. The
-    /// volume -1 stands for the track's default volume. Unless the slot is
-    /// muted, the music slot gets the volume at once; the track is marked as
-    /// heard.
+    /// from `base_volume` (`None`: `volume`) and the music slot is queued.
+    /// The volume `None` stands for the track's default volume. Unless the
+    /// slot is muted, the music slot gets the volume at once; the track is
+    /// marked as heard. (The original passes -1 for `None`.)
     ///
     /// The wrappers of the original are this with constants:
-    /// `func_800FC618` has `force` off and the base volume -1,
-    /// `func_800FC63C` `force` on and -1, `func_800FC660` also the volume
-    /// -1, and `func_800FC688` the volume 1 and `force` on.
+    /// `func_800FC618` has `force` off and no base volume,
+    /// `func_800FC63C` `force` on and none, `func_800FC660` also no volume,
+    /// and `func_800FC688` the volume 1 and `force` on.
     ///
     /// The calls `func_80017764()` of the original take the track number
     /// from `$a0` (D).
@@ -561,16 +598,12 @@ impl Music {
         &mut self,
         env: &mut dyn MusicEnvironment,
         track: i32,
-        mut volume: i32,
+        volume: Option<i32>,
         force: bool,
-        mut base_volume: i32,
+        base_volume: Option<i32>,
     ) {
-        if volume == -1 {
-            volume = i32::from(self.tables.track_volume(track));
-        }
-        if base_volume == -1 {
-            base_volume = volume;
-        }
+        let volume = volume.unwrap_or_else(|| i32::from(self.tables.track_volume(track)));
+        let base_volume = base_volume.unwrap_or(volume);
         let Some(slot) = self.track_slot_for(track) else {
             return;
         };
@@ -582,7 +615,7 @@ impl Music {
             entry.stop_at_zero = false;
             entry.elapsed = 0.0;
             self.reset_requests(slot, base_volume, base_volume);
-            self.queue_track(slot, track as u32);
+            self.queue_track(slot, track);
         }
         if !self.tracks[slot].muted {
             self.set_volume(slot, volume as i16);
@@ -595,8 +628,8 @@ impl Music {
     /// playing yet, and marks it as heard. Does nothing if no slot is free
     /// or plays it.
     #[doc(alias = "func_800FC6B0")]
-    pub fn start_track_if_free(&mut self, env: &mut dyn MusicEnvironment, track: u32) {
-        let Some(slot) = self.track_slot_for(track as i32) else {
+    pub fn start_track_if_free(&mut self, env: &mut dyn MusicEnvironment, track: i32) {
+        let Some(slot) = self.track_slot_for(track) else {
             return;
         };
         if self.tracks[slot].track < 0 {
@@ -605,7 +638,7 @@ impl Music {
             self.tracks[slot].track = track as i16;
             self.tracks[slot].elapsed = 0.0;
             self.queue_track(slot, track);
-            let volume = i32::from(self.tables.track_volume(track as i32));
+            let volume = i32::from(self.tables.track_volume(track));
             self.tracks[slot].volume = volume;
             self.reset_requests(slot, volume, volume);
         }
@@ -614,9 +647,9 @@ impl Music {
 
     /// Stops the track if it is playing.
     #[doc(alias = "func_800FC74C")]
-    pub fn stop_track(&mut self, track: u32) {
-        if let Some(slot) = self.track_slot_for(track as i32)
-            && self.tracks[slot].track >= 0
+    pub fn stop_track(&mut self, track: i32) {
+        if let Some(slot) = self.track_slot_for(track)
+            && self.playing_track(slot).is_some()
         {
             self.stop_track_slot(slot);
         }
@@ -634,7 +667,7 @@ impl Music {
     #[doc(alias = "func_800FC7C4")]
     pub fn stop_all_tracks(&mut self) {
         for slot in 0..SLOT_COUNT {
-            if self.tracks[slot].track >= 0 {
+            if self.playing_track(slot).is_some() {
                 self.stop_track_slot(slot);
             }
         }
@@ -644,8 +677,9 @@ impl Music {
     #[doc(alias = "func_800FC81C")]
     pub fn stop_non_theme_tracks(&mut self) {
         for slot in 0..SLOT_COUNT {
-            let track = i32::from(self.tracks[slot].track);
-            if track >= 0 && !self.is_theme_track(track) {
+            if let Some(track) = self.playing_track(slot)
+                && !self.is_theme_track(track)
+            {
                 self.stop_track_slot(slot);
             }
         }
@@ -655,7 +689,7 @@ impl Music {
     #[doc(alias = "func_800FC884")]
     pub fn stop_unmarked_tracks(&mut self) {
         for slot in 0..SLOT_COUNT {
-            if self.tracks[slot].track >= 0 && self.tracks[slot].keep_mark == 0 {
+            if self.playing_track(slot).is_some() && self.tracks[slot].keep_mark == 0 {
                 self.stop_track_slot(slot);
             }
         }
@@ -681,7 +715,7 @@ impl Music {
         if let Some(slot) = self.track_slot_for(track) {
             let entry = &mut self.tracks[slot];
             entry.normal = [first, second];
-            entry.custom_pair = 1;
+            entry.custom_pair = true;
         }
     }
 
@@ -701,8 +735,10 @@ impl Music {
     pub fn set_default_pair(&mut self, enable: bool, value: f32) {
         self.default_pair = if enable { [value, 1.0] } else { [0.0, 1.0] };
         for slot in 0..DEDICATED_SLOT {
-            let track = i32::from(self.tracks[slot].track);
-            if track >= 0 && !self.is_theme_track(track) && self.tracks[slot].custom_pair == 0 {
+            if let Some(track) = self.playing_track(slot)
+                && !self.is_theme_track(track)
+                && !self.tracks[slot].custom_pair
+            {
                 self.tracks[slot].normal = self.default_pair;
             }
         }
@@ -711,8 +747,8 @@ impl Music {
     /// Stops the track once its volume is 0: at once if it is 0 or the slot
     /// is muted.
     #[doc(alias = "func_800FCA90")]
-    pub fn stop_track_at_zero(&mut self, track: u32) {
-        if let Some(slot) = self.track_slot_for(track as i32) {
+    pub fn stop_track_at_zero(&mut self, track: i32) {
+        if let Some(slot) = self.track_slot_for(track) {
             self.tracks[slot].stop_at_zero = true;
             if self.tracks[slot].volume == 0 || self.tracks[slot].muted {
                 self.stop_track_slot(slot);
@@ -754,7 +790,7 @@ impl Music {
                 return;
             }
             self.reset_track_slot(slot, false);
-            self.queue_track(slot, track as u32);
+            self.queue_track(slot, track);
             self.tracks[slot].track = track as i16;
             self.tracks[slot].volume = 0;
             self.tracks[slot].elapsed = 0.0;
@@ -763,7 +799,8 @@ impl Music {
                 self.set_volume(slot, 0);
             }
         }
-        let (volume, step) = self.add_volume_request(slot, volume, step, owner);
+        let (volume, step) =
+            self.add_volume_request(slot, VolumeChange::from_volume(volume), step, owner);
         let entry = &mut self.tracks[slot];
         entry.delay = delay;
         entry.step = if entry.volume < volume {
@@ -810,7 +847,8 @@ impl Music {
             return true;
         }
         if i32::from(self.slot_track(slot)) == track
-            && (self.slot_player_state(slot) == 1 || self.is_muted_and_idle(slot))
+            && (self.slots[slot].player.state == PlayerState::Playing
+                || self.is_muted_and_idle(slot))
             && self.set_channel_mask(slot, mask, seconds)
         {
             self.tracks[slot].mask = mask;
@@ -839,14 +877,76 @@ impl Music {
     /// entry in the progress table, 1 for a track that has none.
     #[doc(alias = "func_800FCF50")]
     pub fn track_progress_flag(&self, env: &mut dyn MusicEnvironment, track: i32) -> i32 {
-        for (index, &entry) in self.tables.progress_tracks.iter().enumerate() {
-            if index >= PROGRESS_TRACKS {
-                break;
-            }
-            if track == i32::from(entry) {
-                return env.progress_flag(FIRST_PROGRESS_FLAG + index as i32);
-            }
+        match self.tables.progress_index(track) {
+            Some(index) => env.progress_flag(FIRST_PROGRESS_FLAG + index as i32),
+            None => 1,
         }
-        1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{INSTANT_STEP, VolumeChange, fade_step};
+    use crate::music::slots::tests::started;
+
+    #[test]
+    fn a_fade_without_time_is_the_largest_step() {
+        assert_eq!(fade_step(0x55F0, 100, 200, 0.0), INSTANT_STEP);
+    }
+
+    #[test]
+    fn a_fade_without_distance_is_one_step_and_a_target_of_minus_one_is_the_default() {
+        assert_eq!(fade_step(0x55F0, 0x55F0, -1, 1.0), 1);
+        assert_eq!(fade_step(0x55F0, 0x55F0, 0x55F0, 1.0), 1);
+    }
+
+    #[test]
+    fn a_fade_takes_steps_of_the_distance_over_thirty_frames_a_second_plus_one() {
+        // 3000 over 1 s down: 3000 / 30 + 1 = 101. Up it is -3000 / 30 + 1 =
+        // -99, made positive: 99 (the original's rounding of the +1).
+        assert_eq!(fade_step(0, 3000, 0, 1.0), 101);
+        assert_eq!(fade_step(0, 0, 3000, 1.0), 99);
+    }
+
+    #[test]
+    fn the_request_list_starts_with_the_base_request_and_takes_the_lowest() {
+        let mut music = started();
+        music.reset_requests(0, 0x5000, 7);
+        assert_eq!(music.lowest_request(0), (0x5000, 7));
+        // A lower request of owner 1 wins; its number is kept.
+        let (volume, step) = music.add_volume_request(0, VolumeChange::Set(0x2000), 3, 1);
+        assert_eq!((volume, step), (0x2000, 3));
+        assert_ne!(music.tracks[0].request_numbers[1], 0);
+        // A removal takes it away again and gives back its step.
+        let (volume, step) = music.add_volume_request(0, VolumeChange::Remove, 9, 1);
+        assert_eq!((volume, step), (0x5000, 3));
+        assert_eq!(music.tracks[0].request_numbers[1], 0);
+    }
+
+    #[test]
+    fn a_negative_volume_is_a_removal() {
+        assert_eq!(VolumeChange::from_volume(-2), VolumeChange::Remove);
+        assert_eq!(VolumeChange::from_volume(0), VolumeChange::Set(0));
+    }
+
+    #[test]
+    fn the_slot_search_prefers_the_track_then_the_first_free_slot() {
+        let mut music = started();
+        music.tracks[2].track = 5;
+        music.tracks[4].track = 5;
+        assert_eq!(music.track_slot_for(5), Some(2));
+        // No slot has track 9: the first free one (a track below 0).
+        for slot in 0..6 {
+            music.tracks[slot].track = if slot == 3 || slot == 5 {
+                -1
+            } else {
+                slot as i16
+            };
+        }
+        assert_eq!(music.track_slot_for(9), Some(3));
+        for slot in 0..6 {
+            music.tracks[slot].track = slot as i16;
+        }
+        assert_eq!(music.track_slot_for(9), None);
     }
 }

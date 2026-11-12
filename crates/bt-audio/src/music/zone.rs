@@ -38,6 +38,16 @@ pub struct ZoneState {
     pub suspended: i8,
 }
 
+impl ZoneState {
+    /// Whether the state is above the main theme's. The suspension, the
+    /// resumption and the restart test this; the switch of
+    /// [`Music::set_zone_state`] takes only the states 2 to 8, as the
+    /// original's `switch` does.
+    fn above_main_theme(&self) -> bool {
+        i32::from(self.state) > MAIN_THEME_STATE
+    }
+}
+
 /// The seconds the channels of a zone track take to switch.
 const ZONE_CHANNEL_FADE_SECONDS: f32 = 1.5;
 
@@ -47,6 +57,24 @@ const ZONE_FADE_STEP: i32 = 0x3E8;
 /// The duck category the zone music uses while the main theme is not
 /// playing.
 const ZONE_DUCK: u32 = 10;
+
+/// The zone state of the main theme; the states above it have a track of
+/// their own.
+pub const MAIN_THEME_STATE: i32 = 1;
+
+/// The mode of [`Music::fade_zone_track`] that fades the track to 0 and
+/// stops it.
+pub const ZONE_FADE_OUT: i32 = 0;
+
+/// The mode of [`Music::fade_zone_track`] that switches the track's channels
+/// off and asks for the volume 1: the zone's track goes quiet but keeps
+/// playing.
+pub const ZONE_HIDE: i32 = 1;
+
+/// The mode of [`Music::fade_zone_track`] that switches the track's channels
+/// on and takes the zone's volume request away (a negative volume is
+/// [`VolumeChange::Remove`](super::tracks::VolumeChange::Remove)).
+pub const ZONE_SHOW: i32 = -1;
 
 impl MusicTables {
     /// The track of a zone state (an entry of the table of 16 halfwords, as
@@ -72,7 +100,7 @@ impl Music {
     /// that are not the theme's.
     #[doc(alias = "func_800C75C0")]
     pub fn end_zone_music(&mut self, env: &mut dyn MusicEnvironment) {
-        self.set_zone_state(env, 1);
+        self.set_zone_state(env, MAIN_THEME_STATE);
         self.stop_non_theme_tracks();
     }
 
@@ -82,12 +110,14 @@ impl Music {
     pub fn reset_zone_music(&mut self, env: &mut dyn MusicEnvironment) {
         self.zone.state = 0;
         self.zone.suspended = 0;
-        self.set_zone_state(env, 1);
+        self.set_zone_state(env, MAIN_THEME_STATE);
     }
 
-    /// Starts a track (`mode` not 0) or fades it out and stops it (`mode`
-    /// 0). A track that plays already is faded to `mode` instead: mode 1
-    /// switches its channels off, any other on.
+    /// Fades a zone's track by `mode`, which is also the volume asked of
+    /// the track: [`ZONE_FADE_OUT`] fades it to 0 and stops it; any other
+    /// mode starts a track that is not playing (at its default volume) and
+    /// fades one that is to the volume `mode`, its channels off for
+    /// [`ZONE_HIDE`] and on for any other ([`ZONE_SHOW`]).
     ///
     /// # Panics
     ///
@@ -96,20 +126,22 @@ impl Music {
     /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C7618")]
     pub fn fade_zone_track(&mut self, env: &mut dyn MusicEnvironment, track: i32, mode: i32) {
-        if mode != 0 {
-            if self.is_track_playing(track) {
-                let mask = if mode == 1 { 0 } else { u32::MAX };
+        match mode {
+            ZONE_FADE_OUT => {
+                self.fade_track(env, track, mode, ZONE_FADE_STEP, 0.0, 0);
+                self.stop_track_at_zero(track);
+                self.set_keep_mark(track, 0);
+            }
+            _ if self.is_track_playing(track) => {
+                let mask = if mode == ZONE_HIDE { 0 } else { u32::MAX };
                 self.set_track_channels(track, mask, ZONE_CHANNEL_FADE_SECONDS);
                 self.fade_track(env, track, mode, ZONE_FADE_STEP, 0.0, 0);
-                return;
             }
-            self.start_track_at(env, track, -1, true, -1);
-            self.set_keep_mark(track, 1);
-            return;
+            _ => {
+                self.start_track_at(env, track, None, true, None);
+                self.set_keep_mark(track, 1);
+            }
         }
-        self.fade_track(env, track, mode, ZONE_FADE_STEP, 0.0, 0);
-        self.stop_track_at_zero(track as u32);
-        self.set_keep_mark(track, 0);
     }
 
     /// Suspends the layer (a warp pad, a cutscene): nests by a counter. The
@@ -123,14 +155,12 @@ impl Music {
     /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C76E8")]
     pub fn suspend_zone_music(&mut self, env: &mut dyn MusicEnvironment) {
-        let mut suspended = self.zone.suspended;
-        if suspended == 0 && self.zone.state != 0 && self.zone.state != 1 {
+        if self.zone.suspended == 0 && self.zone.above_main_theme() {
             let track = self.tables.zone_track(i32::from(self.zone.state));
-            self.fade_zone_track(env, track, 1);
-            self.remove_duck(env, 0xA);
-            suspended = self.zone.suspended;
+            self.fade_zone_track(env, track, ZONE_HIDE);
+            self.remove_duck(env, ZONE_DUCK);
         }
-        self.zone.suspended = suspended.wrapping_add(1);
+        self.zone.suspended = self.zone.suspended.wrapping_add(1);
     }
 
     /// Resumes the layer: the counterpart of [`Music::suspend_zone_music`].
@@ -142,10 +172,10 @@ impl Music {
     /// ([`truncate_to_i32`](bt_core::math::float::truncate_to_i32)).
     #[doc(alias = "func_800C775C")]
     pub fn resume_zone_music(&mut self, env: &mut dyn MusicEnvironment) {
-        if self.zone.suspended == 1 && self.zone.state != 0 && self.zone.state != 1 {
+        if self.zone.suspended == 1 && self.zone.above_main_theme() {
             let track = self.tables.zone_track(i32::from(self.zone.state));
-            self.fade_zone_track(env, track, -1);
-            self.add_duck(env, 0xA);
+            self.fade_zone_track(env, track, ZONE_SHOW);
+            self.add_duck(env, ZONE_DUCK);
         }
         self.zone.suspended = self.zone.suspended.wrapping_sub(1);
         if self.zone.suspended < 0 {
@@ -161,7 +191,7 @@ impl Music {
         match self.zone.state {
             2..=8 => {
                 let track = self.tables.zone_track(i32::from(self.zone.state));
-                self.fade_zone_track(env, track, 0);
+                self.fade_zone_track(env, track, ZONE_FADE_OUT);
             }
             _ => {
                 if self.zone.suspended == 0 {
@@ -174,7 +204,7 @@ impl Music {
             match self.zone.state {
                 2..=8 => {
                     let track = self.tables.zone_track(i32::from(self.zone.state));
-                    self.fade_zone_track(env, track, -1);
+                    self.fade_zone_track(env, track, ZONE_SHOW);
                 }
                 _ => self.remove_duck(env, ZONE_DUCK),
             }
@@ -202,10 +232,10 @@ impl Music {
     /// the frames the counter masked with 3 is not 0.
     #[doc(alias = "func_800C7900")]
     pub fn restart_zone_track(&mut self, env: &mut dyn MusicEnvironment, frames: &FrameCounter) {
-        if self.zone.suspended == 0 && self.zone.state >= 2 && frames.masked(3) != 0 {
+        if self.zone.suspended == 0 && self.zone.above_main_theme() && frames.masked(3) != 0 {
             let track = self.tables.zone_track(i32::from(self.zone.state));
             if !self.is_track_playing(track) {
-                self.fade_zone_track(env, track, -1);
+                self.fade_zone_track(env, track, ZONE_SHOW);
             }
         }
     }
