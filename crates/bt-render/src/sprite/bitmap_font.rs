@@ -97,6 +97,7 @@
 //! `core2/1E8F430.c` are the queue's own functions
 //! (`bt_render::sprite::print_queue`).
 
+use bt_assets::cache::AssetData;
 use bt_assets::texture::FontHeader;
 use bt_core::math::color::Rgba8;
 use bt_core::math::float::truncate_to_i32;
@@ -113,7 +114,9 @@ use crate::gfx::display_list::{
 use crate::gfx::modes::{Blend, CoverageMode, DepthMode};
 
 use super::font::{FontTable, GlyphEntry};
-use super::frame_texture::load_frame_texture;
+use super::frame_texture::{
+    FORMAT_CI8, FORMAT_I4, FORMAT_I8, FORMAT_IA8, FORMAT_IA16, FORMAT_RGBA32, load_frame_texture,
+};
 use super::{SpriteAsset, SpriteAssets};
 
 /// The asset id the gradient id is counted from: the gradient with id `n` is
@@ -142,16 +145,20 @@ pub struct TextStyle {
     pub blue: u8,
     /// Alpha (+3).
     pub alpha: u8,
-    /// Whether the glyphs shake by up to two pixels (+4).
+    /// The glyphs shake by up to two pixels if not zero (+4,
+    /// [`shakes`](Self::shakes)). The flags of the style are bytes: the
+    /// setters store the low byte of their argument, and functions that do
+    /// not write a flag keep whatever byte it holds.
     pub shakiness: u8,
     /// Set by [`TextStyle::begin`], cleared by [`TextStyle::end`] (+5).
     pub drawing: u8,
     /// The font (+6).
     pub font: u8,
-    /// Proportional spacing if not zero, else the font's fixed width (+7).
+    /// Proportional spacing if not zero, else the font's fixed width (+7,
+    /// [`is_proportional`](Self::is_proportional)).
     pub proportional: u8,
     /// In proportional spacing: the first glyph of the string has been
-    /// placed (+8).
+    /// placed, if not zero (+8).
     pub first_glyph_placed: u8,
     /// The gradient texture's id, 0 for none (+9).
     pub gradient: u8,
@@ -159,7 +166,8 @@ pub struct TextStyle {
     pub gradient_width: u8,
     /// The height of the gradient texture (+0xB).
     pub gradient_height: u8,
-    /// Whether the font's glyph sheet is usable, as `begin` found (+0xC).
+    /// The font's glyph sheet is usable if not zero, as `begin` found (+0xC,
+    /// [`is_font_ready`](Self::is_font_ready)).
     pub font_ready: u8,
     /// The pixel format flags of the sheet of the last glyph looked up
     /// (+0x10).
@@ -203,6 +211,21 @@ impl TextStyle {
         self.shakiness = 0;
         self.font = 0;
         self.scale = 1.0;
+    }
+
+    /// Whether the glyphs shake.
+    pub fn shakes(&self) -> bool {
+        self.shakiness != 0
+    }
+
+    /// Whether the spacing is proportional.
+    pub fn is_proportional(&self) -> bool {
+        self.proportional != 0
+    }
+
+    /// Whether the font's glyph sheet was usable when the style began.
+    pub fn is_font_ready(&self) -> bool {
+        self.font_ready != 0
     }
 
     /// Sets the alpha, the low byte of `alpha` (`func_800B8C8C`).
@@ -340,10 +363,11 @@ impl TextStyle {
     }
 
     /// Finds the glyph of `ch` in the style's font (`func_800B8148`): the
-    /// sheet and the glyph's index in it, which replaces the character in
-    /// the original's argument. `None` if the font has no glyph for the
-    /// character or its sheet cannot be loaded. The sheet's pixel format
-    /// flags are kept in the style ([`TextStyle::glyph_format`]).
+    /// sheet, its header and the glyph's index in it, which replaces the
+    /// character in the original's argument. `None` if the font has no glyph
+    /// for the character or its sheet cannot be loaded. The sheet's pixel
+    /// format flags are kept in the style ([`TextStyle::glyph_format`]), as
+    /// the original keeps them.
     ///
     /// # Panics
     ///
@@ -355,7 +379,7 @@ impl TextStyle {
         fonts: &mut FontTable,
         assets: &mut impl SpriteAssets,
         ch: u8,
-    ) -> Option<(bt_assets::cache::AssetData, u8)> {
+    ) -> Option<GlyphSheet> {
         let font = i32::from(self.font);
         let glyph = fonts.glyph_index(font, i32::from(ch));
         if glyph == -1 {
@@ -364,7 +388,11 @@ impl TextStyle {
         let sheet = fonts.texture(font, assets)?;
         let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
         self.glyph_format = i32::from(header.format_flags());
-        Some((sheet, glyph as u8))
+        Some(GlyphSheet {
+            sheet,
+            header,
+            index: glyph as u8,
+        })
     }
 
     /// Draws the glyph of `ch` with its middle at (`x`, `y`) and returns its
@@ -392,73 +420,30 @@ impl TextStyle {
         ch: u8,
     ) -> i32 {
         let font = i32::from(self.font);
-        let Some((sheet, glyph_index)) = self.look_up_glyph(fonts, assets, ch) else {
+        let Some(found) = self.look_up_glyph(fonts, assets, ch) else {
             return 0;
         };
-        let glyph = GlyphEntry::read(&sheet, i32::from(glyph_index));
-        let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
+        let glyph = GlyphEntry::read(&found.sheet, i32::from(found.index));
         let image = Address::Asset {
-            asset: AssetId(u32::from(
-                fonts.fonts[font as usize].descriptor.asset_id as u16,
-            )),
-            offset: header.data_base_offset().wrapping_add(glyph.image_offset),
+            asset: fonts.asset_id(font),
+            offset: found
+                .header
+                .data_base_offset()
+                .wrapping_add(glyph.image_offset),
         };
         let Some(load) = GlyphLoad::of_format(self.glyph_format, &glyph, false) else {
             return 0;
         };
-        let columns = i32::from(glyph.width);
-        let rows = i32::from(glyph.height);
-        list.push(Command::SetTextureImage {
-            format: load.format,
-            size: load.image_size,
-            width: load.image_width,
-            image,
-        });
-        list.push(Command::SetTile {
-            format: load.format,
-            size: load.image_size,
-            line: load.line,
-            memory_offset: 0,
-            tile: TileIndex::LOAD,
-            palette: 0,
-            t: TileWrap::CLAMP,
-            s: TileWrap::CLAMP,
-        });
-        list.push(Command::LoadSync);
-        list.push(Command::LoadTile {
-            tile: TileIndex::LOAD,
-            left: TexelCoord::from_texels(0),
-            top: TexelCoord::from_texels(0),
-            right: TexelCoord::from_quarters_wrapping(load.load_right),
-            bottom: TexelCoord::from_texels(rows - 1),
-        });
-        list.push(Command::PipeSync);
-        list.push(Command::SetTile {
-            format: load.format,
-            size: load.render_size,
-            line: load.line,
-            memory_offset: 0,
-            tile: TileIndex::RENDER,
-            palette: 0,
-            t: TileWrap::CLAMP,
-            s: TileWrap::CLAMP,
-        });
-        list.push(Command::SetTileSize {
-            tile: TileIndex::RENDER,
-            left: TexelCoord::from_texels(0),
-            top: TexelCoord::from_texels(0),
-            right: TexelCoord::from_texels(columns - 1),
-            bottom: TexelCoord::from_texels(rows - 1),
-        });
+        load.push_commands(list, image, &glyph);
 
         let mut left = x as f32;
         let width = f32::from(glyph.width) * self.scale;
         let height = f32::from(glyph.height) * self.scale;
-        if self.proportional == 0 || self.first_glyph_placed == 0 {
+        if !self.is_proportional() || self.first_glyph_placed == 0 {
             left -= width * 0.5_f32;
         }
         let mut top = y as f32 - f32::from(glyph.source_height) * 0.5_f32;
-        if self.shakiness != 0 {
+        if self.shakes() {
             left += rng.next_float_in(-2.0, 2.0);
             top += rng.next_float_in(-2.0, 2.0);
         }
@@ -517,7 +502,7 @@ impl TextStyle {
         y: i32,
         ch: u8,
     ) {
-        if self.font_ready != 0 {
+        if self.is_font_ready() {
             self.first_glyph_placed = 0;
             self.draw_glyph(list, fonts, assets, rng, x, y, ch);
         }
@@ -544,12 +529,12 @@ impl TextStyle {
         y: i32,
         string: &[u8],
     ) {
-        if self.font_ready == 0 {
+        if !self.is_font_ready() {
             return;
         }
         let font = i32::from(self.font);
         let scaled = |width: i32| truncate_to_i32(width as f32 * self.scale);
-        let (default_advance, fixed_advance) = if self.proportional != 0 {
+        let (default_advance, fixed_advance) = if self.is_proportional() {
             (scaled(fonts.scaled_default_width(font)), 0)
         } else {
             (0, scaled(i32::from(fonts.default_width(font))))
@@ -558,20 +543,16 @@ impl TextStyle {
         let mut x = x;
         for &ch in string.iter().take_while(|&&ch| ch != 0) {
             let advance = self.draw_glyph(list, fonts, assets, rng, x, y, ch);
-            if self.proportional != 0 && self.first_glyph_placed == 0 {
-                x = x.wrapping_add(advance / 2);
-                self.first_glyph_placed = 1;
-            } else {
-                x = x.wrapping_add(if self.proportional != 0 {
-                    if advance != 0 {
-                        advance
-                    } else {
-                        default_advance
-                    }
-                } else {
-                    fixed_advance
-                });
-            }
+            let step = match (self.is_proportional(), self.first_glyph_placed != 0) {
+                (false, _) => fixed_advance,
+                (true, false) => {
+                    self.first_glyph_placed = 1;
+                    advance / 2
+                }
+                (true, true) if advance != 0 => advance,
+                (true, true) => default_advance,
+            };
+            x = x.wrapping_add(step);
         }
     }
 
@@ -596,6 +577,17 @@ impl TextStyle {
         let x = SCREEN_WIDTH.wrapping_sub(width) / 2;
         self.draw_string(list, fonts, assets, rng, x, y, string);
     }
+}
+
+/// A glyph found in its font's sheet ([`TextStyle::look_up_glyph`]).
+#[derive(Debug, Clone)]
+pub struct GlyphSheet {
+    /// The font's glyph sheet.
+    pub sheet: AssetData,
+    /// The sheet's header.
+    pub header: FontHeader,
+    /// The glyph's index in the sheet.
+    pub index: u8,
 }
 
 /// How a glyph of a pixel format is loaded and described.
@@ -624,7 +616,7 @@ impl GlyphLoad {
         let narrow = ((columns + 7) >> 3) as u16;
         let right = (columns - 1) << 2;
         Some(match flags {
-            0x800 => GlyphLoad {
+            FORMAT_RGBA32 => GlyphLoad {
                 format: ImageFormat::Rgba,
                 image_size: PixelSize::Bits32,
                 image_width: source,
@@ -632,7 +624,7 @@ impl GlyphLoad {
                 load_right: right,
                 render_size: PixelSize::Bits32,
             },
-            0x200 => GlyphLoad {
+            FORMAT_IA16 => GlyphLoad {
                 format: ImageFormat::IntensityAlpha,
                 image_size: PixelSize::Bits16,
                 image_width: source,
@@ -640,7 +632,7 @@ impl GlyphLoad {
                 load_right: right,
                 render_size: PixelSize::Bits16,
             },
-            0x100 => GlyphLoad {
+            FORMAT_IA8 => GlyphLoad {
                 format: ImageFormat::IntensityAlpha,
                 image_size: PixelSize::Bits8,
                 image_width: source,
@@ -648,7 +640,7 @@ impl GlyphLoad {
                 load_right: right,
                 render_size: PixelSize::Bits8,
             },
-            0x40 => GlyphLoad {
+            FORMAT_I8 => GlyphLoad {
                 format: ImageFormat::Intensity,
                 image_size: PixelSize::Bits8,
                 image_width: source,
@@ -656,7 +648,7 @@ impl GlyphLoad {
                 load_right: right,
                 render_size: PixelSize::Bits8,
             },
-            0x20 => GlyphLoad {
+            FORMAT_I4 => GlyphLoad {
                 format: ImageFormat::Intensity,
                 image_size: PixelSize::Bits8,
                 image_width: source >> 1,
@@ -664,7 +656,7 @@ impl GlyphLoad {
                 load_right: (columns - 1) << 1,
                 render_size: PixelSize::Bits4,
             },
-            0x4 if indexed => GlyphLoad {
+            FORMAT_CI8 if indexed => GlyphLoad {
                 format: ImageFormat::ColorIndex,
                 image_size: PixelSize::Bits8,
                 image_width: source,
@@ -674,6 +666,57 @@ impl GlyphLoad {
             },
             _ => return None,
         })
+    }
+
+    /// The commands that load the glyph's pixels from `image` and describe
+    /// them: the texture image, the load tile, the load (between syncs),
+    /// the render tile and its size.
+    pub(super) fn push_commands(&self, list: &mut DisplayList, image: Address, glyph: &GlyphEntry) {
+        let load = self;
+        let columns = i32::from(glyph.width);
+        let rows = i32::from(glyph.height);
+        list.push(Command::SetTextureImage {
+            format: load.format,
+            size: load.image_size,
+            width: load.image_width,
+            image,
+        });
+        list.push(Command::SetTile {
+            format: load.format,
+            size: load.image_size,
+            line: load.line,
+            memory_offset: 0,
+            tile: TileIndex::LOAD,
+            palette: 0,
+            t: TileWrap::CLAMP,
+            s: TileWrap::CLAMP,
+        });
+        list.push(Command::LoadSync);
+        list.push(Command::LoadTile {
+            tile: TileIndex::LOAD,
+            left: TexelCoord::from_texels(0),
+            top: TexelCoord::from_texels(0),
+            right: TexelCoord::from_quarters_wrapping(load.load_right),
+            bottom: TexelCoord::from_texels(rows - 1),
+        });
+        list.push(Command::PipeSync);
+        list.push(Command::SetTile {
+            format: load.format,
+            size: load.render_size,
+            line: load.line,
+            memory_offset: 0,
+            tile: TileIndex::RENDER,
+            palette: 0,
+            t: TileWrap::CLAMP,
+            s: TileWrap::CLAMP,
+        });
+        list.push(Command::SetTileSize {
+            tile: TileIndex::RENDER,
+            left: TexelCoord::from_texels(0),
+            top: TexelCoord::from_texels(0),
+            right: TexelCoord::from_texels(columns - 1),
+            bottom: TexelCoord::from_texels(rows - 1),
+        });
     }
 }
 
@@ -795,12 +838,12 @@ mod tests {
             height: 8,
             image_offset: 0,
         };
-        let load = GlyphLoad::of_format(0x20, &glyph, false).expect("I4");
+        let load = GlyphLoad::of_format(FORMAT_I4, &glyph, false).expect("I4");
         assert_eq!((load.image_width, load.line, load.load_right), (5, 1, 16));
         assert_eq!(load.render_size, PixelSize::Bits4);
-        let load = GlyphLoad::of_format(0x800, &glyph, false).expect("RGBA32");
+        let load = GlyphLoad::of_format(FORMAT_RGBA32, &glyph, false).expect("RGBA32");
         assert_eq!((load.image_width, load.line, load.load_right), (10, 3, 32));
-        assert!(GlyphLoad::of_format(0x4, &glyph, false).is_none());
+        assert!(GlyphLoad::of_format(FORMAT_CI8, &glyph, false).is_none());
         assert!(GlyphLoad::of_format(0x400, &glyph, true).is_none());
     }
 }

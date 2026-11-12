@@ -61,6 +61,7 @@ use bt_assets::texture::glyph_entry_offset;
 use bt_core::math::float::truncate_to_i32;
 
 use super::SpriteAssets;
+use crate::gfx::display_list::AssetId;
 
 /// The number of fonts (`D_8011B560` has four entries).
 pub const FONT_COUNT: usize = 4;
@@ -180,6 +181,17 @@ impl FontTable {
                 None => -1,
             };
         }
+    }
+
+    /// The asset of `font`'s glyph sheet.
+    ///
+    /// # Panics
+    ///
+    /// If `font` is not a font number (see the module doc).
+    pub fn asset_id(&self, font: i32) -> AssetId {
+        AssetId(u32::from(
+            self.fonts[font as usize].descriptor.asset_id as u16,
+        ))
     }
 
     /// The glyph sheet of `font`, asked for through `assets` on first use

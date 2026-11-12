@@ -71,16 +71,26 @@ pub struct FrameSize {
     pub height: i32,
 }
 
-// The format flags of the sprite's header (the halfword at +2).
-const FORMAT_RGBA32: i32 = 0x800;
-const FORMAT_RGBA16: i32 = 0x400;
-const FORMAT_IA16: i32 = 0x200;
-const FORMAT_CI8: i32 = 0x4;
-const FORMAT_IA8: i32 = 0x100;
-const FORMAT_I8: i32 = 0x40;
-const FORMAT_CI4: i32 = 0x1;
-const FORMAT_IA4: i32 = 0x80;
-const FORMAT_I4: i32 = 0x20;
+// The pixel format flags of a sprite's header (the halfword at +2) and of a
+// font sheet's header (`FontHeader::format_flags`): one bit per format.
+/// RGBA, 32 bits a texel.
+pub(super) const FORMAT_RGBA32: i32 = 0x800;
+/// RGBA, 16 bits a texel.
+pub(super) const FORMAT_RGBA16: i32 = 0x400;
+/// Intensity and alpha, 16 bits a texel.
+pub(super) const FORMAT_IA16: i32 = 0x200;
+/// Colour index, 8 bits a texel.
+pub(super) const FORMAT_CI8: i32 = 0x4;
+/// Intensity and alpha, 8 bits a texel.
+pub(super) const FORMAT_IA8: i32 = 0x100;
+/// Intensity, 8 bits a texel.
+pub(super) const FORMAT_I8: i32 = 0x40;
+/// Colour index, 4 bits a texel.
+pub(super) const FORMAT_CI4: i32 = 0x1;
+/// Intensity and alpha, 4 bits a texel.
+pub(super) const FORMAT_IA4: i32 = 0x80;
+/// Intensity, 4 bits a texel.
+pub(super) const FORMAT_I4: i32 = 0x20;
 
 /// Where the texture memory holds the palettes (`gDPLoadTLUT_pal*`): word 256.
 const PALETTE_MEMORY: u16 = 256;

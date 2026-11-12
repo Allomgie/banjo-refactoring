@@ -121,6 +121,7 @@ use crate::gfx::render_state::{Combiner, RenderStateCache};
 use super::SpriteAssets;
 use super::bitmap_font::GlyphLoad;
 use super::font::{FontTable, GlyphEntry};
+use super::frame_texture::{FORMAT_CI4, FORMAT_CI8};
 use super::renderer::{DrawTarget, SpriteEnvironment, SpriteMatrices, SpriteRenderer};
 use super::text_codes::{ESCAPE, EscapeLetter, MARKER_HIGH, MARKER_LOW};
 
@@ -384,13 +385,6 @@ pub fn glyph_image(
     }
 }
 
-/// The asset of a font's sheet.
-fn font_asset(fonts: &FontTable, font: i32) -> AssetId {
-    AssetId(u32::from(
-        fonts.fonts[font as usize].descriptor.asset_id as u16,
-    ))
-}
-
 /// Sets the render state for an entry's font: the texture filter, the
 /// cycle type and combiner of the gradient or its absence, the colour and
 /// the look-up table of an indexed font (`func_800B71F4`).
@@ -428,13 +422,13 @@ pub fn prepare_entry(
         .expect("the font's sheet is loaded: the original reads at address 0");
     let header = FontHeader::parse(&sheet.bytes()).expect("a font sheet holds its header");
     let format = i32::from(header.format_flags());
-    if format & 5 != 0 {
+    if format & (FORMAT_CI4 | FORMAT_CI8) != 0 {
         let palette = Address::Asset {
-            asset: font_asset(fonts, font),
+            asset: fonts.asset_id(font),
             offset: header.data_base_offset(),
         };
         cache.set_texture_lut(list, TextureLut::Rgba16);
-        let colors = if format & 1 != 0 { 15 } else { 255 };
+        let colors = if format & FORMAT_CI4 != 0 { 15 } else { 255 };
         list.push(Command::SetTextureImage {
             format: ImageFormat::Rgba,
             size: PixelSize::Bits16,
@@ -859,54 +853,11 @@ impl PrintState {
         draw_x += (advance - f32::from(glyph.width)) * 0.5_f32 * scale;
         draw_y -= f32::from(glyph.source_height) * 0.5_f32 * scale;
         let image = Address::Asset {
-            asset: font_asset(draw.fonts, font),
+            asset: draw.fonts.asset_id(font),
             offset: image_offset,
         };
         if let Some(load) = GlyphLoad::of_format(format, &glyph, true) {
-            let columns = i32::from(glyph.width);
-            let rows = i32::from(glyph.height);
-            list.push(Command::SetTextureImage {
-                format: load.format,
-                size: load.image_size,
-                width: load.image_width,
-                image,
-            });
-            list.push(Command::SetTile {
-                format: load.format,
-                size: load.image_size,
-                line: load.line,
-                memory_offset: 0,
-                tile: TileIndex::LOAD,
-                palette: 0,
-                t: TileWrap::CLAMP,
-                s: TileWrap::CLAMP,
-            });
-            list.push(Command::LoadSync);
-            list.push(Command::LoadTile {
-                tile: TileIndex::LOAD,
-                left: TexelCoord::from_texels(0),
-                top: TexelCoord::from_texels(0),
-                right: TexelCoord::from_quarters_wrapping(load.load_right),
-                bottom: TexelCoord::from_texels(rows - 1),
-            });
-            list.push(Command::PipeSync);
-            list.push(Command::SetTile {
-                format: load.format,
-                size: load.render_size,
-                line: load.line,
-                memory_offset: 0,
-                tile: TileIndex::RENDER,
-                palette: 0,
-                t: TileWrap::CLAMP,
-                s: TileWrap::CLAMP,
-            });
-            list.push(Command::SetTileSize {
-                tile: TileIndex::RENDER,
-                left: TexelCoord::from_texels(0),
-                top: TexelCoord::from_texels(0),
-                right: TexelCoord::from_texels(columns - 1),
-                bottom: TexelCoord::from_texels(rows - 1),
-            });
+            load.push_commands(list, image, &glyph);
         }
         if self.gradient_y != NO_GRADIENT {
             self.load_gradient(list, i32::from(glyph.width), base_y);
