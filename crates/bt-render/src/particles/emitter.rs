@@ -140,43 +140,123 @@ pub const ASSET_TYPE_SPRITE: u8 = 7;
 /// The asset type of a model.
 pub const ASSET_TYPE_MODEL: u8 = 0;
 
-/// The `spawn_mode` of an emitter that spawns on an interval until it is
-/// told to stop.
-pub const SPAWN_CONTINUOUS: u8 = 0;
-/// The `spawn_mode` of an emitter that spawns the room it has, one particle
-/// per interval, and then stops.
-pub const SPAWN_BATCH: u8 = 1;
-/// The `spawn_mode` of an emitter that does not spawn (the state after
-/// [`Emitter::new`]).
-pub const SPAWN_STOPPED: u8 = 2;
+/// When an emitter spawns (`spawn_mode`, the byte at `+0x07`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum SpawnMode {
+    /// On an interval until it is told to stop.
+    #[default]
+    Continuous = 0,
+    /// The room it has, one particle per interval, and then it stops.
+    Batch = 1,
+    /// Not at all (the state after [`Emitter::new`]).
+    Stopped = 2,
+}
 
-/// The `animation_mode` that leaves the frame of a particle as it is.
-pub const ANIMATION_NONE: u8 = 0;
-/// The `animation_mode` that advances the frame and starts again at the
-/// end.
-pub const ANIMATION_LOOP: u8 = 1;
-/// The `animation_mode` that advances the frame and stays on the last one.
-pub const ANIMATION_HOLD_LAST: u8 = 2;
+impl SpawnMode {
+    /// The mode of a byte, if it is one.
+    pub fn from_byte(byte: u8) -> Option<SpawnMode> {
+        match byte {
+            0 => Some(SpawnMode::Continuous),
+            1 => Some(SpawnMode::Batch),
+            2 => Some(SpawnMode::Stopped),
+            _ => None,
+        }
+    }
+}
 
-/// The `velocity_mode` whose velocity is drawn per axis between two vectors.
-pub const VELOCITY_BOX: u8 = 0;
-/// The `velocity_mode` whose velocity points in a direction drawn from a
-/// cone of angles.
-pub const VELOCITY_CONE: u8 = 1;
-/// The `velocity_mode` whose velocity points away from (or towards) a point.
-pub const VELOCITY_RADIAL: u8 = 2;
+/// How the frames of a sprite particle advance (`animation_mode`, the byte
+/// at `+0x52`). A script can store any byte (opcode `0x32`); the update
+/// animates [`AnimationMode::LOOP`] and [`AnimationMode::HOLD_LAST`] only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AnimationMode(pub u8);
+
+impl AnimationMode {
+    /// The frame stays as it is.
+    pub const NONE: AnimationMode = AnimationMode(0);
+    /// The frame advances and starts again after the last one.
+    pub const LOOP: AnimationMode = AnimationMode(1);
+    /// The frame advances and stays on the last one.
+    pub const HOLD_LAST: AnimationMode = AnimationMode(2);
+}
+
+/// How the velocity of a new particle is chosen (`velocity_mode`, the byte
+/// at `+0x04`). The parameters of each mode share the vectors
+/// [`EmitterSettings::velocity_a`] and [`EmitterSettings::velocity_b`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum VelocityMode {
+    /// Per axis between `velocity_a` and `velocity_b`.
+    #[default]
+    Box = 0,
+    /// A direction drawn from a cone of angles, and a speed
+    /// ([`EmitterSettings::velocity_cone`]).
+    Cone = 1,
+    /// Away from (or towards) a point, at a speed
+    /// ([`EmitterSettings::radial_target`],
+    /// [`EmitterSettings::radial_speed_range`]).
+    Radial = 2,
+}
+
+impl VelocityMode {
+    /// The mode of a byte, if it is one.
+    pub fn from_byte(byte: u8) -> Option<VelocityMode> {
+        match byte {
+            0 => Some(VelocityMode::Box),
+            1 => Some(VelocityMode::Cone),
+            2 => Some(VelocityMode::Radial),
+            _ => None,
+        }
+    }
+}
+
+/// The parameters of a cone of velocities, each a range `[from, to]`: the
+/// pitch and the yaw sweep from `from` by up to the angle to `to`, and the
+/// speed is drawn between the two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VelocityCone {
+    /// The rotation about x, in degrees.
+    pub pitch: [i16; 2],
+    /// The rotation about y, in degrees.
+    pub yaw: [i16; 2],
+    /// The speed.
+    pub speed: [i16; 2],
+}
 
 /// The [`EmitterSettings::min_y`] of an emitter without a floor.
 pub const NO_FLOOR: i16 = i16::MIN;
 /// The [`EmitterSettings::max_y`] of an emitter without a ceiling.
 pub const NO_CEILING: i16 = i16::MAX;
 
-/// The spawn shape of a box: a position drawn per axis.
-pub const SHAPE_BOX: u8 = 0;
-/// The spawn shape of a sphere.
-pub const SHAPE_SPHERE: u8 = 1;
-/// The spawn shape of a cylinder.
-pub const SHAPE_CYLINDER: u8 = 2;
+/// Where a new particle appears (`spawn_shape`, the byte at `+0x05`). The
+/// parameters of each shape share the vectors [`EmitterSettings::spawn_min`]
+/// and [`EmitterSettings::spawn_max`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum SpawnShape {
+    /// Per axis between `spawn_min` and `spawn_max`, around the origin or
+    /// absolute ([`flag::SPAWN_ABSOLUTE`]).
+    #[default]
+    Box = 0,
+    /// At a radius ([`EmitterSettings::sphere_radius_range`]) in a random
+    /// direction from the origin.
+    Sphere = 1,
+    /// At a radius in a random horizontal direction from the origin, raised
+    /// by a height ([`EmitterSettings::cylinder_height_range`]).
+    Cylinder = 2,
+}
+
+impl SpawnShape {
+    /// The shape of a byte, if it is one.
+    pub fn from_byte(byte: u8) -> Option<SpawnShape> {
+        match byte {
+            0 => Some(SpawnShape::Box),
+            1 => Some(SpawnShape::Sphere),
+            2 => Some(SpawnShape::Cylinder),
+            _ => None,
+        }
+    }
+}
 
 /// Flags of [`EmitterSettings::flags`].
 pub mod flag {
@@ -268,14 +348,12 @@ pub struct EmitterSettings {
     pub flags: u16,
     /// The asset (sprite or model) the particles are drawn with (`+0x02`).
     pub asset_id: u16,
-    /// How the velocity of a new particle is chosen: [`VELOCITY_BOX`],
-    /// [`VELOCITY_CONE`] or [`VELOCITY_RADIAL`] (`+0x04`).
-    pub velocity_mode: u8,
-    /// Where a new particle appears: [`SHAPE_BOX`], [`SHAPE_SPHERE`] or
-    /// [`SHAPE_CYLINDER`] (`+0x05`).
-    pub spawn_shape: u8,
-    /// [`SPAWN_CONTINUOUS`], [`SPAWN_BATCH`] or [`SPAWN_STOPPED`] (`+0x07`).
-    pub spawn_mode: u8,
+    /// How the velocity of a new particle is chosen (`+0x04`).
+    pub velocity_mode: VelocityMode,
+    /// Where a new particle appears (`+0x05`).
+    pub spawn_shape: SpawnShape,
+    /// When the emitter spawns (`+0x07`).
+    pub spawn_mode: SpawnMode,
     /// Set by the update when the emitter has run out and is to be freed
     /// (`+0x08`).
     pub finished: bool,
@@ -300,12 +378,14 @@ pub struct EmitterSettings {
     pub spawn_timer: f32,
     /// The time the emitter still emits, if positive (`+0x24`).
     pub duration: f32,
-    /// The lower corner of the box (or the radii and heights of a sphere or
-    /// cylinder) a position is drawn from (`+0x28`). A sphere uses `x` and
-    /// `y` as the radius range; a cylinder the radius range in `x` and `y`
-    /// and the height range between `spawn_max.x` and `spawn_min.z`.
+    /// The lower corner of the box a position is drawn from (`+0x28`); for
+    /// a sphere or a cylinder the radius range in `x` and `y`, and for a
+    /// cylinder the end of the height range in `z` (see
+    /// [`sphere_radius_range`](Self::sphere_radius_range) and
+    /// [`cylinder_height_range`](Self::cylinder_height_range)).
     pub spawn_min: ShortVec3,
-    /// The upper corner of the box (`+0x2E`).
+    /// The upper corner of the box (`+0x2E`); for a cylinder the start of
+    /// the height range in `x`.
     pub spawn_max: ShortVec3,
     /// The lower bound of the acceleration of a new particle (`+0x34`).
     pub acceleration_min: ShortVec3,
@@ -317,9 +397,8 @@ pub struct EmitterSettings {
     pub angular_velocity_max: ShortVec3,
     /// The rotation of a new particle, unless it is random (`+0x4C`).
     pub initial_rotation: ShortVec3,
-    /// How the frames of a sprite particle advance: [`ANIMATION_NONE`],
-    /// [`ANIMATION_LOOP`] or [`ANIMATION_HOLD_LAST`] (`+0x52`).
-    pub animation_mode: u8,
+    /// How the frames of a sprite particle advance (`+0x52`).
+    pub animation_mode: AnimationMode,
     /// A flag handed to the renderer as its mode (`+0x53`).
     pub render_mode: u8,
     /// The shortest time between two spawns (`+0x54`).
@@ -382,11 +461,14 @@ pub struct EmitterSettings {
     /// The function called when the last bounce of a particle is over
     /// (`+0xC0`).
     pub last_bounce_callback: Option<BounceCallback>,
-    /// The first velocity parameters (`+0xC4`): per mode the lower velocity
-    /// (box), the angles and the first of the speed range (cone) or the speed
-    /// range and the first of the point (radial).
+    /// The first velocity parameters (`+0xC4`): the lower velocity of a box;
+    /// for a cone and a radial velocity see
+    /// [`velocity_cone`](Self::velocity_cone),
+    /// [`radial_speed_range`](Self::radial_speed_range) and
+    /// [`radial_target`](Self::radial_target).
     pub velocity_a: ShortVec3,
-    /// The second velocity parameters (`+0xCA`).
+    /// The second velocity parameters (`+0xCA`): the upper velocity of a
+    /// box; for the other modes see `velocity_a`.
     pub velocity_b: ShortVec3,
     /// The factor by which an update damps velocity and rotation (`+0xD0`).
     pub damping: f32,
@@ -554,7 +636,7 @@ impl EmitterSettings {
     /// Makes the spawn shape a box with the given corners.
     #[doc(alias = "func_800BA6B0")]
     pub fn set_box_range(&mut self, min: [i16; 3], max: [i16; 3]) {
-        self.spawn_shape = SHAPE_BOX;
+        self.spawn_shape = SpawnShape::Box;
         vec3::set_short(&mut self.spawn_min, min[0], min[1], min[2]);
         vec3::set_short(&mut self.spawn_max, max[0], max[1], max[2]);
     }
@@ -562,20 +644,31 @@ impl EmitterSettings {
     /// Makes the spawn shape a sphere with the given range of radii.
     #[doc(alias = "func_800BA714")]
     pub fn set_sphere_radius_range(&mut self, min: i16, max: i16) {
-        self.spawn_shape = SHAPE_SPHERE;
+        self.spawn_shape = SpawnShape::Sphere;
         self.spawn_min.x = min;
         self.spawn_min.y = max;
     }
 
-    /// Makes the spawn shape a cylinder (see [`EmitterSettings::spawn_min`]
-    /// for what the four values are).
+    /// Makes the spawn shape a cylinder with a radius range and a height
+    /// range `[from, to]`. The original takes the radii, then the height's
+    /// `to`, then its `from`.
     #[doc(alias = "func_800BA730")]
-    pub fn set_cylinder_range(&mut self, values: [i16; 4]) {
-        self.spawn_shape = SHAPE_CYLINDER;
-        self.spawn_min.x = values[0];
-        self.spawn_min.y = values[1];
-        self.spawn_min.z = values[2];
-        self.spawn_max.x = values[3];
+    pub fn set_cylinder_range(&mut self, radius: [i16; 2], height: [i16; 2]) {
+        self.spawn_shape = SpawnShape::Cylinder;
+        self.spawn_min.x = radius[0];
+        self.spawn_min.y = radius[1];
+        self.spawn_min.z = height[1];
+        self.spawn_max.x = height[0];
+    }
+
+    /// The radius range of a sphere or a cylinder.
+    pub fn sphere_radius_range(&self) -> [i16; 2] {
+        [self.spawn_min.x, self.spawn_min.y]
+    }
+
+    /// The height range `[from, to]` of a cylinder.
+    pub fn cylinder_height_range(&self) -> [i16; 2] {
+        [self.spawn_max.x, self.spawn_min.z]
     }
 
     /// Sets the position of the emitter from a float vector (each component
@@ -633,32 +726,57 @@ impl EmitterSettings {
     /// Makes the velocity a box: per axis between the two vectors.
     #[doc(alias = "func_800BA930")]
     pub fn set_velocity_box(&mut self, min: [i16; 3], max: [i16; 3]) {
-        self.velocity_mode = VELOCITY_BOX;
+        self.velocity_mode = VelocityMode::Box;
         vec3::set_short(&mut self.velocity_a, min[0], min[1], min[2]);
         vec3::set_short(&mut self.velocity_b, max[0], max[1], max[2]);
     }
 
-    /// Makes the velocity a cone: the original normalises two of the angles
-    /// to `0..360` (through `func_800136E4`) and keeps the others as they
-    /// are. `params` are the original's six arguments after the emitter.
+    /// Makes the velocity a cone; the angles are normalised to `0..360`
+    /// (through `func_800136E4`), the speeds kept as they are. The original's
+    /// six arguments after the emitter are the pitch's `from`, the yaw's
+    /// `from`, the speed's minimum, the pitch's `to`, the yaw's `to` and the
+    /// speed's maximum.
     #[doc(alias = "func_800BA994")]
-    pub fn set_velocity_cone(&mut self, params: [i16; 6]) {
-        self.velocity_mode = VELOCITY_CONE;
+    pub fn set_velocity_cone(&mut self, cone: VelocityCone) {
+        self.velocity_mode = VelocityMode::Cone;
         let normalise =
             |angle: i16| truncate_to_i16(bt_core::math::trig::normalize_degrees(f32::from(angle)));
-        self.velocity_a.x = normalise(params[1]);
-        self.velocity_a.y = normalise(params[4]);
-        self.velocity_a.z = normalise(params[0]);
-        self.velocity_b.x = normalise(params[3]);
-        self.velocity_b.y = params[2];
-        self.velocity_b.z = params[5];
+        self.velocity_a.x = normalise(cone.yaw[0]);
+        self.velocity_a.y = normalise(cone.yaw[1]);
+        self.velocity_a.z = normalise(cone.pitch[0]);
+        self.velocity_b.x = normalise(cone.pitch[1]);
+        self.velocity_b.y = cone.speed[0];
+        self.velocity_b.z = cone.speed[1];
+    }
+
+    /// The cone of a [`VelocityMode::Cone`] velocity.
+    pub fn velocity_cone(&self) -> VelocityCone {
+        VelocityCone {
+            pitch: [self.velocity_a.z, self.velocity_b.x],
+            yaw: [self.velocity_a.x, self.velocity_a.y],
+            speed: [self.velocity_b.y, self.velocity_b.z],
+        }
+    }
+
+    /// The speed range of a [`VelocityMode::Radial`] velocity.
+    pub fn radial_speed_range(&self) -> [i16; 2] {
+        [self.velocity_a.x, self.velocity_a.y]
+    }
+
+    /// The point of a [`VelocityMode::Radial`] velocity.
+    pub fn radial_target(&self) -> ShortVec3 {
+        ShortVec3 {
+            x: self.velocity_a.z,
+            y: self.velocity_b.x,
+            z: self.velocity_b.y,
+        }
     }
 
     /// Makes the velocity point away from a point (or towards it, see
     /// [`flag::VELOCITY_INWARD`]): a range of speeds and the point.
     #[doc(alias = "func_800BAA60")]
     pub fn set_velocity_radial(&mut self, point: &Vec3, speed_min: i16, speed_max: i16) {
-        self.velocity_mode = VELOCITY_RADIAL;
+        self.velocity_mode = VelocityMode::Radial;
         self.velocity_a.x = speed_min;
         self.velocity_a.y = speed_max;
         let mut target = ShortVec3::default();
@@ -697,9 +815,7 @@ impl EmitterSettings {
     /// (the alpha is left as it is).
     #[doc(alias = "func_800BAB60")]
     pub fn set_color_rgb(&mut self, source: &Rgb8) {
-        let mut rgb = Rgb8::new(self.color.r, self.color.g, self.color.b);
-        color::copy_rgb8(&mut rgb, source);
-        (self.color.r, self.color.g, self.color.b) = (rgb.r, rgb.g, rgb.b);
+        (self.color.r, self.color.g, self.color.b) = (source.r, source.g, source.b);
     }
 
     /// Copies a colour with its alpha into the emitter's colour.
@@ -712,7 +828,7 @@ impl EmitterSettings {
     #[doc(alias = "func_800BABA0")]
     pub fn start_for(&mut self, duration: f32) {
         self.duration = duration;
-        self.spawn_mode = SPAWN_CONTINUOUS;
+        self.spawn_mode = SpawnMode::Continuous;
     }
 }
 
@@ -749,12 +865,8 @@ pub trait AssetCatalogue {
 /// The random numbers are drawn in the original's order.
 #[doc(alias = "func_800B9B50")]
 pub fn spawn_particle(settings: &mut EmitterSettings, particle: &mut Particle, rng: &mut Rng) {
-    for i in 0..3 {
-        particle.acceleration[i] = rng.next_int_in(
-            i32::from(short_at(&settings.acceleration_min, i)),
-            i32::from(short_at(&settings.acceleration_max, i)),
-        ) as i16;
-    }
+    particle.acceleration =
+        draw_between(&settings.acceleration_min, &settings.acceleration_max, rng);
     particle.bounces = settings.bounce_count as u8;
     particle.fade = if settings.fade_in_end == 0.0 {
         1.0
@@ -770,61 +882,7 @@ pub fn spawn_particle(settings: &mut EmitterSettings, particle: &mut Particle, r
     particle.frame_rate = truncate_to_i16(
         rng.next_float_in(settings.frame_rate_min, settings.frame_rate_max) * 256.0,
     );
-    let mut position = ShortVec3::default();
-    match settings.spawn_shape {
-        SHAPE_BOX => {
-            if settings.flags & flag::SPAWN_ABSOLUTE != 0 {
-                let (mut low, mut high, mut offset) =
-                    (Vec3::default(), Vec3::default(), Vec3::default());
-                vec3::short_to_float(&mut low, &settings.spawn_min);
-                vec3::short_to_float(&mut high, &settings.spawn_max);
-                bt_core::math::geometry::lerp(&mut offset, &low, &high, rng.next_unit());
-                vec3::float_to_short(&mut position, &offset);
-            } else {
-                for i in 0..3 {
-                    let drawn = rng.next_int_in(
-                        i32::from(short_at(&settings.spawn_min, i)),
-                        i32::from(short_at(&settings.spawn_max, i)),
-                    );
-                    set_short_at(
-                        &mut position,
-                        i,
-                        i32::from(short_at(&settings.origin, i)).wrapping_add(drawn) as i16,
-                    );
-                }
-            }
-        }
-        SHAPE_SPHERE => {
-            let mut sphere = Vec3::default();
-            vec3::short_to_float(&mut sphere, &settings.origin);
-            let pitch = rng.next_float_in(0.0, 359.0);
-            let yaw = rng.next_float_in(0.0, 359.0);
-            let radius = rng.next_int_in(
-                i32::from(settings.spawn_min.x),
-                i32::from(settings.spawn_min.y),
-            ) as f32;
-            vec3::add_assign_direction(&mut sphere, pitch, yaw, radius);
-            vec3::float_to_short(&mut position, &sphere);
-        }
-        SHAPE_CYLINDER => {
-            let mut cylinder = Vec3::default();
-            vec3::short_to_float(&mut cylinder, &settings.origin);
-            let yaw = rng.next_float_in(0.0, 359.9);
-            let radius = rng.next_int_in(
-                i32::from(settings.spawn_min.x),
-                i32::from(settings.spawn_min.y),
-            ) as f32;
-            vec3::add_assign_xz_direction(&mut cylinder, yaw, radius);
-            vec3::float_to_short(&mut position, &cylinder);
-            let height = rng.next_int_in(
-                i32::from(settings.spawn_max.x),
-                i32::from(settings.spawn_min.z),
-            );
-            position.y = height.wrapping_add(i32::from(position.y)) as i16;
-        }
-        _ => {}
-    }
-    particle.position = [position.x, position.y, position.z];
+    particle.position = to_array(&spawn_position(settings, rng));
     particle.size = rng.next_int_in(
         i32::from(settings.start_size_min),
         i32::from(settings.start_size_max),
@@ -841,25 +899,17 @@ pub fn spawn_particle(settings: &mut EmitterSettings, particle: &mut Particle, r
             .wrapping_sub(i32::from(particle.size_start)) as i16;
     }
     if settings.flags & flag::RANDOM_ROTATION != 0 {
-        for i in 0..3 {
-            particle.rotation[i] = rng.next_float_in(0.0, 360.0);
+        for rotation in &mut particle.rotation {
+            *rotation = rng.next_float_in(0.0, 360.0);
         }
     } else {
-        let mut rotation = Vec3::default();
-        vec3::set(
-            &mut rotation,
-            f32::from(settings.initial_rotation.x),
-            f32::from(settings.initial_rotation.y),
-            f32::from(settings.initial_rotation.z),
-        );
-        particle.rotation = [rotation.x, rotation.y, rotation.z];
+        particle.rotation = to_array(&settings.initial_rotation).map(f32::from);
     }
-    for i in 0..3 {
-        particle.angular_velocity[i] = rng.next_int_in(
-            i32::from(short_at(&settings.angular_velocity_min, i)),
-            i32::from(short_at(&settings.angular_velocity_max, i)),
-        ) as i16;
-    }
+    particle.angular_velocity = draw_between(
+        &settings.angular_velocity_min,
+        &settings.angular_velocity_max,
+        rng,
+    );
     particle.age = 0.0;
     particle.lifetime = rng
         .next_int_in(
@@ -867,108 +917,138 @@ pub fn spawn_particle(settings: &mut EmitterSettings, particle: &mut Particle, r
             i32::from(settings.lifetime_max),
         )
         .wrapping_add(1) as i16;
-    match settings.velocity_mode {
-        VELOCITY_BOX => {
-            for i in 0..3 {
-                particle.velocity[i] = rng.next_int_in(
-                    i32::from(short_at(&settings.velocity_a, i)),
-                    i32::from(short_at(&settings.velocity_b, i)),
-                ) as i16;
-            }
-        }
-        VELOCITY_CONE => {
-            let (a, b) = (&settings.velocity_a, &settings.velocity_b);
-            let first = wrap_angle_degrees((i32::from(a.z)).wrapping_add(rng.next_int_in(
-                0,
-                wrap_angle_degrees(i32::from(b.x).wrapping_sub(i32::from(a.z))),
-            )));
-            let second = wrap_angle_degrees((i32::from(a.x)).wrapping_add(rng.next_int_in(
-                0,
-                wrap_angle_degrees(i32::from(a.y).wrapping_sub(i32::from(a.x))),
-            )));
-            let mut direction = Vec3::default();
-            vec3::rotate_x_then_y(
-                &mut direction,
-                first as f32,
-                second as f32,
-                0.0,
-                0.0,
-                rng.next_int_in(i32::from(b.y), i32::from(b.z)) as f32,
-            );
-            let mut velocity = ShortVec3::default();
-            vec3::float_to_short(&mut velocity, &direction);
-            particle.velocity = [velocity.x, velocity.y, velocity.z];
-        }
-        VELOCITY_RADIAL => {
-            let target = ShortVec3 {
-                x: settings.velocity_a.z,
-                y: settings.velocity_b.x,
-                z: settings.velocity_b.y,
-            };
-            let position = ShortVec3 {
-                x: particle.position[0],
-                y: particle.position[1],
-                z: particle.position[2],
-            };
-            if !vec3::equal_short(&position, &target) {
-                let difference = |a: i16, b: i16| (i32::from(a).wrapping_sub(i32::from(b))) as f32;
-                let mut direction = if settings.flags & flag::VELOCITY_INWARD != 0 {
-                    Vec3 {
-                        x: difference(target.x, position.x),
-                        y: difference(target.y, position.y),
-                        z: difference(target.z, position.z),
-                    }
-                } else {
-                    Vec3 {
-                        x: difference(position.x, target.x),
-                        y: difference(position.y, target.y),
-                        z: difference(position.z, target.z),
-                    }
-                };
-                let length = rng.next_float_in(
-                    f32::from(settings.velocity_a.x),
-                    f32::from(settings.velocity_a.y),
-                );
-                vec3::set_length(&mut direction, length);
-                let mut velocity = ShortVec3::default();
-                vec3::float_to_short(&mut velocity, &direction);
-                particle.velocity = [velocity.x, velocity.y, velocity.z];
-            } else {
-                particle.velocity = [
-                    0,
-                    rng.next_int_in(
-                        i32::from(settings.velocity_a.x),
-                        i32::from(settings.velocity_a.y),
-                    ) as i16,
-                    0,
-                ];
-            }
-        }
-        _ => {}
-    }
+    particle.velocity = spawn_velocity(settings, &particle.position, rng);
     particle.active = true;
     if settings.flags & flag::CLEAR_ANIMATION_MODE_ON_SPAWN != 0 {
-        settings.animation_mode = ANIMATION_NONE;
+        settings.animation_mode = AnimationMode::NONE;
     }
     if settings.flags & flag::CLEAR_RENDER_MODE_ON_SPAWN != 0 {
         settings.render_mode = 0;
     }
 }
 
-fn short_at(vector: &ShortVec3, index: usize) -> i16 {
-    match index {
-        0 => vector.x,
-        1 => vector.y,
-        _ => vector.z,
+/// The position of a new particle, drawn from the spawn shape.
+fn spawn_position(settings: &EmitterSettings, rng: &mut Rng) -> ShortVec3 {
+    let mut position = ShortVec3::default();
+    match settings.spawn_shape {
+        SpawnShape::Box if settings.flags & flag::SPAWN_ABSOLUTE != 0 => {
+            let (mut low, mut high, mut offset) =
+                (Vec3::default(), Vec3::default(), Vec3::default());
+            vec3::short_to_float(&mut low, &settings.spawn_min);
+            vec3::short_to_float(&mut high, &settings.spawn_max);
+            bt_core::math::geometry::lerp(&mut offset, &low, &high, rng.next_unit());
+            vec3::float_to_short(&mut position, &offset);
+        }
+        SpawnShape::Box => {
+            let origin = to_array(&settings.origin);
+            let drawn = draw_between(&settings.spawn_min, &settings.spawn_max, rng);
+            let [x, y, z] = [0, 1, 2].map(|i| origin[i].wrapping_add(drawn[i]));
+            position = ShortVec3 { x, y, z };
+        }
+        SpawnShape::Sphere => {
+            let mut sphere = Vec3::default();
+            vec3::short_to_float(&mut sphere, &settings.origin);
+            let pitch = rng.next_float_in(0.0, 359.0);
+            let yaw = rng.next_float_in(0.0, 359.0);
+            let [min, max] = settings.sphere_radius_range();
+            let radius = rng.next_int_in(i32::from(min), i32::from(max)) as f32;
+            vec3::add_assign_direction(&mut sphere, pitch, yaw, radius);
+            vec3::float_to_short(&mut position, &sphere);
+        }
+        SpawnShape::Cylinder => {
+            let mut cylinder = Vec3::default();
+            vec3::short_to_float(&mut cylinder, &settings.origin);
+            let yaw = rng.next_float_in(0.0, 359.9);
+            let [min, max] = settings.sphere_radius_range();
+            let radius = rng.next_int_in(i32::from(min), i32::from(max)) as f32;
+            vec3::add_assign_xz_direction(&mut cylinder, yaw, radius);
+            vec3::float_to_short(&mut position, &cylinder);
+            let [from, to] = settings.cylinder_height_range();
+            let height = rng.next_int_in(i32::from(from), i32::from(to));
+            position.y = height.wrapping_add(i32::from(position.y)) as i16;
+        }
+    }
+    position
+}
+
+/// The velocity of a new particle at `position`, drawn from the velocity
+/// mode.
+fn spawn_velocity(settings: &EmitterSettings, position: &[i16; 3], rng: &mut Rng) -> [i16; 3] {
+    match settings.velocity_mode {
+        VelocityMode::Box => draw_between(&settings.velocity_a, &settings.velocity_b, rng),
+        VelocityMode::Cone => {
+            let cone = settings.velocity_cone();
+            let mut sweep =
+                |[from, to]: [i16; 2]| {
+                    let (from, to) = (i32::from(from), i32::from(to));
+                    wrap_angle_degrees(from.wrapping_add(
+                        rng.next_int_in(0, wrap_angle_degrees(to.wrapping_sub(from))),
+                    ))
+                };
+            let pitch = sweep(cone.pitch);
+            let yaw = sweep(cone.yaw);
+            let mut direction = Vec3::default();
+            vec3::rotate_x_then_y(
+                &mut direction,
+                pitch as f32,
+                yaw as f32,
+                0.0,
+                0.0,
+                rng.next_int_in(i32::from(cone.speed[0]), i32::from(cone.speed[1])) as f32,
+            );
+            let mut velocity = ShortVec3::default();
+            vec3::float_to_short(&mut velocity, &direction);
+            to_array(&velocity)
+        }
+        VelocityMode::Radial => {
+            let target = settings.radial_target();
+            let position = ShortVec3 {
+                x: position[0],
+                y: position[1],
+                z: position[2],
+            };
+            let [speed_min, speed_max] = settings.radial_speed_range();
+            if vec3::equal_short(&position, &target) {
+                return [
+                    0,
+                    rng.next_int_in(i32::from(speed_min), i32::from(speed_max)) as i16,
+                    0,
+                ];
+            }
+            let difference = |a: i16, b: i16| (i32::from(a).wrapping_sub(i32::from(b))) as f32;
+            let (from, to) = if settings.flags & flag::VELOCITY_INWARD != 0 {
+                (position, target)
+            } else {
+                (target, position)
+            };
+            let mut direction = Vec3 {
+                x: difference(to.x, from.x),
+                y: difference(to.y, from.y),
+                z: difference(to.z, from.z),
+            };
+            let length = rng.next_float_in(f32::from(speed_min), f32::from(speed_max));
+            vec3::set_length(&mut direction, length);
+            let mut velocity = ShortVec3::default();
+            vec3::float_to_short(&mut velocity, &direction);
+            to_array(&velocity)
+        }
     }
 }
 
-fn set_short_at(vector: &mut ShortVec3, index: usize, value: i16) {
-    match index {
-        0 => vector.x = value,
-        1 => vector.y = value,
-        _ => vector.z = value,
+/// One whole number per axis, drawn between the two vectors' components
+/// (x, then y, then z).
+fn draw_between(min: &ShortVec3, max: &ShortVec3, rng: &mut Rng) -> [i16; 3] {
+    let (min, max) = (to_array(min), to_array(max));
+    let mut drawn = [0; 3];
+    for (axis, value) in drawn.iter_mut().enumerate() {
+        *value = rng.next_int_in(i32::from(min[axis]), i32::from(max[axis])) as i16;
     }
+    drawn
+}
+
+/// The components of a vector as the array a particle stores.
+fn to_array(vector: &ShortVec3) -> [i16; 3] {
+    [vector.x, vector.y, vector.z]
 }
 
 impl Emitter {
@@ -994,7 +1074,7 @@ impl Emitter {
             spawn_limit: 0,
         };
         let settings = &mut emitter.settings;
-        settings.spawn_mode = SPAWN_STOPPED;
+        settings.spawn_mode = SpawnMode::Stopped;
         settings.color = Rgba8::new(0xFF, 0xFF, 0xFF, 0xFF);
         settings.fade_out_start = 1.0;
         settings.set_min_y(NO_FLOOR, plane);
@@ -1005,7 +1085,7 @@ impl Emitter {
         settings.set_bounce_pitch_range(1.0, 1.0);
         settings.set_start_size_range(1.0, 1.0);
         emitter.spawn_limit = capacity;
-        emitter.settings.animation_mode = ANIMATION_LOOP;
+        emitter.settings.animation_mode = AnimationMode::LOOP;
         emitter.settings.render_mode = 1;
         emitter
     }
@@ -1017,17 +1097,14 @@ impl Emitter {
         drop(self);
     }
 
-    /// The number of live particles; 0 for no emitter or an emitter whose
-    /// live end is not set.
+    /// The number of live particles.
     ///
-    /// The original tests the pointer to the live end for NULL; an emitter
-    /// made by [`Emitter::new`] always has one.
+    /// The original returns 0 for a NULL emitter (the caller's `Option`
+    /// here) and for one whose live end is NULL, which an emitter made by
+    /// [`Emitter::new`] never is.
     #[doc(alias = "func_800BA198")]
-    pub fn live_particle_count(emitter: Option<&Emitter>) -> i32 {
-        match emitter {
-            Some(emitter) => emitter.live_end as i32,
-            None => 0,
-        }
+    pub fn live_particle_count(&self) -> usize {
+        self.live_end
     }
 
     /// Makes the spawn shape a box between two float vectors (in absolute
@@ -1037,20 +1114,19 @@ impl Emitter {
         self.settings.flags |= flag::SPAWN_ABSOLUTE;
         vec3::float_to_short(&mut self.settings.spawn_min, min);
         vec3::float_to_short(&mut self.settings.spawn_max, max);
-        self.settings.spawn_shape = SHAPE_BOX;
+        self.settings.spawn_shape = SpawnShape::Box;
         self.spawn(count as i32, rng);
     }
 
     /// Spawns up to `count` particles, as many as the room allows.
     #[doc(alias = "func_800BA22C")]
-    pub fn spawn(&mut self, mut count: i32, rng: &mut Rng) {
-        while count > 0 {
+    pub fn spawn(&mut self, count: i32, rng: &mut Rng) {
+        for _ in 0..count {
             if self.live_end < self.spawn_limit {
                 let index = self.live_end;
                 self.live_end += 1;
                 spawn_particle(&mut self.settings, &mut self.particles[index], rng);
             }
-            count -= 1;
         }
     }
 
@@ -1058,7 +1134,7 @@ impl Emitter {
     /// stopped.
     #[doc(alias = "func_800BA28C")]
     pub fn is_finished(&self) -> bool {
-        self.live_end == 0 && self.settings.spawn_mode == SPAWN_STOPPED
+        self.live_end == 0 && self.settings.spawn_mode == SpawnMode::Stopped
     }
 
     /// Sets the height of the origin and of every live particle.
@@ -1082,16 +1158,16 @@ mod tests {
         assert_eq!(emitter.particles.len(), 3);
         assert_eq!((emitter.live_end, emitter.spawn_limit), (0, 3));
         let settings = &emitter.settings;
-        assert_eq!(settings.spawn_mode, SPAWN_STOPPED);
+        assert_eq!(settings.spawn_mode, SpawnMode::Stopped);
         assert_eq!(settings.color, Rgba8::new(255, 255, 255, 255));
-        assert_eq!((settings.min_y, settings.max_y), (-0x8000, 0x7FFF));
+        assert_eq!((settings.min_y, settings.max_y), (NO_FLOOR, NO_CEILING));
         assert_eq!(settings.restitution, 0.9);
         assert_eq!((settings.lifetime_min, settings.lifetime_max), (0, 1280));
         assert_eq!(
             (settings.start_size_min, settings.start_size_max),
             (256, 256)
         );
-        assert_eq!(settings.animation_mode, ANIMATION_LOOP);
+        assert_eq!(settings.animation_mode, AnimationMode::LOOP);
         assert!(emitter.is_finished());
     }
 

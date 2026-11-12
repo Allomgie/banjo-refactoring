@@ -84,8 +84,8 @@ use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
 use super::emitter::{
-    ASSET_TYPE_SPRITE, AssetCatalogue, Emitter, SHAPE_BOX, SHAPE_CYLINDER, SHAPE_SPHERE,
-    SPAWN_BATCH, VELOCITY_BOX, VELOCITY_CONE, VELOCITY_RADIAL, flag, truncate_to_i16,
+    ASSET_TYPE_SPRITE, AnimationMode, AssetCatalogue, Emitter, SpawnMode, SpawnShape, VelocityMode,
+    flag, truncate_to_i16,
 };
 use super::manager::{EmitterId, EmitterManager, ParticleEnvironment};
 
@@ -498,17 +498,17 @@ fn configure(
                 operands,
                 scale,
             );
-            settings.spawn_shape = SHAPE_BOX;
+            settings.spawn_shape = SpawnShape::Box;
         }
         opcode::SPAWN_CYLINDER => {
-            settings.spawn_shape = SHAPE_CYLINDER;
+            settings.spawn_shape = SpawnShape::Cylinder;
             settings.spawn_min.x = scaled(operands[0], scale);
             settings.spawn_min.y = scaled(operands[1], scale);
             settings.spawn_min.z = scaled(operands[2], scale);
             settings.spawn_max.x = scaled(operands[3], scale);
         }
         opcode::SPAWN_CUBE => {
-            settings.spawn_shape = SHAPE_BOX;
+            settings.spawn_shape = SpawnShape::Box;
             let extent = f32::from(operands[0]) * scale;
             let low = truncate_to_i16(-extent);
             vec3::set_short(&mut settings.spawn_min, low, low, low);
@@ -516,19 +516,19 @@ fn configure(
             vec3::set_short(&mut settings.spawn_max, high, high, high);
         }
         opcode::SPAWN_UPPER_BOX => {
-            settings.spawn_shape = SHAPE_BOX;
+            settings.spawn_shape = SpawnShape::Box;
             let extent = scaled(operands[0], scale);
             let negative = extent.wrapping_neg();
             vec3::set_short(&mut settings.spawn_min, negative, 0, negative);
             vec3::set_short(&mut settings.spawn_max, extent, extent, extent);
         }
         opcode::SPAWN_SPHERE => {
-            settings.spawn_shape = SHAPE_SPHERE;
+            settings.spawn_shape = SpawnShape::Sphere;
             settings.spawn_min.x = scaled(operands[0], scale);
             settings.spawn_min.y = scaled(operands[1], scale);
         }
         opcode::START_BATCH => {
-            settings.spawn_mode = SPAWN_BATCH;
+            settings.spawn_mode = SpawnMode::Batch;
             settings.spawn_timer = rng.next_float_in(settings.interval_min, settings.interval_max);
         }
         opcode::SPARE_VECTOR => {
@@ -648,7 +648,7 @@ fn configure(
         }
         opcode::LIFETIME_RANGE => settings.set_lifetime_range(fixed_at(0), fixed_at(1)),
         opcode::VELOCITY_BOX => {
-            settings.velocity_mode = VELOCITY_BOX;
+            settings.velocity_mode = VelocityMode::Box;
             settings.velocity_a.x = scaled(operands[0], factor);
             settings.velocity_a.y = scaled(operands[1], factor);
             settings.velocity_a.z = scaled(operands[2], factor);
@@ -657,7 +657,7 @@ fn configure(
             settings.velocity_b.z = scaled(operands[5], factor);
         }
         opcode::VELOCITY_RADIAL => {
-            settings.velocity_mode = VELOCITY_RADIAL;
+            settings.velocity_mode = VelocityMode::Radial;
             settings.velocity_a.x = scaled(operands[0], factor);
             settings.velocity_a.y = scaled(operands[1], factor);
             let point = context.point.expect("opcode 0x2D needs the point");
@@ -669,7 +669,7 @@ fn configure(
         }
         // Unlike `set_velocity_cone`, the angles are not normalised.
         opcode::VELOCITY_CONE => {
-            settings.velocity_mode = VELOCITY_CONE;
+            settings.velocity_mode = VelocityMode::Cone;
             settings.velocity_a.z = operands[0];
             settings.velocity_a.x = operands[1];
             settings.velocity_b.y = scaled(operands[2], factor);
@@ -689,7 +689,7 @@ fn configure(
             let offset = truncate_to_i16(scale * drawn as f32);
             settings.velocity_b.x = settings.velocity_b.x.wrapping_add(offset);
         }
-        opcode::ANIMATION_MODE => settings.animation_mode = low_byte(operands[0]),
+        opcode::ANIMATION_MODE => settings.animation_mode = AnimationMode(low_byte(operands[0])),
         opcode::RENDER_MODE => settings.render_mode = low_byte(operands[0]),
         opcode::RESET_MOTION => {
             settings.set_color(&Rgba8::new(255, 255, 255, 255));

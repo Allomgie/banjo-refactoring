@@ -81,8 +81,8 @@ use bt_core::math::vec3::{self, ShortVec3, Vec3};
 
 use super::draw::{self, ParticleRenderer};
 use super::emitter::{
-    ANIMATION_HOLD_LAST, ANIMATION_LOOP, ASSET_TYPE_SPRITE, Emitter, EmitterSettings, NO_CEILING,
-    NO_FLOOR, Particle, SPAWN_BATCH, SPAWN_CONTINUOUS, SPAWN_STOPPED, flag, truncate_to_i16,
+    ASSET_TYPE_SPRITE, AnimationMode, Emitter, EmitterSettings, NO_CEILING, NO_FLOOR, Particle,
+    SpawnMode, flag, truncate_to_i16,
 };
 use crate::gfx::display_list::DisplayList;
 
@@ -317,7 +317,7 @@ impl EmitterManager {
                 rng,
             );
             emitter.settings.finished = emitter.settings.free_when_finished
-                && emitter.settings.spawn_mode == SPAWN_STOPPED
+                && emitter.settings.spawn_mode == SpawnMode::Stopped
                 && emitter.live_end == 0;
         }
     }
@@ -443,7 +443,7 @@ pub fn floor_hit(
 fn remove_particle(emitter: &mut Emitter, index: usize) {
     emitter.live_end -= 1;
     emitter.particles[index] = emitter.particles[emitter.live_end];
-    if emitter.settings.spawn_mode == SPAWN_BATCH {
+    if emitter.settings.spawn_mode == SpawnMode::Batch {
         emitter.spawn_limit -= 1;
     }
 }
@@ -569,8 +569,8 @@ fn fade_at(t: f32, settings: &EmitterSettings) -> f32 {
 /// modes do not animate.
 fn advance_frame(particle: &mut Particle, settings: &EmitterSettings, delta: f32) {
     let looping = match settings.animation_mode {
-        ANIMATION_LOOP => true,
-        ANIMATION_HOLD_LAST => false,
+        AnimationMode::LOOP => true,
+        AnimationMode::HOLD_LAST => false,
         _ => return,
     };
     particle.frame = i32::from(particle.frame)
@@ -663,13 +663,13 @@ fn emit(emitter: &mut Emitter, delta: f32, rng: &mut Rng) {
     if settings.duration > 0.0 {
         settings.duration -= delta;
         if settings.duration <= 0.0 {
-            settings.spawn_mode = SPAWN_STOPPED;
+            settings.spawn_mode = SpawnMode::Stopped;
         }
     }
     let batch = match settings.spawn_mode {
-        SPAWN_CONTINUOUS => false,
-        SPAWN_BATCH => true,
-        _ => return,
+        SpawnMode::Continuous => false,
+        SpawnMode::Batch => true,
+        SpawnMode::Stopped => return,
     };
     settings.spawn_timer -= delta;
     if settings.spawn_timer <= 0.0 {
@@ -677,7 +677,7 @@ fn emit(emitter: &mut Emitter, delta: f32, rng: &mut Rng) {
         if emitter.live_end < emitter.spawn_limit {
             spawn_next(emitter, rng);
         } else if batch {
-            emitter.settings.spawn_mode = SPAWN_STOPPED;
+            emitter.settings.spawn_mode = SpawnMode::Stopped;
         }
     }
 }
@@ -700,7 +700,7 @@ fn to_short(position: &[i16; 3]) -> ShortVec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::particles::emitter::{AssetCatalogue, EmitterSettings, SHAPE_BOX};
+    use crate::particles::emitter::{AssetCatalogue, EmitterSettings, SpawnShape};
 
     struct Quiet {
         sounds: Vec<(i16, f32, i32)>,
@@ -742,7 +742,7 @@ mod tests {
 
     fn emitter_with_one_particle(rng: &mut Rng) -> Emitter {
         let mut emitter = Emitter::new(4, None, rng);
-        emitter.settings.spawn_shape = SHAPE_BOX;
+        emitter.settings.spawn_shape = SpawnShape::Box;
         emitter.spawn(1, rng);
         let particle = &mut emitter.particles[0];
         particle.position = [10, 20, 30];
@@ -758,7 +758,7 @@ mod tests {
     fn a_particle_moves_by_its_velocity_times_the_delta() {
         let mut rng = Rng::new();
         let mut emitter = emitter_with_one_particle(&mut rng);
-        emitter.settings.spawn_mode = SPAWN_STOPPED;
+        emitter.settings.spawn_mode = SpawnMode::Stopped;
         let mut cooldown = 0.0;
         update_emitter(
             &mut emitter,
@@ -794,7 +794,7 @@ mod tests {
     fn a_particle_that_is_too_old_is_replaced_by_the_last_one() {
         let mut rng = Rng::new();
         let mut emitter = emitter_with_one_particle(&mut rng);
-        emitter.settings.spawn_mode = SPAWN_STOPPED;
+        emitter.settings.spawn_mode = SpawnMode::Stopped;
         emitter.spawn(1, &mut rng);
         emitter.particles[1].lifetime = i16::MAX;
         emitter.particles[1].position = [1, 2, 3];
@@ -817,7 +817,7 @@ mod tests {
     fn a_bounce_attenuates_the_velocity_and_plays_a_sound_once() {
         let mut rng = Rng::new();
         let mut emitter = emitter_with_one_particle(&mut rng);
-        emitter.settings.spawn_mode = SPAWN_STOPPED;
+        emitter.settings.spawn_mode = SpawnMode::Stopped;
         emitter.settings.bounce_sound = 7;
         emitter.settings.bounce_volume = 100;
         emitter.settings.restitution = 0.5;
@@ -861,7 +861,7 @@ mod tests {
         }
         let mut rng = Rng::new();
         let mut emitter = emitter_with_one_particle(&mut rng);
-        emitter.settings.spawn_mode = SPAWN_STOPPED;
+        emitter.settings.spawn_mode = SpawnMode::Stopped;
         emitter.settings.min_y = 0;
         emitter.settings.last_bounce_callback = Some(callback);
         emitter.particles[0].bounces = 1;
@@ -884,7 +884,7 @@ mod tests {
     fn a_finite_batch_spawns_its_room_and_then_stops() {
         let mut rng = Rng::new();
         let mut emitter = Emitter::new(2, None, &mut rng);
-        emitter.settings.spawn_mode = SPAWN_BATCH;
+        emitter.settings.spawn_mode = SpawnMode::Batch;
         emitter.settings.spawn_timer = 0.0;
         emitter.settings.interval_min = 0.0;
         emitter.settings.interval_max = 0.0;
@@ -900,7 +900,7 @@ mod tests {
             );
         }
         assert_eq!(emitter.live_end, 2);
-        assert_eq!(emitter.settings.spawn_mode, SPAWN_STOPPED);
+        assert_eq!(emitter.settings.spawn_mode, SpawnMode::Stopped);
     }
 
     #[test]
