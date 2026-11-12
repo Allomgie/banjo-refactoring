@@ -106,7 +106,16 @@
 //!   `func_800E1C00` stores the *world* position into its output (the decomp
 //!   calls the output `view_pos`; the offset from the camera that the depth
 //!   function writes there is overwritten by a copy of the position, D
-//!   finding).
+//!   finding). The port's cull therefore has no output: the draws place the
+//!   matrix at the position they were given, and the oracle's adapter
+//!   writes the copy.
+//! * **The flags and the combine mode stay bytes.** The setters store the
+//!   low byte of their argument and the reset writes 255 for the dither, so
+//!   a flag is any byte, read as "not 0" ([`SpriteRenderer::dithers`],
+//!   [`SpriteRenderer::keeps_small`], [`SpriteRenderer::fades`],
+//!   [`SpriteRenderer::adjusts_aspect`]); the combine mode is any byte, of
+//!   which the render state reads a [`SpriteBlend`] (decision D23 of the
+//!   wave-3 rework).
 //! * **K&R calls.** `func_800E3220` calls `func_800E1DF4` without arguments;
 //!   the registers still hold its own (the list and the sprite), which is what
 //!   the port passes (D finding). Several setters are declared `int` or
@@ -129,17 +138,19 @@ use bt_core::math::color::Rgba8;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::matrix::{self, Mat4};
 use bt_core::math::matrix_stack::MatrixStack;
-use bt_core::math::vec3::{self, Vec3};
+use bt_core::math::vec3::Vec3;
 
 use crate::camera::aspect::WidescreenSetting;
 use crate::camera::current::{MatrixPool, MatrixSlot, ViewContext};
-use crate::camera::view::View;
+use crate::camera::view::{DEFAULT_ASPECT, View};
 use crate::gfx::display_list::{
     Address, AlphaCompare, Command, DisplayList, GeometryMode, MatrixOperation, MatrixTarget,
     RenderMode, Segment, StaticData,
 };
 use crate::gfx::frame::restore_face_culling;
 use crate::gfx::modes::{Blend, ColorDither, CoverageMode, DepthMode};
+
+use bt_assets::texture::SpriteHeader;
 
 use super::SpriteAsset;
 
@@ -178,7 +189,9 @@ pub struct DrawTarget<'a, M: SpriteMatrices> {
 
 /// Half the width of the orthographic projection of the 2D draws (the
 /// screen's origin is its top left corner, so a position is moved by this
-/// much in x and flipped around [`SCREEN_ORIGIN_Y`] in y).
+/// much in x and flipped around [`SCREEN_ORIGIN_Y`] in y). It is the half
+/// width that [`ViewContext::load_orthographic`] gives the projection, as an
+/// integer: the original subtracts it from the integer position.
 const SCREEN_ORIGIN_X: i32 = 0x260;
 /// Half the height of the orthographic projection, see [`SCREEN_ORIGIN_X`].
 const SCREEN_ORIGIN_Y: i32 = 0x1C8;
@@ -190,8 +203,14 @@ pub const DEFAULT_DRAW_DISTANCE: i32 = 20000;
 const FADE_DISTANCE: f32 = 500.0;
 /// The draw distance for which small far sprites are not drawn.
 const SMALL_CULL_DISTANCE: i32 = 0x4E20;
-/// The aspect ratio of the screen the sprites are made for.
-const STANDARD_ASPECT: f32 = 1.333_333_4;
+/// The aspect ratio of the screen the sprites are made for: 4 to 3, as a
+/// new view's.
+const STANDARD_ASPECT: f32 = DEFAULT_ASPECT;
+/// The panic message of a batched draw outside a batch.
+const BATCH_OPEN: &str = "a batch is open: the original reads the sprite of its batch";
+/// The panic message of a batched screen draw outside a screen batch.
+const SCREEN_BATCH_OPEN: &str =
+    "a screen batch is open: the original reads the sprite of its batch";
 
 /// The current settings of the sprite renderer (`D_8012D470`).
 #[derive(Debug, Clone)]
@@ -206,21 +225,24 @@ pub struct SpriteRenderer {
     pub prim_color: [i32; 3],
     /// The alpha (+0x1C).
     pub alpha: i16,
-    /// The combine mode (+0x1E): 1 to 5 choose a render mode that writes
-    /// the depth buffer in different ways, 0 the default.
+    /// The combine mode (+0x1E), the byte the render state reads a
+    /// [`SpriteBlend`] in: 1 to 5 choose a render mode that writes the depth
+    /// buffer in different ways, every other byte the default.
     pub combine_mode: u8,
-    /// The colour dither (+0x1F): the render state turns it off while this
-    /// is 0.
+    /// The colour dither (+0x1F), a flag byte ([`SpriteRenderer::dithers`]):
+    /// the render state turns the dither off while this is 0.
     pub dither: u8,
     /// The blend alpha (+0x20): if not 0, an alpha test and a blend colour
     /// of this alpha are set.
     pub blend_alpha: u8,
-    /// Whether small far sprites are drawn too (+0x21).
+    /// Whether small far sprites are drawn too (+0x21), a flag byte
+    /// ([`SpriteRenderer::keeps_small`]).
     pub keep_small: u8,
-    /// Whether a sprite near the draw distance fades out (+0x22).
+    /// Whether a sprite near the draw distance fades out (+0x22), a flag
+    /// byte ([`SpriteRenderer::fades`]).
     pub fade_enabled: u8,
     /// Whether the horizontal scale is corrected for the pane's aspect
-    /// ratio (+0x23).
+    /// ratio (+0x23), a flag byte ([`SpriteRenderer::adjusts_aspect`]).
     pub adjust_aspect: u8,
     /// The distance beyond which sprites are not drawn (+0x24).
     pub draw_distance: i32,
@@ -407,27 +429,49 @@ impl SpriteRenderer {
         self.combine_mode = mode as u8;
     }
 
+    /// Whether the colour dither stays on during a draw: the byte is not 0.
+    pub fn dithers(&self) -> bool {
+        self.dither != 0
+    }
+
+    /// Whether small far sprites are drawn too: the byte is not 0.
+    pub fn keeps_small(&self) -> bool {
+        self.keep_small != 0
+    }
+
+    /// Whether a sprite near the draw distance fades out: the byte is not 0.
+    pub fn fades(&self) -> bool {
+        self.fade_enabled != 0
+    }
+
+    /// Whether the horizontal scale is corrected for the pane's aspect
+    /// ratio: the byte is not 0.
+    pub fn adjusts_aspect(&self) -> bool {
+        self.adjust_aspect != 0
+    }
+
     /// The horizontal scale, corrected for the pane's aspect ratio if the
     /// settings ask for it (`func_800E2DF0`).
     #[doc(alias = "func_800E2DF0")]
     pub fn adjusted_scale_x(&self, environment: &mut impl SpriteEnvironment) -> f32 {
         let mut scale_x = self.scale_x;
-        if self.adjust_aspect != 0 {
+        if self.adjusts_aspect() {
             let pane = environment.current_pane();
             scale_x *= STANDARD_ASPECT / environment.aspect_ratio(pane);
         }
         scale_x
     }
 
-    /// Decides whether a sprite at `position` is drawn, and the output
-    /// position for its matrix (`func_800E1C00`): false if the sprite is
-    /// behind the camera or beyond the draw distance, or small and far (only
-    /// with the default distance of 0x4E20 and unless [`SpriteRenderer::keep_small`]
-    /// is set). Calls the callback if there is one and no batch is open, and
-    /// fades the alpha of a sprite within 500 units of the limit if the
-    /// settings ask for it.
+    /// Decides whether a sprite at `position` is drawn (`func_800E1C00`):
+    /// false if the sprite is behind the camera or beyond the draw distance,
+    /// or small and far (only with the default distance of 0x4E20 and unless
+    /// [`SpriteRenderer::keeps_small`]). Calls the callback if there is one
+    /// and no batch is open, and fades the alpha of a sprite within 500 units
+    /// of the limit if the settings ask for it.
     ///
-    /// `out_position` is set to `position` in every case.
+    /// The original also copies `position` into an output vector, in every
+    /// case; the draws place the sprite at `position` itself (see the module
+    /// doc).
     #[doc(alias = "func_800E1C00")]
     pub fn cull_by_distance(
         &mut self,
@@ -436,16 +480,34 @@ impl SpriteRenderer {
         position: &Vec3,
         scale_x: f32,
         scale_y: f32,
-        out_position: &mut Vec3,
+    ) -> bool {
+        self.cull(
+            view,
+            || sprite.header().icon_size(),
+            position,
+            scale_x,
+            scale_y,
+        )
+    }
+
+    /// The body of [`SpriteRenderer::cull_by_distance`]: `icon_size` reads
+    /// the sprite's icon size, which only the test of small far sprites
+    /// needs.
+    fn cull(
+        &mut self,
+        view: &View,
+        icon_size: impl FnOnce() -> (i32, i32),
+        position: &Vec3,
+        scale_x: f32,
+        scale_y: f32,
     ) -> bool {
         let max_distance = self.draw_distance as f32 * view.scale();
         let (_, distance) = view.depth_of(position);
-        vec3::copy(out_position, position);
         if distance < 0.0 || max_distance < distance {
             return false;
         }
-        if self.keep_small == 0 && self.draw_distance == SMALL_CULL_DISTANCE {
-            let (icon_width, icon_height) = sprite.header().icon_size();
+        if !self.keeps_small() && self.draw_distance == SMALL_CULL_DISTANCE {
+            let (icon_width, icon_height) = icon_size();
             let mut size = icon_width as f32 * scale_x;
             let height = icon_height as f32 * scale_y;
             if size < height {
@@ -460,7 +522,7 @@ impl SpriteRenderer {
         {
             callback(self, self.callback_argument);
         }
-        if self.fade_enabled != 0 {
+        if self.fades() {
             let fade_start = max_distance - FADE_DISTANCE;
             if fade_start < distance {
                 let factor = truncate_to_i32(
@@ -475,57 +537,33 @@ impl SpriteRenderer {
     /// Writes the commands that set the RSP and RDP up for a sprite: the
     /// setup list, the dither (turned off if the settings say so), the
     /// primitive and environment colours, the render mode of the combine mode
-    /// (with the depth buffer for the modes 1 to 4) and, with a blend alpha,
-    /// the alpha test and the blend colour (`func_800E1DF4`). The combine mode 3
-    /// sets the blend alpha to 0x80.
+    /// ([`SpriteBlend`], with the depth buffer for the modes 1 to 4) and, with
+    /// a blend alpha, the alpha test and the blend colour (`func_800E1DF4`).
+    /// The combine mode 3 sets the blend alpha to 0x80.
     #[doc(alias = "func_800E1DF4")]
     pub fn write_render_state(&mut self, list: &mut DisplayList) {
         list.push(Command::CallList(Address::Static(StaticData::SpriteSetup)));
-        if self.dither == 0 {
+        if !self.dithers() {
             list.push(Command::SetColorDither(ColorDither::Disabled));
         }
-        list.push(Command::SetPrimColor {
-            min_level: 0,
-            lod_fraction: 0,
-            color: Rgba8::new(
-                self.prim_color[0] as u8,
-                self.prim_color[1] as u8,
-                self.prim_color[2] as u8,
-                self.alpha as u8,
-            ),
-        });
+        list.push(self.prim_color_command());
         list.push(Command::SetEnvColor(Rgba8::new(
             self.env_color[0] as u8,
             self.env_color[1] as u8,
             self.env_color[2] as u8,
             0xFF,
         )));
-        match self.combine_mode {
-            mode @ 1..=4 => {
-                // `gSPSetGeometryMode(G_ZBUFFER)`: the depth buffer is used.
-                list.push(Command::GeometryMode {
-                    clear: GeometryMode::NONE,
-                    set: GeometryMode::from_bits(1),
-                });
-                list.push(Command::SetRenderMode(match mode {
-                    1 => depth_mode(DepthMode::Translucent, CoverageMode::Full, false),
-                    2 => depth_mode(DepthMode::Opaque, CoverageMode::Full, false),
-                    3 => {
-                        self.blend_alpha = 0x80;
-                        depth_mode(DepthMode::Translucent, CoverageMode::Full, true)
-                    }
-                    _ => depth_mode(DepthMode::Translucent, CoverageMode::Save, true),
-                }));
-            }
-            5 => list.push(Command::SetRenderMode(flat_mode(
-                DepthMode::Opaque,
-                CoverageMode::Save,
-            ))),
-            _ => list.push(Command::SetRenderMode(flat_mode(
-                DepthMode::Opaque,
-                CoverageMode::Full,
-            ))),
+        let blend = SpriteBlend::of(self.combine_mode);
+        if blend.uses_depth() {
+            list.push(Command::GeometryMode {
+                clear: GeometryMode::NONE,
+                set: GeometryMode::Z_BUFFER,
+            });
         }
+        if blend == SpriteBlend::DepthAlphaTest {
+            self.blend_alpha = 0x80;
+        }
+        list.push(Command::SetRenderMode(blend.render_mode()));
         if self.blend_alpha != 0 {
             list.push(Command::SetAlphaCompare(AlphaCompare::Threshold));
             list.push(Command::SetBlendColor(Rgba8::new(
@@ -537,13 +575,45 @@ impl SpriteRenderer {
         }
     }
 
-    /// Whether a draw of `sprite` has to resize it: the settings give a size
+    /// The command that sets the primitive colour of the settings, with
+    /// their alpha.
+    fn prim_color_command(&self) -> Command {
+        Command::SetPrimColor {
+            min_level: 0,
+            lod_fraction: 0,
+            color: Rgba8::new(
+                self.prim_color[0] as u8,
+                self.prim_color[1] as u8,
+                self.prim_color[2] as u8,
+                self.alpha as u8,
+            ),
+        }
+    }
+
+    /// The alpha of a batched draw: if it is not the alpha of the settings,
+    /// the settings take it and the primitive colour is set again.
+    fn update_alpha(&mut self, list: &mut DisplayList, alpha: i32) {
+        if alpha != i32::from(self.alpha) {
+            self.alpha = alpha as i16;
+            list.push(self.prim_color_command());
+        }
+    }
+
+    /// The horizontal and vertical scale of the resize matrix, if a draw of a
+    /// sprite with this header has to resize it: the settings give a size
     /// that differs from the sprite's, or a scale that is not 1.
-    fn needs_resize(&self, sprite_width: i32, sprite_height: i32) -> bool {
-        (sprite_width != i32::from(self.width) && self.width != 0)
+    fn resize_scales(&self, header: &SpriteHeader) -> Option<(f32, f32)> {
+        let (sprite_width, sprite_height) = header.icon_size();
+        let resize = (sprite_width != i32::from(self.width) && self.width != 0)
             || (sprite_height != i32::from(self.height) && self.height != 0)
             || self.scale_x != 1.0
-            || self.scale_y != 1.0
+            || self.scale_y != 1.0;
+        resize.then(|| {
+            (
+                self.scale_x * f32::from(self.width) / sprite_width as f32,
+                self.scale_y * f32::from(self.height) / sprite_height as f32,
+            )
+        })
     }
 
     /// If the draw has to resize the sprite, builds the scale matrix, converts
@@ -556,62 +626,45 @@ impl SpriteRenderer {
         matrices: &mut M,
         sprite: &SpriteAsset,
     ) {
-        let (sprite_width, sprite_height) = sprite.header().icon_size();
-        if self.needs_resize(sprite_width, sprite_height) {
-            matrix::set_scale(
-                &mut self.scale_matrix,
-                self.scale_x * f32::from(self.width) / sprite_width as f32,
-                self.scale_y * f32::from(self.height) / sprite_height as f32,
-                1.0,
-            );
-            let slot = matrices.write_matrix(&self.scale_matrix);
-            list.push(Command::Matrix {
-                matrix: slot.address(),
-                target: MatrixTarget::ModelView,
-                operation: MatrixOperation::Multiply,
-                push: true,
-            });
-        }
+        let scales = self.resize_scales(&sprite.header());
+        push_resize(list, matrices, &mut self.scale_matrix, scales);
     }
 
     /// Points the segments 2 and 1 at the sprite's data and calls the
     /// display list of `frame` (`func_800E2180`).
     #[doc(alias = "func_800E2180")]
     pub fn call_frame(&self, list: &mut DisplayList, sprite: &SpriteAsset, frame: i32) {
-        self.bind_segments(list, sprite);
-        self.call_frame_list(list, sprite, frame);
-    }
-
-    /// Sets the segments 2 and 1 to the sprite's image data and vertex data.
-    fn bind_segments(&self, list: &mut DisplayList, sprite: &SpriteAsset) {
         let header = sprite.header();
-        list.push(Command::SetSegment {
-            segment: Segment::new(2),
-            base: sprite.address(header.segment_2_offset()),
-        });
-        list.push(Command::SetSegment {
-            segment: Segment::new(1),
-            base: sprite.address(header.segment_1_offset()),
-        });
-    }
-
-    /// Calls the display list of a frame: the sprite's list of commands,
-    /// `display_list_index` commands in.
-    fn call_frame_list(&self, list: &mut DisplayList, sprite: &SpriteAsset, frame: i32) {
-        let entry = sprite.frame_entry(frame);
-        let at = sprite
-            .header()
-            .display_list_offset()
-            .wrapping_add(i32::from(entry.display_list_index).wrapping_mul(8));
-        list.push(Command::CallList(sprite.address(at)));
+        bind_segments(list, sprite, &header);
+        call_frame_list(list, sprite, &header, frame);
     }
 
     /// Takes the resize matrix off again, if [`SpriteRenderer::scale_to_size`]
     /// put one on (`func_800E2260`).
     #[doc(alias = "func_800E2260")]
     pub fn unscale(&self, list: &mut DisplayList, sprite: &SpriteAsset) {
-        let (sprite_width, sprite_height) = sprite.header().icon_size();
-        if self.needs_resize(sprite_width, sprite_height) {
+        if self.resize_scales(&sprite.header()).is_some() {
+            list.push(Command::PopMatrix { count: 1 });
+        }
+    }
+
+    /// The resize, the frame and the resize taken off again: what
+    /// [`SpriteRenderer::scale_to_size`], [`SpriteRenderer::call_frame`] and
+    /// [`SpriteRenderer::unscale`] write one after the other, with the header
+    /// read once.
+    fn draw_resized_frame<M: SpriteMatrices>(
+        &mut self,
+        list: &mut DisplayList,
+        matrices: &mut M,
+        sprite: &SpriteAsset,
+        frame: i32,
+    ) {
+        let header = sprite.header();
+        let scales = self.resize_scales(&header);
+        push_resize(list, matrices, &mut self.scale_matrix, scales);
+        bind_segments(list, sprite, &header);
+        call_frame_list(list, sprite, &header, frame);
+        if scales.is_some() {
             list.push(Command::PopMatrix { count: 1 });
         }
     }
@@ -621,9 +674,9 @@ impl SpriteRenderer {
     /// and resets the settings (`func_800E22F0`).
     #[doc(alias = "func_800E22F0")]
     pub fn finish_draw(&mut self, list: &mut DisplayList) {
-        if self.dither == 0 || self.blend_alpha != 0 {
+        if !self.dithers() || self.blend_alpha != 0 {
             list.push(Command::PipeSync);
-            if self.dither == 0 {
+            if !self.dithers() {
                 list.push(Command::SetColorDither(ColorDither::MagicSquare));
             }
             if self.blend_alpha != 0 {
@@ -644,9 +697,7 @@ impl SpriteRenderer {
         frame: i32,
     ) {
         self.write_render_state(target.list);
-        self.scale_to_size(target.list, target.matrices, sprite);
-        self.call_frame(target.list, sprite, frame);
-        self.unscale(target.list, sprite);
+        self.draw_resized_frame(target.list, target.matrices, sprite, frame);
         self.finish_draw(target.list);
     }
 
@@ -670,9 +721,9 @@ impl SpriteRenderer {
             Rotation::Fixed(_) => stack.reset_to_identity(),
         }
         stack.set_translation(
-            placement.world_position.x,
-            placement.world_position.y,
-            placement.world_position.z,
+            placement.position.x,
+            placement.position.y,
+            placement.position.z,
         );
         if let Rotation::Fixed(Some(rotation)) = placement.rotation {
             stack.rotate_yaw_pitch_roll(rotation.x, rotation.y, rotation.z);
@@ -684,6 +735,20 @@ impl SpriteRenderer {
                 scale.z,
             );
         }
+    }
+
+    /// Builds the matrix of a billboard, writes it into the pool and loads it
+    /// onto the model-view stack.
+    fn push_world_matrix<M: SpriteMatrices>(
+        &self,
+        target: &mut DrawTarget<'_, M>,
+        view: &View,
+        placement: &Placement,
+        scale: &Scale,
+    ) {
+        self.build_matrix(target.stack, view, placement, scale);
+        let slot = target.matrices.write_stack_top(target.stack);
+        target.list.push(load_model_view(slot));
     }
 
     /// Draws a billboard that faces the camera at `position` outside a batch
@@ -755,35 +820,18 @@ impl SpriteRenderer {
         scale: Option<&Vec3>,
     ) {
         let scale = Scale::of(scale);
-        let mut world_position = Vec3::default();
-        if !self.cull_by_distance(
-            view,
-            sprite,
-            position,
-            scale.x,
-            scale.y,
-            &mut world_position,
-        ) {
+        if !self.cull_by_distance(view, sprite, position, scale.x, scale.y) {
             self.reset();
             return;
         }
         self.write_render_state(target.list);
         let placement = Placement {
-            world_position,
+            position: *position,
             rotation,
             flip,
         };
-        self.build_matrix(target.stack, view, &placement, &scale);
-        let slot = target.matrices.write_stack_top(target.stack);
-        target.list.push(Command::Matrix {
-            matrix: slot.address(),
-            target: MatrixTarget::ModelView,
-            operation: MatrixOperation::Load,
-            push: true,
-        });
-        self.scale_to_size(target.list, target.matrices, sprite);
-        self.call_frame(target.list, sprite, frame);
-        self.unscale(target.list, sprite);
+        self.push_world_matrix(target, view, &placement, &scale);
+        self.draw_resized_frame(target.list, target.matrices, sprite, frame);
         target.list.push(Command::PopMatrix { count: 1 });
         self.finish_draw(target.list);
     }
@@ -793,7 +841,7 @@ impl SpriteRenderer {
     #[doc(alias = "func_800E2594")]
     pub fn begin_batch(&mut self, list: &mut DisplayList, sprite: &SpriteAsset) {
         self.write_render_state(list);
-        self.bind_segments(list, sprite);
+        bind_segments(list, sprite, &sprite.header());
         self.batch_sprite = Some(sprite.clone());
     }
 
@@ -811,26 +859,15 @@ impl SpriteRenderer {
         frame: i32,
         alpha: i32,
     ) {
-        if alpha != i32::from(self.alpha) {
-            self.alpha = alpha as i16;
-            list.push(Command::SetPrimColor {
-                min_level: 0,
-                lod_fraction: 0,
-                color: Rgba8::new(
-                    self.prim_color[0] as u8,
-                    self.prim_color[1] as u8,
-                    self.prim_color[2] as u8,
-                    self.alpha as u8,
-                ),
-            });
+        self.update_alpha(list, alpha);
+        let sprite = self.batch_sprite.as_ref().expect(BATCH_OPEN);
+        let header = sprite.header();
+        let scales = self.resize_scales(&header);
+        push_resize(list, matrices, &mut self.scale_matrix, scales);
+        call_frame_list(list, sprite, &header, frame);
+        if scales.is_some() {
+            list.push(Command::PopMatrix { count: 1 });
         }
-        let sprite = self
-            .batch_sprite
-            .clone()
-            .expect("a batch is open: the original reads the sprite of its batch");
-        self.scale_to_size(list, matrices, &sprite);
-        self.call_frame_list(list, &sprite, frame);
-        self.unscale(list, &sprite);
     }
 
     /// Draws a billboard of the batch's sprite (`func_800E2720`); false if it
@@ -907,34 +944,16 @@ impl SpriteRenderer {
         alpha: i32,
     ) -> bool {
         let scale = Scale::of(scale);
-        let sprite = self
-            .batch_sprite
-            .clone()
-            .expect("a batch is open: the original reads the sprite of its batch");
-        let mut world_position = Vec3::default();
-        if !self.cull_by_distance(
-            view,
-            &sprite,
-            position,
-            scale.x,
-            scale.y,
-            &mut world_position,
-        ) {
+        let header = self.batch_sprite.as_ref().expect(BATCH_OPEN).header();
+        if !self.cull(view, || header.icon_size(), position, scale.x, scale.y) {
             return false;
         }
         let placement = Placement {
-            world_position,
+            position: *position,
             rotation,
             flip,
         };
-        self.build_matrix(target.stack, view, &placement, &scale);
-        let slot = target.matrices.write_stack_top(target.stack);
-        target.list.push(Command::Matrix {
-            matrix: slot.address(),
-            target: MatrixTarget::ModelView,
-            operation: MatrixOperation::Load,
-            push: true,
-        });
+        self.push_world_matrix(target, view, &placement, &scale);
         self.draw_batched_frame(target.list, target.matrices, frame, alpha);
         target.list.push(Command::PopMatrix { count: 1 });
         true
@@ -942,18 +961,72 @@ impl SpriteRenderer {
 
     /// Closes the batch in the world: the end of a draw, and no sprite
     /// remembered (`func_800E2A14`).
-    ///
     #[doc(alias = "func_800E2A14")]
     pub fn end_batch(&mut self, list: &mut DisplayList) {
         self.finish_draw(list);
         self.batch_sprite = None;
     }
 
+    /// The size to draw a sprite on the screen at: the override of the
+    /// settings, else four times the sprite's size in quarters.
+    fn draw_size(&self, header: &SpriteHeader) -> (i32, i32) {
+        let (quarter_width, quarter_height) = header.size_in_quarters();
+        (
+            size_or(self.width, quarter_width),
+            size_or(self.height, quarter_height),
+        )
+    }
+
+    /// How a sprite on the screen with this header is sized, with `scale_x`
+    /// as the horizontal scale.
+    fn screen_fit(&self, header: &SpriteHeader, scale_x: f32) -> ScreenFit {
+        let quarters = header.size_in_quarters();
+        let size = self.draw_size(header);
+        ScreenFit {
+            icon: header.icon_size(),
+            quarters,
+            size,
+            scale_x,
+            scaled: (
+                scale_x * size.0 as f32 / quarters.0 as f32,
+                self.scale_y * size.1 as f32 / quarters.1 as f32,
+            ),
+        }
+    }
+
+    /// The matrix of a sprite on the screen: at `translation`, turned by the
+    /// roll and, if the size or a scale asks for it, scaled from the icon to
+    /// the size to draw at; written into the pool and loaded onto the
+    /// model-view stack.
+    fn push_screen_matrix<M: SpriteMatrices>(
+        &self,
+        target: &mut DrawTarget<'_, M>,
+        fit: &ScreenFit,
+        translation: &Vec3,
+    ) {
+        let stack = &mut *target.stack;
+        stack.reset_to_identity();
+        stack.set_translation(translation.x, translation.y, translation.z);
+        if self.roll != 0.0 {
+            stack.rotate_roll(self.roll);
+        }
+        if fit.size != fit.icon || fit.scale_x != 1.0 || self.scale_y != 1.0 {
+            stack.scale_xyz(
+                fit.scaled.0 * fit.quarters.0 as f32 / fit.icon.0 as f32,
+                fit.scaled.1 * fit.quarters.1 as f32 / fit.icon.1 as f32,
+                1.0,
+            );
+        }
+        let slot = target.matrices.write_stack_top(stack);
+        target.list.push(load_model_view(slot));
+    }
+
     /// Draws a sprite on the screen at `position` in pixels (`func_800E2E48`):
     /// the orthographic projection, the render state, the matrix at the
     /// position with the roll and the resize, the frame, the end of the draw,
     /// and the view's projection again. The position is the top left corner of
-    /// the frame.
+    /// the frame (the original's is a vector of three, whose third element it
+    /// does not read).
     ///
     /// # Panics
     ///
@@ -968,59 +1041,23 @@ impl SpriteRenderer {
         environment: &mut impl SpriteEnvironment,
         sprite: &SpriteAsset,
         frame: i32,
-        position: &[i32; 3],
+        position: &[i32; 2],
     ) {
         projection.load_orthographic(target.list, target.matrices, false, widescreen);
         self.write_render_state(target.list);
         let header = sprite.header();
-        let (icon_width, icon_height) = header.icon_size();
-        let (quarter_width, quarter_height) = header.size_in_quarters();
-        let width = self.size_or(i32::from(self.width), quarter_width);
-        let height = self.size_or(i32::from(self.height), quarter_height);
-        let scale_x = self.adjusted_scale_x(environment);
-        let scaled_width = scale_x * width as f32 / quarter_width as f32;
-        let scaled_height = self.scale_y * height as f32 / quarter_height as f32;
-        let mut screen_position = Vec3::default();
-        vec3::set(
-            &mut screen_position,
-            position[0].wrapping_sub(SCREEN_ORIGIN_X) as f32,
-            SCREEN_ORIGIN_Y.wrapping_sub(position[1]) as f32,
-            self.depth,
-        );
-        let stack = &mut *target.stack;
-        stack.reset_to_identity();
-        stack.set_translation(screen_position.x, screen_position.y, screen_position.z);
-        if self.roll != 0.0 {
-            stack.rotate_roll(self.roll);
-        }
-        if width != icon_width || height != icon_height || scale_x != 1.0 || self.scale_y != 1.0 {
-            stack.scale_xyz(
-                scaled_width * quarter_width as f32 / icon_width as f32,
-                scaled_height * quarter_height as f32 / icon_height as f32,
-                1.0,
-            );
-        }
-        let slot = target.matrices.write_stack_top(stack);
-        target.list.push(Command::Matrix {
-            matrix: slot.address(),
-            target: MatrixTarget::ModelView,
-            operation: MatrixOperation::Load,
-            push: true,
-        });
-        self.call_frame(target.list, sprite, frame);
+        let fit = self.screen_fit(&header, self.adjusted_scale_x(environment));
+        let translation = Vec3 {
+            x: position[0].wrapping_sub(SCREEN_ORIGIN_X) as f32,
+            y: SCREEN_ORIGIN_Y.wrapping_sub(position[1]) as f32,
+            z: self.depth,
+        };
+        self.push_screen_matrix(target, &fit, &translation);
+        bind_segments(target.list, sprite, &header);
+        call_frame_list(target.list, sprite, &header, frame);
         target.list.push(Command::PopMatrix { count: 1 });
         self.finish_draw(target.list);
         projection.reload_projection(target.list);
-    }
-
-    /// The size to draw at: the override if there is one, else four times the
-    /// sprite's size in quarters.
-    fn size_or(&self, override_size: i32, quarters: i32) -> i32 {
-        if override_size != 0 {
-            override_size
-        } else {
-            quarters.wrapping_mul(4)
-        }
     }
 
     /// Draws a sprite on the screen with `position` as the middle of the
@@ -1039,15 +1076,14 @@ impl SpriteRenderer {
         position: &[i32; 2],
     ) {
         let entry = sprite.frame_entry(frame);
-        let mut top_left = [position[0], position[1], 0];
+        let mut top_left = *position;
         if entry.offset_x == 0 && entry.offset_y == 0 {
             let scale_x = self.adjusted_scale_x(environment);
-            let (quarter_width, quarter_height) = sprite.header().size_in_quarters();
-            let width = self.size_or(i32::from(self.width), quarter_width);
-            let height = self.size_or(i32::from(self.height), quarter_height);
-            top_left[0] = truncate_to_i32(position[0] as f32 - scale_x * width as f32 / 2.0_f32);
-            top_left[1] =
-                truncate_to_i32(position[1] as f32 - self.scale_y * height as f32 / 2.0_f32);
+            let (width, height) = self.draw_size(&sprite.header());
+            top_left = [
+                truncate_to_i32(position[0] as f32 - scale_x * width as f32 / 2.0_f32),
+                truncate_to_i32(position[1] as f32 - self.scale_y * height as f32 / 2.0_f32),
+            ];
         }
         self.draw_screen_sprite(
             target,
@@ -1072,7 +1108,7 @@ impl SpriteRenderer {
         sprite: &SpriteAsset,
     ) {
         self.write_render_state(list);
-        self.bind_segments(list, sprite);
+        bind_segments(list, sprite, &sprite.header());
         self.screen_batch_sprite = Some(sprite.clone());
         projection.load_orthographic(list, matrices, false, widescreen);
     }
@@ -1093,65 +1129,24 @@ impl SpriteRenderer {
         position: &[i32; 2],
         alpha: i32,
     ) {
-        let sprite = self
+        let entry = self
             .screen_batch_sprite
-            .clone()
-            .expect("a screen batch is open: the original reads the sprite of its batch");
-        let entry = sprite.frame_entry(frame);
-        if alpha != i32::from(self.alpha) {
-            self.alpha = alpha as i16;
-            target.list.push(Command::SetPrimColor {
-                min_level: 0,
-                lod_fraction: 0,
-                color: Rgba8::new(
-                    self.prim_color[0] as u8,
-                    self.prim_color[1] as u8,
-                    self.prim_color[2] as u8,
-                    self.alpha as u8,
-                ),
-            });
-        }
+            .as_ref()
+            .expect(SCREEN_BATCH_OPEN)
+            .frame_entry(frame);
+        self.update_alpha(target.list, alpha);
+        let sprite = self.screen_batch_sprite.as_ref().expect(SCREEN_BATCH_OPEN);
         let header = sprite.header();
-        let (icon_width, icon_height) = header.icon_size();
-        let (quarter_width, quarter_height) = header.size_in_quarters();
-        let width = self.size_or(i32::from(self.width), quarter_width);
-        let height = self.size_or(i32::from(self.height), quarter_height);
-        let scaled_width = self.scale_x * width as f32 / quarter_width as f32;
-        let scaled_height = self.scale_y * height as f32 / quarter_height as f32;
-        let mut screen_position = Vec3::default();
-        vec3::set(
-            &mut screen_position,
-            f32::from(entry.offset_x) * scaled_width
+        let fit = self.screen_fit(&header, self.scale_x);
+        let translation = Vec3 {
+            x: f32::from(entry.offset_x) * fit.scaled.0
                 + position[0].wrapping_sub(SCREEN_ORIGIN_X) as f32,
-            SCREEN_ORIGIN_Y.wrapping_sub(position[1]) as f32
-                - f32::from(entry.offset_y) * scaled_height,
-            SCREEN_BATCH_DEPTH,
-        );
-        let stack = &mut *target.stack;
-        stack.reset_to_identity();
-        stack.set_translation(screen_position.x, screen_position.y, screen_position.z);
-        if self.roll != 0.0 {
-            stack.rotate_roll(self.roll);
-        }
-        if width != icon_width
-            || height != icon_height
-            || self.scale_x != 1.0
-            || self.scale_y != 1.0
-        {
-            stack.scale_xyz(
-                scaled_width * quarter_width as f32 / icon_width as f32,
-                scaled_height * quarter_height as f32 / icon_height as f32,
-                1.0,
-            );
-        }
-        let slot = target.matrices.write_stack_top(stack);
-        target.list.push(Command::Matrix {
-            matrix: slot.address(),
-            target: MatrixTarget::ModelView,
-            operation: MatrixOperation::Load,
-            push: true,
-        });
-        self.call_frame_list(target.list, &sprite, frame);
+            y: SCREEN_ORIGIN_Y.wrapping_sub(position[1]) as f32
+                - f32::from(entry.offset_y) * fit.scaled.1,
+            z: SCREEN_BATCH_DEPTH,
+        };
+        self.push_screen_matrix(target, &fit, &translation);
+        call_frame_list(target.list, sprite, &header, frame);
         target.list.push(Command::PopMatrix { count: 1 });
     }
 
@@ -1169,13 +1164,8 @@ impl SpriteRenderer {
         position: &[i32; 2],
         alpha: i32,
     ) {
-        let sprite = self
-            .screen_batch_sprite
-            .clone()
-            .expect("a screen batch is open: the original reads the sprite of its batch");
-        let (quarter_width, quarter_height) = sprite.header().size_in_quarters();
-        let width = self.size_or(i32::from(self.width), quarter_width);
-        let height = self.size_or(i32::from(self.height), quarter_height);
+        let sprite = self.screen_batch_sprite.as_ref().expect(SCREEN_BATCH_OPEN);
+        let (width, height) = self.draw_size(&sprite.header());
         let top_left = [
             position[0].wrapping_sub(width / 2),
             position[1].wrapping_sub(height / 2),
@@ -1212,7 +1202,7 @@ enum Rotation {
 struct Placement {
     /// The position of the sprite's matrix (the world position, see the
     /// module doc).
-    world_position: Vec3,
+    position: Vec3,
     /// The rotation.
     rotation: Rotation,
     /// Whether the sprite is mirrored.
@@ -1245,6 +1235,146 @@ impl Scale {
                 given: false,
             },
         }
+    }
+}
+
+/// The render mode a combine mode chooses (`func_800E1DF4`): the settings
+/// keep the byte, this is what the render state reads in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpriteBlend {
+    /// Mode 1: with the depth buffer, translucent, the depth not updated.
+    DepthTranslucent,
+    /// Mode 2: with the depth buffer, opaque, the depth not updated.
+    DepthOpaque,
+    /// Mode 3: with the depth buffer and its update, translucent; the blend
+    /// alpha becomes 0x80, which turns the alpha test on.
+    DepthAlphaTest,
+    /// Mode 4: with the depth buffer and its update, translucent, the
+    /// coverage saved.
+    DepthSaveCoverage,
+    /// Mode 5: without the depth buffer, the coverage saved.
+    FlatSaveCoverage,
+    /// Every other mode (0 and above 5): without the depth buffer.
+    Flat,
+}
+
+impl SpriteBlend {
+    /// What the combine mode `mode` chooses.
+    pub fn of(mode: u8) -> SpriteBlend {
+        match mode {
+            1 => SpriteBlend::DepthTranslucent,
+            2 => SpriteBlend::DepthOpaque,
+            3 => SpriteBlend::DepthAlphaTest,
+            4 => SpriteBlend::DepthSaveCoverage,
+            5 => SpriteBlend::FlatSaveCoverage,
+            _ => SpriteBlend::Flat,
+        }
+    }
+
+    /// Whether the sprite is drawn with the depth buffer (`G_ZBUFFER`).
+    pub fn uses_depth(self) -> bool {
+        !matches!(self, SpriteBlend::FlatSaveCoverage | SpriteBlend::Flat)
+    }
+
+    /// The render mode.
+    pub fn render_mode(self) -> RenderMode {
+        match self {
+            SpriteBlend::DepthTranslucent => {
+                depth_mode(DepthMode::Translucent, CoverageMode::Full, false)
+            }
+            SpriteBlend::DepthOpaque => depth_mode(DepthMode::Opaque, CoverageMode::Full, false),
+            SpriteBlend::DepthAlphaTest => {
+                depth_mode(DepthMode::Translucent, CoverageMode::Full, true)
+            }
+            SpriteBlend::DepthSaveCoverage => {
+                depth_mode(DepthMode::Translucent, CoverageMode::Save, true)
+            }
+            SpriteBlend::FlatSaveCoverage => flat_mode(DepthMode::Opaque, CoverageMode::Save),
+            SpriteBlend::Flat => flat_mode(DepthMode::Opaque, CoverageMode::Full),
+        }
+    }
+}
+
+/// How a sprite on the screen is sized.
+struct ScreenFit {
+    /// The sprite's icon size, width and height.
+    icon: (i32, i32),
+    /// The sprite's size in quarters.
+    quarters: (i32, i32),
+    /// The size to draw at ([`SpriteRenderer::draw_size`]).
+    size: (i32, i32),
+    /// The horizontal scale: the settings', corrected for the aspect ratio
+    /// or not.
+    scale_x: f32,
+    /// The scales times the size to draw at, in quarters of the sprite.
+    scaled: (f32, f32),
+}
+
+/// The override `override_size` if it is not 0, else four times the size in
+/// quarters.
+fn size_or(override_size: i16, quarters: i32) -> i32 {
+    if override_size != 0 {
+        i32::from(override_size)
+    } else {
+        quarters.wrapping_mul(4)
+    }
+}
+
+/// Points the segments 2 and 1 at the sprite's image data and vertex data.
+fn bind_segments(list: &mut DisplayList, sprite: &SpriteAsset, header: &SpriteHeader) {
+    list.push(Command::SetSegment {
+        segment: Segment::new(2),
+        base: sprite.address(header.segment_2_offset()),
+    });
+    list.push(Command::SetSegment {
+        segment: Segment::new(1),
+        base: sprite.address(header.segment_1_offset()),
+    });
+}
+
+/// Calls the display list of a frame: the sprite's list of commands,
+/// `display_list_index` commands in.
+fn call_frame_list(
+    list: &mut DisplayList,
+    sprite: &SpriteAsset,
+    header: &SpriteHeader,
+    frame: i32,
+) {
+    let entry = sprite.frame_entry(frame);
+    let at = header
+        .display_list_offset()
+        .wrapping_add(i32::from(entry.display_list_index).wrapping_mul(8));
+    list.push(Command::CallList(sprite.address(at)));
+}
+
+/// With the `scales` of a resize, builds the scale matrix in `scale_matrix`,
+/// converts it into the pool and multiplies it onto the model-view stack.
+fn push_resize<M: SpriteMatrices>(
+    list: &mut DisplayList,
+    matrices: &mut M,
+    scale_matrix: &mut Mat4,
+    scales: Option<(f32, f32)>,
+) {
+    if let Some((scale_x, scale_y)) = scales {
+        matrix::set_scale(scale_matrix, scale_x, scale_y, 1.0);
+        let slot = matrices.write_matrix(scale_matrix);
+        list.push(Command::Matrix {
+            matrix: slot.address(),
+            target: MatrixTarget::ModelView,
+            operation: MatrixOperation::Multiply,
+            push: true,
+        });
+    }
+}
+
+/// The command that loads the matrix of `slot` onto the model-view stack,
+/// pushing the one below.
+fn load_model_view(slot: MatrixSlot) -> Command {
+    Command::Matrix {
+        matrix: slot.address(),
+        target: MatrixTarget::ModelView,
+        operation: MatrixOperation::Load,
+        push: true,
     }
 }
 
@@ -1338,6 +1468,24 @@ mod tests {
                 Command::SetBlendColor(Rgba8::new(0, 0, 0, 0x80))
             ]
         );
+    }
+
+    #[test]
+    fn combine_modes_beyond_five_draw_without_the_depth_buffer() {
+        for mode in [0, 6, 255] {
+            assert_eq!(SpriteBlend::of(mode), SpriteBlend::Flat);
+        }
+        assert!(SpriteBlend::of(4).uses_depth());
+        assert!(!SpriteBlend::of(5).uses_depth());
+        let mut renderer = SpriteRenderer::zeroed();
+        renderer.reset();
+        renderer.combine_mode = 1;
+        let mut list = DisplayList::new();
+        renderer.write_render_state(&mut list);
+        assert!(list.commands().contains(&Command::GeometryMode {
+            clear: GeometryMode::NONE,
+            set: GeometryMode::Z_BUFFER,
+        }));
     }
 
     #[test]

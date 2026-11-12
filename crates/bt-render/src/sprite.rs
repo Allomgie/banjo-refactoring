@@ -57,7 +57,7 @@ pub mod renderer;
 pub mod text_codes;
 
 use bt_assets::cache::AssetData;
-use bt_assets::texture::{SpriteHeader, frame_entry_offset};
+use bt_assets::texture::{FRAME_ENTRY_SIZE, SpriteHeader, frame_entry_offset};
 
 use crate::gfx::display_list::{Address, AssetId};
 
@@ -87,8 +87,8 @@ pub struct SpriteAsset {
     pub data: AssetData,
 }
 
-/// A frame's entry in the sprite's frame directory (12 bytes at
-/// [`frame_entry_offset`]).
+/// A frame's entry in the sprite's frame directory ([`FRAME_ENTRY_SIZE`]
+/// bytes at [`frame_entry_offset`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FrameEntry {
     /// The frame's horizontal offset (+0), added to the sprite's position
@@ -105,6 +105,9 @@ pub struct FrameEntry {
     pub image_offset: i32,
 }
 
+/// [`FRAME_ENTRY_SIZE`] as a length.
+const FRAME_ENTRY_LEN: usize = FRAME_ENTRY_SIZE as usize;
+
 impl SpriteAsset {
     /// A loaded sprite.
     pub fn new(id: AssetId, data: AssetData) -> SpriteAsset {
@@ -112,6 +115,11 @@ impl SpriteAsset {
     }
 
     /// The header of the sprite (the accessors of `core2/1E88E90.c`).
+    ///
+    /// It is read from the bytes on each call, as the original reads the
+    /// asset's memory: the block is shared with the cache and stays
+    /// writable, and a batch keeps its sprite over several draws, so a copy
+    /// made at construction could go stale. The draws read it once each.
     ///
     /// # Panics
     ///
@@ -121,8 +129,8 @@ impl SpriteAsset {
     }
 
     /// The entry of `frame` in the frame directory
-    /// ([`frame_entry_offset`]; the original reads the 12 bytes at that
-    /// address).
+    /// ([`frame_entry_offset`]; the original reads the [`FRAME_ENTRY_SIZE`]
+    /// bytes at that address).
     ///
     /// # Panics
     ///
@@ -131,7 +139,7 @@ impl SpriteAsset {
         let bytes = self.data.bytes();
         let at = usize::try_from(frame_entry_offset(frame))
             .ok()
-            .filter(|at| at + 12 <= bytes.len())
+            .filter(|at| at + FRAME_ENTRY_LEN <= bytes.len())
             .expect("the frame entry is inside the sprite asset");
         let half = |offset: usize| i16::from_be_bytes([bytes[at + offset], bytes[at + offset + 1]]);
         FrameEntry {

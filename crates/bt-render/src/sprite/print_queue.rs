@@ -769,11 +769,7 @@ impl PrintState {
             y += draw.rng.next_float_in(-1.0, 1.0) * scale;
         }
         y -= quarter_height as f32 * 0.5_f32 * scale;
-        let position = [
-            truncate_to_i32(x * 4.0_f32),
-            truncate_to_i32(y * 4.0_f32),
-            0,
-        ];
+        let position = [truncate_to_i32(x * 4.0_f32), truncate_to_i32(y * 4.0_f32)];
         let renderer = &mut *draw.renderer;
         renderer.set_alpha(i32::from(self.alpha));
         renderer.set_primitive_color(
