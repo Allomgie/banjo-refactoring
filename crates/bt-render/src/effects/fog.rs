@@ -64,7 +64,6 @@
 
 use bt_core::math::color::Rgba8;
 use bt_core::math::float::truncate_to_i32;
-use bt_core::math::scalar::clamp_i32;
 
 use crate::gfx::display_list::{Command, DisplayList};
 
@@ -156,15 +155,15 @@ pub trait FogEnvironment {
     fn pane_player(&mut self, pane: i32) -> i32;
 
     /// Whether `player` is a player in use (0 to 7). The original's
-    /// `func_800F6BE4`.
-    fn player_in_use(&mut self, player: i32) -> i32;
+    /// `func_800F6BE4`; the fog tests its answer against 0.
+    fn player_in_use(&mut self, player: i32) -> bool;
 
     /// The camera handle of `player`. The original's `func_800A93E4`.
     fn player_camera(&mut self, player: i32) -> i32;
 
-    /// The camera's underwater flag, 0 when it has no underwater effect.
-    /// The original's `func_8010FFD8`.
-    fn camera_underwater_flag(&mut self, camera: i32) -> i32;
+    /// Whether the camera has its underwater effect. The original's
+    /// `func_8010FFD8`; the fog tests its answer against 0.
+    fn camera_underwater(&mut self, camera: i32) -> bool;
 
     /// The camera's near and far clip distances. The original's
     /// `func_800E3CB8` (`View::clip_range` of `bt_render::camera::view`).
@@ -257,40 +256,42 @@ impl FogState {
         }
         let pane = env.current_pane();
         let player = env.pane_player(pane);
-        let mut slot = if env.player_in_use(player) != 0 {
+        // Without a player the submerged range applies.
+        let underwater = if env.player_in_use(player) {
             let camera = env.player_camera(player);
-            env.camera_underwater_flag(camera)
+            env.camera_underwater(camera)
         } else {
-            1
+            true
         };
-        if self.ranges[1].enabled && slot != 0 {
-            slot = 1;
-        } else if self.ranges[0].enabled && slot == 0 {
-            slot = 0;
+        let slot = if underwater {
+            FogRangeSlot::Submerged
         } else {
+            FogRangeSlot::Surface
+        };
+        if !self.ranges[slot.index()].enabled {
             return;
         }
-        let (near_z, mut far_z) = env.clip_range();
+        let (near_z, far_z) = env.clip_range();
         let depth_range = far_z - near_z;
         if far_z == near_z {
             return;
         }
-        let range = self.ranges[slot as usize];
+        let range = self.ranges[slot.index()];
         self.color = range.color;
-        let mut fog_offset = 0;
-        let fog_multiplier;
-        if far_z < range.near {
-            fog_multiplier = 0;
+        let (multiplier, offset) = if far_z < range.near {
+            (0, 0)
         } else {
-            far_z = (2.0 * far_z) / depth_range;
-            let fog_at_near = (1.0 - near_z / range.near) * far_z - 1.0;
-            let fog_at_far = (1.0 - near_z / range.far) * far_z - 1.0;
-            far_z = 1.0 / (fog_at_far - fog_at_near);
-            fog_multiplier = truncate_to_i32(256.0 * far_z);
-            fog_offset = truncate_to_i32(-256.0 * fog_at_near * far_z);
-        }
-        let multiplier = clamp_i32(fog_multiplier, -FOG_FACTOR_LIMIT, FOG_FACTOR_LIMIT);
-        let offset = clamp_i32(fog_offset, -FOG_FACTOR_LIMIT, FOG_FACTOR_LIMIT);
+            let scale = (2.0 * far_z) / depth_range;
+            let fog_at_near = (1.0 - near_z / range.near) * scale - 1.0;
+            let fog_at_far = (1.0 - near_z / range.far) * scale - 1.0;
+            let inverse = 1.0 / (fog_at_far - fog_at_near);
+            (
+                truncate_to_i32(256.0 * inverse),
+                truncate_to_i32(-256.0 * fog_at_near * inverse),
+            )
+        };
+        let multiplier = multiplier.clamp(-FOG_FACTOR_LIMIT, FOG_FACTOR_LIMIT);
+        let offset = offset.clamp(-FOG_FACTOR_LIMIT, FOG_FACTOR_LIMIT);
         list.push(Command::SetFogFactor {
             multiplier: multiplier as i16,
             offset: offset as i16,
@@ -328,7 +329,7 @@ mod tests {
     struct Env {
         map: i32,
         player: bool,
-        underwater: i32,
+        underwater: bool,
         clip: (f32, f32),
     }
 
@@ -342,13 +343,13 @@ mod tests {
         fn pane_player(&mut self, pane: i32) -> i32 {
             pane
         }
-        fn player_in_use(&mut self, _player: i32) -> i32 {
-            i32::from(self.player)
+        fn player_in_use(&mut self, _player: i32) -> bool {
+            self.player
         }
         fn player_camera(&mut self, player: i32) -> i32 {
             player
         }
-        fn camera_underwater_flag(&mut self, _camera: i32) -> i32 {
+        fn camera_underwater(&mut self, _camera: i32) -> bool {
             self.underwater
         }
         fn clip_range(&mut self) -> (f32, f32) {
@@ -370,7 +371,7 @@ mod tests {
         Env {
             map: 3,
             player: true,
-            underwater: 0,
+            underwater: false,
             clip: (10.0, 1000.0),
         }
     }
@@ -424,7 +425,7 @@ mod tests {
         state.load_map(&mut env(), &[entry(3, 1), entry(-1, 0)]);
         let mut list = DisplayList::new();
         let mut env = env();
-        env.underwater = 1;
+        env.underwater = true;
         state.emit_fog_factor(&mut list, &mut env);
         assert!(list.is_empty());
     }

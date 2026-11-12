@@ -89,10 +89,10 @@ use crate::gfx::combine::{
     AlphaCombine, AlphaFactor, AlphaTerm, ColorA, ColorB, ColorC, ColorCombine, ColorD,
     CombineCycle, CombineMode,
 };
-use crate::gfx::display_list::ImageHandle;
 use crate::gfx::display_list::{
-    Address, AssetId, Command, CycleType, FrameBuffer, GeometryMode, ImageFormat, MatrixOperation,
-    MatrixTarget, PixelSize, RenderMode, TexelCoord, TextureLod, TextureLut, TileIndex, TileWrap,
+    Address, AssetId, Command, CycleType, DisplayList, FrameBuffer, GeometryMode, ImageFormat,
+    ImageHandle, MatrixOperation, MatrixTarget, PixelSize, RenderMode, TexelCoord, TextureLod,
+    TextureLut, TileIndex, TileWrap,
 };
 use crate::gfx::matrix::top_as_fixed_point;
 use crate::gfx::modes::{Blend, DepthMode};
@@ -100,10 +100,10 @@ use crate::sprite::frame_texture::load_frame_texture;
 use crate::sprite::{SpriteAsset, SpriteAssets};
 
 /// The asset of the picture of the bubble (the second texture).
-const BUBBLE_PICTURE: i32 = 0x9CB;
+const BUBBLE_PICTURE: u16 = 0x9CB;
 /// The asset whose frame sets the tile up for the copy of the framebuffer
 /// (the first texture).
-const BUBBLE_COPY_SETUP: i32 = 0x9CC;
+const BUBBLE_COPY_SETUP: u16 = 0x9CC;
 
 /// The width of the colour image in pixels (a literal of the C).
 const IMAGE_WIDTH: i32 = 304;
@@ -163,11 +163,11 @@ pub struct Bubble {
 }
 
 /// The sprite of the asset cache with the id the commands name it by.
-fn sprite(assets: &mut impl SpriteAssets, id: i32) -> SpriteAsset {
+fn sprite(assets: &mut impl SpriteAssets, id: u16) -> SpriteAsset {
     let data: AssetData = assets
-        .asset(id)
+        .asset(i32::from(id))
         .expect("the asset cache could not load a bubble texture");
-    SpriteAsset::new(AssetId(id as u32), data)
+    SpriteAsset::new(AssetId(u32::from(id)), data)
 }
 
 /// The colour combiner of the first pass: the framebuffer copy times the
@@ -236,74 +236,35 @@ const PICTURE_COMBINE: CombineMode = CombineMode {
     },
 };
 
-/// A vertex of the quad: a corner `(x, y)` of the two by two grid, in the
-/// units of the quad (`width` and `height` are its size), with a texture
-/// coordinate and a colour. The position and the texture coordinates are
-/// 16-bit fields of the vertex: the integers are truncated to them.
-fn vertex(corner: (i32, i32), size: (i32, i32), texture: (i32, i32), color: [u8; 4]) -> N64Vertex {
-    let (x, y) = corner;
+/// The four vertices of a quad of `size` (width, height) around the
+/// origin, in the order of the original: row by row, each row left to
+/// right. The texture coordinates run from `last_texel.0` at the left
+/// column to 0 at the right (mirrored in s) and from 0 at the top row to
+/// `last_texel.1` at the bottom, in 1/64 texels. The position and the
+/// texture coordinates are 16-bit fields of the vertex: the integers are
+/// truncated to them.
+fn quad(size: (i32, i32), last_texel: (i32, i32), color: [u8; 4]) -> [N64Vertex; 4] {
     let (width, height) = size;
-    N64Vertex {
+    let (last_s, last_t) = last_texel;
+    [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(column, row): (i32, i32)| N64Vertex {
         position: [
-            (width >> 1).wrapping_sub(x.wrapping_mul(width)) as i16,
-            (height >> 1).wrapping_sub(y.wrapping_mul(height)) as i16,
+            (width >> 1).wrapping_sub(column.wrapping_mul(width)) as i16,
+            (height >> 1).wrapping_sub(row.wrapping_mul(height)) as i16,
             0,
         ],
         flags: 0,
-        texture: [texture.0 as i16, texture.1 as i16],
+        texture: [
+            ((column ^ 1).wrapping_mul(last_s) << 6) as i16,
+            (last_t.wrapping_mul(row) << 6) as i16,
+        ],
         color,
-    }
+    })
 }
 
-/// Draws a bubble. Returns `false`, having written nothing, if the bubble is
-/// farther from the camera than its largest distance.
-///
-/// # Panics
-///
-/// As [`truncate_to_i32`] for a size, a scale or a screen position that the
-/// console does not convert; as [`top_as_fixed_point`] for a matrix element of
-/// 32768 or more; as [`load_frame_texture`] for a texture with a width or
-/// height of 0; if the asset cache cannot load a texture; and if a frame
-/// buffer is full.
-#[doc(alias = "chbubble_entrypoint_0")]
-pub fn draw_bubble(
-    buffers: &mut FrameBuffers<'_>,
-    stack: &mut MatrixStack,
-    view: &View,
-    env: &mut impl BubbleEnvironment,
-    bubble: &Bubble,
-) -> bool {
-    let camera = view.position();
-    // Cull when farther than the largest distance.
-    if bubble.max_distance > 0.0
-        && bubble.max_distance * bubble.max_distance
-            < vec3::distance_squared(&bubble.position, &camera)
-    {
-        return false;
-    }
-    // Move to the bubble position.
-    let mut translate = Vec3::default();
-    vec3::copy(&mut translate, &bubble.position);
-    stack.reset_to(view.camera_to_world());
-    stack.set_translation(translate.x, translate.y, translate.z);
-    let matrix = top_as_fixed_point(stack);
-    let matrix_slot = buffers.matrices.push(matrix);
-    buffers.display_list.push(Command::Matrix {
-        matrix: Address::Frame {
-            buffer: FrameBuffer::Matrices,
-            offset: matrix_slot as u32 * 64,
-        },
-        target: MatrixTarget::ModelView,
-        operation: MatrixOperation::Load,
-        push: true,
-    });
-    let width = truncate_to_i32(bubble.size[0] * QUAD_PER_SIZE * bubble.scale);
-    let height = truncate_to_i32(bubble.size[1] * QUAD_PER_SIZE * bubble.scale);
-    let (_, screen) = is_on_current_screen(env, &bubble.position);
-    // Keep the framebuffer copy area on screen.
-    let x = truncate_to_i32(screen[0] + bubble.size[0] * WINDOW_PER_SIZE).clamp(0, WINDOW_MAX_X);
-    let y = truncate_to_i32(screen[1] + bubble.size[1] * WINDOW_PER_SIZE).clamp(0, WINDOW_MAX_Y);
-    let list = &mut *buffers.display_list;
+/// The render state of the first pass: the geometry mode, the texture, two
+/// cycles with the refraction's combiner, and the translucent render mode
+/// with a depth test.
+fn push_render_state(list: &mut DisplayList) {
     list.push(Command::PipeSync);
     list.push(Command::GeometryMode {
         clear: GeometryMode::Z_BUFFER
@@ -338,11 +299,13 @@ pub fn draw_bubble(
         first_cycle: Blend::PASS,
         ..RenderMode::TRANSLUCENT_SURFACE
     }));
-    // The tile set-up of the first texture; its size is not used.
-    let copy_setup = sprite(env, BUBBLE_COPY_SETUP);
-    load_frame_texture(list, &copy_setup, 0, 0, 0, 0, 0);
-    // Copy the window of the colour image behind the bubble.
-    let image = env.frame_image();
+}
+
+/// Loads the window of the colour image `image` whose top left corner is
+/// near (`x`, `y`) into the texture memory, and sets tile 1 to the 32 by 32
+/// pixels at (`x`, `y`) in it: the load starts at the multiple of four to
+/// the left of `x`, and the tile moves back by what that dropped.
+fn push_copy_window(list: &mut DisplayList, image: ImageHandle, x: i32, y: i32) {
     let window = (y * IMAGE_WIDTH) << 1;
     let window = window.wrapping_add((x & 0xFFFC) << 1);
     list.push(Command::SetTextureImage {
@@ -383,8 +346,6 @@ pub fn draw_bubble(
         t: TileWrap::CLAMP,
         s: TileWrap::CLAMP,
     });
-    // The window is moved to the left by the part of x that the load
-    // dropped.
     let shift = 3 - x % 4;
     list.push(Command::SetTileSize {
         tile: TileIndex::new(1),
@@ -393,6 +354,63 @@ pub fn draw_bubble(
         right: TexelCoord::from_texels(shift + PICTURE_LAST_TEXEL),
         bottom: TexelCoord::from_texels(WINDOW_LAST_ROW),
     });
+}
+
+/// Draws a bubble. Returns `false`, having written nothing, if the bubble is
+/// farther from the camera than its largest distance.
+///
+/// # Panics
+///
+/// As [`truncate_to_i32`] for a size, a scale or a screen position that the
+/// console does not convert; as [`top_as_fixed_point`] for a matrix element of
+/// 32768 or more; as [`load_frame_texture`] for a texture with a width or
+/// height of 0; if the asset cache cannot load a texture; and if a frame
+/// buffer is full.
+#[doc(alias = "chbubble_entrypoint_0")]
+pub fn draw_bubble(
+    buffers: &mut FrameBuffers<'_>,
+    stack: &mut MatrixStack,
+    view: &View,
+    env: &mut impl BubbleEnvironment,
+    bubble: &Bubble,
+) -> bool {
+    let camera = view.position();
+    // Cull when farther than the largest distance.
+    if bubble.max_distance > 0.0
+        && bubble.max_distance * bubble.max_distance
+            < vec3::distance_squared(&bubble.position, &camera)
+    {
+        return false;
+    }
+    // Move to the bubble position.
+    let position = bubble.position;
+    stack.reset_to(view.camera_to_world());
+    stack.set_translation(position.x, position.y, position.z);
+    let matrix = top_as_fixed_point(stack);
+    let matrix_slot = buffers.matrices.push(matrix);
+    buffers.display_list.push(Command::Matrix {
+        matrix: Address::Frame {
+            buffer: FrameBuffer::Matrices,
+            offset: matrix_slot as u32 * 64,
+        },
+        target: MatrixTarget::ModelView,
+        operation: MatrixOperation::Load,
+        push: true,
+    });
+    let width = truncate_to_i32(bubble.size[0] * QUAD_PER_SIZE * bubble.scale);
+    let height = truncate_to_i32(bubble.size[1] * QUAD_PER_SIZE * bubble.scale);
+    let (_, screen) = is_on_current_screen(env, &bubble.position);
+    // Keep the framebuffer copy area on screen.
+    let x = truncate_to_i32(screen[0] + bubble.size[0] * WINDOW_PER_SIZE).clamp(0, WINDOW_MAX_X);
+    let y = truncate_to_i32(screen[1] + bubble.size[1] * WINDOW_PER_SIZE).clamp(0, WINDOW_MAX_Y);
+    let list = &mut *buffers.display_list;
+    push_render_state(list);
+    // The tile set-up of the first texture; its size is not used.
+    let copy_setup = sprite(env, BUBBLE_COPY_SETUP);
+    load_frame_texture(list, &copy_setup, 0, 0, 0, 0, 0);
+    // Copy the window of the colour image behind the bubble.
+    let image = env.frame_image();
+    push_copy_window(list, image, x, y);
     let first_vertex = buffers.vertices.len();
     list.push(Command::LoadVertices {
         vertices: Address::Frame {
@@ -424,34 +442,23 @@ pub fn draw_bubble(
     list.push(Command::PipeSync);
     list.push(Command::SetTextureLut(TextureLut::None));
     list.push(Command::PopMatrix { count: 1 });
-    // The vertices of the two quads: the texture coordinates of the first
-    // run over the 32 by 32 copy (mirrored in s), those of the second over
-    // the bubble's picture.
-    for row in 0..2 {
-        for column in 0..2 {
-            buffers.vertices.push(vertex(
-                (column, row),
-                (width, height),
-                (
-                    (PICTURE_LAST_TEXEL - column * PICTURE_LAST_TEXEL) << 6,
-                    (row * PICTURE_LAST_TEXEL) << 6,
-                ),
-                REFRACTION_COLOR,
-            ));
-        }
-    }
-    for row in 0..2 {
-        for column in 0..2 {
-            buffers.vertices.push(vertex(
-                (column, row),
-                (width, height),
-                (
-                    ((column ^ 1).wrapping_mul(picture_size.width.wrapping_sub(1))) << 6,
-                    (picture_size.height.wrapping_sub(1).wrapping_mul(row)) << 6,
-                ),
-                PICTURE_COLOR,
-            ));
-        }
+    // The vertices of the two quads, written after the commands: the
+    // texture coordinates of the first run over the 32 by 32 copy, those of
+    // the second over the bubble's picture.
+    let refraction = quad(
+        (width, height),
+        (PICTURE_LAST_TEXEL, PICTURE_LAST_TEXEL),
+        REFRACTION_COLOR,
+    );
+    let last_texel = (
+        picture_size.width.wrapping_sub(1),
+        picture_size.height.wrapping_sub(1),
+    );
+    for vertex in refraction
+        .into_iter()
+        .chain(quad((width, height), last_texel, PICTURE_COLOR))
+    {
+        buffers.vertices.push(vertex);
     }
     true
 }

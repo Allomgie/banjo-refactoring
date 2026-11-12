@@ -37,6 +37,7 @@
 //! - **The cursor.** `func_800B9990` takes the cursor as `u8 **`; the others
 //!   as `Gfx **` and `s32`. All are the list.
 
+use crate::camera::lens::ViewportRect;
 use crate::gfx::display_list::{Address, Command, DisplayList, ScreenCoord, StaticData, TileIndex};
 use crate::gfx::frame::FrameState;
 use bt_core::math::color::Rgba8;
@@ -67,31 +68,25 @@ pub fn tint_active_scissor(
     color: [i32; 3],
 ) {
     let scissor = frame.active_scissor();
-    tint_rectangle(
-        list,
-        fog,
-        alpha,
-        color,
-        i32::from(scissor.x),
-        i32::from(scissor.y),
-        i32::from(scissor.width),
-        i32::from(scissor.height),
-    );
+    tint_rectangle(list, fog, alpha, color, scissor.into());
 }
 
-/// Draws a translucent rectangle from `(x, y)` of the given size.
+/// Draws a translucent rectangle: `rect` is its corner and size (the
+/// original's four `s32` arguments).
 #[doc(alias = "func_800B9A24")]
-#[allow(clippy::too_many_arguments)]
 pub fn tint_rectangle(
     list: &mut DisplayList,
     fog: &mut FogState,
     alpha: i32,
     color: [i32; 3],
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
+    rect: ViewportRect,
 ) {
+    let ViewportRect {
+        x,
+        y,
+        width,
+        height,
+    } = rect;
     list.push(Command::CallList(Address::Static(StaticData::TintSetup)));
     list.push(Command::SetFogColor(Rgba8::new(
         color[0] as u8,
@@ -99,13 +94,12 @@ pub fn tint_rectangle(
         color[2] as u8,
         alpha as u8,
     )));
-    let quarters = |pixels: i32| ScreenCoord::from_quarters_wrapping(pixels.wrapping_mul(4));
     list.push(Command::TextureRectangle {
         tile: TileIndex::RENDER,
-        left: quarters(x),
-        top: quarters(y),
-        right: quarters(x.wrapping_add(width)),
-        bottom: quarters(y.wrapping_add(height)),
+        left: ScreenCoord::from_pixels_wrapping(x),
+        top: ScreenCoord::from_pixels_wrapping(y),
+        right: ScreenCoord::from_pixels_wrapping(x.wrapping_add(width)),
+        bottom: ScreenCoord::from_pixels_wrapping(y.wrapping_add(height)),
         s: 0,
         t: 0,
         ds_dx: TEXTURE_STEP,
@@ -124,7 +118,13 @@ mod tests {
         let mut list = DisplayList::new();
         let mut fog = FogState::new();
         fog.color_sent = true;
-        tint_rectangle(&mut list, &mut fog, 0x1_80, [1, 0x1_02, -1], 10, 20, 30, 40);
+        let rect = ViewportRect {
+            x: 10,
+            y: 20,
+            width: 30,
+            height: 40,
+        };
+        tint_rectangle(&mut list, &mut fog, 0x1_80, [1, 0x1_02, -1], rect);
         assert!(!fog.color_sent);
         assert_eq!(list.len(), 3);
         assert_eq!(
@@ -151,7 +151,13 @@ mod tests {
     fn the_edges_wrap_to_twelve_bits() {
         let mut list = DisplayList::new();
         let mut fog = FogState::new();
-        tint_rectangle(&mut list, &mut fog, 0, [0; 3], 1024, -1, 0, 0);
+        let rect = ViewportRect {
+            x: 1024,
+            y: -1,
+            width: 0,
+            height: 0,
+        };
+        tint_rectangle(&mut list, &mut fog, 0, [0; 3], rect);
         let Command::TextureRectangle { left, top, .. } = list.commands()[2] else {
             panic!()
         };

@@ -95,6 +95,7 @@ use bt_core::math::{matrix, scalar, trig, vec3};
 
 use super::aspect::WidescreenSetting;
 use super::view::View;
+use crate::gfx::frame::ScreenRect;
 
 /// The number of view slots.
 pub const VIEW_COUNT: usize = 5;
@@ -157,6 +158,18 @@ pub struct ViewportRect {
     pub width: i32,
     /// The height.
     pub height: i32,
+}
+
+impl From<ScreenRect> for ViewportRect {
+    /// The rectangle with its `s16` values widened.
+    fn from(rect: ScreenRect) -> ViewportRect {
+        ViewportRect {
+            x: i32::from(rect.x),
+            y: i32::from(rect.y),
+            width: i32::from(rect.width),
+            height: i32::from(rect.height),
+        }
+    }
 }
 
 /// What the lenses ask of the frame driver's view slots

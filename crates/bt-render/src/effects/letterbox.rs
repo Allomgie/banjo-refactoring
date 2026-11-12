@@ -243,8 +243,7 @@ impl Letterbox {
         if step == 0 {
             bar.height = bar.target;
             bar.state = BarState::Open;
-            let target = bar.target;
-            set_bar_height(slots, lenses, view_index, target);
+            set_bar_height(slots, lenses, view_index, bar.target);
         }
         true
     }
@@ -273,7 +272,7 @@ impl Letterbox {
         bar.step = step;
         set_bar_height(slots, lenses, view_index, 0);
         if step == 0 {
-            self.bars[view_index].height = 0;
+            bar.height = 0;
         }
         true
     }
@@ -301,32 +300,22 @@ impl Letterbox {
         let bar = &self.bars[view_index];
         if matches!(bar.state, BarState::Closing | BarState::Opening) {
             let viewport = slots.viewport(view_index);
-            let bar_height = bar.height;
             let progress = bar.height as f32 / bar.target as f32;
             let alpha = truncate_to_i32(progress * FULL_ALPHA);
-            tint_rectangle(
-                list,
-                fog,
-                alpha,
-                color,
-                viewport.x,
-                viewport.y,
-                viewport.width,
-                bar_height,
-            );
-            tint_rectangle(
-                list,
-                fog,
-                alpha,
-                color,
-                viewport.x,
-                viewport
+            let top = ViewportRect {
+                height: bar.height,
+                ..viewport
+            };
+            let bottom = ViewportRect {
+                y: viewport
                     .y
                     .wrapping_add(viewport.height)
-                    .wrapping_sub(bar_height),
-                viewport.width,
-                bar_height,
-            );
+                    .wrapping_sub(bar.height),
+                height: bar.height,
+                ..viewport
+            };
+            tint_rectangle(list, fog, alpha, color, top);
+            tint_rectangle(list, fog, alpha, color, bottom);
         }
     }
 }

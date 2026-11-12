@@ -96,8 +96,10 @@ pub const fn main_transition_distance() -> f32 {
     300.0
 }
 
-/// The handle of an object of the pool: the index of its block.
-pub type TransitionHandle = usize;
+/// The handle of an object of the pool: the index of its block (the
+/// original's pointer to the object).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransitionHandle(pub usize);
 
 /// The pool of transition objects.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -131,7 +133,7 @@ impl TransitionPool {
         for slot in &slots[..count] {
             let handle = slot.expect("a slot in use holds an object");
             assert!(
-                blocks[handle].is_some(),
+                blocks.get(handle.0).is_some_and(Option::is_some),
                 "a slot in use holds a missing block"
             );
         }
@@ -156,24 +158,40 @@ impl TransitionPool {
 
     /// The block of an object, if there is one.
     pub fn block(&self, handle: TransitionHandle) -> Option<&Transition> {
-        self.blocks.get(handle).and_then(Option::as_ref)
+        self.blocks.get(handle.0).and_then(Option::as_ref)
     }
 
     /// The block of an object, for the owner of the handle to change.
     pub fn block_mut(&mut self, handle: TransitionHandle) -> Option<&mut Transition> {
-        self.blocks.get_mut(handle).and_then(Option::as_mut)
+        self.blocks.get_mut(handle.0).and_then(Option::as_mut)
+    }
+
+    /// The object of a slot in use; the invariant of the pool
+    /// ([`TransitionPool::from_parts`]) guarantees it.
+    fn live(&self, handle: TransitionHandle) -> &Transition {
+        self.block(handle).expect("a slot in use holds a block")
+    }
+
+    /// Runs a step of the object's own (an update or a start) and applies
+    /// the fate it returns.
+    fn run<E: TransitionEnvironment>(
+        &mut self,
+        handle: TransitionHandle,
+        env: &mut E,
+        step: impl FnOnce(&mut Transition, &mut E) -> Fate,
+    ) {
+        let object = self.block_mut(handle).expect("a slot in use holds a block");
+        let fate = step(object, env);
+        self.apply(handle, fate, env);
     }
 
     /// The handle of the live object with the id, the first in slot order.
     #[doc(alias = "func_800C91C8")]
     pub fn find(&self, id: i32) -> Option<TransitionHandle> {
-        for slot in &self.slots[..self.count] {
-            let handle = (*slot)?;
-            if self.blocks[handle]?.id == id {
-                return Some(handle);
-            }
-        }
-        None
+        self.slots[..self.count]
+            .iter()
+            .map(|slot| slot.expect("a slot in use holds an object"))
+            .find(|&handle| self.live(handle).id == id)
     }
 
     /// Returns the object with the id, making it if there is none: a new
@@ -197,19 +215,16 @@ impl TransitionPool {
             self.count < TRANSITION_SLOTS,
             "the transition pool is full: the original stores the pointer over its count"
         );
-        let handle = self
-            .blocks
-            .iter()
-            .position(Option::is_none)
-            .expect("a pool with a free slot has a free block");
-        self.blocks[handle] = Some(Transition::default());
+        let handle = TransitionHandle(
+            self.blocks
+                .iter()
+                .position(Option::is_none)
+                .expect("a pool with a free slot has a free block"),
+        );
+        self.blocks[handle.0] = Some(Transition::default());
         self.slots[self.count] = Some(handle);
         self.count += 1;
-        let fate = self.blocks[handle]
-            .as_mut()
-            .expect("the block has just been made")
-            .init(id, settings, env);
-        self.apply(handle, fate, env);
+        self.run(handle, env, |object, env| object.init(id, settings, env));
         handle
     }
 
@@ -217,16 +232,13 @@ impl TransitionPool {
     /// slot. Does nothing for a handle that is not in a slot in use.
     #[doc(alias = "func_800C9214")]
     pub fn release(&mut self, handle: TransitionHandle, env: &mut impl TransitionEnvironment) {
-        for i in 0..self.count {
-            if self.slots[i] == Some(handle) {
-                if let Some(block) = self.blocks[handle] {
-                    env.free_block(handle, &block);
-                }
-                self.blocks[handle] = None;
-                self.count -= 1;
-                self.slots[i] = self.slots[self.count];
-                break;
+        let in_use = &self.slots[..self.count];
+        if let Some(i) = in_use.iter().position(|slot| *slot == Some(handle)) {
+            if let Some(block) = self.blocks[handle.0].take() {
+                env.free_block(handle, &block);
             }
+            self.count -= 1;
+            self.slots[i] = self.slots[self.count];
         }
     }
 
@@ -248,11 +260,7 @@ impl TransitionPool {
         let mut i = 0;
         while i < self.count {
             let handle = self.slots[i].expect("a slot in use holds an object");
-            let fate = self.blocks[handle]
-                .as_mut()
-                .expect("a slot in use holds a block")
-                .update(env);
-            self.apply(handle, fate, env);
+            self.run(handle, env, |object, env| object.update(env));
             i += 1;
         }
     }
@@ -263,11 +271,7 @@ impl TransitionPool {
     pub fn release_all(&mut self, env: &mut impl TransitionEnvironment) {
         while self.count != 0 {
             let handle = self.slots[0].expect("a slot in use holds an object");
-            let fate = self.blocks[handle]
-                .as_mut()
-                .expect("a slot in use holds a block")
-                .start_idle(env);
-            self.apply(handle, fate, env);
+            self.run(handle, env, |object, env| object.start_idle(env));
         }
     }
 
@@ -275,16 +279,14 @@ impl TransitionPool {
     #[doc(alias = "func_800C9510")]
     pub fn main_covers_screen(&self) -> bool {
         self.find(MAIN_TRANSITION_ID)
-            .and_then(|handle| self.block(handle))
-            .is_some_and(Transition::covers_screen)
+            .is_some_and(|handle| self.live(handle).covers_screen())
     }
 
     /// Whether the main transition runs something; false without one.
     #[doc(alias = "func_800C954C")]
     pub fn main_is_active(&self) -> bool {
         self.find(MAIN_TRANSITION_ID)
-            .and_then(|handle| self.block(handle))
-            .is_some_and(Transition::is_active)
+            .is_some_and(|handle| self.live(handle).is_active())
     }
 
     /// Starts the entry transition of the current map on the main
@@ -301,20 +303,16 @@ impl TransitionPool {
         env: &mut impl TransitionEnvironment,
     ) {
         let handle = self.find_or_create(MAIN_TRANSITION_ID, settings, env);
-        let fate = self.blocks[handle]
-            .as_mut()
-            .expect("the object has just been found")
-            .start_entry_transition(data, env);
-        self.apply(handle, fate, env);
+        self.run(handle, env, |object, env| {
+            object.start_entry_transition(data, env)
+        });
     }
 
     /// Whether the main transition is idle; true without one.
     #[doc(alias = "func_800C95D4")]
     pub fn main_is_idle(&self) -> bool {
-        match self.find(MAIN_TRANSITION_ID) {
-            Some(handle) => self.block(handle).is_some_and(Transition::is_idle),
-            None => true,
-        }
+        self.find(MAIN_TRANSITION_ID)
+            .is_none_or(|handle| self.live(handle).is_idle())
     }
 
     /// Starts the exit transition of the current map on the main
@@ -331,11 +329,9 @@ impl TransitionPool {
         env: &mut impl TransitionEnvironment,
     ) {
         let handle = self.find_or_create(MAIN_TRANSITION_ID, settings, env);
-        let fate = self.blocks[handle]
-            .as_mut()
-            .expect("the object has just been found")
-            .start_exit_transition(data, env);
-        self.apply(handle, fate, env);
+        self.run(handle, env, |object, env| {
+            object.start_exit_transition(data, env)
+        });
     }
 
     /// Starts the listed transition `index` on the main transition, which is
@@ -371,11 +367,9 @@ impl TransitionPool {
         env: &mut impl TransitionEnvironment,
     ) {
         let handle = self.find_or_create(id, settings, env);
-        let fate = self.blocks[handle]
-            .as_mut()
-            .expect("the object has just been found")
-            .start_listed_transition(data, index, env);
-        self.apply(handle, fate, env);
+        self.run(handle, env, |object, env| {
+            object.start_listed_transition(data, index, env)
+        });
     }
 
     /// Whether the object with the id exists and its kind is the kind its
@@ -383,19 +377,18 @@ impl TransitionPool {
     /// its course stands.
     #[doc(alias = "func_800C96CC")]
     pub fn has_finished(&self, id: i32) -> bool {
-        self.find(id)
-            .and_then(|handle| self.block(handle))
-            .is_some_and(|object| object.descriptor.next_kind == object.kind)
+        self.find(id).is_some_and(|handle| {
+            let object = self.live(handle);
+            object.descriptor.next_kind == object.kind
+        })
     }
 
     /// Whether the object with the id runs something other than idle; true
     /// when there is no such object.
     #[doc(alias = "func_800C9714")]
     pub fn is_active_or_missing(&self, id: i32) -> bool {
-        match self.find(id) {
-            Some(handle) => self.block(handle).is_some_and(Transition::is_active),
-            None => true,
-        }
+        self.find(id)
+            .is_none_or(|handle| self.live(handle).is_active())
     }
 
     /// Releases the object if its start asked for that.

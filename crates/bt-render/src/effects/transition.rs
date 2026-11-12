@@ -90,6 +90,8 @@ use std::num::NonZeroU32;
 
 use bt_assets::anim::AnimationSettings;
 
+use super::transition_objects::TransitionHandle;
+
 /// The kind of a transition (the byte at +0x1C of the object, and the kind
 /// bytes of a descriptor).
 ///
@@ -346,7 +348,7 @@ pub trait TransitionEnvironment {
     /// pool drops the object), so the method does nothing unless an observer
     /// overrides it: the verification records which blocks are freed, in
     /// what order and with what contents.
-    fn free_block(&mut self, block: usize, last_contents: &Transition) {
+    fn free_block(&mut self, block: TransitionHandle, last_contents: &Transition) {
         let _ = (block, last_contents);
     }
 }

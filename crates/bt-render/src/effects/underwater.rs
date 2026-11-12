@@ -88,6 +88,9 @@ const TINT_PER_DEPTH: f32 = 0.000_333_333_33;
 /// How far the colour moves towards black at full depth, as a fraction (a
 /// literal of the C).
 const COLOR_FADE: f32 = 0.4;
+/// The bit of the game's mode word (`func_800EA068`) under which the camera
+/// does not wobble (a literal of the C).
+const NO_WOBBLE_MODE: i32 = 0x20;
 
 /// What the underwater view asks of the rest of the game, on top of the
 /// view slots (`core2/1E80A70.c`, not ported yet).
@@ -150,15 +153,13 @@ impl UnderwaterView {
         lenses: &mut ViewLenses,
         widescreen: &WidescreenSetting,
     ) {
-        let wobble = [
-            trig::sin_degrees(self.phase) * WOBBLE_AMPLITUDE,
-            trig::sin_degrees(self.phase * SECOND_SINE_RATE) * WOBBLE_AMPLITUDE,
-        ];
-        if !env.game_mode_has(0x20) {
+        let fov_offset = trig::sin_degrees(self.phase) * WOBBLE_AMPLITUDE;
+        let aspect_offset = trig::sin_degrees(self.phase * SECOND_SINE_RATE) * WOBBLE_AMPLITUDE;
+        if !env.game_mode_has(NO_WOBBLE_MODE) {
             let dynamic_camera = env.dynamic_camera(self.camera);
             let player = env.camera_player(dynamic_camera);
             let view_slot = env.player_view_slot(player);
-            lenses.add_shake(env, widescreen, view_slot, wobble[0], wobble[1]);
+            lenses.add_shake(env, widescreen, view_slot, fov_offset, aspect_offset);
             self.phase += PHASE_STEP;
             self.wobbled = true;
         }
@@ -189,10 +190,9 @@ impl UnderwaterView {
             };
             let fade = fraction * COLOR_FADE;
             let tint = &table[usize::try_from(self.table_index).expect("a table index")];
-            let mut color = [0i32; 3];
-            for (channel, out) in tint.color.iter().zip(color.iter_mut()) {
-                *out = truncate_to_i32(f32::from(*channel) + -f32::from(*channel) * fade);
-            }
+            let color = tint
+                .color
+                .map(|channel| truncate_to_i32(f32::from(channel) + -f32::from(channel) * fade));
             let alpha = f32::from(tint.alpha);
             tint_active_scissor(
                 list,

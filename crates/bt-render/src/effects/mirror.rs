@@ -121,7 +121,9 @@ pub struct MirrorState {
     pub scene_lists: Option<[DisplayList; 2]>,
     /// Which of the two buffers the next reflection uses (+0x0C).
     pub buffer_index: u8,
-    /// The mirror is set up (+0x0D).
+    /// The mirror is set up (+0x0D). A byte of its own beside the buffers,
+    /// as in the original: [`MirrorState::release`] and
+    /// [`MirrorState::is_set_up`] test it, not the buffers.
     pub active: bool,
     /// The bounds of the surface are known, so the surface is only drawn when
     /// the view sees them (+0x0E); set by the deferred draw.
@@ -181,7 +183,7 @@ impl MirrorState {
             DisplayList::with_capacity(MIRROR_BUFFER_COMMANDS),
             DisplayList::with_capacity(MIRROR_BUFFER_COMMANDS),
         ]);
-        let mut normal = Vec3::default();
+        let mut normal = Vec3::ZERO;
         vec3::normalize_into(&mut normal, &entry.normal);
         let m = &mut self.reflection.rows;
         m[0][0] = 1.0 - (2.0 * normal.x) * normal.x;
@@ -196,19 +198,14 @@ impl MirrorState {
         m[0][3] = 0.0;
         m[1][3] = 0.0;
         m[2][3] = 0.0;
-        let mut translation = Vec3::default();
-        vec3::scale_into(
-            &mut translation,
-            &normal,
-            2.0 * vec3::dot(&entry.origin, &normal),
-        );
-        m[3][0] = translation.x;
-        m[3][1] = translation.y;
-        m[3][2] = translation.z;
+        let distance = 2.0 * vec3::dot(&entry.origin, &normal);
+        m[3][0] = normal.x * distance;
+        m[3][1] = normal.y * distance;
+        m[3][2] = normal.z * distance;
         m[3][3] = 1.0;
         self.fixed_reflection = FixedPointMatrix::from_floats(&self.reflection);
-        vec3::copy(&mut self.plane_normal, &normal);
-        vec3::copy(&mut self.plane_point, &entry.origin);
+        self.plane_normal = normal;
+        self.plane_point = entry.origin;
         true
     }
 
@@ -349,6 +346,14 @@ mod tests {
     fn the_matrix_command_points_to_the_mirror_matrix() {
         let mut list = DisplayList::new();
         push_mirror_matrix(&mut list);
-        assert_eq!(list.len(), 1);
+        assert_eq!(
+            list.commands(),
+            [Command::Matrix {
+                matrix: Address::MirrorMatrix,
+                target: MatrixTarget::Projection,
+                operation: MatrixOperation::Multiply,
+                push: false,
+            }]
+        );
     }
 }

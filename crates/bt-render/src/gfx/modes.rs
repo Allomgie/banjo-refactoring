@@ -271,6 +271,13 @@ impl ScreenCoord {
     pub const fn from_quarters_wrapping(quarters: i32) -> ScreenCoord {
         ScreenCoord((quarters & ScreenCoord::MAX_QUARTERS as i32) as u16)
     }
+
+    /// The coordinate a texture rectangle makes of a whole pixel position:
+    /// the position times 4, wrapping in 32 bits, of which the command keeps
+    /// the low 12 bits ([`ScreenCoord::from_quarters_wrapping`]).
+    pub const fn from_pixels_wrapping(pixels: i32) -> ScreenCoord {
+        ScreenCoord::from_quarters_wrapping(pixels.wrapping_mul(4))
+    }
 }
 
 /// One of the RDP's eight tile descriptors (`G_TX_RENDERTILE`,

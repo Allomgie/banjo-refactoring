@@ -102,7 +102,7 @@ pub fn blit_shadow_image(
     if height == 0 {
         return;
     }
-    let mut strip_height = STRIP_TEXELS / width;
+    let strip_height = STRIP_TEXELS / width;
     list.push(Command::CallList(Address::Static(
         StaticData::ShadowBlitSetup,
     )));
@@ -140,45 +140,44 @@ pub fn blit_shadow_image(
         t: TileWrap::CLAMP,
         s: TileWrap::CLAMP,
     });
-    let quarters = |pixels: i32| ScreenCoord::from_quarters_wrapping(pixels.wrapping_mul(4));
-    let mut y = y;
-    while y < end {
-        if end.wrapping_sub(y) < strip_height {
-            strip_height = end.wrapping_sub(y);
-        }
+    // The original shrinks its strip height for the last strip; after that
+    // strip the loop ends, so the shorter of the two is the same sequence.
+    let mut top = y;
+    while top < end {
+        let rows = strip_height.min(end.wrapping_sub(top));
         assert!(
-            strip_height > 0,
+            rows > 0,
             "the original's strip height is 0: it never leaves the loop"
         );
         let last_column = x.wrapping_add(width).wrapping_sub(1);
-        let last_row = y.wrapping_add(strip_height).wrapping_sub(1);
+        let last_row = top.wrapping_add(rows).wrapping_sub(1);
         list.push(Command::LoadSync);
         list.push(Command::LoadTile {
             tile: TileIndex::LOAD,
             left: TexelCoord::from_texels(x),
-            top: TexelCoord::from_texels(y),
+            top: TexelCoord::from_texels(top),
             right: TexelCoord::from_texels(last_column),
             bottom: TexelCoord::from_texels(last_row),
         });
         list.push(Command::SetTileSize {
             tile: TileIndex::RENDER,
             left: TexelCoord::from_texels(x),
-            top: TexelCoord::from_texels(y),
+            top: TexelCoord::from_texels(top),
             right: TexelCoord::from_texels(last_column),
             bottom: TexelCoord::from_texels(last_row),
         });
         list.push(Command::TextureRectangle {
             tile: TileIndex::RENDER,
-            left: quarters(x),
-            top: quarters(y),
-            right: quarters(x.wrapping_add(width)),
-            bottom: quarters(y.wrapping_add(strip_height)),
+            left: ScreenCoord::from_pixels_wrapping(x),
+            top: ScreenCoord::from_pixels_wrapping(top),
+            right: ScreenCoord::from_pixels_wrapping(x.wrapping_add(width)),
+            bottom: ScreenCoord::from_pixels_wrapping(top.wrapping_add(rows)),
             s: x.wrapping_shl(5) as i16,
-            t: y.wrapping_shl(5) as i16,
+            t: top.wrapping_shl(5) as i16,
             ds_dx: TEXTURE_STEP,
             dt_dy: TEXTURE_STEP,
         });
-        y = y.wrapping_add(strip_height);
+        top = top.wrapping_add(rows);
     }
     list.push(Command::CallList(Address::Static(
         StaticData::ShadowBlitEnd,
