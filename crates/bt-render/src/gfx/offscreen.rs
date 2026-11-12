@@ -23,8 +23,8 @@
 //!
 //! | Original global | Rust |
 //! |---|---|
-//! | `D_8012D5F0` (the image, at a multiple of 64 bytes) | [`OffscreenTarget::image`](field@OffscreenTarget::image) |
-//! | `D_8012D5F4` (the heap block) | [`OffscreenTarget::allocated`] |
+//! | `D_8012D5F0` (the image, at a multiple of 64 bytes) | the handle of [`OffscreenTarget::Live`] and [`OffscreenTarget::Freed`] |
+//! | `D_8012D5F4` (the heap block) | [`OffscreenTarget::is_allocated`] |
 //!
 //! Nothing is deferred.
 //!
@@ -37,8 +37,8 @@
 //!   the platform's business.
 //! - **The image after the free.** `func_800E8104` frees the block and
 //!   clears its pointer, but not the pointer to the image, which
-//!   `func_800E81D0` goes on returning. The port keeps the handle too and
-//!   records that the image is freed (docs/DEVIATIONS.md §1).
+//!   `func_800E81D0` goes on returning. The port keeps the handle too, in
+//!   [`OffscreenTarget::Freed`] (docs/DEVIATIONS.md §1).
 //! - **`func_800E817C`** first makes the frame buffer the render target
 //!   again, and only then clears and binds: the frame is set up for the
 //!   frame buffer in its full size, not for the off-screen image. The port
@@ -60,33 +60,34 @@ pub const OFFSCREEN_WIDTH: u16 = 160;
 /// The height of the off-screen image in pixels.
 pub const OFFSCREEN_HEIGHT: u16 = 128;
 
-/// The off-screen target (catalogue entry `OffscreenTarget`). It starts
-/// zeroed, as the original's memory does: no image.
+/// The off-screen target (catalogue entry `OffscreenTarget`): the image
+/// (`D_8012D5F0`) and whether its heap block is allocated (`D_8012D5F4`).
+/// It starts zeroed, as the original's memory does: no image.
+#[doc(alias = "D_8012D5F0")]
+#[doc(alias = "D_8012D5F4")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct OffscreenTarget {
-    /// The image; it stays here when the image is freed.
-    #[doc(alias = "D_8012D5F0")]
-    pub image: Option<ImageHandle>,
-    /// Whether the image is allocated.
-    #[doc(alias = "D_8012D5F4")]
-    pub allocated: bool,
+pub enum OffscreenTarget {
+    /// No image was ever allocated.
+    #[default]
+    Unallocated,
+    /// The image is allocated.
+    Live(ImageHandle),
+    /// The image was freed; its handle is still handed out.
+    Freed(ImageHandle),
 }
 
 impl OffscreenTarget {
     /// No image.
     pub const fn new() -> OffscreenTarget {
-        OffscreenTarget {
-            image: None,
-            allocated: false,
-        }
+        OffscreenTarget::Unallocated
     }
 
     /// Allocates the image, unless it is allocated.
     #[doc(alias = "func_800E80A0")]
     pub fn allocate(&mut self, env: &mut impl TargetEnvironment) {
-        if !self.allocated {
-            self.image = Some(env.create_color_image(OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT));
-            self.allocated = true;
+        if !self.is_allocated() {
+            *self =
+                OffscreenTarget::Live(env.create_color_image(OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT));
         }
     }
 
@@ -94,12 +95,16 @@ impl OffscreenTarget {
     /// allocation.
     #[doc(alias = "func_800E81D0")]
     pub fn image(&self) -> Option<ImageHandle> {
-        self.image
+        match *self {
+            OffscreenTarget::Unallocated => None,
+            OffscreenTarget::Live(image) | OffscreenTarget::Freed(image) => Some(image),
+        }
     }
 
-    /// The image while it is allocated.
-    fn live_image(&self) -> Option<ImageHandle> {
-        self.image.filter(|_| self.allocated)
+    /// Whether the image is allocated (the original's block pointer is not
+    /// 0).
+    pub fn is_allocated(&self) -> bool {
+        matches!(self, OffscreenTarget::Live(_))
     }
 }
 
@@ -108,9 +113,9 @@ impl Screen {
     /// buffer the render target.
     #[doc(alias = "func_800E8104")]
     pub fn free_offscreen_target(&mut self, env: &mut (impl TargetEnvironment + ViewEnvironment)) {
-        if let Some(image) = self.offscreen.live_image() {
+        if let OffscreenTarget::Live(image) = self.offscreen {
             env.free_color_image(image);
-            self.offscreen.allocated = false;
+            self.offscreen = OffscreenTarget::Freed(image);
         }
         self.reset_render_target(env);
     }
@@ -118,7 +123,7 @@ impl Screen {
     /// Makes the off-screen image the render target, if it is allocated.
     #[doc(alias = "func_800E8144")]
     pub fn select_offscreen_target(&mut self, env: &mut impl ViewEnvironment) {
-        if let Some(image) = self.offscreen.live_image() {
+        if let OffscreenTarget::Live(image) = self.offscreen {
             self.set_render_target(
                 env,
                 Some(image),
@@ -143,7 +148,7 @@ impl Screen {
         list: &mut DisplayList,
         env: &mut (impl TargetEnvironment + ViewEnvironment),
     ) {
-        if !self.offscreen.allocated {
+        if !self.offscreen.is_allocated() {
             return;
         }
         self.reset_render_target(env);
@@ -212,7 +217,7 @@ mod tests {
         assert_eq!(screen.target.width, 304);
         // The image is still handed out, and selecting it does nothing.
         assert_eq!(screen.offscreen.image(), Some(FIRST_IMAGE));
-        assert!(!screen.offscreen.allocated);
+        assert!(!screen.offscreen.is_allocated());
         screen.select_offscreen_target(&mut env);
         assert_eq!(screen.target.image, None);
         // Freeing again frees nothing.

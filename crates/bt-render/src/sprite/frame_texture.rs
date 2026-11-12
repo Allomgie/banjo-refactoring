@@ -170,12 +170,7 @@ fn load_palette(list: &mut DisplayList, palette: Address, colors: u16) {
 /// The wrap of one direction: the low two bits of `mode` are the mirror and
 /// clamp flags, the mask is the low four bits of the size's logarithm.
 fn wrap(mode: i32, mask: i32) -> TileWrap {
-    TileWrap {
-        mirror: mode & 1 != 0,
-        clamp: mode & 2 != 0,
-        mask: (mask & 0xF) as u8,
-        shift: 0,
-    }
+    TileWrap::new(mode & 1 != 0, mode & 2 != 0, (mask & 0xF) as u8, 0)
 }
 
 /// Writes the commands that load `frame` of `sprite` into the texture memory

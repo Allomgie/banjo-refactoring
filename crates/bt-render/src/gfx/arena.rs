@@ -200,6 +200,44 @@ pub struct FrameBuffers<'a> {
     pub vertices: &'a mut Arena<N64Vertex>,
 }
 
+/// Which of the two sets of standard buffers the frame uses
+/// (`D_8007BEDA`, an `s16` that is 0 or 1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FrameSet {
+    /// Set 0.
+    #[default]
+    First,
+    /// Set 1.
+    Second,
+}
+
+impl FrameSet {
+    /// The set of the original's index 0 or 1.
+    pub const fn from_index(index: usize) -> Option<FrameSet> {
+        match index {
+            0 => Some(FrameSet::First),
+            1 => Some(FrameSet::Second),
+            _ => None,
+        }
+    }
+
+    /// The original's index.
+    pub const fn index(self) -> usize {
+        match self {
+            FrameSet::First => 0,
+            FrameSet::Second => 1,
+        }
+    }
+
+    /// The other set: the original's `1 - set`.
+    pub const fn other(self) -> FrameSet {
+        match self {
+            FrameSet::First => FrameSet::Second,
+            FrameSet::Second => FrameSet::First,
+        }
+    }
+}
+
 /// The buffers of the frames (catalogue entry `FrameArenas`): two sets that
 /// take turns, and a map's larger display lists and matrix buffers while
 /// they exist. It starts without buffers, as the original's memory does.
@@ -217,8 +255,8 @@ pub struct FrameArenas {
     /// The two larger matrix buffers of a map, which replace the standard
     /// ones while they exist.
     pub map_matrices: Option<[Arena<FixedPointMatrix>; 2]>,
-    /// The set in use, 0 or 1.
-    pub current_set: usize,
+    /// The set in use.
+    pub current_set: FrameSet,
 }
 
 impl FrameArenas {
@@ -228,7 +266,7 @@ impl FrameArenas {
             standard: None,
             map_display_lists: None,
             map_matrices: None,
-            current_set: 0,
+            current_set: FrameSet::First,
         }
     }
 
@@ -250,7 +288,7 @@ impl FrameArenas {
         if self.standard.is_none() {
             self.standard = Some([FrameBufferSet::new(), FrameBufferSet::new()]);
         }
-        self.current_set = 0;
+        self.current_set = FrameSet::First;
     }
 
     /// Allocates the standard buffers, unless they exist, makes set 0 the
@@ -272,7 +310,7 @@ impl FrameArenas {
     /// NULL pointers there.
     #[doc(alias = "func_8001A4B8")]
     pub fn swap(&mut self) -> FrameBuffers<'_> {
-        self.current_set = 1 - self.current_set;
+        self.current_set = self.current_set.other();
         let buffers = self.current();
         buffers.display_list.clear();
         buffers.matrices.clear();
@@ -288,7 +326,7 @@ impl FrameArenas {
     /// If the standard buffers are not allocated.
     #[doc(alias = "func_800A7180")]
     pub fn current(&mut self) -> FrameBuffers<'_> {
-        let set = self.current_set;
+        let set = self.current_set.index();
         let standard = &mut self
             .standard
             .as_mut()
@@ -327,12 +365,13 @@ impl FrameArenas {
         } else {
             (MAP_DISPLAY_LIST_CAPACITY, 0)
         };
-        if commands != 0 {
-            self.map_display_lists = Some([
-                DisplayList::with_capacity(commands),
-                DisplayList::with_capacity(commands),
-            ]);
-        }
+        // The original tests the count of commands against 0 too, which
+        // only its 32-bit wrap of the product could make true; here the
+        // count is never 0.
+        self.map_display_lists = Some([
+            DisplayList::with_capacity(commands),
+            DisplayList::with_capacity(commands),
+        ]);
         if matrices != 0 {
             self.map_matrices = Some([
                 Arena::with_capacity(matrices),
@@ -374,7 +413,7 @@ mod tests {
     #[test]
     fn a_swap_takes_the_other_set_and_empties_it() {
         let mut arenas = allocated();
-        assert_eq!(arenas.current_set, 0);
+        assert_eq!(arenas.current_set, FrameSet::First);
         let first = arenas.swap();
         first.display_list.push(Command::PipeSync);
         assert_eq!(first.matrices.push(FixedPointMatrix::default()), 0);
@@ -385,12 +424,12 @@ mod tests {
             texture: [0; 2],
             color: [0; 4],
         });
-        assert_eq!(arenas.current_set, 1);
+        assert_eq!(arenas.current_set, FrameSet::Second);
         // The frame goes on in the same buffers.
         assert_eq!(arenas.current().display_list.len(), 1);
         let second = arenas.swap();
         assert!(second.display_list.is_empty());
-        assert_eq!(arenas.current_set, 0);
+        assert_eq!(arenas.current_set, FrameSet::First);
         // The first set still holds its frame for the RSP.
         let sets = arenas.standard.as_ref().unwrap();
         assert_eq!(sets[1].display_list.len(), 1);
@@ -408,7 +447,7 @@ mod tests {
         let mut arenas = allocated();
         arenas.swap().display_list.push(Command::PipeSync);
         arenas.allocate();
-        assert_eq!(arenas.current_set, 0);
+        assert_eq!(arenas.current_set, FrameSet::First);
         assert_eq!(arenas.standard.as_ref().unwrap()[1].display_list.len(), 1);
     }
 

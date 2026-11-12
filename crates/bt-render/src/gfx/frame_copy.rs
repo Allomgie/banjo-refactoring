@@ -52,6 +52,8 @@ use super::viewport::{SCREEN_HEIGHT, SCREEN_WIDTH};
 const TILE_SIZE: i32 = 32;
 /// The bytes of a 16-bit texel (`G_IM_SIZ_16b_BYTES`).
 const TEXEL_BYTES: i32 = 2;
+/// The length of a line of a tile in 64-bit words.
+const TILE_LINE: u16 = ((TILE_SIZE * TEXEL_BYTES + 7) >> 3) as u16;
 /// One texel per pixel, as the step of a texture rectangle (1/1024
 /// texels).
 const ONE_TEXEL_PER_PIXEL: i32 = 1 << 10;
@@ -72,12 +74,10 @@ fn color_image(image: ImageHandle) -> Command {
 /// screen's width, clamped, without mirroring, mask or shift).
 fn load_tile(list: &mut DisplayList, source: ImageHandle, left: i32, top: i32) {
     let (right, bottom) = (left + TILE_SIZE - 1, top + TILE_SIZE - 1);
-    // The length of a line of the tile in 64-bit words.
-    let line = (((right - left + 1) * TEXEL_BYTES + 7) >> 3) as u16;
     let tile = |tile| Command::SetTile {
         format: ImageFormat::Rgba,
         size: PixelSize::Bits16,
-        line,
+        line: TILE_LINE,
         memory_offset: 0,
         tile,
         palette: 0,

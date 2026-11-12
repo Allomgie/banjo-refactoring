@@ -85,10 +85,14 @@
 //!   value of it. An arrangement past its end is a panic; the original
 //!   reads the data behind the table.
 //! - **Panes are indexed** by `usize`; the original takes an `s32` and
-//!   reads outside the table for anything but 0 to 4. The current pane is
-//!   kept as the original's number because the frame set-up stores -1 in
-//!   it ([`Screen::begin_frame`]); binding the current pane then is a
-//!   panic, where the original reads the words before the table.
+//!   reads outside the table for anything but 0 to 4. The frame set-up
+//!   stores -1 as the current pane ([`Screen::begin_frame`]): the port's
+//!   current pane is `None` then, and binding it is a panic, where the
+//!   original reads the words before the table.
+//! - **[`SplitScreen::layout_index`]** keeps the original's `s32` pane and
+//!   entry: its verification probes panes outside 0 to 4 and the extremes,
+//!   where the sums wrap (DECISIONS_CATALOG D20). The functions of the
+//!   file that use it convert a pane once ([`SplitScreen::pane_layout_rect`]).
 //! - **A pane without a viewport.** `func_800A8A04` and `func_800A8AF0`
 //!   read the handle without a test, at address 0 if there is none, where
 //!   the console stops. The port panics.
@@ -229,6 +233,27 @@ pub struct ScreenPane {
     pub field_of_view: f32,
 }
 
+/// Which arrangements of the layout table the player panes use
+/// (`D_80127678`, an `s32` the game only ever sets to 0).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LayoutVariant {
+    /// The usual arrangements, from entry 1 (the original's 0).
+    #[default]
+    Usual,
+    /// The second set, from entry 7 (any other value of the original).
+    Second,
+}
+
+impl LayoutVariant {
+    /// The entry of the first arrangement for two panes.
+    pub const fn first_entry(self) -> i32 {
+        match self {
+            LayoutVariant::Usual => 1,
+            LayoutVariant::Second => 7,
+        }
+    }
+}
+
 /// The split screen (catalogue entry `SplitScreen`). It starts zeroed, as
 /// the original's memory does, with the layout table of the build.
 #[doc(alias = "D_80127670")]
@@ -240,12 +265,12 @@ pub struct ScreenPane {
 pub struct SplitScreen {
     /// The number of player panes the arrangement is made for: one more
     /// than the highest pane that was added.
-    pub player_panes: i32,
-    /// The current pane, 0 to 4, or -1 while a frame is set up.
-    pub current: i32,
-    /// Which arrangements the player panes use: 0 for the usual ones,
-    /// anything else for a second set. Only 0 is ever stored.
-    pub layout_variant: i32,
+    pub player_panes: usize,
+    /// The current pane, 0 to 4; `None` while a frame is set up (the
+    /// original's -1).
+    pub current: Option<usize>,
+    /// Which arrangements the player panes use.
+    pub layout_variant: LayoutVariant,
     /// Half the width of the render target in pixels.
     pub half_width: i32,
     /// Half the height of the render target in pixels.
@@ -263,8 +288,8 @@ impl SplitScreen {
     pub fn new(layouts: Vec<PaneLayout>) -> SplitScreen {
         SplitScreen {
             player_panes: 0,
-            current: 0,
-            layout_variant: 0,
+            current: Some(0),
+            layout_variant: LayoutVariant::Usual,
             half_width: 0,
             half_height: 0,
             panes: [ScreenPane::default(); PANE_COUNT],
@@ -277,7 +302,7 @@ impl SplitScreen {
     /// panes gives entry 0, the whole render target.
     #[doc(alias = "func_800A8380")]
     pub fn layout_index(&self, pane: i32) -> i32 {
-        let base = if self.layout_variant == 0 { 1 } else { 7 };
+        let base = self.layout_variant.first_entry();
         match self.player_panes {
             2 => pane.wrapping_add(base),
             3 if pane == 0 => base,
@@ -299,25 +324,16 @@ impl SplitScreen {
     pub fn layout_rect(&self, layout: usize) -> LayoutRect {
         let entry = self.layouts[layout];
         let scaled = |half: i32, parts: i16| half.wrapping_mul(i32::from(parts));
-        let mut rect = LayoutRect {
-            x: scaled(self.half_width, entry.x),
-            y: scaled(self.half_height, entry.y),
-            width: scaled(self.half_width, entry.width),
-            height: scaled(self.half_height, entry.height),
-        };
-        if entry.x == 1 {
-            rect.x = rect.x.wrapping_add(1);
+        // The one-pixel line: the left edge moves right for a pane that
+        // starts at the middle, the top edge for any pane not at the top,
+        // and a size of one half loses a pixel.
+        LayoutRect {
+            x: scaled(self.half_width, entry.x).wrapping_add(i32::from(entry.x == 1)),
+            y: scaled(self.half_height, entry.y).wrapping_add(i32::from(entry.y != 0)),
+            width: scaled(self.half_width, entry.width).wrapping_sub(i32::from(entry.width == 1)),
+            height: scaled(self.half_height, entry.height)
+                .wrapping_sub(i32::from(entry.height == 1)),
         }
-        if entry.y != 0 {
-            rect.y = rect.y.wrapping_add(1);
-        }
-        if entry.width == 1 {
-            rect.width = rect.width.wrapping_sub(1);
-        }
-        if entry.height == 1 {
-            rect.height = rect.height.wrapping_sub(1);
-        }
-        rect
     }
 
     /// Gives a pane the viewport of an entry of the layout table, in place
@@ -356,9 +372,10 @@ impl SplitScreen {
         self.rebuild_pane(pool, env, FULL_SCREEN_PANE, 0);
     }
 
-    /// The layout entry of a player pane, as an index.
+    /// The layout entry of a player pane (0 to 3), as an index.
     fn player_layout(&self, pane: usize) -> usize {
-        usize::try_from(self.layout_index(pane as i32)).expect("layout entries are not negative")
+        let pane = i32::try_from(pane).expect("a pane is 0 to 4");
+        usize::try_from(self.layout_index(pane)).expect("layout entries are not negative")
     }
 
     /// Sets the split screen up: creates the view of the full-screen pane
@@ -366,7 +383,7 @@ impl SplitScreen {
     /// and makes the pane the current one.
     #[doc(alias = "func_800A861C")]
     pub fn init(&mut self, pool: &mut ViewportPool, env: &mut impl ViewEnvironment) {
-        self.layout_variant = 0;
+        self.layout_variant = LayoutVariant::Usual;
         let view = env.create_view();
         self.panes[FULL_SCREEN_PANE].view = view;
         env.set_active_view(view);
@@ -412,8 +429,8 @@ impl SplitScreen {
         if self.panes[pane].viewport.is_some() {
             return;
         }
-        if pane as i32 >= self.player_panes {
-            self.player_panes = pane as i32 + 1;
+        if pane >= self.player_panes {
+            self.player_panes = pane + 1;
             self.rebuild_panes(pool, env);
         }
         let layout = self.player_layout(pane);
@@ -441,7 +458,7 @@ impl SplitScreen {
         pool.free_handle(viewport);
         self.panes[pane].viewport = None;
         self.panes[pane].view = None;
-        if pane as i32 + 1 == self.player_panes {
+        if pane + 1 == self.player_panes {
             self.player_panes = 0;
             self.rebuild_panes(pool, env);
         }
@@ -465,7 +482,7 @@ impl SplitScreen {
         let viewport = self.panes[pane].viewport?;
         let old = self.panes[pane].view.replace(view);
         env.fit_view_to_viewport(viewport, view);
-        if pane as i32 == self.current {
+        if self.current == Some(pane) {
             env.set_active_view(Some(view));
         }
         old
@@ -494,13 +511,14 @@ impl SplitScreen {
     /// Makes a pane the current one and its view the active one.
     #[doc(alias = "func_800A89BC")]
     pub fn set_current(&mut self, env: &mut impl ViewEnvironment, pane: usize) {
-        self.current = pane as i32;
+        self.current = Some(pane);
         env.set_active_view(self.panes[pane].view);
     }
 
-    /// The current pane, or -1 while a frame is set up.
+    /// The current pane; `None` while a frame is set up (the original's
+    /// -1).
     #[doc(alias = "func_800A89F8")]
-    pub fn current(&self) -> i32 {
+    pub fn current(&self) -> Option<usize> {
         self.current
     }
 
@@ -568,7 +586,7 @@ impl SplitScreen {
         width: i32,
         height: i32,
     ) {
-        if width != self.half_width.wrapping_shl(1) || height != self.half_height.wrapping_shl(1) {
+        if width != self.half_width << 1 || height != self.half_height << 1 {
             self.half_width = width / 2;
             self.half_height = height / 2;
             self.rebuild_panes(pool, env);
@@ -604,7 +622,7 @@ impl Screen {
     /// If there is no current pane, or it is not in use.
     #[doc(alias = "func_800A8B24")]
     pub fn bind_current_pane(&mut self, list: &mut DisplayList) {
-        let pane = usize::try_from(self.split.current).expect("there is no current pane");
+        let pane = self.split.current.expect("there is no current pane");
         let viewport = self.split.viewport_in_use(pane);
         bind_viewport(&mut self.frame, &self.viewports, list, viewport);
     }
@@ -614,7 +632,7 @@ impl Screen {
     /// first is bound.
     #[doc(alias = "func_800A8BA8")]
     pub fn begin_frame(&mut self, list: &mut DisplayList, env: &mut impl TargetEnvironment) {
-        self.split.current = -1;
+        self.split.current = None;
         let mut bridge = FrameBridge::new(&self.target, env);
         self.frame.begin_frame(list, &mut bridge);
     }
@@ -672,7 +690,7 @@ mod tests {
         split.player_panes = 5;
         assert_eq!(entries(&split), [0; 4]);
         // The second set of arrangements.
-        split.layout_variant = 1;
+        split.layout_variant = LayoutVariant::Second;
         split.player_panes = 2;
         assert_eq!(entries(&split), [7, 8, 9, 10]);
         split.player_panes = 3;
@@ -708,7 +726,7 @@ mod tests {
     #[test]
     fn the_set_up_creates_the_full_screen_pane() {
         let (split, pool, views) = set_up();
-        assert_eq!(split.current(), 4);
+        assert_eq!(split.current(), Some(4));
         assert_eq!(split.view(FULL_SCREEN_PANE), Some(ViewHandle(1)));
         let viewport = split.viewport(FULL_SCREEN_PANE).unwrap();
         // The size was set before the view existed: the pane was laid out
@@ -881,7 +899,7 @@ mod tests {
         screen.bind_current_pane(&mut list);
         assert_eq!(list.len(), 5);
         screen.bind_full_screen_pane(&mut list, &mut views);
-        assert_eq!(screen.split.current(), 4);
+        assert_eq!(screen.split.current(), Some(4));
         assert_eq!(screen.frame.frame_scissor.height, 228);
         assert_eq!(list.len(), 8);
     }
@@ -893,7 +911,7 @@ mod tests {
         let mut screen = Screen::new(split.layouts.clone());
         screen.split = split;
         screen.viewports = pool;
-        screen.split.current = -1;
+        screen.split.current = None;
         screen.bind_current_pane(&mut DisplayList::new());
     }
 

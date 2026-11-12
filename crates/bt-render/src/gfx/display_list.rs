@@ -187,7 +187,8 @@ pub enum Command {
         memory_offset: u16,
         /// The tile that is described.
         tile: TileIndex,
-        /// The palette of a 4-bit colour-index tile (4 bits).
+        /// The palette of a 4-bit colour-index tile: a 4-bit field, of
+        /// which the command keeps the low 4 bits, as `gDPSetTile` does.
         palette: u8,
         /// The treatment of the t coordinate.
         t: TileWrap,

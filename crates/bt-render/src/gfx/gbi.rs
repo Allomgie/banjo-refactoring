@@ -500,13 +500,16 @@ const fn load_tlut(tile: TileIndex, count: u16) -> Encoded {
 /// | 0 | 24–31 | `G_SETENVCOLOR`, `G_SETBLENDCOLOR` or `G_SETFOGCOLOR` |
 /// | 1 | 24–31, 16–23, 8–15, 0–7 | red, green, blue, alpha |
 const fn set_color(op: u32, color: Rgba8) -> Encoded {
-    Encoded::data(
-        opcode(op),
-        field(color.r as u32, 24, 8)
-            | field(color.g as u32, 16, 8)
-            | field(color.b as u32, 8, 8)
-            | field(color.a as u32, 0, 8),
-    )
+    Encoded::data(opcode(op), rgba_word(color))
+}
+
+/// A colour as the second word of the colour commands: red, green, blue
+/// and alpha from the top byte down.
+const fn rgba_word(color: Rgba8) -> u32 {
+    field(color.r as u32, 24, 8)
+        | field(color.g as u32, 16, 8)
+        | field(color.b as u32, 8, 8)
+        | field(color.a as u32, 0, 8)
 }
 
 /// `G_AC_*`, before the shift to its field.
@@ -589,7 +592,7 @@ const fn perspective_normalize(scale: u16) -> Encoded {
 const fn fog_factor(multiplier: i16, offset: i16) -> Encoded {
     Encoded::data(
         opcode(G_MOVEWORD) | field(G_MW_FOG, 16, 8) | field(0, 0, 16),
-        field(multiplier as u16 as u32, 16, 16) | field(offset as u16 as u32, 0, 16),
+        field(multiplier as u32, 16, 16) | field(offset as u32, 0, 16),
     )
 }
 
@@ -961,10 +964,7 @@ const fn coverage_mode_code(mode: CoverageMode) -> u32 {
 const fn set_prim_color(min_level: u8, lod_fraction: u8, color: Rgba8) -> Encoded {
     Encoded::data(
         opcode(G_SETPRIMCOLOR) | field(min_level as u32, 8, 8) | field(lod_fraction as u32, 0, 8),
-        field(color.r as u32, 24, 8)
-            | field(color.g as u32, 16, 8)
-            | field(color.b as u32, 8, 8)
-            | field(color.a as u32, 0, 8),
+        rgba_word(color),
     )
 }
 
@@ -1243,15 +1243,12 @@ const fn texture_rectangle_half(op: u32, first: i16, second: i16) -> Encoded {
 /// The 16 words of libultra's `Mtx`, as the RSP reads a matrix: first the
 /// integer parts of the 16 elements, row by row, two to a word, then their
 /// fractions in the same order.
-pub const fn matrix_words(matrix: &FixedPointMatrix) -> [u32; 16] {
+pub fn matrix_words(matrix: &FixedPointMatrix) -> [u32; 16] {
     let mut words = [0; 16];
-    let mut pair = 0;
-    while pair < 8 {
-        let first = matrix.elements[pair / 2][pair % 2 * 2] as u32;
-        let second = matrix.elements[pair / 2][pair % 2 * 2 + 1] as u32;
+    for (pair, elements) in matrix.elements.as_flattened().chunks_exact(2).enumerate() {
+        let (first, second) = (elements[0] as u32, elements[1] as u32);
         words[pair] = (first & 0xFFFF_0000) | (second >> 16);
         words[pair + 8] = (first << 16) | (second & 0xFFFF);
-        pair += 1;
     }
     words
 }

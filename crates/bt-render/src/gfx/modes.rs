@@ -258,7 +258,7 @@ impl ScreenCoord {
     /// the command keeps the low 10 bits of the position and has no
     /// fraction. A position outside the screen wraps.
     pub const fn from_whole_pixels(pixels: i32) -> ScreenCoord {
-        ScreenCoord((pixels.rem_euclid(ScreenCoord::WHOLE_PIXELS) as u16) << 2)
+        ScreenCoord(((pixels & (ScreenCoord::WHOLE_PIXELS - 1)) as u16) << 2)
     }
 
     /// The coordinate in quarter pixels, 0 to 4095.
@@ -322,7 +322,7 @@ impl TexelCoord {
     /// make it (`texel << G_TEXTURE_IMAGE_FRAC`); the command keeps the low
     /// 12 bits, so a texel past 1023 wraps.
     pub const fn from_texels(texel: i32) -> TexelCoord {
-        TexelCoord((texel.wrapping_shl(2) & TexelCoord::MAX_QUARTERS as i32) as u16)
+        TexelCoord(((texel << 2) & TexelCoord::MAX_QUARTERS as i32) as u16)
     }
 
     /// The coordinate of `quarters` quarter texels, as the commands of
@@ -340,6 +340,10 @@ impl TexelCoord {
 
 /// How a tile treats one texture coordinate (`G_TX_MIRROR`, `G_TX_CLAMP`,
 /// the mask and the shift of `gDPSetTile`).
+///
+/// The mask and the shift are 4-bit fields of the command, which keeps
+/// their low 4 bits as `gDPSetTile` does: a larger value is not an error
+/// but wraps. [`TileWrap::new`] keeps them in range.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TileWrap {
     /// Every second repetition is mirrored (`G_TX_MIRROR`; without it
@@ -357,6 +361,17 @@ pub struct TileWrap {
 }
 
 impl TileWrap {
+    /// A wrap with the low 4 bits of `mask` and `shift`, as the command
+    /// keeps them.
+    pub const fn new(mirror: bool, clamp: bool, mask: u8, shift: u8) -> TileWrap {
+        TileWrap {
+            mirror,
+            clamp,
+            mask: mask & 0xF,
+            shift: shift & 0xF,
+        }
+    }
+
     /// A clamped coordinate without mirroring, mask or shift
     /// (`G_TX_NOMIRROR | G_TX_CLAMP`, `G_TX_NOMASK`, `G_TX_NOLOD`).
     pub const CLAMP: TileWrap = TileWrap {

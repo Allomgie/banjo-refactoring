@@ -78,13 +78,9 @@ impl FixedPointMatrix {
     /// Where [`FixedPointMatrix::fixed`] does, for any element.
     #[doc(alias = "guMtxF2L")]
     pub fn from_floats(matrix: &Mat4) -> FixedPointMatrix {
-        let mut elements = [[0; 4]; 4];
-        for (fixed_row, row) in elements.iter_mut().zip(&matrix.rows) {
-            for (fixed, value) in fixed_row.iter_mut().zip(row) {
-                *fixed = FixedPointMatrix::fixed(*value);
-            }
+        FixedPointMatrix {
+            elements: matrix.rows.map(|row| row.map(FixedPointMatrix::fixed)),
         }
-        FixedPointMatrix { elements }
     }
 }
 
