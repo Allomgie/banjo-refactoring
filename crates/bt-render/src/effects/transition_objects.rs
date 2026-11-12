@@ -202,7 +202,7 @@ impl TransitionPool {
             .iter()
             .position(Option::is_none)
             .expect("a pool with a free slot has a free block");
-        self.blocks[handle] = Some(Transition::zeroed());
+        self.blocks[handle] = Some(Transition::default());
         self.slots[self.count] = Some(handle);
         self.count += 1;
         let fate = self.blocks[handle]

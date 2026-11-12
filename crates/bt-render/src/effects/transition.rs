@@ -10,7 +10,7 @@
 //! # What a transition is
 //!
 //! A transition object ([`Transition`], 0x34 bytes in the original) is in one
-//! of a few kinds ([`kind`]): idle, a model held on the screen, a model that
+//! of a few kinds ([`Kind`]): idle, a model held on the screen, a model that
 //! zooms in or out (with an animation controller that drives its pose), a
 //! full-screen fade to or from black, and a white flash. A kind is started
 //! from a descriptor ([`TransitionDescriptor`], 0x14 bytes of the overlay's
@@ -62,8 +62,13 @@
 //!   pool releases afterwards, which is the same for every observer.
 //! - **Handles.** The animation controllers belong to the animation module
 //!   (`bt_render::animation`, not ported yet). A controller is an opaque
-//!   32-bit handle here, 0 for none, and everything that is done with one
-//!   goes through [`TransitionEnvironment`].
+//!   non-zero handle here ([`ControllerHandle`], the original's 0 is
+//!   `None`), and everything that is done with one goes through
+//!   [`TransitionEnvironment`].
+//! - **The kind of a start** is an `int` in the original, compared as a
+//!   whole word and stored as a byte: [`Transition::start`] takes the `i32`,
+//!   compares through [`Kind::exact`] and stores the low byte, so a word
+//!   such as 0x101 starts no kind's set-up but leaves [`Kind::IDLE`].
 //! - **The environment.** The original calls into the animation controller,
 //!   the music tracks, the world, the video interface and the clocks; those
 //!   are unported or belong to `bt_platform`, so they are the methods of
@@ -81,37 +86,74 @@
 //! (`func_80800098_gctransitionDll`): see the module doc of [`super`] for
 //! what is deferred and why.
 
+use std::num::NonZeroU32;
+
 use bt_assets::anim::AnimationSettings;
 
-/// The kinds of a transition (the byte at +0x1C of the object).
+/// The kind of a transition (the byte at +0x1C of the object, and the kind
+/// bytes of a descriptor).
 ///
-/// The names say what the draw shows. Other values occur in no table of the
-/// build; the functions treat them like an unknown kind (the update advances
-/// them, the draw shows nothing).
-pub mod kind {
+/// The names say what the draw shows. The tables are ROM content, so any
+/// byte must survive: other values occur in no table of the build, and the
+/// functions treat them like an unknown kind (the update advances them, the
+/// draw shows nothing).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Kind(pub u8);
+
+impl Kind {
+    /// A new object, before its first start.
+    pub const NEW: Kind = Kind(0);
     /// Nothing is shown.
-    pub const IDLE: u8 = 1;
+    pub const IDLE: Kind = Kind(1);
     /// A model is held on the screen (the first of two such kinds).
-    pub const MODEL_HOLD: u8 = 2;
+    pub const MODEL_HOLD: Kind = Kind(2);
     /// A full-screen fade from the fade colour (opaque to clear).
-    pub const FADE_FROM_BLACK: u8 = 3;
+    pub const FADE_FROM_BLACK: Kind = Kind(3);
     /// A full-screen fade to the fade colour (clear to opaque).
-    pub const FADE_TO_BLACK: u8 = 4;
+    pub const FADE_TO_BLACK: Kind = Kind(4);
     /// A model that zooms in, driven by an animation controller.
-    pub const ZOOM_IN: u8 = 5;
+    pub const ZOOM_IN: Kind = Kind(5);
     /// A model that zooms out, driven by an animation controller.
-    pub const ZOOM_OUT: u8 = 6;
+    pub const ZOOM_OUT: Kind = Kind(6);
     /// A model is held on the screen (the second of two such kinds).
-    pub const MODEL_HOLD_AFTER_ZOOM: u8 = 7;
+    pub const MODEL_HOLD_AFTER_ZOOM: Kind = Kind(7);
     /// A white flash that holds for half the time and then fades.
-    pub const FLASH: u8 = 8;
+    pub const FLASH: Kind = Kind(8);
     /// A fade to white.
-    pub const FADE_TO_WHITE: u8 = 9;
+    pub const FADE_TO_WHITE: Kind = Kind(9);
+
+    /// The kind a word names, if it is a byte: the original compares the
+    /// whole `int` it is given, so a word beyond a byte names no kind.
+    pub fn exact(word: i32) -> Option<Kind> {
+        u8::try_from(word).ok().map(Kind)
+    }
+
+    /// The kind as the `int` the original passes on.
+    pub fn word(self) -> i32 {
+        i32::from(self.0)
+    }
 }
 
-/// The model the held kinds show: for [`kind::MODEL_HOLD`].
+/// The handle of an animation controller: an opaque non-zero word of the
+/// animation module (`bt_render::animation`, not ported yet).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ControllerHandle(NonZeroU32);
+
+impl ControllerHandle {
+    /// The handle a word holds; `None` for 0.
+    pub fn from_word(word: u32) -> Option<ControllerHandle> {
+        NonZeroU32::new(word).map(ControllerHandle)
+    }
+
+    /// The word of the handle.
+    pub fn word(self) -> u32 {
+        self.0.get()
+    }
+}
+
+/// The model the held kinds show: for [`Kind::MODEL_HOLD`].
 pub const MODEL_HOLD_ASSET: i32 = 0xB45;
-/// The model the held kinds show: for [`kind::MODEL_HOLD_AFTER_ZOOM`].
+/// The model the held kinds show: for [`Kind::MODEL_HOLD_AFTER_ZOOM`].
 pub const MODEL_HOLD_AFTER_ZOOM_ASSET: i32 = 0xB46;
 
 /// The track the zoom in fades its music on.
@@ -146,10 +188,10 @@ pub struct TransitionDescriptor {
     /// The id the descriptor is looked up by; 0 ends the table and, in an
     /// object, says there is no descriptor.
     pub id: u8,
-    /// The kind it starts ([`kind`]).
-    pub kind: u8,
+    /// The kind it starts.
+    pub kind: Kind,
     /// The kind it goes on with when its time is up.
-    pub next_kind: u8,
+    pub next_kind: Kind,
     /// The byte after the kinds, which the copy carries along.
     pub padding: u8,
     /// How long it lasts, in seconds.
@@ -200,6 +242,11 @@ pub enum Fate {
 /// What the overlay asks of the rest of the game. The methods stand for
 /// functions of other modules; they name the originals and, where those are
 /// ported, the Rust item.
+///
+/// The set-up calls of a controller in [`Transition::start`] (reset,
+/// animation, duration, playback type, flag, timer, start) take the handle
+/// as [`TransitionEnvironment::new_animation_controller`] gave it, `None`
+/// included: the original calls them with a 0 handle too.
 pub trait TransitionEnvironment {
     /// The id of the current map: the original's `func_800EA05C`.
     fn current_map(&mut self) -> i32;
@@ -213,41 +260,45 @@ pub trait TransitionEnvironment {
     fn intro_sync_delta(&mut self) -> f32;
 
     /// Makes an animation controller: the original's `func_8008AD80`.
-    /// Returns its handle, 0 if there is none.
-    fn new_animation_controller(&mut self, kind: i32) -> u32;
+    /// Returns its handle, `None` if there is none.
+    fn new_animation_controller(&mut self, kind: i32) -> Option<ControllerHandle>;
 
     /// Frees a controller: the original's `func_8008ADBC`.
-    fn free_animation_controller(&mut self, controller: u32);
+    fn free_animation_controller(&mut self, controller: ControllerHandle);
 
     /// The original's `anctrl_reset`.
-    fn reset_animation_controller(&mut self, controller: u32);
+    fn reset_animation_controller(&mut self, controller: Option<ControllerHandle>);
 
     /// Selects the animation: the original's `anctrl_setIndex`.
-    fn set_controller_animation(&mut self, controller: u32, animation: i32);
+    fn set_controller_animation(&mut self, controller: Option<ControllerHandle>, animation: i32);
 
     /// Sets the duration of the animation in seconds: the original's
     /// `anctrl_setDuration`.
-    fn set_controller_duration(&mut self, controller: u32, duration: f32);
+    fn set_controller_duration(&mut self, controller: Option<ControllerHandle>, duration: f32);
 
     /// Sets the playback type: the original's `anctrl_setPlaybackType`.
-    fn set_controller_playback_type(&mut self, controller: u32, playback_type: i32);
+    fn set_controller_playback_type(
+        &mut self,
+        controller: Option<ControllerHandle>,
+        playback_type: i32,
+    );
 
     /// The original's `func_8008B188` (a flag of the controller whose
     /// meaning the callers do not show).
-    fn set_controller_flag(&mut self, controller: u32, flag: i32);
+    fn set_controller_flag(&mut self, controller: Option<ControllerHandle>, flag: i32);
 
     /// Sets the position in the animation as a fraction of it: the
     /// original's `func_8008B10C`.
-    fn set_controller_timer(&mut self, controller: u32, timer: f32);
+    fn set_controller_timer(&mut self, controller: Option<ControllerHandle>, timer: f32);
 
     /// The original's `anctrl_start`.
-    fn start_controller(&mut self, controller: u32);
+    fn start_controller(&mut self, controller: Option<ControllerHandle>);
 
     /// Steps the controller by a frame: the original's `func_8008ADE4`.
-    fn update_controller(&mut self, controller: u32);
+    fn update_controller(&mut self, controller: ControllerHandle);
 
     /// Whether the animation has stopped: the original's `anctrl_isStopped`.
-    fn controller_is_stopped(&mut self, controller: u32) -> bool;
+    fn controller_is_stopped(&mut self, controller: ControllerHandle) -> bool;
 
     /// Locks or unlocks the player's control: the original's
     /// `func_80090684`.
@@ -261,7 +312,9 @@ pub trait TransitionEnvironment {
     /// `func_800EA34C`.
     fn set_world_draw_enabled(&mut self, enabled: bool);
 
-    /// Runs one tick of the world: the original's `func_800EA170`.
+    /// Runs one tick of the world: the original's `func_800EA170`. The only
+    /// call is behind a branch of [`Transition::update`] that never runs (see
+    /// there), as in the original; nothing relies on it.
     fn run_world_tick(&mut self);
 
     /// Blanks or unblanks the video output: the original's `osViBlack`.
@@ -289,10 +342,13 @@ pub trait TransitionEnvironment {
 
     /// The original's `heap_free` of an object's block, called when the pool
     /// releases it, with the object as the block last held it (the original
-    /// does not change a freed block). Nothing is to be done in a game; the
-    /// tests record which blocks are freed, in what order and with what
-    /// contents.
-    fn free_block(&mut self, block: usize, last_contents: &Transition);
+    /// does not change a freed block). A game has nothing to do here (the
+    /// pool drops the object), so the method does nothing unless an observer
+    /// overrides it: the verification records which blocks are freed, in
+    /// what order and with what contents.
+    fn free_block(&mut self, block: usize, last_contents: &Transition) {
+        let _ = (block, last_contents);
+    }
 }
 
 /// The object of a transition (0x34 bytes in the original).
@@ -305,8 +361,8 @@ pub struct Transition {
     /// The descriptor of the running kind (+0x08, 0x14 bytes). Its `id` is 0
     /// when the kind was started without a descriptor.
     pub descriptor: TransitionDescriptor,
-    /// The running kind (+0x1C), see [`kind`].
-    pub kind: u8,
+    /// The running kind (+0x1C).
+    pub kind: Kind,
     /// Whether the time step comes from the intro's clock (+0x1D).
     pub use_intro_clock: u8,
     /// The model the draw shows (+0x20).
@@ -315,8 +371,8 @@ pub struct Transition {
     pub rotation: f32,
     /// The time since the start in seconds (+0x28).
     pub time: f32,
-    /// The handle of the animation controller (+0x2C), 0 for none.
-    pub controller: u32,
+    /// The handle of the animation controller (+0x2C).
+    pub controller: Option<ControllerHandle>,
     /// How many updates have run since the start (+0x30).
     pub phase: u32,
 }
@@ -330,15 +386,10 @@ pub fn find_descriptor(
     descriptors: &[TransitionDescriptor],
     id: i32,
 ) -> Option<&TransitionDescriptor> {
-    for entry in descriptors {
-        if entry.id == 0 {
-            return None;
-        }
-        if id == i32::from(entry.id) {
-            return Some(entry);
-        }
-    }
-    None
+    descriptors
+        .iter()
+        .take_while(|entry| entry.id != 0)
+        .find(|entry| i32::from(entry.id) == id)
 }
 
 /// Finds the entry of the per-map table for a map. A map that the table does
@@ -350,26 +401,16 @@ pub fn find_descriptor(
 /// If the table has no entry that ends it.
 #[doc(alias = "func_8080004C_gctransitionDll")]
 pub fn find_map_transitions(maps: &[MapTransitions], map: u32) -> &MapTransitions {
-    for entry in maps {
-        if entry.map == 0 {
-            return entry;
-        }
-        if u32::from(entry.map) == map {
-            return entry;
-        }
-    }
-    panic!("the per-map table of the transitions has no entry that ends it");
+    maps.iter()
+        .find(|entry| entry.map == 0 || u32::from(entry.map) == map)
+        .expect("the per-map table of the transitions has no entry that ends it")
 }
 
 impl Transition {
-    /// A new object as the pool makes it: zeroed.
-    pub fn zeroed() -> Transition {
-        Transition::default()
-    }
-
     /// Initialises a new object with its id and starts the idle kind.
     ///
-    /// The original's `heap_alloc` and `bzero` come before it, in the pool.
+    /// The original's `heap_alloc` and `bzero` come before it, in the pool
+    /// (a new object is `Transition::default()`).
     #[doc(alias = "gctransitionDll_entrypoint_8")]
     pub fn init(
         &mut self,
@@ -380,10 +421,10 @@ impl Transition {
         self.descriptor.id = 0;
         self.model_asset = 0;
         self.id = id;
-        self.kind = 0;
+        self.kind = Kind::NEW;
         self.rotation = 0.0;
         self.use_intro_clock = settings.default_mode_flag() as u8;
-        self.start(kind::IDLE.into(), None, env)
+        self.start(Kind::IDLE.word(), None, env)
     }
 
     /// Starts a transition of the given kind, from a descriptor or without
@@ -394,6 +435,9 @@ impl Transition {
     /// an animation, fades the music of the zoom kinds, and sets the kind.
     /// Starting the idle kind on an object that is not new asks for its
     /// release and changes nothing more.
+    ///
+    /// `kind` is the original's `int`: it is compared as a whole word
+    /// ([`Kind::exact`]) and stored as its low byte.
     #[doc(alias = "func_808000D8_gctransitionDll")]
     pub fn start(
         &mut self,
@@ -401,9 +445,9 @@ impl Transition {
         entry: Option<&TransitionDescriptor>,
         env: &mut impl TransitionEnvironment,
     ) -> Fate {
-        if self.controller != 0 {
-            env.free_animation_controller(self.controller);
-            self.controller = 0;
+        let named = Kind::exact(kind);
+        if let Some(controller) = self.controller.take() {
+            env.free_animation_controller(controller);
         }
         self.frames = 0;
         self.time = 0.0;
@@ -411,46 +455,50 @@ impl Transition {
             Some(entry) => self.descriptor = *entry,
             None => self.descriptor.id = 0,
         }
-        if kind == i32::from(self::kind::MODEL_HOLD) {
-            self.model_asset = MODEL_HOLD_ASSET;
-        } else if kind == i32::from(self::kind::MODEL_HOLD_AFTER_ZOOM) {
-            self.model_asset = MODEL_HOLD_AFTER_ZOOM_ASSET;
-        } else if let Some(entry) = entry
-            && entry.model_asset != 0
-        {
-            self.model_asset = entry.model_asset;
+        match named {
+            Some(Kind::MODEL_HOLD) => self.model_asset = MODEL_HOLD_ASSET,
+            Some(Kind::MODEL_HOLD_AFTER_ZOOM) => self.model_asset = MODEL_HOLD_AFTER_ZOOM_ASSET,
+            _ => {
+                if let Some(entry) = entry
+                    && entry.model_asset != 0
+                {
+                    self.model_asset = entry.model_asset;
+                }
+            }
         }
         if let Some(entry) = entry
             && entry.animation != 0
         {
-            self.controller = env.new_animation_controller(0);
-            env.reset_animation_controller(self.controller);
-            env.set_controller_animation(self.controller, entry.animation);
-            env.set_controller_duration(self.controller, entry.duration);
-            env.set_controller_playback_type(self.controller, CONTROLLER_PLAYBACK_TYPE);
-            if kind == i32::from(self::kind::ZOOM_OUT) {
-                env.set_controller_flag(self.controller, 0);
+            let controller = env.new_animation_controller(0);
+            self.controller = controller;
+            env.reset_animation_controller(controller);
+            env.set_controller_animation(controller, entry.animation);
+            env.set_controller_duration(controller, entry.duration);
+            env.set_controller_playback_type(controller, CONTROLLER_PLAYBACK_TYPE);
+            if named == Some(Kind::ZOOM_OUT) {
+                env.set_controller_flag(controller, 0);
                 env.set_player_control_locked(true);
                 env.set_world_update_enabled(false);
             } else {
                 env.set_screen_blank(true);
-                env.set_controller_timer(self.controller, CONTROLLER_START_TIMER);
+                env.set_controller_timer(controller, CONTROLLER_START_TIMER);
             }
-            env.start_controller(self.controller);
+            env.start_controller(controller);
         }
-        if kind == i32::from(self::kind::ZOOM_IN) {
-            Self::fade_music(env, ZOOM_IN_TRACK, ZOOM_IN_FADE_DELAY);
-        } else if kind == i32::from(self::kind::ZOOM_OUT) {
-            if self.descriptor.id == SOUND_ZOOM_DESCRIPTOR {
-                env.play_listed_sound(SOUND_ZOOM_SOUND);
-            } else {
-                Self::fade_music(env, ZOOM_OUT_TRACK, ZOOM_OUT_FADE_DELAY);
+        match named {
+            Some(Kind::ZOOM_IN) => Self::fade_music(env, ZOOM_IN_TRACK, ZOOM_IN_FADE_DELAY),
+            Some(Kind::ZOOM_OUT) => {
+                if self.descriptor.id == SOUND_ZOOM_DESCRIPTOR {
+                    env.play_listed_sound(SOUND_ZOOM_SOUND);
+                } else {
+                    Self::fade_music(env, ZOOM_OUT_TRACK, ZOOM_OUT_FADE_DELAY);
+                }
             }
-        } else if kind == i32::from(self::kind::IDLE) && self.kind != 0 {
-            return Fate::Release;
+            Some(Kind::IDLE) if self.kind != Kind::NEW => return Fate::Release,
+            _ => {}
         }
         self.phase = 0;
-        self.kind = kind as u8;
+        self.kind = Kind(kind as u8);
         Fate::Keep
     }
 
@@ -475,39 +523,51 @@ impl Transition {
         env: &mut impl TransitionEnvironment,
     ) -> Fate {
         let map = env.current_map() as u32;
-        let id = data.maps_entry(map).entry_id;
+        let id = find_map_transitions(data.maps, map).entry_id;
+        self.start_by_id(id, data, env)
+    }
+
+    /// Starts the descriptor with the id, at its own kind (the common part of
+    /// the entry and the exit transitions).
+    fn start_by_id(
+        &mut self,
+        id: u8,
+        data: &TransitionData<'_>,
+        env: &mut impl TransitionEnvironment,
+    ) -> Fate {
         let entry = find_descriptor(data.descriptors, i32::from(id))
             .expect("the per-map table names a descriptor that exists");
-        self.start(i32::from(entry.kind), Some(entry), env)
+        self.start(entry.kind.word(), Some(entry), env)
     }
 
     /// Whether the transition is idle.
     #[doc(alias = "gctransitionDll_entrypoint_2")]
     pub fn is_idle(&self) -> bool {
-        self.kind == kind::IDLE
+        self.kind == Kind::IDLE
     }
 
     /// Whether the transition is running something other than idle.
     #[doc(alias = "gctransitionDll_entrypoint_3")]
     pub fn is_active(&self) -> bool {
-        self.kind != kind::IDLE
+        self.kind != Kind::IDLE
     }
 
-    /// Whether the transition hides the world: a fade to black, the zooms
-    /// and the fade to white always, the held models for their first frames.
+    /// Whether the transition hides the world: a fade to black, the zoom out
+    /// and the fade to white always, the held models for their first two
+    /// frames. The zoom in does not.
     #[doc(alias = "gctransitionDll_entrypoint_4")]
     pub fn covers_screen(&self) -> bool {
-        self.kind == kind::FADE_TO_BLACK
-            || (self.kind == kind::MODEL_HOLD && self.frames < 2)
-            || self.kind == kind::ZOOM_OUT
-            || self.kind == kind::FADE_TO_WHITE
-            || (self.kind == kind::MODEL_HOLD_AFTER_ZOOM && self.frames < 2)
+        match self.kind {
+            Kind::FADE_TO_BLACK | Kind::ZOOM_OUT | Kind::FADE_TO_WHITE => true,
+            Kind::MODEL_HOLD | Kind::MODEL_HOLD_AFTER_ZOOM => self.frames < 2,
+            _ => false,
+        }
     }
 
     /// Starts the idle kind.
     #[doc(alias = "gctransitionDll_entrypoint_5")]
     pub fn start_idle(&mut self, env: &mut impl TransitionEnvironment) -> Fate {
-        self.start(kind::IDLE.into(), None, env)
+        self.start(Kind::IDLE.word(), None, env)
     }
 
     /// Starts the exit transition of the current map.
@@ -522,10 +582,8 @@ impl Transition {
         env: &mut impl TransitionEnvironment,
     ) -> Fate {
         let map = env.current_map() as u32;
-        let id = data.maps_entry(map).exit_id;
-        let entry = find_descriptor(data.descriptors, i32::from(id))
-            .expect("the per-map table names a descriptor that exists");
-        self.start(i32::from(entry.kind), Some(entry), env)
+        let id = find_map_transitions(data.maps, map).exit_id;
+        self.start_by_id(id, data, env)
     }
 
     /// Starts the transition that is `index` in the list of descriptors.
@@ -544,7 +602,7 @@ impl Transition {
             .ok()
             .and_then(|index| data.listed.get(index))
             .expect("the index names a descriptor of the list");
-        self.start(i32::from(entry.kind), Some(entry), env)
+        self.start(entry.kind.word(), Some(entry), env)
     }
 
     /// Advances the transition by a frame.
@@ -564,9 +622,9 @@ impl Transition {
             env.frame_delta()
         };
         if self.descriptor.id != 0 {
-            if self.controller != 0 {
-                env.update_controller(self.controller);
-                if self.kind == kind::ZOOM_IN {
+            if let Some(controller) = self.controller {
+                env.update_controller(controller);
+                if self.kind == Kind::ZOOM_IN {
                     match self.phase {
                         0 | 3 => {}
                         1 => {
@@ -588,10 +646,12 @@ impl Transition {
                 self.time += delta;
             }
             if self.descriptor.duration < self.time
-                || (self.controller != 0 && env.controller_is_stopped(self.controller))
+                || self
+                    .controller
+                    .is_some_and(|controller| env.controller_is_stopped(controller))
             {
                 self.time = self.descriptor.duration;
-                if self.kind == kind::ZOOM_IN || self.kind == kind::ZOOM_OUT {
+                if matches!(self.kind, Kind::ZOOM_IN | Kind::ZOOM_OUT) {
                     self.rotation -= ZOOM_TURN;
                     if self.rotation < -FULL_TURN {
                         self.rotation += FULL_TURN;
@@ -600,21 +660,17 @@ impl Transition {
                         self.rotation -= FULL_TURN;
                     }
                 }
-                fate = self.start(i32::from(self.descriptor.next_kind), None, env);
-                if self.controller != 0 {
+                fate = self.start(self.descriptor.next_kind.word(), None, env);
+                // The original's `if (self->anctrl) func_800EA170();`. A start
+                // without a descriptor has just freed the controller, so the
+                // tick never runs; the branch is kept as the original has it.
+                if self.controller.is_some() {
                     env.run_world_tick();
                 }
             }
             self.phase = self.phase.wrapping_add(1);
         }
         fate
-    }
-}
-
-impl TransitionData<'_> {
-    /// The per-map entry for `map`.
-    fn maps_entry(&self, map: u32) -> &MapTransitions {
-        find_map_transitions(self.maps, map)
     }
 }
 
@@ -626,7 +682,7 @@ mod tests {
     struct Recorder {
         calls: Vec<String>,
         map: i32,
-        controller: u32,
+        controller: Option<ControllerHandle>,
         stopped: bool,
     }
 
@@ -640,38 +696,42 @@ mod tests {
         fn intro_sync_delta(&mut self) -> f32 {
             0.25
         }
-        fn new_animation_controller(&mut self, kind: i32) -> u32 {
+        fn new_animation_controller(&mut self, kind: i32) -> Option<ControllerHandle> {
             self.calls.push(format!("new {kind}"));
             self.controller
         }
-        fn free_animation_controller(&mut self, controller: u32) {
-            self.calls.push(format!("free {controller}"));
+        fn free_animation_controller(&mut self, controller: ControllerHandle) {
+            self.calls.push(format!("free {}", controller.word()));
         }
-        fn reset_animation_controller(&mut self, _: u32) {
+        fn reset_animation_controller(&mut self, _: Option<ControllerHandle>) {
             self.calls.push("reset".into());
         }
-        fn set_controller_animation(&mut self, _: u32, animation: i32) {
+        fn set_controller_animation(&mut self, _: Option<ControllerHandle>, animation: i32) {
             self.calls.push(format!("animation {animation}"));
         }
-        fn set_controller_duration(&mut self, _: u32, duration: f32) {
+        fn set_controller_duration(&mut self, _: Option<ControllerHandle>, duration: f32) {
             self.calls.push(format!("duration {duration}"));
         }
-        fn set_controller_playback_type(&mut self, _: u32, playback_type: i32) {
+        fn set_controller_playback_type(
+            &mut self,
+            _: Option<ControllerHandle>,
+            playback_type: i32,
+        ) {
             self.calls.push(format!("playback {playback_type}"));
         }
-        fn set_controller_flag(&mut self, _: u32, flag: i32) {
+        fn set_controller_flag(&mut self, _: Option<ControllerHandle>, flag: i32) {
             self.calls.push(format!("flag {flag}"));
         }
-        fn set_controller_timer(&mut self, _: u32, timer: f32) {
+        fn set_controller_timer(&mut self, _: Option<ControllerHandle>, timer: f32) {
             self.calls.push(format!("timer {timer}"));
         }
-        fn start_controller(&mut self, _: u32) {
+        fn start_controller(&mut self, _: Option<ControllerHandle>) {
             self.calls.push("start".into());
         }
-        fn update_controller(&mut self, _: u32) {
+        fn update_controller(&mut self, _: ControllerHandle) {
             self.calls.push("update".into());
         }
-        fn controller_is_stopped(&mut self, _: u32) -> bool {
+        fn controller_is_stopped(&mut self, _: ControllerHandle) -> bool {
             self.stopped
         }
         fn set_player_control_locked(&mut self, locked: bool) {
@@ -704,12 +764,9 @@ mod tests {
         fn play_listed_sound(&mut self, index: i32) {
             self.calls.push(format!("sound {index}"));
         }
-        fn free_block(&mut self, block: usize, _: &Transition) {
-            self.calls.push(format!("block {block}"));
-        }
     }
 
-    fn descriptor(id: u8, kind: u8, next_kind: u8, duration: f32) -> TransitionDescriptor {
+    fn descriptor(id: u8, kind: Kind, next_kind: Kind, duration: f32) -> TransitionDescriptor {
         TransitionDescriptor {
             id,
             kind,
@@ -722,12 +779,15 @@ mod tests {
     #[test]
     fn descriptors_are_found_until_the_end_entry() {
         let table = [
-            descriptor(3, 5, 1, 1.0),
-            descriptor(7, 6, 1, 1.0),
-            descriptor(0, 0, 0, 0.0),
-            descriptor(9, 9, 9, 9.0),
+            descriptor(3, Kind::ZOOM_IN, Kind::IDLE, 1.0),
+            descriptor(7, Kind::ZOOM_OUT, Kind::IDLE, 1.0),
+            descriptor(0, Kind::NEW, Kind::NEW, 0.0),
+            descriptor(9, Kind::FADE_TO_WHITE, Kind::FADE_TO_WHITE, 9.0),
         ];
-        assert_eq!(find_descriptor(&table, 7).map(|d| d.kind), Some(6));
+        assert_eq!(
+            find_descriptor(&table, 7).map(|d| d.kind),
+            Some(Kind::ZOOM_OUT)
+        );
         assert_eq!(find_descriptor(&table, 9), None);
         assert_eq!(find_descriptor(&table, 0), None);
         assert_eq!(find_descriptor(&table, 0x103), None);
@@ -754,31 +814,58 @@ mod tests {
     #[test]
     fn a_new_object_starts_idle_and_is_not_released() {
         let mut env = Recorder::default();
-        let mut object = Transition::zeroed();
+        let mut object = Transition::default();
         assert_eq!(
             object.init(4, &AnimationSettings::new(1), &mut env),
             Fate::Keep
         );
         assert_eq!(object.id, 4);
-        assert_eq!(object.kind, kind::IDLE);
+        assert_eq!(object.kind, Kind::IDLE);
         assert_eq!(object.use_intro_clock, 1);
         assert!(env.calls.is_empty());
         assert_eq!(object.start_idle(&mut env), Fate::Release);
-        assert_eq!(object.kind, kind::IDLE);
+        assert_eq!(object.kind, Kind::IDLE);
+    }
+
+    #[test]
+    fn a_word_beyond_a_byte_starts_no_kind_but_stores_its_low_byte() {
+        let mut env = Recorder::default();
+        let mut object = Transition::default();
+        let _ = object.init(4, &AnimationSettings::default(), &mut env);
+        // 0x101 is not the idle kind, so the object is not released.
+        assert_eq!(object.start(0x101, None, &mut env), Fate::Keep);
+        assert_eq!(object.kind, Kind::IDLE);
+        assert_eq!(object.start(0x105, None, &mut env), Fate::Keep);
+        assert_eq!(object.kind, Kind::ZOOM_IN);
+        assert!(env.calls.is_empty(), "no music for a word that is not 5");
+    }
+
+    #[test]
+    fn the_zoom_in_does_not_cover_the_screen() {
+        let mut object = Transition {
+            kind: Kind::ZOOM_IN,
+            ..Transition::default()
+        };
+        assert!(!object.covers_screen());
+        object.kind = Kind::ZOOM_OUT;
+        assert!(object.covers_screen());
+        object.kind = Kind::MODEL_HOLD;
+        object.frames = 2;
+        assert!(!object.covers_screen());
     }
 
     #[test]
     fn a_zoom_in_with_an_animation_runs_its_phases() {
         let mut env = Recorder {
-            controller: 77,
+            controller: ControllerHandle::from_word(77),
             ..Recorder::default()
         };
-        let mut object = Transition::zeroed();
+        let mut object = Transition::default();
         let _ = object.init(4, &AnimationSettings::default(), &mut env);
-        let mut zoom = descriptor(3, kind::ZOOM_IN, kind::IDLE, 1.0);
+        let mut zoom = descriptor(3, Kind::ZOOM_IN, Kind::IDLE, 1.0);
         zoom.animation = 5;
-        let _ = object.start(i32::from(zoom.kind), Some(&zoom), &mut env);
-        assert_eq!(object.controller, 77);
+        let _ = object.start(zoom.kind.word(), Some(&zoom), &mut env);
+        assert_eq!(object.controller, ControllerHandle::from_word(77));
         assert_eq!(
             env.calls,
             [
