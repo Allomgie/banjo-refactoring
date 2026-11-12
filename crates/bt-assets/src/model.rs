@@ -477,6 +477,15 @@ impl VertexList {
         bytes
     }
 
+    /// The private copy of the list that `func_80100D24` keeps for an
+    /// instance: the clone of `func_800B2400` with the low bit of the count
+    /// word set (the one-bit field at the end of the word).
+    pub fn with_copy_flag(&self) -> VertexList {
+        let mut copy = self.clone();
+        copy.count_word |= 1;
+        copy
+    }
+
     /// The vertices.
     pub fn vertices(&self) -> &[N64Vertex] {
         &self.vertices

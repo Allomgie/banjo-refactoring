@@ -38,12 +38,16 @@
 //!
 //! - An **instance** record (12 bytes): two pointers to private copies of a
 //!   model's vertex list (a copy is the clone of `func_800B2400`, a
-//!   [`VertexList`]), the id of the variant (0 for none), an *active* byte and
-//!   the release timer. [`VertexInstance`].
+//!   [`VertexList`]), the id of the variant (a byte, 0 for none), an *active*
+//!   byte and the release timer. [`VertexInstance`].
 //! - A **variant** record (12 bytes): the packed vertex buffer that the
 //!   `glpackvtx` overlay built for a model, an animation and a tint, the model
 //!   and animation ids, a reference count and the tint (three bytes).
 //!   [`VertexVariant`].
+//!
+//! The two kinds of record are named by their index in their pool:
+//! [`InstanceId`] (the `s16` the callers keep) and [`VariantId`] (the byte an
+//! instance stores, never 0).
 //!
 //! The renderer's overlay (`glpackvtx`, ported as [`packed_vertices`]) and the
 //! asset cache (`func_800D674C`, which returns a loaded model or animation) are
@@ -55,12 +59,12 @@
 //! # Equivalence decisions
 //!
 //! - **Pointers become ownership.** The vertex copies are `VertexList`s the
-//!   instance owns; `func_800B23E0` (the free of a copy) is dropping it
-//!   (`take`). A released record keeps its other fields: the original does
-//!   not clear the dead pointers either, and nothing reads them (the only way
-//!   to a record is `func_80100D24`, which sets every field). The oracle's
-//!   adapter leaves the bytes of the dead pointers as the original leaves them
-//!   (category A of the findings report).
+//!   instance owns; `func_800B23E0` (the free of a copy) is dropping it. A
+//!   released record keeps its other fields: the original does not clear the
+//!   dead pointers either, and nothing reads them (the only way to a record
+//!   is `func_80100D24`, which sets every field). The oracle's adapter leaves
+//!   the bytes of the dead pointers as the original leaves them (category A
+//!   of the findings report).
 //! - **The first two bytes of a record** are its pointer to the first vertex
 //!   copy and, while the record is free, its link in the chain of free records;
 //!   the port's pool keeps the link in a field of its own
@@ -75,8 +79,14 @@
 //!   to [`FIRST_UNIQUE_ANIM_ID`] (`0x3667`). The map load calls it before any
 //!   `func_80100F0C`; the port starts at 0 too (§6.2) and does not guess.
 //! - **Stores into narrower fields** keep the low bits: the variant's model
-//!   and animation ids are `s16`, its reference count and the instance's
-//!   variant id are bytes (`as`); the reference count wraps at 255.
+//!   and animation ids are `s16`, its reference count is a byte (`as`); the
+//!   reference count wraps at 255.
+//! - **Ids.** The original passes a variant's index as an `s32` and stores its
+//!   low byte in the instance; [`VariantId`] is that byte. A variant pool of
+//!   more than 255 records, which the specs do not reach, would give ids whose
+//!   byte names another record or none; the port names the record of the byte
+//!   and panics for a byte of 0. An instance's index fits the `s16` of
+//!   [`InstanceId`], since a pool's capacity is an `s16`.
 //! - **A packed buffer that is NULL.** `_glpackvtx_entrypoint_0` returns a
 //!   buffer; the port's [`VertexInstanceEnvironment::pack_vertices`] returns a
 //!   handle and no NULL is modelled (category A).
@@ -95,6 +105,8 @@
 
 pub mod packed_vertices;
 
+use std::num::NonZeroU8;
+
 use bt_assets::model::{Model, VertexList};
 use bt_core::collections::FreeListPool;
 use bt_core::math::color::{self, IntRgb, Rgb8};
@@ -104,13 +116,14 @@ use bt_core::math::color::{self, IntRgb, Rgb8};
 pub const INITIAL_POOL_RECORDS: i32 = 2;
 
 /// The first unique animation id: `func_80100B3C` sets the counter to it. Ids
-/// below `0x3666` are real animation assets.
+/// below [`ASSET_ANIM_ID_END`] are real animation assets.
 #[doc(alias = "D_80135A68")]
 pub const FIRST_UNIQUE_ANIM_ID: i32 = 0x3667;
 
-/// The animation id below which a variant's animation is a real asset (and
-/// above which it is a unique id of `func_80100F0C`).
-const LAST_ASSET_ANIM_ID: i16 = 0x3666;
+/// The end of the animation asset ids: a variant whose animation id is below
+/// it was packed for a real asset, one at or above it has a unique id of
+/// `func_80100F0C`.
+pub const ASSET_ANIM_ID_END: i16 = 0x3666;
 
 /// The number of frames a released instance waits (`func_80100E18`).
 pub const RELEASE_DELAY_FRAMES: u8 = 2;
@@ -122,6 +135,53 @@ pub struct PackedVertexBuffer(pub u32);
 /// A loaded animation asset: an opaque handle (`func_800D674C`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AnimationHandle(pub u32);
+
+/// An instance record: its index in the instance pool, as the `s16` the
+/// callers keep (`func_80100D24` returns it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct InstanceId(pub i16);
+
+impl InstanceId {
+    /// The record at a pool index (the index of a pool, whose capacity is an
+    /// `s16`, fits).
+    fn from_index(index: i32) -> InstanceId {
+        InstanceId(index as i16)
+    }
+
+    fn index(self) -> i32 {
+        i32::from(self.0)
+    }
+}
+
+/// A variant record: its index in the variant pool, as the byte an instance
+/// stores (the byte 0 is no variant, so an id is never 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VariantId(NonZeroU8);
+
+impl VariantId {
+    /// The variant an instance's byte names, `None` for 0.
+    pub fn from_byte(byte: u8) -> Option<VariantId> {
+        NonZeroU8::new(byte).map(VariantId)
+    }
+
+    /// The byte an instance stores.
+    pub fn byte(self) -> u8 {
+        self.0.get()
+    }
+
+    /// The record at a pool index, by the low byte the original stores.
+    ///
+    /// # Panics
+    ///
+    /// For an index whose low byte is 0 (see the module doc, "Ids").
+    fn from_index(index: i32) -> VariantId {
+        VariantId::from_byte(index as u8).expect("a variant index has a low byte other than 0")
+    }
+
+    fn index(self) -> i32 {
+        i32::from(self.0.get())
+    }
+}
 
 /// What the instance code asks of the asset cache and the renderer's overlay.
 pub trait VertexInstanceEnvironment {
@@ -155,8 +215,8 @@ pub struct VertexInstance {
     /// The private copies of the model's vertex list (up to two, for double
     /// buffering).
     pub vertex_copies: [Option<VertexList>; 2],
-    /// The id of the packed variant, 0 for none.
-    pub variant_id: u8,
+    /// The packed variant (the byte at `+8`, 0 for none).
+    pub variant: Option<VariantId>,
     /// Whether the instance is in use (the byte at `+9`).
     pub active: bool,
     /// The release countdown in frames, 0 for none.
@@ -190,6 +250,14 @@ pub struct VertexInstances {
     variants: Option<FreeListPool<VertexVariant>>,
     /// `D_80135A68`.
     next_anim_id: i32,
+}
+
+/// Takes a record of a pool, creating the pool on first use, and returns its
+/// index.
+fn allocate<T: Default>(pool: &mut Option<FreeListPool<T>>) -> i32 {
+    pool.get_or_insert_with(|| FreeListPool::new(INITIAL_POOL_RECORDS))
+        .take_slot()
+        .0
 }
 
 impl VertexInstances {
@@ -229,25 +297,41 @@ impl VertexInstances {
         self.variants.as_mut().expect("the variant pool exists")
     }
 
-    /// Takes a record of the instance pool, creating the pool on first use,
-    /// and returns its index (the original also returns the record's
-    /// address).
-    #[doc(alias = "func_80100690")]
-    pub fn allocate_instance(&mut self) -> i32 {
+    fn instance(&self, id: InstanceId) -> &VertexInstance {
         self.instances
-            .get_or_insert_with(|| FreeListPool::new(INITIAL_POOL_RECORDS))
-            .take_slot()
-            .0
+            .as_ref()
+            .expect("the instance pool exists")
+            .at(id.index())
+    }
+
+    fn instance_mut(&mut self, id: InstanceId) -> &mut VertexInstance {
+        self.instance_pool().at_mut(id.index())
+    }
+
+    fn variant(&self, id: VariantId) -> &VertexVariant {
+        self.variants
+            .as_ref()
+            .expect("the variant pool exists")
+            .at(id.index())
+    }
+
+    fn variant_mut(&mut self, id: VariantId) -> &mut VertexVariant {
+        self.variant_pool().at_mut(id.index())
+    }
+
+    /// Takes a record of the instance pool, creating the pool on first use,
+    /// and returns its id (the original returns the record's address and
+    /// writes the index to the caller's word).
+    #[doc(alias = "func_80100690")]
+    pub fn allocate_instance(&mut self) -> InstanceId {
+        InstanceId::from_index(allocate(&mut self.instances))
     }
 
     /// Takes a record of the variant pool, creating the pool on first use,
-    /// and returns its index.
+    /// and returns its id.
     #[doc(alias = "func_801006E0")]
-    pub fn allocate_variant(&mut self) -> i32 {
-        self.variants
-            .get_or_insert_with(|| FreeListPool::new(INITIAL_POOL_RECORDS))
-            .take_slot()
-            .0
+    pub fn allocate_variant(&mut self) -> VariantId {
+        VariantId::from_index(allocate(&mut self.variants))
     }
 
     /// Whether a tint equals the one a variant was packed with: no tint
@@ -265,9 +349,9 @@ impl VertexInstances {
         }
     }
 
-    /// The id of the variant for the model, the animation and the tint: the
-    /// first record in use that matches gets a reference more; with none, a
-    /// new record is packed (an animation id of 0 means no animation).
+    /// The variant for the model, the animation and the tint: the first
+    /// record in use that matches gets a reference more; with none, a new
+    /// record is packed (an animation id of 0 means no animation).
     #[doc(alias = "func_801007B8")]
     pub fn find_or_create_variant(
         &mut self,
@@ -276,27 +360,25 @@ impl VertexInstances {
         anim_id: i32,
         rgb: Option<&IntRgb>,
         env: &mut impl VertexInstanceEnvironment,
-    ) -> i32 {
+    ) -> VariantId {
         if let Some(pool) = self.variants.as_mut() {
-            let mut id = 1;
-            while id < i32::from(pool.capacity()) {
-                if pool.is_element_alive(id) {
-                    let entry = &mut pool.slots[id as usize].value;
-                    if model_id == i32::from(entry.model_id)
-                        && anim_id == i32::from(entry.anim_id)
-                        && Self::tint_matches(rgb, &entry.rgb)
-                    {
-                        entry.refcount = entry.refcount.wrapping_add(1);
-                        return id;
-                    }
-                }
-                id += 1;
+            let found = (1..i32::from(pool.capacity())).find(|&index| {
+                let entry = pool.at(index);
+                pool.is_element_alive(index)
+                    && model_id == i32::from(entry.model_id)
+                    && anim_id == i32::from(entry.anim_id)
+                    && Self::tint_matches(rgb, &entry.rgb)
+            });
+            if let Some(index) = found {
+                let entry = pool.at_mut(index);
+                entry.refcount = entry.refcount.wrapping_add(1);
+                return VariantId::from_index(index);
             }
         }
         let id = self.allocate_variant();
         let animation = (anim_id != 0).then(|| env.animation(anim_id));
         let packed = env.pack_vertices(model, animation, rgb);
-        let entry = &mut self.variant_pool().slots[id as usize].value;
+        let entry = self.variant_mut(id);
         entry.packed = Some(packed);
         entry.model_id = model_id as i16;
         entry.anim_id = anim_id as i16;
@@ -316,18 +398,19 @@ impl VertexInstances {
     ///
     /// If there is no variant pool or the id is not a record of it.
     #[doc(alias = "func_80100938")]
-    pub fn release_variant(&mut self, cache_id: i32, env: &mut impl VertexInstanceEnvironment) {
-        let pool = self.variant_pool();
-        let entry = &mut pool.slots[cache_id as usize].value;
+    pub fn release_variant(&mut self, id: VariantId, env: &mut impl VertexInstanceEnvironment) {
+        let entry = self.variant_mut(id);
         entry.refcount = entry.refcount.wrapping_sub(1);
-        if entry.refcount == 0 {
-            let packed = entry.packed.take();
-            entry.model_id = 0;
-            env.release_packed_vertices(packed);
-            pool.erase(cache_id);
-            if pool.used_count() == 0 {
-                self.variants = None;
-            }
+        if entry.refcount != 0 {
+            return;
+        }
+        let packed = entry.packed.take();
+        entry.model_id = 0;
+        env.release_packed_vertices(packed);
+        let pool = self.variant_pool();
+        pool.erase(id.index());
+        if pool.used_count() == 0 {
+            self.variants = None;
         }
     }
 
@@ -339,20 +422,15 @@ impl VertexInstances {
     ///
     /// If there is no instance pool or the id is not a record of it.
     #[doc(alias = "func_801009C4")]
-    pub fn release_instance(&mut self, instance_id: i32, env: &mut impl VertexInstanceEnvironment) {
-        let instance = &mut self.instance_pool().slots[instance_id as usize].value;
-        for copy in &mut instance.vertex_copies {
-            if let Some(copy) = copy.take() {
-                drop(copy);
-            }
+    pub fn release_instance(&mut self, id: InstanceId, env: &mut impl VertexInstanceEnvironment) {
+        let instance = self.instance_mut(id);
+        instance.vertex_copies = [None, None];
+        if let Some(variant) = instance.variant {
+            self.release_variant(variant, env);
         }
-        let variant_id = instance.variant_id;
-        if variant_id != 0 {
-            self.release_variant(i32::from(variant_id), env);
-        }
+        self.instance_mut(id).active = false;
         let pool = self.instance_pool();
-        pool.slots[instance_id as usize].value.active = false;
-        pool.erase(instance_id);
+        pool.erase(id.index());
         if pool.used_count() == 0 {
             self.instances = None;
         }
@@ -366,12 +444,8 @@ impl VertexInstances {
     /// If there is no instance pool, the id is not a record of it, or the
     /// index is not 0 or 1.
     #[doc(alias = "func_80100A74")]
-    pub fn instance_buffer(&self, instance_id: i16, buffer_index: usize) -> Option<&VertexList> {
-        let instance = self
-            .instances
-            .as_ref()
-            .expect("the instance pool exists")
-            .at(i32::from(instance_id));
+    pub fn instance_buffer(&self, id: InstanceId, buffer_index: usize) -> Option<&VertexList> {
+        let instance = self.instance(id);
         if instance.active {
             instance.vertex_copies[buffer_index].as_ref()
         } else {
@@ -386,20 +460,8 @@ impl VertexInstances {
     ///
     /// If there is no instance pool, or the id is not a record of it.
     #[doc(alias = "func_80100AC4")]
-    pub fn packed_buffer(&self, instance_id: i16) -> Option<PackedVertexBuffer> {
-        let instance = self
-            .instances
-            .as_ref()
-            .expect("the instance pool exists")
-            .at(i32::from(instance_id));
-        if instance.variant_id == 0 {
-            return None;
-        }
-        let variant = self
-            .variants
-            .as_ref()
-            .expect("the variant pool exists")
-            .at(i32::from(instance.variant_id));
+    pub fn packed_buffer(&self, id: InstanceId) -> Option<PackedVertexBuffer> {
+        let variant = self.variant(self.instance(id).variant?);
         if variant.refcount != 0 {
             variant.packed
         } else {
@@ -413,6 +475,14 @@ impl VertexInstances {
         self.next_anim_id = FIRST_UNIQUE_ANIM_ID;
     }
 
+    /// Whether the instance pool exists and has a record at `index`: the
+    /// condition of the walks over the pool, which a release may free.
+    fn pool_reaches(&self, index: i32) -> bool {
+        self.instances
+            .as_ref()
+            .is_some_and(|pool| index < i32::from(pool.capacity()))
+    }
+
     /// Frees every instance and variant: the pending releases run twice (two
     /// frames' countdown), then every instance in use is released, and the
     /// packed buffer of every remaining variant is released; the pools go.
@@ -420,22 +490,18 @@ impl VertexInstances {
     pub fn free_all(&mut self, env: &mut impl VertexInstanceEnvironment) {
         self.release_pending(env);
         self.release_pending(env);
-        let mut id = 1;
-        while self
-            .instances
-            .as_ref()
-            .is_some_and(|pool| id < i32::from(pool.capacity()))
-        {
-            if self.instance_pool().is_element_alive(id) {
-                self.release_instance(id, env);
+        let mut index = 1;
+        while self.pool_reaches(index) {
+            if self.instance_pool().is_element_alive(index) {
+                self.release_instance(InstanceId::from_index(index), env);
             }
-            id += 1;
+            index += 1;
         }
         self.instances = None;
         if let Some(pool) = self.variants.take() {
-            for id in 1..i32::from(pool.capacity()) {
-                if pool.is_element_alive(id) {
-                    env.release_packed_vertices(pool.at(id).packed);
+            for index in 1..i32::from(pool.capacity()) {
+                if pool.is_element_alive(index) {
+                    env.release_packed_vertices(pool.at(index).packed);
                 }
             }
         }
@@ -446,29 +512,19 @@ impl VertexInstances {
     /// records (the head only) has nothing to do.
     #[doc(alias = "func_80100C74")]
     pub fn release_pending(&mut self, env: &mut impl VertexInstanceEnvironment) {
-        let Some(pool) = self.instances.as_ref() else {
-            return;
-        };
-        if i32::from(pool.capacity()) < 2 {
-            return;
-        }
-        let mut id = 1;
-        loop {
+        let mut index = 1;
+        while self.pool_reaches(index) {
             let pool = self.instance_pool();
-            if pool.is_element_alive(id) {
-                let instance = &mut pool.slots[id as usize].value;
+            if pool.is_element_alive(index) {
+                let instance = pool.at_mut(index);
                 if instance.release_timer != 0 {
                     instance.release_timer -= 1;
                     if instance.release_timer == 0 {
-                        self.release_instance(id, env);
+                        self.release_instance(InstanceId::from_index(index), env);
                     }
                 }
             }
-            id += 1;
-            match self.instances.as_ref() {
-                Some(pool) if id < i32::from(pool.capacity()) => {}
-                _ => break,
-            }
+            index += 1;
         }
     }
 
@@ -491,28 +547,25 @@ impl VertexInstances {
         anim_id: i32,
         rgb: Option<&IntRgb>,
         env: &mut impl VertexInstanceEnvironment,
-    ) -> i16 {
-        let instance_id = self.allocate_instance();
+    ) -> InstanceId {
+        let id = self.allocate_instance();
         let list = model
             .vertex_list()
             .expect("a model has a readable vertex list");
         let mut copies = [None, None];
-        for (i, copy) in copies.iter_mut().enumerate() {
-            if (i as i32) < copy_count {
-                *copy = Some(flagged_copy(&list));
+        for (i, copy) in (0..).zip(copies.iter_mut()) {
+            if i < copy_count {
+                *copy = Some(list.with_copy_flag());
             }
         }
-        let variant_id = if with_variant {
-            self.find_or_create_variant(model, model_id, anim_id, rgb, env) as u8
-        } else {
-            0
-        };
-        let instance = &mut self.instance_pool().slots[instance_id as usize].value;
+        let variant =
+            with_variant.then(|| self.find_or_create_variant(model, model_id, anim_id, rgb, env));
+        let instance = self.instance_mut(id);
         instance.vertex_copies = copies;
-        instance.variant_id = variant_id;
+        instance.variant = variant;
         instance.active = true;
         instance.release_timer = 0;
-        instance_id as i16
+        id
     }
 
     /// Starts the release countdown of an instance: [`RELEASE_DELAY_FRAMES`]
@@ -522,10 +575,8 @@ impl VertexInstances {
     ///
     /// If there is no instance pool or the id is not a record of it.
     #[doc(alias = "func_80100E18")]
-    pub fn start_release(&mut self, instance_id: i16) {
-        self.instance_pool().slots[instance_id as usize]
-            .value
-            .release_timer = RELEASE_DELAY_FRAMES;
+    pub fn start_release(&mut self, id: InstanceId) {
+        self.instance_mut(id).release_timer = RELEASE_DELAY_FRAMES;
     }
 
     /// Gives an instance its own packed variant built from `animation`, with a
@@ -540,37 +591,31 @@ impl VertexInstances {
     #[doc(alias = "func_80100F0C")]
     pub fn regenerate_variant(
         &mut self,
-        instance_id: i16,
+        id: InstanceId,
         animation: AnimationHandle,
         env: &mut impl VertexInstanceEnvironment,
     ) {
-        let variant_id = self.instance_pool().slots[instance_id as usize]
-            .value
-            .variant_id;
-        if variant_id == 0 {
+        let Some(old) = self.instance_mut(id).variant else {
             return;
-        }
-        let variant = &self.variant_pool().slots[usize::from(variant_id)].value;
+        };
+        let variant = self.variant(old);
         if variant.refcount == 0 {
             return;
         }
         let model_id = i32::from(variant.model_id);
-        let slot = if variant.anim_id < LAST_ASSET_ANIM_ID {
-            self.release_variant(i32::from(variant_id), env);
-            let slot = self.allocate_variant();
-            self.instance_pool().slots[instance_id as usize]
-                .value
-                .variant_id = slot as u8;
-            slot
+        let target = if variant.anim_id < ASSET_ANIM_ID_END {
+            self.release_variant(old, env);
+            let new = self.allocate_variant();
+            self.instance_mut(id).variant = Some(new);
+            new
         } else {
-            let packed = variant.packed;
-            env.release_packed_vertices(packed);
-            i32::from(variant_id)
+            env.release_packed_vertices(variant.packed);
+            old
         };
         let model = env.model(model_id);
         let packed = env.pack_vertices(&model, Some(animation), None);
         let next_anim_id = self.next_anim_id;
-        let variant = &mut self.variant_pool().slots[slot as usize].value;
+        let variant = self.variant_mut(target);
         variant.packed = Some(packed);
         variant.model_id = model_id as i16;
         variant.anim_id = next_anim_id as i16;
@@ -578,18 +623,6 @@ impl VertexInstances {
         self.next_anim_id += 1;
     }
 }
-
-/// A private copy of a model's vertex list as `func_80100D24` makes it: the
-/// clone of `func_800B2400`, with the low bit of the count word set (the
-/// original sets the one-bit field at the end of the word at `+0x14`).
-fn flagged_copy(list: &VertexList) -> VertexList {
-    let mut bytes = list.clone().to_bytes();
-    bytes[COUNT_WORD_LOW_BYTE] |= 1;
-    VertexList::parse(&bytes).expect("a flagged copy parses like the list")
-}
-
-/// Where the low byte of a vertex list's count word lies.
-const COUNT_WORD_LOW_BYTE: usize = 0x17;
 
 #[cfg(test)]
 mod tests {
@@ -630,12 +663,16 @@ mod tests {
         Model::new(bytes)
     }
 
+    fn variant(byte: u8) -> VariantId {
+        VariantId::from_byte(byte).expect("a variant byte other than 0")
+    }
+
     #[test]
     fn instances_take_the_first_free_record_and_the_pool_grows() {
         let mut state = VertexInstances::default();
-        assert_eq!(state.allocate_instance(), 1);
-        assert_eq!(state.allocate_instance(), 2);
-        assert_eq!(state.allocate_instance(), 3);
+        assert_eq!(state.allocate_instance(), InstanceId(1));
+        assert_eq!(state.allocate_instance(), InstanceId(2));
+        assert_eq!(state.allocate_instance(), InstanceId(3));
         assert_eq!(state.instances().unwrap().capacity(), 13);
     }
 
@@ -644,10 +681,11 @@ mod tests {
         let mut env = Env::default();
         let mut state = VertexInstances::default();
         let id = state.create_instance(&model(), 5, 2, false, 0, None, &mut env);
-        assert_eq!(id, 1);
+        assert_eq!(id, InstanceId(1));
         let copy = state.instance_buffer(id, 1).expect("a second copy");
         assert_eq!(copy.vertex_count(), 2);
-        assert_eq!(copy.to_bytes()[COUNT_WORD_LOW_BYTE] & 1, 1);
+        // The low bit of the count word (the byte at +0x17).
+        assert_eq!(copy.to_bytes()[0x17] & 1, 1);
         state.start_release(id);
         state.release_pending(&mut env);
         assert!(state.instances().is_some());
@@ -663,13 +701,13 @@ mod tests {
         let b = state.find_or_create_variant(&model(), 1, 0, None, &mut env);
         let tint = IntRgb::new(1, 2, 3);
         let c = state.find_or_create_variant(&model(), 1, 0, Some(&tint), &mut env);
-        assert_eq!((a, b, c), (1, 1, 2));
+        assert_eq!((a, b, c), (variant(1), variant(1), variant(2)));
         assert_eq!(state.variants().unwrap().at(1).refcount, 2);
-        state.release_variant(1, &mut env);
+        state.release_variant(a, &mut env);
         assert!(env.released.is_empty());
-        state.release_variant(1, &mut env);
+        state.release_variant(a, &mut env);
         assert_eq!(env.released, [Some(PackedVertexBuffer(1))]);
-        state.release_variant(2, &mut env);
+        state.release_variant(c, &mut env);
         assert!(state.variants().is_none());
     }
 
@@ -680,15 +718,14 @@ mod tests {
         state.reset_anim_id();
         let id = state.create_instance(&model(), 7, 0, true, 3, None, &mut env);
         state.regenerate_variant(id, AnimationHandle(9), &mut env);
-        let instance = state.instances().unwrap().at(1);
-        let variant = state.variants().unwrap().at(i32::from(instance.variant_id));
-        assert_eq!(i32::from(variant.anim_id), FIRST_UNIQUE_ANIM_ID);
+        let regenerated = state.instance(id).variant.expect("a variant");
+        let entry = state.variant(regenerated);
+        assert_eq!(i32::from(entry.anim_id), FIRST_UNIQUE_ANIM_ID);
         assert_eq!(state.next_anim_id(), FIRST_UNIQUE_ANIM_ID + 1);
-        assert_eq!(variant.model_id, 7);
+        assert_eq!(entry.model_id, 7);
         // A second regeneration repacks in place.
-        let before = instance.variant_id;
         state.regenerate_variant(id, AnimationHandle(9), &mut env);
-        assert_eq!(state.instances().unwrap().at(1).variant_id, before);
+        assert_eq!(state.instance(id).variant, Some(regenerated));
     }
 
     #[test]
@@ -700,6 +737,22 @@ mod tests {
         state.free_all(&mut env);
         assert!(state.instances().is_none());
         assert!(state.variants().is_none());
+    }
+
+    #[test]
+    fn an_instance_without_a_variant_has_no_packed_buffer() {
+        let mut env = Env::default();
+        let mut state = VertexInstances::default();
+        let plain = state.create_instance(&model(), 1, 0, false, 0, None, &mut env);
+        let packed = state.create_instance(&model(), 1, 0, true, 0, None, &mut env);
+        assert_eq!(state.packed_buffer(plain), None);
+        assert_eq!(state.packed_buffer(packed), Some(PackedVertexBuffer(1)));
+    }
+
+    #[test]
+    fn a_variant_byte_of_zero_is_no_variant() {
+        assert_eq!(VariantId::from_byte(0), None);
+        assert_eq!(variant(5).byte(), 5);
     }
 
     #[test]

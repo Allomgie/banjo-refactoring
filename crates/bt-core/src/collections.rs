@@ -399,6 +399,12 @@ impl<T> FreeListPool<T> {
         &self.slots[index as usize].value
     }
 
+    /// The element in slot `index`, to change it (a free slot too).
+    #[doc(alias = "freelist_at")]
+    pub fn at_mut(&mut self, index: i32) -> &mut T {
+        &mut self.slots[index as usize].value
+    }
+
     /// The number of slots, the head included.
     #[doc(alias = "freelist_capacity")]
     pub fn capacity(&self) -> i16 {
