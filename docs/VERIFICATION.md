@@ -873,8 +873,10 @@ notes = "..."
     smallest and the largest of each selected type. By default every
     selected asset runs (decision D1); a function whose sweep becomes a
     bottleneck samples, with a comment why. `BT_ORACLE_FULL=1` runs every
-    asset anyway; `BT_ORACLE_STEP=n` takes every n-th (for mutation checks
-    of a port; the gates leave both unset).
+    asset anyway; `BT_ORACLE_STEP=n` takes every n-th, only as a first pass
+    of a mutation check: a mutant that survives the stepped sweep always runs
+    the full sweep, so a survivor is never decided by a thinner sweep (the
+    gates leave both unset).
   - `mutate = N`: N mutants of each selected asset on top, with one to four
     bits flipped (fixed seed). Only where the original has an error path
     (decision D3); a spec that sets it says which.
@@ -1230,7 +1232,9 @@ See also [`DEVIATIONS.md`](DEVIATIONS.md).
   an adapter, without rewriting the tests ([R-7.5](RULES.md#7-verification)).
 - **Every pull request** builds and passes `cargo test`, `cargo clippy` and
   `cargo fmt --check` ([R-7.8](RULES.md#7-verification)).
-- **Integer overflow** is checked in tests (`overflow-checks = true`), so every
+- **Integer overflow** is checked in every test (`overflow-checks = true`
+  in `[profile.test]` and, for the oracle tests that run with
+  `cargo test --release`, in the runner's `[profile.release]`), so every
   unintended overflow fails ([R-4.5](RULES.md#4-rust-code)).
 
 ## 9. Open questions

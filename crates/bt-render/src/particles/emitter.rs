@@ -337,9 +337,12 @@ pub struct Particle {
     /// Set when the particle is spawned and when it is drawn; the update
     /// clears it (the top bit of the byte at `+0x39`).
     pub active: bool,
-    /// The low seven bits of the byte at `+0x39`, which nothing uses.
+    /// The low seven bits of the byte at `+0x39`. Nothing reads them; they
+    /// travel with the particle when a removal moves the last live particle
+    /// into the freed place, so the block after a removal is the original's.
     pub flags_low: u8,
-    /// The two bytes at `+0x3A`, which nothing uses.
+    /// The two bytes at `+0x3A`. Nothing reads them; they travel with the
+    /// particle as [`Particle::flags_low`] does.
     pub padding: [u8; 2],
 }
 

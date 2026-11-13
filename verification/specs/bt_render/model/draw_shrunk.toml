@@ -1,0 +1,527 @@
+# Harness specification for bt_render::model::draw (docs/VERIFICATION.md §4): the band of
+# distances around the draw distance that a far model shrinks to in func_800DE498, which random
+# radii and scales hardly reach. Generated from draw_edges.toml (whose set-up it shares); see
+# draw.toml for everything else.
+#
+# The camera is at the origin, the draw distance is the default 30000, its factor 1, the scale and
+# the context's scale 1 and the camera's scale 1.0, so that the model's position is its distance.
+# Every block and model has the local radius 100, so the shrink (from 4000 on) makes the draw
+# distance 100 * 50 = 5000. The model lies at 4950 to 5150 on the x axis, with 5000 and 5100 as
+# special values: the band in which the factor of the size decides whether it is drawn.
+
+module = "bt_render::model::draw"
+tu = "core2/1EB5E70.c"
+# Confirmed `command_list` (R-6.5): the draw writes display lists, compared as lists.
+verification = "command_list"
+callees = "tu"
+cases = 120
+
+[[state]]
+name = "visible"
+global = "D_8012C940"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "context_scale"
+global = "D_8012C948"
+layout = "ContextScale"
+
+[[state]]
+name = "context_blocks"
+global = "D_8012C95C"
+layout = "ContextBlocks"
+
+[[state]]
+name = "mode_lists"
+global = "D_8012C820"
+type = "u32"
+range = [0.0, 0.0]
+special = [2148675056, 2148675248, 2148675440]
+
+[[state]]
+name = "model_matrix"
+global = "D_8012CE58"
+layout = "Matrix4F"
+
+[[state]]
+name = "camera_position"
+global = "D_8012CE98"
+layout = "Vec3F"
+
+[[state]]
+name = "camera_angles"
+global = "D_8012CEA8"
+layout = "Angles"
+
+[[state]]
+name = "render_callback"
+global = "D_8012CEC4"
+type = "u32"
+range = [0.0, 0.0]
+
+[[state]]
+name = "ring"
+global = "D_8012CA40"
+layout = "Ring"
+
+[[state]]
+name = "ring_cursor"
+global = "D_8012CE40"
+type = "u32"
+range = [2148715072.0, 2148715072.0]
+special = [2148715296, 2148716064]
+
+[[state]]
+name = "ring_end"
+global = "D_8012CE44"
+type = "u32"
+range = [2148716096.0, 2148716096.0]
+
+[[state]]
+name = "ring_eye"
+global = "D_8012CE48"
+layout = "Vec3F"
+
+[[state]]
+name = "bone_matrix_variant"
+global = "D_8012C824"
+type = "i32"
+range = [0.0, 0.0]
+
+[[state]]
+name = "frustum_test"
+global = "D_8012C828"
+type = "i32"
+range = [0.0, 0.0]
+
+[[state]]
+name = "draw_distance"
+global = "D_8012C82C"
+type = "f32"
+range = [30000.0, 30000.0]
+
+[[state]]
+name = "draw_distance_scale"
+global = "D_8012C830"
+type = "f32"
+range = [1.0, 1.0]
+
+[[state]]
+name = "distance_fade"
+global = "D_8012C834"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "callbacks_enabled"
+global = "D_8012C838"
+type = "i32"
+range = [0.0, 0.0]
+
+[[state]]
+name = "color_mode"
+global = "D_8012C83C"
+type = "i32"
+range = [0.0, 3.0]
+
+[[state]]
+name = "bone_matrices"
+global = "D_8012C840"
+layout = "PoseHolder"
+
+[[state]]
+name = "point_buffer"
+global = "D_8012C844"
+type = "u32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "zone_state"
+global = "D_8012C848"
+type = "i32"
+range = [0.0, 2.0]
+special = [0, 1]
+
+[[state]]
+name = "selectors"
+global = "D_8012C850"
+layout = "Selectors"
+
+[[state]]
+name = "settings_tail"
+global = "D_8012C988"
+layout = "Tail"
+
+[[state]]
+name = "lod"
+global = "D_8012CA38"
+layout = "Lod"
+
+[[state]]
+name = "geometry_table"
+global = "D_8012CF8C"
+type = "u32"
+range = [2148675692.0, 2148675692.0]
+special = [2148675792, 2148675892]
+
+[[state]]
+name = "stack"
+global = "D_8007B4F0"
+layout = "Matrix4F"
+count = 31
+
+[[state]]
+name = "top"
+global = "s_mtx_stack"
+type = "u32"
+range = [2147988848.0, 2147988848.0]
+special = [2147989744, 2147990576]
+
+[[state]]
+name = "fog"
+global = "D_8012B320"
+layout = "FogBlock"
+
+[[state]]
+name = "env_state"
+global = "D_80137210"
+layout = "EnvState"
+
+[[state]]
+name = "projection_override"
+global = "D_8012D508"
+type = "i32"
+range = [0.0, 1.0]
+
+[[state]]
+name = "view_projection_matrix"
+global = "D_8012D558"
+layout = "MatrixPointer"
+
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "xyz", range = [-1000.0, 1000.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Angles"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "pitch", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x04, type = "f32", name = "yaw", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x08, type = "f32", name = "roll", range = [-360.0, 360.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Matrix4F"
+size = 0x40
+fields = [
+  { offset = 0x00, type = "f32[16]", name = "elements", range = [-2.0, 2.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Mtx"
+size = 0x40
+fields = [
+  { offset = 0x00, type = "u32", name = "first_word" },
+]
+
+[[layout]]
+name = "MatrixPointer"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "ptr", name = "matrix", points_to = "Mtx" },
+]
+
+# The 32 look-ats of the renderer's ring (D_8012CA40): two lights of 16 bytes each, 32 slots.
+[[layout]]
+name = "Ring"
+size = 0x400
+fields = [
+  { offset = 0x00, type = "u8[1024]", name = "bytes" },
+]
+
+# The pointer to the pose container (D_8012C840).
+[[layout]]
+name = "PoseHolder"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "ptr", name = "pose", points_to = "Pose" },
+]
+
+[[layout]]
+name = "Pose"
+size = 0x60
+fields = [
+  { offset = 0x00, type = "u32", name = "first_word" },
+]
+
+[[layout]]
+name = "Selectors"
+size = 0xF0
+fields = [
+  { offset = 0x00, type = "i32[60]", name = "selectors", range = [-9.0, 5.0] },
+]
+
+[[layout]]
+name = "Lod"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "i16", name = "level", range = [0.0, 3.0], special = [0, 2] },
+  { offset = 0x02, type = "i16", name = "counter", range = [0.0, 3.0] },
+]
+
+# D_8012C988 to D_8012CA2C, one block: the primitive and environment colours (the environment alpha
+# is D_8012C9A4), the pre-draw and post-draw hooks with their arguments, the extra transform (kind,
+# rotation D_8012C9BC, matrix D_8012C9C8), the callback arguments, the callback set (D_8012CA11), the model
+# override (D_8012CA18, radii D_8012CA1C, D_8012CA20) and the render mode (D_8012CA28).
+[[layout]]
+name = "Tail"
+size = 0xA4
+fields = [
+  { offset = 0x00, type = "i32[4]", name = "prim_color", range = [-300.0, 300.0], special = [0, 255] },
+  { offset = 0x10, type = "i32[4]", name = "env_color", range = [-300.0, 300.0], special = [0, 255] },
+  { offset = 0x20, type = "u32", name = "pre_hook", range = [0.0, 0.0] },
+  { offset = 0x24, type = "i32", name = "pre_argument", range = [-1000.0, 1000.0] },
+  { offset = 0x28, type = "u32", name = "post_hook", range = [0.0, 0.0] },
+  { offset = 0x2C, type = "i32", name = "post_argument", range = [-1000.0, 1000.0] },
+  { offset = 0x30, type = "i32", name = "extra_kind", range = [0.0, 0.0] },
+  { offset = 0x34, type = "f32[3]", name = "extra_rotation", range = [-180.0, 180.0] },
+  { offset = 0x40, type = "f32[16]", name = "extra_matrix", range = [-2.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x80, type = "i32[2]", name = "callback_arguments", range = [-1000.0, 1000.0] },
+  { offset = 0x89, type = "u8", name = "callback_set", range = [0.0, 0.0] },
+  { offset = 0x90, type = "i32", name = "model_override", range = [1.0, 3.0] },
+  { offset = 0x94, type = "f32[2]", name = "override_radii", range = [0.0, 1000.0] },
+  { offset = 0xA0, type = "i32", name = "render_mode", range = [0.0, 4.0] },
+]
+
+# The render context (D_8012C948, 0x3C bytes) is two state words: the scale (+0x00) and the blocks
+# from +0x14 on (D_8012C95C). The words between them (+0x04 to +0x13: the pointers to the draw's
+# position, rotation and extra transform, and to the rotation of an extra transform) are not state
+# words: the first points into the draw's own frame, which no case can compare, and nothing in
+# this unit reads them; the unit tests of the module cover them [A]. The animation block (+0x34)
+# and the skin matrices (+0x38) are written by the draw only, and its reset clears them, so they
+# are NULL when a draw starts [A].
+[[layout]]
+name = "ContextScale"
+size = 0x4
+fields = [
+  { offset = 0x00, type = "f32", name = "scale", range = [1.0, 1.0] },
+]
+
+[[layout]]
+name = "ContextBlocks"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "ptr", name = "texture_block", points_to = "Block" },
+  { offset = 0x04, type = "ptr", name = "gfx_block", points_to = "Block" },
+  { offset = 0x08, type = "ptr", name = "vertex_block", points_to = "Block" },
+  { offset = 0x0C, type = "ptr", name = "bone_matrices", points_to = "Pose" },
+  { offset = 0x10, type = "u8", name = "anim_texture_slot", range = [0.0, 3.0], special = [0] },
+  { offset = 0x14, type = "ptr", name = "zone_block", points_to = "Block" },
+  { offset = 0x18, type = "ptr", name = "packed_vertices", points_to = "Block" },
+  { offset = 0x1C, type = "ptr", name = "vertex_normals", points_to = "Block" },
+  { offset = 0x20, type = "u32", name = "anim_block", range = [0.0, 0.0] },
+  { offset = 0x24, type = "u32", name = "skin_matrices", range = [0.0, 0.0] },
+]
+
+# A block of a model that the render context may point to instead of the model's own: the texture
+# block (the number of sections at +4) and the vertex block (the two radii at +0x12 and +0x14).
+[[layout]]
+name = "Block"
+size = 0x100
+fields = [
+  { offset = 0x04, type = "i16", name = "sections", range = [0.0, 8.0] },
+  { offset = 0x12, type = "u16", name = "local_radius", range = [100.0, 100.0] },
+  { offset = 0x14, type = "u16", name = "global_radius", range = [0.0, 1000.0], special = [40000] },
+]
+
+# The fog block (D_8012B320), as in effects/fog.toml.
+[[layout]]
+name = "FogBlock"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "u8", name = "enabled_ranges", range = [0.0, 2.0] },
+  { offset = 0x01, type = "u8", name = "color_sent", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2C, type = "i16[4]", name = "color", range = [-300.0, 300.0], special = [0, 255, 256, -1] },
+]
+
+# The environment-map state of the lighting callbacks (D_80137210), as in lighting/models.toml.
+[[layout]]
+name = "EnvState"
+size = 0x2c
+fields = [
+  { offset = 0x0, type = "ptr", name = "model", points_to = "Vec3F" },
+  { offset = 0x4, type = "f32[3]", name = "view_direction", range = [-1.0, 1.0] },
+  { offset = 0x10, type = "f32[3]", name = "right", range = [-1.0, 1.0] },
+  { offset = 0x1c, type = "f32[3]", name = "up", range = [-1.0, 1.0] },
+  { offset = 0x28, type = "u8", name = "bone_transformed", range = [0.0, 1.0] },
+]
+
+# RenderBuffers: the display-list cursor and the matrix cursor.
+[[layout]]
+name = "Buffers"
+size = 0x8
+fields = [
+  { offset = 0x00, type = "display_list", name = "gfx", size = 0x600 },
+  { offset = 0x04, type = "cursor", name = "mtx", size = 0x400 },
+]
+
+[[layout]]
+name = "ModelEdgeBig"
+size = 0x200
+fields = [
+  { offset = 0x04, type = "i32", name = "nodes", range = [256.0, 256.0] },
+  { offset = 0x08, type = "i16", name = "textures", range = [128.0, 128.0] },
+  { offset = 0x0A, type = "i16", name = "flags", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "i32", name = "display_lists", range = [144.0, 144.0] },
+  { offset = 0x10, type = "i32", name = "vertices", range = [160.0, 160.0] },
+  { offset = 0x18, type = "i32", name = "skeleton", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "zones", range = [208.0, 208.0], special = [0] },
+  { offset = 0x28, type = "i32", name = "animation", range = [224.0, 224.0], special = [0] },
+  { offset = 0x38, type = "i32", name = "normals", range = [240.0, 240.0], special = [0] },
+  { offset = 0x84, type = "i16", name = "sections", range = [0.0, 8.0] },
+  { offset = 0xB2, type = "u16", name = "local_radius", range = [100.0, 100.0] },
+  { offset = 0xB4, type = "u16", name = "global_radius", range = [0.0, 1000.0] },
+  { offset = 0x100, type = "i32", name = "node_command", range = [3.0, 3.0] },
+  { offset = 0x104, type = "i32", name = "node_next", range = [0.0, 0.0] },
+  { offset = 0x108, type = "i16", name = "node_list", range = [1.0, 24.0] },
+]
+
+[[layout]]
+name = "ModelEdgeSmall"
+size = 0x200
+fields = [
+  { offset = 0x04, type = "i32", name = "nodes", range = [256.0, 256.0] },
+  { offset = 0x08, type = "i16", name = "textures", range = [128.0, 128.0] },
+  { offset = 0x0A, type = "i16", name = "flags", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "i32", name = "display_lists", range = [144.0, 144.0] },
+  { offset = 0x10, type = "i32", name = "vertices", range = [160.0, 160.0] },
+  { offset = 0x18, type = "i32", name = "skeleton", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "zones", range = [208.0, 208.0], special = [0] },
+  { offset = 0x28, type = "i32", name = "animation", range = [224.0, 224.0], special = [0] },
+  { offset = 0x38, type = "i32", name = "normals", range = [240.0, 240.0], special = [0] },
+  { offset = 0x84, type = "i16", name = "sections", range = [0.0, 8.0] },
+  { offset = 0xB2, type = "u16", name = "local_radius", range = [100.0, 100.0] },
+  { offset = 0xB4, type = "u16", name = "global_radius", range = [0.0, 1000.0] },
+  { offset = 0x100, type = "i32", name = "node_command", range = [3.0, 3.0] },
+  { offset = 0x104, type = "i32", name = "node_next", range = [0.0, 0.0] },
+  { offset = 0x108, type = "i16", name = "node_list", range = [1.0, 24.0] },
+]
+
+
+[[layout]]
+name = "ModelEdgeMid"
+size = 0x200
+fields = [
+  { offset = 0x04, type = "i32", name = "nodes", range = [256.0, 256.0] },
+  { offset = 0x08, type = "i16", name = "textures", range = [128.0, 128.0] },
+  { offset = 0x0A, type = "i16", name = "flags", range = [0.0, 0.0] },
+  { offset = 0x0C, type = "i32", name = "display_lists", range = [144.0, 144.0] },
+  { offset = 0x10, type = "i32", name = "vertices", range = [160.0, 160.0] },
+  { offset = 0x18, type = "i32", name = "skeleton", range = [0.0, 0.0] },
+  { offset = 0x20, type = "i32", name = "zones", range = [208.0, 208.0], special = [0] },
+  { offset = 0x28, type = "i32", name = "animation", range = [224.0, 224.0], special = [0] },
+  { offset = 0x38, type = "i32", name = "normals", range = [240.0, 240.0], special = [0] },
+  { offset = 0x84, type = "i16", name = "sections", range = [0.0, 8.0] },
+  { offset = 0xB2, type = "u16", name = "local_radius", range = [100.0, 100.0] },
+  { offset = 0xB4, type = "u16", name = "global_radius", range = [0.0, 1000.0] },
+  { offset = 0x100, type = "i32", name = "node_command", range = [3.0, 3.0] },
+  { offset = 0x104, type = "i32", name = "node_next", range = [0.0, 0.0] },
+  { offset = 0x108, type = "i16", name = "node_list", range = [1.0, 24.0] },
+]
+[[layout]]
+name = "EdgeAxes"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32[3]", name = "xyz", range = [30000.0, 30000.0] },
+]
+
+[[layout]]
+name = "EdgeDistance"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [30000.0, 30000.0] },
+  { offset = 0x04, type = "f32[2]", name = "yz", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "EdgeShrink"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [4000.0, 4000.0] },
+  { offset = 0x04, type = "f32[2]", name = "yz", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "EdgeShrunk"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [4950.0, 5150.0], special = [5000.0, 5100.0] },
+  { offset = 0x04, type = "f32[2]", name = "yz", range = [0.0, 0.0] },
+]
+
+# Each axis is far or near on its own: the axis test rejects when any one is beyond 30000.
+[[layout]]
+name = "Wide"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "f32", name = "x", range = [-45000.0, 45000.0] },
+  { offset = 0x04, type = "f32", name = "y", range = [-45000.0, 45000.0] },
+  { offset = 0x08, type = "f32", name = "z", range = [-45000.0, 45000.0] },
+]
+
+[[layout]]
+name = "ModelSkinnable"
+size = 0x200
+fields = [
+  { offset = 0x04, type = "i32", name = "nodes", range = [256.0, 256.0] },
+  { offset = 0x08, type = "i16", name = "textures", range = [128.0, 128.0] },
+  { offset = 0x0A, type = "i16", name = "flags", range = [0.0, 511.0] },
+  { offset = 0x0C, type = "i32", name = "display_lists", range = [144.0, 144.0] },
+  { offset = 0x10, type = "i32", name = "vertices", range = [160.0, 160.0] },
+  { offset = 0x18, type = "i32", name = "skeleton", range = [192.0, 192.0] },
+  { offset = 0x20, type = "i32", name = "zones", range = [208.0, 208.0], special = [0] },
+  { offset = 0x28, type = "i32", name = "animation", range = [224.0, 224.0], special = [0] },
+  { offset = 0x38, type = "i32", name = "normals", range = [240.0, 240.0], special = [0] },
+  { offset = 0x84, type = "i16", name = "sections", range = [0.0, 8.0] },
+  { offset = 0xB2, type = "u16", name = "local_radius", range = [100.0, 100.0] },
+  { offset = 0xB4, type = "u16", name = "global_radius", range = [0.0, 1000.0], special = [40000] },
+  { offset = 0x100, type = "i32", name = "node_command", range = [3.0, 3.0] },
+  { offset = 0x104, type = "i32", name = "node_next", range = [0.0, 0.0] },
+  { offset = 0x108, type = "i16", name = "node_list", range = [1.0, 24.0] },
+]
+
+[[function]]
+original = "func_800DE498"
+rust = "ModelDraw::draw (shrunk draw distance)"
+returns = "ptr"
+allow = ["osVirtualToPhysical", "func_800EE7F8", "func_800EFD24", "func_800EFB24", "func_800EEF94", "mlAbsF", "sqrtf", "func_800EFA4C", "func_800EF368", "func_800EF334", "func_800EE97C", "func_800EF2A0", "func_800EEAA4", "func_800EEB40", "func_800EFA20", "func_800EF04C", "func_800EE88C", "func_800EF3DC", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE940", "func_800EFA88", "func_800F36D4", "func_800F24D0", "func_800F2EE0", "func_80019CD4", "func_80019750", "mlMtxRotatePYR", "mlMtxScale_xyz", "func_80018C50", "mlMtxGet", "mlMtxApply", "func_800193C4", "func_80019AA0", "func_80019224", "mlMtx_push_translation", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotRoll", "mlMtxScale", "mlMtxTranslate", "mlMtxPop", "mlMtx_get_stack_pointer", "func_80018BB4", "func_8001980C", "func_800137F4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "guMtxF2L", "func_80018BC4", "func_800192FC", "func_80013C80", "func_800F2984", "func_800F274C", "func_800D2C54", "func_800B27E0", "func_8010EF70", "func_8010F270", "func_800DF8B4", "func_800DF8BC", "func_800DF8C4", "func_800DF8CC", "func_800DF8D4", "func_800DF8F8", "func_800DF900", "func_800E4640"]
+b10 = "the draw's floats are authored world values: the position, the scale and the camera are coordinates and factors of 0.01 and more, so a subnormal operand cannot arise; the products the draw forms from them (the distances, the radii times the scale) are compared as the console computes them, and the oracle's special values of the camera's out-parameters include the exact cases (DEVIATIONS section 5)"
+inputs = [
+  { name = "render_buffers", type = "Buffers*" },
+  { name = "position", type = "EdgeShrunk*" },
+  { name = "rotation", type = "u32", range = [0.0, 0.0] },
+  { name = "scale", type = "f32", range = [1.0, 1.0] },
+  { name = "extra_transform", type = "u32", range = [0.0, 0.0] },
+  { name = "model", type = "ModelEdgeMid*" },
+]
+stubs = [
+  { callee = "func_800E39A8", args = [{ out = "f32[3]", range = [0.0, 0.0] }, { out = "f32[3]", range = [-360.0, 360.0], special = [0.0, 90.0] }] },
+  { callee = "func_800E42C0", returns = "f32", value = 1.0 },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = 1 },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "ModelSkinnable*", nullable = true } },
+  { callee = "func_800DB9FC", args = ["u8", "i32", { out = "i32", range = [0.0, 64.0] }], returns = "i32", value = 1 },
+  { callee = "func_800ADCD0", args = [{ out = "ptr", object = { type = "Pose*", name = "pose" } }, "ptr"] },
+  { callee = "func_800AE160", args = [{ out = "ptr", object = { type = "Pose*", name = "pose" } }, "ptr", "i32"] },
+  { callee = "func_800AE598", args = ["ptr", "ptr", "ptr"] },
+  { callee = "osWritebackDCache", args = ["ptr", "i32"] },
+  { callee = "_dbzone_entrypoint_1", args = ["ptr", "ptr", "f32", "f32[3]"] },
+  { callee = "_glzone_entrypoint_2", args = ["i32"] },
+  { callee = "_dbanim_entrypoint_0", args = ["ptr", "ptr", "ptr", "ptr"] },
+  { callee = "_dbanim_entrypoint_1", args = ["ptr", "ptr", "ptr", "ptr"] },
+]
+notes = "The radius is 100, so the shrink makes the draw distance 5000; the distance is 4950 to 5150 (5000 and 5100 as special values), the band in which the factor of the size decides."

@@ -57,7 +57,7 @@ tu = "core2/1ED4E30.c"
 functions = ["func_800FB968"]
 waits_for = ["func_800FDC58"]
 where = "core2/1ED68A0.c func_800FDC58 (bt_audio::music::theme): the theme controller's per-frame update, which the track manager's per-frame update calls after it has stepped the players' pairs and before it stepped the fades"
-wave = 3
+wave = 4
 reason = "func_800FB968, the track manager's per-frame update (the pairs of the slots, the player update, the theme, the mute marks, the fades), calls func_800FDC58 in the middle of its work; the rest of the function needs the pause state of the game (func_80090200, func_800A5490) and the frame time, which are environment calls. Nothing else is missing."
 
 [[deferred]]
@@ -75,7 +75,7 @@ module = "bt_audio::music"
 tu = "core2/1ED68A0.c"
 functions = ["func_800FCFB0", "func_800FD2A0", "func_800FDBB8", "func_800FDC58"]
 waits_for = ["func_800CBBE0", "func_800CBC00", "func_800CCEF4", "func_8008FE68"]
-waits_for_step = ["a decision on the theme's tables and their pointers (see the report, Q-1): D_80135A04 and D_80135A08 point into ROM tables of 12-byte entries that the functions assign and compare; and the traits for the player's position and the map zone queries (bt_game, wave 4)"]
+waits_for_step = ["the theme's table entry as a typed reference, a table and an index (Q-1, decided by the author 2026-11-13; wave 4b, after the zone queries): D_80135A04 and D_80135A08 point into ROM tables of 12-byte entries that the functions assign and compare; and the traits for the player's position and the map zone queries (bt_game, wave 4)"]
 where = "the theme tables D_80123E84, D_80123F68, D_80123FC8, D_80124004 to D_80124124, D_8012419C, D_801241CC, D_801241D8 and D_80124224 (ROM content), the zone queries func_800CBBE0, func_800CBC00 and func_800CCEF4 (core2/1EA5180.c), the player's position (func_8008FE68), the distance helpers func_800EEAD4 and func_800EFFB4, and the map section query _gcmapsects_entrypoint_7"
 wave = 4
 reason = "The track variation (func_800FD2A0), the aux track start (func_800FCFB0), the retry of the entry (func_800FDBB8) and the theme's per-frame update (func_800FDC58) choose an entry of ROM tables by the zone, the section and the progress flags, and keep the chosen entry in two pointer globals (D_80135A04, D_80135A08; the port keeps the second as the address ThemeState::applied_entry, which func_800FE740 clears). The port needs a typed reference to a table entry (a table and an index) and the environment traits for the queries; both are decisions that the collision wave shares. The ambient sources they start (func_800FEDC4) and the overlay's tables are ported (bt_audio::music::ambient, bt_audio::music::level_theme)."

@@ -652,7 +652,8 @@ impl Transition {
                     .controller
                     .is_some_and(|controller| env.controller_is_stopped(controller))
             {
-                self.time = self.descriptor.duration;
+                // The original sets the time to the duration here; the start
+                // below sets it to 0 before anything reads it.
                 if matches!(self.kind, Kind::ZOOM_IN | Kind::ZOOM_OUT) {
                     self.rotation -= ZOOM_TURN;
                     if self.rotation < -FULL_TURN {

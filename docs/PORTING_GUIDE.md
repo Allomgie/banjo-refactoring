@@ -296,6 +296,19 @@ what the code computes.
   uninitialised state if the original can read it before it is set.
 - One-shot flags ("has run once") stay explicit.
 
+**Bytes that nothing reads** (padding, unused bits, reserved fields). The
+domain struct holds what the game reads, so such bytes stay out of it
+where the adapter can derive them: `bt_render::occlusion`'s `Probe` has no
+field for the two bytes after its mode, because only the creation writes
+them (it zeroes the whole probe), and the adapter writes zeros for a probe
+the call created. A byte that travels with its element when the original
+moves or copies the element (a removal that moves the last element into the
+hole, a `copy_within` of a slot vector, a copy from a table) stays in the
+struct, documented as such: nothing reads it, it travels with the element.
+Without it the adapter would have to replay the moves to know where the
+bytes went. Examples: `Particle::padding` and `flags_low`, `Leaf::padding`,
+`TransitionDescriptor::padding`.
+
 **Fixed capacities** ([R-4.11](RULES.md#4-rust-code)). A pool, queue, slot
 table or buffer of fixed size keeps its size as a named constant, counted in
 elements of the Rust type. What happens when it is full is behaviour too,
@@ -716,6 +729,15 @@ Template:
 - **[E]** <change> — equivalent because <reason>.
 ```
 
+The port's final answer (not the report) carries the mutation check: the
+ticket of the last job, the count per verdict of the tool (`caught`,
+`caught-panic`, `timeout`, `caught-unit`, `survived`, `build-error`,
+`not-applied`, `expected-equivalent`, `equivalent-caught`), and for every
+`survived` and `caught-unit` mutant one line: equivalent (why), unreachable
+(why), or a gap (and how it was closed). `build-error` and `not-applied`
+are zero in the final round. The last result must not be stale (its source
+hash is the hash of the final tree).
+
 ## 10. When to stop and ask
 
 Stop and report instead of deciding when:
@@ -754,7 +776,7 @@ A stop is a normal result. It goes into the report as category Q.
 | O-2 | Code constants vs. data tables | **Decided:** the C source decides (R-1.10); narrow exceptions for values from a public standard, each approved by the author (R-1.10a, 2026-11-04) |
 | O-3 | Framework conventions: actor ids, access to `World` from callbacks, the actor-kind trait, iteration while actors spawn or are deleted | **Open.** Baseline: ARCHITECTURE §4.3. Decided by a small framework spike once the type catalogue covers `Actor`; the result goes into the decision log |
 | O-4 | Shared skeleton: a crate skeleton with the shared types (`Vec3`, ids, `World` stub), so that ports do not invent their own | **Partly done (2026-11-04):** the Cargo workspace with the ten crates of R-3.2 exists; the shared types follow with S5 (framework spike) |
-| O-5 | Agent pipeline: prompts, batching, the review step | **Decided (2026-11-05, D-17):** one Sonnet porter per module from a fixed brief that points into this guide, a mutation check without a limit, the coordinator's review before the author's, several porters in parallel in their own worktrees, with fragments for the shared registers. No separate draft model (in the RNG port, writing the Rust code was the smallest cost) |
+| O-5 | Agent pipeline: prompts, batching, the review step | **Decided (2026-11-05, D-17):** one Sonnet porter per module from a fixed brief that points into this guide, a mutation check without a limit on the number of mutants, run through the shared mutation tool (one job at a time on the machine; `claude-workspace/workers/MUTATION_TOOL.md`), the coordinator's review before the author's, several porters in parallel in their own worktrees, with fragments for the shared registers. No separate draft model (in the RNG port, writing the Rust code was the smallest cost) |
 | O-6 | Collecting reports | **Decided:** one report per module under `reports/porting/`; category D findings are collected in `DECOMP_NOTES.md` |
 | O-7 | `verification` field in the mapping | **Done:** every TU has a `verification` kind, first suggested automatically (`verification_source = "auto"`) |
 | O-8 | Status per TU vs. per module | **Open.** Status lives on the TU entry, but the unit of work is the module. For now a split TU is `ported` only when all its modules are; a status per `[[tu.target]]` would be more precise |
