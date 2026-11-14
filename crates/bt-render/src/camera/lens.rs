@@ -1,9 +1,10 @@
 //! The lenses of the views: the field of view and the zoom of each of the
 //! five view slots, and how they reach the view.
 //!
-//! Ported from `core2/1E9E480.c` (decomp `dd255b2`): 11 of the 12
-//! functions the mapping gives to the camera. The last one is deferred
-//! (below); the letterbox bars of the same TU are `bt_render::effects`.
+//! Ported from `core2/1E9E480.c` (decomp `dd255b2`): the 12 functions the
+//! mapping gives to the camera (the update of a frame joined the other 11 in
+//! the wave 3 tail); the letterbox bars of the same TU are
+//! `bt_render::effects::letterbox`.
 //!
 //! # What the original does
 //!
@@ -43,6 +44,7 @@
 //! | `func_800C51A4` | [`ViewLenses::set_zoom`] |
 //! | `func_800C5464` | [`ViewLenses::reset`] |
 //! | `func_800C54CC` | [`ViewLenses::store`] |
+//! | `func_800C54F0` | [`ViewLenses::update`] |
 //!
 //! | Original global | Rust |
 //! |---|---|
@@ -50,15 +52,22 @@
 //! | `D_8012A9A0.zoom` (+0x64, also `D_8012AA04`) | [`ViewLenses::zoom`](field@ViewLenses::zoom) |
 //! | `D_8012A9A0.aspect_offset` (+0x78) | [`ViewLenses::aspect_offset`] |
 //! | `D_8012A9A0.fov_offset` (+0x7C) | [`ViewLenses::fov_offset`] |
-//! | `D_8012A9A0.bars` (+0x00) | the letterbox bars, `bt_render::effects` |
+//! | `D_8012A9A0.bars` (+0x00) | the letterbox bars, [`Letterbox`] (`bt_render::effects::letterbox`) |
 //!
-//! # Deferred
+//! # The update of a frame
 //!
-//! `func_800C54F0` (the update of a frame) advances the letterbox bar of
-//! its slot in place before it applies the lens, and calls
-//! `func_800C524C` of the bars; both belong to `bt_render::effects`, which
-//! is not ported (`mapping/deferred.toml`). It is the reader of the two
-//! shake offsets.
+//! `func_800C54F0` advances the letterbox bar of its slot in place (an
+//! opening bar by its step, and when it reaches its full height the
+//! viewport is made lower, [`set_bar_height`]; a closing bar by its step,
+//! off once it is below 0) and then, for a slot that has a viewport and a
+//! view, gives the view the viewport's aspect ratio
+//! ([`WidescreenSetting::apply_viewport_aspect`], `func_80015CE8`), the
+//! slot's zoom as its scale, and the field of view and the aspect ratio of
+//! the slot with the two shake offsets added; it rebuilds the view and
+//! clears the offsets in any case. It is the reader of the two shake
+//! offsets. What it asks of the frame driver goes through
+//! [`ViewUpdateSlots`], which adds to [`LetterboxSlots`] the handles of the
+//! viewport and the view (each may be missing) and the view behind a handle.
 //!
 //! # Equivalence decisions
 //!
@@ -85,6 +94,19 @@
 //!   more reads and writes the neighbouring fields of the block). The
 //!   port's arrays have five elements and a larger index panics. The
 //!   callers pass the index of a slot.
+//! - **The update's call of `func_800A89A0`** has no argument in the C; the
+//!   register still holds the view index, which the port passes (the same
+//!   K&R artefact as `func_800C4B90`'s). It asks for the viewport before the
+//!   view, `func_800C4B90` the other way round; the port keeps each order.
+//! - **The zoom as the view's scale** is passed to `func_800CA6F0` as the
+//!   `s32` of the array's declaration (the callee takes a float; the call
+//!   has no prototype, so the word travels in an integer register and arrives
+//!   as the float). The port passes the float.
+//! - **A bar that completes while the slot has no viewport or no view**
+//!   hands the missing handle on to callees that read through it; the
+//!   port's [`LetterboxSlots`] has no missing handle and panics there
+//!   (\[A\]: assumed, not shown: that no slot opens bars without a
+//!   viewport or a view).
 //! - **Types of the C** (matching artefacts): `func_800C5094` declares the
 //!   x, y and width it does not use as floats and passes their addresses
 //!   to a callee that stores integers; the zoom array is declared `s32`
@@ -93,8 +115,11 @@
 use bt_core::math::vec3::Vec3;
 use bt_core::math::{matrix, scalar, trig, vec3};
 
+use bt_core::math::matrix_stack::MatrixStack;
+
 use super::aspect::WidescreenSetting;
 use super::view::View;
+use crate::effects::letterbox::{BarState, Letterbox, LetterboxSlots, set_bar_height};
 use crate::gfx::frame::ScreenRect;
 
 /// The number of view slots.
@@ -193,6 +218,25 @@ pub trait ViewSlots {
     /// viewport (`func_800A89A0`, whose handle the original reads the
     /// size from).
     fn viewport_size(&mut self, view_index: usize) -> Option<ViewportSize>;
+}
+
+/// What the update of a frame asks of the frame driver, on top of the
+/// questions of [`ViewSlots`] and [`LetterboxSlots`]: the handles of a
+/// slot's viewport and view, for a slot that may have neither, and the view
+/// behind a handle, which the update changes.
+pub trait ViewUpdateSlots: LetterboxSlots {
+    /// The viewport handle of a slot, `None` for a slot without one. The
+    /// original's `func_800A89A0`.
+    fn find_viewport(&mut self, view_index: usize) -> Option<Self::Viewport>;
+    /// The view bound to a slot, `None` for a slot without one. The
+    /// original's `func_800A8984`.
+    fn find_view(&mut self, view_index: usize) -> Option<Self::View>;
+    /// The size the viewport behind a handle holds (the two halfwords the
+    /// viewport's aspect ratio is made of). Not a call of another function.
+    fn viewport_size_of(&mut self, viewport: Self::Viewport) -> ViewportSize;
+    /// The view behind a handle. Not a call of another function: the
+    /// original holds the pointer.
+    fn view_mut(&mut self, view: Self::View) -> &mut View;
 }
 
 /// The base field of view and the zoom of every view slot, and the
@@ -444,6 +488,73 @@ impl ViewLenses {
             aspect_delta * widescreen.viewport_aspect(viewport.width, viewport.height);
         self.fov_offset += (fov_delta * fov) / SHAKE_REFERENCE_FOV;
         self.aspect_offset += aspect_shift / SHAKE_REFERENCE_ASPECT;
+    }
+
+    /// The update of a frame for one slot (`func_800C54F0`): advances the
+    /// slot's letterbox bar, and, for a slot that has a viewport and a view,
+    /// gives the view the viewport's aspect ratio, the slot's zoom as its
+    /// scale, and the slot's field of view and aspect ratio with the shake
+    /// offsets of the frame added; the offsets are cleared in any case.
+    ///
+    /// An opening bar grows by its step; when it reaches its full height it
+    /// stops there and the viewport is made lower ([`set_bar_height`]). A
+    /// closing bar shrinks by its step and is off once it is below 0.
+    ///
+    /// The field of view the view gets is the slot's field of view as the
+    /// frame driver holds it ([`ViewSlots::fov`]: the base field of view
+    /// corrected for the zoom and the viewport), plus the offset; the aspect
+    /// ratio is the product of the view's aspect ratio and that field of
+    /// view, plus its offset, over the final field of view.
+    ///
+    /// # Panics
+    ///
+    /// If `view_index` is [`VIEW_COUNT`] or more, and as [`set_bar_height`],
+    /// [`View::set_fov`], [`View::set_aspect`] and [`View::rebuild`].
+    #[doc(alias = "func_800C54F0")]
+    pub fn update<S: ViewUpdateSlots>(
+        &mut self,
+        letterbox: &mut Letterbox,
+        slots: &mut S,
+        widescreen: &WidescreenSetting,
+        stack: &mut MatrixStack,
+        view_index: usize,
+    ) {
+        let viewport = slots.find_viewport(view_index);
+        let view = slots.find_view(view_index);
+        let bar = &mut letterbox.bars[view_index];
+        match bar.state {
+            BarState::Opening => {
+                bar.height = bar.height.wrapping_add(bar.step);
+                if bar.height >= bar.target {
+                    bar.height = bar.target;
+                    bar.state = BarState::Open;
+                    set_bar_height(slots, self, view_index, bar.height);
+                }
+            }
+            BarState::Closing => {
+                bar.height = bar.height.wrapping_sub(bar.step);
+                if bar.height < 0 {
+                    bar.height = 0;
+                    bar.state = BarState::Off;
+                }
+            }
+            BarState::Off | BarState::Open => {}
+        }
+        if let (Some(viewport), Some(view)) = (viewport, view) {
+            let size = slots.viewport_size_of(viewport);
+            widescreen.apply_viewport_aspect(slots.view_mut(view), size.width, size.height);
+            slots.view_mut(view).set_scale(self.zoom[view_index]);
+            let fov = slots.fov(view_index);
+            let aspect = slots.view_mut(view).aspect();
+            let final_fov = fov + self.fov_offset;
+            let aspect_fov = aspect * fov + self.aspect_offset;
+            let view = slots.view_mut(view);
+            view.set_fov(final_fov);
+            view.set_aspect(aspect_fov / final_fov);
+            view.rebuild(stack);
+        }
+        self.fov_offset = 0.0;
+        self.aspect_offset = 0.0;
     }
 
     /// Sets the zoom of a slot and applies the base field of view,

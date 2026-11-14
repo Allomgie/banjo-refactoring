@@ -32,26 +32,6 @@ wave = 3
 reason = "func_800A8BD4 steps to the next player pane in use. Before it does, it calls func_800C5668 for the pane it leaves, if that pane has a view, with the frame's cursor. A callee that writes into the list cannot be a stub (porting guide §6.9), so the function waits for it. Its other callees are ported: func_800A89BC (SplitScreen::set_current) and func_800A8B24 (Screen::bind_current_pane). The iteration index is the current pane (D_80127674 is the second word of D_80127670)."
 
 [[deferred]]
-module = "bt_render::gfx"
-tu = "core2/1E80A70.c"
-functions = ["func_800A73F4", "func_800A7840"]
-waits_for = ["func_800A8BD4", "func_800E9F20", "func_800A9AA4", "func_800EB51C", "func_800C0984", "func_800C9358", "func_800C0130", "func_800FA508", "func_800B7448", "func_800C940C"]
-waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, wave 4)"]
-where = "func_800A73F4 draws a frame: it calls func_800A8BD4 once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C9358 and func_800C940C (core2/1EA1DA0.c), func_800C0130 (core2/1E99980.c), func_800FA508 (core2/1ED3200.c) and func_800B7448 (core2/1E90690.c), all of which write into the frame's list. func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
-wave = 4
-reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
-
-[[deferred]]
-module = "bt_render::camera"
-tu = "core2/1E9E480.c"
-functions = ["func_800C54F0"]
-waits_for = ["func_800C524C"]
-waits_for_step = ["the letterbox bars of bt_render::effects (the bar entries at D_8012A9A0+0x00 and func_800C524C)"]
-where = "func_800C54F0 advances the letterbox bar of its slot in place (state, value, step and target of the entry) and calls func_800C524C when the bar is fully in, before it applies the aspect ratio, the scale and the field of view with the shake offsets to the slot's view"
-wave = 3
-reason = "The update of a frame mixes the letterbox bar of bt_render::effects, which is not ported, with the lens. Its lens part needs nothing more from the harness: the view and the viewport of the slot are stubs that return a pointer to an object of the case (VERIFICATION \u00a73, I17), as for func_800C4B90, func_800C4C34 and func_800C4E58, which are ported."
-
-[[deferred]]
 module = "bt_audio::music"
 tu = "core2/1ED4E30.c"
 functions = ["func_800FB968"]
@@ -59,16 +39,6 @@ waits_for = ["func_800FDC58"]
 where = "core2/1ED68A0.c func_800FDC58 (bt_audio::music::theme): the theme controller's per-frame update, which the track manager's per-frame update calls after it has stepped the players' pairs and before it stepped the fades"
 wave = 4
 reason = "func_800FB968, the track manager's per-frame update (the pairs of the slots, the player update, the theme, the mute marks, the fades), calls func_800FDC58 in the middle of its work; the rest of the function needs the pause state of the game (func_80090200, func_800A5490) and the frame time, which are environment calls. Nothing else is missing."
-
-[[deferred]]
-module = "bt_render::sprite"
-tu = "core2/1E8F430.c"
-functions = ["func_800B7448"]
-waits_for = []
-waits_for_step = ["a stub keyed by asset id (the original asks the cache for one icon per glyph, with a different id each, in one call): the runner has no such stub; or the asset cache under allow with its state in the case, whose interplay with the render-state cache under allow (both are state of the case) has to be settled first"]
-where = "bt_render::sprite::print_queue (the draw of the queue)"
-wave = 3
-reason = "func_800B7448 draws every queued string: for each entry it prepares the render state (func_800B71F4), starts the entry (func_800B7174) and draws its characters (func_800B62CC, with func_800B60C0 for the inline icons, both ported and verified); the icon of each inline sprite is asked of the cache with the asset id the string holds, so one call asks for several ids, which the runner's one-answer-per-stub (I17) and the per-argument objects (I18) do not cover for ids that are not an input of the case. It is also waited for by func_800A73F4 (bt_render::gfx)."
 
 [[deferred]]
 module = "bt_audio::music"
@@ -148,3 +118,13 @@ waits_for = []
 where = "the draw of one transition object: it shows a model with the model draw (func_800DE448, ported: bt_render::model::draw::ModelDraw::draw) and needs an adapter that sets up the camera of the view (bt_render::camera::view::View, ViewContext, MatrixStack) which the draw saves, replaces, loads and restores"
 wave = 3
 reason = "Not finished in the porting session of w1 (budget): the draw calls ported functions that need their state in the case (the view context and its matrix stack, the model settings, the tint's fog and frame state, the split screen for the pane scale). The model draw it waited for is ported now (the draw entry takes the list and the pool). The rest of the overlay is ported and compared, and so is the pool: they are the draw's state. func_80800098_gctransitionDll scales a size by the pane's aspect ratio (bt_render::gfx::split_screen::SplitScreen::aspect_ratio) and is called by the draw only."
+
+[[deferred]]
+module = "bt_render::gfx"
+tu = "core2/1E80A70.c"
+functions = ["func_800A73F4", "func_800A7840"]
+waits_for = ["func_800A8BD4", "func_800E9F20", "func_800A9AA4", "func_800EB51C", "func_800C0984", "func_800C9358", "func_800C0130", "func_800FA508", "func_800C940C"]
+waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, wave 4)"]
+where = "func_800A73F4 draws a frame: it calls func_800A8BD4 once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C9358 and func_800C940C (core2/1EA1DA0.c), func_800C0130 (core2/1E99980.c) and func_800FA508 (core2/1ED3200.c), all of which write into the frame's list; the queue of strings is drawn with func_800B7448 (core2/1E8F430.c, bt_render::sprite::print_queue::PrintState::draw_queue, ported). func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
+wave = 4
+reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."

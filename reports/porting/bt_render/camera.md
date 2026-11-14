@@ -442,3 +442,60 @@ original puts the four edges on the screen and half a pixel past each edge
 off it, and the port agrees; each of the four mutants fails the test.
 "On the screen" alone in `is_on_current_screen` is an equivalent mutant: a
 point on the screen is in front. No other mutant survived.
+
+
+## Wave 3 tail (2026-11-14)
+
+`func_800C54F0` (the update of a frame for one view slot) is ported as `ViewLenses::update`
+(`core2/1E9E480.c`); with it all 12 functions the mapping gives to `bt_render::camera::lens` are ported.
+
+### Findings: bt_render::camera::lens (from core2/1E9E480.c)
+
+- **[D]** `func_800C54F0`: `func_800A89A0()` is called without its argument; the register still holds the view
+  index (the same artefact as `func_800C4B90`'s call). The port passes the index. Row for DECOMP_NOTES in the fragment.
+- **[D]** `func_800C54F0`: `func_800CA6F0(view, ((s32 *) D_8012AA04)[view_index])` passes the zoom as the `s32` the block
+  declares; the callee takes a float and the call has no prototype, so the word is read back as the float. The port
+  passes the float.
+- **[E]** The update asks for the viewport before the view (`func_800A89A0`, `func_800A8984`), `func_800C4B90` the other
+  way round; the port keeps each order (the stub log is compared). The viewport's size is read from the handle
+  without a call (`ViewUpdateSlots::viewport_size_of`), the view behind the handle is changed in place
+  (`ViewUpdateSlots::view_mut`); the trait adds those to `LetterboxSlots` (an addition: a new trait, nothing
+  existing changed).
+- **[E]** `func_80015CE8` is called for real (`WidescreenSetting::apply_viewport_aspect`) on the view the
+  handle names, as the original does; the adapter does the same inside `set_bar_height`, where the letterbox
+  spec stubs it (`LetterboxSlots::apply_viewport_aspect`).
+- **[A]** A bar that reaches its full height while the slot has no viewport or no view would pass the missing
+  handle to `func_800C524C`, whose callees read through it. The port has no missing handle there and panics;
+  the oracle does not compare it (`lens_update_unseated.toml` keeps the bars far from their height, so that the
+  guard runs and the viewport is not made lower). Nothing in the port or the oracle shows that the game
+  opens a bar on such a slot.
+- **[A]** The field of view the driver holds (`func_800A8AD4`) is a fixed 60 degrees in the specification: with a random
+  one the final field of view reaches 180 degrees, where `View::set_fov` differs by the flush of a subnormal
+  cotangent (B-10, DEVIATIONS §5, known for that function). The update adds the shake offsets to it; the
+  reachability of 180 degrees is the one of that row (the base field of view of a slot is 1 to 179 degrees, the offsets are sums of
+  shakes).
+- **[G, latent]** The view index is not checked (an index of 5 or more reads and writes the neighbouring fields of the
+  block); the port's arrays have five elements and panic, as for the other functions of the unit.
+
+### Verification
+
+Two specifications beside `lens.toml`: `lens_update.toml` (the slot always has a viewport and a view; the bars hold
+small numbers, so that an opening bar's height plus step falls below, on and above its full height, and a closing bar goes
+below 0 in a step; the final state of the letterbox, the lens block, the view and the matrix stack are compared)
+and `lens_update_unseated.toml` (each handle is NULL in a quarter of the cases; the bars are far from their full
+height). The letterbox (`func_800C524C`, in the TU), the view (`core2/1EA3AA0.c`), the viewport's aspect ratio
+(`func_80015CE8`, `func_80015D14`) and the sine unit run for real; the stubs are the frame driver's (the handles
+of the slot as objects of the case, I17; the rectangles, I16; the field of view the driver holds and the one the
+lens hands over; the move of the viewport, `func_80015B34`). Adapter: `port_tests::render_camera` (`lens_update`,
+`UpdateSlots`, which reads a view from its object when the port first asks for it and writes it back). Result:
+1502 cases per specification, 0 traps, 0 mismatches. Verification kind: `snapshot`, as the rest of the file
+(the update writes no display list).
+
+### Mutation check
+
+25 mutants of `ViewLenses::update`; 23 caught, 1 survived and 1 declared equivalent from the start:
+
+| Mutant | Verdict |
+|---|---|
+| `set_fov` after `set_aspect` | equivalent: each setter recomputes every field that depends on the other (the edge rays and the left normal), so the final view is the same; no trap arises in the domain (0 traps) |
+| `aspect_offset = 0.0` in place of `= fov_offset` | equivalent: the field of view offset has just been set to 0.0 |

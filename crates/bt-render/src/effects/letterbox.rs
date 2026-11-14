@@ -22,7 +22,7 @@
 //! alpha is the fraction of the full height that is in.
 //!
 //! The per-frame advance of the bars lives in `func_800C54F0`, which the
-//! mapping gives to the camera (`bt_render::camera::lens`, deferred); it
+//! mapping gives to the camera ([`ViewLenses::update`](crate::camera::lens::ViewLenses::update)); it
 //! reads and writes [`Letterbox::bars`] and calls [`set_bar_height`].
 //!
 //! | Original | Rust |

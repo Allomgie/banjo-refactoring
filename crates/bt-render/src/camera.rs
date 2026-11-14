@@ -18,8 +18,8 @@
 //!   commands that load the orthographic and the perspective projection.
 //!   27 of these functions only pass the current view on to a function of
 //!   the view; they are the methods of [`view::View`].
-//! - [`lens`]: the field of view and zoom per view slot of
-//!   `core2/1E9E480.c` (8 of 12 functions).
+//! - [`lens`]: the field of view and zoom per view slot, the shakes and
+//!   the update of a frame of `core2/1E9E480.c` (all 12 functions).
 //! - [`aspect`]: the aspect ratio from the viewport and the widescreen
 //!   option, `core1/1E2C940.c` (3 functions).
 //! - [`look_at`]: the look-at matrix with the lights of reflection
@@ -29,12 +29,11 @@
 //!
 //! # What is not ported
 //!
-//! - **Deferred** (`mapping/deferred.toml`): `func_800C4B90`,
-//!   `func_800C4C34`, `func_800C4E58` and `func_800C54F0` of
-//!   `core2/1E9E480.c`, which read a view or a viewport through a pointer
-//!   the frame driver returns, and their callers `func_800E40DC`,
-//!   `func_800E4140` and `func_800E4190` of `core2/1EBCFC0.c`. They wait
-//!   for the frame driver's view slots (`core2/1E80A70.c`).
+//! - **Deferred** (`mapping/deferred.toml`): the callers `func_800E40DC`,
+//!   `func_800E4140` and `func_800E4190` of `core2/1EBCFC0.c` of the
+//!   lens functions that read a view or a viewport through a pointer the
+//!   frame driver returns. They wait for the frame driver's view slots
+//!   (`core2/1E80A70.c`).
 //! - **Dropped**: `func_800CA384` of `core2/1EA3AA0.c`, the view's hook
 //!   for the heap defragmentation (D-20, D-23).
 //!

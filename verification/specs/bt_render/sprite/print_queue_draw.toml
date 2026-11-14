@@ -724,3 +724,76 @@ stubs = [
 ]
 b10 = "A scale, position or float of the state just above the smallest normal float: a product the console flushes (B-10, DEVIATIONS section 5); unreachable: constants and screen positions."
 notes = "The inline icon as a screen sprite of the sprite renderer, with the perspective on."
+
+# The draw of the whole queue (func_800B7448). The queue is the vector of core2/vector.c that the print state
+# points to: a 16-byte header (the element size and the pointers begin, end and end of room, which point into the
+# vector's own block) and entries of 0x14 bytes, each with a pointer to its string, an object of the case. A vector
+# holds pointers into itself, which the standard generator cannot build: as for the vectors of
+# bt_render::particles::weather, the oracle test (port_tests/tests/render_sprite.rs) runs the standard cases (the
+# queue is NULL there: the function only resets the defaults) and then cases whose queue it builds
+# (port_tests::render_sprite::populate_queue): 0 to 4 entries, each with a font 0 to 3, the three flags, a gradient
+# or none, a scale, a colour and a string of glyph characters and complete control codes (colour, alpha, jitter,
+# font 2, markers closed by the font code, inline icons of four different sprite ids, whose bytes are never zero).
+# The string of an entry is closed: the original goes on reading behind the terminator of a string that ends inside
+# a control code, which the port does not have (finding of the report). The draw's list holds 0x4000 bytes and its
+# matrix pool 0x800; the font and the background colour (the initialised data D_8011A620, ROM content that the
+# owner passes in) are state.
+[[layout]]
+name = "QueueVector"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [20.0, 20.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xc, type = "ptr", name = "mem_end" },
+  { offset = 0x1c, type = "ptr", name = "string0" },
+  { offset = 0x30, type = "ptr", name = "string1" },
+  { offset = 0x44, type = "ptr", name = "string2" },
+  { offset = 0x58, type = "ptr", name = "string3" },
+  { offset = 0x6c, type = "ptr", name = "string4" },
+]
+
+[[layout]]
+name = "QueueText"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "u8[64]", name = "bytes" },
+]
+
+[[layout]]
+name = "BackgroundColor"
+size = 4
+fields = [
+  { offset = 0, type = "u8[4]", name = "rgba" },
+]
+
+[[layout]]
+name = "QueueDraw"
+size = 0x8
+fields = [
+  { offset = 0, type = "display_list", name = "dl", size = 0x4000 },
+  { offset = 4, type = "cursor", name = "mtx", size = 0x800 },
+]
+
+[[state]]
+name = "background_color"
+global = "D_8011A620"
+layout = "BackgroundColor"
+
+[[function]]
+original = "func_800B7448"
+rust = "PrintState::draw_queue"
+inputs = [
+  { name = "draw", type = "QueueDraw*" },
+]
+allow = ["func_800D35D0", "func_800D3524", "func_800D3574", "func_800D35BC", "func_800D36C4", "func_800D3724", "func_800B0D58", "func_800B0D60", "func_800B0D6C", "func_800E7188", "func_800DC178", "func_800DC0C0", "func_800E7620", "func_800E765C", "func_800E7694", "func_800E76A4", "func_800E7778", "func_800E7828", "func_800E78C8", "func_800E7928", "func_800E7988", "func_800E79E8", "func_800E7A2C", "func_800E7A4C", "func_800F2EFC", "func_800F371C", "func_800F2E7C", "func_800F2EBC", "mlMtxSet", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale_xyz", "func_800191F8", "func_80019CD4", "func_80019D78", "func_80019AA0", "func_80019BB8", "func_80018C50", "mlMtxApply", "guMtxF2L", "func_800F274C", "func_800F26B0", "func_800F31DC", "func_800EFA4C", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_800139F8", "func_800E8078", "osVirtualToPhysical", "func_800AF5D8", "func_800AF5E4", "func_800AF5F0", "func_800AF5FC", "func_800E3928", "func_800CA704", "func_800EFB24", "func_800EEAA4", "func_800E42C0", "func_800CA6E8", "func_800E401C", "func_800CA7A4", "func_800EE7F8", "func_800E42F0", "func_800E4640", "func_800E1C00", "func_800E1DF4", "func_800E204C", "func_800E2180", "func_800E2260", "func_800E22F0", "func_800E23A4", "func_800E2434", "func_800E2440", "func_800E2478", "func_800E24F8", "func_800E253C", "func_800E2568", "func_800E257C", "func_800E2DF0", "func_800E2E48", "func_800AF5B0", "vector_size", "vector_begin", "vector_end", "vector_clear"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Sprite*", per_arg = 0, count = 4, keyed = true } },
+  { callee = "func_800D6C34", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A89F8", returns = "i32", value = 1 },
+  { callee = "func_800A8AF0", args = ["i32"], returns = "f32", value = 1.3333334 },
+  { callee = "guOrtho", args = ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32"] },
+  { callee = "guMtxIdent", args = ["ptr"] },
+]
+b10 = "A scale, position or float of the state just above the smallest normal float: a product the console flushes (B-10, DEVIATIONS section 5); unreachable: constants and screen positions."
+notes = "Draws every queued string, empties the queue and resets the defaults. The standard cases have no queue; the populated cases are built by the test. The asset cache hands out the sprite of each different icon id, in the order of first use (I18, keyed). The font is held in half of the cases (the stub), in the other half every entry is skipped."

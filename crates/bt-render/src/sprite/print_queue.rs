@@ -1,16 +1,15 @@
 //! The text print queue: strings queued with a position and the style
 //! defaults of the moment, the control codes of the game's text format, and
-//! the drawing of a character or an inline icon (`core2/1E8F430.c`, the text
-//! part: 22 of its 23 functions; `func_800B7448`, which draws the whole queue,
-//! is deferred).
+//! the drawing of a character or an inline icon and of the whole queue
+//! (`core2/1E8F430.c`, the text part: all 23 of its functions).
 //!
 //! # What the original does
 //!
 //! A caller queues a string with [`PrintState::queue`]: the queue stores the
 //! position, the string and a copy of the *defaults* (font, spacing, shaking,
 //! background, gradient, scale and colour) that the default setters hold at
-//! that moment. At the end of the frame the draw function (deferred) walks
-//! the queue: for each entry it prepares the render state
+//! that moment. At the end of the frame the draw function
+//! ([`PrintState::draw_queue`]) walks the queue: for each entry it prepares the render state
 //! ([`prepare_entry`]), resets the per-string state
 //! ([`PrintState::start_entry`]) and draws the characters one after the other
 //! ([`PrintState::draw_character`]); then it clears the queue and resets the
@@ -36,6 +35,7 @@
 //! | `func_800B62CC` | [`PrintState::draw_character`] |
 //! | `func_800B7174` | [`PrintState::start_entry`] |
 //! | `func_800B71F4` | [`prepare_entry`] |
+//! | `func_800B7448` | [`PrintState::draw_queue`] |
 //! | `func_800B798C` | [`PrintState::queue`] |
 //! | `func_800B7A98` | [`PrintState::reset_defaults`] |
 //! | `func_800B7ADC` | [`PrintState::set_default_alpha`] |
@@ -87,16 +87,24 @@
 //!   reference: the console stops at a conversion of a position with the
 //!   cursor moved as far as it got, and the caller sees that cursor.
 //!
-//! # Not ported here
-//!
-//! `func_800B7448`, which draws every queued string, waits for a stub keyed by
-//! asset id or the asset cache run with its state in the case
-//! (`mapping/deferred.toml`).
+//! * **The draw of the queue** (wave 3 tail). The characters of a string run
+//!   to its terminator, and on while a marker or an unfinished control code
+//!   is pending: the original then reads the bytes behind the terminator
+//!   (the callers' strings are closed); the port holds the string without
+//!   them and panics there (G, latent). The queue is emptied by clearing the
+//!   `Vec`; the vector keeps its room in the original and the port's
+//!   capacity is not behaviour. The colour of the background box is the
+//!   first four bytes of the initialised data `D_8011A620` (ROM content,
+//!   R-1.10): the owner reads it and passes it to the draw. The background
+//!   rectangle is the decomp's scissored fill (`gDPScisFillRectangle`, whole
+//!   pixels, no coordinate below 0): its position is converted as an
+//!   unsigned integer after the test against 0, and wraps in 10 bits.
 //!
 //! # Verified, and what is not
 //!
 //! Every function but [`PrintState::queue`] is compared with the original in
-//! the oracle. The queue's heap block holds pointers into the vector library's
+//! the oracle (the draw of the queue on queues the test builds, as the
+//! vector's header holds pointers into itself). The queue's heap block holds pointers into the vector library's
 //! own blocks (interior pointers and the caller's string pointer), which the
 //! harness can neither express nor compare; its behaviour is covered by unit
 //! tests.
@@ -107,14 +115,14 @@
 
 use bt_assets::texture::FontHeader;
 use bt_core::math::color::Rgba8;
-use bt_core::math::float::truncate_to_i32;
+use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::rng::Rng;
 
 use crate::camera::aspect::WidescreenSetting;
 use crate::camera::current::ViewContext;
 use crate::gfx::display_list::{
-    Address, AssetId, Command, CycleType, DisplayList, ImageFormat, PixelSize, StaticData,
-    TexelCoord, TextureFilter, TextureLut, TileIndex, TileWrap,
+    Address, AssetId, Command, CycleType, DisplayList, ImageFormat, PixelSize, ScreenCoord,
+    StaticData, TexelCoord, TextureFilter, TextureLut, TileIndex, TileWrap,
 };
 use crate::gfx::render_state::{Combiner, RenderStateCache};
 
@@ -431,6 +439,22 @@ pub fn prepare_entry(
         push_palette_load(list, palette, colors);
     } else {
         cache.set_texture_lut(list, TextureLut::None);
+    }
+}
+
+/// The byte `at` of a queued string, read as the original reads it: the
+/// terminator (0) behind the last byte.
+///
+/// # Panics
+///
+/// Behind the terminator: the original reads whatever follows the string.
+fn string_byte(string: &[u8], at: usize) -> u8 {
+    match at.cmp(&string.len()) {
+        std::cmp::Ordering::Less => string[at],
+        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Greater => {
+            panic!("the string ends inside a control code: the original reads on behind it")
+        }
     }
 }
 
@@ -851,6 +875,125 @@ impl PrintState {
         draw.cache.request_pipe_sync();
     }
 
+    /// Draws every queued string, then empties the queue and resets the
+    /// defaults (`func_800B7448`).
+    ///
+    /// With a non-empty queue the draw opens a block of cached drawing with
+    /// the texture perspective off, and for each entry whose font is held
+    /// by the asset cache ([`FontTable::is_loaded`]) it draws the background
+    /// box if the entry has one, prepares the render state
+    /// ([`prepare_entry`]), resets the per-string state
+    /// ([`PrintState::start_entry`]) and draws the characters one by one
+    /// ([`PrintState::draw_character`]). The characters run to the string's
+    /// terminator and on while a marker or an unfinished control code is
+    /// pending; the loop also stops as soon as the font stops being held.
+    /// The block is closed ([`RenderStateCache::end`]) and the queue emptied
+    /// (the vector keeps its room). The defaults are reset even if the queue
+    /// is empty or was never made.
+    ///
+    /// `background` is the colour of the background box: the first four
+    /// bytes of `D_8011A620`, ROM content (R-1.10), which the owner reads.
+    ///
+    /// # Panics
+    ///
+    /// As [`PrintState::draw_character`] and [`prepare_entry`], and if a
+    /// string ends in the middle of a control code or with a marker pending:
+    /// the original goes on reading the bytes behind the terminator, which
+    /// the port does not have (G, latent: the game's strings are closed).
+    #[doc(alias = "func_800B7448")]
+    pub fn draw_queue<M: SpriteMatrices, E: SpriteEnvironment, A: SpriteAssets>(
+        &mut self,
+        draw: &mut TextDraw<'_, '_, M, E, A>,
+        background: Rgba8,
+    ) {
+        let queued = self.entries.as_ref().map_or(0, Vec::len);
+        if queued > 0 {
+            draw.cache.begin(draw.target.list);
+            draw.cache.set_texture_perspective(draw.target.list, false);
+            for index in 0..queued {
+                let entry = self.entries.as_ref().expect("a queue")[index].clone();
+                self.entry_font_ready =
+                    i32::from(draw.fonts.is_loaded(i32::from(entry.font), draw.assets));
+                if self.entry_font_ready == 0 {
+                    continue;
+                }
+                let mut cursor = TextCursor {
+                    x: f32::from(entry.x),
+                    y: f32::from(entry.y),
+                    scale: entry.scale,
+                };
+                if entry.background {
+                    Self::draw_background(draw, &entry, &cursor, background);
+                }
+                prepare_entry(
+                    &entry,
+                    draw.target.list,
+                    draw.cache,
+                    draw.fonts,
+                    draw.assets,
+                );
+                self.start_entry(&entry);
+                let mut at = 0;
+                while string_byte(&entry.string, at) != 0
+                    || self.marker != Marker::None
+                    || self.mode != ParseMode::Text
+                {
+                    self.draw_character(draw, string_byte(&entry.string, at), &mut cursor);
+                    if self.entry_font_ready == 0 {
+                        break;
+                    }
+                    at += 1;
+                }
+            }
+            draw.cache.end(draw.target.list);
+            if let Some(entries) = self.entries.as_mut() {
+                entries.clear();
+            }
+        }
+        self.reset_defaults();
+    }
+
+    /// The filled box behind a string, one default glyph width of margin
+    /// around the string's extent at fixed spacing (a part of
+    /// `func_800B7448`). The command is the scissored fill rectangle of the
+    /// decomp's `gbi.h` (`gDPScisFillRectangle`): whole pixels, none below 0.
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops in the conversion of a position.
+    fn draw_background<M: SpriteMatrices, E: SpriteEnvironment, A: SpriteAssets>(
+        draw: &mut TextDraw<'_, '_, M, E, A>,
+        entry: &PrintEntry,
+        cursor: &TextCursor,
+        background: Rgba8,
+    ) {
+        let font_width = i32::from(draw.fonts.default_width(i32::from(entry.font)));
+        let half = (font_width / 2) as f32;
+        let length = entry.string.len() as i32;
+        let width = (length.wrapping_sub(1).wrapping_mul(font_width)) as f32;
+        let list = &mut *draw.target.list;
+        draw.cache.set_prim_color(list, background);
+        draw.cache.set_cycle_type(list, CycleType::OneCycle);
+        draw.cache.set_combiner(list, Combiner::PrimitiveOnly);
+        // The macro tests each coordinate against 0 as a float and
+        // converts it as an unsigned integer.
+        let whole = |pixels: f32| {
+            let clamped = if pixels > 0.0 { pixels } else { 0.0 };
+            ScreenCoord::from_whole_pixels(truncate_to_u32(clamped) as i32)
+        };
+        let right = whole((cursor.x + width) + half);
+        let bottom = whole((half + cursor.y) + 1.0_f32);
+        let left = whole((cursor.x - half) - 1.0_f32);
+        let top = whole((cursor.y - half) - 1.0_f32);
+        list.push(Command::FillRectangle {
+            left,
+            top,
+            right,
+            bottom,
+        });
+        draw.cache.request_pipe_sync();
+    }
+
     /// Loads the rows of the gradient strip that a glyph `columns` wide at
     /// `base_y` covers, into [`GRADIENT_TILE`] (a part of `func_800B62CC`).
     ///
@@ -975,6 +1118,19 @@ mod tests {
         assert_eq!(entries[1].font, 2);
         state.free();
         assert!(state.entries.is_none());
+    }
+
+    #[test]
+    fn a_string_reads_as_zero_at_its_terminator() {
+        assert_eq!(string_byte(b"ab", 1), b'b');
+        assert_eq!(string_byte(b"ab", 2), 0);
+        assert_eq!(string_byte(b"", 0), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "reads on behind it")]
+    fn a_string_cannot_be_read_behind_its_terminator() {
+        string_byte(b"ab", 3);
     }
 
     #[test]

@@ -249,3 +249,76 @@ of `text_codes` says so. The callers of the other functions were not traced one 
 dossier's "Called from" column lists other translation units only, so a function listed
 without a caller there may be called inside its own TU (the printer's `func_800B8148` and
 `func_800B81CC`, the renderer's `func_800E2180` and `func_800E204C`, for example, are).
+
+
+## Wave 3 tail (2026-11-14)
+
+`func_800B7448` (the draw of the whole queue) is ported as `PrintState::draw_queue`
+(`core2/1E8F430.c`); with it all 23 functions of the text part are ported and compared.
+
+### Findings: bt_render::sprite::print_queue (from core2/1E8F430.c)
+
+- **[G, latent]** `func_800B7448`: the character loop runs `while string[i] != 0 || marker != 0 || mode != 0`. A string
+  that ends inside a control code (`FD 'c' r g`, or `FD 'i'` without its bytes) or with a marker (`FE`, `FF`) not
+  closed by the font code (`FD 'j'`) goes on reading the bytes behind its terminator, drawing them as
+  characters, until the marker and the mode are clear. The port holds the string without the bytes behind the
+  terminator and panics there (`string_byte`). Reachable only with a string that is not closed; the callers' strings
+  are not traced (the one queue function, `func_800B798C`, takes any pointer). Row for DEVIATIONS §1 in the fragment.
+- **[G, unknown]** An icon id with a zero byte (`FD 'i' lo hi size`, id below 0x100 or a multiple of 0x100) ends the
+  string for `strlen` (`func_800E7188`, used for the width of the background box), while the draw goes on
+  (the mode is not 0). Whether the game's icon ids have a zero byte was not checked; the specification builds
+  none with a zero byte, and the adapter reads a string up to its first zero.
+- **[A]** The loop's stop on a font that stops being held (`break` after a character) cannot be reached by the oracle: the
+  font stub (`func_800D6C34`) answers the same in every call of a case, so a font that is held at the start of an
+  entry is held after the icon too. The mutant that removes the `break` survives (below). The condition is a
+  copy of the original's.
+- **[A]** `D_8011A620` (the colour of the background box, 16 bytes of initialised data of which the first four are read) is
+  ROM content (R-1.10): `draw_queue` takes it as an argument and the adapter reads it as a state word with random
+  bytes, so every colour is tried; the value of the build is never named.
+- **[E]** The queue is emptied by `Vec::clear`; the vector keeps its room in the original, and the capacity is not
+  behaviour. The entry is cloned for each string (the draw changes the print state, which holds the queue).
+- **[E]** The background box is `gDPScisFillRectangle` of the decomp's `gbi.h`: the four coordinates are compared with 0
+  as floats, converted as unsigned integers (`truncate_to_u32`) and kept in 10 bits, so a box that lies partly
+  outside the screen wraps; the port builds `Command::FillRectangle` with `ScreenCoord::from_whole_pixels`. The
+  arithmetic keeps the C's order: `x - half - 1`, `half + y + 1` with `half = (font_width / 2) as f32`
+  (integer division), `x + width + half`, `width = (length - 1) * font_width` as an `s32`.
+- **[E]** The width of the box uses the length of the string without its terminator, where the original asks
+  `func_800E7188` (a strlen); the same number, as the queue copies the string up to its zero.
+
+### Verification
+
+Specification: a new entry `func_800B7448` in `verification/specs/bt_render/sprite/print_queue_draw.toml` (the set-up
+is the one of the file: the fonts, the glyph map, the render-state cache, the renderer and the projection),
+with a layout `QueueDraw` for the draw (a list of 0x4000 bytes), the background colour as a state word, and
+the vector as layouts `QueueVector` and `QueueText`. The queue is a vector of `core2/vector.c` whose header holds
+pointers into its own block, which the standard generator cannot build (VERIFICATION §3: interior pointers). The
+oracle test runs the standard cases (no queue: the function resets the defaults) and then 1500 cases whose queue the
+test builds (`port_tests::render_sprite::populate_queue`, as the vectors of `bt_render::particles::weather`): 0 to 4
+entries with a font 0 to 3, the three flags in the bits of the halfword at +6, a gradient or none, a scale and a
+colour, and a string of glyph characters, spaces and closed control codes (colour, alpha, jitter on and off, the
+font code, markers closed by the font code, the pause code, an unknown letter, and inline icons of four
+different sprite ids). The icon sprites are `Sprite*` objects handed out by `func_800D674C` keyed by id
+(`per_arg = 0, count = 4, keyed = true`, VERIFICATION §3, I18 keyed): the stub of the asset cache gets the object of
+each different id in the order of first use, on both sides. The font stub answers `random_bool`: in half of the
+cases every entry is skipped. The queue callees (`vector_size`, `vector_begin`, `vector_end`, `vector_clear`) and
+all the callees of the character draw run for real; the cases hold 0 traps because the positions stay on the
+screen. Result: 2700 cases (1200 standard, 1500 built), 0 mismatches.
+
+Verification kind: `command_list`, confirmed (it writes the frame's list).
+
+### Mutation check
+
+46 mutants of `draw_queue`, `draw_background` and `string_byte`; 40 caught, 6 survived:
+
+| Mutant | Verdict |
+|---|---|
+| `start_entry` before `prepare_entry` | equivalent: one touches the print state, the other the cache and the list |
+| the closing of the block before the clearing of the queue | equivalent: independent state |
+| `pixels >= 0.0` in place of `> 0.0` in the box | equivalent: a coordinate of exactly 0 (or -0.0) gives 0 either way |
+| the loop without `mode != Text` | unreachable in the oracle: the strings are closed, so the mode is `Text` at the terminator; with a string that is not closed the port panics (G above) |
+| the loop without `marker != None` | unreachable in the oracle for the same reason |
+| the `break` on a font that is not held removed | unreachable: the font stub answers once per case ([A] above) |
+
+The last three are the cases behind the terminator; a string that is not closed cannot be compared with the
+original (it reads memory the case does not fix), and the port panics on it (unit test
+`a_string_cannot_be_read_behind_its_terminator`).
