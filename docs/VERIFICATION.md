@@ -394,6 +394,23 @@ take a path the game never takes and the port would have to copy it, a
 trap of the case for the same reason. A value of the candidate outside
 the range gets NULL; the log, which shows the value, is the mismatch.
 
+**Objects by first use** (I18, `keyed = true`). Where the values are no
+small indices (an asset id the function reads from a string: the print
+queue asks the asset cache for the icon of every inline sprite, each with
+its own id), the output with `keyed` hands out its `count` objects in the
+order in which the values first come: the first value passed gets object
+0, the next different value object 1, a value passed again its object
+again. Both sides count for themselves, the original's stub in the run and
+`Call::stub_out` in the candidate, so they agree on every value as long as
+their logs agree, and logs that differ are the mismatch already.
+`Call::stub_object(callee, i)` gives the object of the `i`-th different
+value. More different values than `count` in a call of the original is a
+finding of the specification, as above. A keyed output has no `name`: its
+order of first use is its own. The mismatch report names the object by
+the value and its place (`for argument 0 = 0x1f4 (the 1st different value
+passed)`). First used by `runner/tests/i18_objects_per_value.rs` (the
+`marks` sequence, which asks for the ids 500, 9 and 500).
+
 The objects of one output are separate objects of the case. They lie in
 the test arena in the order of the values, but a NULL value, an object a
 pointer field adds and the alignment leave gaps, so neither side may rely
@@ -815,6 +832,18 @@ notes = "..."
   through out-parameter `out`. A value the original passes outside 0 to
   `count - 1` fails the test with the stub call and the value: raise
   `count`, or narrow the inputs that lead to it.
+
+  With `keyed = true` the objects go to the values in the order of their
+  first use, for any value (§3): the `i`-th different value passed gets
+  object `i`. Without a `name`:
+
+  ```toml
+  stubs = [
+    # the sprite of every inline icon, asked for by its asset id
+    { callee = "func_800D674C", args = ["i32"], returns = "ptr",
+      object = { type = "Sprite*", per_arg = 0, count = 8, keyed = true } },
+  ]
+  ```
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of
