@@ -14,7 +14,8 @@
 //!   removal (`core2/1ED8C80.c`).
 //! - [`messages`]: messages and the reply registers (`core2/1EDA900.c`).
 //! - [`kind`]: the descriptor of an actor kind and how an actor reaches it.
-//! - [`markers`]: the part of the marker pool the array needs.
+//! - [`markers`]: the marker pool (`core2/1EC4CC0.c`, in part): allocation,
+//!   release, the running number and the marker's setters.
 //! - [`world`]: the framework's state and what it needs from the rest of the
 //!   game.
 //!
@@ -33,6 +34,6 @@ pub mod world;
 
 pub use array::{Actor, ActorCursor, ActorIndex, Actors};
 pub use kind::{ActorInfo, KindRef};
-pub use markers::{Marker, MarkerId, MarkerPacked, Markers};
+pub use markers::{Marker, MarkerId, MarkerPacked, MarkerStamp, Markers};
 pub use messages::{Message, MessageReplies, ReplyRef};
 pub use world::{ActorWorld, Framework};

@@ -1,0 +1,150 @@
+# Harness specification for bt_game_core::actors::framework::markers
+# (docs/VERIFICATION.md §4).
+#
+# The marker pool of core2/1EC4CC0.c (decomp dd255b2). D_80132ED0 holds 200
+# markers of 0x30 bytes, then the bitmap of the slots in use (25 bytes at
+# +0x2580, D_80135450, slot 0 in bit 7 of the first byte) and the running
+# number (an int at +0x259C, D_8013546C). The three are state words here.
+#
+# A marker function takes a pointer into the pool: the slot is the
+# pointer's distance from the pool's start (the release computes it). The
+# harness passes a struct input as the start of an object, and places a
+# state block only at a symbol, so a marker input is the pool's start: slot
+# 0 (stage F record Q-F11). The release's arithmetic for the other slots is
+# covered by the unit tests of markers.rs. The oracle test
+# (port_tests/tests/actors_framework_markers.rs) fills the bitmap's leading
+# bytes in a part of the cases, so that the allocation reaches the late
+# bytes and the full pool.
+#
+# Not ported: func_800EBB6C and func_800EBC04, which are empty (mapping
+# target none::matching_artifact).
+
+module = "bt_game_core::actors::framework::markers"
+tu = "core2/1EC4CC0.c"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0C, type = "u32", name = "custom_hits" },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x16, type = "u16", name = "animation" },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0xFFE0, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+[[layout]]
+name = "UsedSlots"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "u8[25]", name = "used", special = [0, 0x7F, 0xFE, 0xFF] },
+]
+
+# ---- state: the pool ----
+
+[[state]]
+name = "markers"
+global = "D_80132ED0"
+layout = "Marker"
+count = 200
+
+[[state]]
+name = "used"
+global = "D_80135450"
+layout = "UsedSlots"
+
+# The running number: around both ends of its range and far outside it.
+[[state]]
+name = "next_number"
+global = "D_8013546C"
+type = "i32"
+range = [1700.0, 32780.0]
+special = [0, -1, 0x6B6, 0x6B7, 0x6B8, 0x7FFE, 0x7FFF, 0x8000, 2147483647, -2147483648]
+
+# ---- the pool ----
+
+[[function]]
+original = "func_800EBB5C"
+rust = "Markers::reset_numbers"
+
+[[function]]
+original = "func_800EBB74"
+rust = "Markers::is_present"
+returns = "i32"
+
+[[function]]
+original = "func_800EBB94"
+rust = "Markers::free_all"
+
+# The first free slot from the bitmap; NULL when all 25 bytes are 0xFF.
+[[function]]
+original = "func_800EBD78"
+rust = "Markers::alloc"
+returns = "ptr"
+
+# The marker is the pool's first (the test points the input at the pool).
+[[function]]
+original = "func_800EBE24"
+rust = "Markers::release"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+
+[[function]]
+original = "func_800EC828"
+rust = "Markers::step_number_back"
+
+[[function]]
+original = "func_800EC854"
+rust = "Markers::take_number"
+returns = "i32"
+
+# ---- the marker's setters ----
+
+[[function]]
+original = "func_800EC340"
+rust = "Marker::set_actor_index"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "index", type = "i32", range = [0.0, 2100.0], special = [0, 1, 0x7FF, 0x800, -1] },
+]
+
+[[function]]
+original = "func_800EC358"
+rust = "Marker::set_custom_hits"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "custom_hits", type = "u32" },
+]
+
+[[function]]
+original = "func_800EC360"
+rust = "Marker::set_model"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "model", type = "i32", special = [0, 0xFFFF, 0x10000, -1] },
+]
+
+[[function]]
+original = "func_800EC368"
+rust = "Marker::set_animation"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "animation", type = "i32", special = [0, 0xFFFF, 0x10000, -1] },
+]
+
+# A marker without an actor: the original returns its result register as
+# the test left it (0).
+[[function]]
+original = "func_800EC800"
+rust = "Marker::actor_has_model"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]

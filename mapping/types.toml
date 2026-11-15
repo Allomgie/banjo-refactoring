@@ -57,555 +57,6 @@ started = "2026-10-30"
 # ---------------------------------------------------------------------------
 
 [[type]]
-name = "Actor"
-module = "bt_game::actors::framework"
-kind = "struct"
-size = 0x9C
-origin = ["include/common.h:Actor"]
-source = "decomp"
-confidence = "high"
-summary = "Runtime instance of a placed or spawned actor; an element of the actor vector (vector_new(0x9C, 0x1E) in core2/1ED8C80.c). Behaviour comes from its ActorInfo, reached through the pointer at +0x10."
-aliases_note = "Automatic (types_collect.py on fork-main 2f2f9ae). aliases: every struct in src/ whose fields fit in 0x9C bytes and that shares at least one bitfield exactly with the canonical Actor. cast_views: structs cast as ((T *)((u8 *)actor + N)) whose bitfields, shifted by N, match an Actor bitfield exactly. Sample check 2026-10-30: 16 of the 161 drawn at random, all of them used as actors (parameters of actor callbacks, passed to framework helpers such as func_80101870 or func_80103508, or returned by func_80106790, marker to actor). Not checked one by one."
-cast_views = [
-  "src/core2/1ED8C80.c:local_flags_a@0x74", "src/core2/1ED8C80.c:local_flags_c@0x64",
-  "src/core2/1ED8C80.c:local_flags_d@0x7E", "src/core2/1ED8C80.c:local_flags_e@0x75",
-  "src/core2/1EDB4D0.c:bits_80101BE0@0x72", "src/overlays/ch/alienkids.c:BitTest15@0x64",
-  "src/overlays/ch/blackeye.c:Mass46BlackeyeFlags@0x64", "src/overlays/ch/cablecar.c:Mass45CableFlags@0x64",
-  "src/overlays/ch/dippy.c:DippyVisibilityFlags@0x64", "src/overlays/ch/factory/battery.c:BitTest7@0x64",
-  "src/overlays/ch/fantasy/onion.c:BitTest12@0x64", "src/overlays/ch/fantasy/onion.c:BitTest27@0x74",
-  "src/overlays/ch/fire/icestorm.c:IceStormBits@0x64", "src/overlays/ch/fire/icestorm.c:Mass45StormFlags@0x64",
-  "src/overlays/ch/hellterskelter.c:Mass45HelterFlags@0x64", "src/overlays/ch/jigsaw.c:CodexJigsawFlags65@0x78",
-  "src/overlays/ch/nastycavemen.c:BitTest1@0x74", "src/overlays/ch/nastycavemen.c:BitTest2@0x74",
-  "src/overlays/ch/wandglow.c:WandGlowStateBits@0x72",
-]
-aliases = [
-  "src/core2/1E67DA0.c:local_actor",
-  "src/core2/1E68670.c:LocalObject",
-  "src/core2/1E68670.c:S_8F6B8",
-  "src/core2/1E7F6A0.c:Struct800A69F0",
-  "src/core2/1E7F6A0.c:LocalActor",
-  "src/core2/1E7F6A0.c:S800A6FF0",
-  "src/core2/1E7F6A0.c:S_A70D0",
-  "src/core2/1EA6B20.c:LocalActor",
-  "src/core2/1EC3810.c:ActorEA_800EA628",
-  "src/core2/1EC3810.c:ActorEA_800EAA2C",
-  "src/core2/1EC3810.c:ActorEA_800EADFC",
-  "src/core2/1ED8C80.c:S_FF3EC",
-  "src/core2/1ED8C80.c:ActorFF62C",
-  "src/core2/1ED8C80.c:local_type_800FFAB0",
-  "src/core2/1ED8C80.c:S800FFC90",
-  "src/core2/1ED8C80.c:LocalActor",
-  "src/core2/1ED8C80.c:Struct800FFB74",
-  "src/core2/1EDAEA0.c:LocalActor_801015D0",
-  "src/core2/1EDAEA0.c:LocalActor_80101A50",
-  "src/core2/1EDB4D0.c:S_102394",
-  "src/core2/1EDC7B0.c:S80103040",
-  "src/core2/1EDCA30.c:LocalActor_80103508",
-  "src/core2/1EDCA30.c:S80103B24",
-  "src/core2/1EDED00.c:LocalActor_80105494",
-  "src/core2/1EDED00.c:Actor105",
-  "src/core2/1EDED00.c:Struct80105634",
-  "src/core2/1EDED00.c:LocalActor_801061D8",
-  "src/core2/1EE06E0.c:local_type_80107448",
-  "src/core2/1EE06E0.c:LocalActor_8010754C",
-  "src/core2/1EE06E0.c:LocalActor_801075E4",
-  "src/core2/1EE1510.c:ActorA8C",
-  "src/core2/1EE4020.c:S8010A79C",
-  "src/core2/1EED8E0.c:Actor11458C",
-  "src/overlays/ba/hold.c:HoldS",
-  "src/overlays/ch/1pfreeze.c:FreezeState",
-  "src/overlays/ch/aliendad.c:AlienState",
-  "src/overlays/ch/aliendad.c:AlienDadBlink1506",
-  "src/overlays/ch/aliendad.c:AlienBlink271",
-  "src/overlays/ch/area51gate.c:GateState",
-  "src/overlays/ch/armouredcaveman.c:CavemanState",
-  "src/overlays/ch/bad/beehive.c:BHState",
-  "src/overlays/ch/beanstalkseed.c:SeedState",
-  "src/overlays/ch/bkcart.c:BkCartBits2",
-  "src/overlays/ch/boggy/fatboy.c:BoggyFatBoyFlags",
-  "src/overlays/ch/boggy/girl.c:BitS116",
-  "src/overlays/ch/boggy/kidshome.c:BoggyHomeKind29",
-  "src/overlays/ch/boggy.c:BoggyS",
-  "src/overlays/ch/boggy.c:BoggyState",
-  "src/overlays/ch/bosskogsdoor.c:BossKogsDoor",
-  "src/overlays/ch/bottles/family.c:BottlesS",
-  "src/overlays/ch/camerawibble.c:WibbleState",
-  "src/overlays/ch/captainblubber.c:BlubberFlags30",
-  "src/overlays/ch/caveofhorrorsdoors.c:DoorState",
-  "src/overlays/ch/collballcontrol.c:BitS101",
-  "src/overlays/ch/crusherboulder.c:CrushS",
-  "src/overlays/ch/crystalbaddie.c:CrystS",
-  "src/overlays/ch/digger/ground.c:DigS",
-  "src/overlays/ch/dino/familysick.c:DinoSickFlags49",
-  "src/overlays/ch/dippy.c:DippyState1548",
-  "src/overlays/ch/dippy.c:BitsState",
-  "src/overlays/ch/dippy.c:DippyState",
-  "src/overlays/ch/dippy.c:DippyCnt",
-  "src/overlays/ch/drips.c:DripActorCount",
-  "src/overlays/ch/egg/normal.c:NormalEggActorState",
-  "src/overlays/ch/evilmumbo.c:EvilS",
-  "src/overlays/ch/evilmumbo.c:EvilMumboActorBits",
-  "src/overlays/ch/evilmumbo.c:EvilMumboState27",
-  "src/overlays/ch/factory/battery.c:Mass44BatteryFlags",
-  "src/overlays/ch/factory/battery.c:BatteryKeys",
-  "src/overlays/ch/factory/light.c:FLightState",
-  "src/overlays/ch/fair/coinbox.c:CoinBoxState",
-  "src/overlays/ch/fire/gen.c:FireGeneratorMode",
-  "src/overlays/ch/fire/icestorm.c:StormState",
-  "src/overlays/ch/flamer.c:FlamerState",
-  "src/overlays/ch/floaty.c:FloatyS",
-  "src/overlays/ch/flysaucercrate.c:FarmerState",
-  "src/overlays/ch/flysaucercrate.c:FSCState",
-  "src/overlays/ch/footwear.c:FootActor",
-  "src/overlays/ch/gold/fish.c:GoldfishState",
-  "src/overlays/ch/honey.c:Mass44HoneyFlags",
-  "src/overlays/ch/honey.c:HoneyS",
-  "src/overlays/ch/honey.c:HoneyFlags",
-  "src/overlays/ch/honey.c:HoneyState",
-  "src/overlays/ch/hot/waterpoolbits.c:PoolS",
-  "src/overlays/ch/hot/watersteam.c:SteamState",
-  "src/overlays/ch/humba.c:FarmerState",
-  "src/overlays/ch/jigsaw/collect.c:JigState",
-  "src/overlays/ch/kingjinjo.c:KJState",
-  "src/overlays/ch/klungo/spiral.c:KlungoS",
-  "src/overlays/ch/klungo.c:Mass63KlungoFlags",
-  "src/overlays/ch/klungo.c:KlungoS",
-  "src/overlays/ch/lagoon/bits.c:LagoonS",
-  "src/overlays/ch/lagoon/ufoint.c:LagoonUfoState",
-  "src/overlays/ch/lakemonster.c:FarmerState",
-  "src/overlays/ch/lava/gargoyle.c:GargS",
-  "src/overlays/ch/lensflare.c:LensFlare",
-  "src/overlays/ch/mayafarmer.c:FarmerState",
-  "src/overlays/ch/mine/light.c:MineLightState",
-  "src/overlays/ch/mine/prospector.c:MineS",
-  "src/overlays/ch/mole/_training.c:MoleS",
-  "src/overlays/ch/mole/_training.c:MoleTrainingState",
-  "src/overlays/ch/mole/hill.c:MolehillMode",
-  "src/overlays/ch/mole/hill.c:MoleState",
-  "src/overlays/ch/mole/y.c:MoleyState",
-  "src/overlays/ch/nests.c:NestState",
-  "src/overlays/ch/newmumbo.c:MumboState",
-  "src/overlays/ch/newmumbo.c:MumboActionFlags1081",
-  "src/overlays/ch/newmumbo.c:MumboActionTop50",
-  "src/overlays/ch/oildrill.c:DrillS",
-  "src/overlays/ch/oildrill.c:OilActor",
-  "src/overlays/ch/onearmbandit.c:BanditState",
-  "src/overlays/ch/phlegm.c:PhlegmBits",
-  "src/overlays/ch/piranha.c:PiranhaState",
-  "src/overlays/ch/sabreman.c:SabremanSpawnFlags",
-  "src/overlays/ch/signpost.c:SignState",
-  "src/overlays/ch/silo.c:SiloS",
-  "src/overlays/ch/squits.c:SquitsState",
-  "src/overlays/ch/stadiumdoors.c:StadiumDoorState",
-  "src/overlays/ch/statictor.c:TorchState",
-  "src/overlays/ch/stonepillar.c:PillarS",
-  "src/overlays/ch/swappy.c:SwappyFlags",
-  "src/overlays/ch/talontorpedoboulder.c:TalonState",
-  "src/overlays/ch/temple/internaldoor.c:DoorState",
-  "src/overlays/ch/tnt/detonator.c:TntS",
-  "src/overlays/ch/transparencypot.c:PotState",
-  "src/overlays/ch/uffy.c:FarmerState",
-  "src/overlays/ch/uffy.c:ChuffyS",
-  "src/overlays/ch/volcanobits.c:BitsState",
-  "src/overlays/ch/volcanobits.c:VolcS",
-  "src/overlays/ch/warriorbaddy.c:WarriorCoasterFlags",
-  "src/overlays/ch/waspnestgame.c:WaspState",
-  "src/overlays/ch/weldarboss/doors.c:WeldS2",
-  "src/overlays/ch/weldarboss/doors.c:WeldS",
-  "src/overlays/su/baddie/item.c:ShiftBf64_22_0",
-  "src/overlays/su/baddie/item.c:SignBf65_0",
-  "src/overlays/su/baddie/taxi.c:TaxiS",
-  "src/overlays/su/coaster.c:CoasterActorFlags",
-  "src/overlays/su/coaster.c:Coaster64",
-  "src/overlays/su/coaster.c:Coaster6C",
-  "src/core2/1EC3810.c:S_EB350",
-  "src/core2/1EDCA30.c:S_103FB8",
-  "src/core2/1EDC070.c:Actor102A04",
-  "src/core2/1EDED00.c:local_actor",
-  "src/overlays/su/baddie/fade.c:FadeFlags49",
-  "src/core2/1EE1510.c:CtorCopyFlag",
-  "src/overlays/ch/armouredcaveman.c:Broad51ArmouredFlags",
-  "src/core2/1EE73D0.c:LocalActor",
-  "src/overlays/ch/crusher.c:CrusherFlagsView",
-  "src/overlays/ch/nests.c:NestFlags1367",
-  "src/overlays/ch/2dbaddy.c:ActorFlags64",
-  "src/overlays/ch/crystalbaddie.c:Broad51CrystalFlags",
-  "src/overlays/ch/factory/drums.c:FactoryDrumFlags",
-  "src/overlays/ch/hillbilly.c:ActorFlags64",
-  "src/overlays/ch/pufferfish.c:PF64",
-  "src/overlays/ch/wallsnakebaddy.c:ActorFlags64",
-  "src/overlays/su/coaster.c:SW2",
-  "src/overlays/ch/2dbaddy.c:ActorFlags78",
-  "src/overlays/ch/bkcart.c:Broad51CartFlags",
-  "src/overlays/ch/flowerbaddie.c:Broad51FlowerFlags",
-  "src/overlays/ch/freezy.c:FreezyFlags78",
-  "src/overlays/ch/lava/hand.c:ActorFlags78",
-  "src/overlays/ch/2dbaddy.c:Baddy2DFlags",
-  "src/overlays/ch/phlegm.c:PhlegmFlags49",
-  "src/overlays/su/chase.c:ChaseActorFlags",
-  "src/overlays/ch/2dbaddy.c:BaddyFlags29",
-  "src/overlays/ch/bad/beehive.c:BH78",
-  "src/overlays/ch/fantasy/eyeball.c:EyeballFlags561",
-  "src/overlays/ch/flowerbaddie.c:FlowerDisabled241",
-  "src/overlays/ch/freezy.c:FreezyLinkFlags",
-  "src/overlays/ch/newshovel.c:Mass64NewShovelFlags",
-  "src/overlays/su/coaster.c:SBits78",
-  "src/overlays/su/coaster.c:Coaster78",
-  "src/overlays/ch/2dbaddy.c:BaddyHitFlags1766",
-  "src/overlays/ch/2dbaddy.c:JoyState",
-  "src/overlays/ch/2dbaddy.c:PlantActorFlags",
-  "src/overlays/ch/2dbaddy.c:BaddyFlags30",
-  "src/overlays/ch/bad/beehive.c:BHBits",
-  "src/overlays/ch/bad/jinjo.c:BadJinjoFlags",
-  "src/overlays/ch/cablespark.c:CableFlags49",
-  "src/overlays/ch/collballcontrol.c:local_struct",
-  "src/overlays/ch/collballcontrol.c:CollballEnableTop50",
-  "src/overlays/ch/flowerbaddie.c:PlantActorFlags",
-  "src/overlays/ch/flowerbaddie.c:FlowerJoy241",
-  "src/overlays/ch/hillbilly.c:PlantActorFlags",
-  "src/overlays/ch/lava/hand.c:LavaHandFlags",
-  "src/overlays/ch/newshovel.c:ShovelFlags",
-  "src/overlays/ch/newshovel.c:ShovelActorFlags",
-  "src/overlays/ch/onearmbandit.c:BanditActor",
-  "src/overlays/ch/onearmbandit.c:BanditFlags49",
-  "src/overlays/ch/onearmbandit.c:OneArmBanditFlags",
-  "src/overlays/ch/pufferfish.c:PufferFishFlags49_80800040_chpufferfish",
-  "src/overlays/ch/tnt/box.c:TntBoxSteering29",
-  "src/overlays/su/coaster.c:SBits64",
-  "src/overlays/ch/mayafarmer.c:FarmerRouteKeys",
-  "src/overlays/ch/pufferfish.c:PufferBits",
-  "src/overlays/su/baddie/Dll.c:SubaddieRoute",
-  "src/overlays/su/baddie/routeDll.c:RouteSelection211",
-  "src/overlays/su/coaster.c:CoasterRouteActor",
-  "src/overlays/ch/attract.c:AttractFlags26",
-  "src/overlays/ch/lava/hand.c:LavaHandContactState",
-  "src/overlays/ch/blackeye.c:BlackeyeExpression521",
-  "src/overlays/ch/captainblubber.c:BlubberFlags70",
-  "src/overlays/su/baddie/sect.c:SectFlags30",
-  "src/overlays/ch/bad/jinjo.c:BadJinjoUpdateFlags",
-  "src/overlays/ch/factory/drums.c:FactoryDrumStateFlags",
-  "src/overlays/ch/hillbilly.c:HillbillyActor",
-  "src/overlays/ch/hillbilly.c:HillbillyFlags62",
-  "src/overlays/ch/lava/gargoyle.c:Mass63GargoyleFlags",
-  "src/overlays/ch/onearmbandit.c:BanditBits",
-  "src/overlays/su/baddie/joy.c:BaddieJoyActorView",
-  "src/overlays/su/coaster/player.c:CoasterController441",
-  "src/overlays/ch/factory/sparkroom.c:SparkBits",
-  "src/overlays/ch/nicecavemen.c:CavemenBits",
-]
-
-[[type.field]]
-offset = 0x00
-name = "marker"
-c_name = "unk0"
-c_type = "Unk80132ED0 *"
-rust_type = "Option<MarkerId>"
-meaning = "The actor's marker (see the type Marker). The update loop copies the rotation into it as 9-bit angles."
-confidence = "high"
-evidence = "Canonical type Unk80132ED0 is the marker of core2/1EC4CC0.c; func_800FF62C writes the angles through +0x0."
-
-[[type.field]]
-offset = 0x04
-name = "position"
-c_name = "position"
-c_type = "f32[3]"
-rust_type = "Vec3"
-meaning = "World position."
-confidence = "high"
-evidence = "Canonical name; used by the activity-radius test (func_8010038C) and many views."
-
-[[type.field]]
-offset = 0x10
-name = "kind"
-c_name = "pointerToSyscallEntry"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.marker"]
-c_type = "u32 *"
-rust_type = "KindRef"
-meaning = "Reaches the actor's ActorInfo through an overlay syscall stub. In the port: KindRef, the index of the kind's descriptor ActorInfo<W> in the registry (D-27)."
-confidence = "high"
-evidence = "func_80100368 calls through +0x10 to get ActorInfo (ARCHITECTURE §4.3). The view LocalActor calls this field 'marker', which is wrong (DECOMP_NOTES)."
-
-[[type.field]]
-offset = 0x18
-name = "local"
-c_name = "actorData"
-c_type = "u32[8]"
-rust_type = "per-kind state (enum or generic)"
-meaning = "0x20 bytes of state owned by the actor kind; each kind casts it to its own struct."
-confidence = "high"
-evidence = "Canonical comment ('Cast this array to struct in actor'); the overlay state structs (FarmerState, MoleS, …) use it."
-
-[[type.field]]
-offset = 0x38
-name = "scale"
-c_name = "scale"
-c_type = "f32"
-rust_type = "f32"
-meaning = "Uniform model scale."
-confidence = "high"
-evidence = "Canonical name."
-
-[[type.field]]
-offset = 0x44
-name = "rotation"
-c_name = "rotation"
-c_type = "f32[3]"
-rust_type = "Vec3 (degrees)"
-meaning = "Rotation in degrees (pitch, yaw, roll order to be confirmed); copied into the marker as 9-bit angles when the actor does not sync its marker itself."
-confidence = "high"
-evidence = "Canonical name; func_800FF62C converts each component with func_800136E4 into 9-bit marker fields."
-
-[[type.field]]
-offset = 0x64
-bit_offset = 26
-bit_width = 1
-name = "removal_callback_done"
-c_name = "unk64_26"
-seen_as = ["src/core2/1ED8C80.c:S_FF3EC.flag"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "The kind's removal callback (ActorInfo +0x28) has run; it runs once."
-confidence = "medium"
-evidence = "func_800FF3EC: returns if set, otherwise calls ActorInfo+0x28 and sets it; called on removal and teardown."
-
-[[type.field]]
-offset = 0x64
-bit_offset = 17
-bit_width = 1
-name = "pending_delete"
-c_name = "unk64_17"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.deleted", "src/core2/1ED8C80.c:ActorFF62C.local_2", "src/core2/1ED8C80.c:Struct800FFB74.local_17", "src/core2/1ED8C80.c:local_flags_c.local_1 (cast to +0x64)"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "Marked for deletion; the update loop skips it and the deferred sweep (func_800FFB74) removes it."
-confidence = "high"
-evidence = "func_800FFAB0 sets it and counts D_80135A50; func_800FFB74 deletes marked actors."
-
-[[type.field]]
-offset = 0x70
-bit_offset = 10
-bit_width = 6
-name = "territory"
-c_name = "unk70_10"
-seen_as = ["src/core2/1EDB4D0.c:bits_80101BE0.local_0 (cast to +0x72)", "src/overlays/ch/wandglow.c:WandGlowStateBits.local_0 (cast to +0x72)"]
-c_type = "u32:6"
-rust_type = "TerritoryFlags"
-meaning = "Small state number owned by the actor kind (the halfword at +0x72 >> 10); about 40 kinds use it, usually as their state machine's current state."
-confidence = "medium"
-evidence = "Shared exactly by about 40 overlay views (MoleS, KlungoS, WaspState, …), most of them name it as a state."
-
-[[type.field]]
-offset = 0x74
-bit_offset = 27
-bit_width = 1
-name = "animated"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_3"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "Run the animation component this frame (together with an animation handle at +0x8C)."
-confidence = "medium"
-evidence = "func_800FF62C: animation update only if +0x8C != 0 and this bit."
-
-[[type.field]]
-offset = 0x74
-bit_offset = 21
-bit_width = 1
-name = "first_update_done"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:local_flags_a.local_1 (view cast to +0x74)", "src/core2/1ED8C80.c:local_flags_e.local_1 (view cast to +0x75)"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "The kind's first-update callback (ActorInfo +0x34) has run; it runs once."
-confidence = "high"
-evidence = "func_80100120 tests it, runs the callback and sets it."
-
-[[type.field]]
-offset = 0x74
-bit_offset = 5
-bit_width = 1
-name = "rotation_to_marker"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_4"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "Copy the rotation into the marker directly instead of the normal marker sync."
-confidence = "medium"
-evidence = "func_800FF62C: third branch of the marker step."
-
-[[type.field]]
-offset = 0x74
-bit_offset = 4
-bit_width = 1
-name = "alt_update"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_5", "src/overlays/ch/fantasy/onion.c:BitTest27.flag (cast to +0x74)"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "Use the kind's alternative update (ActorInfo +0x10), called without a null check, instead of first-update plus update."
-confidence = "high"
-evidence = "func_800FF62C."
-
-[[type.field]]
-offset = 0x78
-bit_offset = 16
-bit_width = 2
-name = "fade"
-c_name = "unk79_1, unk79_0"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_6", "src/overlays/gl/spline/cs.c:SplineScriptActorFlags.local_1"]
-c_type = "u32:2"
-rust_type = "Fade"
-meaning = "Fade state; non-zero runs the fade component (su/baddie/fade). The canonical declaration splits it into two 1-bit fields."
-confidence = "medium"
-evidence = "func_800FF62C calls _subaddiefade_entrypoint_7 when non-zero."
-
-[[type.field]]
-offset = 0x78
-bit_offset = 5
-bit_width = 1
-name = "release_overlay"
-c_name = "unk7A_5"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.release"]
-c_type = "u32:1"
-rust_type = "-"
-meaning = "On first activation, mark the kind's code overlay as resident. Not ported (R-3.6)."
-confidence = "medium"
-evidence = "func_8010038C calls func_80081D34 when set."
-
-[[type.field]]
-offset = 0x78
-bit_offset = 3
-bit_width = 1
-name = "bounces"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_7", "src/overlays/ch/jigsaw.c:CodexJigsawFlags65.local_0 (cast to +0x78)"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "Run the bounce component (ch/bounce) before the marker sync."
-confidence = "medium"
-evidence = "func_800FF62C."
-
-[[type.field]]
-offset = 0x7C
-bit_offset = 16
-bit_width = 16
-name = "activity_radius"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.radius"]
-c_type = "u32:16"
-rust_type = "u16"
-meaning = "Distance within which the actor updates; 0 = always."
-confidence = "medium"
-evidence = "func_8010038C and func_80100230. Conflict: the canonical declaration has a 1-bit field unk7C_28 inside this range (DECOMP_NOTES)."
-
-[[type.field]]
-offset = 0x7C
-bit_offset = 15
-bit_width = 1
-name = "activated"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.initialized", "src/core2/1ED8C80.c:local_flags_d.local_0 (cast to +0x7E)"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "Message 0x95 (first activation) has been sent. Also set, together with clearing `active`, when the actor deletes itself during its first update, so it never gets the activation message and never updates."
-confidence = "high"
-evidence = "func_8010038C; func_80100120 (via the view cast to +0x7E)."
-
-[[type.field]]
-offset = 0x7C
-bit_offset = 14
-bit_width = 1
-name = "active"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.active", "src/core2/1ED8C80.c:local_flags_d.local_1 (cast to +0x7E)"]
-c_type = "u32:1"
-rust_type = "bool"
-meaning = "The actor updates at all."
-confidence = "high"
-evidence = "func_8010038C returns 0 when clear; func_80100120 clears it for an actor that deleted itself in its first update."
-
-[[type.field]]
-offset = 0x7C
-bit_offset = 12
-bit_width = 2
-name = "always_active"
-c_name = "unk7C_12 (bit 12 only)"
-seen_as = ["src/core2/1ED8C80.c:LocalActor.flag0", "src/core2/1ED8C80.c:LocalActor.flag1"]
-c_type = "u32:1 x2"
-rust_type = "[bool; 2]"
-meaning = "With both bits set, the radius test is skipped. What each bit means on its own is open."
-confidence = "low"
-evidence = "func_8010038C."
-
-[[type.field]]
-offset = 0x7C
-bit_offset = 0
-bit_width = 12
-name = "path_follower"
-c_name = "unk7C_0"
-c_type = "u32:12"
-rust_type = "Option<PathFollowerId>"
-meaning = "Index of the actor's spline path follower record (0x48 bytes, core2/1EDED00.c)."
-confidence = "high"
-evidence = "Mapping evidence of core2/1EDED00.c; the update loop's component step."
-
-[[type.field]]
-offset = 0x82
-name = "local_data"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFFECC.local_0"]
-c_type = "s16[3]"
-rust_type = "[Option<Vec<u8>>; 3]"
-meaning = "Handles of up to three heap blocks of per-actor data, fetched by func_80100094 from about 20 ch overlays."
-confidence = "high"
-evidence = "func_80100094 / func_801000D8."
-
-[[type.field]]
-offset = 0x8C
-name = "animation"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_8"]
-c_type = "s16"
-rust_type = "Option<AnimationId>"
-meaning = "Animation-control handle."
-confidence = "medium"
-evidence = "func_800FF62C passes func_80104248(actor) to the animation update when set."
-
-[[type.field]]
-offset = 0x8E
-name = "floor"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_9"]
-c_type = "s16"
-rust_type = "Option<FloorRecordId>"
-meaning = "Floor-tint component handle."
-confidence = "medium"
-evidence = "func_800FF62C calls func_80104780 when set."
-
-[[type.field]]
-offset = 0x90
-name = "mesh_fx"
-c_name = "-"
-seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_10"]
-c_type = "s16"
-rust_type = "Option<MeshFxId>"
-meaning = "Model vertex-group effect instance (glid)."
-confidence = "high"
-evidence = "func_800FF62C calls func_801061D8 when set; mapping evidence of core2/1EDED00.c (actor+0x90)."
-
-[[type.field]]
-offset = 0x9B
-name = "alpha"
-c_name = "alpha"
-c_type = "u8"
-rust_type = "u8"
-meaning = "Opacity."
-confidence = "high"
-evidence = "Canonical name."
-
-# ---------------------------------------------------------------------------
-
-[[type]]
 name = "ActorInfo"
 module = "bt_game::actors::framework"
 kind = "struct"
@@ -697,132 +148,6 @@ rust_type = "ActorKind::on_message"
 meaning = "Message handler (message code, argument)."
 confidence = "high"
 evidence = "Mapping evidence of core2/1EDA900.c: func_8010108C calls ActorInfo+0x40."
-
-# ---------------------------------------------------------------------------
-
-[[type]]
-name = "Marker"
-module = "bt_game::actors::framework"
-kind = "struct"
-size = 0x30
-origin = ["include/common.h:Unk80132ED0"]
-source = "decomp"
-confidence = "medium"
-summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
-aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
-aliases = [
-  "src/core2/1EC4CC0.c:MarkerCreate",
-  "src/core2/1EDFED0.c:S_1069A4",
-  "src/core2/1EC4CC0.c:MarkerMove",
-  "src/core2/1EC4CC0.c:Sub_EBB94",
-  "src/core2/1ED8C80.c:MarkerFF62C",
-  "src/core2/1E67DA0.c:LocalMarker",
-  "src/core2/1EDFED0.c:E_1066C0",
-  "src/overlays/ch/mricecube.c:RiceCubeMsg",
-  "src/overlays/ch/nests.c:NestMsg",
-  "src/core2/1EE27C0.c:LocalMarker_80109538",
-  "src/core2/1EE27C0.c:local_type",
-  "src/overlays/ch/collballcontrol.c:BallMarker",
-  "src/overlays/ch/collballcontrol.c:CollballMarkerC010",
-  "src/overlays/ch/freezy.c:FreezyMarkerView",
-  "src/overlays/ch/phlegm.c:PhlegmData",
-  "src/core2/1EED8E0.c:Marker11458C",
-  "src/overlays/ch/attract.c:AttractMarkerType",
-  "src/overlays/ch/piranha.c:PiranhaSub",
-  "src/overlays/su/baddie/customhits.c:CustomHitMarker",
-  "src/overlays/ch/cablecar.c:CableCarMarkerFlags",
-  "src/overlays/ch/friendlystonehead.c:StoneheadMarker",
-  "src/overlays/ch/gold/snakehead.c:GoldSnakeCollisionMarker961",
-  "src/overlays/ch/hillbilly.c:HillSub",
-  "src/overlays/ch/mumbo/pad.c:MumboMarkerFlags31",
-  "src/overlays/ch/statueboss.c:StatueBossSpawn",
-  "src/overlays/ch/weldarboss/fusebox.c:WeldarFuseBoxMarkerPose",
-]
-
-[[type.field]]
-offset = 0x08
-name = "draw"
-c_name = "unk8"
-seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_8"]
-c_type = "u32 * (a function pointer)"
-rust_type = "trait object or enum"
-meaning = "Draw callback of the marker's owner."
-confidence = "medium"
-evidence = "Mapping of core2/1EC4CC0.c: draw-callback invoke; rust_notes call +0x08 the draw function pointer."
-
-[[type.field]]
-offset = 0x10
-bit_offset = 1
-bit_width = 15
-name = "id"
-c_name = "- (inside unk10)"
-seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_12"]
-c_type = "u16:15 at +0x12"
-rust_type = "u16"
-meaning = "Probably the marker's unique id from the running counter (0x6B7..0x7FFF fits in 15 bits)."
-confidence = "low"
-evidence = "Set on the create path in 1EC4CC0; the range of the id counter. To confirm."
-
-[[type.field]]
-offset = 0x14
-name = "model"
-c_name = "unk14"
-c_type = "u16"
-rust_type = "ModelId"
-meaning = "Model id of the marker (setter in 1EC4CC0); used for the cached model radius."
-confidence = "medium"
-evidence = "Mapping of core2/1EC4CC0.c (setter for the model id at +0x14)."
-
-[[type.field]]
-offset = 0x24
-bit_offset = 7
-bit_width = 9
-name = "angle_0"
-c_name = "- (inside unk24)"
-seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_0"]
-c_type = "u32:9"
-rust_type = "u16 (degrees)"
-meaning = "Rotation component 0 in whole degrees (from Actor.rotation[0])."
-confidence = "medium"
-evidence = "func_800FF62C copies Actor.rotation into the marker through func_800136E4."
-
-[[type.field]]
-offset = 0x28
-bit_offset = 23
-bit_width = 9
-name = "angle_1"
-c_name = "- (inside unk28)"
-seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_1"]
-c_type = "u32:9"
-rust_type = "u16 (degrees)"
-meaning = "Rotation component 1 in whole degrees (from Actor.rotation[1])."
-confidence = "medium"
-evidence = "func_800FF62C."
-
-[[type.field]]
-offset = 0x28
-bit_offset = 14
-bit_width = 9
-name = "angle_2"
-c_name = "- (inside unk28)"
-seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_2"]
-c_type = "u32:9"
-rust_type = "u16 (degrees)"
-meaning = "Rotation component 2 in whole degrees (from Actor.rotation[2])."
-confidence = "medium"
-evidence = "func_800FF62C."
-
-[[type.field]]
-offset = 0x28
-bit_offset = 0
-bit_width = 7
-name = "draw_layers"
-c_name = "- (inside unk28)"
-c_type = "u32:7"
-rust_type = "DrawLayers (bitflags)"
-meaning = "Which of the 7 prop draw layers the marker is drawn in."
-confidence = "medium"
-evidence = "Mapping of core2/1EC4CC0.c (world::scene target): the layer comes from a bitmask at marker+0x28 bits 0..6."
 
 # ---------------------------------------------------------------------------
 
@@ -19691,3 +19016,787 @@ rust_type = "f32"
 meaning = "the size of the zoom's model"
 confidence = "medium"
 evidence = "transitionDll.c gctransitionDll_entrypoint_0 reads it as the zoom's scale (sizes it as scale * progress + 0.1, or as it is for the fixed-size ids); compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# Stage F, part 3: the actor's link, components and the flag bits of +0x78 and
+# +0x7C, aligned with the flag types (C3); the marker's fields of
+# core2/1EC4CC0.c (C4). Complete copies of the entries, fields in offset order.
+
+[[type]]
+name = "Actor"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x9C
+origin = ["include/common.h:Actor"]
+source = "decomp"
+confidence = "high"
+summary = "Runtime instance of a placed or spawned actor; an element of the actor vector (vector_new(0x9C, 0x1E) in core2/1ED8C80.c). Behaviour comes from its ActorInfo, reached through the pointer at +0x10."
+aliases_note = "Automatic (types_collect.py on fork-main 2f2f9ae). aliases: every struct in src/ whose fields fit in 0x9C bytes and that shares at least one bitfield exactly with the canonical Actor. cast_views: structs cast as ((T *)((u8 *)actor + N)) whose bitfields, shifted by N, match an Actor bitfield exactly. Sample check 2026-10-30: 16 of the 161 drawn at random, all of them used as actors (parameters of actor callbacks, passed to framework helpers such as func_80101870 or func_80103508, or returned by func_80106790, marker to actor). Not checked one by one."
+cast_views = [
+  "src/core2/1ED8C80.c:local_flags_a@0x74", "src/core2/1ED8C80.c:local_flags_c@0x64",
+  "src/core2/1ED8C80.c:local_flags_d@0x7E", "src/core2/1ED8C80.c:local_flags_e@0x75",
+  "src/core2/1EDB4D0.c:bits_80101BE0@0x72", "src/overlays/ch/alienkids.c:BitTest15@0x64",
+  "src/overlays/ch/blackeye.c:Mass46BlackeyeFlags@0x64", "src/overlays/ch/cablecar.c:Mass45CableFlags@0x64",
+  "src/overlays/ch/dippy.c:DippyVisibilityFlags@0x64", "src/overlays/ch/factory/battery.c:BitTest7@0x64",
+  "src/overlays/ch/fantasy/onion.c:BitTest12@0x64", "src/overlays/ch/fantasy/onion.c:BitTest27@0x74",
+  "src/overlays/ch/fire/icestorm.c:IceStormBits@0x64", "src/overlays/ch/fire/icestorm.c:Mass45StormFlags@0x64",
+  "src/overlays/ch/hellterskelter.c:Mass45HelterFlags@0x64", "src/overlays/ch/jigsaw.c:CodexJigsawFlags65@0x78",
+  "src/overlays/ch/nastycavemen.c:BitTest1@0x74", "src/overlays/ch/nastycavemen.c:BitTest2@0x74",
+  "src/overlays/ch/wandglow.c:WandGlowStateBits@0x72",
+]
+aliases = [
+  "src/core2/1E67DA0.c:local_actor",
+  "src/core2/1E68670.c:LocalObject",
+  "src/core2/1E68670.c:S_8F6B8",
+  "src/core2/1E7F6A0.c:Struct800A69F0",
+  "src/core2/1E7F6A0.c:LocalActor",
+  "src/core2/1E7F6A0.c:S800A6FF0",
+  "src/core2/1E7F6A0.c:S_A70D0",
+  "src/core2/1EA6B20.c:LocalActor",
+  "src/core2/1EC3810.c:ActorEA_800EA628",
+  "src/core2/1EC3810.c:ActorEA_800EAA2C",
+  "src/core2/1EC3810.c:ActorEA_800EADFC",
+  "src/core2/1ED8C80.c:S_FF3EC",
+  "src/core2/1ED8C80.c:ActorFF62C",
+  "src/core2/1ED8C80.c:local_type_800FFAB0",
+  "src/core2/1ED8C80.c:S800FFC90",
+  "src/core2/1ED8C80.c:LocalActor",
+  "src/core2/1ED8C80.c:Struct800FFB74",
+  "src/core2/1EDAEA0.c:LocalActor_801015D0",
+  "src/core2/1EDAEA0.c:LocalActor_80101A50",
+  "src/core2/1EDB4D0.c:S_102394",
+  "src/core2/1EDC7B0.c:S80103040",
+  "src/core2/1EDCA30.c:LocalActor_80103508",
+  "src/core2/1EDCA30.c:S80103B24",
+  "src/core2/1EDED00.c:LocalActor_80105494",
+  "src/core2/1EDED00.c:Actor105",
+  "src/core2/1EDED00.c:Struct80105634",
+  "src/core2/1EDED00.c:LocalActor_801061D8",
+  "src/core2/1EE06E0.c:local_type_80107448",
+  "src/core2/1EE06E0.c:LocalActor_8010754C",
+  "src/core2/1EE06E0.c:LocalActor_801075E4",
+  "src/core2/1EE1510.c:ActorA8C",
+  "src/core2/1EE4020.c:S8010A79C",
+  "src/core2/1EED8E0.c:Actor11458C",
+  "src/overlays/ba/hold.c:HoldS",
+  "src/overlays/ch/1pfreeze.c:FreezeState",
+  "src/overlays/ch/aliendad.c:AlienState",
+  "src/overlays/ch/aliendad.c:AlienDadBlink1506",
+  "src/overlays/ch/aliendad.c:AlienBlink271",
+  "src/overlays/ch/area51gate.c:GateState",
+  "src/overlays/ch/armouredcaveman.c:CavemanState",
+  "src/overlays/ch/bad/beehive.c:BHState",
+  "src/overlays/ch/beanstalkseed.c:SeedState",
+  "src/overlays/ch/bkcart.c:BkCartBits2",
+  "src/overlays/ch/boggy/fatboy.c:BoggyFatBoyFlags",
+  "src/overlays/ch/boggy/girl.c:BitS116",
+  "src/overlays/ch/boggy/kidshome.c:BoggyHomeKind29",
+  "src/overlays/ch/boggy.c:BoggyS",
+  "src/overlays/ch/boggy.c:BoggyState",
+  "src/overlays/ch/bosskogsdoor.c:BossKogsDoor",
+  "src/overlays/ch/bottles/family.c:BottlesS",
+  "src/overlays/ch/camerawibble.c:WibbleState",
+  "src/overlays/ch/captainblubber.c:BlubberFlags30",
+  "src/overlays/ch/caveofhorrorsdoors.c:DoorState",
+  "src/overlays/ch/collballcontrol.c:BitS101",
+  "src/overlays/ch/crusherboulder.c:CrushS",
+  "src/overlays/ch/crystalbaddie.c:CrystS",
+  "src/overlays/ch/digger/ground.c:DigS",
+  "src/overlays/ch/dino/familysick.c:DinoSickFlags49",
+  "src/overlays/ch/dippy.c:DippyState1548",
+  "src/overlays/ch/dippy.c:BitsState",
+  "src/overlays/ch/dippy.c:DippyState",
+  "src/overlays/ch/dippy.c:DippyCnt",
+  "src/overlays/ch/drips.c:DripActorCount",
+  "src/overlays/ch/egg/normal.c:NormalEggActorState",
+  "src/overlays/ch/evilmumbo.c:EvilS",
+  "src/overlays/ch/evilmumbo.c:EvilMumboActorBits",
+  "src/overlays/ch/evilmumbo.c:EvilMumboState27",
+  "src/overlays/ch/factory/battery.c:Mass44BatteryFlags",
+  "src/overlays/ch/factory/battery.c:BatteryKeys",
+  "src/overlays/ch/factory/light.c:FLightState",
+  "src/overlays/ch/fair/coinbox.c:CoinBoxState",
+  "src/overlays/ch/fire/gen.c:FireGeneratorMode",
+  "src/overlays/ch/fire/icestorm.c:StormState",
+  "src/overlays/ch/flamer.c:FlamerState",
+  "src/overlays/ch/floaty.c:FloatyS",
+  "src/overlays/ch/flysaucercrate.c:FarmerState",
+  "src/overlays/ch/flysaucercrate.c:FSCState",
+  "src/overlays/ch/footwear.c:FootActor",
+  "src/overlays/ch/gold/fish.c:GoldfishState",
+  "src/overlays/ch/honey.c:Mass44HoneyFlags",
+  "src/overlays/ch/honey.c:HoneyS",
+  "src/overlays/ch/honey.c:HoneyFlags",
+  "src/overlays/ch/honey.c:HoneyState",
+  "src/overlays/ch/hot/waterpoolbits.c:PoolS",
+  "src/overlays/ch/hot/watersteam.c:SteamState",
+  "src/overlays/ch/humba.c:FarmerState",
+  "src/overlays/ch/jigsaw/collect.c:JigState",
+  "src/overlays/ch/kingjinjo.c:KJState",
+  "src/overlays/ch/klungo/spiral.c:KlungoS",
+  "src/overlays/ch/klungo.c:Mass63KlungoFlags",
+  "src/overlays/ch/klungo.c:KlungoS",
+  "src/overlays/ch/lagoon/bits.c:LagoonS",
+  "src/overlays/ch/lagoon/ufoint.c:LagoonUfoState",
+  "src/overlays/ch/lakemonster.c:FarmerState",
+  "src/overlays/ch/lava/gargoyle.c:GargS",
+  "src/overlays/ch/lensflare.c:LensFlare",
+  "src/overlays/ch/mayafarmer.c:FarmerState",
+  "src/overlays/ch/mine/light.c:MineLightState",
+  "src/overlays/ch/mine/prospector.c:MineS",
+  "src/overlays/ch/mole/_training.c:MoleS",
+  "src/overlays/ch/mole/_training.c:MoleTrainingState",
+  "src/overlays/ch/mole/hill.c:MolehillMode",
+  "src/overlays/ch/mole/hill.c:MoleState",
+  "src/overlays/ch/mole/y.c:MoleyState",
+  "src/overlays/ch/nests.c:NestState",
+  "src/overlays/ch/newmumbo.c:MumboState",
+  "src/overlays/ch/newmumbo.c:MumboActionFlags1081",
+  "src/overlays/ch/newmumbo.c:MumboActionTop50",
+  "src/overlays/ch/oildrill.c:DrillS",
+  "src/overlays/ch/oildrill.c:OilActor",
+  "src/overlays/ch/onearmbandit.c:BanditState",
+  "src/overlays/ch/phlegm.c:PhlegmBits",
+  "src/overlays/ch/piranha.c:PiranhaState",
+  "src/overlays/ch/sabreman.c:SabremanSpawnFlags",
+  "src/overlays/ch/signpost.c:SignState",
+  "src/overlays/ch/silo.c:SiloS",
+  "src/overlays/ch/squits.c:SquitsState",
+  "src/overlays/ch/stadiumdoors.c:StadiumDoorState",
+  "src/overlays/ch/statictor.c:TorchState",
+  "src/overlays/ch/stonepillar.c:PillarS",
+  "src/overlays/ch/swappy.c:SwappyFlags",
+  "src/overlays/ch/talontorpedoboulder.c:TalonState",
+  "src/overlays/ch/temple/internaldoor.c:DoorState",
+  "src/overlays/ch/tnt/detonator.c:TntS",
+  "src/overlays/ch/transparencypot.c:PotState",
+  "src/overlays/ch/uffy.c:FarmerState",
+  "src/overlays/ch/uffy.c:ChuffyS",
+  "src/overlays/ch/volcanobits.c:BitsState",
+  "src/overlays/ch/volcanobits.c:VolcS",
+  "src/overlays/ch/warriorbaddy.c:WarriorCoasterFlags",
+  "src/overlays/ch/waspnestgame.c:WaspState",
+  "src/overlays/ch/weldarboss/doors.c:WeldS2",
+  "src/overlays/ch/weldarboss/doors.c:WeldS",
+  "src/overlays/su/baddie/item.c:ShiftBf64_22_0",
+  "src/overlays/su/baddie/item.c:SignBf65_0",
+  "src/overlays/su/baddie/taxi.c:TaxiS",
+  "src/overlays/su/coaster.c:CoasterActorFlags",
+  "src/overlays/su/coaster.c:Coaster64",
+  "src/overlays/su/coaster.c:Coaster6C",
+  "src/core2/1EC3810.c:S_EB350",
+  "src/core2/1EDCA30.c:S_103FB8",
+  "src/core2/1EDC070.c:Actor102A04",
+  "src/core2/1EDED00.c:local_actor",
+  "src/overlays/su/baddie/fade.c:FadeFlags49",
+  "src/core2/1EE1510.c:CtorCopyFlag",
+  "src/overlays/ch/armouredcaveman.c:Broad51ArmouredFlags",
+  "src/core2/1EE73D0.c:LocalActor",
+  "src/overlays/ch/crusher.c:CrusherFlagsView",
+  "src/overlays/ch/nests.c:NestFlags1367",
+  "src/overlays/ch/2dbaddy.c:ActorFlags64",
+  "src/overlays/ch/crystalbaddie.c:Broad51CrystalFlags",
+  "src/overlays/ch/factory/drums.c:FactoryDrumFlags",
+  "src/overlays/ch/hillbilly.c:ActorFlags64",
+  "src/overlays/ch/pufferfish.c:PF64",
+  "src/overlays/ch/wallsnakebaddy.c:ActorFlags64",
+  "src/overlays/su/coaster.c:SW2",
+  "src/overlays/ch/2dbaddy.c:ActorFlags78",
+  "src/overlays/ch/bkcart.c:Broad51CartFlags",
+  "src/overlays/ch/flowerbaddie.c:Broad51FlowerFlags",
+  "src/overlays/ch/freezy.c:FreezyFlags78",
+  "src/overlays/ch/lava/hand.c:ActorFlags78",
+  "src/overlays/ch/2dbaddy.c:Baddy2DFlags",
+  "src/overlays/ch/phlegm.c:PhlegmFlags49",
+  "src/overlays/su/chase.c:ChaseActorFlags",
+  "src/overlays/ch/2dbaddy.c:BaddyFlags29",
+  "src/overlays/ch/bad/beehive.c:BH78",
+  "src/overlays/ch/fantasy/eyeball.c:EyeballFlags561",
+  "src/overlays/ch/flowerbaddie.c:FlowerDisabled241",
+  "src/overlays/ch/freezy.c:FreezyLinkFlags",
+  "src/overlays/ch/newshovel.c:Mass64NewShovelFlags",
+  "src/overlays/su/coaster.c:SBits78",
+  "src/overlays/su/coaster.c:Coaster78",
+  "src/overlays/ch/2dbaddy.c:BaddyHitFlags1766",
+  "src/overlays/ch/2dbaddy.c:JoyState",
+  "src/overlays/ch/2dbaddy.c:PlantActorFlags",
+  "src/overlays/ch/2dbaddy.c:BaddyFlags30",
+  "src/overlays/ch/bad/beehive.c:BHBits",
+  "src/overlays/ch/bad/jinjo.c:BadJinjoFlags",
+  "src/overlays/ch/cablespark.c:CableFlags49",
+  "src/overlays/ch/collballcontrol.c:local_struct",
+  "src/overlays/ch/collballcontrol.c:CollballEnableTop50",
+  "src/overlays/ch/flowerbaddie.c:PlantActorFlags",
+  "src/overlays/ch/flowerbaddie.c:FlowerJoy241",
+  "src/overlays/ch/hillbilly.c:PlantActorFlags",
+  "src/overlays/ch/lava/hand.c:LavaHandFlags",
+  "src/overlays/ch/newshovel.c:ShovelFlags",
+  "src/overlays/ch/newshovel.c:ShovelActorFlags",
+  "src/overlays/ch/onearmbandit.c:BanditActor",
+  "src/overlays/ch/onearmbandit.c:BanditFlags49",
+  "src/overlays/ch/onearmbandit.c:OneArmBanditFlags",
+  "src/overlays/ch/pufferfish.c:PufferFishFlags49_80800040_chpufferfish",
+  "src/overlays/ch/tnt/box.c:TntBoxSteering29",
+  "src/overlays/su/coaster.c:SBits64",
+  "src/overlays/ch/mayafarmer.c:FarmerRouteKeys",
+  "src/overlays/ch/pufferfish.c:PufferBits",
+  "src/overlays/su/baddie/Dll.c:SubaddieRoute",
+  "src/overlays/su/baddie/routeDll.c:RouteSelection211",
+  "src/overlays/su/coaster.c:CoasterRouteActor",
+  "src/overlays/ch/attract.c:AttractFlags26",
+  "src/overlays/ch/lava/hand.c:LavaHandContactState",
+  "src/overlays/ch/blackeye.c:BlackeyeExpression521",
+  "src/overlays/ch/captainblubber.c:BlubberFlags70",
+  "src/overlays/su/baddie/sect.c:SectFlags30",
+  "src/overlays/ch/bad/jinjo.c:BadJinjoUpdateFlags",
+  "src/overlays/ch/factory/drums.c:FactoryDrumStateFlags",
+  "src/overlays/ch/hillbilly.c:HillbillyActor",
+  "src/overlays/ch/hillbilly.c:HillbillyFlags62",
+  "src/overlays/ch/lava/gargoyle.c:Mass63GargoyleFlags",
+  "src/overlays/ch/onearmbandit.c:BanditBits",
+  "src/overlays/su/baddie/joy.c:BaddieJoyActorView",
+  "src/overlays/su/coaster/player.c:CoasterController441",
+  "src/overlays/ch/factory/sparkroom.c:SparkBits",
+  "src/overlays/ch/nicecavemen.c:CavemenBits",
+]
+
+[[type.field]]
+offset = 0x00
+name = "marker"
+c_name = "unk0"
+c_type = "Unk80132ED0 *"
+rust_type = "Option<MarkerId>"
+meaning = "The actor's marker (see the type Marker). The update loop copies the rotation into it as 9-bit angles."
+confidence = "high"
+evidence = "Canonical type Unk80132ED0 is the marker of core2/1EC4CC0.c; func_800FF62C writes the angles through +0x0."
+
+[[type.field]]
+offset = 0x04
+name = "position"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "World position."
+confidence = "high"
+evidence = "Canonical name; used by the activity-radius test (func_8010038C) and many views."
+
+[[type.field]]
+offset = 0x10
+name = "kind"
+c_name = "pointerToSyscallEntry"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.marker"]
+c_type = "u32 *"
+rust_type = "KindRef"
+meaning = "Reaches the actor's ActorInfo through an overlay syscall stub. In the port: KindRef, the index of the kind's descriptor ActorInfo<W> in the registry (D-27)."
+confidence = "high"
+evidence = "func_80100368 calls through +0x10 to get ActorInfo (ARCHITECTURE §4.3). The view LocalActor calls this field 'marker', which is wrong (DECOMP_NOTES)."
+
+[[type.field]]
+offset = 0x18
+name = "local"
+c_name = "actorData"
+c_type = "u32[8]"
+rust_type = "per-kind state (enum or generic)"
+meaning = "0x20 bytes of state owned by the actor kind; each kind casts it to its own struct."
+confidence = "high"
+evidence = "Canonical comment ('Cast this array to struct in actor'); the overlay state structs (FarmerState, MoleS, …) use it."
+
+[[type.field]]
+offset = 0x38
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Uniform model scale."
+confidence = "high"
+evidence = "Canonical name."
+
+[[type.field]]
+offset = 0x40
+name = "link"
+c_name = "unk40"
+c_type = "ActorMarker *"
+rust_type = "Option<MarkerId>"
+meaning = "The marker of the linked actor; marking the actor for deletion marks the linked actor too, unless the actor id is 0x243."
+confidence = "high"
+evidence = "func_800FFAB0 (core2/1ED8C80.c); compared in the runner (manager.toml), messages.toml"
+
+[[type.field]]
+offset = 0x44
+name = "rotation"
+c_name = "rotation"
+c_type = "f32[3]"
+rust_type = "Vec3 (degrees)"
+meaning = "Rotation in degrees (pitch, yaw, roll order to be confirmed); copied into the marker as 9-bit angles when the actor does not sync its marker itself."
+confidence = "high"
+evidence = "Canonical name; func_800FF62C converts each component with func_800136E4 into 9-bit marker fields."
+
+[[type.field]]
+offset = 0x64
+bit_offset = 26
+bit_width = 1
+name = "removal_callback_done"
+c_name = "unk64_26"
+seen_as = ["src/core2/1ED8C80.c:S_FF3EC.flag"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "The kind's removal callback (ActorInfo +0x28) has run; it runs once."
+confidence = "medium"
+evidence = "func_800FF3EC: returns if set, otherwise calls ActorInfo+0x28 and sets it; called on removal and teardown."
+
+[[type.field]]
+offset = 0x64
+bit_offset = 17
+bit_width = 1
+name = "pending_delete"
+c_name = "unk64_17"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.deleted", "src/core2/1ED8C80.c:ActorFF62C.local_2", "src/core2/1ED8C80.c:Struct800FFB74.local_17", "src/core2/1ED8C80.c:local_flags_c.local_1 (cast to +0x64)"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Marked for deletion; the update loop skips it and the deferred sweep (func_800FFB74) removes it."
+confidence = "high"
+evidence = "func_800FFAB0 sets it and counts D_80135A50; func_800FFB74 deletes marked actors."
+
+[[type.field]]
+offset = 0x70
+bit_offset = 10
+bit_width = 6
+name = "territory"
+c_name = "unk70_10"
+seen_as = ["src/core2/1EDB4D0.c:bits_80101BE0.local_0 (cast to +0x72)", "src/overlays/ch/wandglow.c:WandGlowStateBits.local_0 (cast to +0x72)"]
+c_type = "u32:6"
+rust_type = "TerritoryFlags"
+meaning = "Small state number owned by the actor kind (the halfword at +0x72 >> 10); about 40 kinds use it, usually as their state machine's current state."
+confidence = "medium"
+evidence = "Shared exactly by about 40 overlay views (MoleS, KlungoS, WaspState, …), most of them name it as a state."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 27
+bit_width = 1
+name = "animated"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_3"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Run the animation component this frame (together with an animation handle at +0x8C)."
+confidence = "medium"
+evidence = "func_800FF62C: animation update only if +0x8C != 0 and this bit."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 21
+bit_width = 1
+name = "first_update_done"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:local_flags_a.local_1 (view cast to +0x74)", "src/core2/1ED8C80.c:local_flags_e.local_1 (view cast to +0x75)"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "The kind's first-update callback (ActorInfo +0x34) has run; it runs once."
+confidence = "high"
+evidence = "func_80100120 tests it, runs the callback and sets it."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 5
+bit_width = 1
+name = "rotation_to_marker"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_4"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Copy the rotation into the marker directly instead of the normal marker sync."
+confidence = "medium"
+evidence = "func_800FF62C: third branch of the marker step."
+
+[[type.field]]
+offset = 0x74
+bit_offset = 4
+bit_width = 1
+name = "alt_update"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_5", "src/overlays/ch/fantasy/onion.c:BitTest27.flag (cast to +0x74)"]
+c_type = "u32:1"
+rust_type = "bool"
+meaning = "Use the kind's alternative update (ActorInfo +0x10), called without a null check, instead of first-update plus update."
+confidence = "high"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x78
+bit_offset = 16
+bit_width = 2
+name = "fading"
+c_name = "- (inside unk78)"
+c_type = "u32:2"
+rust_type = "bool (PresentationFlags::fading)"
+meaning = "The fade state; the update runs the fade while it is not zero."
+confidence = "high"
+evidence = "func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 5
+bit_width = 1
+name = "release_overlay"
+c_name = "unk7A_5"
+seen_as = ["src/core2/1ED8C80.c:LocalActor.release"]
+c_type = "u32:1"
+rust_type = "-"
+meaning = "On first activation, mark the kind's code overlay as resident. Not ported (R-3.6)."
+confidence = "medium"
+evidence = "func_8010038C calls func_80081D34 when set."
+
+[[type.field]]
+offset = 0x78
+bit_offset = 3
+bit_width = 1
+name = "bounces"
+c_name = "- (inside unk78)"
+c_type = "u32:1"
+rust_type = "bool (PresentationFlags::bounces)"
+meaning = "The actor bounces; the update runs the bounce."
+confidence = "high"
+evidence = "func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x78
+bit_offset = 2
+bit_width = 1
+name = "deletion_bit"
+c_name = "- (inside unk78)"
+c_type = "u32:1"
+rust_type = "PresentationFlags::clear_deletion_bit"
+meaning = "Cleared when the actor is marked for deletion; its readers are not ported (provisional name, record Q-F8)."
+confidence = "medium"
+evidence = "func_800FFAB0; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 16
+bit_width = 16
+name = "radius"
+c_name = "- (inside unk7C)"
+c_type = "u32:16"
+rust_type = "u32 (ActivityFlags::radius)"
+meaning = "The radius around the reference point within which the actor is active; 0 for everywhere."
+confidence = "high"
+evidence = "func_8010038C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 15
+bit_width = 1
+name = "activated"
+c_name = "- (inside unk7C)"
+c_type = "u32:1"
+rust_type = "bool (ActivityFlags::activated)"
+meaning = "The activation message went out."
+confidence = "high"
+evidence = "func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 14
+bit_width = 1
+name = "active"
+c_name = "- (inside unk7C)"
+c_type = "u32:1"
+rust_type = "bool (ActivityFlags::active)"
+meaning = "The actor is active this frame."
+confidence = "high"
+evidence = "func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 13
+bit_width = 1
+name = "active_while_flagged"
+c_name = "- (inside unk7C)"
+c_type = "u32:1"
+rust_type = "bool (ActivityFlags::active_while_flagged)"
+meaning = "With the frame flag, the actor is active whatever its distance (provisional name, record Q-F8)."
+confidence = "medium"
+evidence = "func_8010038C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 12
+bit_width = 1
+name = "frame_flag"
+c_name = "- (inside unk7C)"
+c_type = "u32:1"
+rust_type = "bool (ActivityFlags::frame_flag, clear_frame_flag)"
+meaning = "Set during a frame by code not yet ported, cleared for every actor at the frame's end (provisional name, record Q-F8)."
+confidence = "medium"
+evidence = "func_800FFC3C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x7C
+bit_offset = 0
+bit_width = 12
+name = "path_follower"
+c_name = "- (inside unk7C)"
+c_type = "u32:12"
+rust_type = "Option<PathFollowerId> (ActivityFlags::path_follower)"
+meaning = "The actor's path follower, 0 for none."
+confidence = "high"
+evidence = "func_800FF4A4, func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x82
+name = "local_data"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFFECC.local_0"]
+c_type = "s16[3]"
+rust_type = "[Option<Vec<u8>>; 3]"
+meaning = "Handles of up to three heap blocks of per-actor data, fetched by func_80100094 from about 20 ch overlays."
+confidence = "high"
+evidence = "func_80100094 / func_801000D8."
+
+[[type.field]]
+offset = 0x8C
+name = "animation"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_8"]
+c_type = "s16"
+rust_type = "Option<AnimationId>"
+meaning = "Animation-control handle."
+confidence = "medium"
+evidence = "func_800FF62C passes func_80104248(actor) to the animation update when set."
+
+[[type.field]]
+offset = 0x8E
+name = "floor"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_9"]
+c_type = "s16"
+rust_type = "Option<FloorRecordId>"
+meaning = "Floor-tint component handle."
+confidence = "medium"
+evidence = "func_800FF62C calls func_80104780 when set."
+
+[[type.field]]
+offset = 0x90
+name = "mesh_fx"
+c_name = "-"
+seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_10"]
+c_type = "s16"
+rust_type = "Option<MeshFxId>"
+meaning = "Model vertex-group effect instance (glid)."
+confidence = "high"
+evidence = "func_800FF62C calls func_801061D8 when set; mapping evidence of core2/1EDED00.c (actor+0x90)."
+
+[[type.field]]
+offset = 0x94
+bit_offset = 20
+bit_width = 10
+name = "respawn_record"
+c_name = "- (inside unk94)"
+c_type = "u32:10"
+rust_type = "Option<RespawnId> (ComponentFlags::respawn_record)"
+meaning = "The actor's respawn record, 0 for none; the other bits are options of the constructor (the word is ComponentFlags)."
+confidence = "high"
+evidence = "func_800FF4A4, func_800FF62C; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x9B
+name = "alpha"
+c_name = "alpha"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Opacity."
+confidence = "high"
+evidence = "Canonical name."
+
+
+[[type]]
+name = "Marker"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0x30
+origin = ["include/common.h:Unk80132ED0"]
+source = "decomp"
+confidence = "medium"
+summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
+aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
+aliases = [
+  "src/core2/1EC4CC0.c:MarkerCreate",
+  "src/core2/1EDFED0.c:S_1069A4",
+  "src/core2/1EC4CC0.c:MarkerMove",
+  "src/core2/1EC4CC0.c:Sub_EBB94",
+  "src/core2/1ED8C80.c:MarkerFF62C",
+  "src/core2/1E67DA0.c:LocalMarker",
+  "src/core2/1EDFED0.c:E_1066C0",
+  "src/overlays/ch/mricecube.c:RiceCubeMsg",
+  "src/overlays/ch/nests.c:NestMsg",
+  "src/core2/1EE27C0.c:LocalMarker_80109538",
+  "src/core2/1EE27C0.c:local_type",
+  "src/overlays/ch/collballcontrol.c:BallMarker",
+  "src/overlays/ch/collballcontrol.c:CollballMarkerC010",
+  "src/overlays/ch/freezy.c:FreezyMarkerView",
+  "src/overlays/ch/phlegm.c:PhlegmData",
+  "src/core2/1EED8E0.c:Marker11458C",
+  "src/overlays/ch/attract.c:AttractMarkerType",
+  "src/overlays/ch/piranha.c:PiranhaSub",
+  "src/overlays/su/baddie/customhits.c:CustomHitMarker",
+  "src/overlays/ch/cablecar.c:CableCarMarkerFlags",
+  "src/overlays/ch/friendlystonehead.c:StoneheadMarker",
+  "src/overlays/ch/gold/snakehead.c:GoldSnakeCollisionMarker961",
+  "src/overlays/ch/hillbilly.c:HillSub",
+  "src/overlays/ch/mumbo/pad.c:MumboMarkerFlags31",
+  "src/overlays/ch/statueboss.c:StatueBossSpawn",
+  "src/overlays/ch/weldarboss/fusebox.c:WeldarFuseBoxMarkerPose",
+]
+
+[[type.field]]
+offset = 0x08
+name = "draw"
+c_name = "unk8"
+seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_8"]
+c_type = "u32 * (a function pointer)"
+rust_type = "trait object or enum"
+meaning = "Draw callback of the marker's owner."
+confidence = "medium"
+evidence = "Mapping of core2/1EC4CC0.c: draw-callback invoke; rust_notes call +0x08 the draw function pointer."
+
+[[type.field]]
+offset = 0x0C
+name = "custom_hits"
+c_name = "unkC"
+c_type = "s32"
+rust_type = "u32"
+meaning = "The custom hits of su/baddie/customhits, a word the framework only stores (the overlay passes a pointer to its data; its unit types the word)."
+confidence = "medium"
+evidence = "func_800EC358; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x12
+bit_offset = 1
+bit_width = 15
+name = "number"
+c_name = "- (inside unk10)"
+c_type = "u16:15"
+rust_type = "u16 (MarkerStamp::number)"
+meaning = "The marker's running number (0x6B7 to 0x7FFF), stamped at creation and cleared when the slot is released."
+confidence = "high"
+evidence = "func_800EBED4, func_800EBE24, func_800EBB94; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x12
+bit_offset = 0
+bit_width = 1
+name = "outside_cubes"
+c_name = "- (inside unk10)"
+c_type = "u16:1"
+rust_type = "bool (MarkerStamp::outside_cubes)"
+meaning = "The marker stays out of the cube grid: its cube entry goes into the list of markers without a cube."
+confidence = "high"
+evidence = "func_800EBE74, func_800EC058; kept by func_800EBE24 and func_800EBB94; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x14
+name = "model"
+c_name = "unk14"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The marker's model asset; 0 and 0xFFFF stand for none."
+confidence = "high"
+evidence = "func_800EC360, func_800EC800; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x16
+name = "animation"
+c_name = "unk16"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The marker's animation asset."
+confidence = "high"
+evidence = "func_800EC368; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x18
+bit_offset = 5
+bit_width = 11
+name = "radius"
+c_name = "- (inside unk18)"
+c_type = "u16:11"
+rust_type = "u16 (Marker::flags)"
+meaning = "The cached radius of the marker's model, 0 before the first use."
+confidence = "medium"
+evidence = "func_800EC5C0 (not yet ported)"
+
+[[type.field]]
+offset = 0x18
+bit_offset = 0
+bit_width = 1
+name = "has_actor"
+c_name = "- (inside unk18)"
+c_type = "u16:1"
+rust_type = "bool (Marker::has_actor)"
+meaning = "The marker belongs to an actor."
+confidence = "high"
+evidence = "func_800EC800, func_801069A4; core2/1EC4CC0.c; compared in the runner (markers.toml), array.toml"
+
+[[type.field]]
+offset = 0x1A
+bit_offset = 5
+bit_width = 11
+name = "actor_index"
+c_name = "- (inside unk18)"
+c_type = "u16:11"
+rust_type = "ActorIndex (Marker::actor_index, set_actor_index)"
+meaning = "The index of the marker's actor in the actor array; the low five bits are not the array's."
+confidence = "high"
+evidence = "func_800EC340, func_801066C0, func_80106790; core2/1EC4CC0.c; compared in the runner (markers.toml), array.toml"
+
+[[type.field]]
+offset = 0x24
+bit_offset = 7
+bit_width = 9
+name = "angle_0"
+c_name = "- (inside unk24)"
+seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_0"]
+c_type = "u32:9"
+rust_type = "u16 (degrees)"
+meaning = "Rotation component 0 in whole degrees (from Actor.rotation[0])."
+confidence = "medium"
+evidence = "func_800FF62C copies Actor.rotation into the marker through func_800136E4."
+
+[[type.field]]
+offset = 0x28
+bit_offset = 23
+bit_width = 9
+name = "angle_1"
+c_name = "- (inside unk28)"
+seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_1"]
+c_type = "u32:9"
+rust_type = "u16 (degrees)"
+meaning = "Rotation component 1 in whole degrees (from Actor.rotation[1])."
+confidence = "medium"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x28
+bit_offset = 14
+bit_width = 9
+name = "angle_2"
+c_name = "- (inside unk28)"
+seen_as = ["src/core2/1ED8C80.c:MarkerFF62C.local_2"]
+c_type = "u32:9"
+rust_type = "u16 (degrees)"
+meaning = "Rotation component 2 in whole degrees (from Actor.rotation[2])."
+confidence = "medium"
+evidence = "func_800FF62C."
+
+[[type.field]]
+offset = 0x28
+bit_offset = 0
+bit_width = 7
+name = "draw_layers"
+c_name = "- (inside unk28)"
+c_type = "u32:7"
+rust_type = "DrawLayers (bitflags)"
+meaning = "Which of the 7 prop draw layers the marker is drawn in."
+confidence = "medium"
+evidence = "Mapping of core2/1EC4CC0.c (world::scene target): the layer comes from a bitmask at marker+0x28 bits 0..6."

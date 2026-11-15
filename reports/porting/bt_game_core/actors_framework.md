@@ -11,6 +11,7 @@ constraints are in the stage F decision record.
 | `core2/1EDFED0.c` | `actors::framework::array` (`Actors`) | 13 | 12 | 4800 | 0 | 0 |
 | `core2/1EDA900.c` | `actors::framework::messages` | 12 | 11 | 4400 | 0 | 0 |
 | `core2/1ED8C80.c` | `actors::framework::manager` (and `kind`) | 28 | 23 | 9200 | 0 | 0 |
+| `core2/1EC4CC0.c` (marker part, so far) | `actors::framework::markers` | 38 | 12 | 4800 | 0 | 0 |
 
 ### core2/1EDFED0.c: the actor array
 
@@ -170,3 +171,36 @@ Not seen by the oracle, covered by unit tests: the panics above and the
 removal after the automatic spawns. The release cursor kept after the
 first step of `func_800FFD10` is equivalent to not keeping it (the
 mutation check's survivor 69, see the record).
+
+### core2/1EC4CC0.c: the marker pool (in part)
+
+Ported so far: the pool and the marker's setters, 12 of the 38 functions
+of the marker target; the cube entry, the position, the collision
+handlers, the model's radius and the draw are left (stage F record §7).
+`Markers` holds the 200 markers, the bitmap of the slots in use and the
+running number; `MarkerId` is the slot. The allocation takes the lowest
+free slot, as the original's bitmap search does; the release clears the
+slot's bit with a mask derived from the slot (`!(0x80 >> bit)`), not
+copied from the original's table. `Marker` names the bytes these functions
+touch: +0x0C (custom hits, a word), +0x12 (`MarkerStamp`: the running
+number and the bit that keeps the marker out of the cube grid), +0x14
+(model), +0x16 (animation).
+
+The specification gives the pool as three state words: the 200 markers
+(`D_80132ED0`), the bitmap (`D_80135450`) and the number (`D_8013546C`).
+The oracle test fills the bitmap's leading bytes in half of the
+allocation cases (all 25 in an eighth of those).
+
+- **\[E\]** `func_800EBB74` tests the pool's address, which is never
+  NULL: the port answers `true`.
+- **\[E\]** `func_800EBB6C` and `func_800EBC04` are empty: not ported
+  (target `none::matching_artifact`).
+- **\[A\]** `func_800EC800` has no `return` for a marker without an actor;
+  the original's result register then holds the test's zero, and the port
+  returns `false` (compared: 0 mismatches).
+- **\[A\]** A marker input of the oracle can only be the pool's first
+  marker (the harness passes a struct input as an object's start and
+  places state blocks only at symbols, record Q-F11). The release's slot
+  arithmetic for the other slots is covered by unit tests.
+- **\[G\]** A full pool: `func_800EBD78` returns NULL, and its caller
+  `func_800EBED4` (not yet ported) zeroes 0x30 bytes at address 0.
