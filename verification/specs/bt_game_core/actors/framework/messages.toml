@@ -1,0 +1,264 @@
+# Harness specification for bt_game_core::actors::framework::messages
+# (docs/VERIFICATION.md §4).
+#
+# Messages and the reply registers of core2/1EDA900.c (decomp dd255b2): 11
+# of its 12 functions are ported and compared here. Deferred:
+# func_801013A8 (the send to the props in the cubes around a point), whose
+# callees hand out the cube grid's prop lists (world::spatial, wave 4b).
+#
+# The kinds are I19 callbacks. An actor's kind word (+0x10) points to the
+# getter "kind_a.info" or "kind_b.info", which func_80100368 (run for real)
+# calls; the getter hands out its kind's descriptor (an object, I17), whose
+# message hook (+0x40) is the callback "a.on_message" or "b.on_message",
+# called without a NULL test, as the original does. The overlay residency
+# around the call (func_80081D34) runs for real: a callback address lies
+# outside the syscall table, so the residency calls are never reached
+# (they disappear in the port, R-3.6).
+#
+# The sends to many actors walk the actor array, which the oracle test
+# builds by hand as in array.toml (tests/actors_framework_messages.rs):
+# zero to ten actors, each of kind a or b, with the delete flag (bit 17 of
+# +0x64) in a quarter, the message flag (bit 28 of +0x74) in half, the
+# actor id (bits 20..9 of +0x6C) the argument's in half, and positions
+# around the point of the radius send. func_8010108C gets a single actor of
+# kind a as its input.
+
+module = "bt_game_core::actors::framework::messages"
+tu = "core2/1EDA900.c"
+# The registers and the actors are state (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for ten actors, as in array.toml.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+]
+
+# A single actor of kind a (the input of func_8010108C).
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = [0.0, 0.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10000000, 0xEFFFFFFF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "b.on_message" },
+]
+
+# The pointer register holds a marker here.
+[[layout]]
+name = "ReplyCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pointer", points_to = "Marker" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "reply_vector_x"
+global = "D_80135A70+0"
+type = "f32"
+
+[[state]]
+name = "reply_vector_y"
+global = "D_80135A70+4"
+type = "f32"
+
+[[state]]
+name = "reply_vector_z"
+global = "D_80135A70+8"
+type = "f32"
+
+[[state]]
+name = "reply_value"
+global = "D_80135A7C"
+type = "f32"
+
+[[state]]
+name = "reply_pointer"
+global = "D_80135A80"
+layout = "ReplyCell"
+
+# ---- functions ----
+
+# Returns no value (an int function without a return).
+[[function]]
+original = "func_80101010"
+rust = "MessageReplies::set_vector"
+inputs = [
+  { name = "vector", type = "f32[3]" },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_80101038"
+rust = "MessageReplies::vector"
+inputs = [
+  { name = "out", type = "f32[3]" },
+]
+allow = ["func_800EE7F8"]
+
+[[function]]
+original = "func_8010105C"
+rust = "MessageReplies::set_value"
+inputs = [
+  { name = "value", type = "f32" },
+]
+
+[[function]]
+original = "func_80101068"
+rust = "MessageReplies::value"
+returns = "f32"
+
+[[function]]
+original = "func_80101074"
+rust = "MessageReplies::set_pointer"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+
+[[function]]
+original = "func_80101080"
+rust = "MessageReplies::pointer"
+returns = "ptr"
+
+[[function]]
+original = "func_8010108C"
+rust = "send_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32" },
+  { name = "arg", type = "i32" },
+]
+allow = ["func_80081D34", "func_80100368"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The marker's index lies inside the array (the test draws it).
+[[function]]
+original = "func_8010114C"
+rust = "send_to_marker"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "message", type = "i32" },
+  { name = "arg", type = "i32" },
+]
+allow = ["func_80081D34", "func_80100368", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The id is one of the actors' in half the cases (the test draws it).
+[[function]]
+original = "func_80101180"
+rust = "send_to_actor_id"
+returns = "i32"
+inputs = [
+  { name = "actor_id", type = "i32" },
+  { name = "message", type = "i32" },
+  { name = "arg", type = "i32" },
+]
+allow = ["func_80081D34", "func_80100368", "func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_80101238"
+rust = "broadcast"
+returns = "i32"
+inputs = [
+  { name = "message", type = "i32" },
+  { name = "arg", type = "i32" },
+]
+allow = ["func_80081D34", "func_80100368", "func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+
+# The radius is squared before the comparison; special values around 0 and
+# a negative radius (its square is positive).
+[[function]]
+original = "func_801012D0"
+rust = "send_within"
+returns = "i32"
+b10 = "with a radius below about 1e-19 its square is subnormal: the console flushes it to zero and an actor on the point (distance 0) gets no message, the port keeps the square and sends (B-10, docs/DEVIATIONS.md §5). Whether a sender passes such a radius is not traced."
+inputs = [
+  { name = "position", type = "f32[3]", range = [-500.0, 500.0] },
+  { name = "radius", type = "f32", range = [0.0, 1000.0], special = [0.0, -0.0, 1.0, -300.0] },
+  { name = "message", type = "i32" },
+  { name = "arg", type = "i32" },
+]
+allow = ["func_80081D34", "func_80100368", "func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_800EEB40"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]

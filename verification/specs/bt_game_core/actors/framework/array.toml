@@ -1,0 +1,195 @@
+# Harness specification for bt_game_core::actors::framework::array
+# (docs/VERIFICATION.md §4).
+#
+# The actor array of core2/1EDFED0.c (decomp dd255b2): 12 of its 13
+# functions are ported and compared here. Not ported: func_80106630, which
+# re-bases the vector after a heap defragmentation (a Vec never moves under
+# its owner; mapping target none::replaced_by_std, as in bt_core::time).
+#
+# D_80136EE0 holds the pointer to a core2/vector.c vector of 0x9C-byte
+# actors: a 16-byte header (element size, begin, end, end of the room), then
+# the actors. The standard generator can only make a NULL pointer (the
+# vector holds pointers into itself), so tests/actors_framework.rs decodes a
+# case as usual and gives most cases a vector of the layout "ActorVector"
+# (room for ten actors, zero to ten of them, the header pointers set by the
+# test) and a marker object per actor. Each actor's bytes are random apart
+# from its marker pointer. A case without a vector stays NULL (the readers'
+# NULL path). The functions that read through the vector without a test
+# (push, remove, get, marker lookup) get a vector in every case: their NULL
+# path is a bad address in the original and a panic in the port, compared
+# by unit tests.
+#
+# The vector functions of core2/vector.c, bzero and aligned4_memcpy run for
+# real (allow); the vector's heap is the runner's served heap (I11), and
+# what it does (the block of a new vector, the reallocation of a full one,
+# the free) is compared.
+
+module = "bt_game_core::actors::framework::array"
+tu = "core2/1EDFED0.c"
+# Every function reads or writes the array (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+# Callee boundary (R-7.4): the TU's functions do not call each other; the
+# vector library, bzero and the copy are ported as Vec and run for real.
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+# The cell D_80136EE0: the pointer to the vector, NULL in generated cases.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for ten actors. The header pointers and each actor's
+# marker pointer (its first word) are set by the test.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+]
+
+# A marker (0x30 bytes): the two halfwords the array reads and writes.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0x13F, 0x140, 0x15F, 0xFFE0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+[[function]]
+original = "func_801065E0"
+rust = "Actors::init"
+allow = ["vector_new"]
+
+[[function]]
+original = "func_80106608"
+rust = "Actors::free"
+allow = ["vector_free"]
+
+# The out-parameter is set to 0 first, then to the index. A full vector
+# (ten actors) is reallocated with room for five more.
+[[function]]
+original = "func_80106668"
+rust = "Actors::push"
+returns = "ptr"
+inputs = [
+  { name = "index", type = "i32[1]" },
+]
+allow = ["vector_push_back", "vector_index_of", "_bzero"]
+
+# The index lies inside the array (the test draws it, from 0 to count - 1).
+[[function]]
+original = "func_801066C0"
+rust = "Actors::remove"
+inputs = [
+  { name = "index", type = "i32" },
+]
+allow = ["vector_erase_unordered", "vector_size", "vector_at", "aligned4_memcpy"]
+
+[[function]]
+original = "func_80106730"
+rust = "Actors::count"
+returns = "i32"
+allow = ["vector_size"]
+
+# The index lies inside the array (the test draws it).
+[[function]]
+original = "func_80106768"
+rust = "Actors::get"
+returns = "ptr"
+inputs = [
+  { name = "index", type = "i32" },
+]
+allow = ["vector_at"]
+
+# The marker's index lies inside the vector's room (the test draws it);
+# the original computes the address without a check.
+[[function]]
+original = "func_80106790"
+rust = "Actors::of_marker"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = ["vector_at"]
+
+# The cursors: the test draws them around the count (-1, 0, 1, count - 1,
+# count, count + 1) and at both ends of the int.
+[[function]]
+original = "func_801067C4"
+rust = "Actors::last"
+returns = "ptr"
+inputs = [
+  { name = "cursor", type = "i32[1]" },
+]
+allow = ["vector_size", "vector_at"]
+
+[[function]]
+original = "func_8010682C"
+rust = "Actors::previous"
+returns = "ptr"
+inputs = [
+  { name = "cursor", type = "i32[1]" },
+]
+allow = ["vector_size", "vector_at"]
+
+[[function]]
+original = "func_801068A8"
+rust = "Actors::round_robin"
+returns = "ptr"
+inputs = [
+  { name = "cursor", type = "i32[1]" },
+]
+allow = ["vector_size", "vector_at"]
+
+[[function]]
+original = "func_80106920"
+rust = "Actors::round_robin_back"
+returns = "ptr"
+inputs = [
+  { name = "cursor", type = "i32[1]" },
+]
+allow = ["vector_size", "vector_at"]
+
+# The marker's index bits are drawn around the count. A NULL marker is a
+# unit test of the port.
+[[function]]
+original = "func_801069A4"
+rust = "Actors::holds_marker"
+returns = "i32"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = ["vector_size"]

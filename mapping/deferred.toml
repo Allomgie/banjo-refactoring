@@ -128,3 +128,12 @@ waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, 
 where = "func_800A73F4 draws a frame: it calls func_800A8BD4 once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C9358 and func_800C940C (core2/1EA1DA0.c), func_800C0130 (core2/1E99980.c) and func_800FA508 (core2/1ED3200.c), all of which write into the frame's list; the queue of strings is drawn with func_800B7448 (core2/1E8F430.c, bt_render::sprite::print_queue::PrintState::draw_queue, ported). func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
 wave = 4
 reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
+
+[[deferred]]
+module = "bt_game::actors::framework"
+tu = "core2/1EDA900.c"
+functions = ["func_801013A8"]
+waits_for = ["world::spatial"]
+where = "bt_game_core::actors::framework::messages"
+wave = 4
+reason = "Sends a message to the actors of the props in the cubes around a point: its callees (func_800BE3F8, func_800E9E88, func_800E9EB4, func_800BDC44, func_800BDC5C) hand out the cube grid's cube list and prop entries, which the oracle can only give once world::spatial (wave 4b) runs. Port it with that module as an up-call user (ActorWorld gains the cube queries). Carries a game bug: the second loop tests the reply of the first loop (G, DEVIATIONS)."

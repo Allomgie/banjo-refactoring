@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 617, anonymous = 187, canonical = 330, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2109, shared = 203 }
+counts = { alias = 618, anonymous = 187, canonical = 330, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2108, shared = 203 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1157,8 +1157,8 @@ local = [
   { file = "src/core2/1EDED00.c", line = 156, name = "Struct801054D4", kind = "struct", size = 0x28, class = "private", module = "bt_game::subsystems::paths", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EDED00.c", line = 416, name = "Entry_80124440", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::paths", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EDED00.c", line = 631, name = "Entry_801063EC", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::paths", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1EDFED0.c", line = 7, name = "E_1066C0", kind = "struct", size = 0x1C, class = "alias", of = "Marker", module = "bt_game::actors::framework", basis = "types.toml" },
-  { file = "src/core2/1EDFED0.c", line = 16, name = "S_1069A4", kind = "struct", size = 0x1C, class = "private", module = "bt_game::actors::framework", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EDFED0.c", line = 7, name = "E_1066C0", kind = "struct", size = 0x1C, class = "alias", of = "Marker", module = "bt_game::actors::framework", split_tu = true, basis = "types.toml" },
+  { file = "src/core2/1EDFED0.c", line = 16, name = "S_1069A4", kind = "struct", size = 0x1C, class = "alias", of = "Marker", module = "bt_game::actors::framework", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EE0310.c", line = 6, name = "LocalActor_80106A98", kind = "struct", size = 0x9C, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EE0310.c", line = 21, name = "LocalActor_80106C4C", kind = "struct", size = 0x7C, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EE0310.c", line = 26, name = "LocalLight", kind = "struct", size = 0x1C, class = "private", module = "bt_render::model", basis = "no evidence that it views a shared type" },

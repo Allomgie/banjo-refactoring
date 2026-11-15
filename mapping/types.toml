@@ -299,7 +299,7 @@ offset = 0x00
 name = "marker"
 c_name = "unk0"
 c_type = "Unk80132ED0 *"
-rust_type = "MarkerId"
+rust_type = "Option<MarkerId>"
 meaning = "The actor's marker (see the type Marker). The update loop copies the rotation into it as 9-bit angles."
 confidence = "high"
 evidence = "Canonical type Unk80132ED0 is the marker of core2/1EC4CC0.c; func_800FF62C writes the angles through +0x0."
@@ -320,8 +320,8 @@ name = "kind"
 c_name = "pointerToSyscallEntry"
 seen_as = ["src/core2/1ED8C80.c:LocalActor.marker"]
 c_type = "u32 *"
-rust_type = "&'static dyn ActorKind"
-meaning = "Reaches the actor's ActorInfo through an overlay syscall stub. In the port: the actor-kind trait object or registry entry."
+rust_type = "KindRef"
+meaning = "Reaches the actor's ActorInfo through an overlay syscall stub. In the port: KindRef, the index of the kind's descriptor ActorInfo<W> in the registry (D-27)."
 confidence = "high"
 evidence = "func_80100368 calls through +0x10 to get ActorInfo (ARCHITECTURE §4.3). The view LocalActor calls this field 'marker', which is wrong (DECOMP_NOTES)."
 
@@ -708,10 +708,11 @@ size = 0x30
 origin = ["include/common.h:Unk80132ED0"]
 source = "decomp"
 confidence = "medium"
-summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a slab with generational handles (MarkerId)."
+summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
 aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
 aliases = [
   "src/core2/1EC4CC0.c:MarkerCreate",
+  "src/core2/1EDFED0.c:S_1069A4",
   "src/core2/1EC4CC0.c:MarkerMove",
   "src/core2/1EC4CC0.c:Sub_EBB94",
   "src/core2/1ED8C80.c:MarkerFF62C",

@@ -2,5 +2,28 @@
 //! messages, component pools, markers, props, respawning, and the descriptor of
 //! an actor kind (`ActorInfo`, ARCHITECTURE §4.3).
 //!
-//! Nothing is ported here yet. The TUs this module receives are listed under
-//! `bt_game::actors::framework` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`.
+//! The skeleton of stage F is being ported here; the decisions it follows
+//! (storage, iteration, world access, the kind descriptor) are recorded in
+//! ARCHITECTURE §4.3 and D-27. Ported so far:
+//!
+//! - [`array`](mod@array): the actor array (`core2/1EDFED0.c`).
+//! - [`messages`]: messages and the reply registers (`core2/1EDA900.c`).
+//! - [`kind`]: the descriptor of an actor kind and how an actor reaches it.
+//! - [`markers`]: the part of the marker pool the array needs.
+//! - [`world`]: what the framework needs from the rest of the game.
+//!
+//! The other TUs this module receives are listed under
+//! `bt_game::actors::framework` in `docs/TU_MAP.md` and
+//! `docs/TU_MAP_OVERLAYS.md`.
+
+pub mod array;
+pub mod kind;
+pub mod markers;
+pub mod messages;
+pub mod world;
+
+pub use array::{Actor, ActorCursor, ActorIndex, Actors};
+pub use kind::{ActorInfo, KindRef};
+pub use markers::{Marker, MarkerId, Markers};
+pub use messages::{Message, MessageReplies, ReplyRef};
+pub use world::ActorWorld;

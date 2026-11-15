@@ -5467,9 +5467,9 @@ summary = "Actor manager core loop. It initialises, frees and defrags all actor 
 confidence = "high"
 evidence = "func_800FF390 calls the init function of every actor pool: vector_new(0x9C, 0x1E) actor array (1EDFED0), anim-ctrl freelist (1EDDA60), floor-tint pool (1EDDC40), path and glid pools (1EDED00), lighting (1EE0310), and 1EE06E0/1EE1500. func_800FF564 frees them all and func_800FFE08 defrags them all. func_800FF62C iterates func_801067C4/func_8010682C (actor vector reverse iterator) and calls the actor-info callbacks returned by func_80100368 (+0xC, +0x34). It then calls component updates func_8008ADE4(anim), func_801061D8(glid), func_80106F70, func_80104780(floor tint), _chbounce_entrypoint_8, func_80103014 (marker sync) and func_80103040 (shadow). func_80100094 is called from about 20 ch/* overlays to fetch actor local data. func_8010038C sends message 0x95 on first activation and does the radius check with func_800EFFB4. func_801002C0 calls func_800819B4 (overlays.c ovl_unload) for out-of-range actors."
 merge_with = ["core2/1EDFED0.c", "core2/1EDA900.c", "core2/1EDCA30.c", "core2/1EDC7B0.c", "core2/1EE06E0.c", "core2/1EE1510.c"]
-rust_notes = "func_80100368 fetches the per-type ActorInfo through a function pointer at actor+0x10 (an overlay syscall stub), so ActorInfo becomes a trait or static vtable with update/init/free/message callbacks. Overlay residency (func_80081D34/func_800819B4) disappears with static linking. The actor struct is a bit-field soup (0x64..0x7E flags), which should become named bools or bitflags. Deferred deletion uses a global counter D_80135A50, which maps to a Vec of pending removals. The local-data handles via core1 func_8001B668/func_8001B798 map to Option<Box<[u8]>> or typed per-actor storage."
+rust_notes = "Stage F skeleton: only func_80100368 (the kind lookup) is ported so far, as bt_game_core::actors::framework::kind::actor_info, which reaches the kind's ActorInfo<W> descriptor through the registry (ActorWorld::kind_info, a KindRef on the actor; ARCHITECTURE D-27). It is compared through the message sends of core2/1EDA900.c (the getter is an I19 callback that hands out the descriptor). The update loop and the rest of the TU follow (stage F, C3)."
 open_questions = "The decompiled func_80100368 body (it calls through actor+0x10) is not literally correct; the real ActorInfo lookup path still needs confirming. func_80106DF0/func_80107BB0 (1EE06E0) and func_80107C10 (1EE1500) are further actor pools that were not examined."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5520,11 +5520,10 @@ summary = "Actor message dispatch. func_8010108C calls the actor type's message 
 confidence = "high"
 evidence = "func_8010108C loads func_80100368(actor)+0x40 as a function pointer and calls it with (actor, param_1, param_2), returning -1 if actor flag 0x74 bit 3 is clear. func_80101180 filters on the actor id bits ((+0x6C << 11) >> 20). func_801012D0 filters on func_800EEB40 squared distance. func_801013A8 walks cubes (func_800BE3F8/func_800BDC44, func_800E9E88/func_800E9EB4) for prop entries with flag bit 0. The mailbox pattern shows in func_80102394 (1EDB4D0), which sends msg 0x99 and then reads func_80101080(), and in overlays su/mole.c and 1EA9160, which set it via func_80101074 in a message handler. More than 30 overlays (ch/*, su/*, ba/*, bs/kaz/hatch.c, in/antab.c) use these functions. Message ids seen: 0x29/0x2A (resources acquired/released), 0x95 (first activation), 0x99 (query anim table), 0x9C (draw), 0x93 (teardown broadcast), 0x1F."
 merge_with = ["core2/1ED8C80.c"]
-rust_notes = "The (msg: s32, arg: s32) handler becomes a trait method on an ActorBehaviour with a typed Message enum. The global reply registers (D_80135A70 vec3, D_80135A7C f32, D_80135A80 ptr) become return values. Overlay load checks (func_80081D34/func_80081D80/func_800819B4) disappear. func_801013A8 has a decompilation bug: in the second loop it tests the stale local_3 instead of the result of func_8010108C."
-open_questions = "A catalogue of message ids would be useful (0x29, 0x2A, 0x95, 0x99, 0x9C, 0x93, 0x1F, 0xD...)."
-status = "planned"
+rust_notes = "Ported in stage F as bt_game_core::actors::framework::messages: send_message and the sends to a marker, an actor id, all actors and a radius over the ActorWorld trait (decision record A3, A6; ARCHITECTURE D-27); the kinds' message hooks are ActorInfo hooks reached through the registry (kind::actor_info, func_80100368). The three reply registers stay state (MessageReplies), since a stale reply is observable. Overlay residency around the hook is dropped (R-3.6). 11 of 12 functions compared (spec verification/specs/bt_game_core/actors/framework/messages.toml, 4400 cases, 0 mismatches; the kinds are I19 callbacks). func_801013A8 is deferred to world::spatial."
+open_questions = "func_801013A8 waits for world::spatial (the cube grid's prop lists). The type of the pointer reply (ReplyRef) is open (stage F record Q-F3)."
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
@@ -5752,16 +5751,20 @@ summary = "The actor array: a global vector of 0x9C-byte Actor structs (D_80136E
 confidence = "high"
 evidence = "func_801065E0 calls vector_new(0x9C, 0x1E) and func_80106668 does vector_push_back + bzero(0x9C). func_801066C0 calls vector_erase_unordered and then fixes the moved actor's index in +0x1A (bits >> 5). func_80106790 indexes the vector with marker[13] >> 5, i.e. the marker stores the actor index. It has more than 30 callers across core2 and overlays (ch/*, su/mole.c, gameselect.c). func_801067C4/func_8010682C (reverse iteration) and func_801068A8/func_80106920 (round-robin with a persistent cursor, used with D_80124390/D_80124394 in 1ED8C80) are used by every actor loop."
 merge_with = ["core2/1ED8C80.c"]
-rust_notes = "Becomes a slotmap or generational arena of Actor with stable ids instead of a marker-stored index plus swap-remove fix-ups. The iterators that tolerate removal (index clamping in func_8010682C) map to iterating ids collected up front, or a retain-style pass. Defrag disappears."
+rust_notes = "Ported in stage F as bt_game_core::actors::framework::array: Actors over Option<Vec<Actor>> in the original's order with the original's unordered erase (Vec::swap_remove) and the marker fix-up; MarkerId (the marker's slot) is the stable id, without generations; the four cursors are ActorCursor values the caller keeps (decision record A1, A2; ARCHITECTURE D-27). 12 of 13 functions ported and compared (spec verification/specs/bt_game_core/actors/framework/array.toml, 4800 cases, 0 mismatches). func_80106630 (re-bases the vector after a heap defragmentation) is not ported: a Vec never moves under its owner (target none::replaced_by_std, as func_800CA174 in bt_core::time). Status stays in_progress while Actor holds placeholder fields (R-5.1)."
 open_questions = ""
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
-functions = "all"
+functions = ["func_801065E0", "func_80106608", "func_80106668", "func_801066C0", "func_80106730", "func_80106768", "func_80106790", "func_801067C4", "func_8010682C", "func_801068A8", "func_80106920", "func_801069A4"]
 what = "actor storage vector, iterators, marker -> actor lookup"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_80106630"]
+what = "re-base of the actor vector after the heap moved it: a Vec does not move (D-20)"
 
 [[tu]]
 path = "core2/1EE0310.c"

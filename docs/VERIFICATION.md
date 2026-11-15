@@ -423,6 +423,57 @@ has no tables: there every value is NULL. Values that start elsewhere
 than 0 (an index from -1, an asset id) are not covered. First used by
 `runner/tests/i18_objects_per_value.rs`.
 
+**Calls through function pointers** (infrastructure step I19). Where the
+original calls through a pointer that the case holds (an actor kind's
+update in its descriptor, a marker's draw callback), the callee is no
+symbol a stub can replace, and the pointer is data of the case. The
+specification declares such a callee as a callback stub
+(`callback = true`, with a name of its own such as `"info.update"`) and
+the field that holds the pointer as `type = "callback"` with `callee`
+naming it. Each callback of a file gets an address of its own in a small
+area behind the sentinel (`CALLBACK_BASE`, 8 bytes apart, in the order in
+which the file's stubs first name them); the harness writes that address
+into the field, and the runner hooks it like any stub address.
+- The original's call through the pointer reaches the hook, which logs the
+  call under the callback's name with its arguments (I15 captures apply)
+  and returns the stub's value, as any stub does: a stub at the address,
+  logged on both sides.
+- The candidate's adapter reads the word of the field
+  (`harness::callback_name(file, word)` gives the callback's name, or
+  `None` for NULL) and logs the call as the port makes it,
+  `Call::stub_with(name, args)`. A port that calls the wrong hook, calls
+  in another order or leaves a call out logs a different sequence, and
+  the report names the callbacks (`stub calls: 4 vs 4, first difference at
+  call 1: table.step1 vs table.step2 (original vs candidate)`); a field
+  that holds one is named `step1, a pointer to callback table.step1`.
+- With `nullable = true` on the field the pointer is NULL in about a
+  quarter of the cases, for code that tests it: a NULL test the port lacks
+  is a call too many in its log. Where the original calls without a test,
+  the field is not nullable, and the port's `None` is a panic it does not
+  reach.
+- A callback can go on in a real function of the build, as a kind's update
+  calls back into the framework (deletes itself, spawns): `then = {
+  function = "…", args = [...] }` jumps, after the log, to that function
+  with the callback's own return address, so the function's result is the
+  callback's. Its arguments are the callback's word arguments (`"argN"`)
+  or the addresses of globals (`{ global = "…" }`, a scratch out-slot).
+  The function runs under the usual rules: what it writes is compared as
+  state or objects, and the stubs and `allow` of the function under test
+  apply to it. The candidate does what the function does after logging
+  the callback (the port's own up-call into the framework). A callback
+  with `then` returns nothing itself, and takes no value or object.
+
+The callback addresses are fixed per file, so `harness::callback_ref`
+gives an adapter or a hand-built case the word to store. The fuzz codec
+gives a nullable callback field one byte (NULL or not); the address is not
+fuzzed. A callback can hand out an object (I17) like any stub: the getter
+of an actor kind returns the kind's descriptor, whose own callback fields
+point at further callbacks. Not covered: an out-parameter of a callback,
+and a callback field inside a pointee. First used by `runner/tests/i19_callbacks.rs` (a dispatcher over
+a table of five hooks, one of them tested for NULL, one going on in
+`func_80101074`); the call-order test of the actor update loop
+(`bt_game_core::actors::framework`) runs the kinds' callbacks this way.
+
 **ROM stubs** (infrastructure step I9). A read of the cartridge cannot run:
 the PI bus and its DMA are hardware. A ROM stub replaces such a read and
 does what the DMA would have done: it copies the requested range of the
@@ -843,6 +894,40 @@ notes = "..."
     { callee = "func_800D674C", args = ["i32"], returns = "ptr",
       object = { type = "Sprite*", per_arg = 0, count = 8, keyed = true } },
   ]
+  ```
+
+  A pointer to a function the case holds (I19, §3) is a field of
+  `type = "callback"` whose `callee` names a stub of the file with
+  `callback = true`; `nullable = true` makes the pointer NULL in about a
+  quarter of the cases. Such a stub takes `args`, `returns`, `value` and
+  captures like any stub, but no `serve`; `then` (only on a callback, with
+  at most four arguments, each `"argN"` for a word argument in a register
+  or `{ global = "…" }`) continues in a real function after the log:
+
+  ```toml
+  [[layout]]
+  name = "ActorInfo"
+  size = 0x50
+  fields = [
+    { offset = 0xC, type = "callback", name = "update", callee = "info.update", nullable = true },
+    { offset = 0x40, type = "callback", name = "on_message", callee = "info.on_message" },
+  ]
+
+  [[function]]
+  original = "func_800FF62C"
+  stubs = [
+    { callee = "info.update", callback = true, args = ["ptr"] },
+    # the kind deletes its own actor: func_800FFAB0 runs with its argument
+    { callee = "info.on_message", callback = true, args = ["ptr", "i32", "i32"],
+      then = { function = "func_800FFAB0", args = ["arg0"] } },
+  ]
+  ```
+
+  ```rust
+  let word = call.objects[info].u32_at(0xC);
+  if let Some(update) = harness::callback_name(&file, word) {   // None: NULL
+      call.stub_with(update, &[actor_ptr.into()]);
+  }
   ```
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
