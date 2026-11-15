@@ -35,9 +35,9 @@
 //!   the port (porting guide §6.6), so it has no Rust counterpart.
 //! - `func_800C9358` and `func_800C940C` draw the transitions. They call the
 //!   transition overlay's draw, which calls the model renderer, and
-//!   `func_800C9358` also steps to the next pane with `func_800A8BD4`, which
-//!   writes into the frame's list and is itself deferred. They are in
-//!   `mapping/deferred.toml`.
+//!   `func_800C9358` also steps to the next pane with `func_800A8BD4`
+//!   (`bt_render::gfx::screen::Screen::step_to_next_pane`, ported). They are
+//!   in `mapping/deferred.toml`, waiting for the overlay's draw.
 //!
 //! # Original global to field
 //!

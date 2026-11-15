@@ -23,15 +23,6 @@
 # while an entry of wave n or earlier is left, which is part of closing a wave.
 
 [[deferred]]
-module = "bt_render::gfx"
-tu = "core2/1E80A70.c"
-functions = ["func_800A8BD4"]
-waits_for = ["func_800C5668"]
-where = "core2/1E9E480.c func_800C5668 (bt_render::effects): it draws the letterbox bars of a pane as two fill rectangles into the frame's list (through func_800B9A24 of core2/1E93280.c)"
-wave = 3
-reason = "func_800A8BD4 steps to the next player pane in use. Before it does, it calls func_800C5668 for the pane it leaves, if that pane has a view, with the frame's cursor. A callee that writes into the list cannot be a stub (porting guide §6.9), so the function waits for it. Its other callees are ported: func_800A89BC (SplitScreen::set_current) and func_800A8B24 (Screen::bind_current_pane). The iteration index is the current pane (D_80127674 is the second word of D_80127670)."
-
-[[deferred]]
 module = "bt_audio::music"
 tu = "core2/1ED4E30.c"
 functions = ["func_800FB968"]
@@ -51,16 +42,6 @@ wave = 4
 reason = "The track variation (func_800FD2A0), the aux track start (func_800FCFB0), the retry of the entry (func_800FDBB8) and the theme's per-frame update (func_800FDC58) choose an entry of ROM tables by the zone, the section and the progress flags, and keep the chosen entry in two pointer globals (D_80135A04, D_80135A08; the port keeps the second as the address ThemeState::applied_entry, which func_800FE740 clears). The port needs a typed reference to a table entry (a table and an index) and the environment traits for the queries; both are decisions that the collision wave shares. The ambient sources they start (func_800FEDC4) and the overlay's tables are ported (bt_audio::music::ambient, bt_audio::music::level_theme)."
 
 [[deferred]]
-module = "bt_render::particles::flame"
-tu = "overlays/su/flamefx.c"
-functions = ["suflamefx_entrypoint_3"]
-waits_for = []
-waits_for_step = ["an oracle world of the sprite renderer for this unit's adapter: the settings block D_8012D470, the current view, the matrix stack and pool and the projection state as the case (as in port_tests/src/render_sprite.rs), around func_800E2588, func_800E2594, func_800E2720 and func_800E2A14"]
-where = "bt_render::sprite::renderer (core2/1EBB4F0.c) is ported (SpriteRenderer::set_combine_mode, begin_batch, draw_batched_billboard, end_batch) and runs for real. What is missing is the oracle's case for the draw: a flame component, a sprite object, the renderer's settings, a view, a matrix stack and a pool, with the batch's display list and matrices compared. The adapter of the sprite renderer (render_sprite.rs) holds that world in private functions; the draw needs it in this unit's adapter, or those functions made public"
-wave = 4
-reason = "suflamefx_entrypoint_3 draws the particles as billboards: if the component is in view (func_800E3E8C, 250 units around the first particle) it fetches the sprite (func_800D674C), sets combine mode 1, opens the batch with the list, draws every particle above scale 0.05 with its frame and a scale vector, and closes the batch. It writes display-list commands and matrices through the sprite renderer, so it cannot be verified with stubs (porting guide 6.9, R-7.4), and the oracle world for it was not built in this unit. The other eight functions of the TU are ported and verified."
-
-[[deferred]]
 module = "bt_render::effects"
 tu = "core2/1E95F80.c"
 functions = ["func_800BC8F8"]
@@ -69,15 +50,6 @@ waits_for_step = ["a cursor that the function sets to a heap block of the mirror
 where = "func_800BC8F8 saves the caller's list pointer in the mirror's block and sets the caller's cursor to the mirror's display-list buffer (a block that func_800BC690 took from the heap), then switches the projection override on (func_800E42E4, ported)"
 wave = 4
 reason = "In Rust the redirection is a move of the frame's DisplayList into the mirror and back, with the frame driver (bt_render::gfx::frame, bt_game) holding the cursor. The port of the function is a few lines, but its observable result is the cursor's new value, a pointer outside every object of the case, and every command the caller writes afterwards, which the oracle cannot attribute to a list. The design of the redirection (how the draw functions of the scene write into the buffer) is the frame driver's, which is wave 4."
-
-[[deferred]]
-module = "bt_render::effects"
-tu = "core2/1EA1DA0.c"
-functions = ["func_800C9358", "func_800C940C"]
-waits_for = ["gctransitionDll_entrypoint_0", "func_800A8BD4"]
-where = "overlays/gc/transitionDll.c gctransitionDll_entrypoint_0 (bt_render::effects::transition, the draw of one transition object), and for func_800C9358 also func_800A8BD4 (bt_render::gfx::split_screen: the step to the next pane, which writes into the frame's list and is deferred itself)"
-wave = 3
-reason = "func_800C940C draws the main transition (id 4) through the overlay's draw and func_800C9358 draws the others, stepping the pane in between. Both write into the frame's list through the overlay's draw, which is not ported (see the next entry). Nothing else is missing in the pool: the objects they draw are ported."
 
 [[deferred]]
 module = "bt_render::lighting"
@@ -123,9 +95,9 @@ reason = "Not finished in the porting session of w1 (budget): the draw calls por
 module = "bt_render::gfx"
 tu = "core2/1E80A70.c"
 functions = ["func_800A73F4", "func_800A7840"]
-waits_for = ["func_800A8BD4", "func_800E9F20", "func_800A9AA4", "func_800EB51C", "func_800C0984", "func_800C9358", "func_800C0130", "func_800FA508", "func_800C940C"]
+waits_for = ["func_800E9F20", "func_800A9AA4", "func_800EB51C", "func_800C0984", "func_800C9358", "func_800C0130", "func_800FA508", "func_800C940C"]
 waits_for_step = ["the game's draw functions take the frame's buffers (bt_game, wave 4)"]
-where = "func_800A73F4 draws a frame: it calls func_800A8BD4 once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C9358 and func_800C940C (core2/1EA1DA0.c), func_800C0130 (core2/1E99980.c) and func_800FA508 (core2/1ED3200.c), all of which write into the frame's list; the queue of strings is drawn with func_800B7448 (core2/1E8F430.c, bt_render::sprite::print_queue::PrintState::draw_queue, ported). func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
+where = "func_800A73F4 draws a frame: it calls func_800A8BD4 (bt_render::gfx::split_screen::Screen::step_to_next_pane, ported) once per player pane and, with the three cursors D_80127658, the scene (func_800E9F20, core2/1EC3810.c), the special sequence (func_800A9AA4, core2/1E831D0.c), two passes of func_800EB51C (core2/1EC3810.c), the pause menu (func_800C0984, core2/1E99980.c), func_800C9358 and func_800C940C (core2/1EA1DA0.c), func_800C0130 (core2/1E99980.c) and func_800FA508 (core2/1ED3200.c), all of which write into the frame's list; the queue of strings is drawn with func_800B7448 (core2/1E8F430.c, bt_render::sprite::print_queue::PrintState::draw_queue, ported). func_800A7840 is its one caller: it swaps the frame's buffers (FrameArenas::swap), calls it, hands the list to the scheduler (bt_platform) and clears the viewport pool's release marks (ViewportPool::clear_released_slots)"
 wave = 4
 reason = "The drawing of a frame is a sequence of calls into the game that append to the frame's list. Stubs in their place would compare an empty frame (porting guide §6.9: a callee that writes into the list cannot be a stub), so both functions wait until those callees are ported. What they need of this module is ported and verified: the buffers and their swap, the frame set-up (Screen::begin_frame, end_frame), the binding of a pane and the release marks. The two osWritebackDCache calls of func_800A73F4 (the matrices and vertices of the frame) have no counterpart in the port; the if on func_8001BD50 with func_800A7FD4 (do_tidy) in func_800A7840 is defragmentation and is dropped."
 
@@ -137,3 +109,12 @@ waits_for = ["world::spatial"]
 where = "bt_game_core::actors::framework::messages"
 wave = 4
 reason = "Sends a message to the actors of the props in the cubes around a point: its callees (func_800BE3F8, func_800E9E88, func_800E9EB4, func_800BDC44, func_800BDC5C) hand out the cube grid's cube list and prop entries, which the oracle can only give once world::spatial (wave 4b) runs. Port it with that module as an up-call user (ActorWorld gains the cube queries). Carries a game bug: the second loop tests the reply of the first loop (G, DEVIATIONS)."
+
+[[deferred]]
+module = "bt_render::effects"
+tu = "core2/1EA1DA0.c"
+functions = ["func_800C9358", "func_800C940C"]
+waits_for = ["gctransitionDll_entrypoint_0"]
+where = "overlays/gc/transitionDll.c gctransitionDll_entrypoint_0 (bt_render::effects::transition, the draw of one transition object); func_800C9358 also steps the pane through func_800A8BD4 (bt_render::gfx::split_screen::Screen::step_to_next_pane, ported)"
+wave = 3
+reason = "func_800C940C draws the main transition (id 4) through the overlay's draw and func_800C9358 draws the others, stepping the pane in between. Both write into the frame's list through the overlay's draw, which is not ported (see the next entry). Nothing else is missing in the pool: the objects they draw are ported."

@@ -1,0 +1,220 @@
+# Harness specification for bt_render::gfx::split_screen
+# (docs/VERIFICATION.md §4), fourth part: func_800A8BD4 of core2/1E80A70.c, the step
+# to the next player pane. Before it steps it draws the letterbox bars of the pane
+# it leaves (func_800C5668, ported in bt_render::effects::letterbox, run for real
+# with its state in the case), then binds the next pane in use with the frame's
+# cursor (func_800A89BC and func_800A8B24, ported in this unit).
+#
+# The state is the screen's, as in split_screen_in_use.toml (the adapter finds
+# the block state words by name): the viewport pool, the split screen
+# (D_80127670: the current pane is -1 to 4; D_80127688: the five panes), the
+# frame scissor, the face culling and the render target. The layout table is not
+# read by this function, so the file has none. A pane has a viewport or not, and a view or not;
+# the bars of every slot are off or open, so that the draw writes nothing and
+# the step over a pane without a viewport is compared on its own.
+#
+# Stubs (R-7.4): the camera code's func_800E42B4, which makes the view of the new
+# current pane the active one (it logs its argument). Every other callee runs for
+# real, the tint and the fill by name.
+#
+# What the file does not reach: a pane with a view, no viewport and bars in motion
+# (the original reads the viewport handle at address 0, the port panics: the
+# views of the player panes stay bound after func_800A8710, but no frame is drawn
+# then), and a first pane of 6 or more (the original reads past the table of the
+# panes). A bar with a full height of 0 and a state of 1 or 3 divides by zero in
+# the alpha, where the console stops (traps = float_to_int).
+
+module = "bt_render::gfx::split_screen"
+tu = "core2/1E80A70.c"
+verification = "command_list"
+callees = "tu"
+cases = 1000
+
+[[layout]]
+name = "HandlesInUse"
+size = 8
+fields = [
+  { offset = 0, type = "u8[3]", name = "in_use", range = [0.0, 1.0] },
+  { offset = 3, type = "u8[5]", name = "free", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Handle"
+size = 12
+fields = [
+  { offset = 0x0, type = "i32", name = "slot", range = [0.0, 31.0] },
+  { offset = 0x4, type = "i16[4]", name = "rect", special = [0, 1, -1, 304, 228] },
+]
+
+[[layout]]
+name = "SlotMarks"
+size = 64
+fields = [
+  { offset = 0, type = "i16[20]", name = "marks", range = [-1.0, 1.0] },
+  { offset = 40, type = "i16[12]", name = "free", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Vp"
+size = 16
+fields = [
+  { offset = 0, type = "i16[8]", name = "scale_and_translation" },
+]
+
+[[state]]
+name = "pool_handles_in_use"
+global = "D_80079710"
+layout = "HandlesInUse"
+
+[[state]]
+name = "pool_handles"
+global = "D_80079718"
+layout = "Handle"
+count = 8
+
+[[state]]
+name = "pool_slots"
+global = "D_80079778"
+layout = "SlotMarks"
+
+[[state]]
+name = "pool_viewports"
+global = "D_800797B8"
+layout = "Vp"
+count = 32
+
+[[layout]]
+name = "SplitHeader"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "i32", name = "player_panes", range = [0.0, 5.0] },
+  { offset = 0x4, type = "i32", name = "current", range = [0.0, 4.0], special = [-1] },
+  { offset = 0x8, type = "i32", name = "layout_variant", range = [0.0, 0.0] },
+  { offset = 0xC, type = "i32", name = "half_width", range = [152.0, 152.0], special = [80, 0, 1, 200, -3, 16384] },
+  { offset = 0x10, type = "i32", name = "half_height", range = [114.0, 114.0], special = [64, 0, 1, 150] },
+]
+
+[[layout]]
+name = "PaneEntry"
+size = 12
+fields = [
+  { offset = 0x0, type = "u32", name = "viewport", range = [0.0, 0.0], special = [2147981080, 2147981092, 2147981104, 2147981116, 2147981128, 2147981140, 2147981152, 2147981164] },
+  { offset = 0x4, type = "u32", name = "view", range = [2150957056.0, 2150957056.0], special = [0, 2150961152, 2150965248] },
+  { offset = 0x8, type = "f32", name = "field_of_view", range = [1.0, 179.0], special = [40.0, 0.0, -0.0] },
+]
+
+[[state]]
+name = "split"
+global = "D_80127670"
+layout = "SplitHeader"
+
+[[state]]
+name = "panes"
+global = "D_80127688"
+layout = "PaneEntry"
+count = 5
+
+[[layout]]
+name = "ScissorState"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16[4]", name = "frame_scissor", special = [0, 1, -1, 304, 228] },
+  { offset = 0x8, type = "i16[4]", name = "active_scissor", special = [0, 1, -1, 304, 228] },
+]
+
+[[state]]
+name = "scissor"
+global = "D_8012D5D0"
+layout = "ScissorState"
+
+[[state]]
+name = "face_culling"
+global = "D_8012D5E0"
+type = "u32"
+special = [0, 0x200, 0x400]
+
+[[layout]]
+name = "Target"
+size = 8
+fields = [
+  { offset = 0x0, type = "i16", name = "width", range = [304.0, 304.0], special = [160, 0, 1, 305, -1] },
+  { offset = 0x2, type = "i16", name = "height", range = [228.0, 228.0], special = [128, 0, 1, 229] },
+  { offset = 0x4, type = "ptr", name = "image" },
+]
+
+[[state]]
+name = "target"
+global = "D_80127750"
+layout = "Target"
+
+
+# The letterbox of core2/1E9E480.c (bt_render::effects::letterbox, ported), whose
+# draw the step runs for real: the bars of the five view slots (the first 0x50
+# bytes of D_8012A9A0; the lens fields behind them are not read here), the
+# colour of the bars (D_8011A880, ROM content: a state block written over the
+# build's value by every case) and the fog colour flag D_8012B321, which every
+# tint clears (as in effects/letterbox.toml).
+[[layout]]
+name = "Bars"
+size = 0x50
+fields = [
+  { offset = 0, type = "i32", name = "bar0.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 4, type = "i32", name = "bar0.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 8, type = "i32", name = "bar0.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 12, type = "u8", name = "bar0.state", range = [0.0, 0.0], special = [2] },
+  { offset = 16, type = "i32", name = "bar1.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 20, type = "i32", name = "bar1.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 24, type = "i32", name = "bar1.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 28, type = "u8", name = "bar1.state", range = [0.0, 0.0], special = [2] },
+  { offset = 32, type = "i32", name = "bar2.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 36, type = "i32", name = "bar2.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 40, type = "i32", name = "bar2.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 44, type = "u8", name = "bar2.state", range = [0.0, 0.0], special = [2] },
+  { offset = 48, type = "i32", name = "bar3.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 52, type = "i32", name = "bar3.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 56, type = "i32", name = "bar3.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 60, type = "u8", name = "bar3.state", range = [0.0, 0.0], special = [2] },
+  { offset = 64, type = "i32", name = "bar4.height", range = [-10.0, 100.0], special = [0, 28] },
+  { offset = 68, type = "i32", name = "bar4.step", range = [0.0, 30.0], special = [0, 1] },
+  { offset = 72, type = "i32", name = "bar4.target", range = [1.0, 100.0], special = [0, 28] },
+  { offset = 76, type = "u8", name = "bar4.state", range = [0.0, 0.0], special = [2] },
+]
+
+[[state]]
+name = "lenses"
+global = "D_8012A9A0"
+layout = "Bars"
+
+[[layout]]
+name = "BarColor"
+size = 0xc
+fields = [
+  { offset = 0, type = "i32[3]", name = "color", special = [0, 255, 256, -1, 0x1FF] },
+]
+
+[[state]]
+name = "bar_color"
+global = "D_8011A880"
+layout = "BarColor"
+
+[[state]]
+name = "fog_color_sent"
+global = "D_8012B321"
+type = "u8"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[function]]
+original = "func_800A8BD4"
+rust = "Screen::step_to_next_pane"
+returns = "i32"
+allow = ["osWritebackDCache", "osVirtualToPhysical", "func_800157EC", "func_80015828", "func_80015860", "func_800158E4", "func_8001592C", "func_80015CC0", "func_800A8380", "func_800A8424", "func_800A84EC", "func_800A85A8", "func_800A89BC", "func_800A8A04", "func_800A8B24", "func_800A8D00", "func_800A9800", "func_800A9828", "func_800A989C", "func_800E7A90", "func_800E7B88", "func_800E7BC8", "func_800E7C28", "func_800E7CF4", "func_800E7D4C", "func_800E7DAC", "func_800E7E70", "func_800E7EC0", "func_800E7F60", "func_800E7FB0", "func_800E7FF8", "func_800BC474", "func_800BC580", "func_800BC5B0", "func_800C5668", "func_800B9A24", "func_800D2CC4"]
+inputs = [
+  { name = "gfx", type = "display_list", size = 0x200 },
+  { name = "start", type = "i32", range = [-1.0, 4.0], special = [-1, -2, 0, 1, 2, 3, 4, 5, -100] },
+  { name = "unused", type = "i32" },
+]
+stubs = [
+  { callee = "func_800E42B4", args = ["u32"] },
+]
+notes = "The step over the panes that are not in use: the next pane with a viewport becomes the current one and is bound, or none is left and the current pane stays at 4. The bars are off or open, so nothing is drawn. The same function as split_screen_step.toml."

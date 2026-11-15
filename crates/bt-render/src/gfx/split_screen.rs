@@ -1,7 +1,7 @@
 //! The split screen: the panes the picture is divided into, their
 //! viewports and the camera views bound to them.
 //!
-//! Ported from the last part of `core2/1E80A70.c` (decomp `dd255b2`): 24 of
+//! Ported from the last part of `core2/1E80A70.c` (decomp `dd255b2`): 25 of
 //! the 29 functions of that file the mapping gives to this module. The rest
 //! of the file is the game's core loop (`bt_game::session`).
 //!
@@ -46,6 +46,7 @@
 //! | `func_800A8AF0` | [`SplitScreen::aspect_ratio`] |
 //! | `func_800A8B24` | [`Screen::bind_current_pane`] |
 //! | `func_800A8BA8` | [`Screen::begin_frame`] |
+//! | `func_800A8BD4` | [`Screen::step_to_next_pane`] |
 //! | `func_800A8CCC` | [`Screen::bind_full_screen_pane`] |
 //! | `func_800A8D00` | [`SplitScreen::set_screen_size`] |
 //!
@@ -63,13 +64,11 @@
 //!
 //! # Deferred
 //!
-//! - `func_800A8BD4`, the step to the next player pane, draws the letterbox
-//!   bars of the pane it leaves through `func_800C5668` of
-//!   `bt_render::effects`, which is not ported and writes into the list.
-//! - `func_800A73F4` and `func_800A7840`, the drawing of a frame, call it
-//!   and a dozen functions of the game that write into the list.
+//! - `func_800A73F4` and `func_800A7840`, the drawing of a frame, call
+//!   [`Screen::step_to_next_pane`] and a dozen functions of the game that
+//!   write into the list.
 //!
-//! All three are in `mapping/deferred.toml`.
+//! Both are in `mapping/deferred.toml`.
 //!
 //! # Equivalence decisions
 //!
@@ -114,6 +113,23 @@
 //!   returns the rectangles.
 //! - **Sums and products** of the layout wrap in 32 bits, as the
 //!   original's do.
+//! - **`func_800A8BD4`**, the step to the next player pane, takes the
+//!   frame's cursor, a first pane (negative: go on from the current pane)
+//!   and a second argument that only `func_800A8B24` receives and ignores.
+//!   The port takes the first pane as an `Option` (the original's
+//!   `start >= 0`) and drops the second. The letterbox bars of the pane it
+//!   leaves are drawn by [`Letterbox::draw`], which runs for real; the
+//!   bars, the fog flag and the bars' colour are arguments, as they are
+//!   state of other files. The draw asks the panes for their viewport only,
+//!   which is [`SplitScreen::pane_rect`] here. When no pane is left the
+//!   current pane stays at the index where the search ended (4, or more if
+//!   it began there), which is not a pane to bind; a later use of it
+//!   panics where the original reads past its table. A current pane of 5
+//!   or more, and a pane with bars in motion and a view but no viewport,
+//!   are not reached in the game: the first would read past the table, the
+//!   second would make the original read at address 0 (the views of the
+//!   player panes stay bound after `func_800A8710`, but no frame is drawn
+//!   then). The port panics in both.
 //!
 //! # Functions without a caller
 //!
@@ -123,6 +139,10 @@ use super::display_list::DisplayList;
 use super::frame::{FrameEnvironment, FrameState, LayoutRect, ScreenRect};
 use super::screen::Screen;
 use super::viewport::{HandleId, ViewportPool};
+use crate::camera::lens::{ViewSlots, ViewportRect, ViewportSize};
+use crate::camera::view::View;
+use crate::effects::fog::FogState;
+use crate::effects::letterbox::Letterbox;
 
 /// The number of panes: four player panes and the full-screen pane.
 pub const PANE_COUNT: usize = 5;
@@ -627,6 +647,98 @@ impl Screen {
     }
 }
 
+/// The panes as the letterbox's draw sees them: it asks for the viewport
+/// of a slot and nothing else.
+struct PaneViewports<'a> {
+    split: &'a SplitScreen,
+    pool: &'a ViewportPool,
+}
+
+impl ViewSlots for PaneViewports<'_> {
+    fn viewport(&mut self, view_index: usize) -> ViewportRect {
+        self.split.pane_rect(self.pool, view_index).into()
+    }
+
+    fn full_viewport(&mut self, _view_index: usize) -> ViewportRect {
+        unreachable!("the letterbox's draw asks for the viewport only")
+    }
+
+    fn set_fov(&mut self, _view_index: usize, _fov: f32) {
+        unreachable!("the letterbox's draw asks for the viewport only")
+    }
+
+    fn fov(&mut self, _view_index: usize) -> f32 {
+        unreachable!("the letterbox's draw asks for the viewport only")
+    }
+
+    fn current(&mut self) -> usize {
+        unreachable!("the letterbox's draw asks for the viewport only")
+    }
+
+    fn view(&mut self, _view_index: usize) -> Option<&View> {
+        unreachable!("the letterbox's draw asks for the viewport only")
+    }
+
+    fn viewport_size(&mut self, _view_index: usize) -> Option<ViewportSize> {
+        unreachable!("the letterbox's draw asks for the viewport only")
+    }
+}
+
+impl Screen {
+    /// Steps to the next player pane in use and binds it; returns whether
+    /// there was one.
+    ///
+    /// `start` is the pane to go on from: `Some(pane)` makes the pane
+    /// before it the current one first (the step then goes on from there),
+    /// `None` goes on from the current pane (or from the first pane, after
+    /// the frame set-up). If the pane left has a view, the letterbox bars
+    /// of its slot are drawn first ([`Letterbox::draw`]) with `bar_color`.
+    /// The next pane in use among the four player panes becomes the
+    /// current one (its view the active one) and is bound
+    /// ([`Screen::bind_current_pane`]); if there is none, the current pane
+    /// is left at 4 and nothing is bound.
+    ///
+    /// # Panics
+    ///
+    /// If the current pane is 5 or more, if the pane left has bars in
+    /// motion and a view but no viewport, and as [`Letterbox::draw`].
+    #[doc(alias = "func_800A8BD4")]
+    pub fn step_to_next_pane(
+        &mut self,
+        list: &mut DisplayList,
+        letterbox: &Letterbox,
+        fog: &mut FogState,
+        bar_color: [i32; 3],
+        env: &mut impl ViewEnvironment,
+        start: Option<usize>,
+    ) -> bool {
+        if let Some(start) = start {
+            // The pane before the first one is the original's -1.
+            self.split.current = start.checked_sub(1);
+        }
+        if let Some(pane) = self.split.current
+            && self.split.panes[pane].view.is_some()
+        {
+            let mut panes = PaneViewports {
+                split: &self.split,
+                pool: &self.viewports,
+            };
+            letterbox.draw(list, fog, &mut panes, bar_color, pane);
+        }
+        let mut next = self.split.current.map_or(0, |pane| pane + 1);
+        while next < PLAYER_PANE_COUNT && self.split.panes[next].viewport.is_none() {
+            next += 1;
+        }
+        self.split.current = Some(next);
+        if next >= PLAYER_PANE_COUNT {
+            return false;
+        }
+        self.split.set_current(env, next);
+        self.bind_current_pane(list);
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -876,6 +988,81 @@ mod tests {
         assert_eq!(screen.split.current(), Some(4));
         assert_eq!(screen.frame.frame_scissor.height, 228);
         assert_eq!(list.len(), 8);
+    }
+
+    /// A screen with the player panes 0 and 2 in use and a view bound to
+    /// the first, after the frame set-up.
+    fn two_player_panes() -> (Screen, Views) {
+        let (split, pool, mut views) = set_up();
+        let mut screen = Screen::new(split.layouts.clone());
+        screen.split = split;
+        screen.viewports = pool;
+        screen.split.add_pane(&mut screen.viewports, &mut views, 0);
+        screen.split.add_pane(&mut screen.viewports, &mut views, 2);
+        screen.split.bind_view(&mut views, 0, ViewHandle(5));
+        screen.split.current = None;
+        views.asked.clear();
+        (screen, views)
+    }
+
+    #[test]
+    fn stepping_goes_through_the_panes_in_use_and_ends_at_four() {
+        use crate::effects::letterbox::{BarState, Letterbox};
+        let (mut screen, mut views) = two_player_panes();
+        let letterbox = Letterbox::new();
+        let mut fog = FogState::new();
+        let mut list = DisplayList::new();
+        let step = |screen: &mut Screen,
+                    views: &mut Views,
+                    list: &mut DisplayList,
+                    fog: &mut FogState,
+                    start| {
+            screen.step_to_next_pane(list, &letterbox, fog, [0; 3], views, start)
+        };
+        // After the frame set-up: the first pane in use.
+        assert!(step(&mut screen, &mut views, &mut list, &mut fog, None));
+        assert_eq!(screen.split.current(), Some(0));
+        assert_eq!(views.asked, ["active Some(5)"]);
+        // Pane 1 is not in use and is skipped.
+        assert!(step(&mut screen, &mut views, &mut list, &mut fog, None));
+        assert_eq!(screen.split.current(), Some(2));
+        // Each pane bound three commands: a sync, the scissor, the viewport.
+        assert_eq!(list.len(), 6);
+        // None is left: the current pane is the full-screen pane's index, and
+        // nothing is bound.
+        assert!(!step(&mut screen, &mut views, &mut list, &mut fog, None));
+        assert_eq!(screen.split.current(), Some(4));
+        assert_eq!(list.len(), 6);
+        // A first pane starts after the pane before it.
+        assert!(step(&mut screen, &mut views, &mut list, &mut fog, Some(1)));
+        assert_eq!(screen.split.current(), Some(2));
+        assert!(step(&mut screen, &mut views, &mut list, &mut fog, Some(0)));
+        assert_eq!(screen.split.current(), Some(0));
+        // The bars of the pane left are drawn if it has a view and they move.
+        let mut letterbox = Letterbox::new();
+        letterbox.bars[0].state = BarState::Opening;
+        letterbox.bars[0].height = 7;
+        letterbox.bars[0].target = 28;
+        let before = list.len();
+        assert!(screen.step_to_next_pane(
+            &mut list,
+            &letterbox,
+            &mut fog,
+            [1, 2, 3],
+            &mut views,
+            None
+        ));
+        // Two rectangles (three commands each) and the binding of pane 2.
+        assert_eq!(list.len() - before, 6 + 3);
+        // Pane 2 has no view: its bars are not drawn, though they move.
+        let mut letterbox = Letterbox::new();
+        letterbox.bars[2].state = BarState::Closing;
+        letterbox.bars[2].target = 28;
+        let before = list.len();
+        assert!(
+            !screen.step_to_next_pane(&mut list, &letterbox, &mut fog, [0; 3], &mut views, None)
+        );
+        assert_eq!(list.len(), before);
     }
 
     #[test]

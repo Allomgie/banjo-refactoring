@@ -37,9 +37,10 @@
 //! # What is not ported yet
 //!
 //! The drawing of a frame, `func_800A73F4` and `func_800A7840` of
-//! `core2/1E80A70.c`, and the step to the next pane, `func_800A8BD4`:
-//! they call functions of the game and of `bt_render::effects` that write
-//! into the frame's list and are not ported (`mapping/deferred.toml`).
+//! `core2/1E80A70.c`: they call functions of the game and of
+//! `bt_render::effects` that write into the frame's list and are not ported
+//! (`mapping/deferred.toml`). The step to the next pane, `func_800A8BD4`,
+//! is [`Screen::step_to_next_pane`](screen::Screen::step_to_next_pane).
 
 pub mod address;
 pub mod arena;

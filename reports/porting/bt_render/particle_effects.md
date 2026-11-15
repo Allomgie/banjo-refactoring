@@ -49,3 +49,50 @@
 - Survivors left, 3. **`ground distance <=`** in the leaves (600) and the rain (1000): the distance is a random float that equals the limit with a probability near zero; the oracle cannot hit it (category A). **`interval floor <`** in the rain: when the interval equals 0.01 the assignment writes 0.01, so the mutant is equivalent.
 - The mutant that stores the minimum of the rise range before it converts the maximum is caught by the 79 trap cases; that order was the one the oracle corrected.
 
+
+## Wave 3 tail (2026-11-15)
+
+`suflamefx_entrypoint_3` (the draw) is ported as `FlameParticles::draw`; with it all 9 functions of
+`overlays/su/flamefx.c` are ported and compared.
+
+### Findings: bt_render::particles::flame (from overlays/su/flamefx.c)
+
+- **[E]** The draw takes the sprite renderer (`&mut SpriteRenderer`), the frame's `DrawTarget` (list, matrix pool, matrix
+  stack) and the current view (`&View`), where the original gets one `void *gfx` with the two cursors and reads the
+  settings and the view from globals. The camera's visibility test (`func_800E3E8C`) is the new method
+  `FlameEnvironment::sphere_is_visible`, an addition to the environment trait (the weather's draw asks it the same
+  way); the sprite comes from `FlameEnvironment::sprite_asset`, as in `start`.
+- **[E]** The sprite is named for the commands by the id as an unsigned halfword (`AssetId(u32::from(id as u16))`, as the
+  print queue's icons), and the cache is asked with the id as the `s16` the block holds. The oracle compares both
+  with negative ids (`sprite_id` takes -1 and -32768 as special values).
+- **[E]** The batch is opened and closed only for a flame in view, and `end_batch` is inside the test, as the braces of
+  the original read; a flame out of view touches no setting (the combine mode stays).
+- **[G, latent]** The draw tests visibility with the first particle's position even when the count is 0. The block of such
+  a flame has no room for a particle (the allocation is `count * 0x30 + 0x20`), so the original reads the bytes
+  behind the block. The port panics when the block holds no particle. The one caller creates the flame with 15
+  particles. Row for DEVIATIONS §1 in the fragment.
+- **[D]** `FlameEffectDrawState` and `FlameEffectNode` are a third local view of the memory that `FlameFxSettings` and
+  `FlameFxParticle` view in the same file (the draw's fields `sprite_id` +0x18, `count` +0x1B, `pos` +0x18 of a
+  particle, `scale` +0x28, `frame` +0x2C agree with the other views). Row for DECOMP_NOTES in the fragment.
+- **[A]** The oracle does not see the visibility test's own computation (it is a stub, `random_bool`); it is compared in
+  `bt_render::camera::current` (`sphere_is_visible`). The flame passes the position of the first particle: the
+  stub's argument is a pointer into the component (`StubArg::pointee`), compared as the place in the object and the
+  three floats behind it.
+
+### Verification
+
+New specification `particles/flame_draw.toml` (module `bt_render::particles::flame`, 1500 cases, 0 stops). The world
+of the sprite renderer (the settings block, the current view, the matrix stack and the projection state) and the
+struct `Draw` (the display list and the matrix pool) are those of `sprite/renderer_batch.toml`; the component has
+room for four particles with positions, scales around the limit 0.05 and frames 0 to 3. Stubs: `func_800E3E8C`
+(`random_bool`) and `func_800D674C` (a `Sprite*` object). The adapter `render_particle_effects.rs` builds the world
+with `render_sprite::WorldWords` and `SpriteWorld`, which are the shared helpers of `render_sprite.rs`, made public
+(the renderer's and the print queue's arms use them too). Unit tests: a flame out of view, a flame in view with
+particles at or below the limit, the combine mode of the batch, and a block without particles.
+
+### Mutation check (part 2, ticket w2-0004, with the step)
+
+31 mutants of `FlameParticles::draw` (the radius, the combine mode and its order, the alpha, the visibility test and
+the particle it uses, both ids of the sprite, the limit of the scale in five forms, the three axes of the scale, the
+frame, the flip, the position, the count in three forms, the open and close of the batch): all caught by the
+oracle.

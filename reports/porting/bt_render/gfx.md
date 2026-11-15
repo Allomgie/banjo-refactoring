@@ -697,3 +697,46 @@ The survivors:
     `LayoutRect`, `FrameBufferSet`) chosen to be unique; `RenderTarget`
     lists only `D_80127754` as its global, because the foundation's
     `TargetSize` entry already lists the two size globals.
+
+## Wave 3 tail (2026-11-15)
+
+`func_800A8BD4` (the step to the next player pane) is ported as `Screen::step_to_next_pane`
+(`core2/1E80A70.c`); with it 25 of the 29 functions of the file that the mapping gives to this module are ported
+and compared (`func_800A86D8` is defragmentation; `func_800A73F4` and `func_800A7840` stay deferred).
+
+### Findings: bt_render::gfx::split_screen (from core2/1E80A70.c)
+
+- **[E]** The first pane (`start`, an `s32`, negative to go on from the current pane) is an `Option<usize>`: `Some(pane)`
+  makes the pane before it the current one (`start - 1`, so 0 is the original's -1 and `None` in the port). The second
+  argument of the original only travels to `func_800A8B24`, which ignores it, and is dropped. The return value is a
+  `bool`.
+- **[E]** The letterbox bars of the pane left are drawn by `Letterbox::draw` (`func_800C5668`), which runs for real. It
+  asks the frame driver for the viewport of a slot only; the private `PaneViewports` answers that with
+  `SplitScreen::pane_rect` and stops on every other question of `ViewSlots` (it asks none). The bars, the fog flag
+  and the colour of the bars (`D_8011A880`, ROM content, an argument as in `Letterbox::draw`) are arguments of the
+  step, as they are state of other files.
+- **[E]** When no pane is left, the original leaves the current pane at the index where its search ended (4, or one more
+  if it began at 4) and binds nothing; the port stores the same index in the `Option` of the current pane.
+- **[G, latent]** A current pane of 5 or more (the original reads `D_80127688` past its five panes) and a pane with a
+  view, bars in motion and no viewport (the original reads the viewport handle at address 0 in `func_800A8A04`; the
+  views of the player panes stay bound after `func_800A8710`, but no frame is drawn then) are not reached in the game.
+  The port panics in both. Row for DEVIATIONS §1 in the fragment.
+- **[A]** The specifications keep the first pane within -1 to 5 (and the current pane within -1 to 4) and give every pane
+  with bars in motion a viewport (`split_screen_step.toml`); the skipping of panes without a viewport is compared in
+  `split_screen_step_skip.toml`, where the bars are off or open and nothing is drawn.
+
+### Verification
+
+Two new specifications beside `split_screen_in_use.toml`: `split_screen_step.toml` (every pane in use, the bars of all
+five slots in any state, a view or none per pane, 1000 cases, 43 stops: a bar of a full height of 0 divides by zero
+in the alpha, `traps = "float_to_int"`) and `split_screen_step_skip.toml` (viewports or none, bars off or open, 1000
+cases). Both have no layout table (the function does not read it), the letterbox bars as the first 0x50 bytes of
+`D_8012A9A0`, the colour `D_8011A880` and the fog flag `D_8012B321` as state words, and the stub `func_800E42B4`. The
+adapter `render_gfx_screen.rs` reads the bars with `render_effects_scene::read_letterbox` and writes the fog flag
+back. Unit test: `stepping_goes_through_the_panes_in_use_and_ends_at_four`.
+
+### Mutation check (part 2, ticket w2-0004, with the flame's draw)
+
+25 mutants of `step_to_next_pane` (the adjustment of the first pane, the view test, the colour and the pane of the
+bars, the start of the search and its bound, the skipping, the end test, both results, the active view and the
+binding): all caught by the oracle, none needed the unit test.

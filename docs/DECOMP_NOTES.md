@@ -385,6 +385,7 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1ED8C80.c` | `func_80100368` | The K&R definition calls the getter at actor+0x10 without arguments; the actor is still in `$a0`, so the getter receives it. The getters return their kind's `ActorInfo` | port of the messages, 2026-11-14 |
 | `core2/1ED8C80.c` | `func_800FF390` | Declared `int` without a `return`; the value is whatever the last pool's set-up left in `$v0`. Callers ignore it; the port returns nothing | port of the actor manager, 2026-11-15 |
 | `core2/1ED8C80.c` | `func_8010038C` | `LocalActor` names the word at +0x10 `marker`; it is the actor's kind word (the getter of its descriptor), so the residency query `func_80081D34` is asked about the kind's code, not about a marker | port of the actor manager, 2026-11-15 |
+| `overlays/su/flamefx.c` | `suflamefx_entrypoint_3` | `FlameEffectDrawState` and `FlameEffectNode` are a third local view of the memory that `FlameFxSettings` and `FlameFxParticle` view in the same file (sprite id +0x18, count +0x1B, particles from +0x20; position +0x18, scale +0x28, frame +0x2C of a particle); the views agree | port of `bt_render::particles::flame::FlameParticles::draw`, 2026-11-15 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

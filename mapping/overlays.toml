@@ -21628,9 +21628,9 @@ summary = "A small flame/smoke sprite-particle component kept in an actor's loca
 confidence = "medium"
 evidence = "Only caller overlays/ch/statictor.c (entrypoints 0,1,2,3,7). Uses sprite renderer func_800E2588/2594/2720/2A14 (1EBB4F0), sprite asset func_800D674C (1EAF950 cache), frame count func_800AF5A0, frustum test func_800E3E8C (1EBCFC0), RNG 1EB5980."
 merge_with = ["overlays/ch/statictor.c"]
-rust_notes = "Ported as bt_render::particles::flame: FlameParticles (the component: FlameSettings and the block of FlameParticle) owned by the caller; the actor framework's local data (func_80100074, func_80100094) is the ActorComponents trait, the camera and the sprite cache FlameEnvironment. Eight of nine functions are ported and verified (snapshot: they write no command); suflamefx_entrypoint_3 (the draw, command_list through the sprite renderer) is in deferred.toml. The mapping counted 9 functions; suflamefx_entrypoint_0 is a K&R definition the dossier and the skeleton miss."
+rust_notes = "Ported as bt_render::particles::flame: FlameParticles (the component: FlameSettings and the block of FlameParticle) owned by the caller; the actor framework's local data (func_80100074, func_80100094) is the ActorComponents trait, the camera and the sprite cache FlameEnvironment. All nine functions are ported and verified: eight as snapshot (they write no command, flame.toml) and suflamefx_entrypoint_3 (FlameParticles::draw, command_list through the sprite renderer's batch, flame_draw.toml) with the oracle world of the sprite renderer shared from port_tests::render_sprite (WorldWords, SpriteWorld). The visibility test of the draw is the new method FlameEnvironment::sphere_is_visible. The mapping counted 9 functions; suflamefx_entrypoint_0 is a K&R definition the dossier and the skeleton miss."
 asm_only = []
-open_questions = "What ch/statictor is (static torch?) decides whether this stays a shared particle type. The draw waits for an oracle world of the sprite renderer (deferred.toml)."
+open_questions = "What ch/statictor is (static torch?) decides whether this stays a shared particle type."
 status = "in_progress"
 verification = "snapshot"
 

@@ -1,9 +1,8 @@
 //! The flame: a small component in an actor's local data whose sprite
 //! particles rise from a point, shrink, and start again.
 //!
-//! Ported from `overlays/su/flamefx.c` (decomp `dd255b2`): 8 of its 9
-//! functions. The drawing (`suflamefx_entrypoint_3`) is deferred; see
-//! the end of this section.
+//! Ported from `overlays/su/flamefx.c` (decomp `dd255b2`): all 9 of its
+//! functions.
 //!
 //! # What the original does
 //!
@@ -32,6 +31,7 @@
 //! | `suflamefx_entrypoint_0` | [`FlameParticles::create`] |
 //! | `suflamefx_entrypoint_1` | [`FlameParticles::free`] |
 //! | `suflamefx_entrypoint_2` | [`FlameParticles::update`] |
+//! | `suflamefx_entrypoint_3` | [`FlameParticles::draw`] |
 //! | `suflamefx_entrypoint_4` | [`FlameSettings::stop`] |
 //! | `suflamefx_entrypoint_5` | [`FlameSettings::set_rise_range`] |
 //! | `suflamefx_entrypoint_6` | [`FlameSettings::set_shrink_rate`] |
@@ -41,7 +41,9 @@
 //! What the functions ask of the rest of the game goes through
 //! [`FlameEnvironment`] (the camera, the sprite assets) and [`ActorComponents`]
 //! (the actor's local data); the time step, the position and the random
-//! stream are arguments.
+//! stream are arguments. The draw also takes the sprite renderer, the frame's
+//! [`DrawTarget`] and the current view, which the sprite renderer's batch
+//! needs.
 //!
 //! # Equivalence decisions
 //!
@@ -73,9 +75,20 @@
 //!   are the flame's block (category D). The position of `suflamefx_entrypoint_2`
 //!   is declared `s32` and is a pointer to the actor's position.
 //! - **Return values.** None of the functions returns a value.
-//! - **Not ported.** `suflamefx_entrypoint_3`, which draws the particles as
-//!   billboards through the sprite renderer's batch (`func_800E2588`,
-//!   `func_800E2594`, `func_800E2720`, `func_800E2A14`), is deferred.
+//! - **The draw** (`suflamefx_entrypoint_3`) tests with the first particle's
+//!   position, also for a flame with no particles in use (`count` 0): the
+//!   original reads the first slot of the block, which it has room for only
+//!   if it was sized for a particle; the port panics when the block holds
+//!   none. The test is [`FlameEnvironment::sphere_is_visible`]. The batch is
+//!   the sprite renderer's, which runs for real: the combine mode 1 is set
+//!   (and stays set: the end of the batch resets the settings), the batch
+//!   is opened with the flame's sprite, every particle above the smallest
+//!   scale is drawn as a billboard of its frame with the scale in all three
+//!   axes, an alpha of 255 and no flip, and the batch is closed. The batch
+//!   is closed only if the flame is in view, as in the original (a flame
+//!   out of view touches nothing). The sprite's [`AssetId`] is the sprite id
+//!   as an unsigned halfword, as for the print queue's icons; the cache is
+//!   asked with the id as the `s16` the block holds.
 
 use bt_assets::cache::AssetData;
 use bt_assets::texture::SpriteHeader;
@@ -83,6 +96,11 @@ use bt_core::math::angle::yaw_between_points;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{self, Vec3};
+
+use crate::camera::view::View;
+use crate::gfx::display_list::AssetId;
+use crate::sprite::SpriteAsset;
+use crate::sprite::renderer::{DrawTarget, SpriteMatrices, SpriteRenderer};
 
 /// The bytes of the block's header.
 pub const HEADER_BYTES: i32 = 0x20;
@@ -98,6 +116,12 @@ const UNUSED_LAST_FRAME: u8 = 0xFF;
 
 /// A particle whose scale is at or below this starts again (or stays away).
 const SMALLEST_SCALE: f32 = 0.05;
+/// The radius around the first particle in which the flame is drawn.
+const VISIBLE_RADIUS: f32 = 250.0;
+/// The combine mode the flame's sprites are drawn in.
+const COMBINE_MODE: u32 = 1;
+/// The alpha of a particle's sprite.
+const PARTICLE_ALPHA: i32 = 255;
 /// The range of the particle's initial height above the position.
 const HEIGHT_RANGE: (f32, f32) = (0.0, 20.0);
 /// The range of the angle off the direction to the camera, in degrees.
@@ -194,6 +218,11 @@ pub trait FlameEnvironment {
 
     /// The sprite asset: the original's `func_800D674C`.
     fn sprite_asset(&mut self, sprite_id: i32) -> AssetData;
+
+    /// Whether a sphere may be visible: the original's `func_800E3E8C`
+    /// ([`sphere_is_visible`](crate::camera::current::sphere_is_visible)).
+    /// `center` is the position of a particle the caller holds.
+    fn sphere_is_visible(&mut self, center: &Vec3, radius: f32) -> bool;
 }
 
 impl FlameSettings {
@@ -380,9 +409,70 @@ impl FlameParticles {
     }
 }
 
+impl FlameParticles {
+    /// Draws the particles as billboards through the sprite renderer's
+    /// batch (`suflamefx_entrypoint_3`), if the flame is in view: within
+    /// 250 units around the position of the first particle, as the
+    /// camera's sphere test ([`FlameEnvironment::sphere_is_visible`]) sees
+    /// it. A flame out of view draws nothing and changes nothing.
+    ///
+    /// In view, the combine mode 1 is set, the batch is opened with the
+    /// flame's sprite and every particle whose scale is above 0.05 is drawn
+    /// with its frame, scaled by its scale in all three axes (the batch's
+    /// cull may leave it out); then the batch is closed.
+    ///
+    /// # Panics
+    ///
+    /// If the block holds no particle or fewer than `count` (the original
+    /// reads past the block), and as the sprite renderer's batch:
+    /// the sprite asset is shorter than its header, or a matrix cannot be
+    /// converted to fixed point.
+    #[doc(alias = "suflamefx_entrypoint_3")]
+    pub fn draw<M: SpriteMatrices>(
+        &self,
+        renderer: &mut SpriteRenderer,
+        target: &mut DrawTarget<'_, M>,
+        view: &View,
+        env: &mut impl FlameEnvironment,
+    ) {
+        let first = self
+            .particles
+            .first()
+            .expect("the block holds a first particle");
+        if !env.sphere_is_visible(&first.position, VISIBLE_RADIUS) {
+            return;
+        }
+        let sprite_id = self.settings.sprite_id;
+        let data = env.sprite_asset(i32::from(sprite_id));
+        let sprite = SpriteAsset::new(AssetId(u32::from(sprite_id as u16)), data);
+        renderer.set_combine_mode(COMBINE_MODE);
+        renderer.begin_batch(target.list, &sprite);
+        for particle in &self.particles[..usize::from(self.settings.count)] {
+            if particle.scale > SMALLEST_SCALE {
+                let scale = Vec3::new(particle.scale, particle.scale, particle.scale);
+                // Whether the billboard was culled is not asked.
+                renderer.draw_batched_billboard(
+                    target,
+                    view,
+                    i32::from(particle.frame),
+                    false,
+                    &particle.position,
+                    Some(&scale),
+                    PARTICLE_ALPHA,
+                );
+            }
+        }
+        renderer.end_batch(target.list);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::camera::current::{MatrixPool, MatrixSlot};
+    use crate::gfx::display_list::DisplayList;
+    use bt_core::math::matrix::Mat4;
+    use bt_core::math::matrix_stack::MatrixStack;
 
     struct Host {
         flame: FlameParticles,
@@ -452,5 +542,148 @@ mod tests {
         settings.set_shrink_rate(-0.5);
         assert!(settings.stopping);
         assert_eq!(settings.shrink_rate, -0.5);
+    }
+
+    /// A matrix pool for draws that write no matrix.
+    struct NoMatrices;
+
+    impl MatrixPool for NoMatrices {
+        fn write_orthographic(
+            &mut self,
+            _: f32,
+            _: f32,
+            _: f32,
+            _: f32,
+            _: f32,
+            _: f32,
+            _: f32,
+        ) -> MatrixSlot {
+            unreachable!("the flame writes no projection")
+        }
+
+        fn write_identity(&mut self) -> MatrixSlot {
+            unreachable!("the flame writes no identity")
+        }
+
+        fn write_stack_top(&mut self, _: &MatrixStack) -> MatrixSlot {
+            unreachable!("no particle is drawn here")
+        }
+
+        fn stack_top_exceeds_fixed_point(&mut self, _: &MatrixStack) -> bool {
+            unreachable!("the sprite renderer never asks")
+        }
+    }
+
+    impl SpriteMatrices for NoMatrices {
+        fn write_matrix(&mut self, _: &Mat4) -> MatrixSlot {
+            unreachable!("no particle is drawn here")
+        }
+    }
+
+    /// The camera and the cache as a log of what they were asked.
+    struct Asked {
+        visible: bool,
+        log: Vec<String>,
+    }
+
+    impl FlameEnvironment for Asked {
+        fn camera_position(&mut self) -> Vec3 {
+            unreachable!("the draw does not ask for the camera's position")
+        }
+
+        fn sprite_asset(&mut self, sprite_id: i32) -> AssetData {
+            self.log.push(format!("sprite {sprite_id}"));
+            AssetData::from_vec(vec![0; 0x100])
+        }
+
+        fn sphere_is_visible(&mut self, center: &Vec3, radius: f32) -> bool {
+            self.log.push(format!("visible {} {radius}", center.x));
+            self.visible
+        }
+    }
+
+    fn flame_with_scales(scales: &[f32]) -> FlameParticles {
+        FlameParticles {
+            settings: FlameSettings {
+                sprite_id: -2,
+                count: scales.len() as u8,
+                ..FlameSettings::default()
+            },
+            particles: scales
+                .iter()
+                .enumerate()
+                .map(|(i, &scale)| FlameParticle {
+                    position: Vec3::new(i as f32 + 1.0, 0.0, 0.0),
+                    scale,
+                    ..FlameParticle::default()
+                })
+                .collect(),
+        }
+    }
+
+    fn draw(flame: &FlameParticles, visible: bool) -> (DisplayList, SpriteRenderer, Vec<String>) {
+        let mut list = DisplayList::new();
+        let mut renderer = SpriteRenderer::zeroed();
+        let mut stack = MatrixStack::new();
+        let mut env = Asked {
+            visible,
+            log: Vec::new(),
+        };
+        let mut pool = NoMatrices;
+        let mut target = DrawTarget {
+            list: &mut list,
+            matrices: &mut pool,
+            stack: &mut stack,
+        };
+        flame.draw(&mut renderer, &mut target, &View::zeroed(), &mut env);
+        (list, renderer, env.log)
+    }
+
+    #[test]
+    fn a_flame_out_of_view_touches_nothing() {
+        let flame = flame_with_scales(&[0.5, 0.5]);
+        let (list, renderer, log) = draw(&flame, false);
+        assert!(list.is_empty());
+        assert_eq!(renderer.combine_mode, 0);
+        assert!(renderer.batch_sprite.is_none());
+        // The test uses the first particle and the radius of 250; the
+        // sprite is not asked for.
+        assert_eq!(log, ["visible 1 250"]);
+    }
+
+    #[test]
+    fn a_flame_in_view_opens_and_closes_its_batch() {
+        // Particles at or below the limit are not drawn: no matrix is
+        // written (the matrix pool here stops at one), but the batch is
+        // opened and closed. The sprite is asked for with the id as the
+        // halfword the block holds.
+        let flame = flame_with_scales(&[0.05, 0.0, -1.0]);
+        let (list, renderer, log) = draw(&flame, true);
+        assert!(!list.is_empty());
+        assert!(renderer.batch_sprite.is_none());
+        assert_eq!(log, ["visible 1 250", "sprite -2"]);
+    }
+
+    #[test]
+    fn the_batch_is_the_sprites_with_the_combine_mode_one() {
+        let mut flame = flame_with_scales(&[0.0]);
+        flame.settings.count = 0;
+        let (with_mode, _, _) = draw(&flame, true);
+        // The end of the batch resets the settings, so the mode shows only
+        // in the render state the batch wrote.
+        let mut reference = SpriteRenderer::zeroed();
+        let mut expected = DisplayList::new();
+        reference.set_combine_mode(1);
+        let sprite = SpriteAsset::new(AssetId(0xFFFE), AssetData::from_vec(vec![0; 0x100]));
+        reference.begin_batch(&mut expected, &sprite);
+        reference.end_batch(&mut expected);
+        assert_eq!(with_mode.commands(), expected.commands());
+    }
+
+    #[test]
+    #[should_panic(expected = "first particle")]
+    fn a_block_without_particles_has_no_first_particle() {
+        let flame = FlameParticles::default();
+        draw(&flame, true);
     }
 }
