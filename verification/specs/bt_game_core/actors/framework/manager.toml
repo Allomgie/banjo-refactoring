@@ -1,0 +1,635 @@
+# Harness specification for bt_game_core::actors::framework::manager
+# (docs/VERIFICATION.md §4).
+#
+# The actor manager of core2/1ED8C80.c (decomp dd255b2): 25 of its 28
+# functions are ported, 23 of them with an entry here (two pairs share a
+# Rust item: func_800FFBEC and func_800FFC14, func_800FFECC and
+# func_80100074). Without an entry of their own:
+# - func_800FFA3C (the removal of one actor), which only func_800FFB74
+#   calls: compared through func_800FFB74 and func_801001D8;
+# - func_80100368 (the kind's descriptor, ported with core2/1EDA900.c):
+#   compared through every call of a kind's getter.
+# Not ported: func_800FFBE4 (empty), func_800FFE08 (defragmentation, D-20)
+# and func_80100230 (the overlay residency, R-3.6); see the module's
+# documentation.
+#
+# The kinds are I19 callbacks, as in messages.toml. An actor's kind word
+# (+0x10) points to the getter "kind_a.info", "kind_b.info" or
+# "kind_c.info", which hands out its kind's descriptor (an object, I17);
+# the descriptor's hooks are further callbacks: update (+0x0C, tested for
+# NULL), alternative update (+0x10, called without a test), on-remove
+# (+0x28, tested), first update (+0x34, tested) and message (+0x40, called
+# without a test). In the update loop (func_800FF62C) kind a's update goes
+# on in the real func_800FFAB0 (the actor marks itself for deletion, and its
+# linked actor) and kind b's in the real func_80106668 (it spawns an actor,
+# whose index goes to the scratch global D_80124394); in func_801001D8 and
+# func_801002C0 kind a's first update marks its actor for deletion.
+#
+# The actor array is built by hand (tests/actors_framework_manager.rs), as
+# in messages.toml: zero to six actors (one to six for the functions that
+# look an actor up by its marker) in a vector with room for twelve, so that
+# the spawns of the loop never move it; each of kind a, b or c, with a
+# marker of its own, a link to a marker of the array in a quarter, the
+# extra data handles 0 (the frees of func_800FF4A4 are compared through
+# func_800FFECC's entry), positions and rotations in range, and random flag
+# words with the bits the functions decide on set in about half of the
+# actors. The functions that take an actor get a single actor of kind a,
+# with a marker (the adapter appends it to the array);
+# func_800FFAB0's actor links to a marker of the array in three quarters.
+#
+# Callees: the TU's own functions, the array (core2/1EDFED0.c), the sends
+# (core2/1EDA900.c), the vector library, the math (normalize_degrees,
+# is_point_in_sphere and its square root) and the residency query
+# func_80081D34 (pure: it finds no overlay for the addresses of a case) run
+# for real. Stubs: the pools and updates of the components (wave 4a's
+# units, 4b's paths and mesh effects), the player sense, the scene,
+# cutscene and camera queries, the marker's free (core2/1EC4CC0.c, stage
+# F's C4), the light collector's free and the handle table
+# (core1/1E32FE0.c: the extra data blocks are owned buffers in the port,
+# D-20).
+
+module = "bt_game_core::actors::framework::manager"
+tu = "core2/1ED8C80.c"
+# Every function reads or writes the actors and the framework's globals
+# (R-6.5): snapshot, confirmed.
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+realloc = "heap_realloc"
+free = "heap_free"
+
+# ---- layouts ----
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for twelve actors; the test sets the header, the marker pointers and
+# the links.
+[[layout]]
+name = "ActorVector"
+size = 0x760
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x3F8, type = "ptr", name = "actor_6_link" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x494, type = "ptr", name = "actor_7_link" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x530, type = "ptr", name = "actor_8_link" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+  { offset = 0x5CC, type = "ptr", name = "actor_9_link" },
+  { offset = 0x628, type = "ptr", name = "actor_10_marker" },
+  { offset = 0x668, type = "ptr", name = "actor_10_link" },
+  { offset = 0x6C4, type = "ptr", name = "actor_11_marker" },
+  { offset = 0x704, type = "ptr", name = "actor_11_link" },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 31.0] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+# A single actor of kind a. The flag words get the values around the bits
+# the functions decide on; the test draws the rest bit group by bit group.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
+  { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "f32", name = "z", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0x4000000, 0x4020000, 0xFBFDFFFF, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 8, 0xFFFFFFF7, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10000000, 0x200000, 0x10200000, 0xEFDFFFFF, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x4000, 0x8000, 0xC000, 0xF000, 0x1C000, 0x1F000, 0x3E8C000, 0x3E8F000, 0x3E8B000, 0xFFFF7FFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 3.0], special = [0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 3.0], special = [0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 3.0], special = [0] },
+]
+
+# The same, without extra data blocks (for the release of the components).
+[[layout]]
+name = "ActorWithoutData"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x40, type = "ptr", name = "link" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x800, 0x1000, 0x7FF, 0xFFF, 0xFFFFF000, 0xFFFFF800, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "local_data_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "local_data_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "local_data_2", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0xC, type = "callback", name = "update", callee = "a.update", nullable = true },
+  { offset = 0x10, type = "callback", name = "alternative_update", callee = "a.alternative_update" },
+  { offset = 0x28, type = "callback", name = "on_remove", callee = "a.on_remove", nullable = true },
+  { offset = 0x34, type = "callback", name = "first_update", callee = "a.first_update", nullable = true },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[layout]]
+name = "ActorInfoB"
+size = 0x50
+fields = [
+  { offset = 0xC, type = "callback", name = "update", callee = "b.update", nullable = true },
+  { offset = 0x10, type = "callback", name = "alternative_update", callee = "b.alternative_update" },
+  { offset = 0x28, type = "callback", name = "on_remove", callee = "b.on_remove", nullable = true },
+  { offset = 0x34, type = "callback", name = "first_update", callee = "b.first_update", nullable = true },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "b.on_message" },
+]
+
+[[layout]]
+name = "ActorInfoC"
+size = 0x50
+fields = [
+  { offset = 0xC, type = "callback", name = "update", callee = "c.update", nullable = true },
+  { offset = 0x10, type = "callback", name = "alternative_update", callee = "c.alternative_update" },
+  { offset = 0x28, type = "callback", name = "on_remove", callee = "c.on_remove", nullable = true },
+  { offset = 0x34, type = "callback", name = "first_update", callee = "c.first_update", nullable = true },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "c.on_message" },
+]
+
+# The path follower a stub hands out: the word whose bits 8..6 are read.
+[[layout]]
+name = "PathFollower"
+size = 0x28
+fields = [
+  { offset = 0x24, type = "u32", name = "focus_word" },
+]
+
+[[layout]]
+name = "CollectorCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "collector", points_to = "LightCollector" },
+]
+
+[[layout]]
+name = "LightCollector"
+size = 0x10
+fields = []
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# The release's round-robin cursor (an int in a u8[4]).
+[[state]]
+name = "release_cursor"
+global = "D_80124390"
+type = "i32"
+range = [-3.0, 14.0]
+special = [-1, 0, 1, 11, 12]
+
+# Free in the port (the defragmentation's cursor is not ported): the out
+# slot of the spawns in the update loop.
+[[state]]
+name = "spawn_index"
+global = "D_80124394"
+type = "i32"
+
+[[state]]
+name = "honey_drops"
+global = "D_80127194"
+type = "i32"
+
+[[state]]
+name = "light_collector"
+global = "D_80136EF0"
+layout = "CollectorCell"
+
+# ---- functions ----
+
+# Returns no value (an int function without a return).
+[[function]]
+original = "func_800FF390"
+rust = "init"
+allow = ["func_801065E0", "vector_new", "func_80106A20"]
+stubs = [
+  { callee = "func_80104170" },
+  { callee = "func_80104350" },
+  { callee = "func_80105410" },
+  { callee = "func_80105C20" },
+  { callee = "func_80106DF0" },
+  { callee = "func_80107BB0" },
+]
+
+[[function]]
+original = "func_800FF3EC"
+rust = "run_remove_hook"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_remove", callback = true, args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800FF44C"
+rust = "run_remove_hooks"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "a.on_remove", callback = true, args = ["ptr"] },
+  { callee = "b.on_remove", callback = true, args = ["ptr"] },
+  { callee = "c.on_remove", callback = true, args = ["ptr"] },
+]
+
+# The marker's kind (+0x24, ten bits) is cleared; the path follower
+# (+0x7C, bits 11..0) is released when there is one.
+[[function]]
+original = "func_800FF4A4"
+rust = "release_components"
+inputs = [
+  { name = "actor", type = "ActorWithoutData*" },
+]
+stubs = [
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80103938", args = ["ptr"] },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800D8808", args = ["i32"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_80104328", args = ["ptr"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_80104504", args = ["ptr"] },
+  { callee = "func_80106EE0", args = ["ptr"] },
+]
+
+# The light collector is freed through bt_render's port (func_80106A28 runs
+# for real, its free is a stub).
+[[function]]
+original = "func_800FF564"
+rust = "free"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "a.on_remove", callback = true, args = ["ptr"] },
+  { callee = "b.on_remove", callback = true, args = ["ptr"] },
+  { callee = "c.on_remove", callback = true, args = ["ptr"] },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80103938", args = ["ptr"] },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800D8808", args = ["i32"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_80104328", args = ["ptr"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_80104504", args = ["ptr"] },
+  { callee = "func_80106EE0", args = ["ptr"] },
+  { callee = "func_800EBFF4", args = ["ptr"] },
+  { callee = "func_801041A0" },
+  { callee = "func_80104378" },
+  { callee = "func_80105438" },
+  { callee = "func_80105C48" },
+  { callee = "func_800B3370", args = ["ptr"] },
+  { callee = "func_80106E18" },
+  { callee = "func_8010DF98" },
+]
+
+# The call-order test of stage F: the update loop over up to six actors of
+# three kinds, kind a's update marking its actor for deletion, kind b's
+# spawning one.
+[[function]]
+original = "func_800FF62C"
+rust = "update"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0", "func_80106790", "func_800FFAB0", "func_80106668", "vector_push_back", "vector_index_of", "_bzero"]
+stubs = [
+  { callee = "func_800BEC1C", returns = "i32", value = "random_bool" },
+  { callee = "func_8010D1E8" },
+  { callee = "func_800DB9B0", returns = "i32", value = "random_bool" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-1000.0, 1000.0] }] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.update", callback = true, args = ["ptr"], then = { function = "func_800FFAB0", args = ["arg0"] } },
+  { callee = "b.update", callback = true, args = ["ptr"], then = { function = "func_80106668", args = [{ global = "D_80124394" }] } },
+  { callee = "c.update", callback = true, args = ["ptr"] },
+  { callee = "a.alternative_update", callback = true, args = ["ptr"] },
+  { callee = "b.alternative_update", callback = true, args = ["ptr"] },
+  { callee = "c.alternative_update", callback = true, args = ["ptr"] },
+  { callee = "a.first_update", callback = true, args = ["ptr"] },
+  { callee = "b.first_update", callback = true, args = ["ptr"] },
+  { callee = "c.first_update", callback = true, args = ["ptr"] },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "b.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "c.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80104248", args = ["ptr"], returns = "ptr", object = "u8[4]" },
+  { callee = "func_8008ADE4", args = ["ptr"] },
+  { callee = "func_801061D8", args = ["ptr"] },
+  { callee = "_subaddiefade_entrypoint_7", args = ["ptr"] },
+  { callee = "func_80106F70", args = ["ptr"] },
+  { callee = "func_80104780", args = ["ptr"] },
+  { callee = "_chbounce_entrypoint_8", args = ["ptr"] },
+  { callee = "func_80103014", args = ["ptr"] },
+  { callee = "_subaddiezone_entrypoint_0", args = ["ptr"] },
+  { callee = "func_80103040", args = ["ptr"] },
+  { callee = "func_8010DF3C" },
+]
+
+# The marker's index lies inside the array (the test draws it).
+[[function]]
+original = "func_800FFA88"
+rust = "Framework::mark_marker_for_deletion"
+inputs = [
+  { name = "marker", type = "Marker*" },
+]
+allow = ["func_80106790", "vector_at"]
+
+# The actor's link names a marker of the array, or is NULL (the test sets
+# it); the actor id 0x243 keeps the linked actor.
+[[function]]
+original = "func_800FFAB0"
+rust = "Framework::mark_for_deletion"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+allow = ["func_80106790", "vector_at"]
+
+[[function]]
+original = "func_800FFB74"
+rust = "remove_marked"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.on_remove", callback = true, args = ["ptr"] },
+  { callee = "b.on_remove", callback = true, args = ["ptr"] },
+  { callee = "c.on_remove", callback = true, args = ["ptr"] },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80103938", args = ["ptr"] },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800D8808", args = ["i32"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_80104328", args = ["ptr"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_80104504", args = ["ptr"] },
+  { callee = "func_80106EE0", args = ["ptr"] },
+  { callee = "func_800EBFF4", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800FFBEC"
+rust = "finish_frame"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+stubs = [
+  { callee = "func_8010DEFC" },
+]
+
+[[function]]
+original = "func_800FFC14"
+rust = "finish_frame"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+stubs = [
+  { callee = "func_8010DEFC" },
+]
+
+[[function]]
+original = "func_800FFC3C"
+rust = "Actors::clear_frame_flags"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+
+[[function]]
+original = "func_800FFC90"
+rust = "Actors::alternate"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+
+# The limit is ten actors for 1, all of them otherwise (the callers pass 1
+# and 2).
+[[function]]
+original = "func_800FFD10"
+rust = "release_stale_resources"
+inputs = [
+  { name = "limit", type = "i32", range = [-2.0, 3.0], special = [0, 1, 2] },
+]
+allow = ["func_801068A8", "func_80106920", "func_80106730", "vector_size", "vector_at"]
+stubs = [
+  { callee = "func_80103AC0", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010381C", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800FFDBC"
+rust = "release_all_resources"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at"]
+stubs = [
+  { callee = "func_8010381C", args = ["ptr"] },
+]
+
+# The handle table (core1/1E32FE0.c) is stubbed: a handle's block is the
+# object of its number (handles 0 to 3), an existing block is 8 bytes, a
+# new block gets handle 3. The size is rounded up to four bytes; sizes
+# around the multiples of four, and 0 (the free).
+[[function]]
+original = "func_800FFECC"
+rust = "Actor::resize_local_data"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [0.0, 2.0] },
+  { name = "size", type = "i32", range = [0.0, 64.0], special = [0, 1, 3, 4, 5, 7, 8, 9, 12, 61, 64] },
+]
+stubs = [
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+]
+
+[[function]]
+original = "func_80100074"
+rust = "Actor::resize_local_data"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "u32", range = [0.0, 2.0] },
+  { name = "size", type = "u32", range = [0.0, 64.0], special = [0, 1, 3, 4, 5, 7, 8, 9, 12, 61, 64] },
+]
+stubs = [
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+]
+
+[[function]]
+original = "func_80100094"
+rust = "Actor::local_data"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "u32", range = [0.0, 2.0] },
+]
+stubs = [
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+]
+
+[[function]]
+original = "func_801000D8"
+rust = "Actor::local_data_or_new"
+returns = "ptr"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "slot", type = "i32", range = [0.0, 2.0] },
+  { name = "size", type = "i32", range = [0.0, 64.0], special = [0, 1, 4, 5, 64] },
+]
+stubs = [
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 8 },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", value = 3 },
+  { callee = "func_8001B798", args = ["i16"], returns = "ptr", object = { type = "u8[64]", name = "block", per_arg = 0, count = 4 } },
+  { callee = "func_8001B754", args = ["i16"] },
+]
+
+[[function]]
+original = "func_80100120"
+rust = "run_first_update"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.first_update", callback = true, args = ["ptr"] },
+  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010381C", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_801001D8"
+rust = "run_first_updates"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790"]
+stubs = [
+  { callee = "func_8010D1E8" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.first_update", callback = true, args = ["ptr"], then = { function = "func_800FFAB0", args = ["arg0"] } },
+  { callee = "b.first_update", callback = true, args = ["ptr"] },
+  { callee = "c.first_update", callback = true, args = ["ptr"] },
+  { callee = "a.on_remove", callback = true, args = ["ptr"] },
+  { callee = "b.on_remove", callback = true, args = ["ptr"] },
+  { callee = "c.on_remove", callback = true, args = ["ptr"] },
+  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80103938", args = ["ptr"] },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800D8808", args = ["i32"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_80104328", args = ["ptr"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_80104504", args = ["ptr"] },
+  { callee = "func_80106EE0", args = ["ptr"] },
+  { callee = "func_800EBFF4", args = ["ptr"] },
+]
+
+# The overlay residency at the end is not ported (R-3.6): the original asks
+# for the main player's position (two stubs, logged by the adapter after
+# the port's part) and runs the residency query, pure, which finds no
+# overlay for a callback address.
+[[function]]
+original = "func_801002C0"
+rust = "settle_actors"
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34"]
+stubs = [
+  { callee = "func_8010D1E8" },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
+  { callee = "kind_c.info", callback = true, returns = "ptr", object = { type = "ActorInfoC*", name = "info_c" } },
+  { callee = "a.first_update", callback = true, args = ["ptr"], then = { function = "func_800FFAB0", args = ["arg0"] } },
+  { callee = "b.first_update", callback = true, args = ["ptr"] },
+  { callee = "c.first_update", callback = true, args = ["ptr"] },
+  { callee = "a.on_remove", callback = true, args = ["ptr"] },
+  { callee = "b.on_remove", callback = true, args = ["ptr"] },
+  { callee = "c.on_remove", callback = true, args = ["ptr"] },
+  { callee = "func_80102F74", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010381C", args = ["ptr"] },
+  { callee = "func_80103938", args = ["ptr"] },
+  { callee = "func_80105494", args = ["ptr"], returns = "ptr", object = "PathFollower*" },
+  { callee = "func_800D8808", args = ["i32"] },
+  { callee = "func_80105634", args = ["ptr"] },
+  { callee = "func_80104328", args = ["ptr"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_80104504", args = ["ptr"] },
+  { callee = "func_80106EE0", args = ["ptr"] },
+  { callee = "func_800EBFF4", args = ["ptr"] },
+  { callee = "_suautobaddies_entrypoint_1" },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },
+]
+
+# The radius (+0x7C, bits 31..16) against the distance: the test puts the
+# reference point on, inside and outside the radius.
+[[function]]
+original = "func_8010038C"
+rust = "is_active"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "reference", type = "f32[3]", range = [-1000.0, 1000.0] },
+]
+allow = ["func_8010108C", "func_80081D34", "func_800EFFB4", "func_800EEFD4", "func_800EFB24", "func_800136D0"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]

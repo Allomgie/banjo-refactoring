@@ -5467,16 +5467,25 @@ summary = "Actor manager core loop. It initialises, frees and defrags all actor 
 confidence = "high"
 evidence = "func_800FF390 calls the init function of every actor pool: vector_new(0x9C, 0x1E) actor array (1EDFED0), anim-ctrl freelist (1EDDA60), floor-tint pool (1EDDC40), path and glid pools (1EDED00), lighting (1EE0310), and 1EE06E0/1EE1500. func_800FF564 frees them all and func_800FFE08 defrags them all. func_800FF62C iterates func_801067C4/func_8010682C (actor vector reverse iterator) and calls the actor-info callbacks returned by func_80100368 (+0xC, +0x34). It then calls component updates func_8008ADE4(anim), func_801061D8(glid), func_80106F70, func_80104780(floor tint), _chbounce_entrypoint_8, func_80103014 (marker sync) and func_80103040 (shadow). func_80100094 is called from about 20 ch/* overlays to fetch actor local data. func_8010038C sends message 0x95 on first activation and does the radius check with func_800EFFB4. func_801002C0 calls func_800819B4 (overlays.c ovl_unload) for out-of-range actors."
 merge_with = ["core2/1EDFED0.c", "core2/1EDA900.c", "core2/1EDCA30.c", "core2/1EDC7B0.c", "core2/1EE06E0.c", "core2/1EE1510.c"]
-rust_notes = "Stage F skeleton: only func_80100368 (the kind lookup) is ported so far, as bt_game_core::actors::framework::kind::actor_info, which reaches the kind's ActorInfo<W> descriptor through the registry (ActorWorld::kind_info, a KindRef on the actor; ARCHITECTURE D-27). It is compared through the message sends of core2/1EDA900.c (the getter is an I19 callback that hands out the descriptor). The update loop and the rest of the TU follow (stage F, C3)."
-open_questions = "The decompiled func_80100368 body (it calls through actor+0x10) is not literally correct; the real ActorInfo lookup path still needs confirming. func_80106DF0/func_80107BB0 (1EE06E0) and func_80107C10 (1EE1500) are further actor pools that were not examined."
+rust_notes = "Ported in stage F (C3) as bt_game_core::actors::framework::manager, with func_80100368 in kind::actor_info: the set-up and free of the actor system, the update of each frame (reverse cursor loop, the actor looked up again after every hook, decision record A2), deferred deletion (Framework::mark_for_deletion, remove_marked), the end of the frame, the resource release and the kinds' one-time hooks, over ActorWorld and service traits per called module (interface plan 4a, Q-4a-1, Q-4a-2; PendingFramework for the framework's own units of wave 4a, record Q-F6). The extra data blocks (+0x82) are owned buffers on the actor (Actor::resize_local_data, local_data, local_data_or_new; Q-4a-9, record Q-F7). 25 of 28 functions ported (func_80100368 in part 1); 23 entries compared (spec verification/specs/bt_game_core/actors/framework/manager.toml, 9200 cases, 0 mismatches; the kinds are I19 callbacks whose update marks its actor or spawns one, the call-order test of func_800FF62C); func_800FFA3C is compared through func_800FFB74 and func_801001D8, func_80100368 through every getter call. Not ported: func_800FFE08 (defragmentation, D-20), func_800FFBE4 (empty) and func_80100230 (the overlay residency's radius test, R-3.6). Status stays in_progress while Actor holds placeholder fields (R-5.1) and the marker pool (core2/1EC4CC0.c) is not ported."
+open_questions = "Where D_80127194 (the honey kind's counter, which the free resets) lives (record Q-F9). The names of the flag bits whose meaning is not known (record Q-F8)."
 status = "in_progress"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::framework"
-functions = "all"
-what = "actor system init/teardown/defrag, update loop, delete queue, activity radius, per-actor local data blocks, actor-overlay residency"
+functions = ["func_800FF390", "func_800FF3EC", "func_800FF44C", "func_800FF4A4", "func_800FF564", "func_800FF62C", "func_800FFA3C", "func_800FFA88", "func_800FFAB0", "func_800FFB74", "func_800FFBEC", "func_800FFC14", "func_800FFC3C", "func_800FFC90", "func_800FFD10", "func_800FFDBC", "func_800FFECC", "func_80100074", "func_80100094", "func_801000D8", "func_80100120", "func_801001D8", "func_801002C0", "func_80100368", "func_8010038C"]
+what = "actor system init and free, update loop, delete queue, activity radius, per-actor local data blocks"
+
+[[tu.target]]
+module = "none::replaced_by_std"
+functions = ["func_800FFE08", "func_80100230"]
+what = "defragmentation of the actor vector (D-20) and the actor overlay's residency (R-3.6): no counterpart"
+
+[[tu.target]]
+module = "none::matching_artifact"
+functions = ["func_800FFBE4"]
+what = "an empty function"
 
 [[tu]]
 path = "core2/1ED9D70.c"

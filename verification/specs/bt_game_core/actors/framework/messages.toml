@@ -39,7 +39,8 @@ fields = [
   { offset = 0x0, type = "ptr", name = "vector" },
 ]
 
-# Room for ten actors, as in array.toml.
+# Room for ten actors, as in array.toml, with the actors' marker pointers
+# and links (+0x40), which the test sets.
 [[layout]]
 name = "ActorVector"
 size = 0x628
@@ -49,15 +50,25 @@ fields = [
   { offset = 0x8, type = "ptr", name = "end" },
   { offset = 0xC, type = "ptr", name = "mem_end" },
   { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0x50, type = "ptr", name = "actor_0_link" },
   { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0xEC, type = "ptr", name = "actor_1_link" },
   { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x188, type = "ptr", name = "actor_2_link" },
   { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x224, type = "ptr", name = "actor_3_link" },
   { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x2C0, type = "ptr", name = "actor_4_link" },
   { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x35C, type = "ptr", name = "actor_5_link" },
   { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x3F8, type = "ptr", name = "actor_6_link" },
   { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x494, type = "ptr", name = "actor_7_link" },
   { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x530, type = "ptr", name = "actor_8_link" },
   { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+  { offset = 0x5CC, type = "ptr", name = "actor_9_link" },
 ]
 
 [[layout]]
@@ -68,13 +79,15 @@ fields = [
   { offset = 0x1A, type = "u16", name = "actor_slot" },
 ]
 
-# A single actor of kind a (the input of func_8010108C).
+# A single actor of kind a (the input of func_8010108C), without a marker
+# or a link (marker pointers the adapter reads).
 [[layout]]
 name = "Actor"
 size = 0x9C
 fields = [
   { offset = 0x0, type = "u32", name = "marker", range = [0.0, 0.0] },
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
   { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10000000, 0xEFFFFFFF, 0xFFFFFFFF] },
 ]
 

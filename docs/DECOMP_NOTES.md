@@ -383,6 +383,8 @@ Bugs in the game itself (category G) are not listed here; they are in
 | `core2/1EDFED0.c` | `func_801069A4` | `S_1069A4` is a view of the marker (`unk_18` bit 0 is the has-actor bit, `index_bits` the halfword at +0x1A); the type catalogue classifies it as private | port of the actor array, 2026-11-14 |
 | `core2/1EDA900.c` | `func_80101010` | Declared `int` without a `return`; the value is whatever `func_800EE7F8` left in `$v0`. Callers ignore it; the port returns nothing | port of the messages, 2026-11-14 |
 | `core2/1ED8C80.c` | `func_80100368` | The K&R definition calls the getter at actor+0x10 without arguments; the actor is still in `$a0`, so the getter receives it. The getters return their kind's `ActorInfo` | port of the messages, 2026-11-14 |
+| `core2/1ED8C80.c` | `func_800FF390` | Declared `int` without a `return`; the value is whatever the last pool's set-up left in `$v0`. Callers ignore it; the port returns nothing | port of the actor manager, 2026-11-15 |
+| `core2/1ED8C80.c` | `func_8010038C` | `LocalActor` names the word at +0x10 `marker`; it is the actor's kind word (the getter of its descriptor), so the residency query `func_80081D34` is asked about the kind's code, not about a marker | port of the actor manager, 2026-11-15 |
 
 The trial translations were quick and not checked against the assembly; each
 entry should be confirmed before it is acted on.

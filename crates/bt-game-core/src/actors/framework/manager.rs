@@ -1,0 +1,863 @@
+//! The actor manager (`core2/1ED8C80.c`): the set-up and freeing of the
+//! actor system, the update of each frame, deletion and removal, and the
+//! kinds' one-time hooks.
+//!
+//! **The update** ([`update`]) walks the actors backwards with the
+//! original's cursor. For each actor not marked for deletion it runs the
+//! kind's first update once ([`run_first_update`]), asks whether the actor
+//! is active ([`is_active`]: activated, and within its radius of the
+//! reference point, the camera in a cutscene and the main player
+//! otherwise), runs the kind's update (or its alternative update), and then
+//! the actor's components in the original's order: animation, mesh effect,
+//! fade, respawn record, floor tint, bounce, the marker and the environment
+//! zone, the shadow. Hooks may mark actors for deletion and spawn actors:
+//! the loop looks the actor up again after every call that can change the
+//! world (decision A2 of stage F), and spawned actors lie behind the
+//! cursor.
+//!
+//! **Deletion is deferred:** [`Framework::mark_for_deletion`] sets the
+//! actor's flag (and its linked actor's) and counts it; [`remove_marked`]
+//! later runs each marked actor's on-remove hook, releases its components,
+//! takes it out of the array and frees its marker.
+//!
+//! The pools of the components belong to other units; the calls into them
+//! are the up-calls of the service traits and, for the framework's own
+//! units of wave 4a, of [`PendingFramework`].
+//!
+//! - **\[E\]** The overlay residency (R-3.6): `func_801002C0` asks for the
+//!   main player's position and unloads the code of the kinds of active
+//!   actors that have no radius or lie outside it (`func_80100230`,
+//!   `func_80081D34`, `func_800819B4`), and `func_8010038C` asks the
+//!   residency of the kind of an actor with the residency bit (+0x78 bit 5)
+//!   on its activation and drops the answer. With static linking there is nothing to load or unload;
+//!   [`settle_actors`] keeps the rest of `func_801002C0`.
+//! - **\[E\]** Defragmentation (D-20): `func_800FFE08` and its round-robin
+//!   cursor (`D_80124394`) are not ported, nor the empty `func_80106A20`
+//!   that the set-up calls (`bt_render::model::actor_lighting` drops it).
+//! - **\[E\]** [`free`] does not clear each actor's marker pointer before it
+//!   frees the array, as the original does: the actors go with the array.
+//! - **\[A\]** An actor that the update copies the rotation into its marker
+//!   for (behaviour bit 5) has a marker; an actor marked for deletion
+//!   whose link names a marker names one whose actor lies inside the array.
+//!   The original writes through the pointers without a test; the port
+//!   panics.
+//! - **Finding (G):** the original holds the actor's pointer across the
+//!   kind's hooks; a hook that spawns an actor into a full array makes the
+//!   vector move, and the loop goes on in the freed block. The port looks
+//!   the actor up again (decision A2 of stage F).
+
+use super::array::{ActorCursor, ActorIndex, Actors};
+use super::kind::{KindFlag, actor_info};
+use super::markers::MarkerId;
+use super::messages::{Message, broadcast, send_message};
+use super::world::{
+    ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
+    PendingFramework, SceneWorld,
+};
+use bt_core::math::geometry::is_point_in_sphere;
+use bt_core::math::vec3::Vec3;
+use bt_render::model::actor_lighting::ActorLightingEnvironment;
+
+/// The actor id of the kind whose deletion leaves its linked actor alone.
+pub const KEEPS_LINKED_ACTOR: u32 = 0x243;
+
+/// Sets up the actor system: the array, the count of deletions and the
+/// pools of the components, in the original's order.
+///
+/// The original is an `int` function without a `return`; its callers do
+/// not read the value.
+#[doc(alias = "func_800FF390")]
+pub fn init<W>(world: &mut W)
+where
+    W: ActorWorld + PendingFramework + PathWorld + MeshFxWorld,
+{
+    let framework = world.framework_mut();
+    framework.pending_deletes = 0;
+    framework.actors.init();
+    world.init_animations();
+    world.init_floors();
+    world.init_path_followers();
+    world.init_mesh_fx();
+    world.init_respawns();
+    world.init_respawn_delay();
+}
+
+/// Runs the kind's on-remove hook of an actor, once: an actor whose hook
+/// has run is left alone, and the flag is set whether or not the kind has
+/// the hook.
+#[doc(alias = "func_800FF3EC")]
+pub fn run_remove_hook<W: ActorWorld>(world: &mut W, actor: ActorIndex) {
+    if world.actors().get(actor).lifecycle.remove_hook_run() {
+        return;
+    }
+    if let Some(hook) = actor_info(world, actor).on_remove {
+        hook(world, actor);
+    }
+    let lifecycle = &mut world.actors_mut().get_mut(actor).lifecycle;
+    lifecycle.set_remove_hook_run(true);
+}
+
+/// Tells every actor that all are about to be removed
+/// ([`Message::REMOVING_ALL`]), then runs every actor's on-remove hook.
+#[doc(alias = "func_800FF44C")]
+pub fn run_remove_hooks<W: ActorWorld>(world: &mut W) {
+    broadcast(world, Message::REMOVING_ALL, 0);
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(index) = next {
+        run_remove_hook(world, index);
+        next = world.actors().previous(&mut cursor);
+    }
+}
+
+/// Releases an actor's components: its resources, its path follower, its
+/// marker's kind, its animation, loop sound, floor and respawn records and
+/// its extra data blocks.
+///
+/// # Panics
+///
+/// If the actor has no marker (the original writes through the pointer).
+#[doc(alias = "func_800FF4A4")]
+pub fn release_components<W>(world: &mut W, actor: ActorIndex)
+where
+    W: ActorWorld + PendingFramework + PathWorld,
+{
+    let marker = world.actors().get(actor).marker;
+    world.release_resources(actor);
+    world.release_floor_record(actor);
+    if world.actors().get(actor).activity.path_follower().is_some() {
+        let focus = world.path_focus(actor);
+        world.release_path_focus(focus);
+        world.release_path_follower(actor);
+    }
+    let marker = marker.expect("an actor that releases its components has a marker");
+    world.markers_mut().get_mut(marker).packed.set_kind(0);
+    world.release_animation(actor);
+    world.stop_loop_sound(actor);
+    world.release_floor(actor);
+    world.release_respawn(actor);
+    let data = world.actors_mut().get_mut(actor);
+    for slot in 0..data.local_data.len() {
+        data.resize_local_data(slot, 0);
+    }
+}
+
+/// Removes every actor and frees the actor system: each actor's
+/// on-remove hook, its components and its marker, then the array and the
+/// pools.
+#[doc(alias = "func_800FF564")]
+pub fn free<W>(world: &mut W)
+where
+    W: ActorWorld
+        + PendingFramework
+        + PathWorld
+        + MeshFxWorld
+        + EngineWorld
+        + ActorLightingEnvironment,
+{
+    broadcast(world, Message::REMOVING_ALL, 0);
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(index) = next {
+        run_remove_hook(world, index);
+        release_components(world, index);
+        if let Some(marker) = world.actors().get(index).marker {
+            world.free_marker(marker);
+        }
+        next = world.actors().previous(&mut cursor);
+    }
+    let framework = world.framework_mut();
+    framework.pending_deletes = 0;
+    framework.honey_drops = 0;
+    world.free_animations();
+    world.free_floors();
+    world.free_path_followers();
+    world.free_mesh_fx();
+    world.actors_mut().free();
+    let mut lighting = *world.actor_lighting();
+    lighting.release(world);
+    *world.actor_lighting_mut() = lighting;
+    world.free_respawns();
+    world.free_shared_animations();
+}
+
+/// The update of each frame (see the module's documentation).
+#[doc(alias = "func_800FF62C")]
+pub fn update<W>(world: &mut W)
+where
+    W: ActorWorld + PendingFramework + SceneWorld + CutsceneWorld + CameraWorld + MeshFxWorld,
+{
+    let zones = world.map_has_zones();
+    world.refresh_player_sense();
+    let reference = if world.in_cutscene() {
+        world.camera_position()
+    } else {
+        world.player_sense_position()
+    };
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(index) = next {
+        let actor = world.actors().get(index);
+        if !actor.lifecycle.pending_delete() {
+            let marker = actor.marker;
+            update_actor(world, index, marker, &reference, zones);
+        }
+        next = world.actors().previous(&mut cursor);
+    }
+    world.update_shared_animations();
+}
+
+/// One actor's step of [`update`]. `marker` is the actor's marker as it
+/// was before the step.
+fn update_actor<W>(
+    world: &mut W,
+    index: ActorIndex,
+    marker: Option<MarkerId>,
+    reference: &Vec3,
+    zones: bool,
+) where
+    W: ActorWorld + PendingFramework + MeshFxWorld,
+{
+    if world.actors().get(index).behaviour.alternative_update() {
+        if is_active(world, index, reference) {
+            let hook = actor_info(world, index)
+                .alternative_update
+                .expect("a kind whose actors use the alternative update has the hook");
+            hook(world, index);
+        }
+    } else {
+        run_first_update(world, index);
+        if is_active(world, index, reference)
+            && let Some(hook) = actor_info(world, index).update
+        {
+            hook(world, index);
+        }
+    }
+    let actor = world.actors().get(index);
+    if actor.animation.is_some() && actor.behaviour.animates() {
+        world.update_animation(index);
+    }
+    if world.actors().get(index).mesh_fx.is_some() {
+        world.update_mesh_fx(index);
+    }
+    if world.actors().get(index).presentation.fading() {
+        world.update_fade(index);
+    }
+    if world
+        .actors()
+        .get(index)
+        .components
+        .respawn_record()
+        .is_some()
+    {
+        world.update_respawn(index);
+    }
+    if world.actors().get(index).floor.is_some() {
+        world.update_floor_tint(index);
+    }
+    let actor = world.actors().get(index);
+    let (bounces, rotation) = (actor.presentation.bounces(), actor.rotation);
+    if bounces || !actor.behaviour.marker_fixed() {
+        if bounces {
+            world.update_bounce(index);
+        }
+        world.sync_marker(index);
+        if zones {
+            world.refresh_environment_zone(index);
+        }
+    } else {
+        let marker = marker.expect("an actor with a fixed marker has a marker");
+        world
+            .markers_mut()
+            .get_mut(marker)
+            .packed
+            .set_rotation(&rotation);
+    }
+    world.update_shadow(index);
+}
+
+/// Takes one actor marked for deletion out of the game: its on-remove
+/// hook, its components, its place in the array (the index its marker
+/// holds) and its marker.
+///
+/// # Panics
+///
+/// If the actor has no marker (the original reads through the pointer).
+#[doc(alias = "func_800FFA3C")]
+pub fn remove_actor<W>(world: &mut W, actor: ActorIndex)
+where
+    W: ActorWorld + PendingFramework + PathWorld,
+{
+    let marker = world
+        .actors()
+        .get(actor)
+        .marker
+        .expect("an actor that is removed has a marker");
+    run_remove_hook(world, actor);
+    release_components(world, actor);
+    let Framework {
+        actors, markers, ..
+    } = world.framework_mut();
+    let index = markers.get(marker).actor_index();
+    actors.remove(markers, index);
+    world.free_marker(marker);
+}
+
+impl Framework {
+    /// Marks an actor for deletion, and its linked actor with it (unless
+    /// the actor is of kind [`KEEPS_LINKED_ACTOR`]): both lose the link.
+    /// Each marked actor is counted; [`remove_marked`] removes them.
+    ///
+    /// # Panics
+    ///
+    /// If the link's marker holds an index outside the array (see the
+    /// module's assumptions).
+    #[doc(alias = "func_800FFAB0")]
+    pub fn mark_for_deletion(&mut self, actor: ActorIndex) {
+        self.actors
+            .get_mut(actor)
+            .lifecycle
+            .set_pending_delete(true);
+        self.pending_deletes += 1;
+        let this = self.actors.get(actor);
+        if let Some(link) = this.link
+            && this.ids.actor_id() != KEEPS_LINKED_ACTOR
+        {
+            let linked = self.actors.of_marker(&self.markers, link);
+            self.actors
+                .get_mut(linked)
+                .lifecycle
+                .set_pending_delete(true);
+            self.actors.get_mut(actor).link = None;
+            self.actors.get_mut(linked).link = None;
+            self.pending_deletes += 1;
+        }
+        let this = self.actors.get_mut(actor);
+        this.presentation.clear_deletion_bit();
+        this.behaviour.clear_deletion_bit();
+    }
+
+    /// Marks the actor of a marker for deletion.
+    #[doc(alias = "func_800FFA88")]
+    pub fn mark_marker_for_deletion(&mut self, marker: MarkerId) {
+        let actor = self.actors.of_marker(&self.markers, marker);
+        self.mark_for_deletion(actor);
+    }
+}
+
+/// Removes every actor marked for deletion ([`remove_actor`]), backwards
+/// through the array, and resets the count; nothing happens while the
+/// count is not positive.
+#[doc(alias = "func_800FFB74")]
+pub fn remove_marked<W>(world: &mut W)
+where
+    W: ActorWorld + PendingFramework + PathWorld,
+{
+    if world.framework().pending_deletes <= 0 {
+        return;
+    }
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(index) = next {
+        if world.actors().get(index).lifecycle.pending_delete() {
+            remove_actor(world, index);
+        }
+        next = world.actors().previous(&mut cursor);
+    }
+    world.framework_mut().pending_deletes = 0;
+}
+
+/// The end of a frame: clears every actor's frame flag and resets the
+/// shared animations. The original has this function twice.
+#[doc(alias = "func_800FFBEC")]
+#[doc(alias = "func_800FFC14")]
+pub fn finish_frame<W: ActorWorld + PendingFramework>(world: &mut W) {
+    world.actors_mut().clear_frame_flags();
+    world.reset_shared_animations();
+}
+
+impl Actors {
+    /// Clears every actor's frame flag.
+    #[doc(alias = "func_800FFC3C")]
+    pub fn clear_frame_flags(&mut self) {
+        let mut cursor = ActorCursor::default();
+        let mut next = self.last(&mut cursor);
+        while let Some(index) = next {
+            self.get_mut(index).activity.clear_frame_flag();
+            next = self.previous(&mut cursor);
+        }
+    }
+
+    /// Flips the alternating bit of every actor that alternates and has the
+    /// frame flag.
+    #[doc(alias = "func_800FFC90")]
+    pub fn alternate(&mut self) {
+        let mut cursor = ActorCursor::default();
+        let mut next = self.last(&mut cursor);
+        while let Some(index) = next {
+            let actor = self.get_mut(index);
+            if actor.activity.frame_flag() && actor.territory.alternates() {
+                actor.territory.toggle_alternation();
+            }
+            next = self.previous(&mut cursor);
+        }
+    }
+}
+
+/// Releases the resources of actors whose model the asset cache no longer
+/// holds, going on round-robin from where the last call stopped: ten
+/// actors at most with `ten_at_most`, otherwise as many as there are.
+#[doc(alias = "func_800FFD10")]
+pub fn release_stale_resources<W>(world: &mut W, ten_at_most: bool)
+where
+    W: ActorWorld + PendingFramework,
+{
+    let mut remaining = if ten_at_most {
+        10
+    } else {
+        world.actors().count() as i32
+    };
+    let mut cursor = world.framework().release_cursor;
+    let mut next = world.actors().round_robin(&mut cursor);
+    world.framework_mut().release_cursor = cursor;
+    while let Some(index) = next
+        && remaining > 0
+    {
+        if world.actors().get(index).territory.resources_acquired() && !world.model_cached(index) {
+            world.release_resources(index);
+        }
+        let mut cursor = world.framework().release_cursor;
+        next = world.actors().round_robin_back(&mut cursor);
+        world.framework_mut().release_cursor = cursor;
+        remaining -= 1;
+    }
+}
+
+/// Releases the resources of every actor.
+#[doc(alias = "func_800FFDBC")]
+pub fn release_all_resources<W: ActorWorld + PendingFramework>(world: &mut W) {
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(index) = next {
+        world.release_resources(index);
+        next = world.actors().previous(&mut cursor);
+    }
+}
+
+/// Runs the kind's first update of an actor, once. An actor whose
+/// resources are acquired first releases them if its kind asks for that
+/// ([`KindFlag::RELEASE_BEFORE_FIRST_UPDATE`]); an actor the hook marks for
+/// deletion is left activated and inactive. Without the hook only the flag
+/// is set.
+#[doc(alias = "func_80100120")]
+pub fn run_first_update<W: ActorWorld + PendingFramework>(world: &mut W, actor: ActorIndex) {
+    if world.actors().get(actor).behaviour.first_update_done() {
+        return;
+    }
+    if let Some(hook) = actor_info(world, actor).first_update {
+        if world.actors().get(actor).territory.resources_acquired()
+            && world.kind_has(actor, KindFlag::RELEASE_BEFORE_FIRST_UPDATE)
+        {
+            world.release_resources(actor);
+        }
+        hook(world, actor);
+        let this = world.actors_mut().get_mut(actor);
+        if this.lifecycle.pending_delete() {
+            this.activity.set_activated(true);
+            this.activity.set_active(false);
+        }
+    }
+    let behaviour = &mut world.actors_mut().get_mut(actor).behaviour;
+    behaviour.set_first_update_done(true);
+}
+
+/// Runs the first update of every actor that has not had it, after
+/// refreshing what the actors know of the players, and removes the actors
+/// marked for deletion.
+#[doc(alias = "func_801001D8")]
+pub fn run_first_updates<W>(world: &mut W)
+where
+    W: ActorWorld + PendingFramework + PathWorld,
+{
+    world.refresh_player_sense();
+    let mut cursor = ActorCursor::default();
+    let mut next = world.actors().last(&mut cursor);
+    while let Some(index) = next {
+        run_first_update(world, index);
+        next = world.actors().previous(&mut cursor);
+    }
+    remove_marked(world);
+}
+
+/// Settles the actors between frames: their first updates, the actors
+/// that appear on their own, and the removal of the actors marked for
+/// deletion. The overlay residency of the original's rest is not ported
+/// (see the module's documentation).
+#[doc(alias = "func_801002C0")]
+pub fn settle_actors<W>(world: &mut W)
+where
+    W: ActorWorld + PendingFramework + PathWorld,
+{
+    run_first_updates(world);
+    world.auto_spawn();
+    remove_marked(world);
+}
+
+/// Whether an actor is active this frame: activated, active, and within its
+/// radius of `reference` (any radius 0, or the frame flag with bit 13,
+/// counts as within). The first time it is asked for an actor, the actor
+/// is activated and gets [`Message::ACTIVATED`]; an actor that the message
+/// marks for deletion is not active.
+#[doc(alias = "func_8010038C")]
+pub fn is_active<W: ActorWorld>(world: &mut W, actor: ActorIndex, reference: &Vec3) -> bool {
+    if !world.actors().get(actor).activity.activated() {
+        world
+            .actors_mut()
+            .get_mut(actor)
+            .activity
+            .set_activated(true);
+        send_message(world, actor, Message::ACTIVATED, 0);
+        if world.actors().get(actor).lifecycle.pending_delete() {
+            return false;
+        }
+    }
+    let this = world.actors().get(actor);
+    let activity = this.activity;
+    if !activity.active() {
+        return false;
+    }
+    if activity.radius() == 0 {
+        return true;
+    }
+    if activity.active_while_flagged() && activity.frame_flag() {
+        return true;
+    }
+    is_point_in_sphere(&this.position, activity.radius() as f32, reference)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::actors::framework::array::Actor;
+    use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
+    use crate::actors::framework::kind::{ActorInfo, KindRef};
+
+    /// A world that logs every up-call. Kind 0's update marks its actor for
+    /// deletion, kind 1's spawns an actor.
+    #[derive(Default)]
+    struct TestWorld {
+        framework: Framework,
+        infos: [ActorInfo<TestWorld>; 2],
+        log: Vec<String>,
+    }
+
+    impl ActorWorld for TestWorld {
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, kind: KindRef) -> &ActorInfo<Self> {
+            &self.infos[usize::from(kind.0)]
+        }
+    }
+
+    macro_rules! logged {
+        ($($name:ident),*) => {
+            $(fn $name(&mut self) {
+                self.log.push(stringify!($name).to_string());
+            })*
+        };
+    }
+
+    macro_rules! logged_actor {
+        ($($name:ident),*) => {
+            $(fn $name(&mut self, actor: ActorIndex) {
+                self.log.push(format!("{} {}", stringify!($name), actor.0));
+            })*
+        };
+    }
+
+    impl SceneWorld for TestWorld {
+        fn map_has_zones(&mut self) -> bool {
+            true
+        }
+    }
+
+    impl CutsceneWorld for TestWorld {
+        fn in_cutscene(&mut self) -> bool {
+            false
+        }
+    }
+
+    impl CameraWorld for TestWorld {
+        fn camera_position(&mut self) -> Vec3 {
+            unreachable!("no cutscene")
+        }
+    }
+
+    impl MeshFxWorld for TestWorld {
+        logged!(init_mesh_fx, free_mesh_fx);
+        logged_actor!(update_mesh_fx);
+    }
+
+    impl PathWorld for TestWorld {
+        logged!(init_path_followers, free_path_followers);
+        logged_actor!(release_path_follower);
+        fn path_focus(&mut self, _: ActorIndex) -> u32 {
+            5
+        }
+        fn release_path_focus(&mut self, focus: u32) {
+            self.log.push(format!("release_path_focus {focus}"));
+        }
+    }
+
+    impl PendingFramework for TestWorld {
+        logged!(
+            init_animations,
+            free_animations,
+            init_floors,
+            free_floors,
+            init_respawns,
+            free_respawns,
+            init_respawn_delay,
+            free_shared_animations,
+            reset_shared_animations,
+            update_shared_animations,
+            refresh_player_sense
+        );
+        /// Marks the last actor for deletion, as a spawn that replaces it.
+        fn auto_spawn(&mut self) {
+            self.log.push("auto_spawn".to_string());
+            let last = self.framework.actors.count() - 1;
+            self.framework.mark_for_deletion(ActorIndex(last));
+        }
+        logged_actor!(
+            update_animation,
+            update_fade,
+            update_respawn,
+            update_floor_tint,
+            update_bounce,
+            sync_marker,
+            refresh_environment_zone,
+            update_shadow,
+            release_resources,
+            release_floor_record,
+            release_animation,
+            stop_loop_sound,
+            release_floor,
+            release_respawn
+        );
+        fn player_sense_position(&mut self) -> Vec3 {
+            Vec3::default()
+        }
+        fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
+            true
+        }
+        fn model_cached(&mut self, _: ActorIndex) -> bool {
+            false
+        }
+        fn free_marker(&mut self, marker: MarkerId) {
+            self.log.push(format!("free_marker {}", marker.0));
+        }
+    }
+
+    fn deletes_itself(world: &mut TestWorld, actor: ActorIndex) {
+        world.log.push(format!("update {}", actor.0));
+        world.framework.mark_for_deletion(actor);
+    }
+
+    fn spawns(world: &mut TestWorld, actor: ActorIndex) {
+        world.log.push(format!("update {}", actor.0));
+        world.framework.actors.push();
+    }
+
+    fn removed(world: &mut TestWorld, actor: ActorIndex) {
+        world.log.push(format!("on_remove {}", actor.0));
+    }
+
+    /// Active, activated actors of the kinds `kinds`, each with its marker
+    /// (marker `i` for actor `i`), the first update done.
+    fn world(kinds: &[u16]) -> TestWorld {
+        let mut world = TestWorld::default();
+        world.infos[0].update = Some(deletes_itself);
+        world.infos[1].update = Some(spawns);
+        for info in &mut world.infos {
+            info.on_remove = Some(removed);
+        }
+        let actors = kinds
+            .iter()
+            .enumerate()
+            .map(|(i, &kind)| Actor {
+                marker: Some(MarkerId(i as u8)),
+                kind: Some(KindRef(kind)),
+                behaviour: BehaviourFlags(1 << 21),
+                activity: ActivityFlags(1 << 15 | 1 << 14),
+                ..Actor::default()
+            })
+            .collect();
+        world.framework.actors = Actors::from_actors(actors);
+        for i in 0..kinds.len() {
+            world
+                .framework
+                .markers
+                .get_mut(MarkerId(i as u8))
+                .set_actor_index(ActorIndex(i));
+        }
+        world
+    }
+
+    fn updates(world: &TestWorld) -> Vec<&str> {
+        world
+            .log
+            .iter()
+            .map(String::as_str)
+            .filter(|l| l.starts_with("update "))
+            .collect()
+    }
+
+    fn logged(world: &TestWorld, line: &str) -> bool {
+        world.log.iter().any(|l| l == line)
+    }
+
+    #[test]
+    fn the_update_goes_backwards_and_skips_the_actors_it_spawns() {
+        let mut world = world(&[1, 0, 1]);
+        update(&mut world);
+        assert_eq!(updates(&world), ["update 2", "update 1", "update 0"]);
+        assert_eq!(world.framework.actors.count(), 5);
+        assert_eq!(world.framework.pending_deletes, 1);
+        assert_eq!(world.log.last().unwrap(), "update_shared_animations");
+    }
+
+    #[test]
+    fn an_actor_marked_for_deletion_is_skipped_and_removed_later() {
+        let mut world = world(&[0, 0, 0, 0]);
+        world.framework.mark_for_deletion(ActorIndex(1));
+        update(&mut world);
+        // Actor 1 is marked: the others update and mark themselves.
+        assert_eq!(updates(&world), ["update 3", "update 2", "update 0"]);
+        remove_marked(&mut world);
+        assert_eq!(world.framework.pending_deletes, 0);
+        assert_eq!(world.framework.actors.count(), 0);
+        for i in 0..4 {
+            assert!(logged(&world, &format!("on_remove {i}")));
+            assert!(logged(&world, &format!("free_marker {i}")));
+        }
+    }
+
+    #[test]
+    fn settling_removes_what_the_first_updates_and_the_spawns_mark() {
+        let mut world = world(&[0, 0, 0]);
+        world.infos[0].first_update = Some(deletes_itself);
+        let first = &mut world.framework.actors.get_mut(ActorIndex(0)).behaviour;
+        first.set_first_update_done(false);
+        settle_actors(&mut world);
+        // Actor 0's first update marks it; once it is removed, actor 1 is
+        // the last, which the spawns mark.
+        assert_eq!(world.framework.actors.count(), 1);
+        assert_eq!(world.framework.pending_deletes, 0);
+        assert!(logged(&world, "free_marker 0") && logged(&world, "free_marker 1"));
+    }
+
+    #[test]
+    fn marking_for_deletion_takes_the_linked_actor_along() {
+        let mut world = world(&[0, 0, 0]);
+        world.framework.actors.get_mut(ActorIndex(0)).link = Some(MarkerId(2));
+        world.framework.mark_for_deletion(ActorIndex(0));
+        let pending = |i| {
+            world
+                .framework
+                .actors
+                .get(ActorIndex(i))
+                .lifecycle
+                .pending_delete()
+        };
+        assert!(pending(0) && pending(2) && !pending(1));
+        assert_eq!(world.framework.pending_deletes, 2);
+        assert_eq!(world.framework.actors.get(ActorIndex(0)).link, None);
+    }
+
+    #[test]
+    fn the_kind_that_keeps_its_linked_actor_keeps_it() {
+        let mut world = world(&[0, 0]);
+        let actor = world.framework.actors.get_mut(ActorIndex(0));
+        actor.link = Some(MarkerId(1));
+        actor.ids.0 = KEEPS_LINKED_ACTOR << 9;
+        world.framework.mark_for_deletion(ActorIndex(0));
+        let actors = &world.framework.actors;
+        assert!(!actors.get(ActorIndex(1)).lifecycle.pending_delete());
+        assert_eq!(actors.get(ActorIndex(0)).link, Some(MarkerId(1)));
+        assert_eq!(world.framework.pending_deletes, 1);
+    }
+
+    #[test]
+    fn the_remove_hook_runs_once() {
+        let mut world = world(&[0]);
+        run_remove_hook(&mut world, ActorIndex(0));
+        run_remove_hook(&mut world, ActorIndex(0));
+        assert_eq!(world.log, ["on_remove 0"]);
+        let lifecycle = world.framework.actors.get(ActorIndex(0)).lifecycle;
+        assert_eq!(lifecycle, LifecycleFlags(1 << 26));
+    }
+
+    #[test]
+    fn the_release_frees_the_path_follower_and_the_data_blocks() {
+        let mut world = world(&[0]);
+        let actor = world.framework.actors.get_mut(ActorIndex(0));
+        actor.activity.0 |= 7;
+        actor.resize_local_data(1, 5);
+        let marker = world.framework.markers.get_mut(MarkerId(0));
+        marker.packed.set_kind(0x3FF);
+        release_components(&mut world, ActorIndex(0));
+        assert!(logged(&world, "release_path_focus 5"));
+        let actor = world.framework.actors.get(ActorIndex(0));
+        assert!(actor.local_data(1).is_none());
+        assert_eq!(world.framework.markers.get(MarkerId(0)).packed.kind(), 0);
+    }
+
+    #[test]
+    fn the_extra_data_blocks_are_rounded_up_and_zeroed() {
+        let mut actor = Actor::default();
+        assert_eq!(actor.resize_local_data(0, 5).map(|b| b.len()), Some(8));
+        actor.local_data_mut(0).unwrap()[0] = 9;
+        assert_eq!(actor.local_data_or_new(0, 64).map(|b| b[0]), Some(9));
+        let mut grown = vec![0; 12];
+        grown[0] = 9;
+        assert_eq!(
+            actor.resize_local_data(0, 12).map(|b| b.to_vec()),
+            Some(grown)
+        );
+        assert_eq!(actor.resize_local_data(0, 0), None);
+        assert_eq!(actor.local_data_or_new(2, 0), None);
+    }
+
+    #[test]
+    fn an_actor_is_active_within_its_radius() {
+        let mut world = world(&[0]);
+        let reference = Vec3 {
+            x: 10.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        assert!(is_active(&mut world, ActorIndex(0), &reference));
+        let activity = &mut world.framework.actors.get_mut(ActorIndex(0)).activity;
+        activity.0 |= 9 << 16;
+        assert!(!is_active(&mut world, ActorIndex(0), &reference));
+        let activity = &mut world.framework.actors.get_mut(ActorIndex(0)).activity;
+        activity.0 |= 1 << 13 | 1 << 12;
+        assert!(is_active(&mut world, ActorIndex(0), &reference));
+    }
+
+    #[test]
+    #[should_panic(expected = "a fixed marker has a marker")]
+    fn an_actor_with_a_fixed_marker_needs_one() {
+        let mut world = world(&[0]);
+        let actor = world.framework.actors.get_mut(ActorIndex(0));
+        actor.marker = None;
+        actor.kind = Some(KindRef(1));
+        actor.behaviour.0 |= 1 << 5;
+        update(&mut world);
+    }
+}

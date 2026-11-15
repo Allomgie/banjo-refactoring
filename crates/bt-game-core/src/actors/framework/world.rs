@@ -1,37 +1,270 @@
-//! What the framework needs from the rest of the game (decision A3 of
-//! stage F, ARCHITECTURE D-27).
+//! The framework's state and what the framework needs from the rest of the
+//! game (decision A3 of stage F, ARCHITECTURE D-27; the form of the
+//! interface plan of wave 4a, §5.1).
+//!
+//! Everything the framework owns is a public field of [`Framework`]. A
+//! function that needs several parts at once destructures it:
+//! `let Framework { actors, markers, .. } = world.framework_mut();`.
 //!
 //! The framework's functions take `world: &mut W` with `W: ActorWorld`.
-//! The trait gives short borrows of the state the framework owns and the
-//! **up-calls**: calls into modules later in the order (the registry of
-//! kinds in `bt_game`, the cube grid of `world::spatial`), each documented
-//! with the original's name. No borrow from an accessor is held across
-//! another call through the world: a kind's hook gets the whole world.
+//! The trait gives the framework's state, in pairs of accessors (the noun
+//! takes `&self`, the `_mut` twin `&mut self`), and the registry of kinds,
+//! an **up-call**: a call into a module later in the order, documented with
+//! the original's name. Up-calls always take `&mut self`. The up-calls into
+//! other modules are the service traits (one per called module). No borrow
+//! from an accessor is held across another call through the world: a
+//! kind's hook gets the whole world.
 //!
-//! The concrete `World` of the game implements this trait once the modules
-//! behind the up-calls are ported; the oracle adapters implement it with
-//! stubs.
+//! The concrete `World` of the game implements these traits once the
+//! modules behind the up-calls are ported; the oracle adapters implement
+//! them with stubs.
 
-use super::array::Actors;
-use super::kind::{ActorInfo, KindRef};
-use super::markers::Markers;
+use super::array::{ActorCursor, ActorIndex, Actors};
+use super::kind::{ActorInfo, KindFlag, KindRef};
+use super::markers::{MarkerId, Markers};
 use super::messages::MessageReplies;
+use bt_core::math::vec3::Vec3;
+use bt_render::model::actor_lighting::ActorLighting;
 
-/// The rest of the game, as the actor framework sees it.
+/// The framework's state: the original's globals of the actor framework.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Framework {
+    /// The actor array (`D_80136EE0`).
+    pub actors: Actors,
+    /// The marker pool (`D_80132ED0`).
+    pub markers: Markers,
+    /// The reply registers of messages (`D_80135A70`, `D_80135A7C`,
+    /// `D_80135A80`).
+    pub replies: MessageReplies,
+    /// The number of actors marked for deletion since the last removal
+    /// (`D_80135A50`).
+    pub pending_deletes: i32,
+    /// Where the release of stale resources goes on in the next frame
+    /// (`D_80124390`, a round-robin cursor).
+    pub release_cursor: ActorCursor,
+    /// The number of live honey drops (`D_80127194`): a counter of the honey
+    /// kind (`ch/honey`, wave 5) that the framework resets when it frees all
+    /// actors (Q-F9 of the stage F record: where it lives).
+    pub honey_drops: i32,
+}
+
+/// The rest of the game, as the actor framework sees it: the framework's
+/// own state and the registry of kinds.
 pub trait ActorWorld: Sized {
-    /// The actor array.
-    fn actors(&mut self) -> &mut Actors;
+    /// The framework's state, to read.
+    fn framework(&self) -> &Framework;
 
-    /// The marker pool.
-    fn markers(&mut self) -> &mut Markers;
-
-    /// The actor array and the marker pool at once.
-    fn actors_and_markers(&mut self) -> (&mut Actors, &mut Markers);
-
-    /// The reply registers of messages.
-    fn replies(&mut self) -> &mut MessageReplies;
+    /// The framework's state, to change.
+    fn framework_mut(&mut self) -> &mut Framework;
 
     /// The descriptor of a kind, from the registry of `bt_game`. The
     /// original calls the kind's getter, whose address the actor holds.
     fn kind_info(&mut self, kind: KindRef) -> &ActorInfo<Self>;
+
+    /// The actor array, to read.
+    fn actors(&self) -> &Actors {
+        &self.framework().actors
+    }
+
+    /// The actor array, to change.
+    fn actors_mut(&mut self) -> &mut Actors {
+        &mut self.framework_mut().actors
+    }
+
+    /// The marker pool, to read.
+    fn markers(&self) -> &Markers {
+        &self.framework().markers
+    }
+
+    /// The marker pool, to change.
+    fn markers_mut(&mut self) -> &mut Markers {
+        &mut self.framework_mut().markers
+    }
+
+    /// The reply registers of messages, to read.
+    fn replies(&self) -> &MessageReplies {
+        &self.framework().replies
+    }
+
+    /// The reply registers of messages, to change.
+    fn replies_mut(&mut self) -> &mut MessageReplies {
+        &mut self.framework_mut().replies
+    }
+}
+
+/// State of the crates below the game core that the world owns (F3 of the
+/// interface plan of wave 4a); only what the framework uses so far.
+pub trait EngineWorld {
+    /// The lighting of the actors' models (`bt_render`).
+    fn actor_lighting(&self) -> &ActorLighting;
+
+    /// The lighting of the actors' models, to change.
+    fn actor_lighting_mut(&mut self) -> &mut ActorLighting;
+}
+
+/// Up-calls into `world::scene`.
+pub trait SceneWorld {
+    /// Whether the map has environment zones, which the update keeps up to
+    /// date for each actor. The original's `func_800BEC1C`.
+    fn map_has_zones(&mut self) -> bool;
+}
+
+/// Up-calls into `subsystems::cutscene`.
+pub trait CutsceneWorld {
+    /// Whether a cutscene runs (the progress flag of the cutscene storage).
+    /// The original's `func_800DB9B0`.
+    fn in_cutscene(&mut self) -> bool;
+}
+
+/// Up-calls into `subsystems::camera` and the view of `bt_render::camera`.
+pub trait CameraWorld {
+    /// Where the camera is. The original's `func_800E3980`.
+    fn camera_position(&mut self) -> Vec3;
+}
+
+/// Up-calls into `world::mesh_fx`.
+pub trait MeshFxWorld {
+    /// Makes the pool of mesh effects. The original's `func_80105C20`.
+    fn init_mesh_fx(&mut self);
+
+    /// Frees the pool of mesh effects. The original's `func_80105C48`.
+    fn free_mesh_fx(&mut self);
+
+    /// Runs the actor's mesh effect for a frame. The original's
+    /// `func_801061D8`.
+    fn update_mesh_fx(&mut self, actor: ActorIndex);
+}
+
+/// Up-calls into `subsystems::paths`.
+pub trait PathWorld {
+    /// Makes the pool of path followers. The original's `func_80105410`.
+    fn init_path_followers(&mut self);
+
+    /// Frees the pool of path followers. The original's `func_80105438`.
+    fn free_path_followers(&mut self);
+
+    /// The focus entry (1 to 7, 0 for none) of the actor's path follower:
+    /// the original's `func_80105494`, which hands out the follower, and
+    /// bits 8 to 6 of the follower's word at +0x24, which the caller reads.
+    fn path_focus(&mut self, actor: ActorIndex) -> u32;
+
+    /// Releases a focus entry of the path registry. The original's
+    /// `func_800D8808`.
+    fn release_path_focus(&mut self, focus: u32);
+
+    /// Releases the actor's path follower. The original's `func_80105634`.
+    fn release_path_follower(&mut self, actor: ActorIndex);
+}
+
+/// The framework's own functions that wave 4a ports after stage F (Q-F6 of
+/// the stage F record). Each method stands for one function of the
+/// framework's other units, named in its documentation; when that function
+/// is ported, the method goes, its call sites call the port, and the
+/// specifications of stage F run it under `allow` instead of the stub.
+pub trait PendingFramework {
+    /// Makes the pool of animation controllers. The original's
+    /// `func_80104170`.
+    fn init_animations(&mut self);
+
+    /// Frees the pool of animation controllers. The original's
+    /// `func_801041A0`.
+    fn free_animations(&mut self);
+
+    /// Makes the pool of floor records. The original's `func_80104350`.
+    fn init_floors(&mut self);
+
+    /// Frees the pool of floor records. The original's `func_80104378`.
+    fn free_floors(&mut self);
+
+    /// Makes the pool of respawn records. The original's `func_80106DF0`.
+    fn init_respawns(&mut self);
+
+    /// Frees the pool of respawn records. The original's `func_80106E18`.
+    fn free_respawns(&mut self);
+
+    /// Reads the map's respawn delay. The original's `func_80107BB0`.
+    fn init_respawn_delay(&mut self);
+
+    /// Frees the shared animations. The original's `func_8010DF98`.
+    fn free_shared_animations(&mut self);
+
+    /// Resets the shared animations at a frame's end. The original's
+    /// `func_8010DEFC`.
+    fn reset_shared_animations(&mut self);
+
+    /// Runs the shared animations for a frame. The original's
+    /// `func_8010DF3C`.
+    fn update_shared_animations(&mut self);
+
+    /// Refreshes what the actors know of the players. The original's
+    /// `func_8010D1E8`.
+    fn refresh_player_sense(&mut self);
+
+    /// The main player's position as the actors know it. The original's
+    /// `func_8010D254`.
+    fn player_sense_position(&mut self) -> Vec3;
+
+    /// Runs the actor's animation controller for a frame: the original's
+    /// `func_80104248` (the controller of the actor) and `func_8008ADE4`
+    /// (`bt_render`'s controller update) on it.
+    fn update_animation(&mut self, actor: ActorIndex);
+
+    /// Runs the actor's fade. The original's `_subaddiefade_entrypoint_7`.
+    fn update_fade(&mut self, actor: ActorIndex);
+
+    /// Runs the actor's respawn record. The original's `func_80106F70`.
+    fn update_respawn(&mut self, actor: ActorIndex);
+
+    /// Tints the actor by its floor. The original's `func_80104780`.
+    fn update_floor_tint(&mut self, actor: ActorIndex);
+
+    /// Runs the actor's bounce. The original's `_chbounce_entrypoint_8`.
+    fn update_bounce(&mut self, actor: ActorIndex);
+
+    /// Moves the actor's marker to the actor (position and rotation). The
+    /// original's `func_80103014`.
+    fn sync_marker(&mut self, actor: ActorIndex);
+
+    /// Refreshes the actor's environment zone. The original's
+    /// `_subaddiezone_entrypoint_0`.
+    fn refresh_environment_zone(&mut self, actor: ActorIndex);
+
+    /// Draws the actor's blob shadow. The original's `func_80103040`.
+    fn update_shadow(&mut self, actor: ActorIndex);
+
+    /// Whether the actor's kind has a flag. The original's `func_80102F74`.
+    fn kind_has(&mut self, actor: ActorIndex, flag: KindFlag) -> bool;
+
+    /// Releases the actor's resources. The original's `func_8010381C`.
+    fn release_resources(&mut self, actor: ActorIndex);
+
+    /// Whether the asset cache still holds the model of the actor's marker.
+    /// The original's `func_80103AC0`.
+    fn model_cached(&mut self, actor: ActorIndex) -> bool;
+
+    /// Releases the actor's floor record if it has one. The original's
+    /// `func_80103938`.
+    fn release_floor_record(&mut self, actor: ActorIndex);
+
+    /// Releases the actor's animation controller. The original's
+    /// `func_80104328`.
+    fn release_animation(&mut self, actor: ActorIndex);
+
+    /// Stops the actor's loop sound. The original's
+    /// `_subaddieaudioloop_entrypoint_2`.
+    fn stop_loop_sound(&mut self, actor: ActorIndex);
+
+    /// Releases the actor's floor record. The original's `func_80104504`.
+    fn release_floor(&mut self, actor: ActorIndex);
+
+    /// Releases the actor's respawn record. The original's `func_80106EE0`.
+    fn release_respawn(&mut self, actor: ActorIndex);
+
+    /// Spawns the actors of the map that appear on their own. The
+    /// original's `_suautobaddies_entrypoint_1`.
+    fn auto_spawn(&mut self);
+
+    /// Frees a marker: its cube entry and its slot. The original's
+    /// `func_800EBFF4` (stage F, C4).
+    fn free_marker(&mut self, marker: MarkerId);
 }

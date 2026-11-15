@@ -22,6 +22,19 @@ use super::world::ActorWorld;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct KindRef(pub u16);
 
+/// A flag of a kind's descriptor, as the original selects it: a mask of
+/// the descriptor's first flag word, or with bit 31 set of its second.
+/// Whether a kind has it is asked with `kind_has` (`func_80102F74`, wave
+/// 4a's group 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KindFlag(pub u32);
+
+impl KindFlag {
+    /// Bit 19 of the second word: an actor whose resources are acquired
+    /// releases them before the kind's first update.
+    pub const RELEASE_BEFORE_FIRST_UPDATE: KindFlag = KindFlag(0x8008_0000);
+}
+
 /// A hook of a kind that gets the actor.
 pub type ActorHook<W> = fn(&mut W, ActorIndex);
 

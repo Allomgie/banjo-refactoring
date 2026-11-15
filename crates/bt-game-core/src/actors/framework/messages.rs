@@ -30,6 +30,13 @@ use bt_core::math::vec3::{Vec3, copy, distance_squared};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Message(pub i32);
 
+impl Message {
+    /// Sent to every actor before the framework removes them all.
+    pub const REMOVING_ALL: Message = Message(0x93);
+    /// Sent to an actor when the update first asks whether it is active.
+    pub const ACTIVATED: Message = Message(0x95);
+}
+
 /// What the pointer register holds: what the replying kind chooses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReplyRef {
@@ -114,8 +121,7 @@ pub fn send_to_marker<W: ActorWorld>(
     message: Message,
     arg: i32,
 ) -> i32 {
-    let (actors, markers) = world.actors_and_markers();
-    let actor = actors.of_marker(markers, marker);
+    let actor = world.actors().of_marker(world.markers(), marker);
     send_message(world, actor, message, arg)
 }
 
@@ -183,33 +189,26 @@ pub fn send_within<W: ActorWorld>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::actors::framework::array::{Actor, Actors, BehaviourFlags};
+    use crate::actors::framework::array::{Actor, Actors};
+    use crate::actors::framework::flags::BehaviourFlags;
     use crate::actors::framework::kind::{ActorInfo, KindRef};
-    use crate::actors::framework::markers::Markers;
+    use crate::actors::framework::world::Framework;
 
     /// A world with one kind whose hook replies with the actor's index
     /// minus one and appends the actor it was sent to.
     #[derive(Default)]
     struct TestWorld {
-        actors: Actors,
-        markers: Markers,
-        replies: MessageReplies,
+        framework: Framework,
         info: ActorInfo<TestWorld>,
         seen: Vec<usize>,
     }
 
     impl ActorWorld for TestWorld {
-        fn actors(&mut self) -> &mut Actors {
-            &mut self.actors
+        fn framework(&self) -> &Framework {
+            &self.framework
         }
-        fn markers(&mut self) -> &mut Markers {
-            &mut self.markers
-        }
-        fn actors_and_markers(&mut self) -> (&mut Actors, &mut Markers) {
-            (&mut self.actors, &mut self.markers)
-        }
-        fn replies(&mut self) -> &mut MessageReplies {
-            &mut self.replies
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
         }
         fn kind_info(&mut self, _kind: KindRef) -> &ActorInfo<Self> {
             &self.info
@@ -224,7 +223,7 @@ mod tests {
     fn world(n: usize, accepting: &[usize]) -> TestWorld {
         let mut world = TestWorld::default();
         world.info.on_message = Some(reply);
-        world.actors = Actors::from_actors(
+        world.framework.actors = Actors::from_actors(
             (0..n)
                 .map(|i| Actor {
                     kind: Some(KindRef(0)),

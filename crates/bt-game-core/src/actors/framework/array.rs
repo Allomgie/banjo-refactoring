@@ -31,6 +31,11 @@
 //! to the current count, so it survives removals, and actors appended
 //! during a loop lie behind it.
 
+use super::components::{AnimationId, FloorRecordId, MeshFxId};
+use super::flags::{
+    ActivityFlags, ActorIds, BehaviourFlags, ComponentFlags, LifecycleFlags, PresentationFlags,
+    TerritoryFlags,
+};
 use super::kind::KindRef;
 use super::markers::{MarkerId, Markers};
 use bt_core::math::vec3::Vec3;
@@ -50,8 +55,9 @@ pub struct ActorCursor(pub i32);
 
 /// One actor, 0x9C bytes in the original.
 ///
-/// The fields the skeleton reads are named; the rest are placeholders that
-/// the units of wave 4a name (R-5.1).
+/// The fields the ported functions read or write are named (the table of
+/// the interface plan of wave 4a, §4.1); the rest are placeholders that the
+/// units of wave 4a name (R-5.1, lesson L1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Actor {
     /// The actor's marker (+0x00): its stable id. `None` in a new actor
@@ -61,22 +67,52 @@ pub struct Actor {
     pub position: Vec3,
     /// The actor's kind (+0x10); `None` in a new actor.
     pub kind: Option<KindRef>,
-    /// TODO(stage F, `core2/1ED8C80.c`): local state, scale, links and
-    /// rotation, bytes 0x14 to 0x63.
-    pub unknown_14: [u8; 0x50],
+    /// TODO(wave 4a, groups 2 and 1): a word of the constructor, the kind's
+    /// local block, a float, the scale and a marker, bytes 0x14 to 0x3F.
+    pub unknown_14: [u8; 0x2C],
+    /// The linked actor's marker (+0x40); marking either actor for deletion
+    /// marks both.
+    pub link: Option<MarkerId>,
+    /// The rotation in degrees (+0x44): pitch, yaw, roll.
+    pub rotation: Vec3,
+    /// TODO(wave 4a, groups 1 and 3): the target angles, health and model
+    /// data, bytes 0x50 to 0x63.
+    pub unknown_50: [u8; 0x14],
     /// The flag word at +0x64.
     pub lifecycle: LifecycleFlags,
-    /// TODO(stage F): bytes 0x68 to 0x6B.
+    /// TODO(wave 4a, group 1): two model metrics, bytes 0x68 to 0x6B.
     pub unknown_68: [u8; 4],
     /// The word at +0x6C that holds the actor id.
     pub ids: ActorIds,
-    /// TODO(stage F): bytes 0x70 to 0x73.
-    pub unknown_70: [u8; 4],
+    /// The word at +0x70: territory and resource options.
+    pub territory: TerritoryFlags,
     /// The flag word at +0x74.
     pub behaviour: BehaviourFlags,
-    /// TODO(stage F, `core2/1ED8C80.c`): flags, components and alpha,
-    /// bytes 0x78 to 0x9B.
-    pub unknown_78: [u8; 0x24],
+    /// The flag word at +0x78: fade and draw options.
+    pub presentation: PresentationFlags,
+    /// The word at +0x7C: radius, activity and the path follower.
+    pub activity: ActivityFlags,
+    /// TODO(wave 4a, group 1): the surface attachment, bytes 0x80 to 0x81.
+    pub unknown_80: [u8; 2],
+    /// The kind's three extra data blocks (+0x82, handles of the original's
+    /// movable heap blocks): owned buffers (decision A5 of stage F, D-20),
+    /// `None` where the original's handle is 0. Their length is the size
+    /// asked for, rounded up to a multiple of four.
+    pub local_data: [Option<Vec<u8>>; 3],
+    /// TODO(wave 4a, group 1): the model's height range, bytes 0x88 to 0x8B.
+    pub unknown_88: [u8; 4],
+    /// The actor's animation controller (+0x8C).
+    pub animation: Option<AnimationId>,
+    /// The actor's floor record (+0x8E).
+    pub floor: Option<FloorRecordId>,
+    /// The actor's mesh effect (+0x90).
+    pub mesh_fx: Option<MeshFxId>,
+    /// TODO(wave 4a, group 3): the collision scale, bytes 0x92 to 0x93.
+    pub unknown_92: [u8; 2],
+    /// The word at +0x94: the respawn record and constructor options.
+    pub components: ComponentFlags,
+    /// TODO(wave 4a, group 1): tint and alpha, bytes 0x98 to 0x9B.
+    pub unknown_98: [u8; 4],
 }
 
 impl Default for Actor {
@@ -86,50 +122,89 @@ impl Default for Actor {
             marker: None,
             position: Vec3::default(),
             kind: None,
-            unknown_14: [0; 0x50],
+            unknown_14: [0; 0x2C],
+            link: None,
+            rotation: Vec3::default(),
+            unknown_50: [0; 0x14],
             lifecycle: LifecycleFlags(0),
             unknown_68: [0; 4],
             ids: ActorIds(0),
-            unknown_70: [0; 4],
+            territory: TerritoryFlags(0),
             behaviour: BehaviourFlags(0),
-            unknown_78: [0; 0x24],
+            presentation: PresentationFlags(0),
+            activity: ActivityFlags(0),
+            unknown_80: [0; 2],
+            local_data: [None, None, None],
+            unknown_88: [0; 4],
+            animation: None,
+            floor: None,
+            mesh_fx: None,
+            unknown_92: [0; 2],
+            components: ComponentFlags(0),
+            unknown_98: [0; 4],
         }
     }
 }
 
-/// The flag word at +0x64. The bits the framework does not name stay in
-/// the word: they belong to the kinds and to modules not yet ported.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct LifecycleFlags(pub u32);
-
-impl LifecycleFlags {
-    /// Bit 17: the actor is marked for deletion; the loops skip it.
-    pub fn pending_delete(self) -> bool {
-        self.0 & 1 << 17 != 0
+impl Actor {
+    /// Resizes extra data block `slot` to `size` bytes, rounded up to a
+    /// multiple of four, and returns it; a missing block is made. New bytes
+    /// are zero. A size of 0 frees the block, and `None` is returned.
+    ///
+    /// **\[A\]** The original zeroes a grown block from the size of its heap
+    /// block, which may be larger than the size asked for before; the port
+    /// zeroes from the size asked for. Equal as long as no kind reads past
+    /// the size it asked for.
+    ///
+    /// # Panics
+    ///
+    /// If `slot` is 3 or more (the original writes past the three handles).
+    #[doc(alias = "func_800FFECC")]
+    #[doc(alias = "func_80100074")]
+    pub fn resize_local_data(&mut self, slot: usize, size: u32) -> Option<&mut [u8]> {
+        let block = &mut self.local_data[slot];
+        if size == 0 {
+            *block = None;
+            return None;
+        }
+        // The original's mask also clears the sign bit.
+        let rounded = (size.wrapping_add(3) & 0x7FFF_FFFC) as usize;
+        let data = block.get_or_insert_with(Vec::new);
+        data.resize(rounded, 0);
+        Some(data.as_mut_slice())
     }
-}
 
-/// The word at +0x6C. Bits 20 to 9 are the actor id (the kind's number in
-/// the game's tables); the others stay in the word.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ActorIds(pub u32);
-
-impl ActorIds {
-    /// The actor id, bits 20 to 9.
-    pub fn actor_id(self) -> u32 {
-        (self.0 << 11) >> 20
+    /// Extra data block `slot`, if it exists.
+    ///
+    /// # Panics
+    ///
+    /// As [`Actor::resize_local_data`].
+    #[doc(alias = "func_80100094")]
+    pub fn local_data(&self, slot: usize) -> Option<&[u8]> {
+        self.local_data[slot].as_deref()
     }
-}
 
-/// The flag word at +0x74. The bits the framework does not name stay in
-/// the word.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BehaviourFlags(pub u32);
+    /// Extra data block `slot`, to change it.
+    ///
+    /// # Panics
+    ///
+    /// As [`Actor::resize_local_data`].
+    pub fn local_data_mut(&mut self, slot: usize) -> Option<&mut [u8]> {
+        self.local_data[slot].as_deref_mut()
+    }
 
-impl BehaviourFlags {
-    /// Bit 28: the actor accepts messages.
-    pub fn accepts_messages(self) -> bool {
-        self.0 & 1 << 28 != 0
+    /// Extra data block `slot`, made with `size` bytes if it is missing;
+    /// `None` if it is missing and `size` is 0.
+    ///
+    /// # Panics
+    ///
+    /// As [`Actor::resize_local_data`].
+    #[doc(alias = "func_801000D8")]
+    pub fn local_data_or_new(&mut self, slot: usize, size: u32) -> Option<&mut [u8]> {
+        if self.local_data[slot].is_none() {
+            self.resize_local_data(slot, size);
+        }
+        self.local_data_mut(slot)
     }
 }
 

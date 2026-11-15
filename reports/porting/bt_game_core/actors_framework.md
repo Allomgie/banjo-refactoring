@@ -10,6 +10,7 @@ constraints are in the stage F decision record.
 |---|---|---|---|---|---|---|
 | `core2/1EDFED0.c` | `actors::framework::array` (`Actors`) | 13 | 12 | 4800 | 0 | 0 |
 | `core2/1EDA900.c` | `actors::framework::messages` | 12 | 11 | 4400 | 0 | 0 |
+| `core2/1ED8C80.c` | `actors::framework::manager` (and `kind`) | 28 | 23 | 9200 | 0 | 0 |
 
 ### core2/1EDFED0.c: the actor array
 
@@ -96,3 +97,76 @@ actor (see the specification).
 - **B-10** `func_801012D0`: a radius below about 10⁻¹⁹ has a subnormal
   square, which the console flushes (DEVIATIONS §5); the harness's B-10
   values are off for this entry.
+
+### core2/1ED8C80.c: the actor manager
+
+The set-up and free of the actor system, the update of each frame,
+deferred deletion, the end of the frame, the release of stale resources,
+the kinds' one-time hooks and the actors' extra data blocks. The update
+walks the actors with the reverse cursor and looks the actor up again
+after every call that can change the world (decision A2): a hook may mark
+actors for deletion or spawn actors, which lie behind the cursor. The
+calls into the components' pools are up-calls of service traits per called
+module (`SceneWorld`, `CutsceneWorld`, `CameraWorld`, `MeshFxWorld`,
+`PathWorld`, `EngineWorld`) and, for the framework's own units of wave 4a
+that are not ported yet, of `PendingFramework` (record Q-F6). The
+framework's globals are one struct, `Framework`. The flag words of the
+actor are newtypes over their words with named views of the bits the
+functions decide on (`flags`), the components' records are ids
+(`components`), the extra data blocks are owned buffers on the actor
+(Q-4a-9, record Q-F7).
+
+The oracle runs the kinds as I19 callbacks with the continuation `then`:
+in the update loop, kind a's update goes on in the real `func_800FFAB0`
+(it marks its actor, and the linked actor, for deletion) and kind b's in
+the real `func_80106668` (it spawns an actor); in the first updates of
+`func_801001D8` and `func_801002C0`, kind a's hook marks its actor. That is
+the call-order test of `func_800FF62C`: up to six actors of three kinds
+with random flag words, 400 cases, up to 61 calls in a case, the same
+calls in the same order with the same arguments. The adapter lays out what
+the original leaves in the vector's freed and vacated bytes (the actors
+of the freed array; the bytes the unordered erase leaves behind the end).
+The handle table of the extra data blocks is stubbed; the adapter logs its
+calls from the port's change of the block.
+
+- **\[E\]** The overlay residency (R-3.6): `func_801002C0` unloads the
+  code of the kinds of active actors without a radius or outside it
+  (`func_80100230`, `func_80081D34`, `func_800819B4`), `func_8010038C`
+  asks the residency on an activation. With static linking there is
+  nothing to unload; `func_80100230` is not ported. The oracle runs the
+  residency query for real (it finds no overlay), and the adapter logs the
+  two calls for the main player's position.
+- **\[E\]** Defragmentation (D-20): `func_800FFE08` and its cursor
+  (`D_80124394`) are not ported, nor the empty `func_800FFBE4` and
+  `func_80106A20`. Mapping targets: `none::replaced_by_std` and
+  `none::matching_artifact` (the coordinator splits the target).
+- **\[E\]** `func_800FF564` clears each actor's marker pointer before it
+  frees the array; the port drops the actors with the array. The oracle
+  sees the cleared pointers in the freed block, which the adapter lays out.
+- **\[E\]** The extra data blocks (+0x82) are handles of the movable heap
+  in the original (`core1/1E32FE0.c`) and owned buffers in the port: the
+  size is rounded up to four bytes as in the original, the new bytes are
+  zero. `Actor::local_data` returns the block, not a pointer.
+- **\[A\]** An actor whose marker the update gives its rotation (behaviour
+  bit 5 without bounce) has a marker, and an actor marked for deletion
+  whose link names a marker names one whose actor lies inside the array:
+  the original writes through the pointers without a test, the port
+  panics (a unit test covers the first).
+- **\[A\]** A kind whose actors use the alternative update (behaviour bit
+  4) has the hook: the original calls it without a test.
+- **\[A\]** `func_801002C0` removes the actors marked by the automatic
+  spawns (`_suautobaddies_entrypoint_1`); the oracle's stub marks none, a
+  unit test covers it.
+- **\[G\]** The original holds the actor's pointer across the kind's
+  hooks; a hook that spawns an actor into a full array moves the vector and
+  the loop goes on in the freed block. The port looks the actor up again
+  (decision A2). The oracle's array has room for every spawn of a case.
+- **\[D\]** `func_800FF390` is an `int` function without a `return`; its
+  callers ignore the value. `func_8010038C`'s view names the kind word
+  (+0x10) `marker`: the residency query gets the kind's getter
+  (DECOMP_NOTES).
+
+Not seen by the oracle, covered by unit tests: the panics above and the
+removal after the automatic spawns. The release cursor kept after the
+first step of `func_800FFD10` is equivalent to not keeping it (the
+mutation check's survivor 69, see the record).

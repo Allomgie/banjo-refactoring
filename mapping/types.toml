@@ -385,11 +385,11 @@ evidence = "func_800FFAB0 sets it and counts D_80135A50; func_800FFB74 deletes m
 offset = 0x70
 bit_offset = 10
 bit_width = 6
-name = "kind_state"
+name = "territory"
 c_name = "unk70_10"
 seen_as = ["src/core2/1EDB4D0.c:bits_80101BE0.local_0 (cast to +0x72)", "src/overlays/ch/wandglow.c:WandGlowStateBits.local_0 (cast to +0x72)"]
 c_type = "u32:6"
-rust_type = "u8"
+rust_type = "TerritoryFlags"
 meaning = "Small state number owned by the actor kind (the halfword at +0x72 >> 10); about 40 kinds use it, usually as their state machine's current state."
 confidence = "medium"
 evidence = "Shared exactly by about 40 overlay views (MoleS, KlungoS, WaspState, …), most of them name it as a state."
@@ -555,7 +555,7 @@ name = "local_data"
 c_name = "-"
 seen_as = ["src/core2/1ED8C80.c:ActorFFECC.local_0"]
 c_type = "s16[3]"
-rust_type = "[Option<LocalDataId>; 3]"
+rust_type = "[Option<Vec<u8>>; 3]"
 meaning = "Handles of up to three heap blocks of per-actor data, fetched by func_80100094 from about 20 ch overlays."
 confidence = "high"
 evidence = "func_80100094 / func_801000D8."
@@ -573,18 +573,18 @@ evidence = "func_800FF62C passes func_80104248(actor) to the animation update wh
 
 [[type.field]]
 offset = 0x8E
-name = "floor_tint"
+name = "floor"
 c_name = "-"
 seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_9"]
 c_type = "s16"
-rust_type = "Option<FloorTintId>"
+rust_type = "Option<FloorRecordId>"
 meaning = "Floor-tint component handle."
 confidence = "medium"
 evidence = "func_800FF62C calls func_80104780 when set."
 
 [[type.field]]
 offset = 0x90
-name = "mesh_instance"
+name = "mesh_fx"
 c_name = "-"
 seen_as = ["src/core2/1ED8C80.c:ActorFF62C.local_10"]
 c_type = "s16"
@@ -19609,3 +19609,83 @@ rust_type = "Option<u32>"
 meaning = "offset of the vertex normals (VertexNormals), 0 if absent (320 models)"
 confidence = "high"
 evidence = "core2/1E8BFE0.c func_800B27A0; copied by dbvtxnormal_entrypoint_2; compared against the original in the runner"
+
+# ---------------------------------------------------------------------------
+# Stage F, part 2 (C3, core2/1ED8C80.c): the actor framework's state.
+
+[[type]]
+name = "Framework"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = [
+  "src/core2/1EDFED0.c:D_80136EE0", "src/core2/1EC4CC0.c:D_80132ED0",
+  "src/core2/1EDA900.c:D_80135A70", "src/core2/1EDA900.c:D_80135A7C",
+  "src/core2/1EDA900.c:D_80135A80", "src/core2/1ED8C80.c:D_80135A50",
+  "src/core2/1ED8C80.c:D_80124390", "src/core2/1ED8C80.c:D_80127194",
+]
+source = "decomp"
+confidence = "high"
+summary = "The state the actor framework owns (ARCHITECTURE D-27, Q-4a-1): the actor array, the marker pool, the reply registers of the messages, the count of actors marked for deletion, the round-robin cursor of the resource release and the honey kind's counter that the framework's free resets. Separate globals in the original; one struct in the port, reached through ActorWorld::framework."
+fields_note = "Offsets are not meaningful (the globals are not adjacent); the fields are listed in the order of the globals."
+
+[[type.field]]
+offset = 0x0
+name = "actors"
+c_name = "D_80136EE0"
+c_type = "vector *"
+rust_type = "Actors"
+meaning = "the actor array (NULL before the set-up and after the free)"
+confidence = "high"
+evidence = "core2/1EDFED0.c, core2/1ED8C80.c; compared in the runner (array.toml, manager.toml)"
+
+[[type.field]]
+offset = 0x0
+name = "markers"
+c_name = "D_80132ED0"
+c_type = "u8[]"
+rust_type = "Markers"
+meaning = "the pool of 200 markers"
+confidence = "high"
+evidence = "core2/1EC4CC0.c"
+
+[[type.field]]
+offset = 0x0
+name = "replies"
+c_name = "D_80135A70"
+c_type = "f32[3], f32, pointer"
+rust_type = "MessageReplies"
+meaning = "the reply registers of the messages (vector, value, pointer)"
+confidence = "high"
+evidence = "core2/1EDA900.c; compared in the runner (messages.toml)"
+
+[[type.field]]
+offset = 0x0
+name = "pending_deletes"
+c_name = "D_80135A50"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the number of actors marked for deletion since the last removal"
+confidence = "high"
+evidence = "core2/1ED8C80.c func_800FFAB0, func_800FFB74; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x0
+name = "release_cursor"
+c_name = "D_80124390"
+c_type = "u8[4] (an int)"
+rust_type = "ActorCursor"
+meaning = "where the release of stale resources goes on in the next frame"
+confidence = "high"
+evidence = "core2/1ED8C80.c func_800FFD10; compared in the runner (manager.toml)"
+
+[[type.field]]
+offset = 0x0
+name = "honey_drops"
+c_name = "D_80127194"
+c_type = "int"
+rust_type = "i32"
+meaning = "the live honey drops, a counter of the honey kind that the framework's free resets (stage F record Q-F9: its owner); the first word of a larger block of game state that other overlays index"
+confidence = "medium"
+evidence = "core2/1ED8C80.c func_800FF564; the honey kind's entry in mapping/overlays.toml; co/sectionstor.c and ch/flysaucer.c read words further on"
