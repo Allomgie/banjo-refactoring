@@ -26,6 +26,8 @@
 //! | `func_80800000_gctransitionDll` | [`find_descriptor`] |
 //! | `func_8080004C_gctransitionDll` | [`find_map_transitions`] |
 //! | `func_808000D8_gctransitionDll` | [`Transition::start`] |
+//! | `gctransitionDll_entrypoint_0` | [`Transition::draw`] |
+//! | `func_80800098_gctransitionDll` | [`Transition::scale_for_pane`] |
 //! | `gctransitionDll_entrypoint_1` | [`Transition::start_entry_transition`] |
 //! | `gctransitionDll_entrypoint_2` | [`Transition::is_idle`] |
 //! | `gctransitionDll_entrypoint_3` | [`Transition::is_active`] |
@@ -80,15 +82,65 @@
 //!   `func_800E6A00` (`bt_assets::anim::AnimationSettings::default_mode_flag`),
 //!   which runs for real.
 //!
+//! # The draw
+//!
+//! [`Transition::draw`] shows one object into the frame's list (Wave 3 tail,
+//! 2026-11-15). The kinds that show a model place a camera of their own for
+//! it: the draw saves the current view, gives it a fixed place (the origin
+//! looking at the model from 300 units, or 350 if an animation controller
+//! drives the model) and the overlay's clip range, loads it as the
+//! projection, draws and restores the saved view. The fades and the flash
+//! draw a tinted rectangle over the active scissor instead.
+//!
+//! - **The environment of the draw.** What the draw calls is the camera of
+//!   the view (`bt_render::camera`), the model settings and the model draw
+//!   (`bt_render::model`), the animation controller (`bt_render::animation`),
+//!   the asset cache, the screen tint ([`super::tint`]) and the split screen.
+//!   They share the frame's matrix stack, pool, fog and list, which a single
+//!   `&mut` cannot hand to the draw and to them at once, so the draw takes
+//!   them as the methods of [`TransitionRenderer`], called where and in the
+//!   order the original calls them. The list is the draw's own argument and
+//!   is handed on to the methods that write to it. The original's draw
+//!   calls the model draw (`func_800DE448`) without a list: that function
+//!   asks `func_800A7180` for the frame's buffers, which are the buffers the
+//!   draw was given, so [`TransitionRenderer::draw_model`] gets the list and
+//!   an implementation draws into it. The oracle cannot show that the two
+//!   are the same buffers (its stub for `func_800A7180` hands out an object
+//!   of its own): the order of the model's commands among the draw's own is
+//!   an assumption \[A\] there.
+//! - **The overlay's data.** The camera's clip range and the two colours the
+//!   fades use are initialised data of the overlay (ROM content, R-1.10):
+//!   they are the argument [`TransitionDrawData`].
+//! - **The raw other-mode words.** The original writes two pairs of words
+//!   (`0xE3001201`/`0xE3001801`) that are `gDPSetTextureFilter` and
+//!   `gDPSetColorDither`: point sampling and no dither before an animated
+//!   model, bilinear sampling and the magic-square dither after it (the end
+//!   of the draw after a model that is not held writes the filter only).
+//! - **Divisions.** The progress is `time / duration`. A duration of 0 gives
+//!   an infinity or a NaN, which the conversions of the fades trap on (the
+//!   port panics there, `truncate_to_i32`); the zooms use it as a float. The
+//!   game's durations come from its tables and none is 0 \[A\].
+//! - **The phase test.** The zoom out's descriptor 0x11 draws nothing for
+//!   its first three phases and resets the model settings instead (the
+//!   model draw does that after a draw). The original compares the phase as
+//!   a signed word; the port too.
+//! - **Uninitialised locals.** The original sets `scale` in every path
+//!   that reads it; the rotation's roll starts at 0 (the zeroed vector) and
+//!   only the zooms change it.
+//!
 //! # Not ported here
 //!
-//! The draw (`gctransitionDll_entrypoint_0`) and the pane scale it uses
-//! (`func_80800098_gctransitionDll`): see the module doc of [`super`] for
-//! what is deferred and why.
+//! Nothing of the overlay is deferred.
 
 use std::num::NonZeroU32;
 
 use bt_assets::anim::AnimationSettings;
+use bt_core::math::float::truncate_to_i32;
+use bt_core::math::scalar::sine_ease_quarter;
+use bt_core::math::vec3::Vec3;
+
+use crate::gfx::display_list::{Command, DisplayList};
+use crate::gfx::modes::{ColorDither, TextureFilter};
 
 use super::transition_objects::TransitionHandle;
 
@@ -182,6 +234,41 @@ const CONTROLLER_PLAYBACK_TYPE: i32 = 1;
 const ZOOM_TURN: f32 = 90.0;
 /// The turn at which the rotation is wrapped.
 const FULL_TURN: f32 = 360.0;
+/// How far the draw's camera looks at the model from, without an animation
+/// controller.
+const CAMERA_DISTANCE: f32 = 300.0;
+/// The same with an animation controller, which poses a larger model.
+const CAMERA_DISTANCE_ANIMATED: f32 = 350.0;
+/// The scale at which the held kinds show their model.
+const HELD_MODEL_SCALE: f32 = 1.0;
+/// The smallest size a zoom shows its model at (added to the scaled size).
+const ZOOM_MIN_SCALE: f32 = 0.1;
+/// The share of the pane's aspect ratio that a zoom's size is scaled by
+/// (`func_80800098_gctransitionDll`).
+const PANE_SCALE_FACTOR: f32 = 0.75;
+/// The progress up to which the flash is fully opaque.
+const FLASH_HOLD: f32 = 0.5;
+/// The length of the progress over which the flash fades out after that.
+const FLASH_FADE_LENGTH: f32 = 0.5;
+/// What the progress is multiplied by to give the alpha of a fade.
+const ALPHA_RANGE: f32 = 255.0;
+/// What is added to the alpha of a fade before the conversion truncates it.
+const ALPHA_ROUNDING: f32 = 0.5;
+/// The descriptor of the zoom in that shows its model at the descriptor's
+/// size from the start, without turning it.
+const ZOOM_IN_FIXED_SIZE: u8 = 0x10;
+/// The descriptors of the zoom in that grow the model without turning it.
+const ZOOM_IN_FLAT: [u8; 2] = [0x16, 0x18];
+/// The descriptor of the zoom out that shows its model at the descriptor's
+/// size, without turning it.
+const ZOOM_OUT_FIXED_SIZE: u8 = 0x11;
+/// The descriptor of the zoom out that shrinks the model along an eased
+/// curve, without turning it.
+const ZOOM_OUT_EASED: u8 = 0xA;
+/// The descriptors of the zoom out that shrink the model without turning it.
+const ZOOM_OUT_FLAT: [u8; 2] = [0x17, 0x19];
+/// How many phases of the fixed-size zoom out draw nothing.
+const ZOOM_OUT_HIDDEN_PHASES: i32 = 3;
 
 /// A descriptor of a transition: 0x14 bytes of the overlay's data, which
 /// [`Transition::start`] copies into the object.
@@ -351,6 +438,108 @@ pub trait TransitionEnvironment {
     fn free_block(&mut self, block: TransitionHandle, last_contents: &Transition) {
         let _ = (block, last_contents);
     }
+}
+
+/// The data of the overlay that the draw reads: ROM content (R-1.10), so the
+/// draw takes it as an argument and the repository holds none of its
+/// values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransitionDrawData {
+    /// The near distance of the draw's camera (`D_808010E4_gctransitionDll`).
+    pub clip_near: f32,
+    /// The far distance of the draw's camera (`D_808010E8_gctransitionDll`).
+    pub clip_far: f32,
+    /// The colour of the fades from and to black (`D_808010D8_gctransitionDll`,
+    /// three channels).
+    pub fade_color: [i32; 3],
+    /// The colour of the flash and the fade to white
+    /// (`D_808010CC_gctransitionDll`, three channels).
+    pub flash_color: [i32; 3],
+}
+
+/// The split screen as the pane scale sees it.
+pub trait PaneAspect {
+    /// The aspect ratio of a pane: the original's `func_800A8AF0`
+    /// (`bt_render::gfx::split_screen::SplitScreen::aspect_ratio`).
+    fn pane_aspect_ratio(&mut self, pane: i32) -> f32;
+}
+
+/// What the draw asks of the rest of the renderer: the camera, the model
+/// settings and draw, the animation controller, the asset cache, the tint
+/// and the split screen ([`PaneAspect`]). The methods stand for functions of other modules;
+/// they name the originals and, where those are ported, the Rust item. The
+/// frame's matrix stack, matrix pool and fog are the implementation's: the
+/// draw only passes the list on to the methods that write into it.
+pub trait TransitionRenderer: PaneAspect {
+    /// A model of the asset cache, as `func_800D674C` returns it.
+    type Model: Copy;
+
+    /// Saves a copy of the current view: the original's `func_800E41CC`
+    /// (`bt_render::camera::current::ViewContext::save`).
+    fn save_camera(&mut self);
+
+    /// Copies the saved view back into the current view: the original's
+    /// `func_800E4208` (`ViewContext::restore`).
+    fn restore_camera(&mut self);
+
+    /// Sets the near and the far distance of the current view: the
+    /// original's `func_800E3C8C` (`View::set_clip_range`).
+    fn set_camera_clip_range(&mut self, near: f32, far: f32);
+
+    /// Sets the position of the current view: the original's `func_800E3BAC`
+    /// (`View::set_position_from`).
+    fn set_camera_position(&mut self, position: &Vec3);
+
+    /// Sets the rotation of the current view: the original's `func_800E3C30`
+    /// (`View::set_rotation_from`).
+    fn set_camera_rotation(&mut self, rotation: &Vec3);
+
+    /// Derives everything that depends on the current view's position and
+    /// rotation: the original's `func_800E3CE8` (`View::rebuild`).
+    fn rebuild_camera(&mut self);
+
+    /// Loads the current view as the projection into the list: the original's
+    /// `func_800E44FC` (`ViewContext::load_perspective`).
+    fn load_camera(&mut self, list: &mut DisplayList);
+
+    /// Evaluates the animation of a controller into its pose: the original's
+    /// `func_8008B304` (`AnimationController::evaluate`).
+    fn evaluate_controller(&mut self, controller: ControllerHandle);
+
+    /// The pose of a controller, as the word the model settings take for the
+    /// pose variant: the original's `func_8008B4D4`
+    /// (`AnimationController::current_pose`).
+    fn controller_pose(&mut self, controller: ControllerHandle) -> i32;
+
+    /// Sets the pose variant of the next model draw: the original's
+    /// `func_800DF41C` (`DrawSettings::set_bone_matrix_variant`).
+    fn set_bone_matrix_variant(&mut self, variant: i32);
+
+    /// Sets the render mode of the next model draw: the original's
+    /// `func_800DF830` (`DrawSettings::set_render_mode`).
+    fn set_render_mode(&mut self, mode: i32);
+
+    /// Resets the settings of the model draw, as a draw does after itself:
+    /// the original's `func_800DE318` (`DrawSettings::reset`).
+    fn reset_model_settings(&mut self);
+
+    /// Loads (or finds) the model of an asset: the original's `func_800D674C`.
+    fn load_model(&mut self, asset: i32) -> Self::Model;
+
+    /// Draws a model into the list: the original's `func_800DE448`
+    /// (`bt_render::model::draw::ModelDraw::draw`, with no extra transform).
+    fn draw_model(
+        &mut self,
+        list: &mut DisplayList,
+        position: &Vec3,
+        rotation: &Vec3,
+        scale: f32,
+        model: Self::Model,
+    );
+
+    /// Tints the active scissor: the original's `func_800B99CC`
+    /// ([`super::tint::tint_active_scissor`]).
+    fn tint(&mut self, list: &mut DisplayList, alpha: i32, color: [i32; 3]);
 }
 
 /// The object of a transition (0x34 bytes in the original).
@@ -675,10 +864,272 @@ impl Transition {
         }
         fate
     }
+
+    /// Scales the size of a zoom by the aspect ratio of the pane the
+    /// transition is drawn for (the object's id is the pane): the size times
+    /// three quarters of the ratio.
+    #[doc(alias = "func_80800098_gctransitionDll")]
+    pub fn scale_for_pane(&self, scale: f32, panes: &mut impl PaneAspect) -> f32 {
+        scale * (panes.pane_aspect_ratio(self.id) * PANE_SCALE_FACTOR)
+    }
+
+    /// Draws the transition into the list: counts the frame and, unless the
+    /// transition is idle, shows what its kind shows.
+    ///
+    /// The model kinds put the draw's own camera in place of the current
+    /// view for the model (see the module doc) and restore the view after
+    /// it; the fades and the flash tint the active scissor.
+    ///
+    /// # Panics
+    ///
+    /// Where the console stops: the conversion of a fade's alpha when the
+    /// progress is not finite or out of range, and as the methods of
+    /// `renderer` and [`sine_ease_quarter`].
+    #[doc(alias = "gctransitionDll_entrypoint_0")]
+    pub fn draw<R: TransitionRenderer>(
+        &mut self,
+        data: &TransitionDrawData,
+        list: &mut DisplayList,
+        renderer: &mut R,
+    ) {
+        self.frames = self.frames.wrapping_add(1);
+        if self.kind == Kind::IDLE {
+            return;
+        }
+
+        renderer.save_camera();
+        let distance = if self.controller.is_some() {
+            CAMERA_DISTANCE_ANIMATED
+        } else {
+            CAMERA_DISTANCE
+        };
+        let camera_position = Vec3::new(0.0, 0.0, distance);
+        let mut model_rotation = Vec3::ZERO;
+        renderer.set_camera_clip_range(data.clip_near, data.clip_far);
+        renderer.set_camera_position(&camera_position);
+        renderer.set_camera_rotation(&model_rotation);
+        renderer.rebuild_camera();
+        renderer.load_camera(list);
+        let model_position = Vec3::ZERO;
+
+        if let Some(controller) = self.controller {
+            list.push(Command::SetTextureFilter(TextureFilter::Point));
+            list.push(Command::SetColorDither(ColorDither::Disabled));
+            renderer.evaluate_controller(controller);
+            let pose = renderer.controller_pose(controller);
+            renderer.set_bone_matrix_variant(pose);
+        }
+        renderer.set_render_mode(0);
+
+        if matches!(self.kind, Kind::MODEL_HOLD | Kind::MODEL_HOLD_AFTER_ZOOM) {
+            let model = renderer.load_model(self.model_asset);
+            renderer.draw_model(
+                list,
+                &model_position,
+                &model_rotation,
+                HELD_MODEL_SCALE,
+                model,
+            );
+            if self.controller.is_some() {
+                list.push(Command::SetTextureFilter(TextureFilter::Bilerp));
+                list.push(Command::SetColorDither(ColorDither::MagicSquare));
+            }
+            renderer.restore_camera();
+            return;
+        }
+
+        let mut progress = self.time / self.descriptor.duration;
+        let id = self.descriptor.id;
+        let size = self.descriptor.scale;
+        match self.kind {
+            Kind::ZOOM_IN => {
+                let mut scale = match id {
+                    ZOOM_IN_FIXED_SIZE => size,
+                    id if ZOOM_IN_FLAT.contains(&id) => {
+                        model_rotation.z = 0.0;
+                        size * progress + ZOOM_MIN_SCALE
+                    }
+                    _ => {
+                        model_rotation.z = self.rotation - ZOOM_TURN * progress;
+                        size * progress + ZOOM_MIN_SCALE
+                    }
+                };
+                scale = self.scale_for_pane(scale, renderer);
+                let model = renderer.load_model(self.model_asset);
+                renderer.draw_model(list, &model_position, &model_rotation, scale, model);
+            }
+            Kind::ZOOM_OUT => {
+                let scale = match id {
+                    ZOOM_OUT_FIXED_SIZE => size,
+                    ZOOM_OUT_EASED => {
+                        model_rotation.z = 0.0;
+                        progress = sine_ease_quarter(progress);
+                        (1.0 - progress) * size + ZOOM_MIN_SCALE
+                    }
+                    id if ZOOM_OUT_FLAT.contains(&id) => {
+                        model_rotation.z = 0.0;
+                        (1.0 - progress) * size + ZOOM_MIN_SCALE
+                    }
+                    _ => {
+                        model_rotation.z = self.rotation - ZOOM_TURN * progress;
+                        (1.0 - progress) * size + ZOOM_MIN_SCALE
+                    }
+                };
+                // The original compares the phase as a signed word.
+                if (self.phase as i32) >= ZOOM_OUT_HIDDEN_PHASES || id != ZOOM_OUT_FIXED_SIZE {
+                    let scale = self.scale_for_pane(scale, renderer);
+                    let model = renderer.load_model(self.model_asset);
+                    renderer.draw_model(list, &model_position, &model_rotation, scale, model);
+                } else {
+                    renderer.reset_model_settings();
+                }
+            }
+            Kind::FADE_FROM_BLACK => {
+                let alpha = fade_alpha(1.0 - progress);
+                renderer.tint(list, alpha, data.fade_color);
+            }
+            Kind::FADE_TO_BLACK => {
+                let alpha = fade_alpha(progress);
+                renderer.tint(list, alpha, data.fade_color);
+            }
+            Kind::FLASH => {
+                progress = if progress <= FLASH_HOLD {
+                    1.0
+                } else {
+                    1.0 - (progress - FLASH_HOLD) / FLASH_FADE_LENGTH
+                };
+                renderer.tint(list, fade_alpha(progress), data.flash_color);
+            }
+            Kind::FADE_TO_WHITE => {
+                renderer.tint(list, fade_alpha(progress), data.flash_color);
+            }
+            _ => {}
+        }
+        if self.controller.is_some() {
+            list.push(Command::SetTextureFilter(TextureFilter::Bilerp));
+        }
+        renderer.restore_camera();
+    }
+}
+
+/// The alpha of a fade at a progress: the progress times 255, rounded half
+/// up (the original adds 0.5 and truncates).
+///
+/// # Panics
+///
+/// Where the console stops on the conversion.
+fn fade_alpha(progress: f32) -> i32 {
+    truncate_to_i32(progress * ALPHA_RANGE + ALPHA_ROUNDING)
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    use super::*;
+
+    /// A renderer that records the calls the draw makes, in order.
+    #[derive(Default)]
+    pub struct Drawn {
+        pub calls: Vec<String>,
+        pub aspect: f32,
+        pub pose: i32,
+    }
+
+    impl super::super::transition_objects::PaneStepper for Drawn {
+        fn step_to_next_pane(&mut self, list: &mut DisplayList, start: Option<usize>) -> bool {
+            self.calls.push(format!("step {start:?} at {}", list.len()));
+            true
+        }
+        fn bind_full_screen_pane(&mut self, list: &mut DisplayList) {
+            self.calls.push(format!("bind at {}", list.len()));
+        }
+    }
+
+    impl PaneAspect for Drawn {
+        fn pane_aspect_ratio(&mut self, pane: i32) -> f32 {
+            self.calls.push(format!("aspect {pane}"));
+            self.aspect
+        }
+    }
+
+    impl TransitionRenderer for Drawn {
+        type Model = i32;
+
+        fn save_camera(&mut self) {
+            self.calls.push("save".into());
+        }
+        fn restore_camera(&mut self) {
+            self.calls.push("restore".into());
+        }
+        fn set_camera_clip_range(&mut self, near: f32, far: f32) {
+            self.calls.push(format!("clip {near} {far}"));
+        }
+        fn set_camera_position(&mut self, position: &Vec3) {
+            self.calls.push(format!(
+                "position {} {} {}",
+                position.x, position.y, position.z
+            ));
+        }
+        fn set_camera_rotation(&mut self, rotation: &Vec3) {
+            self.calls.push(format!(
+                "rotation {} {} {}",
+                rotation.x, rotation.y, rotation.z
+            ));
+        }
+        fn rebuild_camera(&mut self) {
+            self.calls.push("rebuild".into());
+        }
+        fn load_camera(&mut self, list: &mut DisplayList) {
+            self.calls.push(format!("load camera at {}", list.len()));
+        }
+        fn evaluate_controller(&mut self, controller: ControllerHandle) {
+            self.calls.push(format!("evaluate {}", controller.word()));
+        }
+        fn controller_pose(&mut self, controller: ControllerHandle) -> i32 {
+            self.calls.push(format!("pose {}", controller.word()));
+            self.pose
+        }
+        fn set_bone_matrix_variant(&mut self, variant: i32) {
+            self.calls.push(format!("variant {variant}"));
+        }
+        fn set_render_mode(&mut self, mode: i32) {
+            self.calls.push(format!("mode {mode}"));
+        }
+        fn reset_model_settings(&mut self) {
+            self.calls.push("reset".into());
+        }
+        fn load_model(&mut self, asset: i32) -> i32 {
+            self.calls.push(format!("load {asset}"));
+            asset
+        }
+        fn draw_model(
+            &mut self,
+            list: &mut DisplayList,
+            position: &Vec3,
+            rotation: &Vec3,
+            scale: f32,
+            model: i32,
+        ) {
+            self.calls.push(format!(
+                "draw at {} ({} {} {}) ({} {} {}) {scale} {model}",
+                list.len(),
+                position.x,
+                position.y,
+                position.z,
+                rotation.x,
+                rotation.y,
+                rotation.z
+            ));
+        }
+        fn tint(&mut self, list: &mut DisplayList, alpha: i32, color: [i32; 3]) {
+            self.calls
+                .push(format!("tint at {} {alpha} {color:?}", list.len()));
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::testing::Drawn;
     use super::*;
 
     #[derive(Default)]
@@ -895,5 +1346,300 @@ mod tests {
         assert_eq!(object.update(&mut env), Fate::Keep);
         assert_eq!(object.time, 0.5);
         assert!(env.calls.contains(&"blank false".to_string()));
+    }
+
+    const DATA: TransitionDrawData = TransitionDrawData {
+        clip_near: 10.0,
+        clip_far: 900.0,
+        fade_color: [1, 2, 3],
+        flash_color: [4, 5, 6],
+    };
+
+    fn drawn(object: &mut Transition, renderer: &mut Drawn) -> DisplayList {
+        let mut list = DisplayList::new();
+        object.draw(&DATA, &mut list, renderer);
+        list
+    }
+
+    fn zoom(kind: Kind, id: u8) -> Transition {
+        let mut object = Transition {
+            id: 2,
+            kind,
+            model_asset: 7,
+            rotation: 100.0,
+            time: 0.5,
+            ..Transition::default()
+        };
+        object.descriptor = descriptor(id, kind, Kind::IDLE, 2.0);
+        object.descriptor.scale = 4.0;
+        object
+    }
+
+    #[test]
+    fn an_idle_transition_only_counts_the_frame() {
+        let mut renderer = Drawn::default();
+        let mut object = Transition {
+            kind: Kind::IDLE,
+            frames: 4,
+            ..Transition::default()
+        };
+        let list = drawn(&mut object, &mut renderer);
+        assert_eq!(object.frames, 5);
+        assert!(renderer.calls.is_empty());
+        assert!(list.commands().is_empty());
+    }
+
+    #[test]
+    fn the_frame_count_wraps() {
+        let mut renderer = Drawn::default();
+        let mut object = Transition {
+            kind: Kind::IDLE,
+            frames: i32::MAX,
+            ..Transition::default()
+        };
+        let _ = drawn(&mut object, &mut renderer);
+        assert_eq!(object.frames, i32::MIN);
+    }
+
+    #[test]
+    fn a_held_model_is_drawn_from_300_units_at_scale_1() {
+        let mut renderer = Drawn::default();
+        let mut object = zoom(Kind::MODEL_HOLD, 0);
+        let list = drawn(&mut object, &mut renderer);
+        assert_eq!(
+            renderer.calls,
+            [
+                "save",
+                "clip 10 900",
+                "position 0 0 300",
+                "rotation 0 0 0",
+                "rebuild",
+                "load camera at 0",
+                "mode 0",
+                "load 7",
+                "draw at 0 (0 0 0) (0 0 0) 1 7",
+                "restore",
+            ]
+        );
+        assert!(list.commands().is_empty());
+        assert_eq!(object.frames, 1);
+    }
+
+    #[test]
+    fn a_held_model_with_a_controller_is_posed_and_framed_by_the_filter_commands() {
+        let mut renderer = Drawn {
+            pose: 9,
+            ..Drawn::default()
+        };
+        let mut object = zoom(Kind::MODEL_HOLD_AFTER_ZOOM, 0);
+        object.controller = ControllerHandle::from_word(5);
+        let list = drawn(&mut object, &mut renderer);
+        assert_eq!(
+            renderer.calls,
+            [
+                "save",
+                "clip 10 900",
+                "position 0 0 350",
+                "rotation 0 0 0",
+                "rebuild",
+                "load camera at 0",
+                "evaluate 5",
+                "pose 5",
+                "variant 9",
+                "mode 0",
+                "load 7",
+                "draw at 2 (0 0 0) (0 0 0) 1 7",
+                "restore",
+            ]
+        );
+        assert_eq!(
+            list.commands(),
+            [
+                Command::SetTextureFilter(TextureFilter::Point),
+                Command::SetColorDither(ColorDither::Disabled),
+                Command::SetTextureFilter(TextureFilter::Bilerp),
+                Command::SetColorDither(ColorDither::MagicSquare),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_zoom_in_turns_and_scales_its_model_by_the_pane() {
+        let mut renderer = Drawn {
+            aspect: 2.0,
+            ..Drawn::default()
+        };
+        let mut object = zoom(Kind::ZOOM_IN, 3);
+        let list = drawn(&mut object, &mut renderer);
+        // Progress 0.25: the turn is 100 - 22.5, the size 4 * 0.25 + 0.1
+        // scaled by 2 * 0.75.
+        let scale = (4.0f32 * 0.25 + 0.1) * (2.0 * 0.75);
+        assert_eq!(
+            &renderer.calls[6..],
+            [
+                "mode 0".to_string(),
+                "aspect 2".to_string(),
+                "load 7".to_string(),
+                format!("draw at 0 (0 0 0) (0 0 77.5) {scale} 7"),
+                "restore".to_string(),
+            ]
+        );
+        assert!(list.commands().is_empty());
+    }
+
+    #[test]
+    fn the_flat_and_fixed_zoom_ins_do_not_turn() {
+        for (id, scale) in [
+            (0x10, 4.0f32),
+            (0x16, 4.0 * 0.25 + 0.1),
+            (0x18, 4.0 * 0.25 + 0.1),
+        ] {
+            let mut renderer = Drawn {
+                aspect: 1.0,
+                ..Drawn::default()
+            };
+            let mut object = zoom(Kind::ZOOM_IN, id);
+            let _ = drawn(&mut object, &mut renderer);
+            let scale = scale * (1.0 * 0.75);
+            assert!(
+                renderer
+                    .calls
+                    .contains(&format!("draw at 0 (0 0 0) (0 0 0) {scale} 7")),
+                "descriptor {id:#x}: {:?}",
+                renderer.calls
+            );
+        }
+    }
+
+    #[test]
+    fn a_zoom_out_shrinks_and_the_flat_ones_do_not_turn() {
+        let size = 4.0f32;
+        let shrunk = (1.0 - 0.25) * size + 0.1;
+        for (id, rotation, scale) in [
+            (3, "77.5", shrunk),
+            (0x17, "0", shrunk),
+            (0x19, "0", shrunk),
+            // The fixed size keeps its roll at 0 and the descriptor's size.
+            (0x11, "0", size),
+        ] {
+            let mut renderer = Drawn {
+                aspect: 1.0,
+                ..Drawn::default()
+            };
+            let mut object = zoom(Kind::ZOOM_OUT, id);
+            object.phase = 3;
+            let _ = drawn(&mut object, &mut renderer);
+            let scale = scale * (1.0 * 0.75);
+            assert!(
+                renderer
+                    .calls
+                    .contains(&format!("draw at 0 (0 0 0) (0 0 {rotation}) {scale} 7")),
+                "descriptor {id:#x}: {:?}",
+                renderer.calls
+            );
+        }
+    }
+
+    #[test]
+    fn the_fixed_size_zoom_out_draws_nothing_for_three_phases() {
+        for phase in [0, 1, 2] {
+            let mut renderer = Drawn::default();
+            let mut object = zoom(Kind::ZOOM_OUT, 0x11);
+            object.phase = phase;
+            let _ = drawn(&mut object, &mut renderer);
+            assert_eq!(
+                &renderer.calls[6..],
+                [
+                    "mode 0".to_string(),
+                    "reset".to_string(),
+                    "restore".to_string()
+                ]
+            );
+        }
+        // Another descriptor draws at once, and a phase of a high bit is
+        // negative as a signed word.
+        for (id, phase, drawn_model) in [(3, 0, true), (0x11, 3, true), (0x11, 0x8000_0000, false)]
+        {
+            let mut renderer = Drawn::default();
+            let mut object = zoom(Kind::ZOOM_OUT, id);
+            object.phase = phase;
+            let _ = drawn(&mut object, &mut renderer);
+            assert_eq!(
+                renderer.calls.iter().any(|call| call.starts_with("draw")),
+                drawn_model,
+                "descriptor {id:#x}, phase {phase:#x}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_fades_tint_with_the_rounded_alpha() {
+        for (kind, time, alpha, color) in [
+            (Kind::FADE_FROM_BLACK, 0.5, 191, [1, 2, 3]),
+            (Kind::FADE_TO_BLACK, 0.5, 64, [1, 2, 3]),
+            (Kind::FADE_TO_WHITE, 1.0, 128, [4, 5, 6]),
+            // The flash holds until half the time and then fades out.
+            (Kind::FLASH, 0.5, 255, [4, 5, 6]),
+            (Kind::FLASH, 1.5, 128, [4, 5, 6]),
+            (Kind::FLASH, 2.0, 0, [4, 5, 6]),
+        ] {
+            let mut renderer = Drawn::default();
+            let mut object = zoom(kind, 1);
+            object.time = time;
+            let _ = drawn(&mut object, &mut renderer);
+            assert_eq!(
+                &renderer.calls[6..],
+                [
+                    "mode 0".to_string(),
+                    format!("tint at 0 {alpha} {color:?}"),
+                    "restore".to_string()
+                ],
+                "{kind:?}, time {time}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_fade_with_an_infinite_progress_stops_where_the_console_does() {
+        let mut renderer = Drawn::default();
+        let mut object = zoom(Kind::FADE_TO_BLACK, 1);
+        object.descriptor.duration = 0.0;
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = drawn(&mut object, &mut renderer);
+        }));
+        assert!(outcome.is_err());
+    }
+
+    #[test]
+    fn kinds_without_a_picture_only_set_the_camera_up_and_restore_it() {
+        for kind in [Kind::NEW, Kind(10), Kind(255)] {
+            let mut renderer = Drawn::default();
+            let mut object = zoom(kind, 1);
+            object.controller = ControllerHandle::from_word(1);
+            let list = drawn(&mut object, &mut renderer);
+            assert!(!renderer.calls.iter().any(|call| call.starts_with("draw")));
+            assert_eq!(renderer.calls.last().map(String::as_str), Some("restore"));
+            assert_eq!(
+                list.commands().last(),
+                Some(&Command::SetTextureFilter(TextureFilter::Bilerp))
+            );
+        }
+    }
+
+    #[test]
+    fn the_pane_scale_is_three_quarters_of_the_ratio_of_the_objects_pane() {
+        let mut renderer = Drawn {
+            aspect: 1.5,
+            ..Drawn::default()
+        };
+        let object = Transition {
+            id: 3,
+            ..Transition::default()
+        };
+        assert_eq!(
+            object.scale_for_pane(2.0, &mut renderer),
+            2.0 * (1.5 * 0.75)
+        );
+        assert_eq!(renderer.calls, ["aspect 3"]);
     }
 }

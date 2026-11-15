@@ -18000,87 +18000,6 @@ confidence = "high"
 evidence = "transitionDll.c gctransitionDll_entrypoint_9; compared against the original in the runner"
 
 [[type]]
-name = "TransitionDescriptor"
-module = "bt_render::effects::transition"
-kind = "struct"
-size = 0x14
-origin = ["src/overlays/gc/transitionDll.c:TransEntry"]
-aliases_note = "TransEntry names the first two bytes only; the tables are declared as int arrays in the same file. Transition49 sees the copy in the object (+8 to +0x1B)."
-source = "decomp"
-confidence = "high"
-summary = "A descriptor of a transition (ROM content): the id it is looked up by, the kind it starts, the kind it goes on with, its duration, the model, the animation of its controller and the size of the zoom's model."
-
-[[type.field]]
-offset = 0x0
-name = "id"
-c_name = "id"
-c_type = "u8"
-rust_type = "u8"
-meaning = "the id of the descriptor; 0 ends the table"
-confidence = "high"
-evidence = "transitionDll.c func_80800000_gctransitionDll; compared against the original in the runner"
-
-[[type.field]]
-offset = 0x1
-name = "kind"
-c_name = "kind"
-c_type = "u8"
-rust_type = "u8"
-meaning = "the kind it starts"
-confidence = "high"
-evidence = "transitionDll.c gctransitionDll_entrypoint_1, _6 and _7"
-
-[[type.field]]
-offset = 0x2
-name = "next_kind"
-c_name = "-"
-c_type = "u8"
-rust_type = "u8"
-meaning = "the kind to go on with when the time is up"
-confidence = "high"
-evidence = "transitionDll.c gctransitionDll_entrypoint_9"
-
-[[type.field]]
-offset = 0x4
-name = "duration"
-c_name = "-"
-c_type = "f32"
-rust_type = "f32"
-meaning = "how long it lasts, in seconds"
-confidence = "high"
-evidence = "transitionDll.c gctransitionDll_entrypoint_9 and func_808000D8_gctransitionDll"
-
-[[type.field]]
-offset = 0x8
-name = "model_asset"
-c_name = "-"
-c_type = "s32"
-rust_type = "i32"
-meaning = "the model it shows (0 for none; the held kinds use their own)"
-confidence = "high"
-evidence = "transitionDll.c func_808000D8_gctransitionDll"
-
-[[type.field]]
-offset = 0xC
-name = "animation"
-c_name = "-"
-c_type = "s32"
-rust_type = "i32"
-meaning = "the animation of its controller; 0 for none"
-confidence = "high"
-evidence = "transitionDll.c func_808000D8_gctransitionDll"
-
-[[type.field]]
-offset = 0x10
-name = "scale"
-c_name = "-"
-c_type = "f32"
-rust_type = "f32"
-meaning = "the size of the zoom's model"
-confidence = "medium"
-evidence = "transitionDll.c gctransitionDll_entrypoint_0 (a draw, not ported yet) reads it as the zoom's scale"
-
-[[type]]
 name = "MapTransitions"
 module = "bt_render::effects::transition"
 kind = "struct"
@@ -19689,3 +19608,86 @@ rust_type = "i32"
 meaning = "the live honey drops, a counter of the honey kind that the framework's free resets (stage F record Q-F9: its owner); the first word of a larger block of game state that other overlays index"
 confidence = "medium"
 evidence = "core2/1ED8C80.c func_800FF564; the honey kind's entry in mapping/overlays.toml; co/sectionstor.c and ch/flysaucer.c read words further on"
+
+# Wave 3 tail (w2), part 3: the evidence of one field, now that the draw is ported.
+
+[[type]]
+name = "TransitionDescriptor"
+module = "bt_render::effects::transition"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/gc/transitionDll.c:TransEntry"]
+aliases_note = "TransEntry names the first two bytes only; the tables are declared as int arrays in the same file. Transition49 sees the copy in the object (+8 to +0x1B)."
+source = "decomp"
+confidence = "high"
+summary = "A descriptor of a transition (ROM content): the id it is looked up by, the kind it starts, the kind it goes on with, its duration, the model, the animation of its controller and the size of the zoom's model."
+
+[[type.field]]
+offset = 0x0
+name = "id"
+c_name = "id"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the id of the descriptor; 0 ends the table"
+confidence = "high"
+evidence = "transitionDll.c func_80800000_gctransitionDll; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1
+name = "kind"
+c_name = "kind"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the kind it starts"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_1, _6 and _7"
+
+[[type.field]]
+offset = 0x2
+name = "next_kind"
+c_name = "-"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the kind to go on with when the time is up"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9"
+
+[[type.field]]
+offset = 0x4
+name = "duration"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how long it lasts, in seconds"
+confidence = "high"
+evidence = "transitionDll.c gctransitionDll_entrypoint_9 and func_808000D8_gctransitionDll"
+
+[[type.field]]
+offset = 0x8
+name = "model_asset"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the model it shows (0 for none; the held kinds use their own)"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll"
+
+[[type.field]]
+offset = 0xC
+name = "animation"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the animation of its controller; 0 for none"
+confidence = "high"
+evidence = "transitionDll.c func_808000D8_gctransitionDll"
+
+[[type.field]]
+offset = 0x10
+name = "scale"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the size of the zoom's model"
+confidence = "medium"
+evidence = "transitionDll.c gctransitionDll_entrypoint_0 reads it as the zoom's scale (sizes it as scale * progress + 0.1, or as it is for the fixed-size ids); compared against the original in the runner"

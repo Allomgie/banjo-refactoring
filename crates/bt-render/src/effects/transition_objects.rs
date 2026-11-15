@@ -1,8 +1,8 @@
 //! The screen transition objects: a pool of at most five.
 //!
 //! Ported from `core2/1EA1DA0.c` (decomp `dd255b2`), the part of that file
-//! that is the front end of the transition overlay: 16 of its 19 functions
-//! (see below for the other three). The behaviour of one object is in
+//! that is the front end of the transition overlay: 18 of its 19 functions
+//! (see below for the other one). The behaviour of one object is in
 //! [`super::transition`]; this module is the list of the objects and the
 //! questions and commands that the rest of the game addresses to the *main*
 //! transition, the object with the id [`MAIN_TRANSITION_ID`].
@@ -17,6 +17,8 @@
 //! | `func_800C929C` | [`TransitionPool::forget_all`] |
 //! | `func_800C92A8` | [`TransitionPool::update_all`] |
 //! | `func_800C9310` | [`TransitionPool::release_all`] |
+//! | `func_800C9358` | [`TransitionPool::draw_pane_transitions`] |
+//! | `func_800C940C` | [`TransitionPool::draw_main_transition`] |
 //! | `func_800C9510` | [`TransitionPool::main_covers_screen`] |
 //! | `func_800C954C` | [`TransitionPool::main_is_active`] |
 //! | `func_800C9588` | [`main_transition_distance`] |
@@ -33,11 +35,26 @@
 //! - `func_800C9484` defragments the objects on the heap (`defrag`, and the
 //!   rebase of a controller handle after it): there is no heap to compact in
 //!   the port (porting guide §6.6), so it has no Rust counterpart.
-//! - `func_800C9358` and `func_800C940C` draw the transitions. They call the
-//!   transition overlay's draw, which calls the model renderer, and
-//!   `func_800C9358` also steps to the next pane with `func_800A8BD4`
-//!   (`bt_render::gfx::screen::Screen::step_to_next_pane`, ported). They are
-//!   in `mapping/deferred.toml`, waiting for the overlay's draw.
+//!
+//! Nothing else of the file's transition part is deferred.
+//!
+//! # The draw
+//!
+//! `func_800C9358` draws every object except the main one, each into the pane
+//! of its id: for every such object it steps to the next player pane,
+//! starting at the object's id (`func_800A8BD4`,
+//! `bt_render::gfx::screen::Screen::step_to_next_pane`, which draws the
+//! letterbox bars of the pane it leaves), then draws the object
+//! ([`Transition::draw`]); when the pool is not empty it ends by binding the
+//! full-screen pane (`func_800A8CCC`, `Screen::bind_full_screen_pane`), also
+//! when the main object is the only one. `func_800C940C` draws the main object
+//! only. Both take the list and, in the original, a second argument that
+//! neither uses beyond handing it to the pane functions, which do not read
+//! it; the port has no such argument.
+//!
+//! The split screen is [`PaneStepper`], the camera, the model draw and the
+//! tint [`TransitionRenderer`]; the pool owns the objects and nothing of
+//! the screen.
 //!
 //! # Original global to field
 //!
@@ -81,7 +98,11 @@
 
 use bt_assets::anim::AnimationSettings;
 
-use super::transition::{Fate, Transition, TransitionData, TransitionEnvironment};
+use crate::gfx::display_list::DisplayList;
+
+use super::transition::{
+    Fate, Transition, TransitionData, TransitionDrawData, TransitionEnvironment, TransitionRenderer,
+};
 
 /// How many transition objects the pool holds: the slots behind
 /// `D_8012AB40`.
@@ -94,6 +115,21 @@ pub const MAIN_TRANSITION_ID: i32 = 4;
 #[doc(alias = "func_800C9588")]
 pub const fn main_transition_distance() -> f32 {
     300.0
+}
+
+/// The split screen as the draw of the pool sees it. The methods stand for
+/// functions of `bt_render::gfx`; they name the originals and the Rust item.
+pub trait PaneStepper {
+    /// Steps to the next player pane in use and binds it (the original's
+    /// `func_800A8BD4`, `Screen::step_to_next_pane`): the pane left gets its
+    /// letterbox bars first. `start` is the pane to go on from, `None` to
+    /// go on from the current one. Returns whether there was one; the draw
+    /// of the pool does not look.
+    fn step_to_next_pane(&mut self, list: &mut DisplayList, start: Option<usize>) -> bool;
+
+    /// Makes the full-screen pane the current one and binds it (the
+    /// original's `func_800A8CCC`, `Screen::bind_full_screen_pane`).
+    fn bind_full_screen_pane(&mut self, list: &mut DisplayList);
 }
 
 /// The handle of an object of the pool: the index of its block (the
@@ -391,6 +427,58 @@ impl TransitionPool {
             .is_none_or(|handle| self.live(handle).is_active())
     }
 
+    /// Draws every object but the main one, each into the pane of its id,
+    /// and binds the full-screen pane at the end. Does nothing for an empty
+    /// pool; with the main object only, it binds the pane and draws nothing.
+    ///
+    /// An id that is not a pane number (negative) makes the step go on from
+    /// the current pane: the original's `start` below 0 does that.
+    ///
+    /// # Panics
+    ///
+    /// As [`Transition::draw`] and the methods of `renderer`.
+    #[doc(alias = "func_800C9358")]
+    pub fn draw_pane_transitions<R: TransitionRenderer + PaneStepper>(
+        &mut self,
+        data: &TransitionDrawData,
+        list: &mut DisplayList,
+        renderer: &mut R,
+    ) {
+        if self.count == 0 {
+            return;
+        }
+        for slot in 0..self.count {
+            let handle = self.slots[slot].expect("a slot in use holds an object");
+            let id = self.live(handle).id;
+            if id != MAIN_TRANSITION_ID {
+                let _ = renderer.step_to_next_pane(list, usize::try_from(id).ok());
+                self.block_mut(handle)
+                    .expect("a slot in use holds a block")
+                    .draw(data, list, renderer);
+            }
+        }
+        renderer.bind_full_screen_pane(list);
+    }
+
+    /// Draws the main object, if the pool has one.
+    ///
+    /// # Panics
+    ///
+    /// As [`Transition::draw`] and the methods of `renderer`.
+    #[doc(alias = "func_800C940C")]
+    pub fn draw_main_transition(
+        &mut self,
+        data: &TransitionDrawData,
+        list: &mut DisplayList,
+        renderer: &mut impl TransitionRenderer,
+    ) {
+        if let Some(handle) = self.find(MAIN_TRANSITION_ID) {
+            self.block_mut(handle)
+                .expect("a slot in use holds a block")
+                .draw(data, list, renderer);
+        }
+    }
+
     /// Releases the object if its start asked for that.
     fn apply(
         &mut self,
@@ -401,5 +489,112 @@ impl TransitionPool {
         if fate == Fate::Release {
             self.release(handle, env);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::effects::transition::Kind;
+    use crate::effects::transition::testing::Drawn;
+
+    const DATA: TransitionDrawData = TransitionDrawData {
+        clip_near: 1.0,
+        clip_far: 2.0,
+        fade_color: [0; 3],
+        flash_color: [0; 3],
+    };
+
+    /// A pool holding objects with these ids and kinds, in slot order.
+    fn pool(objects: &[(i32, Kind)]) -> TransitionPool {
+        let mut blocks = [None; TRANSITION_SLOTS];
+        let mut slots = [None; TRANSITION_SLOTS];
+        for (k, &(id, kind)) in objects.iter().enumerate() {
+            blocks[k] = Some(Transition {
+                id,
+                kind,
+                model_asset: 5,
+                ..Transition::default()
+            });
+            slots[k] = Some(TransitionHandle(k));
+        }
+        TransitionPool::from_parts(blocks, slots, objects.len())
+    }
+
+    fn frames(pool: &TransitionPool, k: usize) -> i32 {
+        pool.block(TransitionHandle(k)).unwrap().frames
+    }
+
+    #[test]
+    fn the_pane_transitions_are_drawn_each_into_the_pane_of_its_id() {
+        let mut pool = pool(&[
+            (2, Kind::MODEL_HOLD),
+            (MAIN_TRANSITION_ID, Kind::MODEL_HOLD),
+            (0, Kind::IDLE),
+        ]);
+        let mut renderer = Drawn::default();
+        let mut list = DisplayList::new();
+        pool.draw_pane_transitions(&DATA, &mut list, &mut renderer);
+        let steps: Vec<&String> = renderer
+            .calls
+            .iter()
+            .filter(|call| call.starts_with("step") || call.starts_with("bind"))
+            .collect();
+        assert_eq!(
+            steps,
+            ["step Some(2) at 0", "step Some(0) at 0", "bind at 0"]
+        );
+        // The step comes before the draw of its object, the pane is bound last.
+        let position = |text: &str| renderer.calls.iter().position(|call| call == text).unwrap();
+        assert!(position("step Some(2) at 0") < position("save"));
+        assert!(position("restore") < position("step Some(0) at 0"));
+        assert_eq!(renderer.calls.last().map(String::as_str), Some("bind at 0"));
+        // The main object is left alone.
+        assert_eq!(
+            (frames(&pool, 0), frames(&pool, 1), frames(&pool, 2)),
+            (1, 0, 1)
+        );
+    }
+
+    #[test]
+    fn the_full_screen_pane_is_bound_when_only_the_main_object_exists() {
+        let mut pool = pool(&[(MAIN_TRANSITION_ID, Kind::MODEL_HOLD)]);
+        let mut renderer = Drawn::default();
+        pool.draw_pane_transitions(&DATA, &mut DisplayList::new(), &mut renderer);
+        assert_eq!(renderer.calls, ["bind at 0"]);
+        assert_eq!(frames(&pool, 0), 0);
+    }
+
+    #[test]
+    fn an_empty_pool_draws_nothing_and_binds_nothing() {
+        let mut pool = TransitionPool::new();
+        let mut renderer = Drawn::default();
+        pool.draw_pane_transitions(&DATA, &mut DisplayList::new(), &mut renderer);
+        pool.draw_main_transition(&DATA, &mut DisplayList::new(), &mut renderer);
+        assert!(renderer.calls.is_empty());
+    }
+
+    #[test]
+    fn a_negative_id_goes_on_from_the_current_pane() {
+        let mut pool = pool(&[(-1, Kind::IDLE)]);
+        let mut renderer = Drawn::default();
+        pool.draw_pane_transitions(&DATA, &mut DisplayList::new(), &mut renderer);
+        assert_eq!(renderer.calls, ["step None at 0", "bind at 0"]);
+    }
+
+    #[test]
+    fn the_main_transition_is_drawn_alone_and_the_first_of_its_id_only() {
+        let mut pool = pool(&[
+            (1, Kind::IDLE),
+            (MAIN_TRANSITION_ID, Kind::IDLE),
+            (MAIN_TRANSITION_ID, Kind::IDLE),
+        ]);
+        let mut renderer = Drawn::default();
+        pool.draw_main_transition(&DATA, &mut DisplayList::new(), &mut renderer);
+        assert_eq!(
+            (frames(&pool, 0), frames(&pool, 1), frames(&pool, 2)),
+            (0, 1, 0)
+        );
+        assert!(renderer.calls.is_empty(), "no step, no bind");
     }
 }

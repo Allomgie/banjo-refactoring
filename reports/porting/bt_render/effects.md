@@ -403,3 +403,109 @@ Caught 36 of 37 first, then 39 of 40 in all: the survivors were the time step wi
 (the range had no value of exactly 360 after the quarter turn; specials 450, 270, -270 added) and
 `release: last takes the slot` (`.or(self.slots[0])` on a slot that is never empty when it is read:
 **equivalent**). The unrun mutations are listed in `scripts/mutate.py` of the worker.
+
+## Wave 3 tail (2026-11-15)
+
+The draws of the screen transitions are ported: `gctransitionDll_entrypoint_0` as `Transition::draw`,
+`func_80800098_gctransitionDll` as `Transition::scale_for_pane` (both in
+`bt_render::effects::transition`, `overlays/gc/transitionDll.c`), and `func_800C9358`, `func_800C940C` as
+`TransitionPool::draw_pane_transitions` and `draw_main_transition` (`bt_render::effects::transition_objects`,
+`core2/1EA1DA0.c`). With them all 14 functions of the overlay and 18 of the 19 transition functions of the pool's file
+are ported and compared (`func_800C9484`, the defragmentation, has no counterpart). The rows "deferred" in the
+table of part 3 above are superseded. The deferred draw of a frame (`func_800A73F4`, `func_800A7840`) no longer waits
+for the transitions.
+
+### Findings: bt_render::effects::transition, transition_objects (from overlays/gc/transitionDll.c, core2/1EA1DA0.c)
+
+- **[E]** The draw does not own the things it calls: the camera of the view, the model settings and draw, the pose of
+  the animation controller, the asset cache and the tint share the frame's matrix stack, matrix pool, fog and list, which
+  one `&mut` cannot hand to the draw and to them at once. They are the methods of `TransitionRenderer`, called where
+  and in the order the original calls them; `PaneAspect` (the pane's aspect ratio) is a trait of its own so that the
+  pane scale can be called and tested without the rest, and `PaneStepper` (the split screen) is the pool's.
+  The list is the draw's argument and goes to the methods that write into it. This is the pattern of
+  `ParticleRenderer`.
+- **[E]** The original's `func_800DE448` takes the frame's buffers from `func_800A7180()`, not from the `gdl` the draw
+  was given; in the game they are the same. `draw_model` gets the list, and an implementation draws into it. The
+  oracle's stub of `func_800A7180` hands out an object of its own, so the adapter's `draw_model` writes the model's
+  commands and matrices into that object's cursors, and the draw's own (the camera, the filter commands, the tint,
+  the pane steps) into `gdl`'s. See the first assumption below.
+- **[E]** The overlay's data (the clip range `D_808010E4`/`D_808010E8`, the colours `D_808010CC`/`D_808010D8`) is ROM
+  content: `TransitionDrawData` is an argument (R-1.10).
+- **[E]** The raw words `0xE3001201` and `0xE3001801` are `gDPSetTextureFilter` and `gDPSetColorDither`
+  (`SetTextureFilter`, `SetColorDither`): point and no dither before an animated model, bilinear and the magic square
+  after a held one, bilinear alone at the end of the other kinds. Row for DECOMP_NOTES in the fragment.
+- **[E]** The roll of the model's rotation is the zeroed vector's (`func_800EFD24`) unless a zoom sets it; `scale` is set
+  in every path that reads it, so the port needs no initial value. The vector set-up (`func_800EFA4C`) and the clearing
+  are `Vec3::new` and `Vec3::ZERO`.
+- **[E]** The zoom out of the descriptor `0x11` compares the phase as a signed word (`(s32) phase < 3`); the object keeps
+  it as `u32`, so the draw casts. The oracle compares the high bit (`phase` takes `0x80000000`, `0xFFFFFFFF`).
+- **[E]** `func_80800098_gctransitionDll(s32 *self, f32 *scale)` reads the object's id as the pane; the port takes the
+  id from the object and returns the scaled size, `scale * (aspect * 0.75)` with the ratio's product formed first
+  (an association the oracle sees: `ps-association`).
+- **[E]** `func_800C9358` steps to the pane `id` (negative: `None`, go on from the current pane) before every object but the
+  main one, and binds the full-screen pane at the end whenever the pool is not empty, also when the main object is its
+  only object. `func_800C940C` draws the first object with the id 4 and returns. Both take a second parameter that
+  the original hands to the pane functions, which do not read it; the port has none.
+- **[D]** Four rows for DECOMP_NOTES in the fragment: `func_80800098` reads the first word of the object as the pane;
+  `gdl` is the pointer to the frame's cursors and the model draw finds the same buffers itself; the second parameter of
+  the pool's draws is unused; the raw words are other-mode commands.
+- **[D]** The mapping's asm review of `gctransitionDll_entrypoint_0` says the easing `func_800F1480` is used for the
+  kinds `0x17` and `0x19`; the code applies it to the descriptor id `0xA` (the ids `0x17` and `0x19` shrink without
+  easing). The TU's `rust_notes` in the mapping fragment says so; the asm review entry itself is not changed here.
+- **[A]** The order of the model's commands among the draw's own cannot be seen by the oracle (the two sets of commands
+  go to two objects, see the second finding): that the draw writes the model between its two filter commands and
+  after the camera is by the code, and by the unit tests of `Transition::draw` (call order with a recording renderer),
+  which compare `load_camera`, the filter commands and the model's call in one list.
+- **[A]** The duration of a descriptor is not 0 (the fades and the zooms divide by it): the specifications keep it from
+  a quarter of a second to 4. A duration of 0 gives an infinite or undefined progress, where the conversion of a
+  fade's alpha stops (the port panics in `truncate_to_i32`, unit test
+  `a_fade_with_an_infinite_progress_stops_where_the_console_does`).
+- **[A]** The aspect ratio of a pane is a fixed value per entry (1.3333334, 1.7777778, 0.5): the stub's value is not a
+  random float, which could be a NaN or subnormal. The pane scale has an entry per value and a `b10` reason: a size
+  just above the smallest normal float times 0.375 is subnormal (the console flushes it); a zoom's size is at least
+  0.1 or a table value of the order of 1.
+- **[A]** `func_8008B304` (the evaluation of the animation) and `func_8008B4D4` (its pose) are stubs: their effect is
+  the pose container, which the model draw's stubs do not read either. The pose, a random `i32`, goes to the pose
+  variant of the model settings and on to the stub of `func_800AE160`, where it is compared.
+- **[A]** The sine table is installed from the build by the test (`trig::install_tables`); the camera's rebuild and the
+  ease of the zoom out read it.
+- **[Q]** None.
+
+### Verification
+
+Two new specifications. `effects/transition_draw.toml` (module `bt_render::effects::transition`, 12 entries of the
+draw and 3 of the pane scale, 400 cases each, 0 traps, 0 undefined): the entries fix the kind of the object by a layout
+of their own (`Draw_hold_plain`, `Draw_zoom_in_posed`, ...: hold, zoom in, zoom out, fade, flash and the other kinds,
+each with and without a controller), the ids of the descriptor that the switches test, the phase around 3 (also the
+high bit) and, for the flash, times around half the duration. `effects/transition_objects_draw.toml` (module
+`bt_render::effects::transition_objects`, `func_800C9358` with 40 stops of 600 cases, where a letterbox bar of height 0
+divides by zero in its alpha and the traps are compared, and `func_800C940C`): the pool with up to five objects of
+any kind, the split screen of `gfx/split_screen_step.toml` (the viewport pool, the five panes, the frame scissors,
+the render target, the letterbox bars). Both files are generated by `scripts/gen_transition_draw.py` of the port
+worker from `model/draw.toml`, `camera/current.toml`, `gfx/split_screen_step.toml` and `transition_objects.toml`, so
+that the globals have one description. The callees that run for real: the camera of the view (`func_800E41CC`,
+`func_800E4208`, `func_800E3C8C`, `func_800E3BAC`, `func_800E3C30`, `func_800E3CE8`, `func_800E44FC`), the model
+settings and the model draw with the node walker, the tint, the ease, the step to the next pane, the letterbox draw,
+the binding of the full-screen pane. The stubs: the model draw's (see `model/draw.toml`), the asset cache
+(`func_800D674C`, a model object that may be missing), `func_800A7180`, `func_8008B304`, `func_8008B4D4`,
+`func_800A8AF0` and `func_800E42B4`.
+
+The adapter is `render_effects_transition.rs`. The oracle world is shared, not copied: `ModelRender` and `ModelState`
+in `render_model_draw_entry.rs` (the model draw's world as the draw entry's adapter builds it, run with the frame's
+buffers and written back at the end), `ScreenWorld` in `render_gfx_screen.rs` (the split screen, the letterbox and
+the stubs of the step), and the public `read_view`, `write_view`, `view_bytes` and `pointee` of `render_camera.rs`.
+The `Pool` of the draw entry's adapter now answers the question whether the translation of the stack fits a
+fixed-point matrix (`translation_exceeds_fixed_point`), where it stopped on it before (`unreachable!`: the draw entry
+never asks); its own test is unchanged. Unit tests in `transition.rs` and `transition_objects.rs` (a recording
+renderer): the order of the calls and the commands of every kind, the signed phase, the fixed-size zoom out's hidden
+phases, the infinite progress, the pane scale, the order of the pool's steps and draws, the full-screen pane with only
+the main object, the empty pool, the negative id, the first main object.
+
+### Mutation check (part 3)
+
+125 mutants (111 of `Transition::draw`, `scale_for_pane` and their constants, 14 of the pool's draws): 123 caught by
+the oracle, 2 survived (the camera's order, the filter and dither commands, the ids, the signs of the turns, the
+sizes, the colours and the boundaries of the fades, the order of the pane steps and draws, the binding at the end,
+the first main object are all caught). The two survivors are equivalent: `td-zo-reset-always` (the settings are reset
+after a draw: the model draw resets them itself at its end, so a second reset changes nothing) and
+`td-flash-boundary` (`<` for `<=` at the progress 0.5: both branches give exactly 1.0 there, `1.0 - 0.0 / 0.5`).
