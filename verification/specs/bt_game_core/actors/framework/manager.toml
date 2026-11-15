@@ -37,14 +37,21 @@
 # with a marker (the adapter appends it to the array);
 # func_800FFAB0's actor links to a marker of the array in three quarters.
 #
+# Every marker is a slot of the marker pool (D_80132ED0, a state block of
+# all 200, with the bitmap of the slots in use at D_80135450), at a slot
+# the test draws, with its bit set and a prop of its own (a CubeProp
+# object), since the marker's free (func_800EBFF4, core2/1EC4CC0.c) runs
+# for real: it releases the slot in the pool.
+#
 # Callees: the TU's own functions, the array (core2/1EDFED0.c), the sends
-# (core2/1EDA900.c), the vector library, the math (normalize_degrees,
-# is_point_in_sphere and its square root) and the residency query
-# func_80081D34 (pure: it finds no overlay for the addresses of a case) run
-# for real. Stubs: the pools and updates of the components (wave 4a's
-# units, 4b's paths and mesh effects), the player sense, the scene,
-# cutscene and camera queries, the marker's free (core2/1EC4CC0.c, stage
-# F's C4), the light collector's free and the handle table
+# (core2/1EDA900.c), the marker's free and release (core2/1EC4CC0.c), the
+# vector library, the math (normalize_degrees, is_point_in_sphere and its
+# square root) and the residency query func_80081D34 (pure: it finds no
+# overlay for the addresses of a case) run for real. Stubs: the pools and
+# updates of the components (wave 4a's units, 4b's paths and mesh
+# effects), the player sense, the scene, cutscene and camera queries, the
+# cube grid and the props of the marker's free (4b's func_800BDB9C, wave
+# 4a's func_800E9AC0), the light collector's free and the handle table
 # (core1/1E32FE0.c: the extra data blocks are owned buffers in the port,
 # D-20).
 
@@ -110,9 +117,12 @@ fields = [
 name = "Marker"
 size = 0x30
 fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
   { offset = 0x18, type = "u16", name = "flags" },
   { offset = 0x1A, type = "u16", name = "actor_slot", range = [0.0, 31.0] },
   { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x1C, type = "i16", name = "cube" },
   { offset = 0x28, type = "u32", name = "packed_low" },
 ]
 
@@ -122,7 +132,7 @@ fields = [
 name = "Actor"
 size = 0x9C
 fields = [
-  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x0, type = "ptr", name = "marker" },
   { offset = 0x4, type = "f32", name = "x", range = [-1000.0, 1000.0] },
   { offset = 0x8, type = "f32", name = "y", range = [-1000.0, 1000.0] },
   { offset = 0xC, type = "f32", name = "z", range = [-1000.0, 1000.0] },
@@ -143,7 +153,7 @@ fields = [
 name = "ActorWithoutData"
 size = 0x9C
 fields = [
-  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x0, type = "ptr", name = "marker" },
   { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
   { offset = 0x40, type = "ptr", name = "link" },
   { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x800, 0x1000, 0x7FF, 0xFFF, 0xFFFFF000, 0xFFFFF800, 0xFFFFFFFF] },
@@ -205,6 +215,23 @@ name = "LightCollector"
 size = 0x10
 fields = []
 
+# A marker's prop (core2/1EC2FD0.c), which the marker's free passes on.
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position" },
+  { offset = 0xA, type = "u16", name = "flags" },
+]
+
+[[layout]]
+name = "UsedSlots"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "u8[25]", name = "used" },
+]
+
 # ---- state ----
 
 [[state]]
@@ -243,6 +270,18 @@ type = "i32"
 name = "light_collector"
 global = "D_80136EF0"
 layout = "CollectorCell"
+
+# The marker pool and its bitmap (see above).
+[[state]]
+name = "markers"
+global = "D_80132ED0"
+layout = "Marker"
+count = 200
+
+[[state]]
+name = "used"
+global = "D_80135450"
+layout = "UsedSlots"
 
 # ---- functions ----
 
@@ -312,7 +351,7 @@ stubs = [
 [[function]]
 original = "func_800FF564"
 rust = "free"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_80101238", "func_8010108C", "func_80081D34", "func_80106608", "vector_free", "func_80106A28", "func_800EBFF4", "func_800EBE24"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -332,7 +371,8 @@ stubs = [
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_80106EE0", args = ["ptr"] },
-  { callee = "func_800EBFF4", args = ["ptr"] },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "func_801041A0" },
   { callee = "func_80104378" },
   { callee = "func_80105438" },
@@ -390,7 +430,7 @@ stubs = [
 original = "func_800FFA88"
 rust = "Framework::mark_marker_for_deletion"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
 ]
 allow = ["func_80106790", "vector_at"]
 
@@ -407,7 +447,7 @@ allow = ["func_80106790", "vector_at"]
 [[function]]
 original = "func_800FFB74"
 rust = "remove_marked"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800EBFF4", "func_800EBE24"]
 stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "kind_b.info", callback = true, returns = "ptr", object = { type = "ActorInfoB*", name = "info_b" } },
@@ -424,7 +464,8 @@ stubs = [
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_80106EE0", args = ["ptr"] },
-  { callee = "func_800EBFF4", args = ["ptr"] },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
 ]
 
 [[function]]
@@ -558,7 +599,7 @@ stubs = [
 [[function]]
 original = "func_801001D8"
 rust = "run_first_updates"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EBFF4", "func_800EBE24"]
 stubs = [
   { callee = "func_8010D1E8" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
@@ -580,7 +621,8 @@ stubs = [
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_80106EE0", args = ["ptr"] },
-  { callee = "func_800EBFF4", args = ["ptr"] },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
 ]
 
 # The overlay residency at the end is not ported (R-3.6): the original asks
@@ -590,7 +632,7 @@ stubs = [
 [[function]]
 original = "func_801002C0"
 rust = "settle_actors"
-allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34"]
+allow = ["func_801067C4", "func_8010682C", "vector_size", "vector_at", "func_801066C0", "vector_erase_unordered", "aligned4_memcpy", "func_800FFAB0", "func_80106790", "func_800EEB40", "func_80081D34", "func_800EBFF4", "func_800EBE24"]
 stubs = [
   { callee = "func_8010D1E8" },
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
@@ -612,7 +654,8 @@ stubs = [
   { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
   { callee = "func_80104504", args = ["ptr"] },
   { callee = "func_80106EE0", args = ["ptr"] },
-  { callee = "func_800EBFF4", args = ["ptr"] },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
   { callee = "_suautobaddies_entrypoint_1" },
   { callee = "func_800F54E4", returns = "i32", value = "random" },
   { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0] }] },

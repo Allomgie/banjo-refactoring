@@ -75,6 +75,8 @@ fields = [
 name = "Marker"
 size = 0x30
 fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
   { offset = 0x18, type = "u16", name = "flags" },
   { offset = 0x1A, type = "u16", name = "actor_slot" },
 ]

@@ -953,6 +953,12 @@ notes = "..."
   Fields are scalars, arrays or `ptr`. Ranges may bound integers too. A
   function may return `"ptr"`. Struct state (B-6) starts from random values
   per field. The fuzz codec builds struct inputs the same way (§8).
+  A struct input is passed as the start of its object. A pointer into an
+  object at an offset (a slot of a state block, such as one marker of a
+  pool) is a `ptr` input: generated cases leave it NULL, the test sets it
+  to a reference (`object_ref(object, offset)`), and the original receives
+  the address it stands for, as the pointer fields and a stub's returned
+  pointer do; the candidate receives the reference.
 - **ROM content (I9).** Parsers and decompression need real assets: random
   bytes stop at a parser's first check. An `asset` input gives the function
   one asset of the developer's ROM per case, a `buffer` input a zeroed

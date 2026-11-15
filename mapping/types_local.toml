@@ -4,7 +4,7 @@
 
 decomp_commit = "dd255b2831b7aa6bd8e6c6b88fedd2a8bf549462"
 definitions = 3515
-counts = { alias = 618, anonymous = 187, canonical = 330, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2108, shared = 203 }
+counts = { alias = 618, anonymous = 187, canonical = 331, cast_view = 19, kind_state = 7, layout = 3, local_data = 40, private = 2107, shared = 203 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -984,7 +984,7 @@ local = [
   { file = "src/core2/1EC2350.c", line = 41, name = "local_type", kind = "struct", size = 0x2D0, class = "alias", of = "SoundBanks", module = "bt_assets::sound", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC2350.c", line = 49, name = "CacheState", kind = "struct", class = "canonical", of = "SoundBanks", module = "bt_assets::sound", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1EC2350.c", line = 389, kind = "struct", size = 0x8, class = "anonymous", module = "bt_assets::sound", split_tu = true, basis = "no name; part of another definition or a variable" },
-  { file = "src/core2/1EC2FD0.c", line = 13, name = "local_type", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::framework", basis = "no evidence that it views a shared type" },
+  { file = "src/core2/1EC2FD0.c", line = 13, name = "local_type", kind = "struct", size = 0xC, class = "canonical", of = "CubeProp", module = "bt_game::actors::framework", basis = "types.toml" },
   { file = "src/core2/1EC2FD0.c", line = 30, name = "LocalRecord", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::framework", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EC2FD0.c", line = 152, name = "Struct800E99E0", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::framework", basis = "no evidence that it views a shared type" },
   { file = "src/core2/1EC3810.c", line = 18, name = "LocalDraw", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::manager", split_tu = true, basis = "no evidence that it views a shared type" },

@@ -7,14 +7,27 @@
 //!
 //! The pool ([`Markers`]) hands out slots in the original's order (the first
 //! free slot, by a bitmap of used slots) and stamps each new marker with a
-//! running number. Ported so far: the pool (allocation, release, the running
-//! number) and the marker's setters. The cube entry, the position, the
-//! collision handlers, the model's radius and the draw come with the rest of
-//! `core2/1EC4CC0.c` (stage F, C4).
+//! running number.
+//!
+//! Every marker in use has a prop in the cube grid
+//! ([`CubePropRef`]), in the cube of its position
+//! or in the cube of the markers kept out of the grid, and keeps the cube's
+//! id. Making ([`create`]), moving ([`move_to`]) and freeing ([`free`]) a
+//! marker keep the two in step: the props are group 2's of wave 4a
+//! (`PendingFramework`), the cubes `world::spatial`'s (`SpatialWorld`).
+//!
+//! Ported so far: the pool (allocation, release, the running number), the
+//! marker's setters, and the prop and the position. The collision
+//! handlers, the model's radius and the draw come with the rest of
+//! `core2/1EC4CC0.c` (stage F, C4c).
 
 use super::array::ActorIndex;
+use super::props::CubePropRef;
+use super::world::{
+    ActorWorld, CubeRef, EngineWorld, PendingFramework, SpatialWorld, TriggerWorld,
+};
 use bt_core::math::trig::normalize_degrees;
-use bt_core::math::vec3::Vec3;
+use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3, float_to_int, short_to_float};
 
 /// The number of markers the pool holds.
 pub const MARKER_COUNT: usize = 200;
@@ -37,10 +50,15 @@ pub struct MarkerId(pub u8);
 /// One marker, 0x30 bytes in the original.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marker {
-    /// TODO(stage F, `core2/1EC4CC0.c`): the cube entry (+0x00), the
-    /// collision object (+0x04) and the getter of the collision handlers
-    /// (+0x08).
-    pub unknown_00: [u8; 0x0C],
+    /// The marker's prop in the cube grid (+0x00); `None` in a cleared
+    /// marker.
+    pub prop: Option<CubePropRef>,
+    /// TODO(wave 4a): bytes 0x04 to 0x07, which `core2/1EC4CC0.c` does not
+    /// touch.
+    pub unknown_04: [u8; 4],
+    /// The getter of the marker's collision handlers (+0x08); `None` in a
+    /// cleared marker.
+    pub handlers: Option<HandlersRef>,
     /// The custom hits of `su/baddie/customhits` (+0x0C), a word the
     /// framework only stores. \[A\] The overlay passes a pointer to its own
     /// data; the unit that ports it gives the word its type.
@@ -60,9 +78,11 @@ pub struct Marker {
     /// The index of the marker's actor in bits 15 to 5; bits 4 to 0 are
     /// not the actor array's.
     pub actor_slot: u16,
-    /// TODO(stage F, `core2/1EC4CC0.c`): the cube id (+0x1C) and the
-    /// model's centre (+0x1E).
-    pub unknown_1c: [u8; 8],
+    /// The id of the cube the marker's prop lies in (+0x1C), as the cube
+    /// grid gives it.
+    pub cube: i16,
+    /// TODO(stage F, C4c): the model's centre (+0x1E).
+    pub unknown_1e: [u8; 6],
     /// The two packed words at +0x24: kind, rotation and draw options.
     pub packed: MarkerPacked,
     /// TODO(wave 4a, group 2): bytes 0x2C to 0x2F, which the constructor
@@ -91,6 +111,26 @@ impl MarkerStamp {
     pub fn outside_cubes(self) -> bool {
         self.0 & 1 != 0
     }
+
+    /// Sets whether the marker stays out of the cube grid.
+    pub fn set_outside_cubes(&mut self, outside: bool) {
+        self.0 = (self.0 & !1) | u16::from(outside);
+    }
+}
+
+/// The getter of a marker's collision handlers: its place in the registry
+/// of handler getters, as [`KindRef`](super::KindRef) is a kind's (O14). The
+/// original holds the getter's address.
+///
+/// Provisional (stage F, C4b): `func_800EC3C4` (C4c), which calls the
+/// getter, gives the registry its form.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct HandlersRef(pub u16);
+
+impl HandlersRef {
+    /// The framework's own getter (`func_800EBB50`), which hands out the
+    /// empty table; a new marker has it.
+    pub const DEFAULT: HandlersRef = HandlersRef(0);
 }
 
 /// The marker's two packed words at +0x24 and +0x28, as one `u64` (the word
@@ -99,6 +139,11 @@ impl MarkerStamp {
 /// - bits 63 to 54: the marker's kind (the descriptor's marker kind);
 /// - bits 47 to 39, 31 to 23 and 22 to 14: the rotation, three angles in
 ///   whole degrees (pitch, yaw, roll);
+/// - bit 10: a move lets the marker set off triggers;
+/// - bit 9: set when the marker is made; the marker-bit accessors of group
+///   3 (`func_8010A590`, `func_8010A5B0`) set and clear it, and the actor's
+///   constructor clears it for some kinds. Provisionally `collidable`
+///   (named from what the code does, as Q-F8 of the stage F record);
 /// - the others: draw and collision options of other modules.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MarkerPacked(pub u64);
@@ -115,6 +160,21 @@ impl MarkerPacked {
     /// Sets the marker's kind (its low ten bits).
     pub fn set_kind(&mut self, kind: u32) {
         self.0 = (self.0 & !(0x3FF << 54)) | u64::from(kind & 0x3FF) << 54;
+    }
+
+    /// Whether a move lets the marker set off triggers (bit 10).
+    pub fn touches_triggers(self) -> bool {
+        self.0 & 1 << 10 != 0
+    }
+
+    /// Bit 9 (see the type's documentation).
+    pub fn collidable(self) -> bool {
+        self.0 & 1 << 9 != 0
+    }
+
+    /// Sets bit 9.
+    pub fn set_collidable(&mut self, collidable: bool) {
+        self.0 = (self.0 & !(1 << 9)) | u64::from(collidable) << 9;
     }
 
     /// The rotation: three angles in whole degrees.
@@ -308,9 +368,315 @@ impl Markers {
     }
 }
 
+/// The prop of a marker in the grid.
+///
+/// # Panics
+///
+/// If the marker has none (a cleared marker: the original reads through
+/// the NULL pointer).
+fn prop_of<W: ActorWorld>(world: &W, marker: MarkerId) -> CubePropRef {
+    world
+        .markers()
+        .get(marker)
+        .prop
+        .expect("a marker in the grid has its prop")
+}
+
+/// A position in whole units as the prop keeps it: the low 16 bits of each
+/// component.
+fn short_position(position: &IntVec3) -> ShortVec3 {
+    ShortVec3 {
+        x: position.x as i16,
+        y: position.y as i16,
+        z: position.z as i16,
+    }
+}
+
+/// Gives a marker a new prop in a cube. The prop holds the marker, the
+/// position (the low 16 bits of each component) and the marker's bits
+/// ([`CubePropFlags::set_for_marker`](super::props::CubePropFlags::set_for_marker),
+/// with a random number of the secondary stream); the marker holds the
+/// prop and the cube's id (its low 16 bits).
+#[doc(alias = "func_800EBC0C")]
+pub fn add_to_cube<W>(
+    world: &mut W,
+    cube: CubeRef,
+    position: &IntVec3,
+    marker: MarkerId,
+    is_model: bool,
+) where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    let prop = world.new_cube_prop(cube);
+    let entry = world.cube_prop_mut(prop);
+    entry.position = short_position(position);
+    entry.marker = Some(marker);
+    let random = world.rng_mut().next_secondary_int_in(0, 0x20);
+    world
+        .cube_prop_mut(prop)
+        .flags
+        .set_for_marker(is_model, random);
+    world.markers_mut().get_mut(marker).prop = Some(prop);
+    let cube_id = world.cube_id(cube);
+    world.markers_mut().get_mut(marker).cube = cube_id as i16;
+}
+
+/// Moves a marker's prop from one cube to another: the old prop goes, a
+/// new one in the other cube takes the position and keeps the old prop's
+/// bits (its random number too).
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EBCD0")]
+pub fn move_between_cubes<W>(
+    world: &mut W,
+    marker: MarkerId,
+    position: &IntVec3,
+    from: CubeRef,
+    to: CubeRef,
+) where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    let old = prop_of(world, marker);
+    let kept = world.cube_prop(old).flags;
+    let is_model = world.remove_cube_prop(from, old);
+    add_to_cube(world, to, position, marker, is_model);
+    let new = prop_of(world, marker);
+    world.cube_prop_mut(new).flags = kept;
+}
+
+/// Moves a marker's prop from its cube to the cube of an id.
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EBD2C")]
+pub fn move_to_cube_id<W>(world: &mut W, marker: MarkerId, position: &IntVec3, cube_id: i32)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    let from_id = i32::from(world.markers().get(marker).cube);
+    let from = world.cube_by_id(from_id);
+    let to = world.cube_by_id(cube_id);
+    move_between_cubes(world, marker, position, from, to);
+}
+
+/// Puts a new marker into the grid: into the cube of its position, or into
+/// the cube of the markers kept out of the grid.
+#[doc(alias = "func_800EBE74")]
+pub fn enter_grid<W>(world: &mut W, position: &IntVec3, marker: MarkerId, is_model: bool)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    let cube = if world.markers().get(marker).stamp.outside_cubes() {
+        world.outside_cube()
+    } else {
+        world.cube_at(position)
+    };
+    add_to_cube(world, cube, position, marker, is_model);
+}
+
+/// Makes a marker: the first free slot, cleared, with the next running
+/// number, the kind (its low ten bits), whether it stays out of the grid,
+/// the default collision handlers and bit 9 of its packed words set; then
+/// its prop in the grid.
+///
+/// # Panics
+///
+/// If the pool is full. \[G\] The original goes on with a NULL marker and
+/// clears 0x30 bytes at address 0.
+#[doc(alias = "func_800EBED4")]
+pub fn create<W>(
+    world: &mut W,
+    position: &IntVec3,
+    is_model: bool,
+    kind: u32,
+    outside_cubes: bool,
+) -> MarkerId
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    let markers = world.markers_mut();
+    let id = markers.alloc().expect("the marker pool is full");
+    let number = markers.take_number();
+    let marker = markers.get_mut(id);
+    *marker = Marker::default();
+    marker.stamp.set_number(number);
+    marker.packed.set_kind(kind);
+    marker.stamp.set_outside_cubes(outside_cubes);
+    marker.handlers = Some(HandlersRef::DEFAULT);
+    marker.packed.set_collidable(true);
+    enter_grid(world, position, id, is_model);
+    id
+}
+
+/// [`create`] at a position of floats, truncated to whole units.
+///
+/// # Panics
+///
+/// As [`create`], and as `float_to_int` for a component that does not fit
+/// an `i32` (the console stops there).
+#[doc(alias = "func_800EBF8C")]
+pub fn create_at<W>(
+    world: &mut W,
+    position: &Vec3,
+    is_model: bool,
+    kind: u32,
+    outside_cubes: bool,
+) -> MarkerId
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    let mut whole = IntVec3::default();
+    float_to_int(&mut whole, position);
+    create(world, &whole, is_model, kind, outside_cubes)
+}
+
+/// [`create_at`] for a marker in the grid.
+///
+/// # Panics
+///
+/// As [`create_at`].
+#[doc(alias = "func_800EBFD4")]
+pub fn create_in_grid<W>(world: &mut W, position: &Vec3, is_model: bool, kind: u32) -> MarkerId
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + EngineWorld,
+{
+    create_at(world, position, is_model, kind, false)
+}
+
+/// Frees a marker: its prop leaves its cube, and its slot goes back to the
+/// pool.
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EBFF4")]
+pub fn free<W>(world: &mut W, marker: MarkerId)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld,
+{
+    let cube_id = i32::from(world.markers().get(marker).cube);
+    let cube = world.cube_by_id(cube_id);
+    let prop = prop_of(world, marker);
+    world.remove_cube_prop(cube, prop);
+    world.markers_mut().release(marker);
+}
+
+/// Sets the position of a marker's prop (the low 16 bits of each
+/// component), without a change of cube.
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EC030")]
+pub fn set_prop_position<W>(world: &mut W, marker: MarkerId, position: &IntVec3)
+where
+    W: ActorWorld + PendingFramework,
+{
+    let prop = prop_of(world, marker);
+    world.cube_prop_mut(prop).position = short_position(position);
+}
+
+/// Moves a marker: its prop moves to the cube of the new position when the
+/// cube's id differs from the marker's (a marker kept out of the grid asks
+/// for the id -1), else only its position changes; then a marker with
+/// [`MarkerPacked::touches_triggers`] sets off the triggers it touches.
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EC058")]
+pub fn move_to<W>(world: &mut W, marker: MarkerId, position: &IntVec3)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+{
+    let cube_id = if world.markers().get(marker).stamp.outside_cubes() {
+        -1
+    } else {
+        world.cube_id_at(position)
+    };
+    if cube_id == i32::from(world.markers().get(marker).cube) {
+        set_prop_position(world, marker, position);
+    } else {
+        move_to_cube_id(world, marker, position, cube_id);
+    }
+    if world.markers().get(marker).packed.touches_triggers() {
+        world.touch_triggers(marker);
+    }
+}
+
+/// [`move_to`] a position of floats, truncated to whole units.
+///
+/// # Panics
+///
+/// As [`move_to`], and as `float_to_int`.
+#[doc(alias = "func_800EC0EC")]
+pub fn move_to_float<W>(world: &mut W, marker: MarkerId, position: &Vec3)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+{
+    let mut whole = IntVec3::default();
+    float_to_int(&mut whole, position);
+    move_to(world, marker, &whole);
+}
+
+/// Turns a marker ([`MarkerPacked::set_rotation`]) and moves it
+/// ([`move_to_float`]).
+///
+/// # Panics
+///
+/// As [`MarkerPacked::set_rotation`] and [`move_to_float`].
+#[doc(alias = "func_800EC124")]
+pub fn place<W>(world: &mut W, marker: MarkerId, position: &Vec3, rotation: &Vec3)
+where
+    W: ActorWorld + PendingFramework + SpatialWorld + TriggerWorld + EngineWorld,
+{
+    world
+        .markers_mut()
+        .get_mut(marker)
+        .packed
+        .set_rotation(rotation);
+    move_to_float(world, marker, position);
+}
+
+/// The position of a marker's prop, in whole units.
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EC370")]
+pub fn prop_position<W>(world: &W, marker: MarkerId) -> ShortVec3
+where
+    W: ActorWorld + PendingFramework,
+{
+    world.cube_prop(prop_of(world, marker)).position
+}
+
+/// The position of a marker's prop, as floats.
+///
+/// # Panics
+///
+/// If the marker has no prop (it is not in the grid).
+#[doc(alias = "func_800EC398")]
+pub fn prop_position_f32<W>(world: &W, marker: MarkerId) -> Vec3
+where
+    W: ActorWorld + PendingFramework,
+{
+    let mut position = Vec3::default();
+    short_to_float(&mut position, &prop_position(world, marker));
+    position
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actors::framework::Framework;
+    use crate::actors::framework::kind::{ActorInfo, KindFlag, KindRef};
+    use crate::actors::framework::props::CubeProp;
+    use bt_core::math::rng::Rng;
+    use bt_render::model::actor_lighting::ActorLighting;
 
     #[test]
     fn slots_are_taken_lowest_first_until_the_pool_is_full() {
@@ -358,5 +724,280 @@ mod tests {
         let mut stamp = MarkerStamp(1);
         stamp.set_number(0x8123);
         assert_eq!((stamp.number(), stamp.outside_cubes()), (0x123, true));
+        stamp.set_outside_cubes(false);
+        assert_eq!(stamp, MarkerStamp(0x246));
+    }
+
+    /// A world of the grid: cube `c` has id `c`, the position's cube is
+    /// `at`, the outside cube is 99; the props are a list; the grid's and
+    /// the props' up-calls are logged.
+    #[derive(Default)]
+    struct GridWorld {
+        framework: Framework,
+        props: Vec<CubeProp>,
+        rng: Rng,
+        at: u32,
+        log: Vec<String>,
+    }
+
+    impl ActorWorld for GridWorld {
+        fn framework(&self) -> &Framework {
+            &self.framework
+        }
+        fn framework_mut(&mut self) -> &mut Framework {
+            &mut self.framework
+        }
+        fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
+            unreachable!("the grid asks no kind")
+        }
+    }
+
+    impl EngineWorld for GridWorld {
+        fn actor_lighting(&self) -> &ActorLighting {
+            unreachable!("the grid lights nothing")
+        }
+        fn actor_lighting_mut(&mut self) -> &mut ActorLighting {
+            unreachable!("the grid lights nothing")
+        }
+        fn rng_mut(&mut self) -> &mut Rng {
+            &mut self.rng
+        }
+    }
+
+    macro_rules! never {
+        ($($name:ident),*) => {
+            $(fn $name(&mut self) {
+                unreachable!(stringify!($name))
+            })*
+        };
+    }
+
+    macro_rules! never_actor {
+        ($($name:ident),*) => {
+            $(fn $name(&mut self, _: ActorIndex) {
+                unreachable!(stringify!($name))
+            })*
+        };
+    }
+
+    impl PendingFramework for GridWorld {
+        never!(
+            init_animations,
+            free_animations,
+            init_floors,
+            free_floors,
+            init_respawns,
+            free_respawns,
+            init_respawn_delay,
+            free_shared_animations,
+            reset_shared_animations,
+            update_shared_animations,
+            refresh_player_sense,
+            auto_spawn
+        );
+        never_actor!(
+            update_animation,
+            update_fade,
+            update_respawn,
+            update_floor_tint,
+            update_bounce,
+            sync_marker,
+            refresh_environment_zone,
+            update_shadow,
+            release_resources,
+            release_floor_record,
+            release_animation,
+            stop_loop_sound,
+            release_floor,
+            release_respawn
+        );
+        fn player_sense_position(&mut self) -> Vec3 {
+            unreachable!("player_sense_position")
+        }
+        fn kind_has(&mut self, _: ActorIndex, _: KindFlag) -> bool {
+            unreachable!("kind_has")
+        }
+        fn model_cached(&mut self, _: ActorIndex) -> bool {
+            unreachable!("model_cached")
+        }
+        fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef {
+            self.log.push(format!("new_cube_prop {}", cube.0));
+            self.props.push(CubeProp::default());
+            CubePropRef(self.props.len() as u16 - 1)
+        }
+        /// Answers the prop's model bit.
+        fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool {
+            self.log
+                .push(format!("remove_cube_prop {} {}", cube.0, prop.0));
+            self.props[usize::from(prop.0)].flags.is_model()
+        }
+        fn cube_prop(&self, prop: CubePropRef) -> &CubeProp {
+            &self.props[usize::from(prop.0)]
+        }
+        fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
+            &mut self.props[usize::from(prop.0)]
+        }
+    }
+
+    impl SpatialWorld for GridWorld {
+        fn cube_id(&mut self, cube: CubeRef) -> i32 {
+            cube.0 as i32
+        }
+        fn cube_by_id(&mut self, id: i32) -> CubeRef {
+            self.log.push(format!("cube_by_id {id}"));
+            CubeRef(id as u32)
+        }
+        fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
+            self.log.push("cube_at".to_string());
+            CubeRef(self.at)
+        }
+        fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
+            self.at as i32
+        }
+        fn outside_cube(&mut self) -> CubeRef {
+            self.log.push("outside_cube".to_string());
+            CubeRef(99)
+        }
+    }
+
+    impl TriggerWorld for GridWorld {
+        fn touch_triggers(&mut self, marker: MarkerId) {
+            self.log.push(format!("touch_triggers {}", marker.0));
+        }
+    }
+
+    const AT: IntVec3 = IntVec3 {
+        x: 0x1_2345,
+        y: -1,
+        z: 40000,
+    };
+
+    #[test]
+    fn a_new_marker_enters_the_cube_of_its_position() {
+        let mut world = GridWorld {
+            at: 7,
+            ..GridWorld::default()
+        };
+        world.framework.markers.reset_numbers();
+        let id = create(&mut world, &AT, true, 0x123, false);
+        assert_eq!(id, MarkerId(0));
+        assert_eq!(world.log, ["cube_at", "new_cube_prop 7"]);
+        let marker = world.framework.markers.get(id);
+        assert_eq!(marker.prop, Some(CubePropRef(0)));
+        assert_eq!(marker.cube, 7);
+        assert_eq!(marker.handlers, Some(HandlersRef::DEFAULT));
+        assert_eq!(marker.packed.kind(), 0x123);
+        assert!(marker.packed.collidable());
+        assert_eq!(i32::from(marker.stamp.number()), FIRST_NUMBER);
+        assert!(!marker.stamp.outside_cubes());
+        let prop = world.props[0];
+        assert_eq!(prop.marker, Some(id));
+        // The low 16 bits of each component.
+        assert_eq!(
+            prop.position,
+            ShortVec3 {
+                x: 0x2345,
+                y: -1,
+                z: 40000u16 as i16
+            }
+        );
+        assert!(prop.flags.is_model());
+        assert!(prop.flags.random() < 0x20);
+    }
+
+    #[test]
+    fn a_marker_outside_the_cubes_enters_the_outside_cube() {
+        let mut world = GridWorld::default();
+        let id = create(&mut world, &AT, false, 0, true);
+        assert_eq!(world.log, ["outside_cube", "new_cube_prop 99"]);
+        assert!(world.framework.markers.get(id).stamp.outside_cubes());
+        assert!(!world.props[0].flags.is_model());
+    }
+
+    #[test]
+    #[should_panic(expected = "the marker pool is full")]
+    fn a_creation_in_a_full_pool_panics() {
+        // The original clears 0x30 bytes at address 0 there (a finding).
+        let mut world = GridWorld::default();
+        world.framework.markers.used_mut().fill(0xFF);
+        create(&mut world, &AT, false, 0, false);
+    }
+
+    #[test]
+    fn a_move_within_the_cube_keeps_the_prop() {
+        let mut world = GridWorld {
+            at: 7,
+            ..GridWorld::default()
+        };
+        let id = create(&mut world, &AT, false, 0, false);
+        world.log.clear();
+        let to = IntVec3 { x: 1, y: 2, z: 3 };
+        move_to(&mut world, id, &to);
+        assert!(world.log.is_empty());
+        assert_eq!(prop_position(&world, id), ShortVec3 { x: 1, y: 2, z: 3 });
+    }
+
+    #[test]
+    fn a_move_to_another_cube_takes_a_new_prop_with_the_old_bits() {
+        let mut world = GridWorld {
+            at: 7,
+            ..GridWorld::default()
+        };
+        let id = create(&mut world, &AT, true, 0, false);
+        let bits = world.props[0].flags;
+        world.framework.markers.get_mut(id).packed.0 |= 1 << 10;
+        world.log.clear();
+        world.at = 8;
+        move_to(&mut world, id, &AT);
+        assert_eq!(
+            world.log,
+            [
+                "cube_by_id 7",
+                "cube_by_id 8",
+                "remove_cube_prop 7 0",
+                "new_cube_prop 8",
+                "touch_triggers 0"
+            ]
+        );
+        let marker = world.framework.markers.get(id);
+        assert_eq!((marker.prop, marker.cube), (Some(CubePropRef(1)), 8));
+        assert_eq!(world.props[1].flags, bits);
+    }
+
+    #[test]
+    fn a_marker_outside_the_cubes_moves_from_its_cube_to_cube_id_minus_one() {
+        let mut world = GridWorld::default();
+        let id = create(&mut world, &AT, false, 0, true);
+        world.log.clear();
+        move_to(&mut world, id, &AT);
+        assert_eq!(world.log[..2], ["cube_by_id 99", "cube_by_id -1"]);
+    }
+
+    #[test]
+    fn a_free_removes_the_prop_and_releases_the_slot() {
+        let mut world = GridWorld {
+            at: 7,
+            ..GridWorld::default()
+        };
+        let id = create(&mut world, &AT, false, 0, false);
+        world.log.clear();
+        free(&mut world, id);
+        assert_eq!(world.log, ["cube_by_id 7", "remove_cube_prop 7 0"]);
+        assert_eq!(world.framework.markers.used(), &[0; 25]);
+    }
+
+    #[test]
+    #[should_panic(expected = "a marker in the grid has its prop")]
+    fn a_marker_without_a_prop_panics() {
+        let mut world = GridWorld::default();
+        let id = world.framework.markers.alloc().unwrap();
+        free(&mut world, id);
+    }
+
+    #[test]
+    fn the_float_position_of_a_prop_is_its_whole_units() {
+        let mut world = GridWorld::default();
+        let id = create_in_grid(&mut world, &Vec3::new(-2.75, 3.5, 0.0), false, 0);
+        assert_eq!(prop_position_f32(&world, id), Vec3::new(-2.0, 3.0, 0.0));
     }
 }

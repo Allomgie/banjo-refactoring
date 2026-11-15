@@ -15,7 +15,10 @@
 //! - [`messages`]: messages and the reply registers (`core2/1EDA900.c`).
 //! - [`kind`]: the descriptor of an actor kind and how an actor reaches it.
 //! - [`markers`]: the marker pool (`core2/1EC4CC0.c`, in part): allocation,
-//!   release, the running number and the marker's setters.
+//!   release, the running number, the marker's setters, its prop in the cube
+//!   grid and its position.
+//! - [`props`]: the props of the cube grid, as far as markers need them
+//!   (provisional for wave 4a's group 2).
 //! - [`world`]: the framework's state and what it needs from the rest of the
 //!   game.
 //!
@@ -30,10 +33,11 @@ pub mod kind;
 pub mod manager;
 pub mod markers;
 pub mod messages;
+pub mod props;
 pub mod world;
 
 pub use array::{Actor, ActorCursor, ActorIndex, Actors};
 pub use kind::{ActorInfo, KindRef};
-pub use markers::{Marker, MarkerId, MarkerPacked, MarkerStamp, Markers};
+pub use markers::{HandlersRef, Marker, MarkerId, MarkerPacked, MarkerStamp, Markers};
 pub use messages::{Message, MessageReplies, ReplyRef};
 pub use world::{ActorWorld, Framework};

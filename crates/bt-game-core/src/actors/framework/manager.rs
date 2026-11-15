@@ -48,11 +48,11 @@
 
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::kind::{KindFlag, actor_info};
-use super::markers::MarkerId;
+use super::markers::{MarkerId, free as free_marker};
 use super::messages::{Message, broadcast, send_message};
 use super::world::{
     ActorWorld, CameraWorld, CutsceneWorld, EngineWorld, Framework, MeshFxWorld, PathWorld,
-    PendingFramework, SceneWorld,
+    PendingFramework, SceneWorld, SpatialWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -150,6 +150,7 @@ pub fn free<W>(world: &mut W)
 where
     W: ActorWorld
         + PendingFramework
+        + SpatialWorld
         + PathWorld
         + MeshFxWorld
         + EngineWorld
@@ -162,7 +163,7 @@ where
         run_remove_hook(world, index);
         release_components(world, index);
         if let Some(marker) = world.actors().get(index).marker {
-            world.free_marker(marker);
+            free_marker(world, marker);
         }
         next = world.actors().previous(&mut cursor);
     }
@@ -286,7 +287,7 @@ fn update_actor<W>(
 #[doc(alias = "func_800FFA3C")]
 pub fn remove_actor<W>(world: &mut W, actor: ActorIndex)
 where
-    W: ActorWorld + PendingFramework + PathWorld,
+    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
 {
     let marker = world
         .actors()
@@ -300,7 +301,7 @@ where
     } = world.framework_mut();
     let index = markers.get(marker).actor_index();
     actors.remove(markers, index);
-    world.free_marker(marker);
+    free_marker(world, marker);
 }
 
 impl Framework {
@@ -351,7 +352,7 @@ impl Framework {
 #[doc(alias = "func_800FFB74")]
 pub fn remove_marked<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld,
+    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
 {
     if world.framework().pending_deletes <= 0 {
         return;
@@ -477,7 +478,7 @@ pub fn run_first_update<W: ActorWorld + PendingFramework>(world: &mut W, actor: 
 #[doc(alias = "func_801001D8")]
 pub fn run_first_updates<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld,
+    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
 {
     world.refresh_player_sense();
     let mut cursor = ActorCursor::default();
@@ -496,7 +497,7 @@ where
 #[doc(alias = "func_801002C0")]
 pub fn settle_actors<W>(world: &mut W)
 where
-    W: ActorWorld + PendingFramework + PathWorld,
+    W: ActorWorld + PendingFramework + PathWorld + SpatialWorld,
 {
     run_first_updates(world);
     world.auto_spawn();
@@ -541,6 +542,9 @@ mod tests {
     use crate::actors::framework::array::Actor;
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags, LifecycleFlags};
     use crate::actors::framework::kind::{ActorInfo, KindRef};
+    use crate::actors::framework::props::{CubeProp, CubePropRef};
+    use crate::actors::framework::world::CubeRef;
+    use bt_core::math::vec3::IntVec3;
 
     /// A world that logs every up-call. Kind 0's update marks its actor for
     /// deletion, kind 1's spawns an actor.
@@ -658,8 +662,37 @@ mod tests {
         fn model_cached(&mut self, _: ActorIndex) -> bool {
             false
         }
-        fn free_marker(&mut self, marker: MarkerId) {
-            self.log.push(format!("free_marker {}", marker.0));
+        fn new_cube_prop(&mut self, _: CubeRef) -> CubePropRef {
+            unreachable!("no marker is made")
+        }
+        /// The marker's free: its prop `i` is marker `i`'s.
+        fn remove_cube_prop(&mut self, _: CubeRef, prop: CubePropRef) -> bool {
+            self.log.push(format!("free_marker {}", prop.0));
+            false
+        }
+        fn cube_prop(&self, _: CubePropRef) -> &CubeProp {
+            unreachable!("no prop is read")
+        }
+        fn cube_prop_mut(&mut self, _: CubePropRef) -> &mut CubeProp {
+            unreachable!("no prop is written")
+        }
+    }
+
+    impl SpatialWorld for TestWorld {
+        fn cube_id(&mut self, _: CubeRef) -> i32 {
+            unreachable!("no marker is made")
+        }
+        fn cube_by_id(&mut self, id: i32) -> CubeRef {
+            CubeRef(id as u32)
+        }
+        fn cube_at(&mut self, _: &IntVec3) -> CubeRef {
+            unreachable!("no marker is made")
+        }
+        fn cube_id_at(&mut self, _: &IntVec3) -> i32 {
+            unreachable!("no marker moves")
+        }
+        fn outside_cube(&mut self) -> CubeRef {
+            unreachable!("no marker is made")
         }
     }
 
@@ -699,11 +732,9 @@ mod tests {
             .collect();
         world.framework.actors = Actors::from_actors(actors);
         for i in 0..kinds.len() {
-            world
-                .framework
-                .markers
-                .get_mut(MarkerId(i as u8))
-                .set_actor_index(ActorIndex(i));
+            let marker = world.framework.markers.get_mut(MarkerId(i as u8));
+            marker.set_actor_index(ActorIndex(i));
+            marker.prop = Some(CubePropRef(i as u16));
         }
         world
     }

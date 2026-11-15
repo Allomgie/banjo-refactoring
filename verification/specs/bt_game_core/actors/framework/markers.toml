@@ -7,14 +7,15 @@
 # number (an int at +0x259C, D_8013546C). The three are state words here.
 #
 # A marker function takes a pointer into the pool: the slot is the
-# pointer's distance from the pool's start (the release computes it). The
-# harness passes a struct input as the start of an object, and places a
-# state block only at a symbol, so a marker input is the pool's start: slot
-# 0 (stage F record Q-F11). The release's arithmetic for the other slots is
-# covered by the unit tests of markers.rs. The oracle test
-# (port_tests/tests/actors_framework_markers.rs) fills the bitmap's leading
-# bytes in a part of the cases, so that the allocation reaches the late
-# bytes and the full pool.
+# pointer's distance from the pool's start (the release computes it). A
+# marker input is a `ptr` input, which generated cases leave NULL; the
+# oracle test (port_tests/tests/actors_framework_markers.rs) points it at a
+# slot of the pool (any slot; the first and the last in a quarter of the
+# cases each), and the harness passes the slot's address (stage F record
+# Q-F11). The test also fills the bitmap's leading bytes in a part of the
+# cases, so that the allocation reaches the late bytes and the full pool;
+# for the creations it always leaves one slot free. For the functions of
+# the cube grid (C4b, below) the test gives the marker input a prop.
 #
 # Not ported: func_800EBB6C and func_800EBC04, which are empty (mapping
 # target none::matching_artifact).
@@ -29,14 +30,17 @@ cases = 400
 name = "Marker"
 size = 0x30
 fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
   { offset = 0x0C, type = "u32", name = "custom_hits" },
   { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFE, 0xFFFF] },
   { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0xFFFE, 0xFFFF] },
   { offset = 0x16, type = "u16", name = "animation" },
   { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFE, 0xFFFF] },
   { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x1F, 0x20, 0xFFE0, 0xFFFF] },
+  { offset = 0x1C, type = "i16", name = "cube", special = [-1, 0, 1, 0x7FFF, -32768] },
   { offset = 0x24, type = "u32", name = "packed_high" },
-  { offset = 0x28, type = "u32", name = "packed_low" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0x400, 0x600, 0xFFFFF9FF, 0xFFFFFFFF] },
 ]
 
 [[layout]]
@@ -44,6 +48,28 @@ name = "UsedSlots"
 size = 0x1C
 fields = [
   { offset = 0x0, type = "u8[25]", name = "used", special = [0, 0x7F, 0xFE, 0xFF] },
+]
+
+# A marker's prop in the cube grid (core2/1EC2FD0.c): the marker, the
+# position and the packed bits (see props.rs).
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", special = [0, -1, 0x7FFF, -32768] },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 2, 0xFFFD, 0xFFFF] },
+]
+
+# A position in whole units, as the callers pass it (an s32[3]): around the
+# ends of the halfword the prop keeps.
+[[layout]]
+name = "IntVec"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32", name = "x", range = [-40000.0, 40000.0], special = [0, -1, 0x7FFF, 0x8000, -32769, 0x10000, 2147483647] },
+  { offset = 0x4, type = "i32", name = "y", range = [-40000.0, 40000.0], special = [0, -1, 0x7FFF, 0x8000, -32769, 0x10000, 2147483647] },
+  { offset = 0x8, type = "i32", name = "z", range = [-40000.0, 40000.0], special = [0, -1, 0x7FFF, 0x8000, -32769, 0x10000, 2147483647] },
 ]
 
 # ---- state: the pool ----
@@ -67,6 +93,13 @@ type = "i32"
 range = [1700.0, 32780.0]
 special = [0, -1, 0x6B6, 0x6B7, 0x6B8, 0x7FFE, 0x7FFF, 0x8000, 2147483647, -2147483648]
 
+# The secondary stream of the random numbers (bt_core::math::rng), which a
+# new prop draws from (func_800DC214 runs for real).
+[[state]]
+name = "secondary_seed"
+global = "D_8012C7F4"
+type = "u32"
+
 # ---- the pool ----
 
 [[function]]
@@ -88,12 +121,12 @@ original = "func_800EBD78"
 rust = "Markers::alloc"
 returns = "ptr"
 
-# The marker is the pool's first (the test points the input at the pool).
+# The marker is any slot of the pool (the test points the input at it).
 [[function]]
 original = "func_800EBE24"
 rust = "Markers::release"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
 ]
 
 [[function]]
@@ -111,7 +144,7 @@ returns = "i32"
 original = "func_800EC340"
 rust = "Marker::set_actor_index"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
   { name = "index", type = "i32", range = [0.0, 2100.0], special = [0, 1, 0x7FF, 0x800, -1] },
 ]
 
@@ -119,7 +152,7 @@ inputs = [
 original = "func_800EC358"
 rust = "Marker::set_custom_hits"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
   { name = "custom_hits", type = "u32" },
 ]
 
@@ -127,7 +160,7 @@ inputs = [
 original = "func_800EC360"
 rust = "Marker::set_model"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
   { name = "model", type = "i32", special = [0, 0xFFFF, 0x10000, -1] },
 ]
 
@@ -135,7 +168,7 @@ inputs = [
 original = "func_800EC368"
 rust = "Marker::set_animation"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
   { name = "animation", type = "i32", special = [0, 0xFFFF, 0x10000, -1] },
 ]
 
@@ -146,5 +179,238 @@ original = "func_800EC800"
 rust = "Marker::actor_has_model"
 returns = "i32"
 inputs = [
-  { name = "marker", type = "Marker*" },
+  { name = "marker", type = "ptr" },
 ]
+
+# ---- the prop and the position (C4b) ----
+#
+# A marker's prop is a CubeProp object: the test gives the marker input one
+# (its +0x00), and the stub of func_800E99E0 (the new prop, wave 4a's group
+# 2) hands out another (I17), which the function fills in. The cube grid
+# (world::spatial, 4b) and the removal of a prop are stubs; a cube is a
+# plain word. func_800DC214 (the random number of a new prop, with
+# func_800DC1AC) runs for real on the secondary seed; float_to_int
+# (func_800EE904), short_to_float (func_800EE88C) and normalize_degrees
+# (func_800136E4, a label inside func_800136D0, which the allow list names)
+# run for real.
+# Positions of floats reach beyond the int range, so that the trap of the
+# conversion is compared.
+
+[[function]]
+original = "func_800EBC0C"
+rust = "add_to_cube"
+inputs = [
+  { name = "cube", type = "u32" },
+  { name = "position", type = "IntVec*" },
+  { name = "marker", type = "ptr" },
+  { name = "is_model", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_800EBCD0"
+rust = "move_between_cubes"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "position", type = "IntVec*" },
+  { name = "from", type = "u32" },
+  { name = "to", type = "u32" },
+]
+allow = ["func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_800EBD2C"
+rust = "move_to_cube_id"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "position", type = "IntVec*" },
+  { name = "cube_id", type = "i32", special = [-1, 0, 1, 0x7FFF, 0x8000, -32769] },
+]
+allow = ["func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_800EBE74"
+rust = "enter_grid"
+inputs = [
+  { name = "position", type = "IntVec*" },
+  { name = "marker", type = "ptr" },
+  { name = "is_model", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+allow = ["func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+# The pool always has a free slot (the test frees one in a full bitmap):
+# with a full pool the original clears 0x30 bytes at address 0 (a finding;
+# the port panics, unit test).
+[[function]]
+original = "func_800EBED4"
+rust = "create"
+returns = "ptr"
+inputs = [
+  { name = "position", type = "IntVec*" },
+  { name = "is_model", type = "i32", special = [0, 1, 2, 3, -1] },
+  { name = "kind", type = "i32", special = [0, 1, 0x3FF, 0x400, 0x401, -1] },
+  { name = "outside_cubes", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+allow = ["_bzero", "func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+# An int function without a return: it returns the new marker, which the
+# last call leaves in the result register.
+[[function]]
+original = "func_800EBF8C"
+rust = "create_at"
+returns = "ptr"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, -0.0, 0.9, -0.9, 32767.5, 32768.0, -32769.0, 2147483520.0, 2147483648.0, inf, nan] },
+  { name = "is_model", type = "i32", special = [0, 1, 2, -1] },
+  { name = "kind", type = "i32", special = [0, 0x3FF, 0x400, -1] },
+  { name = "outside_cubes", type = "i32", special = [0, 1, 2, -1] },
+]
+traps = "float_to_int"
+allow = ["func_800EE904", "_bzero", "func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+# The same: it returns what func_800EBF8C leaves.
+[[function]]
+original = "func_800EBFD4"
+rust = "create_in_grid"
+returns = "ptr"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, -0.0, 0.9, -0.9, 32767.5, 32768.0, -32769.0, 2147483520.0, 2147483648.0, inf, nan] },
+  { name = "is_model", type = "i32", special = [0, 1, 2, -1] },
+  { name = "kind", type = "i32", special = [0, 0x3FF, 0x400, -1] },
+]
+traps = "float_to_int"
+allow = ["func_800EE904", "_bzero", "func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BDC44", args = [], returns = "u32", value = "random" },
+  { callee = "func_800BDBC4", args = ["i32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_800EBFF4"
+rust = "free"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+]
+
+[[function]]
+original = "func_800EC030"
+rust = "set_prop_position"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "position", type = "IntVec*" },
+]
+
+# The test makes the cube id of the position the marker's in half of the
+# cases (the move then keeps the cube).
+[[function]]
+original = "func_800EC058"
+rust = "move_to"
+inputs = [
+  { name = "position", type = "IntVec*" },
+  { name = "marker", type = "ptr" },
+]
+allow = ["func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800EC0EC"
+rust = "move_to_float"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, -0.0, 0.9, -0.9, 32767.5, 32768.0, -32769.0, 2147483520.0, 2147483648.0, inf, nan] },
+  { name = "marker", type = "ptr" },
+]
+traps = "float_to_int"
+allow = ["func_800EE904", "func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+]
+
+# The angles are wrapped into a turn first, each stored before the next is
+# wrapped; a NaN or a huge angle traps there.
+[[function]]
+original = "func_800EC124"
+rust = "place"
+inputs = [
+  { name = "position", type = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, -0.0, 0.9, 32768.0, 2147483648.0, nan] },
+  { name = "marker", type = "ptr" },
+  { name = "rotation", type = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, -0.0, 0.5, 359.5, 360.0, -0.5, -360.0, 1.0e12, nan] },
+]
+traps = "float_to_int"
+b10 = "Diverges when an angle of the rotation is just above the smallest normal float (about 1.2e-38): the angle times 1/360 inside the wrap (func_800136E4) is subnormal, which the console flushes to zero and goes on, where the port's truncation panics (the effect listed for the trig helpers in docs/DEVIATIONS.md section 5). With the values on 137 of 400 cases differ; with them off none. Latent: the one caller (core2/1EDC7B0.c) passes an actor's rotation fields, as the callers of the angle functions do (bt_core::math::angle)."
+allow = ["func_800EE904", "func_800136D0", "func_800DC214", "func_800DC1AC"]
+stubs = [
+  { callee = "func_800BD97C", args = ["i32[3]"], returns = "i32", value = "random" },
+  { callee = "func_800BDB9C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E9AC0", args = ["u32", "ptr"], returns = "u32", value = "random_bool" },
+  { callee = "func_800E99E0", args = ["u32"], returns = "ptr", object = "CubeProp*" },
+  { callee = "func_800BD948", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800CDFD0", args = ["ptr"] },
+]
+
+[[function]]
+original = "func_800EC370"
+rust = "prop_position"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "out", type = "i16[3]" },
+]
+
+[[function]]
+original = "func_800EC398"
+rust = "prop_position_f32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "out", type = "f32[3]" },
+]
+allow = ["func_800EE88C"]

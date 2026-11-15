@@ -19618,7 +19618,7 @@ size = 0x30
 origin = ["include/common.h:Unk80132ED0"]
 source = "decomp"
 confidence = "medium"
-summary = "A map marker (prop): position record of an actor or object in the cube grid, drawn through its draw callback. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
+summary = "A map marker (prop): position record of an actor or object in the cube grid, with its prop in a cube and a getter of its collision handlers. Pool of 200 markers of 0x30 bytes at D_80132ED0 with an allocation bitmap and a running id (0x6B7..0x7FFF), core2/1EC4CC0.c. Actor+0x00 points to the actor's marker. In the port: a fixed pool of 200 with the stable id MarkerId, without generations (D-27, Q-F2: a stale id behaves as in the original)."
 aliases_note = "By hand, from the marker TU and the actor update loop; the other marker views are not searched yet."
 aliases = [
   "src/core2/1EC4CC0.c:MarkerCreate",
@@ -19650,15 +19650,26 @@ aliases = [
 ]
 
 [[type.field]]
+offset = 0x00
+name = "prop"
+c_name = "unk0"
+seen_as = ["src/core2/1EC4CC0.c:MarkerRef"]
+c_type = "void * (the cube prop)"
+rust_type = "Option<CubePropRef>"
+meaning = "The marker's entry in its cube's prop list (a CubeProp, core2/1EC2FD0.c); NULL before the marker enters the grid."
+confidence = "high"
+evidence = "func_800EBC0C, func_800EBCD0, func_800EBFF4, func_800EC030, func_800EC370; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
 offset = 0x08
-name = "draw"
+name = "handlers"
 c_name = "unk8"
 seen_as = ["src/core2/1EC4CC0.c:MarkerCreate.field_8"]
 c_type = "u32 * (a function pointer)"
-rust_type = "trait object or enum"
-meaning = "Draw callback of the marker's owner."
+rust_type = "Option<HandlersRef>"
+meaning = "The getter of the marker's collision handlers: a function that returns a table of five hooks. A new marker gets the framework's getter func_800EBB50 (the empty table)."
 confidence = "medium"
-evidence = "Mapping of core2/1EC4CC0.c: draw-callback invoke; rust_notes call +0x08 the draw function pointer."
+evidence = "func_800EBED4 writes func_800EBB50, compared in the runner (markers.toml); func_800EC3C4 calls it (C4c)."
 
 [[type.field]]
 offset = 0x0C
@@ -19751,6 +19762,28 @@ confidence = "high"
 evidence = "func_800EC340, func_801066C0, func_80106790; core2/1EC4CC0.c; compared in the runner (markers.toml), array.toml"
 
 [[type.field]]
+offset = 0x1C
+name = "cube"
+c_name = "unk1C"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The id of the cube whose prop list holds the marker's prop (the low 16 bits of the grid's cube id; -1 for the cube of the markers outside the grid)."
+confidence = "high"
+evidence = "func_800EBC0C writes it, func_800EBD2C, func_800EBFF4 and func_800EC058 read it; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x24
+bit_offset = 22
+bit_width = 10
+name = "kind"
+c_name = "- (inside unk24)"
+c_type = "u32:10"
+rust_type = "u32 (MarkerPacked::kind)"
+meaning = "The marker's kind, from the creator's argument."
+confidence = "high"
+evidence = "func_800EBED4; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
 offset = 0x24
 bit_offset = 7
 bit_width = 9
@@ -19791,6 +19824,30 @@ evidence = "func_800FF62C."
 
 [[type.field]]
 offset = 0x28
+bit_offset = 10
+bit_width = 1
+name = "touches_triggers"
+c_name = "- (inside unk28)"
+c_type = "u32:1"
+rust_type = "bool (MarkerPacked::touches_triggers)"
+meaning = "A move of the marker sets off the triggers of world::triggers (func_800CDFD0)."
+confidence = "high"
+evidence = "func_800EC058; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x28
+bit_offset = 9
+bit_width = 1
+name = "collidable"
+c_name = "- (inside unk28)"
+c_type = "u32:1"
+rust_type = "bool (MarkerPacked::collidable)"
+meaning = "Provisional name (stage F record Q-F8): set when the marker is made; group 3's marker-bit accessors (func_8010A590, func_8010A5B0) set and clear it, the actor's constructor clears it for some kinds."
+confidence = "low"
+evidence = "func_800EBED4 sets it, compared in the runner (markers.toml); its readers are not ported yet."
+
+[[type.field]]
+offset = 0x28
 bit_offset = 0
 bit_width = 7
 name = "draw_layers"
@@ -19800,3 +19857,72 @@ rust_type = "DrawLayers (bitflags)"
 meaning = "Which of the 7 prop draw layers the marker is drawn in."
 confidence = "medium"
 evidence = "Mapping of core2/1EC4CC0.c (world::scene target): the layer comes from a bitmask at marker+0x28 bits 0..6."
+
+
+[[type]]
+name = "CubeProp"
+module = "bt_game::actors::framework"
+kind = "struct"
+size = 0xC
+origin = ["src/core2/1EC2FD0.c:local_type"]
+source = "decomp"
+confidence = "medium"
+summary = "An entry of a cube's prop list (core2/1EC2FD0.c): a marker's prop holds the marker, its position in whole units and a halfword of bits. Declared provisionally by stage F (C4b) with the fields the marker functions write; group 2 of wave 4a (T7, core2/1EC2FD0.c) takes it over and completes it (stage F record Q-F12). In the port the props are kept by the world (PendingFramework::cube_prop), a marker refers to its prop by CubePropRef."
+aliases_note = "By hand, from core2/1EC2FD0.c and core2/1EC4CC0.c; other views are not searched yet."
+aliases = []
+
+[[type.field]]
+offset = 0x00
+name = "marker"
+c_name = "unk_0"
+c_type = "u32:30 (a pointer to the marker, in a marker's prop)"
+rust_type = "Option<MarkerId>"
+meaning = "The marker the prop belongs to, for a marker's prop; the decomp's view splits off the two low bits as flags, which a marker's pointer leaves clear."
+confidence = "medium"
+evidence = "func_800EBC0C; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x04
+name = "position"
+c_name = "unk_4, unk_8"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "The prop's position in whole units, the low 16 bits of the marker's position."
+confidence = "high"
+evidence = "func_800EBC0C, func_800EC030, func_800EC370; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x0A
+bit_offset = 6
+bit_width = 5
+name = "phase"
+c_name = "phase"
+c_type = "u16:5"
+rust_type = "u16 (CubePropFlags::random)"
+meaning = "A random number 0..31 of the RNG's secondary stream, drawn when the prop is made (func_800DC214(0, 0x20)); a move keeps it."
+confidence = "high"
+evidence = "func_800EBC0C, func_800EBCD0; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x0A
+bit_offset = 1
+bit_width = 1
+name = "is_model"
+c_name = "unk_bit1"
+c_type = "u16:1"
+rust_type = "bool (CubePropFlags::is_model)"
+meaning = "Provisional name (stage F record Q-F8): the creator's flag, kept by a move; it chooses the marker's radius function (func_800EC708, C4c)."
+confidence = "low"
+evidence = "func_800EBC0C, func_800EBCD0; core2/1EC4CC0.c; compared in the runner (markers.toml)"
+
+[[type.field]]
+offset = 0x0A
+bit_offset = 0
+bit_width = 1
+name = "is_actor"
+c_name = "is_actor"
+c_type = "u16:1"
+rust_type = "bool (bit 0 of CubePropFlags)"
+meaning = "The prop is a marker's (set by func_800E99E0, not by the marker functions)."
+confidence = "medium"
+evidence = "core2/1EC2FD0.c (not yet ported)"

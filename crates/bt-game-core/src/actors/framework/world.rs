@@ -23,7 +23,9 @@ use super::array::{ActorCursor, ActorIndex, Actors};
 use super::kind::{ActorInfo, KindFlag, KindRef};
 use super::markers::{MarkerId, Markers};
 use super::messages::MessageReplies;
-use bt_core::math::vec3::Vec3;
+use super::props::{CubeProp, CubePropRef};
+use bt_core::math::rng::Rng;
+use bt_core::math::vec3::{IntVec3, Vec3};
 use bt_render::model::actor_lighting::ActorLighting;
 
 /// The framework's state: the original's globals of the actor framework.
@@ -100,6 +102,9 @@ pub trait EngineWorld {
 
     /// The lighting of the actors' models, to change.
     fn actor_lighting_mut(&mut self) -> &mut ActorLighting;
+
+    /// The game's random numbers (`bt_core`).
+    fn rng_mut(&mut self) -> &mut Rng;
 }
 
 /// Up-calls into `world::scene`.
@@ -264,7 +269,50 @@ pub trait PendingFramework {
     /// original's `_suautobaddies_entrypoint_1`.
     fn auto_spawn(&mut self);
 
-    /// Frees a marker: its cube entry and its slot. The original's
-    /// `func_800EBFF4` (stage F, C4).
-    fn free_marker(&mut self, marker: MarkerId);
+    /// Makes a prop in a cube and hands it out; the caller fills it in.
+    /// The original's `func_800E99E0`.
+    fn new_cube_prop(&mut self, cube: CubeRef) -> CubePropRef;
+
+    /// Removes a prop from its cube; returns whether it was a model (its
+    /// bit 1). The original's `func_800E9AC0`.
+    fn remove_cube_prop(&mut self, cube: CubeRef, prop: CubePropRef) -> bool;
+
+    /// A prop of the cube grid (the array `D_80132DB4`).
+    fn cube_prop(&self, prop: CubePropRef) -> &CubeProp;
+
+    /// A prop of the cube grid, to change.
+    fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp;
+}
+
+/// A cube of the grid, as `world::spatial` (4b) hands it out. The framework
+/// only passes it back to `world::spatial`; 4b gives it its form (the
+/// original passes a pointer to the cube).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CubeRef(pub u32);
+
+/// Up-calls into `world::spatial`: the cube grid.
+pub trait SpatialWorld {
+    /// The id of a cube. The original's `func_800BD948`.
+    fn cube_id(&mut self, cube: CubeRef) -> i32;
+
+    /// The cube of an id. The original's `func_800BDB9C`.
+    fn cube_by_id(&mut self, id: i32) -> CubeRef;
+
+    /// The cube a position lies in. The original's `func_800BDBC4`.
+    fn cube_at(&mut self, position: &IntVec3) -> CubeRef;
+
+    /// The id of the cube a position lies in. The original's
+    /// `func_800BD97C`.
+    fn cube_id_at(&mut self, position: &IntVec3) -> i32;
+
+    /// The cube that holds the markers kept out of the grid. The
+    /// original's `func_800BDC44`.
+    fn outside_cube(&mut self) -> CubeRef;
+}
+
+/// Up-calls into `world::triggers`.
+pub trait TriggerWorld {
+    /// Lets a marker that has moved set off the triggers it touches. The
+    /// original's `func_800CDFD0`.
+    fn touch_triggers(&mut self, marker: MarkerId);
 }

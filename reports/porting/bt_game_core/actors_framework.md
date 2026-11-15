@@ -11,7 +11,7 @@ constraints are in the stage F decision record.
 | `core2/1EDFED0.c` | `actors::framework::array` (`Actors`) | 13 | 12 | 4800 | 0 | 0 |
 | `core2/1EDA900.c` | `actors::framework::messages` | 12 | 11 | 4400 | 0 | 0 |
 | `core2/1ED8C80.c` | `actors::framework::manager` (and `kind`) | 28 | 23 | 9200 | 0 | 0 |
-| `core2/1EC4CC0.c` (marker part, so far) | `actors::framework::markers` | 38 | 12 | 4800 | 0 | 0 |
+| `core2/1EC4CC0.c` (marker part, so far) | `actors::framework::markers` | 38 | 26 | 10400 | 305 | 0 |
 
 ### core2/1EDFED0.c: the actor array
 
@@ -174,33 +174,73 @@ mutation check's survivor 69, see the record).
 
 ### core2/1EC4CC0.c: the marker pool (in part)
 
-Ported so far: the pool and the marker's setters, 12 of the 38 functions
-of the marker target; the cube entry, the position, the collision
-handlers, the model's radius and the draw are left (stage F record §7).
-`Markers` holds the 200 markers, the bitmap of the slots in use and the
-running number; `MarkerId` is the slot. The allocation takes the lowest
-free slot, as the original's bitmap search does; the release clears the
-slot's bit with a mask derived from the slot (`!(0x80 >> bit)`), not
+Ported so far: the pool and the marker's setters (C4a) and the cube entry
+and the position (C4b), 26 of the 38 functions of the marker target; the
+collision handlers, the model's radius and the draw are left (C4c, stage F
+record §7). `Markers` holds the 200 markers, the bitmap of the slots in use
+and the running number; `MarkerId` is the slot. The allocation takes the
+lowest free slot, as the original's bitmap search does; the release clears
+the slot's bit with a mask derived from the slot (`!(0x80 >> bit)`), not
 copied from the original's table. `Marker` names the bytes these functions
-touch: +0x0C (custom hits, a word), +0x12 (`MarkerStamp`: the running
-number and the bit that keeps the marker out of the cube grid), +0x14
-(model), +0x16 (animation).
+touch: +0x00 (the prop), +0x08 (the handlers' getter), +0x0C (custom hits,
+a word), +0x12 (`MarkerStamp`: the running number and the bit that keeps
+the marker out of the cube grid), +0x14 (model), +0x16 (animation), +0x1C
+(the cube's id), the words +0x24/+0x28 (`MarkerPacked`: the kind, the
+rotation, the bit that lets a move set off triggers, and bit 9, named
+`collidable` provisionally).
+
+A marker in the grid has a prop, an entry of its cube's prop list
+(`core2/1EC2FD0.c`, group 2 of wave 4a): `CubeProp` (the marker, the
+position in whole units, a halfword of bits) is declared provisionally in
+`props` with the fields the marker functions write (record Q-F12). The
+props live in the world: making and removing one (`func_800E99E0`,
+`func_800E9AC0`) and reading or writing one are `PendingFramework`
+methods; a marker holds a `CubePropRef`. The cube grid (`world::spatial`,
+4b) is `SpatialWorld` (the cube of an id or a position, a cube's id, the
+cube of the markers outside the grid), over a `CubeRef` that is a plain
+word until 4b ports the grid; the triggers (`func_800CDFD0`) are
+`TriggerWorld`. A new prop's random number comes from the RNG's secondary
+stream (`EngineWorld::rng_mut`). `manager` calls the marker's free
+directly.
 
 The specification gives the pool as three state words: the 200 markers
-(`D_80132ED0`), the bitmap (`D_80135450`) and the number (`D_8013546C`).
-The oracle test fills the bitmap's leading bytes in half of the
-allocation cases (all 25 in an eighth of those).
+(`D_80132ED0`), the bitmap (`D_80135450`) and the number (`D_8013546C`),
+and the secondary seed (`D_8012C7F4`). A marker input is any slot of the
+pool (a `ptr` input the harness relocates, record Q-F11; the first and the
+last slot in a quarter of the cases each); for the functions of the grid
+the oracle test gives the marker a prop (a `CubeProp` object whose marker
+is it), and the stub of `func_800E99E0` hands out another (I17). The test
+fills the bitmap's leading bytes in half of the allocation and creation
+cases (all 25 in an eighth of those; a creation always finds a free slot)
+and makes the cube id of a move's new position the marker's in half of
+the cases. Positions of floats reach beyond the int range: the trap of the
+conversion is compared (305 traps in 10,400 cases). The manager's
+specification holds the pool too, with the bitmap, since its removals free
+their markers for real.
 
 - **\[E\]** `func_800EBB74` tests the pool's address, which is never
   NULL: the port answers `true`.
 - **\[E\]** `func_800EBB6C` and `func_800EBC04` are empty: not ported
   (target `none::matching_artifact`).
+- **\[E\]** The cube grid, the props and the triggers are up-calls (see
+  above); the port keeps the props in the world and refers to them by
+  `CubePropRef`, where the original holds pointers into the cube lists.
 - **\[A\]** `func_800EC800` has no `return` for a marker without an actor;
   the original's result register then holds the test's zero, and the port
   returns `false` (compared: 0 mismatches).
-- **\[A\]** A marker input of the oracle can only be the pool's first
-  marker (the harness passes a struct input as an object's start and
-  places state blocks only at symbols, record Q-F11). The release's slot
-  arithmetic for the other slots is covered by unit tests.
-- **\[G\]** A full pool: `func_800EBD78` returns NULL, and its caller
-  `func_800EBED4` (not yet ported) zeroes 0x30 bytes at address 0.
+- **\[A\]** A marker that the grid functions move, free or read has a
+  prop: the original reads +0x00 without a test, the port panics ("a
+  marker in the grid has its prop"; unit test).
+- **\[G\]** A full pool: `func_800EBD78` returns NULL, and `func_800EBED4`
+  clears 0x30 bytes at address 0 and goes on with that marker. The port
+  panics ("the marker pool is full"; unit test); the oracle test always
+  leaves a slot free. DEVIATIONS §1.
+- **\[D\]** `func_800EBF8C` and `func_800EBFD4` are `int` functions without
+  a `return`: the result register holds the new marker that the last call
+  left there, which the port returns (compared as the returned pointer).
+- **B-10:** `func_800EC124` with an angle of the rotation just above the
+  smallest normal float: the wrap's quotient is subnormal, the console
+  flushes it and goes on, the port's truncation panics (137 of 400 cases
+  differ with the B-10 values on, none with them off; the values are off
+  for this entry). Latent: the one caller passes an actor's rotation
+  fields. DEVIATIONS §5.
