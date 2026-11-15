@@ -21,11 +21,12 @@
 
 use super::array::{ActorCursor, ActorIndex, Actors};
 use super::kind::{ActorInfo, KindFlag, KindRef};
-use super::markers::{MarkerId, Markers};
+use super::markers::{HandlersRef, HandlersTable, MarkerId, Markers};
 use super::messages::MessageReplies;
 use super::props::{CubeProp, CubePropRef};
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{IntVec3, Vec3};
+use bt_render::gfx::display_list::DisplayList;
 use bt_render::model::actor_lighting::ActorLighting;
 
 /// The framework's state: the original's globals of the actor framework.
@@ -282,6 +283,59 @@ pub trait PendingFramework {
 
     /// A prop of the cube grid, to change.
     fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp;
+
+    /// The table of collision handlers a getter other than the framework's
+    /// own hands out (wave 4a, group 3, registers the getters). The
+    /// original calls the getter at the marker's +0x08.
+    fn marker_handlers(&mut self, handlers: HandlersRef) -> HandlersTable;
+
+    /// The model of a marker's actor, loaded for the actor's hit set-up;
+    /// `None` without one. The original's `func_801039E4` (wave 4a, group
+    /// 1: `model_of`).
+    fn actor_model(&mut self, marker: MarkerId) -> Option<AssetRef>;
+
+    /// Draws an actor through its kind's draw hook, if the actor's flags
+    /// let it. The original's `func_8010A79C` (wave 4a, group 3).
+    fn draw_actor(&mut self, actor: ActorIndex, list: &mut DisplayList);
+}
+
+/// An asset of the cache, as `bt_assets::cache` hands it out (the
+/// original's pointer to the asset's data). The framework only passes it
+/// back to the asset services.
+///
+/// Provisional (stage F, C4c; as [`CubeRef`], Q-F13 of the stage F record):
+/// the unit that implements [`ModelWorld`] over `bt_assets` gives it its
+/// form.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AssetRef(pub u32);
+
+/// Up-calls into `bt_assets`: the asset cache (`core2/1EAF950.c`) and the
+/// queries of a model's and a sprite's data.
+pub trait ModelWorld {
+    /// The asset of an id, loaded on a miss; `None` when the cache cannot
+    /// give it. The original's `func_800D674C` (`AssetCache::get`).
+    fn cached_asset(&mut self, id: u16) -> Option<AssetRef>;
+
+    /// Whether the cache holds the asset of an id. The original's
+    /// `func_800D73CC` (`contains`).
+    fn asset_in_cache(&mut self, id: u16) -> bool;
+
+    /// Ends a use of the asset of an id. The original's `func_800D62E4`
+    /// (`end_use`).
+    fn end_asset_use(&mut self, id: u16);
+
+    /// Frees the cache's entry of an id. The original's `func_800D6CEC`
+    /// (`free_entry`).
+    fn free_asset(&mut self, id: u16);
+
+    /// The centre and the radius of a model's vertices. The original's
+    /// `func_800B237C` over the vertex list of `func_800B2840`
+    /// (`bt_assets::model`).
+    fn model_bounds(&mut self, model: AssetRef) -> (Vec3, f32);
+
+    /// The extent of a sprite in units, 0 without one. The original's
+    /// `func_800B0CFC` (`bt_assets::texture::billboard_extent`).
+    fn billboard_extent(&mut self, sprite: Option<AssetRef>) -> i32;
 }
 
 /// A cube of the grid, as `world::spatial` (4b) hands it out. The framework

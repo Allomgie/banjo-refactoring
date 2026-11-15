@@ -414,3 +414,202 @@ inputs = [
   { name = "out", type = "f32[3]" },
 ]
 allow = ["func_800EE88C"]
+
+# ---- the handlers, the radius and the draw (C4c) ----
+#
+# The actor array: the cell D_80136EE0 and, for the functions that look a
+# marker's actor up (func_80106790 and vector_at run for real), a vector
+# the test builds with one to four actors; the framework reads only an
+# actor's scale (+0x38). The test gives the marker an actor of the vector.
+# A marker's getter of its handlers (+0x08) is the framework's own
+# (func_800EBB50, which runs) or the callback handlers.get; the radius's
+# measure of func_800EC5C0 is the callback radius.measure. The asset cache
+# (core2/1EAF950.c), the model's vertices and bounds (core2/1E8BFE0.c,
+# core2/1E8A670.c) and the sprite's extent (core2/1E88E90.c) are stubs:
+# the framework reaches them through ModelWorld. The conversions of
+# bt_core (func_800EE940, func_800EE88C), the scale and the sum
+# (func_800EF334, func_800EF04C) run for real.
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# Room for four actors; the test builds the vector (the header, one to
+# four actors, their scales in [0, 4] or, in an eighth, one of 0, -0, 1,
+# 0.5, -1 and 1e30).
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size" },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x48, type = "f32", name = "actor_0_scale" },
+  { offset = 0xE4, type = "f32", name = "actor_1_scale" },
+  { offset = 0x180, type = "f32", name = "actor_2_scale" },
+  { offset = 0x21C, type = "f32", name = "actor_3_scale" },
+]
+
+# An asset of the cache and a model's vertex list: the framework only
+# passes them on.
+[[layout]]
+name = "Asset"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
+[[layout]]
+name = "Vertices"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[function]]
+original = "func_800EBB50"
+rust = "default_handlers"
+returns = "u32"
+
+[[function]]
+original = "func_800EC3C4"
+rust = "handlers"
+returns = "u32"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+stubs = [
+  { callee = "handlers.get", callback = true, args = [], returns = "u32", value = "random" },
+]
+
+[[function]]
+original = "func_800EC3E8"
+rust = "model_asset"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+]
+
+[[function]]
+original = "func_800EC428"
+rust = "marker_model"
+returns = "ptr"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+stubs = [
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr", object = { type = "Asset*", nullable = true, name = "actor_model" } },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+]
+
+# The extent is any int; half of it always converts.
+[[function]]
+original = "func_800EC48C"
+rust = "sprite_radius"
+returns = "f32"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800B0CFC", args = ["ptr"], returns = "i32", value = "random" },
+]
+
+# The centre is converted to whole units and stops beyond the int range.
+[[function]]
+original = "func_800EC504"
+rust = "model_radius"
+returns = "f32"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+traps = "float_to_int"
+allow = ["func_800EE940"]
+stubs = [
+  { callee = "func_800D73CC", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "Vertices*" },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, -0.0, 0.9, -0.9, 32767.5, 32768.0, 2147483648.0, nan] }, { out = "f32", range = [0.0, 3000.0], special = [0.0, 0.5, 1.0, 2047.9, 2048.0, 2049.5, -1.0, 2147483648.0, nan] }] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+]
+
+# The measure is the callback radius.measure (the test puts its address
+# into the input); the prop is the marker's (the test gives it one).
+[[function]]
+original = "func_800EC5C0"
+rust = "cached_radius"
+returns = "f32"
+inputs = [
+  { name = "prop", type = "ptr" },
+  { name = "measure", type = "u32" },
+]
+traps = "float_to_int"
+allow = ["func_80106790", "vector_at"]
+stubs = [
+  { callee = "radius.measure", callback = true, args = ["ptr"], returns = "f32", value = "random" },
+]
+
+[[function]]
+original = "func_800EC708"
+rust = "radius"
+returns = "f32"
+inputs = [
+  { name = "marker", type = "ptr" },
+]
+traps = "float_to_int"
+allow = ["func_80106790", "vector_at", "func_800EE940"]
+stubs = [
+  { callee = "func_800D73CC", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "Vertices*" },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 0.9, -0.9, 32768.0] }, { out = "f32", range = [0.0, 3000.0], special = [0.0, 0.5, 1.0, 2047.9, 2048.0, 2049.5] }] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_800B0CFC", args = ["ptr"], returns = "i32", value = "random" },
+]
+
+[[function]]
+original = "func_800EC75C"
+rust = "bounds"
+returns = "f32"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "centre", type = "f32[3]" },
+]
+traps = "float_to_int"
+allow = ["func_80106790", "vector_at", "func_800EE940", "func_800EE88C", "func_800EF334", "func_800EF04C"]
+stubs = [
+  { callee = "func_800D73CC", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Asset*", nullable = true } },
+  { callee = "func_800D62E4", args = ["i32"] },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = "Vertices*" },
+  { callee = "func_800B237C", args = ["ptr", { out = "f32[3]", range = [-40000.0, 40000.0], special = [0.0, 0.9, -0.9, 32768.0] }, { out = "f32", range = [0.0, 3000.0], special = [0.0, 0.5, 1.0, 2047.9, 2048.0] }] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+  { callee = "func_800B0CFC", args = ["ptr"], returns = "i32", value = "random" },
+]
+
+# The display list is passed through as it is.
+[[function]]
+original = "func_800EC7D4"
+rust = "draw_actor"
+inputs = [
+  { name = "marker", type = "ptr" },
+  { name = "list", type = "u32" },
+]
+allow = ["func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_8010A79C", args = ["ptr", "u32"] },
+]

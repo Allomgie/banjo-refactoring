@@ -11,7 +11,7 @@ constraints are in the stage F decision record.
 | `core2/1EDFED0.c` | `actors::framework::array` (`Actors`) | 13 | 12 | 4800 | 0 | 0 |
 | `core2/1EDA900.c` | `actors::framework::messages` | 12 | 11 | 4400 | 0 | 0 |
 | `core2/1ED8C80.c` | `actors::framework::manager` (and `kind`) | 28 | 23 | 9200 | 0 | 0 |
-| `core2/1EC4CC0.c` (marker part, so far) | `actors::framework::markers` | 38 | 26 | 10400 | 305 | 0 |
+| `core2/1EC4CC0.c` (marker part) | `actors::framework::markers` | 38 | 36 | 14400 | 346 | 0 |
 
 ### core2/1EDFED0.c: the actor array
 
@@ -172,20 +172,20 @@ removal after the automatic spawns. The release cursor kept after the
 first step of `func_800FFD10` is equivalent to not keeping it (the
 mutation check's survivor 69, see the record).
 
-### core2/1EC4CC0.c: the marker pool (in part)
+### core2/1EC4CC0.c: the marker pool
 
-Ported so far: the pool and the marker's setters (C4a) and the cube entry
-and the position (C4b), 26 of the 38 functions of the marker target; the
-collision handlers, the model's radius and the draw are left (C4c, stage F
-record §7). `Markers` holds the 200 markers, the bitmap of the slots in use
+Ported: the pool and the marker's setters (C4a), the cube entry and the
+position (C4b), and the handlers, the radius and the draw (C4c): 36 of the
+38 functions of the marker target, the other two are empty. `Markers` holds the 200 markers, the bitmap of the slots in use
 and the running number; `MarkerId` is the slot. The allocation takes the
 lowest free slot, as the original's bitmap search does; the release clears
 the slot's bit with a mask derived from the slot (`!(0x80 >> bit)`), not
 copied from the original's table. `Marker` names the bytes these functions
 touch: +0x00 (the prop), +0x08 (the handlers' getter), +0x0C (custom hits,
 a word), +0x12 (`MarkerStamp`: the running number and the bit that keeps
-the marker out of the cube grid), +0x14 (model), +0x16 (animation), +0x1C
-(the cube's id), the words +0x24/+0x28 (`MarkerPacked`: the kind, the
+the marker out of the cube grid), +0x14 (model), +0x16 (animation), +0x18
+(the has-actor bit and the radius, bits 15 to 5), +0x1C (the cube's id),
++0x1E (the model's centre, `ShortVec3`), the words +0x24/+0x28 (`MarkerPacked`: the kind, the
 rotation, the bit that lets a move set off triggers, and bit 9, named
 `collidable` provisionally).
 
@@ -218,6 +218,32 @@ conversion is compared (305 traps in 10,400 cases). The manager's
 specification holds the pool too, with the bitmap, since its removals free
 their markers for real.
 
+A marker knows its size: `radius` measures the model (`model_radius`: the
+vertices' centre and radius, through the asset cache) or the sprite
+(`sprite_radius`: half its extent) once, keeps it in 11 bits of +0x18 and
+scales it by the actor's scale (`Actor::scale`, +0x38); `bounds` places
+the sphere in the world. The asset cache (`func_800D674C`, `D73CC`,
+`D62E4`, `D6CEC`), the model's bounds (`func_800B2840`, `B237C`) and the
+sprite's extent (`func_800B0CFC`) are `ModelWorld` (`bt_assets`), over an
+`AssetRef` the framework only passes on. The getter at +0x08 hands out a
+table of five collision hooks: the framework's own getter
+(`func_800EBB50`) the empty table `D_80123540` (`HandlersTable::EMPTY`),
+any other is asked through `PendingFramework::marker_handlers` (group 3
+registers the getters and fills the tables, record Q-F16). An actor's own
+model (`func_801039E4`) and its draw (`func_8010A79C`) are
+`PendingFramework` methods too.
+
+For C4c the specification adds the actor array (`D_80136EE0`); the oracle
+test gives it a vector of one to four actors, their scales drawn (a
+special one in an eighth), and the marker an actor of the vector. The
+getter is the framework's or a callback (I19), half each; a quarter of
+the markers of the model functions have no model (0 or 0xFFFF); the radius
+is not yet kept in half of the cases of the radius functions.
+`func_800EC5C0` gets the measure as the callback `radius.measure`, whose
+radius is a special one in half of the cases (below 1, about 2048,
+negative, 2^31, NaN, infinity). The model's centre and the measure stop at
+the conversion beyond the int range: 41 of C4c's 346 traps.
+
 - **\[E\]** `func_800EBB74` tests the pool's address, which is never
   NULL: the port answers `true`.
 - **\[E\]** `func_800EBB6C` and `func_800EBC04` are empty: not ported
@@ -228,6 +254,14 @@ their markers for real.
 - **\[A\]** `func_800EC800` has no `return` for a marker without an actor;
   the original's result register then holds the test's zero, and the port
   returns `false` (compared: 0 mismatches).
+- **\[A\]** `func_800EC5C0` keeps the measured radius through an 11-bit
+  field and returns what it kept: the truncated radius, its low 11 bits,
+  not the measured float (record Q-F17; measured with the oracle, special
+  radii included; the mutant that returns the float is caught). A radius
+  below 1 keeps 0 and is measured again on the next call.
+- **\[A\]** A marker without a getter (+0x08 NULL, a cleared marker): the
+  original calls address 0, the port panics ("a marker in use has a getter
+  of its handlers").
 - **\[A\]** A marker that the grid functions move, free or read has a
   prop: the original reads +0x00 without a test, the port panics ("a
   marker in the grid has its prop"; unit test).

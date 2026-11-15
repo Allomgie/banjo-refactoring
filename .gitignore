@@ -1,1 +1,3 @@
 /target/
+# Temporary files the Windows side of a WSL checkout leaves behind.
+.msys*

@@ -68,8 +68,12 @@ pub struct Actor {
     /// The actor's kind (+0x10); `None` in a new actor.
     pub kind: Option<KindRef>,
     /// TODO(wave 4a, groups 2 and 1): a word of the constructor, the kind's
-    /// local block, a float, the scale and a marker, bytes 0x14 to 0x3F.
-    pub unknown_14: [u8; 0x2C],
+    /// local block and a float, bytes 0x14 to 0x37.
+    pub unknown_14: [u8; 0x24],
+    /// The actor's scale (+0x38); a marker's radius and centre grow with it.
+    pub scale: f32,
+    /// TODO(wave 4a, groups 2 and 1): a marker, bytes 0x3C to 0x3F.
+    pub unknown_3c: [u8; 4],
     /// The linked actor's marker (+0x40); marking either actor for deletion
     /// marks both.
     pub link: Option<MarkerId>,
@@ -122,7 +126,9 @@ impl Default for Actor {
             marker: None,
             position: Vec3::default(),
             kind: None,
-            unknown_14: [0; 0x2C],
+            unknown_14: [0; 0x24],
+            scale: 0.0,
+            unknown_3c: [0; 4],
             link: None,
             rotation: Vec3::default(),
             unknown_50: [0; 0x14],

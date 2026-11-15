@@ -16,18 +16,30 @@
 //! marker keep the two in step: the props are group 2's of wave 4a
 //! (`PendingFramework`), the cubes `world::spatial`'s (`SpatialWorld`).
 //!
-//! Ported so far: the pool (allocation, release, the running number), the
-//! marker's setters, and the prop and the position. The collision
-//! handlers, the model's radius and the draw come with the rest of
-//! `core2/1EC4CC0.c` (stage F, C4c).
+//! A marker also knows its size: [`radius`] measures the model or the
+//! sprite once and keeps the result in the marker (its centre too, for a
+//! model), and [`bounds`] places that sphere in the world. The assets come
+//! from `bt_assets` (`ModelWorld`). [`handlers`] gives the table of
+//! collision handlers a marker's getter hands out (the tables are wave 4a's
+//! group 3, `PendingFramework`), and [`draw_actor`] draws a marker's actor.
+//!
+//! The marker functions of `core2/1EC4CC0.c` are all here (stage F, C4);
+//! the file's draw lists and prop search belong to `world::scene` and
+//! `world::spatial`.
 
 use super::array::ActorIndex;
 use super::props::CubePropRef;
 use super::world::{
-    ActorWorld, CubeRef, EngineWorld, PendingFramework, SpatialWorld, TriggerWorld,
+    ActorWorld, AssetRef, CubeRef, EngineWorld, ModelWorld, PendingFramework, SpatialWorld,
+    TriggerWorld,
 };
+use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
 use bt_core::math::trig::normalize_degrees;
-use bt_core::math::vec3::{IntVec3, ShortVec3, Vec3, float_to_int, short_to_float};
+use bt_core::math::vec3::{
+    IntVec3, ShortVec3, Vec3, add_assign, float_to_int, float_to_short, scale_assign,
+    short_to_float,
+};
+use bt_render::gfx::display_list::DisplayList;
 
 /// The number of markers the pool holds.
 pub const MARKER_COUNT: usize = 200;
@@ -72,8 +84,8 @@ pub struct Marker {
     pub model: u16,
     /// The marker's animation asset (+0x16).
     pub animation: u16,
-    /// Bit 0: the marker belongs to an actor; the other bits are the
-    /// cached radius (`core2/1EC4CC0.c`).
+    /// Bit 0: the marker belongs to an actor; bits 15 to 5: the radius,
+    /// measured once ([`Marker::cached_radius`]).
     pub flags: u16,
     /// The index of the marker's actor in bits 15 to 5; bits 4 to 0 are
     /// not the actor array's.
@@ -81,8 +93,10 @@ pub struct Marker {
     /// The id of the cube the marker's prop lies in (+0x1C), as the cube
     /// grid gives it.
     pub cube: i16,
-    /// TODO(stage F, C4c): the model's centre (+0x1E).
-    pub unknown_1e: [u8; 6],
+    /// The centre of the marker's model relative to its position (+0x1E),
+    /// in whole units: set when a model's radius is measured; a sprite's
+    /// radius goes into `y`.
+    pub centre: ShortVec3,
     /// The two packed words at +0x24: kind, rotation and draw options.
     pub packed: MarkerPacked,
     /// TODO(wave 4a, group 2): bytes 0x2C to 0x2F, which the constructor
@@ -122,8 +136,9 @@ impl MarkerStamp {
 /// of handler getters, as [`KindRef`](super::KindRef) is a kind's (O14). The
 /// original holds the getter's address.
 ///
-/// Provisional (stage F, C4b): `func_800EC3C4` (C4c), which calls the
-/// getter, gives the registry its form.
+/// Provisional (stage F, C4b and C4c; Q-F16 of the stage F record): wave
+/// 4a's group 3 registers the getters other than [`HandlersRef::DEFAULT`]
+/// and answers them through `PendingFramework::marker_handlers`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct HandlersRef(pub u16);
 
@@ -131,6 +146,20 @@ impl HandlersRef {
     /// The framework's own getter (`func_800EBB50`), which hands out the
     /// empty table; a new marker has it.
     pub const DEFAULT: HandlersRef = HandlersRef(0);
+}
+
+/// A table of collision handlers (five hooks), as a getter hands it out:
+/// its place in the registry of tables.
+///
+/// Provisional (stage F, C4c; Q-F16 of the stage F record): wave 4a's group
+/// 3 fills the registry and gives the hooks their types. The original holds
+/// the table's address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct HandlersTable(pub u16);
+
+impl HandlersTable {
+    /// The framework's empty table (`D_80123540`): five NULL hooks.
+    pub const EMPTY: HandlersTable = HandlersTable(0);
 }
 
 /// The marker's two packed words at +0x24 and +0x28, as one `u64` (the word
@@ -248,6 +277,22 @@ impl Marker {
     #[doc(alias = "func_800EC800")]
     pub fn actor_has_model(&self) -> bool {
         self.has_actor() && self.model != 0
+    }
+
+    /// Whether the marker has a model asset (0 and 0xFFFF stand for none).
+    pub fn has_model(&self) -> bool {
+        self.model != 0 && self.model != 0xFFFF
+    }
+
+    /// The radius measured once, in whole units (bits 15 to 5 of the
+    /// flags); 0 until it is measured.
+    pub fn cached_radius(&self) -> u16 {
+        self.flags >> 5
+    }
+
+    /// Keeps a measured radius: its low 11 bits; bits 4 to 0 stay.
+    pub fn set_cached_radius(&mut self, radius: u32) {
+        self.flags = (self.flags & 0x1F) | ((radius & 0x7FF) as u16) << 5;
     }
 }
 
@@ -669,6 +714,200 @@ where
     position
 }
 
+/// The getter of the framework's own collision handlers: the empty table.
+#[doc(alias = "func_800EBB50")]
+pub fn default_handlers() -> HandlersTable {
+    HandlersTable::EMPTY
+}
+
+/// The table of collision handlers the marker's getter hands out.
+///
+/// # Panics
+///
+/// If the marker has no getter (a cleared marker: the original calls
+/// address 0).
+#[doc(alias = "func_800EC3C4")]
+pub fn handlers<W>(world: &mut W, marker: MarkerId) -> HandlersTable
+where
+    W: ActorWorld + PendingFramework,
+{
+    match world.markers().get(marker).handlers {
+        Some(HandlersRef::DEFAULT) => default_handlers(),
+        Some(getter) => world.marker_handlers(getter),
+        None => panic!("a marker in use has a getter of its handlers"),
+    }
+}
+
+/// The marker's model asset from the cache, `None` without a model.
+#[doc(alias = "func_800EC3E8")]
+pub fn model_asset<W>(world: &mut W, marker: MarkerId) -> Option<AssetRef>
+where
+    W: ActorWorld + ModelWorld,
+{
+    let model = world.markers().get(marker);
+    if !model.has_model() {
+        return None;
+    }
+    let id = model.model;
+    world.cached_asset(id)
+}
+
+/// The model of the marker's actor if it belongs to one, else its own
+/// ([`model_asset`]).
+#[doc(alias = "func_800EC428")]
+pub fn marker_model<W>(world: &mut W, marker: MarkerId) -> Option<AssetRef>
+where
+    W: ActorWorld + PendingFramework + ModelWorld,
+{
+    if world.markers().get(marker).has_actor() {
+        world.actor_model(marker)
+    } else {
+        model_asset(world, marker)
+    }
+}
+
+/// Measures a sprite: half its extent, 0 without a model asset. The
+/// radius, truncated, goes into the centre's `y`.
+#[doc(alias = "func_800EC48C")]
+pub fn sprite_radius<W>(world: &mut W, marker: MarkerId) -> f32
+where
+    W: ActorWorld + ModelWorld,
+{
+    if !world.markers().get(marker).has_model() {
+        return 0.0;
+    }
+    let sprite = model_asset(world, marker);
+    let radius = world.billboard_extent(sprite) as f32 * 0.5;
+    // Half an i32 always fits an i32: the conversion cannot stop.
+    world.markers_mut().get_mut(marker).centre.y = truncate_to_i32(radius) as i16;
+    radius
+}
+
+/// Measures a model: the radius of its vertices, 1 without a model asset
+/// or when the cache cannot give it. The centre of the vertices goes into
+/// the marker. A model the cache did not hold before is freed again.
+///
+/// # Panics
+///
+/// As `float_to_short`, for a centre outside the `i32` range.
+#[doc(alias = "func_800EC504")]
+pub fn model_radius<W>(world: &mut W, marker: MarkerId) -> f32
+where
+    W: ActorWorld + ModelWorld,
+{
+    let model = world.markers().get(marker);
+    if !model.has_model() {
+        return 1.0;
+    }
+    let id = model.model;
+    let was_cached = world.asset_in_cache(id);
+    let Some(asset) = world.cached_asset(id) else {
+        return 1.0;
+    };
+    world.end_asset_use(id);
+    let (centre, radius) = world.model_bounds(asset);
+    float_to_short(&mut world.markers_mut().get_mut(marker).centre, &centre);
+    if !was_cached {
+        world.free_asset(id);
+    }
+    radius
+}
+
+/// The radius of a prop's marker: measured by `measure` the first time (and
+/// whenever the kept value is 0) and kept in the marker's 11 bits, then
+/// scaled by the actor's scale if the marker belongs to an actor.
+///
+/// \[A\] What is kept and returned is the measured radius truncated to a
+/// whole number, as the original's assignment through the bit field gives
+/// it (Q-F17 of the stage F record): 2048 or more keeps its low 11 bits,
+/// below 1 it is 0 and is measured again next time.
+///
+/// # Panics
+///
+/// If the prop holds no marker, and as `truncate_to_u32` for a measured
+/// radius of 2^31 or more, NaN or infinity (the console stops there).
+#[doc(alias = "func_800EC5C0")]
+pub fn cached_radius<W, F>(world: &mut W, prop: CubePropRef, measure: F) -> f32
+where
+    W: ActorWorld + PendingFramework,
+    F: FnOnce(&mut W, MarkerId) -> f32,
+{
+    let marker = world
+        .cube_prop(prop)
+        .marker
+        .expect("a marker's prop holds the marker");
+    let mut radius = f32::from(world.markers().get(marker).cached_radius());
+    if radius == 0.0 {
+        let measured = truncate_to_u32(measure(world, marker)) & 0x7FF;
+        world
+            .markers_mut()
+            .get_mut(marker)
+            .set_cached_radius(measured);
+        radius = measured as f32;
+    }
+    if world.markers().get(marker).has_actor() {
+        let actor = world.actors().of_marker(world.markers(), marker);
+        radius *= world.actors().get(actor).scale;
+    }
+    radius
+}
+
+/// The marker's radius ([`cached_radius`]): a model's prop measures the
+/// model ([`model_radius`]), any other the sprite ([`sprite_radius`]).
+///
+/// # Panics
+///
+/// If the marker has no prop, and as [`cached_radius`].
+#[doc(alias = "func_800EC708")]
+pub fn radius<W>(world: &mut W, marker: MarkerId) -> f32
+where
+    W: ActorWorld + PendingFramework + ModelWorld,
+{
+    let prop = prop_of(world, marker);
+    if world.cube_prop(prop).flags.is_model() {
+        cached_radius(world, prop, model_radius)
+    } else {
+        cached_radius(world, prop, sprite_radius)
+    }
+}
+
+/// The sphere around a marker: its [`radius`], and its centre in the world
+/// (the marker's centre, scaled by its actor's scale, plus the prop's
+/// position).
+///
+/// # Panics
+///
+/// As [`radius`].
+#[doc(alias = "func_800EC75C")]
+pub fn bounds<W>(world: &mut W, marker: MarkerId) -> (f32, Vec3)
+where
+    W: ActorWorld + PendingFramework + ModelWorld,
+{
+    let radius = radius(world, marker);
+    let mut centre = Vec3::default();
+    short_to_float(&mut centre, &world.markers().get(marker).centre);
+    if world.markers().get(marker).has_actor() {
+        let actor = world.actors().of_marker(world.markers(), marker);
+        scale_assign(&mut centre, world.actors().get(actor).scale);
+    }
+    add_assign(&mut centre, &prop_position_f32(world, marker));
+    (radius, centre)
+}
+
+/// Draws the marker's actor ([`PendingFramework::draw_actor`]).
+///
+/// # Panics
+///
+/// If the actor array does not exist.
+#[doc(alias = "func_800EC7D4")]
+pub fn draw_actor<W>(world: &mut W, marker: MarkerId, list: &mut DisplayList)
+where
+    W: ActorWorld + PendingFramework,
+{
+    let actor = world.actors().of_marker(world.markers(), marker);
+    world.draw_actor(actor, list);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -738,6 +977,11 @@ mod tests {
         rng: Rng,
         at: u32,
         log: Vec<String>,
+        /// What the asset services answer.
+        in_cache: bool,
+        loads: bool,
+        extent: i32,
+        model_bounds: (Vec3, f32),
     }
 
     impl ActorWorld for GridWorld {
@@ -837,6 +1081,42 @@ mod tests {
         fn cube_prop_mut(&mut self, prop: CubePropRef) -> &mut CubeProp {
             &mut self.props[usize::from(prop.0)]
         }
+        fn marker_handlers(&mut self, getter: HandlersRef) -> HandlersTable {
+            self.log.push(format!("marker_handlers {}", getter.0));
+            HandlersTable(getter.0 + 10)
+        }
+        fn actor_model(&mut self, marker: MarkerId) -> Option<AssetRef> {
+            self.log.push(format!("actor_model {}", marker.0));
+            Some(AssetRef(77))
+        }
+        fn draw_actor(&mut self, actor: ActorIndex, _: &mut DisplayList) {
+            self.log.push(format!("draw_actor {}", actor.0));
+        }
+    }
+
+    impl ModelWorld for GridWorld {
+        fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
+            self.log.push(format!("cached_asset {id}"));
+            self.loads.then_some(AssetRef(u32::from(id)))
+        }
+        fn asset_in_cache(&mut self, id: u16) -> bool {
+            self.log.push(format!("asset_in_cache {id}"));
+            self.in_cache
+        }
+        fn end_asset_use(&mut self, id: u16) {
+            self.log.push(format!("end_asset_use {id}"));
+        }
+        fn free_asset(&mut self, id: u16) {
+            self.log.push(format!("free_asset {id}"));
+        }
+        fn model_bounds(&mut self, model: AssetRef) -> (Vec3, f32) {
+            self.log.push(format!("model_bounds {}", model.0));
+            self.model_bounds
+        }
+        fn billboard_extent(&mut self, sprite: Option<AssetRef>) -> i32 {
+            self.log.push(format!("billboard_extent {sprite:?}"));
+            self.extent
+        }
     }
 
     impl SpatialWorld for GridWorld {
@@ -871,6 +1151,139 @@ mod tests {
         y: -1,
         z: 40000,
     };
+
+    /// A marker with a prop, its model `model` and the prop's model bit.
+    fn sized(world: &mut GridWorld, model: u16, is_model: bool) -> MarkerId {
+        let marker = create(world, &AT, is_model, 1, false);
+        world.markers_mut().get_mut(marker).model = model;
+        world.loads = true;
+        world.log.clear();
+        marker
+    }
+
+    #[test]
+    fn a_sprite_is_measured_once_and_its_radius_kept_whole() {
+        let mut world = GridWorld {
+            extent: 25,
+            ..GridWorld::default()
+        };
+        let marker = sized(&mut world, 5, false);
+        // Half of 25: 12.5 is kept and returned as 12.
+        assert_eq!(radius(&mut world, marker), 12.0);
+        assert_eq!(world.markers().get(marker).cached_radius(), 12);
+        assert_eq!(world.markers().get(marker).centre.y, 12);
+        assert_eq!(
+            world.log,
+            ["cached_asset 5", "billboard_extent Some(AssetRef(5))"]
+        );
+        world.log.clear();
+        world.extent = 1000;
+        assert_eq!(radius(&mut world, marker), 12.0);
+        assert!(world.log.is_empty(), "kept: not measured again");
+    }
+
+    #[test]
+    fn a_radius_below_one_is_measured_again_and_one_of_2048_wraps() {
+        let mut world = GridWorld {
+            extent: 1,
+            ..GridWorld::default()
+        };
+        let marker = sized(&mut world, 5, false);
+        assert_eq!(radius(&mut world, marker), 0.0);
+        assert_eq!(radius(&mut world, marker), 0.0);
+        assert_eq!(world.log.len(), 4, "measured twice");
+        world.extent = 2 * 2050;
+        assert_eq!(radius(&mut world, marker), 2.0);
+    }
+
+    #[test]
+    fn a_model_is_measured_from_its_vertices_and_freed_if_it_was_loaded() {
+        let mut world = GridWorld {
+            model_bounds: (
+                Vec3 {
+                    x: 1.9,
+                    y: -2.5,
+                    z: 40000.0,
+                },
+                33.7,
+            ),
+            ..GridWorld::default()
+        };
+        let marker = sized(&mut world, 9, true);
+        assert_eq!(radius(&mut world, marker), 33.0);
+        let centre = world.markers().get(marker).centre;
+        assert_eq!((centre.x, centre.y, centre.z), (1, -2, 40000_i32 as i16));
+        assert_eq!(
+            world.log,
+            [
+                "asset_in_cache 9",
+                "cached_asset 9",
+                "end_asset_use 9",
+                "model_bounds 9",
+                "free_asset 9"
+            ]
+        );
+        // A model the cache held stays; one it cannot give is radius 1.
+        let mut world = GridWorld {
+            in_cache: true,
+            ..GridWorld::default()
+        };
+        let marker = sized(&mut world, 9, true);
+        model_radius(&mut world, marker);
+        assert!(!world.log.iter().any(|l| l.starts_with("free_asset")));
+        world.loads = false;
+        assert_eq!(model_radius(&mut world, marker), 1.0);
+        world.markers_mut().get_mut(marker).model = 0xFFFF;
+        assert_eq!(model_radius(&mut world, marker), 1.0);
+        assert_eq!(sprite_radius(&mut world, marker), 0.0);
+    }
+
+    #[test]
+    fn an_actor_s_radius_and_centre_grow_with_its_scale() {
+        let mut world = GridWorld {
+            extent: 20,
+            ..GridWorld::default()
+        };
+        let marker = sized(&mut world, 5, false);
+        world.actors_mut().init();
+        let actor = world.actors_mut().push();
+        world.actors_mut().get_mut(actor).scale = 1.5;
+        let m = world.markers_mut().get_mut(marker);
+        m.flags |= 1;
+        m.set_actor_index(actor);
+        m.centre = ShortVec3 { x: 2, y: 0, z: -4 };
+        let prop = m.prop.unwrap();
+        world.cube_prop_mut(prop).position = ShortVec3 { x: 100, y: 0, z: 0 };
+        // The sprite writes its radius (10) into the centre's y first.
+        let (r, centre) = bounds(&mut world, marker);
+        assert_eq!(r, 15.0);
+        assert_eq!(
+            centre,
+            Vec3 {
+                x: 103.0,
+                y: 15.0,
+                z: -6.0
+            }
+        );
+        // An actor's own model is asked through the framework.
+        assert_eq!(marker_model(&mut world, marker), Some(AssetRef(77)));
+        let mut list = DisplayList::default();
+        draw_actor(&mut world, marker, &mut list);
+        assert_eq!(
+            world.log[world.log.len() - 2..],
+            ["actor_model 0", "draw_actor 0"]
+        );
+    }
+
+    #[test]
+    fn the_default_getter_hands_out_the_empty_table_without_an_up_call() {
+        let mut world = GridWorld::default();
+        let marker = sized(&mut world, 5, false);
+        assert_eq!(handlers(&mut world, marker), HandlersTable::EMPTY);
+        world.markers_mut().get_mut(marker).handlers = Some(HandlersRef(3));
+        assert_eq!(handlers(&mut world, marker), HandlersTable(13));
+        assert_eq!(world.log, ["marker_handlers 3"]);
+    }
 
     #[test]
     fn a_new_marker_enters_the_cube_of_its_position() {

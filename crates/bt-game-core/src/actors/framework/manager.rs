@@ -676,6 +676,21 @@ mod tests {
         fn cube_prop_mut(&mut self, _: CubePropRef) -> &mut CubeProp {
             unreachable!("no prop is written")
         }
+        fn marker_handlers(
+            &mut self,
+            _: crate::actors::framework::HandlersRef,
+        ) -> crate::actors::framework::markers::HandlersTable {
+            unreachable!("no handlers are asked")
+        }
+        fn actor_model(
+            &mut self,
+            _: MarkerId,
+        ) -> Option<crate::actors::framework::world::AssetRef> {
+            unreachable!("no model is asked")
+        }
+        fn draw_actor(&mut self, _: ActorIndex, _: &mut bt_render::gfx::display_list::DisplayList) {
+            unreachable!("nothing is drawn")
+        }
     }
 
     impl SpatialWorld for TestWorld {
