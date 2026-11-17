@@ -24,7 +24,14 @@ are planned against it and may not redefine what it fixes.
 
 Each plan is final: its last section holds the author's answers to its
 open questions, and where an answer differs from the text above it, the
-answer holds. The group plans follow here once they are checked.
+answer holds.
+
+The **group plans** follow in `<sub-wave>/g<n>/` (4d's leaf groups in
+`4d/l<n>/`), one file per unit; the first unit's plan holds the group's
+progress note and its open questions. Wave 5's group plans are named by
+the group of 5-0's cut (`5a/g1` is 5a-1, the doors; `5b/g1` the shared
+enemy AI; `5c/g6` the minigame shell). They are added as they are
+checked.
 
 ## Reading them
 
