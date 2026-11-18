@@ -664,8 +664,10 @@ through `core2/1EDED00`, and `core2/1EC6180` is one of the registry's types.
 The effects reach into gameplay: `id/bounce` launches the player, the `id/water`
 height is the floor for particles, and the `id/wibble` water level is set by
 actors in GI, CCL and Dippy's pool. **Decision:** `bt_game::world::mesh_fx`, with
-a two-phase update (`flash` reads `flasha`) and traits for world queries and the
-player. The generic vertex-group iteration (`gl/id`, `gl/idmake`) stays in
+one update pass in the registry's order, as the original does it (`flash` reads
+the level `flasha` holds at that point of the pass, so a flash entered before its
+flash alpha reads the previous frame's level; Q-4dL6-5), and traits for world
+queries and the player. The generic vertex-group iteration (`gl/id`, `gl/idmake`) stays in
 `bt_render::model::mesh_groups`.
 
 ### 4.17 Save data and the EEPROM layout
