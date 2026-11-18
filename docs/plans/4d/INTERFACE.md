@@ -2966,3 +2966,308 @@ per-function contract table, no cut into units).
       of initialised data makes other than by name in a C file (a
       function named only in a ROM table that the decompilation does
       not spell out would be missed by the call graph).
+
+## 13. The port order (2026-11-19) — fixed
+
+Added by the planning session as 4b's §14 and 4c's §13 were. It checks
+§3.4 against the calls of the original and replaces its second point;
+§3.4 itself is left as written. Its questions, Q-4d-13 to Q-4d-15, the
+author answered on 2026-11-19 as recommended (at its end).
+
+**Why, and what holds of §3.4.** A unit is done when its oracle test is
+green, and the oracle runs every direct call of the unit for real. §3.4
+says that under R-reach and R-player no 4d unit depends on another. That
+holds for the calls across families, groups and roots, which go through
+`PlayerStatesWorld`, `TransformationsWorld` and the roots' service traits.
+It does not hold for the calls this plan's own rules (§5.1) keep direct: a
+record's method (R-object), the method of a transformation's block or of a
+leaf's struct, a pure function, a state of the same family in the same
+group (R-states), and another leaf of the same module (R-leaf).
+- 4d owns 4,463 functions in 127 plans; `s1/state_hook` has none of its
+  own (its `match` is new code). 32 functions that 4d's callee tables
+  name but whose module is not 4d's are left out (23 of the lower crates,
+  5 of `actors::framework`, 4 of wave 5's modules). Of the
+  calls between two plans, 557 are direct: 274 to methods, 265 inside one
+  family and group, 10 inside one module of the leaves, 6 to pure
+  functions, 2 to a function whose form is not known (taken as direct).
+  723 are stubs: 334 to another family or group, 389 to another module or
+  root.
+- The direct calls join 54 pairs of units (36 callers, 35 callees):
+  - records (R-object): `l4/option_menu` and `l3/exec` hold zoomboxes
+    (`l3/zoombox`, 51 and 20 calls); `l4/cheats`, `l4/pause_menu` and
+    `l8/chuffy` hold option menus (`l4/option_menu`); `l1/pod_node_cam`
+    holds spline followers (`l8/spline_follower`, `l8/timed_spline`);
+    `t2/mumbo` and `t3/golden_goliath` hold magic effects
+    (`l5/mumbo_magic`); `t2/bee` and `t3/submarine_torpedo` hold homings
+    (`l9/homing`); `s5/first_person` reads the clockwork egg's fuse
+    (`t2/clockwork_kazooie`); `l9/combat` sets a bounce spawner
+    (`l9/bounce`); `l9/freeze_block` matches hits (`l9/combat`);
+  - the transformations' blocks: `t2/bee_states` calls `t2/bee`,
+    `t2/mumbo_states` calls `t2/mumbo`, `t3/submarine_states` calls
+    `t3/submarine_component`;
+  - leaf structs of one root: `l1/pod` with `l1/pod_dialog` and
+    `l1/pod_node_cam` (both ways); `l3/zoombox` calls `l3/zoombox_data`;
+    `l6/flash` and `l6/twinkle` call `l6/registry`; `l7/cube_grid`,
+    `l7/level` and `l7/lifecycle` call `l7/map_model`,
+    `l7/map_state_store` and `l7/map_table`; `l8/map_exits` calls
+    `l8/warps`; `l2/ticker` and `s5/first_person` call `l2/director`;
+    `l2/character` calls `l2/anim_seq`;
+  - one family in one group (R-states): `s2/trot_shoes_wonderwing` calls
+    `s2/talon_trot` (37 calls), `s4/kazooie_moves` calls `s4/kazooie`
+    (25), `t1/vehicle_swim` calls `t1/detonator` and `t1/van`, and the six
+    units of S5 call each other (Q-4d-13);
+  - one module of the leaves (R-leaf): `l9/freeze_block` and
+    `l9/freeze_chunks` (`combat::freeze`) call each other.
+- Three groups of units call each other in a cycle: `l1/pod`,
+  `l1/pod_dialog`, `l1/pod_node_cam`; `l9/freeze_block`,
+  `l9/freeze_chunks`; the six units of S5.
+- At the level of functions there is no cycle. The functions another unit
+  calls (264), with their direct callees in 4d, make up a core of 395
+  functions (47,880 bytes) in 35 plans, on levels 0 to 6 (265, 78, 33,
+  12, 3, 2 and 2 functions); S5 alone has 165 of them.
+- Counted as 4a's §17 counts (every mention), 47 plans would form one
+  cycle and the core would be 975 functions on 16 levels.
+
+So §3.4's first point (4d-0 before every group) and third point
+(`state_hook` last) hold; its second point (every unit in parallel) does
+not: 36 units wait for the units they call, and the three cycles need a
+step of their own. The data add nothing else to §3.4.
+
+**The cut, and the model compared.** Two ways to order the units:
+- **Model A, 4b §14's:** the 395 core functions in core steps first (seven
+  levels, at least three steps one after another), then the 127 rests in
+  parallel. 35 plans would be split between a core porter and a rest
+  porter.
+- **Model B (chosen):** a unit that calls another unit directly is ported
+  after it, whole. Only a cycle needs a core: for each cycle, the order of
+  its units that pulls the fewest functions forward (those that a unit
+  earlier in the order calls in a later one, with their callees in the
+  cycle), ported first as a step of its own:
+  - **K-pod:** the order `pod_dialog`, `pod_node_cam`, `pod`; 4 functions
+    of `l1/pod` (100 bytes) pulled forward;
+  - **K-freeze:** the order `freeze_chunks`, `freeze_block`; 9 functions of
+    `l9/freeze_block` (808 bytes);
+  - **K-S5:** the order `camera`, `movement`, `aim`, `combat`, `viewmodel`,
+    `first_person`; 27 functions (10 of `aim`, 11 of `viewmodel`, 4 of
+    `first_person`, 2 of `combat`; 1,904 bytes).
+
+  40 functions (2,812 bytes) in six plans, in place of 395 in 35.
+
+Both models need 21 layers: 4d has 127 units with functions, and at seven
+porters a layer the units alone fill 19 layers between 4d-0 and
+`state_hook`. The longest chain of steps that wait for each other has
+five (K-S5, `s5/movement`, `s5/aim`, `s5/viewmodel`, `s5/first_person`),
+so the order of the calls never makes a layer wait. Model B keeps every
+other plan with one porter and has the smaller core.
+
+**The steps.**
+1. **4d-0, the declarations (one porter, first; §3.4 point 1, Q-4d-5):**
+   the shells of the shared types of §4 that 4c's K0-D has not declared
+   (by Q-4d-5, accepted as (a) with (c), 4c's K0-D declares the ten blocks
+   and the two memories, `StateMemory` with its variants' structs and
+   `DroneMemory`; 4d-0 adds the records T17 to T24) and
+   the trait methods of §5.2 in their modules, each with the forwarding
+   stand-in of the concrete `World`; every root file's submodule lines for
+   the units' files. A unit's own declarations stay with its step. The
+   declarations of this plan's scratch crate are about 1,500 lines
+   (`workers/p4d/scratch/src`).
+2. **The cycles' steps (one porter each, after 4d-0):** K-pod, K-freeze
+   (also after `l9/combat`, whose hit match one of its functions calls) and
+   K-S5, with the functions of the table below. Within a step the functions
+   go in the order of their calls.
+3. **The units, whole (one plan to one porter, hand-off §6):** a unit can
+   start once (a) every unit it calls directly is on main and (b) for a
+   unit of a cycle, its cycle's step and the units before it in the
+   cycle's order are on main. 93 units need only 4d-0.
+4. **`s1/state_hook`, last (§3.4 point 3):** its `match` names every
+   family's getter. Until then the concrete `World` answers
+   `StateTableWorld::state_hook` from the families ported so far.
+
+The proposed layers (at most 7 porters each) are in the table "The
+layers" below: 4d-0 in L1, the units in L2 to L20 with the cycles' steps
+among them, `state_hook` in L21. The porting session builds each layer
+from that table and shows it to the author with the go request; it may
+move a unit to a later layer, never to an earlier one than (a) and (b)
+allow.
+
+**Rules for the steps.**
+- **Shared files:** every root file (its state, its service trait, the
+  submodule lines) is written by 4d-0, so a unit adds only its own files.
+  4b kept two rests of one module in different layers, since both add to
+  the module's forwarding; 4d cannot: its roots have more units than
+  there are layers (the 38 units of S1 to S5 share `player::states`). The
+  units of one root share layers, and a layer's forwarding lines are
+  merged one unit after another, as 4b's camera rests are (Q-4d-15).
+- **The forwarding:** the concrete `World` forwards a service method to
+  its function from the step that ports that function on; until then the
+  method's forwarding is 4d-0's stand-in. A unit's oracle test does not
+  use the concrete `World`, so the stand-ins do not change the order.
+- **Reading:** a cycle step's porter reads the whole of each plan it ports
+  from but ports only the listed functions; the unit's porter ports the
+  remaining rows and does not rewrite them.
+- **Finding a function:** as 4b §14 says (the contract and function
+  tables, the short forms of an address tail, a range, an entry point's
+  number, the title's file list). For the 46 functions two plans claim,
+  the owner below applies.
+- **Adapters and specifications:** each step adds its functions to the
+  plan's own adapter and specification file (the plan's §9), and the
+  unit's porter extends the same files. A function's specification lists
+  its direct callees in other units (a record's or block's method, a
+  family's state, a leaf of its module) under `allow`, since they are on
+  main; every call through a service trait stays a stub.
+- **The bridge (§2 of the 4a plan):** stage F's
+  `PendingFramework::update_bounce` (`chbounce_entrypoint_8`) moves to
+  `PhysicsWorld` as an up-call in 4b's K0-D (4b §14). Its function is
+  `l9/bounce`'s (L2 here, as a whole unit; its bounce spawner's setters,
+  which `l9/combat` calls, come with it). From that step on the concrete
+  `World` forwards `PhysicsWorld::update_bounce` to the port.
+- **Code items** (`APPLY_A.md` §5.2), those whose first unit is in 4d,
+  each with the step that ports its first user in the layers below:
+  - P4-02, Q-4dL9-18 (`PresentationFlags::set_bounces`): `l9/bounce`
+    (L2), then `l9/combat` (L3);
+  - P4-02, P3-20 (the `ReplyRef` variants): `IceChunks` with `l9/combat`
+    (L3) and `l9/freeze_chunks` (L5), `OptionMenu` with `l4/option_menu`
+    (L4), `DialogCamera` with `l1/pod` (L12), the fog's display-list
+    variant with `l9/gas_fog` (L17);
+  - P2-18 (the `Message` constants under the senders' names): T1's
+    detonator protocol with `t1/detonator` (L3), L9's `DISMISS` with
+    `l9/combat` (L3), S5's with `s5/combat` (L5) and `s5/first_person`
+    (L7), T3's with `t3/stony` (L13) and `t3/submarine_torpedo` (L18),
+    S1's `LEFT_BUBBLE` with `s1/drone_walks` (L14);
+  - P1-17 (`KindEntry`, `KindDataRef`, the kind lists): `l9/combat` (L3)
+    is the first unit in this order that names it; `APPLY_A.md` gives L6
+    (`l6/registry`, L5); L6's world methods stand in until then;
+  - P2-24, Q-4dL6-9 (the vertex-effect records): `l6/registry` (L5), then
+    `l6/vp` (L8);
+  - P4-03, Q-4dL7-23, -28, -33 (the names of the unported callees, the
+    asset cache, the music environment's method): `l7/map_model` (L5),
+    then `l7/scene_map_sections` (L10), `l7/spatial_map_sections` (L16),
+    `l7/lens_flare` and `l7/sky` (L19);
+  - P2-21, Q-4dL2-3 (the setter of `AnimationSettings::default_mode_flag`):
+    `l2/director` (L6);
+  - P4-02, P3-19, Q-4dL8-13 (the names of the lifecycle, presentation and
+    behaviour bits): `l8/script` (L8);
+  - P2-16, Q-4dL8-9 (`ModelWorld::asset_data`): `l8/script` (L8), then
+    `l8/loader` (L14);
+  - P4-03, Q-4dL4-18 (the EEPROM read and write): `l4/saves` (L11);
+  - P2-17, Q-4dL8-22 (`RomSource::halfword`): `l8/chuffy` (L13);
+  - P2-23, Q-4dL5-4 (`sparkle_init`, `sparkle_free` with arguments):
+    `l5/sparkle_presets` (L17);
+  - P2-22, Q-4dL5-1 (the last-bounce hook value): `l5/water_presets`
+    (L19).
+- **Measures:** 4d-0, K-pod, K-freeze and K-S5 each get a row of their own
+  in `PORTING_MEASURES.md`. Each unit's row counts its functions (a unit
+  of a cycle only those its cycle's step left).
+
+**The functions two plans claim (the author's answer to Q-4d-14).**
+46 functions have a row in two 4d plans. The order above uses the owner
+the author confirmed for each (`B/workers/w1/order/ownership_pending_4d.tsv`):
+- the 31 entry points of `bs/kaz/stilt.c`: `s3/kazooie_wading_boots`
+  ports them; `s3/wading_boots`' rows of the same numbers mean its own
+  entry points of `bs/blongleg.c` (its table says so). Owner unchanged;
+- `func_80800000_bsbtrot`: `s2/talon_trot` (C1); the row of
+  `s2/trot_shoes_wonderwing` (C13) means the function of `bs/bwhirl.c`
+  (its F20). Owner unchanged;
+- `func_80800068_chnewfreezy`: **`l9/freeze_block`** (its F3 merges it
+  with its neighbour; `l9/freeze_chunks` C4 says "merged into" that row).
+  Moved from `freeze_chunks`; it is one of K-freeze's functions;
+- 13 functions of `bs/firstp.c` that `s5/first_person` covers only by the
+  ranges of its F7 and F24 rows, while another S5 unit names each one:
+  **`s5/viewmodel`** for `func_80807DD4`, `_7EEC`, `_7F24` (its F35,
+  F36) and `_8B8C`, `_8C48`, `_8CAC`, `_8D80` (its F42), moved from
+  `first_person`; `s5/aim` for `_8DB0` (F14), `s5/combat` for `_8F38`,
+  `_90D8`, `_911C`, `_9198` (F17) and `s5/camera` for `_9250` (F15),
+  unchanged.
+
+This list decides over the group plans' rows, which stay as written: the
+porter of `l9/freeze_chunks` leaves `func_80800068_chnewfreezy` to
+`l9/freeze_block` (K-freeze), and the porter of `s5/first_person` leaves
+the seven functions moved to `s5/viewmodel` (some of them in K-S5).
+
+**How the order was found.** The run can be repeated with
+`B/workers/w1/scripts/run8.sh` (on run 7's inputs: `run7.sh`), then
+`order_steps_4d.py --steps` (the figures, the cycles' orders, the layers
+and the tables). Both only read the decomp, the plans, the group crates,
+the mapping and `oracle_build/us`, and print names and counts.
+- **Owner:** as 4b §14 says; new in run 8: a function whose module is not
+  4d's (the 32 above; `inputs/modules_4d.txt` lists 4d's modules) is left
+  out, and the owners above apply.
+- **The form of each function** (`B/workers/w1/order/levels_4d.tsv`, by
+  `levels_4cd.py`): method, pure function, trait method or world function,
+  from the group crates' `doc(alias)` lines and the doc lines of this
+  plan's scratch crate (`blocks.rs`, `memory.rs`, `objects.rs`,
+  `traits.rs`). A table entry made by the `hooks!` macro is a family's
+  thin hook (G6), not a call.
+- **Dependency:** a mention of an owned function in a function body, from
+  the decomp's C and the machine code of `oracle_build/us` (as run 7).
+  Between two plans it counts when the callee is a method or a pure
+  function; when both are states or transformations of one family (the
+  same module, or the family's common part: `states::kazooie`,
+  `bee::states`, `mumbo::states::common`; S5's module with its
+  submodules, Q-4d-13) in one group; or when neither is a state and both
+  lie in one module. A use as a value counts unless a plan routes it
+  through a trait or an enum (`B/workers/w1/order/r4d_rules.tsv`): the
+  drone interrupt that `t1/van`, `t3/trex` and `s4/sack_pack` name is a
+  thin hook over `PlayerStatesWorld::drone_interrupt` (G6); the handlers
+  that `l8/chuffy` and `l4/cheats` give the option menu are
+  `OptionHandler` variants; the cues that `l2/character` names are a
+  `CueScript` run through `CutsceneWorld::run_cue_script`. The five uses
+  as a value inside S5 (`s5/first_person` hands `s5/combat`'s fire, hit
+  and anchor functions to the deferred calls) are calls of one family.
+  A callee whose form is not known is taken as direct (one:
+  `anseq_entrypoint_9`, which `l2/character` calls twice).
+
+**The author's answers (2026-11-19).**
+- **Q-4d-13. S5 as one family.** S5 is one Rust module with five
+  submodules, one class-5 family with one session and one memory
+  (`s5/first_person.md` §1). Options: (a) one family for R-states: its six
+  units call each other directly, one cycle, the step K-S5; (b) each
+  submodule a family of its own: 148 calls between S5's units become
+  stubs, and `PlayerStatesWorld` would need methods for their callees.
+  Recommended: (a). **Answer: (a).**
+- **Q-4d-14. The owners of the 46 functions two plans claim** (above).
+  Recommended: as listed (eight moved, 38 unchanged). **Answer: as
+  listed.**
+- **Q-4d-15. The units of one root in one layer.** Options: (a) as many
+  units of a root in a layer as the order allows, the forwarding lines
+  merged one unit after another; (b) a limit per root and layer, at the
+  price of more layers. Recommended: (a), since 4d-0 writes every
+  forwarding stand-in and a unit changes only the lines of its own
+  methods. **Answer: (a).**
+
+**Table: the cycles' steps** (40 functions pulled forward):
+
+| Step | Plan | Originals |
+|---|---|---|
+| K-S5 | `s5/aim` (10) | `func_80801B64_bsfirstp`, `func_80801BDC_bsfirstp`, `func_80801C18_bsfirstp`, `func_80801C74_bsfirstp`, `func_80801D30_bsfirstp`, `func_80801D70_bsfirstp`, `func_80802438_bsfirstp`, `func_808067B0_bsfirstp`, `func_80809D94_bsfirstp`, `func_80809DA0_bsfirstp` |
+| K-S5 | `s5/combat` (2) | `func_80802ED4_bsfirstp`, `func_80803124_bsfirstp` |
+| K-S5 | `s5/first_person` (4) | `func_80802458_bsfirstp`, `func_80802484_bsfirstp`, `func_80802A40_bsfirstp`, `func_80807D70_bsfirstp` |
+| K-S5 | `s5/viewmodel` (11) | `func_808001D0_bsfirstp`, `func_808001FC_bsfirstp`, `func_80800290_bsfirstp`, `func_808003B4_bsfirstp`, `func_80800424_bsfirstp`, `func_80800858_bsfirstp`, `func_808024DC_bsfirstp`, `func_80802508_bsfirstp`, `func_80808C48_bsfirstp`, `func_80808CAC_bsfirstp`, `func_80808D80_bsfirstp` |
+| K-freeze | `l9/freeze_block` (9) | `func_80800068_chnewfreezy`, `sufreezy_entrypoint_0`, `sufreezy_entrypoint_1`, `sufreezy_entrypoint_2`, `sufreezy_entrypoint_3`, `sufreezy_entrypoint_4`, `sufreezy_entrypoint_5`, `sufreezy_entrypoint_6`, `sufreezy_entrypoint_7` |
+| K-pod | `l1/pod` (4) | `ncpod_entrypoint_11`, `ncpod_entrypoint_4`, `ncpod_entrypoint_8`, `ncpod_entrypoint_9` |
+
+**Table: the layers** (at most 7 porters; the functions and bytes of the layer's steps and units):
+
+| Layer | Porters | Functions, bytes |
+|---|---|---|
+| L1 | 4d-0 | – |
+| L2 | `l9/bounce`, K-S5, `l3/zoombox_data`, `l5/mumbo_magic`, `l8/timed_spline`, `l8/spline_follower`, `l9/homing` | 153, 22,660 |
+| L3 | `s5/movement`, `l9/combat`, `l3/zoombox`, K-pod, `t1/detonator`, `s4/kazooie`, `s2/talon_trot` | 316, 50,040 |
+| L4 | `s5/aim`, K-freeze, `l4/option_menu`, `l1/pod_dialog`, `t1/van`, `l1/pod_node_cam`, `t2/clockwork_kazooie` | 325, 51,940 |
+| L5 | `s5/viewmodel`, `l9/freeze_chunks`, `s5/combat`, `t2/mumbo`, `t2/bee`, `l6/registry`, `l7/map_model` | 182, 34,728 |
+| L6 | `l2/director`, `t3/submarine_component`, `l2/anim_seq`, `l8/warps`, `s5/camera`, `l7/map_state_store`, `l7/map_table` | 133, 12,904 |
+| L7 | `l2/anim_cues`, `l2/character`, `t3/trex`, `s5/first_person`, `l3/exec`, `l5/exploders`, `t2/mumbo_states` | 458, 105,924 |
+| L8 | `s4/kazooie_moves`, `s2/attacks`, `t1/washing_machine`, `l6/vp`, `s2/crouch_cluster`, `l8/script`, `t2/bee_states` | 337, 64,676 |
+| L9 | `l4/pause_menu`, `s2/flight_and_carry`, `l5/ambient_kinds`, `l5/fire`, `t1/snowball`, `s2/trot_shoes_wonderwing`, `s4/taxi_pack` | 368, 55,256 |
+| L10 | `s4/sack_pack`, `t3/golden_goliath`, `l7/scene_map_sections`, `s3/swim_underwater`, `s3/fly`, `l4/infobar`, `s2/scenes` | 402, 52,100 |
+| L11 | `s3/kazooie_fly`, `l1/modes`, `l1/node_db`, `l4/cheats`, `l1/modes_placed`, `l4/saves`, `l7/zone_bounds` | 360, 45,464 |
+| L12 | `s4/shack_snooze_pack`, `s1/drone_transform`, `t3/submarine_states`, `s4/talon_torpedo`, `l1/pod`, `l6/water`, `s1/jump` | 307, 40,368 |
+| L13 | `t3/stony`, `l2/credits`, `s3/kazooie_swim`, `s1/walk`, `s1/die`, `l8/chuffy`, `s3/wading_boots` | 272, 37,752 |
+| L14 | `l6/twinkle`, `s1/stand`, `l1/first_person`, `t1/vehicle_swim`, `s1/ledge_hang`, `s1/drone_walks`, `l8/loader` | 215, 34,216 |
+| L15 | `l8/player_control_zone`, `s3/kazooie_wading_boots`, `l7/prop_search`, `l4/screen_text`, `l9/deflect`, `l2/ticker`, `l8/map_exits` | 153, 30,076 |
+| L16 | `l6/furnace_fire`, `l6/bounce`, `l5/lights`, `s1/drone`, `l1/player_camera`, `l7/spatial_map_sections`, `s3/swim` | 158, 23,428 |
+| L17 | `l7/cube_grid`, `s3/kazooie_glide`, `l9/gas_fog`, `s3/banjo_swim`, `s4/banjo_flip_pack_whack`, `l6/light`, `l5/sparkle_presets` | 125, 17,908 |
+| L18 | `s1/climb`, `t3/submarine_torpedo`, `l5/footsteps`, `l3/camera`, `l9/water_current`, `l9/freeze_block`, `l7/props` | 95, 13,780 |
+| L19 | `l7/lens_flare`, `l5/water_presets`, `l7/lifecycle`, `l4/world_unlocks`, `l6/flash`, `s1/rest`, `l7/sky` | 87, 9,756 |
+| L20 | `t3/submarine_sonar_ping`, `l7/level`, `l8/floater`, `l3/first_time` | 17, 2,852 |
+| L21 | s1/state_hook | – |

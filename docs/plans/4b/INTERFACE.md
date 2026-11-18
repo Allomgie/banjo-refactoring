@@ -1222,3 +1222,261 @@ Q-4b-1 to Q-4b-6 accepted as recommended; Q-4b-7 noted:
 - **Q-4b-5:** one `GameCore` in `world::manager`, the warp request as
   transit's part.
 - **Q-4b-6:** `GameFlag(u16)`, the specification narrowed (with Q-g2-4).
+
+## 14. The port order (2026-11-18) — fixed
+
+Added by the planning session, as §17 of the 4a plan, after the porting
+session found that the plans fix what is built but not in which order it
+can be built and tested.
+
+**Why.** A unit is done when its oracle test is green, and the oracle runs
+every direct call of the unit for real. Under R-reach (§5.1, Q-4b-1) a 4b
+function calls directly only inside its own module: a call into another
+module goes through that module's service trait, which the oracle stubs
+(§9). So only calls between two plans of one module set an order.
+- Of the 324 pairs of a caller and a callee in two different plans, 182
+  lie inside one module. No function uses a function of another module as
+  a value (a hook stored or passed), except the two camera callbacks that
+  `cutscene` queues; its plan queues its own adapters over `CameraWorld`
+  instead (F131), so these do not count either.
+- Five modules have more than one plan: `subsystems::camera` (the seven
+  plans of group 3), `world::spatial` (four), `subsystems::collision`
+  (three), `world::scene` and `subsystems::physics` (two each). At the
+  level of units the order has no start in one place only: six camera
+  plans (`collision`, `components`, `controller`, `dynamic`,
+  `player_control`, `views`) call each other in one cycle. Elsewhere one
+  plan calls another: `scene_draw` calls `scene_map`, `spatial_map` calls
+  `spatial_collision_list`, `collision_resolve` and `collision_volumes`
+  call 4b-2's `collision`, and `controller` calls `shakes`. `physics` and
+  `physics_steps` do not call each other.
+- At the level of functions there is no cycle. The functions that another
+  plan of their module calls (111), with all their callees in that module,
+  make up a **core of 187 functions**: 160 of the camera (`components` 47,
+  `dynamic` 42, `controller` 40, `collision` 14, `views` 6,
+  `player_control` 6, `shakes` 5) and 27 of groups 1 and 2
+  (`spatial_collision_list` 14, 4b-2's `collision` 7, `scene_map` 6). Its
+  levels run from 0 to 8 (93, 38, 17, 9, 7, 7, 8, 5 and 3 functions). No
+  core function calls a core function of another group.
+- Once the core is on main, each plan's rest calls only its own functions,
+  the core, 4a and stage F, and the service traits. The 30 rests are
+  independent of each other; 16 of them neither call a core function nor
+  have one of their own.
+- Counted as 4a's §17 counts (every mention, across modules too), 21 of
+  the 30 plans would form one cycle and the core would be 332 functions on
+  ten levels, with one pair in `progress` (`func_800DA3B8`,
+  `func_800DA544`). Under R-reach those calls are stubs, so that count
+  does not bind. The pair lies inside `progress` and goes with its rest.
+- The layers B1 and B2 of §2 (from `WAVE4_PLAN.md` §4) are replaced by
+  this section.
+
+**The steps.**
+1. **K0, the foundation, in two steps:**
+   - **K0-D, the declarations (one porter, first):** what the core and more
+     than one unit need, as the sections above fix it:
+     - §3: the 16 state structs and state traits, with the fields the
+       group plans add (§3.1, last paragraph);
+     - §4: T1 to T32 and the ten records without ids;
+     - §5.2: the service traits, each in the root file of the callee's
+       module (Q-4b-2), with the methods listed there and those the plans
+       add by R-up; `ViewWorld` beside `CameraWorld` (Q-4b-3); `GridWorld`,
+       `GeometryWorld` and `ZoneWorld` (Q-4b-4); and where 4a's porting has
+       not yet done so, the move of the committed traits that §5.2.3
+       lists;
+     - §5.5: the shared flag views (`Marker::player()`) and F40
+       `FrameworkWorld`;
+     - the records that the plans of one module share, such as the
+       camera's `Camera` (T4 of 4b-3 `controller`);
+     - every other addition the plans make to a module's root file: the
+       submodule lines for the plans' files and the module's state and
+       trait items;
+     - the bridge (see "The bridge" below).
+
+     A unit's own declarations (its query traits, its own records and
+     enums) stay with its step. The declarations of this plan alone are
+     about 1,100 lines (`workers/p4b/scratch`: types, state and traits),
+     which is why they are a step of their own here.
+   - **K0's functions (two leaf porters, in parallel, after K0-D is on
+     main):** the 93 core functions of level 0, which call no other core
+     function (table K0 below). **K0-camera** ports the 76 of group 3,
+     **K0-world** the 17 of groups 1 and 2 (`scene_map` 3,
+     `spatial_collision_list` 7, 4b-2's `collision` 7). Neither calls the
+     other.
+2. **K1, the upper core, in two steps (one porter each):**
+   - **K1a (after K0 is on main):** the 38 functions of level 1 (table
+     K1a). They call only K0, so they need no order among themselves.
+   - **K1b (after K1a is on main):** the 56 functions of levels 2 to 8
+     (table K1b), in level order: a function comes after all its callees
+     in the core, and the number in brackets is its level.
+
+   Why two steps: K1 has as many functions as 4a's K1 (94 against 95 by
+   the same run), but 1.4 times its code (24,644 against 17,876 bytes, by
+   the symbol sizes of the compiled original). Level 1 holds most of it
+   (14,428 bytes), so the cut after level 1 gives two steps that are each
+   smaller than 4a's K1 (K1b: 10,216 bytes). If the porting session prefers
+   one step as in 4a, the two tables join without change.
+3. **The rests (one plan to one porter, hand-off §6):** each plan's
+   remaining functions. A rest can start once (a) every core function it
+   calls is on main and (b) the core steps that port functions of its own
+   plan are on main (they write the plan's file):
+   - 16 rests call no core function and have no core function of their
+     own; they need only K0-D: `manager`, `spatial_grid`, `spatial_zones`,
+     `transit`, `triggers`, `paths`, `physics`, `physics_steps`, `timers`,
+     `cheats`, `cutscene`, `dialog`, `effects`, `mesh_fx`, `progress`,
+     `ui`;
+   - three need K0: 4b-2's `collision`, `collision_resolve`,
+     `collision_volumes`;
+   - eleven need K1b: the seven camera plans, `scene_map`, `scene_draw`,
+     `spatial_collision_list`, `spatial_map`.
+
+   So the rests do not wait for the whole core. The proposed layers (at
+   most 7 porters each, the core steps included; the bytes are those of the
+   layer's rests):
+
+   | Layer | Porters | Rests' size |
+   |---|---|---|
+   | L1 | K0-D | – |
+   | L2 | K0-camera, K0-world; the rests of `paths`, `ui`, `progress`, `mesh_fx`, `transit` | 228 functions, 28,620 bytes |
+   | L3 | K1a; the rests of `collision_volumes`, `physics_steps`, `spatial_zones`, `manager`, `dialog`, `effects` | 187 functions, 30,600 bytes |
+   | L4 | K1b; the rests of `collision_resolve`, `physics`, `timers`, `cutscene`, `cheats`, `spatial_grid` | 149 functions, 20,460 bytes |
+   | L5 | the rests of `views`, `player_control`, `dynamic`, `components`, `scene_draw`, `spatial_collision_list`, 4b-2's `collision` | 212 functions, 28,236 bytes |
+   | L6 | the rests of `controller`, 4b-3's `collision`, `shakes`, `scene_map`, `spatial_map`, `triggers` | 98 functions, 11,344 bytes |
+
+   Six layers in place of nine (K0-D, the two leaves, K1a, K1b, then five
+   layers of rests). The porting session builds each layer from this
+   table and shows it to the author with the go request (hand-off §6); it
+   may move a rest to a later layer, never to an earlier one than (a) and
+   (b) allow.
+
+**Rules for the steps.**
+- **Shared files:** a module's root file (§3.1: its state struct, state
+  trait and service trait, Q-4b-2) is written by K0-D, with everything the
+  plans add to it, so the steps that follow add only their plans' own
+  files. Two rests of one module still go into different layers (the
+  table keeps `spatial`, `collision`, `scene` and `physics` apart), since
+  both add to their module's forwarding (next point). The camera's seven
+  rests cannot be kept apart without two more layers; they share L5 and
+  L6, and their forwarding lines are merged one rest after another.
+- **The forwarding:** the concrete `World` forwards a service method to
+  its function from the step that ports that function on (§5.1 point 4);
+  until then the method's forwarding is the stand-in that K0-D gives it,
+  as stage F's `PendingFramework` held 4a's methods. A unit's oracle test
+  does not use the concrete `World` (its adapter stubs every service
+  method), so the stand-ins do not change the order.
+- **Reading:** a core porter reads the whole of each plan it ports from
+  (the contract, types, idioms and adapter sections hold what the rows
+  need) but ports only the listed functions. A rest porter ports its
+  plan's remaining rows. Its plan's core functions are already on main
+  and are not rewritten; a fault found in one goes into the report.
+- **Finding a function:** the core functions are found in the plans by
+  name, in the contract and function tables. Some appear only in a short
+  form: an address tail (`D9240` is `func_800D9240`, `09538` is
+  `func_80109538`), a range (`F133 to F136`), `_1`, `_2` after an entry
+  point (its number), or the title's file list.
+- **Adapters and specifications:** each step adds its functions to the
+  plan's own adapter and specification file (the plan's §9, with this
+  plan's §9), and the rest porter extends the same files. A core
+  function's specification lists its callees in its module under `allow`,
+  since they are on main; its calls into other modules stay stubs (R-reach).
+- **The bridge (§2 of the 4a plan):** of stage F's `PendingFramework`, only
+  `update_bounce` (`_chbounce_entrypoint_8`) concerns 4b. K0-D moves it to
+  `PhysicsWorld` as an up-call (F26, §5.2), beside `set_bounce_angle` and
+  `bounce_is_fresh` (P2-09); with it `PendingFramework` goes, if 4a has
+  removed its other methods. The function itself is 4d L9's (`bounce`).
+- **Code items** (`APPLY_A.md` §5.2), those whose first unit is in 4b,
+  each with the step that ports its first user:
+  - P2-19 (drop `camera::current`'s `ViewHandle`, keep the split screen's):
+    K0-D, with the camera's records (`Camera::view`);
+  - P2-20 (`UnderwaterView::camera` holds the slot; doc only): K1a, with
+    `func_80115118` (`create_underwater`, level 1);
+  - P2-15 (`MarkerPacked::path_steered`): the rest of `paths` (L2; F42,
+    `func_8010588C`);
+  - P4-03, Q-4b4-19 (the frame copy with `bt_platform`'s two frame
+    buffers): the rest of `ui` (L2; `func_800C0F8C`, `func_800C0FD8`);
+    until the lower crates have it, the plan reaches it through
+    `FrameImageWorld`;
+  - P3-24 (`ModelHitVolumes`): the rest of `collision_volumes` (L3; F1 to
+    F8);
+  - P4-02, Q-4b2-7 (`MarkerPacked`'s `struck_part` and
+    `hit_test_selector`): the rest of `collision_volumes` (L3; C7,
+    `func_801098D0`); 4b-2's `collision` (L5; C13, C15) uses it;
+  - P2-14 (`SessionWorld::set_status_map`, `game_timer`): the rest of
+    `views` (L5; `func_800A8D70`), unless `bt_game::session`'s owner adds
+    it first;
+  - P4-02, Q-4b4-18 (the marker bytes that `dialog`, `effects`,
+    `cutscene`, `mesh_fx` and `progress` read): stage F's tail names them;
+    no 4b step waits for it, as the query traits keep their (P) names
+    meanwhile.
+- **Not in this order:** `func_800A73F4` and `func_800A7840`
+  (`bt_render`'s deferred frame draw) lie in 4b's files but belong to no
+  4b plan (the mapping gives them to `bt_render`). The author's decision
+  (2026-11-19): a `bt_render::gfx` follow-up after 4b's rests, planned
+  apart; no 4b step waits for it.
+- **Measures:** K0-D, K0-camera, K0-world, K1a and K1b each get a row of
+  their own in `PORTING_MEASURES.md`. Each unit's row counts only its rest.
+
+**How the core was found.** The run can be repeated with
+`B/workers/w1/scripts/run7.sh` (the inputs below), then
+`B/workers/w1/scripts/run7_reach.sh` (that is `PO_REACH=4b
+port_order.py 4a 4b 4c 4d -v`, the tables and the figures). Both only
+read the decomp, the plans, the mapping and `oracle_build/us`, and print
+names and counts.
+- **Owner:** a function belongs to the plan whose contract or function
+  table names it, in the forms listed under "Finding a function".
+  Otherwise it belongs to the plan whose title names its file; for a file
+  split between crates, that holds only for the functions the mapping
+  gives to that plan's module. The functions no rule assigns are decided
+  one by one in `B/workers/w1/order/ownership_extra.tsv` (for 4b all
+  belong elsewhere: the lower crates, `none::`, or `bt_game::session` in
+  wave 5).
+- **Dependency:** a mention of an owned function in a function body,
+  calls and uses as a value alike, from the decomp's C and from the
+  machine code of `oracle_build/us` (`asm_calls.py`: the calls and the
+  function addresses loaded as constants; it also adds the functions the
+  C parse cannot read). Under R-reach a mention counts only inside one
+  module (the mapping's module); a use as a value counts across modules,
+  except where a plan routes it through a service trait
+  (`B/workers/w1/order/reach_trait_values.tsv`).
+- **Earlier count:** run 7 without R-reach gives the 332 functions above;
+  `WAVE4_PLAN.md` §4 had the layers B1 and B2. This section replaces both.
+
+**Table K0** (93 functions, level 0; groups 1 and 2: K0-world, group 3: K0-camera):
+
+| Plan | Originals |
+|---|---|
+| `g1/scene_map` (3) | `func_800BE9B0`, `func_800BF3E4`, `func_800BF774` |
+| `g1/spatial_collision_list` (7) | `func_800AA3B4`, `func_800AA4D4`, `func_800AA7FC`, `func_800AAFEC`, `func_800ABB34`, `func_800ABC0C`, `func_800ABC58` |
+| `g2/collision` (7) | `func_800C69FC`, `func_800C6A7C`, `func_800C6B78`, `func_800C6C94`, `func_800CB854`, `func_800EA600`, `func_800EA614` |
+| `g3/collision` (7) | `func_80113410`, `func_8011349C`, `func_801134F0`, `func_801135D0`, `func_80113640`, `func_801138A0`, `func_8011396C` |
+| `g3/components` (21) | `func_80112524`, `func_801125B8`, `func_801125D8`, `func_801125F4`, `func_80112D08`, `func_80112E50`, `func_80112E84`, `func_80114D98`, `func_80115428`, `func_80115460`, `func_8011546C`, `func_80115478`, `func_80115564`, `func_80115828`, `func_80115864`, `func_801158B0`, `func_80115E88`, `func_80115FB0`, `func_80116050`, `func_8011607C`, `func_801160DC` |
+| `g3/controller` (22) | `func_8010FAE4`, `func_8010FE00`, `func_8010FE14`, `func_8010FF80`, `func_8010FFB0`, `func_8010FFD0`, `func_80110014`, `func_8011001C`, `func_80110060`, `func_80113FF0`, `func_8011413C`, `func_801143A4`, `func_80114444`, `func_80114BD4`, `func_80114C7C`, `func_80114C9C`, `func_80114CD4`, `func_80114CF4`, `func_80114E80`, `func_801150F0`, `func_801150F8`, `func_80115324` |
+| `g3/dynamic` (17) | `func_80110280`, `func_801106A0`, `func_801106A8`, `func_80110720`, `func_80110770`, `func_80110790`, `func_801107B0`, `func_801107F0`, `func_80110840`, `func_80110898`, `func_80110B68`, `func_80110BF0`, `func_80110C2C`, `func_801112B0`, `func_801113B8`, `func_80111590`, `func_80111DB0` |
+| `g3/player_control` (1) | `func_800A509C` |
+| `g3/shakes` (3) | `func_800E1120`, `func_800E119C`, `func_800E1218` |
+| `g3/views` (5) | `func_800A5854`, `func_800A93E4`, `func_800A93F8`, `func_800A940C`, `func_800A9420` |
+
+**Table K1a** (38 functions, level 1):
+
+| Plan | Originals (level) |
+|---|---|
+| `g1/scene_map` (1) | `func_800BE7F8` (1) |
+| `g1/spatial_collision_list` (6) | `func_800AB0BC` (1), `func_800ABCE0` (1), `func_800AC100` (1), `func_800AC978` (1), `func_800AD2C8` (1), `func_800AD894` (1) |
+| `g3/collision` (4) | `func_80112E98` (1), `func_8011337C` (1), `func_8011347C` (1), `func_80113688` (1) |
+| `g3/components` (8) | `func_80112168` (1), `func_801121D8` (1), `func_80112648` (1), `func_80114DD8` (1), `func_8011539C` (1), `func_80115484` (1), `func_80115D08` (1), `func_80116218` (1) |
+| `g3/controller` (6) | `func_8010FAEC` (1), `func_8010FFD8` (1), `func_80114184` (1), `func_8011458C` (1), `func_80115118` (1), `func_801151C4` (1) |
+| `g3/dynamic` (10) | `func_801104F4` (1), `func_80110A24` (1), `func_80110D08` (1), `func_80110D28` (1), `func_80110D58` (1), `func_80110D80` (1), `func_80110FCC` (1), `func_80111B8C` (1), `func_80111F70` (1), `func_801120CC` (1) |
+| `g3/player_control` (1) | `func_800A4C88` (1) |
+| `g3/shakes` (1) | `func_800E1294` (1) |
+| `g3/views` (1) | `func_800A5904` (1) |
+
+**Table K1b** (56 functions, levels 2 to 8):
+
+| Plan | Originals (level) |
+|---|---|
+| `g1/scene_map` (2) | `func_800BE9E4` (2), `func_800BEA24` (2) |
+| `g1/spatial_collision_list` (1) | `func_800AC638` (2) |
+| `g3/collision` (3) | `func_8011329C` (2), `func_801138F4` (3), `func_80113D30` (3) |
+| `g3/components` (18) | `func_801121B8` (2), `func_80112204` (2), `func_80112250` (2), `func_80112354` (2), `func_80112550` (2), `func_801154A4` (2), `func_80116024` (2), `func_801123D4` (3), `func_801124D0` (3), `func_801127A8` (3), `func_801158CC` (3), `func_80112398` (4), `func_80112A84` (4), `func_80112D2C` (4), `func_80115A9C` (4), `func_80115D88` (4), `func_80112D90` (5), `func_80115DEC` (5) |
+| `g3/controller` (12) | `func_80110068` (2), `func_8011447C` (3), `func_80114774` (4), `func_8011490C` (5), `func_8010F9C0` (6), `func_8010FC38` (6), `func_80110164` (6), `func_8010FB34` (7), `func_8010FBD4` (7), `func_8010FD08` (7), `func_8010FD88` (8), `func_8010FE34` (8) |
+| `g3/dynamic` (15) | `func_80110CC0` (2), `func_80111018` (2), `func_80111348` (2), `func_80110C88` (3), `func_80110424` (5), `func_80110588` (5), `func_801108A0` (5), `func_80110970` (6), `func_80110F44` (6), `func_80111154` (6), `func_80111198` (6), `func_801111D0` (6), `func_80110928` (7), `func_80110E00` (7), `func_80110EFC` (8) |
+| `g3/player_control` (4) | `func_800A4CA8` (2), `func_800A3BA8` (3), `func_800A3D78` (4), `func_800A4EFC` (5) |
+| `g3/shakes` (1) | `func_800E1A58` (2) |

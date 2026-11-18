@@ -1271,6 +1271,9 @@ recommendation); the groups' plans carry the details.
 
 Added by the planning session after the porting session found that the
 plans fix what is built but not in which order it can be built and tested.
+Corrected the same evening to run 7 (see "How the core was found"): the
+core is still 181 functions, but 86 of them are at level 0 and 95 above,
+on levels 1 to 8; six functions joined the core and six left it.
 
 **Why.** A unit is done when its oracle test is green, and the oracle runs
 a unit's calls into other 4a units for real (the plans stub only the
@@ -1278,7 +1281,7 @@ world traits). A unit can therefore be ported only after the 4a functions
 it calls are on main. At the level of units this has no start: 12 of the
 14 plans call each other in one cycle (only `registry` and `talk_control`
 are outside it). At the level of functions there is almost no cycle. The
-functions another plan calls or names (112), with all their 4a callees,
+functions another plan calls or names (109), with all their 4a callees,
 make up a **core of 181 functions**. The core is free of cycles except one
 pair in `model_draw`: `func_80103508` and `func_801039E4` call each other.
 Once the core is on main, each plan's rest calls only its own functions,
@@ -1292,7 +1295,7 @@ of each other.
      of §5.1, and the fields the groups add to `Framework` (T13), all as
      §15 and §16 correct them. A unit's own declarations stay with its
      rest;
-   - the 88 core functions of level 0 (they call no other 4a function),
+   - the 86 core functions of level 0 (they call no other 4a function),
      table K0 below;
    - the stage-F bridge methods that these ports replace (see "The bridge"
      below).
@@ -1300,8 +1303,8 @@ of each other.
    If K0 is too large for one porter, the porting session may split it:
    first a declarations step, then up to three leaf porters by group, in
    parallel (no leaf calls another).
-2. **K1, the upper core (one porter, after K0 is on main):** the 93
-   functions of levels 1 to 7, table K1 below. They go in level order: a
+2. **K1, the upper core (one porter, after K0 is on main):** the 95
+   functions of levels 1 to 8, table K1 below. They go in level order: a
    function comes after all its callees in the core, and the number in
    brackets is its level. The pair `func_80103508` / `func_801039E4` is
    ported together.
@@ -1344,51 +1347,66 @@ of each other.
   `PORTING_MEASURES.md`. Each unit's row counts only its rest.
 
 **How the core was found.** The run can be repeated with
-`B/workers/w1/scripts/port_order.py 4a -v`. It only reads the decomp and
-prints names and counts.
+`B/workers/w1/scripts/run7.sh` (it writes `B/workers/w1/order/run7.txt`;
+the tables come from `order_table.py 4a`). It only reads the decomp, the
+plans, the mapping and `oracle_build/us`, and prints names and counts.
 - **Owner:** a function belongs to the plan whose contract or function
   table names it. Otherwise it belongs to the plan whose title names its
   file; for a file split between crates, that holds only for the
   functions the mapping gives to that plan's module.
 - **Dependency:** every mention of an owned function in a function body,
   calls and function-pointer uses alike (a port that registers a handler
-  needs the handler to exist).
+  needs the handler to exist), from the decomp's C and from the machine
+  code of `oracle_build/us` (`asm_calls.py`: the calls and the function
+  addresses loaded as constants). 4a's units call each other directly
+  (see "Why"), so unlike 4b's §14 no call is left out by module.
+- **The correction:** the first version of this section (88 and 93
+  functions, levels up to 7) came from a C parse that ended a body at
+  its first `}` in column 0, so it lost the calls after an unindented
+  block (`func_80107448` calls `func_8010754C`, `func_8010A570`,
+  `func_801073F8`, `func_80104580` and `func_80107A80` after one). The
+  machine code shows every call. Joined the core: `func_80101BE0`,
+  `func_80101F64`, `func_80101FDC`, `func_80102190`, `func_80104580`,
+  `func_80107A80`. Left it: `chbaddiesetup_entrypoint_3`,
+  `func_80108B04`, `func_80108B44`, `subaddieaudioquick_entrypoint_3`,
+  `subaddiefind_entrypoint_2`, `subaddieskeleton_entrypoint_2`. The
+  bridge methods land in the same steps as before.
 - **Earlier count:** the porting session counted 142 core functions
   (`wave4/coord/core_4a.py`). That count used calls only. It also missed
   the entry points whose names contain capitals (`subaddieDll_…`,
   `gspropsDll_…`, `chbaddieDll_…`) and the definitions in K&R style. This
   section replaces it.
 
-**Table K0** (88 functions, level 0):
+**Table K0** (86 functions, level 0):
 
 | Plan | Originals |
 |---|---|
-| `g1/animation` (8) | `func_80102394`, `func_8010262C`, `func_80104118`, `func_80104124`, `func_80104130`, `func_8010413C`, `func_80104200`, `func_80104268` |
+| `g1/animation` (9) | `func_80102190`, `func_80102394`, `func_8010262C`, `func_80104118`, `func_80104124`, `func_80104130`, `func_8010413C`, `func_80104200`, `func_80104268` |
 | `g1/expression` (2) | `func_80800CF4_suexpression`, `suexpression_entrypoint_20` |
-| `g1/model_draw` (13) | `func_801015B0`, `func_801015BC`, `func_80101918`, `func_80101934`, `func_80103930`, `func_80103964`, `func_801039A4`, `func_80103AE4`, `func_80103B24`, `func_80103D48`, `func_80103D70`, `func_80103D98`, `func_801040A8` |
+| `g1/model_draw` (12) | `func_801015B0`, `func_801015BC`, `func_80101918`, `func_80101934`, `func_80103930`, `func_80103964`, `func_801039A4`, `func_80103AE4`, `func_80103B24`, `func_80103D48`, `func_80103D70`, `func_801040A8` |
 | `g1/presentation` (7) | `func_80800450_subaddiefade`, `func_8080082C_chbadshad`, `subaddieaudioquick_entrypoint_0`, `subaddiefade_entrypoint_0`, `subaddiefade_entrypoint_2`, `subaddiefade_entrypoint_5`, `subaddiefade_entrypoint_9` |
 | `g1/rotation_flags_floor` (21) | `func_80102780`, `func_8010279C`, `func_80102924`, `func_80102A04`, `func_80102BF8`, `func_80102CF4`, `func_80102D78`, `func_80102FA0`, `func_80102FDC`, `func_80103014`, `func_80103110`, `func_801043D8`, `func_80104410`, `func_80104460`, `func_80104504`, `func_8010486C`, `func_801048E4`, `func_80104958`, `func_80104D80`, `func_80104E24`, `func_80105390` |
 | `g2/autospawn_snapshot` (3) | `func_80800104_suautobaddies`, `func_80800258_suautobaddies`, `suautobaddies_entrypoint_2` |
 | `g2/props` (3) | `func_800E9E88`, `gspropctrl_entrypoint_9`, `gspropmarker_entrypoint_3` |
 | `g2/registry` (1) | `gemarkersDll_entrypoint_0` |
-| `g2/spawn_respawn` (9) | `func_800A5CFC`, `func_800A5D60`, `func_80106EE0`, `func_80106F30`, `func_80107388`, `func_80107448`, `func_80108B44`, `func_80108CF4`, `func_80800000_chbaddiesetup` |
+| `g2/spawn_respawn` (8) | `func_800A5CFC`, `func_800A5D60`, `func_80106EE0`, `func_80106F30`, `func_80107388`, `func_80107A80`, `func_80108CF4`, `func_80800000_chbaddiesetup` |
 | `g3/damage_targets` (8) | `func_8010A3E8`, `func_8010A40C`, `func_8010A610`, `func_8010A624`, `func_8010A63C`, `func_8010A654`, `func_8010A698`, `func_8010A800` |
 | `g3/navigation` (1) | `subaddieDll_entrypoint_2` |
 | `g3/player_sense` (5) | `func_8010CAC0`, `func_8010CB0C`, `func_8010D1E8`, `func_8010D23C`, `func_8010D254` |
-| `g3/search_links` (7) | `subaddiecustomhits_entrypoint_0`, `subaddiecustomhits_entrypoint_1`, `subaddiefind_entrypoint_2`, `subaddielink_entrypoint_0`, `subaddielink_entrypoint_2`, `subaddiezone_entrypoint_0`, `subaddiezone_entrypoint_1` |
+| `g3/search_links` (6) | `subaddiecustomhits_entrypoint_0`, `subaddiecustomhits_entrypoint_1`, `subaddielink_entrypoint_0`, `subaddielink_entrypoint_2`, `subaddiezone_entrypoint_0`, `subaddiezone_entrypoint_1` |
 
-**Table K1** (93 functions, levels 1 to 7):
+**Table K1** (95 functions, levels 1 to 8):
 
 | Plan | Originals (level) |
 |---|---|
-| `g1/animation` (6) | `func_80104248` (1), `func_801042B8` (1), `func_801042D8` (1), `func_80102424` (2), `func_80104328` (2), `func_80101E14` (3) |
+| `g1/animation` (9) | `func_80104248` (1), `func_801042B8` (1), `func_801042D8` (1), `func_80101E14` (2), `func_80101F64` (2), `func_80104328` (2), `func_80101BE0` (3), `func_80101FDC` (4), `func_80102424` (5) |
 | `g1/expression` (5) | `suexpression_entrypoint_1` (1), `suexpressjoint_entrypoint_4` (1), `suexpression_entrypoint_19` (2), `suexpressmorph_entrypoint_2` (2), `suexpression_entrypoint_11` (3) |
-| `g1/model_draw` (18) | `func_80103328` (1), `func_80103938` (1), `func_80103AA0` (1), `func_80103BF0` (1), `func_80103CDC` (1), `func_80103D00` (1), `func_80103C94` (2), `func_80103D24` (2), `func_80103DFC` (2), `func_80103EAC` (2), `func_80103EF4` (2), `func_80103F38` (2), `func_80103508` (3), `func_8010381C` (3), `func_801039E4` (3), `func_801015D0` (4), `func_80103140` (4), `func_801032B0` (5) |
-| `g1/presentation` (14) | `subaddieaudioquick_entrypoint_1` (1), `subaddiefade_entrypoint_11` (1), `func_8080078C_chbadshad` (2), `subaddieaudioquick_entrypoint_2` (2), `subaddiefade_entrypoint_12` (2), `subaddieskeleton_entrypoint_4` (2), `func_8080086C_chbadshad` (3), `subaddieskeleton_entrypoint_2` (3), `subaddievolume_entrypoint_0` (3), `func_8080028C_chbadshad` (4), `subaddieaudioquick_entrypoint_3` (4), `chbadshad_entrypoint_4` (5), `func_80800664_chbadshad` (6), `chbadshad_entrypoint_1` (7) |
-| `g1/rotation_flags_floor` (14) | `func_801027F4` (1), `func_8010297C` (1), `func_80102B2C` (1), `func_80102F74` (1), `func_80104544` (1), `func_801049B4` (1), `func_80102D98` (2), `func_801045AC` (2), `func_80104668` (2), `func_8010518C` (2), `func_80102844` (3), `func_80104E78` (3), `func_80104F2C` (3), `func_80105010` (3) |
+| `g1/model_draw` (19) | `func_80103328` (1), `func_80103938` (1), `func_80103AA0` (1), `func_80103BF0` (1), `func_80103CDC` (1), `func_80103D00` (1), `func_80103D98` (1), `func_80103C94` (2), `func_80103D24` (2), `func_80103DFC` (2), `func_80103EAC` (2), `func_80103EF4` (2), `func_80103F38` (2), `func_8010381C` (3), `func_80103508` (6), `func_801039E4` (6), `func_801015D0` (7), `func_80103140` (7), `func_801032B0` (8) |
+| `g1/presentation` (12) | `subaddieaudioquick_entrypoint_1` (1), `subaddiefade_entrypoint_11` (1), `func_8080078C_chbadshad` (2), `subaddieaudioquick_entrypoint_2` (2), `subaddiefade_entrypoint_12` (2), `subaddieskeleton_entrypoint_4` (2), `func_8080086C_chbadshad` (3), `subaddievolume_entrypoint_0` (3), `func_8080028C_chbadshad` (4), `chbadshad_entrypoint_4` (5), `func_80800664_chbadshad` (6), `chbadshad_entrypoint_1` (7) |
+| `g1/rotation_flags_floor` (15) | `func_801027F4` (1), `func_8010297C` (1), `func_80102B2C` (1), `func_80102F74` (1), `func_80104544` (1), `func_80104580` (1), `func_801049B4` (1), `func_80102D98` (2), `func_801045AC` (2), `func_80104668` (2), `func_8010518C` (2), `func_80104E78` (3), `func_80104F2C` (3), `func_80105010` (3), `func_80102844` (6) |
 | `g2/autospawn_snapshot` (6) | `func_8080036C_suautobaddies` (1), `func_80800298_suautobaddies` (3), `func_80800194_suautobaddies` (4), `func_808003DC_suautobaddies` (4), `suautobaddies_entrypoint_3` (4), `suautobaddies_entrypoint_0` (5) |
 | `g2/props` (1) | `func_800E9EB4` (1) |
-| `g2/spawn_respawn` (22) | `chbaddiesetup_entrypoint_0` (1), `chbaddiesetup_entrypoint_3` (1), `chbaddiesetup_entrypoint_4` (1), `chbaddiesetup_entrypoint_5` (1), `func_80107200` (1), `func_8010754C` (1), `func_80108C90` (1), `func_80107320` (2), `func_801075E4` (2), `func_80108454` (2), `func_80108474` (2), `func_801084B0` (2), `func_80108B04` (2), `func_80108DC0` (2), `chbaddiesetup_entrypoint_8` (3), `func_80106E88` (3), `func_801073AC` (3), `func_801073F8` (3), `func_80107750` (3), `func_80107070` (4), `func_80108658` (4), `func_80108944` (5) |
+| `g2/spawn_respawn` (21) | `chbaddiesetup_entrypoint_0` (1), `chbaddiesetup_entrypoint_4` (1), `chbaddiesetup_entrypoint_5` (1), `func_80107200` (1), `func_801073F8` (1), `func_8010754C` (1), `func_80108C90` (1), `func_80107320` (2), `func_80108454` (2), `func_80108474` (2), `func_801084B0` (2), `func_80108DC0` (2), `chbaddiesetup_entrypoint_8` (3), `func_80106E88` (3), `func_80107448` (3), `func_801075E4` (3), `func_80107750` (3), `func_80108658` (4), `func_80108944` (5), `func_801073AC` (6), `func_80107070` (7) |
 | `g3/damage_targets` (3) | `func_8010A5B0` (1), `func_8010A570` (2), `func_8010A590` (2) |
 | `g3/navigation` (1) | `subaddieDll_entrypoint_1` (1) |
 | `g3/player_sense` (1) | `func_8010D640` (1) |

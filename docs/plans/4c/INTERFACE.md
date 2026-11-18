@@ -2608,3 +2608,350 @@ recommended; Q-4c-7 noted:
   callers pass it on): there the original's behaviour is kept, no panic.
 - **Q-4c-10:** `player::api` stays a module for what remains after the
   merge.
+
+## 13. The port order (2026-11-19) — fixed
+
+Added by the planning session as 4b's §14 was, after the porting session
+found that the plans fix what is built but not in which order it can be
+built and tested. Its two questions, Q-4c-11 and Q-4c-12, the author
+answered on 2026-11-19 as recommended (at its end); the rest follows from
+this plan's rules.
+
+**Why.** A unit is done when its oracle test is green, and the oracle runs
+every direct call of the unit for real. Under R-player (§5.1, Q-4c-1) a
+4c function calls directly the block methods, player methods and roster
+functions (levels 1 to 3), the pure functions, and every function of its
+own module (`actors::player::<module>`); a world function of another
+module goes through that module's service trait, which the oracle stubs
+(§9). So only the direct calls between two plans set an order.
+- 4c owns 1,959 functions in 46 plans (the 100 by-slot wrappers that
+  R-facade merges with their callee are not counted apart; one function
+  of `bt_core::math` that a callee table names is left out). Of the calls
+  between two plans, 1,529 are direct: 543 inside one module, 112
+  between `movement` and `collision` (their group calls them directly,
+  4c-4 `movement_pose.md` §0.2), 849 to block and player methods, 23 to
+  roster functions, 2 uses as a value. 605 are stubs: 297 world functions
+  of another module, 147 calls of the lifecycle's four lists (R-lifecycle:
+  `run_step`, §3.4), 161 calls of `api_main_player`, whose plan stubs
+  every callee (4c-1 `api_main_player.md` §9). One callee has no item.
+- At the level of units the order has no start: 31 of the 46 plans call
+  each other in one cycle.
+- At the level of functions there is no cycle. The functions another plan
+  calls (464), with all their direct callees in 4c, make up a **core of
+  558 functions** (42,888 bytes by the symbol sizes of the compiled
+  original) in all six groups. Its levels run from 0 to 8 (346, 101, 43,
+  29, 24, 11, 1, 2 and 1 functions).
+- Once the core is on main, each plan's rest calls only its own functions,
+  the core, 4a, 4b and stage F, and the service traits: no rest calls
+  another rest. The 46 rests hold 1,401 functions (156,320 bytes).
+- Counted as 4a's §17 counts (every mention, across modules too), 40 of
+  the 46 plans would form one cycle and the core would be 1,180 functions
+  on 16 levels. Under R-player those calls are stubs, so that count does
+  not bind.
+
+**The size of the core, and the cuts compared.** The core is as deep as
+4b's (levels 0 to 8) and has more functions than 4a's and 4b's together,
+but small ones: K0 346 functions in 14,900 bytes (4a 86 in 5,612, 4b 93 in
+8,356), K1 212 in 27,988 bytes (4a 95 in 17,876, 4b 94 in 24,644). Cut
+into the steps below, no step is larger than a step 4a or 4b already has,
+so the core stands as found. Three further cuts were compared:
+- **A core per group** (each group's core functions in a step of their
+  own, in the order of the groups): no such order exists. The groups'
+  core functions call each other both ways between groups 1 and 3, 2 and
+  3, 2 and 5, 2 and 6, and 3 and 4.
+- **K1b in two parallel steps** by groups (groups 1, 2, 3 and 6: about
+  13,000 bytes; groups 4 and 5: about 3,900 bytes): above level 1 no core
+  function of one part calls one of the other, so the split is possible.
+  It takes a second porter in the layer of K1b, and the order then needs
+  ten layers in place of nine (below). Kept as the fallback if the porting
+  session wants smaller steps.
+- **Functions pulled forward:** every K1b function is needed by some
+  rest, so no rest can skip K1b by pulling a few functions forward, with
+  one exception that saves a layer: `g3/control` waits for K1b only for
+  its own `func_8009CCA4` (level 2, 88 bytes). Ported in K1a (after its
+  level-1 callee, in the same step), it lets `control`'s rest start in L4.
+
+**The steps.**
+1. **K0, the foundation, in two steps:**
+   - **K0-D, the declarations (one porter, first):** what the core and more
+     than one unit need, as the sections above fix it:
+     - §3.2 and §3.3: `Player<W>` with its 86 blocks as typed fields in
+       the original's order, `Players<W>` and the state trait
+       `PlayersState`; a block whose owner's step has not run yet is the
+       declared struct;
+     - §3.4 and §3.5: `LifecycleStep` with `LifecycleWorld::run_step`, and
+       the hook fields of the blocks;
+     - §4: T1 to T36, T40 and T41 as §4.2 has them compiled, and §4.3's
+       placeholders;
+     - §5.2: the thirteen service traits, each in its module's root file,
+       with the 234 methods of §5.2.1 and those the group plans add by
+       R-up; the split of 4a's and 4b's `PlayerWorld` (§5.2.3, 18 rows)
+       with the forwarding stand-ins of every method;
+     - §6 and §7: the state table's types with `StateTableWorld` and
+       `PlayerStatesWorld`, and the views of the shared flag words;
+     - every other addition the plans make to a module's root file: the
+       submodule lines for the plans' files;
+     - for 4d (Q-4d-5, accepted: (a) with (c)): 4d's ten blocks and the
+       two memories (`StateMemory`, `DroneMemory`) as 4d §4 has them,
+       since `Player<W>` holds them.
+
+     A unit's own declarations stay with its step. The declarations of
+     this plan alone are about 1,900 lines (`workers/p4c/scratch/src`).
+   - **K0's functions (three leaf porters, in parallel, after K0-D is on
+     main):** the 346 core functions of level 0, which call no other core
+     function. **K0-a** ports the 149 of groups 1 to 3 (4,956 bytes),
+     **K0-b** the 110 of group 4 (3,860 bytes), **K0-c** the 87 of groups
+     5 and 6 (6,084 bytes). None calls another, and no plan has functions
+     in two of them.
+2. **K1, the upper core, in two steps (one porter each):**
+   - **K1a (after K0 is on main):** the 101 functions of level 1, which
+     call only K0, and `func_8009CCA4` of `g3/control` (level 2), ported
+     last in the step since it calls functions of level 1: 102 functions,
+     11,196 bytes.
+   - **K1b (after K1a is on main):** the other 110 functions of levels 2
+     to 8 (16,792 bytes, about 4a's K1), in level order: a function comes
+     after all its callees in the core, and the number in brackets is its
+     level.
+3. **The rests (one plan to one porter, hand-off §6):** each plan's
+   remaining functions. A rest can start once (a) every core function it
+   calls is on main and (b) the core steps that port functions of its own
+   plan are on main (they write the plan's file):
+   - one rest needs only K0-D: `g5/animation`;
+   - four need K0: `g1/api_main_player`, `g2/handover`, `g5/pose`,
+     `g6/taxi_pack`;
+   - eight need K1a: `g3/control` (with the function pulled forward),
+     `g3/machine`, `g3/timers`, `g4/movement_ground`, `g4/movement_pose`,
+     `g5/effect_actors`, `g5/face`, `g5/invisibility`;
+   - the other 33 need K1b.
+
+   The proposed layers (at most 7 porters each, the core steps included;
+   the sizes are those of the layer's rests):
+
+   | Layer | Porters | Rests' size |
+   |---|---|---|
+   | L1 | K0-D | – |
+   | L2 | K0-a, K0-b, K0-c; the rest of `g5/animation` | 1 function, 8 bytes |
+   | L3 | K1a; the rests of `g6/taxi_pack`, `g5/pose`, `g2/handover`, `g1/api_main_player` | 158 functions, 11,984 bytes |
+   | L4 | K1b; the rests of `g5/invisibility`, `g4/movement_ground`, `g5/effect_actors`, `g3/timers`, `g3/control`, `g3/machine` | 106 functions, 11,412 bytes |
+   | L5 | the rests of `g6/egg_kinds`, `g5/model_draw`, `g2/lifecycle`, `g4/movement_physics`, `g5/breath_and_dust`, `g4/collision_contact`, `g1/duo` | 215 functions, 37,092 bytes |
+   | L6 | the rests of `g6/first_person`, `g5/model`, `g2/spawn`, `g4/movement_flight`, `g2/input`, `g5/sounds`, `g4/collision` | 344 functions, 35,288 bytes |
+   | L7 | the rests of `g6/shoes`, `g1/party_roster`, `g2/air`, `g2/common`, `g5/face`, `g3/answers`, `g3/interrupt` | 210 functions, 25,944 bytes |
+   | L8 | the rests of `g6/abilities`, `g1/api_by_slot`, `g4/movement_pose`, `g4/collision_knockback`, `g2/conditions`, `g2/vitals`, `g5/footsteps` | 252 functions, 25,464 bytes |
+   | L9 | the rests of `g3/helpers`, `g2/queries`, `g3/form_data`, `g1/party_members`, `g3/drone`, `g6/eggs`, `g5/backpack` | 115 functions, 9,128 bytes |
+
+   Nine layers. 52 porters at 7 a layer need at least eight, and the core
+   steps leave free places in L1 to L3 that no rest can use yet. The
+   porting session builds each layer from this table and shows it to the
+   author with the go request (hand-off §6); it may move a rest to a later
+   layer, never to an earlier one than (a) and (b) allow.
+
+**Rules for the steps.**
+- **Shared files:** `actors/player.rs` (`Player<W>`, `Players<W>`) and
+  each module's root file (its state, its service trait) are written by
+  K0-D, with everything the plans add to them, so the steps that follow
+  add only their plans' own files. Two rests of one of the eleven modules
+  still go into different layers, since both add to their module's
+  forwarding (next point). The state machine's eight rests cannot be kept
+  apart without two more layers (eleven in all); they share L4, L7 and L9,
+  at most three a layer, and their forwarding lines are merged one rest
+  after another, as 4b's camera rests are (Q-4c-11).
+- **The forwarding:** the concrete `World` forwards a service method to
+  its function from the step that ports that function on (§5.1); until
+  then the method's forwarding is the stand-in that K0-D gives it. A
+  unit's oracle test does not use the concrete `World` (its adapter stubs
+  every service method), so the stand-ins do not change the order.
+- **Reading:** a core porter reads the whole of each plan it ports from
+  (the contract, types, idioms and adapter sections hold what the rows
+  need) but ports only the listed functions. A rest porter ports its
+  plan's remaining rows. Its plan's core functions are already on main
+  and are not rewritten; a fault found in one goes into the report.
+- **Finding a function:** the core functions are found in the plans by
+  name, in the contract and function tables, also in the short forms 4b
+  §14 lists (an address tail, a range, an entry point's number, the
+  title's file list). A by-slot wrapper of `core2/1ECE0B0.c` that
+  R-facade merges with its callee is not in the tables: it is one Rust
+  item with its callee and goes with the callee's step (two entries of
+  the specification, §9). The main player's wrappers of
+  `core2/1E691A0.c` are `api_main_player`'s rest.
+- **Adapters and specifications:** each step adds its functions to the
+  plan's own adapter and specification file (the plan's §9, with this
+  plan's §9), and the rest porter extends the same files. A core
+  function's specification lists its direct callees in 4c (levels 1 to 3,
+  its own module, `movement` with `collision`) under `allow`, since they
+  are on main; a world function of another module stays one stub, and a
+  lifecycle list's call one `run_step` stub per step.
+- **The bridge (§2 of the 4a plan):** none of stage F's `PendingFramework`
+  methods concerns 4c. They are 4a's, and `update_bounce` goes to 4b's
+  `PhysicsWorld` and 4d L9's `bounce`.
+- **Code items** (`APPLY_A.md` §5.2), those whose first unit is in 4c,
+  each with the step that ports its first user:
+  - P2-12, Q-4c4-18 (`HandlersRef::PLAYER`, registered by group 4 through
+    4a's `HandlerWorld`): the rest of `g4/collision_contact` (L5; C1,
+    `func_8008E618` installs `func_8008ED70`);
+  - P4-03, Q-4c4-5 (`bt_core`'s name for the frame parity): the rest of
+    `g4/movement_ground` (L4; C7, `func_800C6420`); the rests of
+    `g6/egg_kinds` (L5) and `g6/shoes` (L7) call it too;
+  - P4-08, Q-4c6-20 (`MarkerPacked::set_touches_triggers`): K1b
+    (`suegg_entrypoint_5`, `g6/eggs` C7, level 4);
+  - P2-14 (`SessionWorld::game_timer`) has its first unit in 4b-3
+    (`views`); group 5 names it (Q-4c5-8), and no 4c step waits for it.
+- **Not in this order:** `func_800A5DB0`, `func_800A6250`, `func_800A69F0`
+  and `func_800A6B24` (`bt_render`'s deferred shadow) lie in 4c's files
+  but belong to no 4c plan (the mapping gives them to `bt_render`). The
+  author's decision (2026-11-19): a `bt_render::effects` follow-up after
+  4c's rests, planned apart; no 4c step waits for it.
+- **Measures:** K0-D, K0-a, K0-b, K0-c, K1a and K1b each get a row of
+  their own in `PORTING_MEASURES.md`. Each unit's row counts only its
+  rest.
+
+**How the core was found.** The run can be repeated with
+`B/workers/w1/scripts/run8.sh` (on run 7's inputs: `run7.sh`), then
+`B/workers/w1/scripts/steps_4c.sh` (the figures, the cuts, the layers and
+the tables). Both only read the decomp, the plans, the group crates, the
+mapping and `oracle_build/us`, and print names and counts.
+- **Owner:** as 4b §14 says (a contract or function table row; else the
+  title's file, for a split file only the functions the mapping gives to
+  the plan's module; `ownership_extra.tsv` for the rest). New in run 8: a
+  function whose module is not one of 4c's (here `func_800EE7F8` of
+  `bt_core::math`; `player::states` counts as 4d's) is left out, and the
+  100 pure by-slot wrappers go with their callee.
+- **The form of each function** (`B/workers/w1/order/levels_4c.tsv`, by
+  `levels_4cd.py`): block or player method, roster function, pure
+  function or world function, from the group crates' declarations (their
+  `doc(alias)` lines), this plan's §5.4.1 and the methods of §5.2.1.
+- **Dependency:** a mention of an owned function in a function body,
+  calls and uses as a value alike, from the decomp's C and the machine
+  code of `oracle_build/us` (as run 7). Under R-player a mention between
+  two plans counts when the callee is a method, a roster function or a
+  pure function, when both lie in one module, or between `movement` and
+  `collision`; it does not count for a world function of another module,
+  a lifecycle list's call, or a call of `api_main_player`. The rules read
+  from the plans are in `B/workers/w1/order/rplayer_rules.tsv`
+  (`make_rules_4c.py`). A use as a value counts unless a plan routes it
+  through a trait; the two that count are the callbacks `party_roster`
+  passes to `for_each_active` (`func_800F5184` names `func_80093528`,
+  `func_800F51CC` names `func_80098BE0`). A callee whose form is not
+  known is taken as direct; no call between two plans meets one.
+- **Earlier count:** run 7 without R-player gives the 1,180 functions
+  above.
+
+**The author's answers (2026-11-19).**
+- **Q-4c-11. Three rests of the state machine in one layer.** Options:
+  (a) at most three of its eight rests a layer (L4, L7, L9 above), their
+  forwarding lines merged one after another, as 4b's camera; (b) one a
+  layer, as for the other modules: eleven layers. Recommended: (a).
+  **Answer: (a).**
+- **Q-4c-12. The cut of K1.** Options: (a) `func_8009CCA4` pulled forward
+  into K1a and K1b as one step of 16,792 bytes: nine layers; (b) K1b as
+  two parallel steps (groups 1, 2, 3, 6 and groups 4, 5), nothing pulled
+  forward: ten layers, each core step at most 13,000 bytes. Recommended:
+  (a), since no step is larger than 4a's K1. **Answer: (a).**
+
+**Table K0-a** (149 functions, level 0; groups 1 to 3):
+
+| Plan | Originals |
+|---|---|
+| `g1/api_by_slot` (1) | `func_800F5950` |
+| `g1/api_main_player` (4) | `func_8008FD48`, `func_8008FE68`, `func_8008FF40`, `func_80090010` |
+| `g1/duo` (6) | `baduo_entrypoint_10`, `baduo_entrypoint_11`, `baduo_entrypoint_3`, `baduo_entrypoint_4`, `baduo_entrypoint_8`, `baduo_entrypoint_9` |
+| `g1/party_members` (19) | `func_800F88A0`, `func_800F89E4`, `func_800F8A50`, `func_800F8B64`, `func_800F8B70`, `func_800F8B7C`, `func_800F8B88`, `func_800F8D80`, `func_800F9098`, `func_800F90EC`, `func_800F90F8`, `func_800F9104`, `func_800F9110`, `func_800F911C`, `func_800F9184`, `func_800F9400`, `func_800F9444`, `func_800F99E8`, `func_800F99FC` |
+| `g1/party_roster` (9) | `func_800F53D0`, `func_800F54E4`, `func_800F5898`, `func_800F65D0`, `func_800F6B34`, `func_800F6BE4`, `func_800F80D8`, `func_800F82C0`, `func_800F86C4` |
+| `g2/common` (17) | `func_800A3274`, `func_800A32C4`, `func_800A32EC`, `func_800A3354`, `func_800A3360`, `func_800A336C`, `func_800A3378`, `func_800A3404`, `func_800A34AC`, `func_800A34CC`, `func_800A3514`, `func_800A3538`, `func_800A3544`, `func_800A380C`, `func_800A38F0`, `func_800A3904`, `func_800A391C` |
+| `g2/conditions` (5) | `func_8008D0A0`, `func_8008D14C`, `func_8008D370`, `func_8008D8E4`, `func_8008D964` |
+| `g2/handover` (21) | `func_8009E958`, `func_8009E964`, `func_8009E970`, `func_8009E97C`, `func_8009E988`, `func_8009E994`, `func_8009E9D8`, `func_8009E9E4`, `func_8009E9F0`, `func_8009EA08`, `func_8009EA20`, `func_8009EA4C`, `func_8009EA58`, `func_8009EA64`, `func_8009EA70`, `func_8009EA88`, `func_8009EAD0`, `func_8009EADC`, `func_8009EAE8`, `func_8009EB0C`, `func_8009EB18` |
+| `g2/input` (15) | `bakey_func_80091964`, `bakey_getBitfield`, `bakey_getControllerIndex`, `bakey_held`, `bakey_pressed`, `bakey_setControllerIndex`, `bakey_setState`, `bastick_distance`, `bastick_func_8009EEF8`, `bastick_func_8009F18C`, `bastick_func_8009F1A4`, `bastick_getAngle`, `bastick_getX`, `bastick_getY`, `bastick_setZoneMax` |
+| `g2/lifecycle` (7) | `baflag_clear`, `baflag_isFalse`, `baflag_isTrue`, `baflag_set`, `func_8009AD78`, `func_8009ADF0`, `func_800F44DC` |
+| `g2/queries` (1) | `func_800F4244` |
+| `g2/vitals` (5) | `func_8009BD38`, `func_8009BD44`, `func_800D4DD0`, `func_800D5234`, `func_800D5240` |
+| `g3/control` (5) | `func_80091E80`, `func_8009CC18`, `func_8009CC68`, `func_8009CCFC`, `func_8009CD70` |
+| `g3/drone` (6) | `badrone_entrypoint_1`, `badrone_entrypoint_10`, `badrone_entrypoint_11`, `badrone_entrypoint_3`, `badrone_entrypoint_33`, `badrone_entrypoint_5` |
+| `g3/form_data` (1) | `badata_entrypoint_16` |
+| `g3/helpers` (1) | `func_8009F3BC` |
+| `g3/interrupt` (10) | `func_8009989C`, `func_80099A34`, `func_80099A40`, `func_80099A4C`, `func_80099A58`, `func_80099A64`, `func_80099A70`, `func_80099A7C`, `func_8009AD14`, `func_8009AD20` |
+| `g3/machine` (8) | `bs_getCurrentState`, `func_8009CA70`, `func_8009CAAC`, `func_8009CAF8`, `func_8009CB44`, `func_8009CBDC`, `func_8009E6EC`, `func_8009E830` |
+| `g3/timers` (8) | `bastatetimer_get`, `bastatetimer_getPrevious`, `bastatetimer_isActive`, `bastatetimer_isDone`, `bastatetimer_set`, `batimer_decrement`, `batimer_get`, `batimer_set` |
+
+**Table K0-b** (110 functions, level 0; group 4):
+
+| Plan | Originals |
+|---|---|
+| `g4/collision` (12) | `func_80095870`, `func_8009588C`, `func_80096394`, `func_8009640C`, `func_80096434`, `func_80096440`, `func_8009646C`, `func_800964D0`, `func_8009650C`, `func_80096518`, `func_80096524`, `func_800965D4` |
+| `g4/collision_contact` (13) | `bahitspline_entrypoint_1`, `bahitspline_entrypoint_2`, `func_8008E92C`, `func_8008E938`, `func_8008E944`, `func_8008E95C`, `func_8008E9A0`, `func_8008E9AC`, `func_800967C8`, `func_8009700C`, `func_800970A4`, `func_8009788C`, `func_8009E138` |
+| `g4/collision_knockback` (1) | `babounce_entrypoint_7` |
+| `g4/movement_ground` (29) | `func_80098590`, `func_800985B8`, `func_80098610`, `func_8009861C`, `func_80098628`, `func_8009864C`, `func_800A0E58`, `func_800A0FCC`, `func_800A0FD8`, `func_800A0FE4`, `func_800A0FF0`, `func_800C5A10`, `func_800C5BA4`, `func_800C5BC4`, `func_800C670C`, `func_800C6744`, `func_800C674C`, `func_800C675C`, `func_800C6784`, `func_800C67C8`, `func_800C67D8`, `func_800C67E0`, `func_800C67E8`, `func_800C67F8`, `func_800C6840`, `func_800C68A0`, `func_800C68D4`, `func_800C68DC`, `func_800C68E8` |
+| `g4/movement_physics` (29) | `bamovegoto_entrypoint_12`, `bamovegoto_entrypoint_6`, `bamovehover_entrypoint_0`, `bamovehover_entrypoint_1`, `bamoveledge_entrypoint_1`, `bamoveledge_entrypoint_2`, `bamovespline_entrypoint_4`, `bamovespline_entrypoint_5`, `bamovespline_entrypoint_7`, `bamovethrust_entrypoint_0`, `bamovethrust_entrypoint_1`, `baphysics_get_target_horizontal_velocity`, `baphysics_get_vertical_velocity`, `baphysics_set_gravity`, `baphysics_set_horizontal_velocity`, `baphysics_set_target_horizontal_velocity`, `baphysics_set_target_yaw`, `baphysics_set_terminal_velocity`, `baphysics_set_vertical_velocity`, `func_8009B94C`, `func_8009BA9C`, `func_8009BADC`, `func_8009BAE8`, `func_8009BAF4`, `func_8009BB18`, `func_8009BB24`, `func_8009BB5C`, `func_8009BC08`, `func_8009BD18` |
+| `g4/movement_pose` (26) | `baroll_applyIdeal`, `baroll_get`, `baroll_getIdeal`, `baroll_setIdeal`, `func_8009BF5C`, `func_8009BFBC`, `func_8009BFCC`, `func_8009BFD8`, `func_8009BFE4`, `func_8009C0BC`, `func_8009C0F8`, `func_8009C128`, `func_8009C150`, `func_8009C15C`, `func_8009C188`, `func_8009C1CC`, `func_8009C1F8`, `func_8009C21C`, `func_8009D2D8`, `yaw_applyIdeal`, `yaw_get`, `yaw_getIdeal`, `yaw_set`, `yaw_setIdeal`, `yaw_setUpdateType`, `yaw_setVelocityBounded` |
+
+**Table K0-c** (87 functions, level 0; groups 5 and 6):
+
+| Plan | Originals |
+|---|---|
+| `g5/backpack` (4) | `__babackpack_free`, `babackpack_entrypoint_1`, `func_8080003C_babackpack`, `func_8080021C_babackpack` |
+| `g5/face` (6) | `func_80095124`, `func_8009518C`, `func_800A0714`, `func_800A0D14`, `func_800A0D68`, `func_800A0DB8` |
+| `g5/invisibility` (1) | `bainvisible_entrypoint_2` |
+| `g5/model` (19) | `func_8009224C`, `func_8009272C`, `func_80092AA4`, `func_80092AD8`, `func_80092B80`, `func_80092B8C`, `func_80092BC4`, `func_80092BE8`, `func_80092D18`, `func_80092EA4`, `func_8009328C`, `func_800932BC`, `func_800932CC`, `func_8009337C`, `func_80093528`, `func_80093584`, `func_80093738`, `func_80093DF4`, `func_80800000_bapreload` |
+| `g5/model_draw` (3) | `func_80092018`, `func_80093F30`, `func_80093F7C` |
+| `g5/pose` (4) | `func_80098480`, `func_80098494`, `func_800984CC`, `func_800984F0` |
+| `g5/sounds` (3) | `bacough_entrypoint_1`, `func_8009DAAC`, `func_8009E0AC` |
+| `g6/abilities` (7) | `badeathmatch_entrypoint_4`, `func_80094348`, `func_800944E0`, `func_800944F8`, `func_80094510`, `func_800947EC`, `func_80094C64` |
+| `g6/egg_kinds` (1) | `func_808007DC_cheggclockwork` |
+| `g6/eggs` (28) | `func_80800000_sueggmove`, `func_8080000C_suegg`, `func_80800064_suegg`, `func_80800108_sueggmove`, `gcegg_entrypoint_0`, `gcegg_entrypoint_1`, `gcegg_entrypoint_2`, `gcegg_entrypoint_3`, `gcegg_entrypoint_4`, `gcegg_entrypoint_5`, `gcegg_entrypoint_6`, `gcegg_entrypoint_7`, `suegg_entrypoint_1`, `suegg_entrypoint_12`, `suegg_entrypoint_14`, `suegg_entrypoint_15`, `suegg_entrypoint_18`, `suegg_entrypoint_20`, `suegg_entrypoint_21`, `suegg_entrypoint_22`, `suegg_entrypoint_23`, `sueggmove_entrypoint_0`, `sueggmove_entrypoint_10`, `sueggmove_entrypoint_3`, `sueggmove_entrypoint_5`, `sueggmove_entrypoint_6`, `sueggmove_entrypoint_7`, `sueggmove_entrypoint_8` |
+| `g6/first_person` (6) | `baeggfire_entrypoint_8`, `bafpctrl_entrypoint_11`, `bafpctrl_entrypoint_3`, `bafpctrl_entrypoint_4`, `bafpctrl_entrypoint_5`, `bafpctrl_entrypoint_9` |
+| `g6/shoes` (5) | `bahold_entrypoint_5`, `bakaztorpedo_entrypoint_3`, `bashoes_entrypoint_1`, `bashoes_entrypoint_12`, `func_80800088_bahold` |
+
+**Table K1a** (102 functions, level 1, and `func_8009CCA4` of level 2):
+
+| Plan | Originals (level) |
+|---|---|
+| `g1/api_by_slot` (10) | `func_800F543C` (1), `func_800F5FA8` (1), `func_800F6438` (1), `func_800F6604` (1), `func_800F6640` (1), `func_800F690C` (1), `func_800F6C1C` (1), `func_800F7364` (1), `func_800F8004` (1), `func_800F8088` (1) |
+| `g1/party_members` (7) | `func_800F8A5C` (1), `func_800F8DA8` (1), `func_800F8E78` (1), `func_800F9070` (1), `func_800F929C` (1), `func_800F9354` (1), `func_800F93C4` (1) |
+| `g1/party_roster` (4) | `func_800F6140` (1), `func_800F759C` (1), `func_800F8128` (1), `plsu_entrypoint_1` (1) |
+| `g2/common` (1) | `func_800A3410` (1) |
+| `g2/conditions` (14) | `func_8008D280` (1), `func_8008D304` (1), `func_8008D568` (1), `func_8008D5C4` (1), `func_8008D630` (1), `func_8008D850` (1), `func_8008DDEC` (1), `func_8008DE74` (1), `func_8008DEA4` (1), `func_8008E124` (1), `func_8008E148` (1), `func_8008E39C` (1), `player_inWater` (1), `player_isStable` (1) |
+| `g2/input` (2) | `bakey_func_80091C14` (1), `bastick_resetZones` (1) |
+| `g2/lifecycle` (5) | `func_80098BE0` (1), `func_800F452C` (1), `func_800F45B0` (1), `func_800F45E0` (1), `func_800F4648` (1) |
+| `g2/queries` (3) | `func_800F3BB0` (1), `func_800F3E84` (1), `func_800F4200` (1) |
+| `g2/vitals` (2) | `func_8009BDAC` (1), `func_800D4FB8` (1) |
+| `g3/control` (1) | `func_8009CCA4` (2) |
+| `g3/form_data` (1) | `badata_entrypoint_33` (1) |
+| `g3/machine` (6) | `bs_setState` (1), `func_8009E674` (1), `func_8009E69C` (1), `func_8009E6C4` (1), `func_8009E71C` (1), `func_8009E7C8` (1) |
+| `g3/timers` (1) | `bastatetimer_clear` (1) |
+| `g4/collision` (8) | `func_80096364` (1), `func_800963C0` (1), `func_800964DC` (1), `func_80096544` (1), `func_80096568` (1), `func_8009659C` (1), `func_80096628` (1), `func_800966BC` (1) |
+| `g4/collision_contact` (5) | `bahitspline_entrypoint_0` (1), `func_8008E4B8` (1), `func_80096ACC` (1), `func_80097104` (1), `func_80097858` (1) |
+| `g4/movement_ground` (2) | `func_800C5A38` (1), `func_800C5B84` (1) |
+| `g4/movement_physics` (4) | `baphysics_reset_gravity` (1), `baphysics_reset_terminal_velocity` (1), `func_80800000_bamovegoto` (1), `func_808000F4_bamovespline` (1) |
+| `g5/backpack` (4) | `babackpack_entrypoint_3` (1), `bapackctrl_entrypoint_1` (1), `bapackctrl_entrypoint_5` (1), `func_8080011C_babackpack` (1) |
+| `g5/face` (4) | `func_8009514C` (1), `func_800951B4` (1), `func_800A06E8` (1), `func_800A0CF4` (1) |
+| `g5/invisibility` (1) | `bainvisible_entrypoint_9` (1) |
+| `g5/model` (3) | `bapreload_entrypoint_0` (1), `func_80092B04` (1), `func_800931AC` (1) |
+| `g5/model_draw` (1) | `func_800941C8` (1) |
+| `g5/sounds` (2) | `bacough_entrypoint_4` (1), `bashake_entrypoint_0` (1) |
+| `g6/abilities` (3) | `func_8008EE1C` (1), `func_80094AB4` (1), `func_80094C0C` (1) |
+| `g6/eggs` (6) | `func_8080012C_sueggmove` (1), `suegg_entrypoint_13` (1), `suegg_entrypoint_2` (1), `suegg_entrypoint_4` (1), `sueggmisc_entrypoint_2` (1), `sueggmove_entrypoint_4` (1) |
+| `g6/shoes` (2) | `func_80800008_bahold` (1), `func_808000E0_bahold` (1) |
+
+**Table K1b** (110 functions, levels 2 to 8, in level order):
+
+| Plan | Originals (level) |
+|---|---|
+| `g1/api_by_slot` (2) | `func_800F64A4` (2), `func_800F6720` (2) |
+| `g1/party_members` (11) | `func_800F8EBC` (2), `func_800F9240` (2), `func_800F92CC` (2), `func_800F8B94` (3), `func_800F9214` (3), `func_800F8914` (4), `func_800F8EE4` (5), `func_800F9488` (6), `func_800F9A6C` (7), `func_800F9C6C` (7), `func_800F9198` (8) |
+| `g1/party_roster` (3) | `func_800F6204` (2), `func_800F6224` (2), `plsu_entrypoint_2` (2) |
+| `g2/conditions` (7) | `func_8008D214` (2), `func_8008D9A4` (2), `func_8008DD04` (2), `func_8008DD70` (2), `func_8008DD90` (2), `func_8008DF8C` (2), `func_8008E1C4` (2) |
+| `g2/lifecycle` (1) | `func_800F457C` (3) |
+| `g2/queries` (2) | `func_800F3ED0` (2), `func_800F40EC` (2) |
+| `g2/vitals` (2) | `func_8009BD88` (2), `func_800D5034` (2) |
+| `g3/drone` (12) | `badrone_entrypoint_17` (4), `badrone_entrypoint_21` (4), `badrone_entrypoint_26` (4), `func_80800348_badrone` (4), `badrone_entrypoint_18` (5), `badrone_entrypoint_19` (5), `badrone_entrypoint_20` (5), `badrone_entrypoint_22` (5), `badrone_entrypoint_24` (5), `badrone_entrypoint_25` (5), `badrone_entrypoint_27` (5), `badrone_entrypoint_28` (5) |
+| `g3/form_data` (17) | `func_80800000_badata` (2), `func_80800388_badata` (2), `badata_entrypoint_20` (3), `badata_entrypoint_21` (3), `badata_entrypoint_22` (3), `badata_entrypoint_23` (3), `badata_entrypoint_24` (3), `badata_entrypoint_26` (3), `badata_entrypoint_27` (3), `badata_entrypoint_28` (3), `badata_entrypoint_29` (3), `badata_entrypoint_31` (3), `badata_entrypoint_32` (3), `badata_entrypoint_34` (3), `badata_entrypoint_35` (3), `func_808006AC_badata` (3), `badata_entrypoint_3` (4) |
+| `g3/helpers` (1) | `func_8009F354` (4) |
+| `g4/collision` (2) | `func_800963E4` (2), `func_80096694` (2) |
+| `g4/collision_contact` (5) | `func_8008E9B8` (2), `func_80096DD4` (2), `func_80096E30` (3), `func_800972BC` (4), `func_800978A4` (5) |
+| `g4/movement_physics` (6) | `bamovegoto_entrypoint_5` (2), `bamovespline_entrypoint_6` (2), `bamovespline_entrypoint_8` (2), `bamovespline_entrypoint_9` (2), `func_8009BC34` (2), `baphysics_set_type` (3) |
+| `g5/backpack` (3) | `babackpack_set_state` (2), `babackpack_entrypoint_8` (3), `babackpack_entrypoint_9` (3) |
+| `g5/footsteps` (2) | `func_800A2C84` (2), `func_800A2EEC` (3) |
+| `g5/model_draw` (1) | `func_80093FD4` (2) |
+| `g5/sounds` (7) | `func_8009D3D8` (2), `func_8009DB04` (3), `func_8009DBF0` (3), `func_8009DCCC` (3), `func_8009DBB0` (4), `func_8009DF94` (4), `func_8009DC98` (5) |
+| `g6/abilities` (2) | `func_8008EEC4` (2), `func_80094B14` (2) |
+| `g6/egg_kinds` (12) | `cheggclockwork_entrypoint_1` (4), `cheggfire_entrypoint_1` (4), `cheggfire_entrypoint_2` (4), `chegggolden_entrypoint_1` (4), `chegggolden_entrypoint_2` (4), `chegggrenade_entrypoint_2` (4), `chegggrenade_entrypoint_3` (4), `cheggice_entrypoint_1` (4), `cheggice_entrypoint_2` (4), `cheggnormal_entrypoint_1` (4), `cheggnormal_entrypoint_2` (4), `cheggproximity_entrypoint_1` (4) |
+| `g6/eggs` (10) | `func_80800390_suegg` (2), `suegg_entrypoint_3` (2), `sueggmisc_entrypoint_1` (2), `sueggmove_entrypoint_9` (2), `func_80800DC0_suegg` (3), `suegg_entrypoint_11` (3), `suegg_entrypoint_16` (3), `suegg_entrypoint_9` (3), `suegg_entrypoint_5` (4), `suegg_entrypoint_8` (4) |
+| `g6/shoes` (2) | `bahold_entrypoint_4` (2), `bahold_entrypoint_6` (2) |
