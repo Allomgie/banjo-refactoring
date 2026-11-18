@@ -133,9 +133,9 @@ no mapping there, so a NULL pointer raises a TLB exception as on the
 console and the call ends as `BadAddress`. A separate runner region outside
 RDRAM holds the stack and the return sentinel, and a second one, the asset
 area (4 MB at `0x80400000`, I9), the ROM assets and output buffers a test
-passes by pointer. RDRAM, the overlay window (when an overlay is loaded) and
-the two runner regions are the only memory mapped; the reset tracks all of
-them by pages.
+passes by pointer. RDRAM, the overlay window (when an overlay is loaded), the
+space of further overlays (when there are any, I20) and the runner regions
+are the only memory mapped; the reset tracks all of them by pages.
 
 **CPU state.** All registers zero, FCSR as libultra sets it for every thread
 (FS | EV).
@@ -157,7 +157,9 @@ Structs are passed the same way (infrastructure step I2). The
 specification describes their layout as far as the test needs it: the
 fields the function touches, with types and ranges; all other bytes are
 random. A pointer field is NULL, or refers to another object of the case,
-built from its own layout. Pointers inside structs, and pointers a function
+built from its own layout; with `nullable` it is NULL in about a quarter of
+the cases and refers to its object otherwise, each field on its own
+(infrastructure step I22, below). Pointers inside structs, and pointers a function
 returns, are compared as what they refer to ("object k at offset o"),
 never as addresses (§6). After the call the whole byte image of every
 object is compared. A global that is an array of structs, such as the
@@ -186,7 +188,8 @@ to it are normalised like any other. The adapter reports the Rust side's
 allocations and frees through the call (`Call::alloc`, `Call::free`), in
 the same order: a reallocation is the allocation of the new block, then
 the free of the old one. Pointer fields inside a new block are compared as
-raw bytes for now.
+raw bytes unless the block has a layout (I24, below); blocks allocated and
+freed within the call can be left out (I25).
 
 **Display lists** (infrastructure step I6). The render code writes GBI
 commands through a cursor: a `Gfx **` argument, or a `Gfx *` in a struct,
@@ -226,6 +229,194 @@ address already, so in an image with an overlay loaded, a call of a stub of
 that overlay goes on in the overlay's function, with the caller's registers
 and return address. The overlay's function must be allowed; the stub itself
 need not be. The loader is not compared.
+
+**Further overlays** (infrastructure step I20). A function that calls into
+a second overlay (the player's timeout entry calls the timer overlay's
+countdown through `_batimer_decrement`; the anti-tamper entries of `gldbDll`
+call `gleeprom` and `glreflight`) needs that overlay too, and the window
+holds only one. A specification names the further overlays in `overlays`
+(§4), besides its own in `overlay`, which stays at its link address, so
+nothing changes for a specification without the key. The runner loads each
+further overlay at an address of its own and relocates it there, as the
+game's loader relocates an overlay into its heap:
+- the overlays go one after another from `RELOCATED_BASE` (0x80A00000),
+  each on a 64 KB boundary (the largest overlay of the build, with its
+  bss, takes 0xB5E0 bytes), in a space of 5 MB below the runner region;
+  only the part in use is mapped, and the window stays unmapped when the
+  specification has no overlay of its own;
+- the ELF keeps the relocations of every overlay (`.rel.<overlay>`). The
+  runner applies those that refer to the overlay's own sections: a data
+  word (`R_MIPS_32`) and a jump (`R_MIPS_26`) move by the distance, the
+  upper half of an address (`R_MIPS_HI16`) by the distance's upper half;
+  the lower half (`R_MIPS_LO16`) stays, since the distance is a multiple of
+  64 KB. Relocations to resident symbols or to absolute symbols outside the
+  window stay as linked. Any other relocation type, and a relocation to a
+  symbol of another overlay, refuse to load (the build has neither: its
+  overlays use only these four types and refer only to themselves and to
+  resident code);
+- the further overlay's symbols, functions and TU (its `.text` lines of
+  the map, moved by the same distance) are where it now is, and its loader
+  stubs lead there (I14), so a call through a stub runs the callee for
+  real when `allow` names it. `"<overlay>:*"` in `allow` allows all code of
+  a loaded overlay, its `static` functions included;
+- a symbol can be qualified by its overlay, `"batimer:batimer_decrement"`,
+  everywhere a specification names one (stubs, `allow`, globals). A name
+  that two loaded overlays define is ambiguous without it. The build has
+  no such name today (overlay symbols carry their overlay's name), so the
+  qualified form is the rule's safeguard rather than a daily need.
+
+Pointers into a further overlay are its new addresses on the original side,
+and a specification compares them the way it compares pointers into the
+primary overlay (§6), never as numbers. A stub of an
+overlay that is not loaded stays what it was: a call of it leaves the
+allowed code. A function pointer that the specification writes as a link
+address of the window (`spline.toml`) points into nothing once the overlay
+is relocated; such inputs become names of functions (I21). Tested by
+`runner/tests/i20_further_overlays.rs`: `bstimeout_entrypoint_5` with
+`batimer` relocated runs `batimer_decrement` and the resident clamp for
+real and matches a Rust candidate on every case, a candidate without the
+clamp is caught, and a sweep runs every function of the port's overlay
+specifications (369 functions of 39 overlays, their special cases) at the
+link address and relocated with equal observations.
+
+**Function addresses as case data** (infrastructure step I21). A word that
+holds the address of a function of the build (a menu's handler, the loader
+stub of an option's entry, the evaluator a spline integrator calls) cannot
+be drawn at random: the original would jump anywhere. A callback field
+(I19) does not fit where the port dispatches through an enum: it turns the
+callee into a logged stub. A field or an input of type `fn` holds one of
+the functions its `one_of` names (symbols, overlay-qualified where needed,
+I20), drawn per case:
+- the case and the candidate hold a token per symbol: the file's `fn`
+  symbols are numbered in the order of their first appearance (the layouts'
+  fields, then the functions' inputs; `SpecFile::fn_symbols`), and
+  `harness::fn_ref(file, name)` gives the word, `harness::fn_name(file,
+  word)` the name back. The adapter maps the word to the port's value (a
+  handler variant) and back;
+- the original gets the symbol's address (`Image::symbol`, in the image the
+  specification runs against, so a relocated overlay's function is found
+  where it is). After the call, an address of one of the file's `fn`
+  symbols becomes its token again wherever pointers are normalised: in
+  pointer and `fn` fields, in a pointer result, and in the frees of the
+  served heap's log. So both sides compare the function by name, never by address; a
+  function outside the file's set stays its address, which no candidate
+  can match;
+- a call through the word reaches the function, which runs for real under
+  `allow` or is a stub, logged under its name; the candidate makes the
+  port's call (`Call::stub(name, ...)` for a stub);
+- an input's functions are its special values, so the special cases take
+  each of them once; random cases draw one. A field draws one per case, or
+  NULL in about a quarter of the cases with `nullable`;
+- the fuzz codec gives a choice one byte (and a nullable field one byte
+  more for NULL).
+
+A stub's arguments are logged as before: a `ptr` or `u32` argument that
+holds a function's address is its address, and the adapter passes
+`Call::address_of(name, 0)`. `harness::describe_with` names a `fn` field
+with its set. Tested by `runner/tests/i21_fn_words.rs`: an own instruction
+sequence that calls through a nullable `fn` field, copies it and stores a
+`fn` input, against a candidate that matches and three that are caught
+(wrong function stored, no NULL test, the raw address returned), and the
+twenty spline integrator entries of `spline.toml` with their evaluator as a
+`fn` input, equal to the link-address form at the link address and with
+`mlspline` relocated (240 cases).
+
+**Nullable pointer fields** (infrastructure step I22). A `ptr` field with
+`points_to` and `nullable = true` is NULL in about a quarter of the cases
+and refers to its object otherwise, each field on its own, for code that
+tests the pointers one by one (a menu's title and boxes, the cache
+pointers of the save code). The byte that decides is drawn only for a
+nullable field, so the cases of every other layout stay as they were; a
+NULL field has no object behind it. The fuzz codec gives the field one
+byte for NULL, before the object. Tested by
+`runner/tests/i22_nullable_pointers.rs` (two nullable fields, all four
+patterns, a candidate without one NULL test caught).
+
+**Stub values per call** (infrastructure step I23). A stub returns the
+same value in every call of a case unless the specification says
+otherwise, in one of three ways. `values = [...]` fixes the return value
+of each call: the first call returns the first, and so on, and past the
+end the last repeats (a load that succeeds on the third try:
+`values = [-1, -1, 0]`). `per_call = n` draws what the stub draws in a
+case (a `"random"` or `"random_bool"` value, the drawn values of its
+out-parameters, the high word of a 64-bit value) once for each of its
+first `n` calls; past them the last call repeats. With `step = [low,
+high]` as well, the stub is a counter, such as the CPU's cycle count: the
+first call returns the drawn `value`, each later one the previous value
+plus a step drawn from the range, and past the drawn steps the last step
+again, so a spin on it always ends (`low` is at least 1). Both sides get
+the same value in the same call: the machine counts the calls of each
+stub from the start of the run, `Call::stub_out` (and `Call::stub`,
+`Call::stub_with`) counts those of the candidate; `StubExtra::call` gives
+what call `k` returns, for a case built by hand. The later calls are
+drawn after everything else of the case, and only for such a stub, so
+the cases of every other specification stay as they were. Not for
+ROM-DMA stubs, callbacks with `then` or stubs that hand out objects
+(I17, I18). Tested by `runner/tests/i23_stub_values.rs` (a retry with
+an out-parameter: fixed and drawn per call, each path reached, a
+candidate that tries once caught; a spin on a counter past its drawn
+readings; a candidate that counts from 0 caught).
+
+**Blocks of the served heap on the candidate side** (infrastructure step
+I24). The reference `Call::alloc` returns is a pointer like any other, as
+the original's block is an object after the case's: the adapter passes it
+to a stub (`StubArg::ptr`, `StubArg::out`), stores it in a pointer field
+of an object or of another block, or in a `ptr` state word. A `ptr` state
+word holds a reference on both sides (NULL in the drawn cases; the runner
+writes the address before the call and reads it back as a reference). A
+stub's out-parameter that points into a block of the call writes its
+values there on the candidate side too, as the original's stub writes into
+its block; `Call::block_mut` gives the adapter the block's bytes to fill
+after allocating it. `[heap] layouts` names the layouts of the blocks the
+function allocates: a new block of a layout's size is that struct, and its
+pointer fields (`ptr` and `fn`) are compared as references, like those of
+an object; without a layout they stay raw bytes, which no candidate can
+match. A layout is found by the block's size, so no two of the list have
+one size. The report names the first record that differs and, in a block
+with a layout, the field. Tested by `runner/tests/i24_heap_blocks.rs` (a
+stub writes into a new block, the block in a stub's log, in a state word
+and in its own pointer field; three candidates caught, the field, the log
+and the state word named; without the layout no candidate matches).
+
+**Scratch blocks of the served heap** (infrastructure step I25). With
+`skip_scratch = true` in `[heap]`, the blocks the function allocates and
+frees within the call are left out of the heap's log: scratch buffers,
+which the port keeps as locals. A pointer into such a block, in a stub's
+log or anywhere else, is `harness::STACK`, like a local of the frame, so
+the adapter passes `StubArg::out(STACK)` for its local buffer. The blocks
+that outlive the call are compared as before and numbered among
+themselves (the first is object `objects.len()`); the adapter reports only
+those (`Call::alloc` for a scratch block is a difference). A free of a
+block the case holds stays in the log. Tested by
+`runner/tests/i25_scratch_blocks.rs` (a scratch buffer a stub fills, then
+a block that is kept: the port's local matches with the option and is
+caught without it, an adapter that reports the scratch block is caught
+with it).
+
+**An asset behind a struct field** (infrastructure step I26). A `ptr`
+field with `points_to_asset = "<input>"` points, in every case, to the
+asset that the function's asset input (I9) holds in that case, for code
+that reaches ROM content through a record (a menu that reads its string
+table through a field). The input must hold bytes (not `form = "id"`),
+and every function whose struct inputs or state blocks reach the layout
+must have it. The field is set after the case is built and draws nothing,
+so other cases stay as they were; the original gets the asset's address
+in the asset area, and the field is compared as a reference to the asset.
+The adapter finds the asset through the field (`ref_object`). Tested by
+`runner/tests/i26_asset_fields.rs` (eight made-up assets in four
+mutants each, a function that reads a byte of the table through the field
+and compares the field with its asset argument; a candidate that reads
+the next byte caught).
+
+**ROM reads by bus address** (infrastructure step I27). A ROM-DMA stub
+whose callee takes the cartridge's bus address (KSEG1, 0xB0000000 and up)
+rather than a ROM offset gets `base` in its `dma` table, which the runner
+subtracts from the offset argument before the copy; the log holds the
+argument as passed, and a read outside the ROM still ends the call as a
+bad address (at the address passed). The adapter subtracts the same base
+when it reads `Call::cartridge`. Tested by
+`runner/tests/i27_rom_bus_base.rs` (a word read by bus address from a
+made-up cartridge; without `base` the read leaves the ROM).
 
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
@@ -308,11 +499,10 @@ adapter has to hand over the same.
 A stub can return a 64-bit value: an integer in `$v0` (high word) and
 `$v1`, a double in `$f0` and `$f1`. A stub's entry may also be a label
 that is no function of its own (a second entry of a hand-written routine).
-Not built: values that change from call to call of one stub in a case (a
-callee that is asked in a loop until it says stop), a pointee or an
-out-parameter whose length depends on another argument, and a write into
-a block of the served heap on the Rust side (`Call::stub_out` writes into
-the objects of the case).
+Values that change from call to call of one stub in a case (a callee
+that is asked in a loop until it says stop) are I23, and a write into a
+block of the served heap on the Rust side is I24 (both above). Not built:
+a pointee or an out-parameter whose length depends on another argument.
 
 **Pointers as stub outputs** (infrastructure step I17). A callee that
 hands its caller a pointer the caller then reads or writes through (the
@@ -653,6 +843,46 @@ notes = "..."
   "glhittableDll"` for `overlays/gl/hittableDll.c`. The runner loads it at
   its link address (§3). `segment = "boot"` loads the boot segment instead,
   for a TU of `src/boot` (§3, Image).
+- `overlays` names further overlays the functions call into through loader
+  stubs (I20, §3); each is relocated to a place of its own, and its
+  functions run for real where `allow` names them, by name, qualified
+  (`"batimer:batimer_decrement"`), or all of an overlay's code
+  (`"batimer:*"`). Not with `segment = "boot"`; an overlay is named once:
+
+  ```toml
+  tu = "overlays/bs/timeout.c"
+  overlay = "bstimeout"
+  overlays = ["batimer"]
+
+  [[function]]
+  original = "bstimeout_entrypoint_5"
+  allow = ["batimer_decrement", "func_800F0E00"]
+  ```
+- A **`fn` field or input** (I21, §3) holds one of the functions its
+  `one_of` names, drawn per case and compared by name; a field may be
+  `nullable`. A **`ptr` field** with `points_to` may be `nullable` too
+  (I22): NULL in about a quarter of the cases.
+
+  ```toml
+  [[layout]]
+  name = "OptionMenu"
+  size = 0x250
+  fields = [
+    { offset = 0x20, type = "ptr", name = "title", points_to = "Zoombox", nullable = true },
+    { offset = 0x244, type = "fn", name = "handler", nullable = true,
+      one_of = ["_gcnewoption_entrypoint_15", "_gcnewoption_entrypoint_16"] },
+  ]
+
+  [[function]]
+  original = "gcnewoption_entrypoint_4"
+  inputs = [
+    { name = "menu", type = "OptionMenu*" },
+    { name = "handler", type = "fn", one_of = ["_gcnewoption_entrypoint_15", "_gcnewpause_entrypoint_4"] },
+  ]
+  ```
+
+  In the adapter, `harness::fn_name(file, word)` gives the symbol of a word
+  (`None` for NULL) and `harness::fn_ref(file, name)` the word to store.
 - `state` lists every global the functions read or write. Every case sets
   all of them (random or special values) and compares all of them
   afterwards, so an unintended write is caught too. A word is a scalar
@@ -694,6 +924,32 @@ notes = "..."
   alloc = "heap_alloc"
   realloc = "heap_realloc"
   free = "heap_free"
+  ```
+
+  `layouts` names the layouts of new blocks, found by size, whose pointer
+  fields are compared as references (I24, §3; no two of one size);
+  `skip_scratch = true` leaves out the blocks allocated and freed within
+  the call (I25, §3; needs `free` or `realloc`). A `ptr` state word holds
+  a reference, such as that of a new block:
+
+  ```toml
+  [heap]
+  alloc = "heap_alloc"
+  free = "heap_free"
+  layouts = ["PauseRecord"]
+  skip_scratch = true
+
+  [[state]]
+  name = "cache_image"
+  global = "D_80127618"
+  type = "ptr"
+  ```
+
+  ```rust
+  let record = call.alloc(vec![0; RECORD_SIZE]);   // object objects.len() + n
+  call.block_mut(record)[0x20..0x24].copy_from_slice(&title.to_be_bytes());
+  call.stub_out("func_…", &[slot.into(), StubArg::out(STACK)]);  // a local buffer
+  call.state[0] = Value::Ptr(record);
   ```
 - `allow` lists functions outside the TU that run for real on both sides
   (R-7.4), for example `allow = ["sqrtf"]`.
@@ -929,6 +1185,27 @@ notes = "..."
       call.stub_with(update, &[actor_ptr.into()]);
   }
   ```
+
+  Values per call (I23, §3): `values` fixes the return value of each call
+  (the last repeating; not with `value`), `per_call = n` draws the stub's
+  drawn values once per call for its first `n` calls (2 to 256), and
+  `step = [low, high]` with `per_call` makes a `u32` or `i32` stub with
+  a `value` a counter. Not with `serve`, `then` or an `object`:
+
+  ```toml
+  stubs = [
+    # fails twice, then succeeds
+    { callee = "func_…", args = ["i32", "ptr"], returns = "i32", values = [-1, -1, 0] },
+    # answers and writes anew in each of its first four calls
+    { callee = "func_…", args = ["i32", { out = "u8[16]" }], returns = "i32",
+      value = "random_bool", per_call = 4 },
+    # the cycle counter: a drawn start, then 50 to 500 more per reading
+    { callee = "func_…", returns = "u32", value = "random", per_call = 8, step = [50, 500] },
+  ]
+  ```
+
+  The adapter calls the stub as often as the port asks; each call returns
+  that call's values.
 - Compared are the return value, every state word and how the call ended,
   bit for bit ([R-7.6](RULES.md#7-verification)). A trap of the original
   (floating-point exception, unimplemented operation) must be a panic of
@@ -1013,6 +1290,40 @@ notes = "..."
     or `dma = { bytes = 0x1800 }` a fixed size. The adapter reads the same
     range from `Call::cartridge`. The fixture `port_tests/fixtures/i9_rom.toml`
     shows it.
+    A callee that takes the cartridge's bus address instead of a ROM offset
+    gets `base` (I27, §3), which is subtracted before the read; the log
+    holds the argument as passed:
+
+    ```toml
+    stubs = [
+      { callee = "func_…", args = ["u32", "ptr"], serve = "rom_dma",
+        dma = { dst = 1, offset = 0, bytes = 4, base = 0xB0000000 } },
+    ]
+    ```
+  - A `ptr` field with `points_to_asset = "<input>"` points to the asset of
+    the function's asset input (I26, §3), in every case; the input holds
+    bytes (not `form = "id"`). Not with `points_to` or `nullable`:
+
+    ```toml
+    [[layout]]
+    name = "OptionMenu"
+    size = 0x250
+    fields = [
+      { offset = 0x23C, type = "ptr", name = "strings", points_to_asset = "strings" },
+    ]
+
+    [[function]]
+    original = "gcnewoption_entrypoint_3"
+    inputs = [
+      { name = "menu", type = "OptionMenu*" },
+      { name = "strings", type = "asset", form = "inflated" },
+    ]
+    ```
+
+    ```rust
+    let (asset, _) = ref_object(call.objects[menu].ptr_at(0x23C)).unwrap();
+    let table = &call.objects[asset].bytes;          // the asset input's object
+    ```
 
   Assets and buffers are placed in the asset area (§3) one after the other,
   each followed by 64 zero bytes that the original must leave alone: a write
